@@ -39,7 +39,7 @@ vi.mock("@/lib/change-stamp", async () => {
 
 const { authenticateApiToken, apiTokenDeviceId, createApiToken, listApiTokens, revokeApiToken } =
   await import("../lib/api-token-store.js");
-const { authorizeBoardRequest, boardSnapshot, tickBoardChore } =
+const { authorizeBoardRequest, boardEggs, boardSnapshot, logBoardEggs, tickBoardChore } =
   await import("../lib/board-store.js");
 
 const MIGRATIONS_DIR = join(process.cwd(), "packages/infrastructure/db/migrations");
@@ -77,7 +77,7 @@ afterAll(async () => {
 beforeEach(async () => {
   marked.length = 0;
   await client.exec(
-    "truncate table api_tokens, properties, chore_templates, tasks, flocks, flock_adjustments, sync_field_meta, sync_audit",
+    "truncate table api_tokens, properties, chore_templates, tasks, flocks, flock_adjustments, egg_logs, sync_field_meta, sync_audit",
   );
   await repositoryFor<Property>(db, "properties").save({
     id: PROPERTY,
@@ -258,5 +258,47 @@ describe("the board", () => {
     ]);
     const after = (await boardSnapshot(apiToken, NOW, db)).chores.filter((chore) => chore.eggs);
     expect(after).toEqual([expect.objectContaining({ done: true, eggs: true })]);
+  });
+
+  it("counts eggs from the board in the farm's day, attributed to the app", async () => {
+    const { apiToken } = await mint();
+    const hens = "01ARZ3NDEKTSV4RRFFQ69G5FL1" as Ulid;
+    await repositoryFor<Flock>(db, "flocks").save({
+      id: hens,
+      propertyId: PROPERTY,
+      createdAt: MADE,
+      updatedAt: MADE,
+      name: "Barn hens",
+      species: "chicken",
+      openingCount: 9,
+      active: true,
+    } as Flock);
+
+    expect(await boardEggs(apiToken, NOW, db)).toEqual({
+      date: "2026-11-16",
+      flocks: [{ id: hens, name: "Barn hens", today: 0 }],
+      today: 0,
+      max: expect.any(Number),
+    });
+
+    // One coop: logged against it without being named.
+    const logged = await logBoardEggs(apiToken, { count: 7 }, NOW, db);
+    expect(logged).toEqual({
+      kind: "logged",
+      eggs: expect.objectContaining({
+        today: 7,
+        flocks: [{ id: hens, name: "Barn hens", today: 7 }],
+      }),
+    });
+    expect(marked).toContain(PROPERTY);
+    const meta = await db.select().from(syncFieldMeta);
+    expect(new Set(meta.map((m) => m.writtenBy))).toEqual(new Set([apiTokenDeviceId(apiToken)]));
+
+    // Another farm's coop, or none it knows, is refused and nothing is written.
+    expect(await logBoardEggs(apiToken, { count: 2, flockId: "nope" }, NOW, db)).toEqual({
+      kind: "refused",
+      reason: expect.any(String),
+    });
+    expect((await boardEggs(apiToken, NOW, db)).today).toBe(7);
   });
 });

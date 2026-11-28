@@ -93,7 +93,21 @@ export async function logEggsForKiosk(
   // their own phone has none, and is attributed by their own id instead — the
   // same fallback `tickChore` uses for a housesitter with no device of theirs.
   const deviceId = actor.deviceId ?? `kiosk-surface:${actor.id}`;
+  return recordEggLog(actor.propertyId, deviceId, input, at, db);
+}
 
+/**
+ * The egg-log write itself, for anything that has already decided the caller
+ * may log eggs: the kiosk above, and the board API's egg count (Hive's fridge
+ * board), which is attributed to its token the way a kiosk is to its device.
+ */
+export async function recordEggLog(
+  propertyId: Ulid,
+  deviceId: string,
+  input: LogEggsInput,
+  at: Date,
+  db: Database = database(),
+): Promise<KioskActionOutcome> {
   if (
     input.count !== undefined &&
     (!Number.isInteger(input.count) || input.count < 1 || input.count > MAX_KIOSK_EGG_COUNT)
@@ -107,7 +121,7 @@ export async function logEggsForKiosk(
 
   const fields: EggLog = {
     id,
-    propertyId: actor.propertyId,
+    propertyId,
     createdAt: at,
     updatedAt: at,
     collectedOn: at,
@@ -119,7 +133,7 @@ export async function logEggsForKiosk(
 
   return push(
     db,
-    actor.propertyId,
+    propertyId,
     deviceId,
     "eggLogs",
     id,
