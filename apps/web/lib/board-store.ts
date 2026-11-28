@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gte, isNull } from "drizzle-orm";
 
-import { canSignIn, FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
+import { canSignIn, dayKey, FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
 import { bearerToken } from "@galaxy-farm/infra-auth";
-import { users, type Database } from "@galaxy-farm/infra-db";
+import { eggLogs, repositoryFor, users, type Database } from "@galaxy-farm/infra-db";
+import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { apiTokenDeviceId, authenticateApiToken, type ApiToken } from "@/lib/api-token-store";
 import {
@@ -13,10 +14,13 @@ import {
   resolveTimeZone,
   tickKeys,
   todaySheet,
+  wallClock,
   zonedNoon,
   type BoardResponse,
 } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
+import { recordEggLog } from "@/lib/kiosk-store";
+import { MAX_KIOSK_EGG_COUNT } from "@/lib/kiosk-limits";
 import { verifyHivePass } from "@/lib/hive-pass";
 import { sitterView, tickChore } from "@/lib/sitter-store";
 import { propertyFor } from "@/lib/weather-service";
@@ -218,4 +222,103 @@ export async function tickBoardChore(
   );
 
   return result.ok ? { kind: "ticked", done } : { kind: "refused", reason: result.reason };
+}
+
+/** The egg count's screen, for a board: the coops and what each has given today. */
+export interface BoardEggs {
+  /** Today, `YYYY-MM-DD` in the farm's timezone. */
+  readonly date: string;
+  /** Active flocks, by name. A farm with one never has to pick. */
+  readonly flocks: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly today: number;
+  }[];
+  /** Every egg logged today, whichever coop (or none) it was logged against. */
+  readonly today: number;
+  /** The most one collection may log, the kiosk's own limit. */
+  readonly max: number;
+}
+
+/**
+ * Egg Quick-Entry's read, for a connected app: what `/kiosk/eggs` shows
+ * before anything is counted, in the farm's day rather than the server's.
+ *
+ * Only the last two days of logs are read; the farm's "today" is inside them
+ * whatever the server's timezone.
+ */
+export async function boardEggs(
+  apiToken: ApiToken,
+  now: Date,
+  db: Database = database(),
+): Promise<BoardEggs> {
+  const since = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+  const [property, flocks, logs] = await Promise.all([
+    propertyFor(apiToken.propertyId, db),
+    repositoryFor<Flock>(db, "flocks").list({ propertyId: apiToken.propertyId }),
+    db
+      .select({ flockId: eggLogs.flockId, collectedOn: eggLogs.collectedOn, total: eggLogs.total })
+      .from(eggLogs)
+      .where(
+        and(
+          eq(eggLogs.propertyId, apiToken.propertyId),
+          isNull(eggLogs.deletedAt),
+          gte(eggLogs.collectedOn, since),
+        ),
+      ),
+  ]);
+  const timeZone = resolveTimeZone(property?.timezone);
+  const date = dayKey(wallClock(now, timeZone));
+  const todays = logs.filter((log) => dayKey(wallClock(log.collectedOn, timeZone)) === date);
+  const sum = (rows: typeof todays) => rows.reduce((total, log) => total + log.total, 0);
+
+  return {
+    date,
+    flocks: flocks
+      .filter((flock) => flock.active)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((flock) => ({
+        id: flock.id,
+        name: flock.name,
+        today: sum(todays.filter((log) => log.flockId === flock.id)),
+      })),
+    today: sum(todays),
+    max: MAX_KIOSK_EGG_COUNT,
+  };
+}
+
+export type BoardEggOutcome =
+  | { readonly kind: "logged"; readonly eggs: BoardEggs }
+  | { readonly kind: "refused"; readonly reason: string };
+
+/**
+ * One collection logged from a connected app: Egg Quick-Entry's own write
+ * (`recordEggLog`, through `applyPushAndMark`), attributed to the token as
+ * device `app:<id>` (or `hive:<id>`) the way a tick is.
+ *
+ * The coop must be one of this farm's active flocks; with none named and
+ * exactly one active, that one, as the kiosk picks it.
+ */
+export async function logBoardEggs(
+  apiToken: ApiToken,
+  input: { readonly count: number; readonly flockId?: string | undefined },
+  now: Date,
+  db: Database = database(),
+): Promise<BoardEggOutcome> {
+  const before = await boardEggs(apiToken, now, db);
+  let flockId = input.flockId;
+  if (flockId !== undefined && !before.flocks.some((flock) => flock.id === flockId)) {
+    return { kind: "refused", reason: "That coop isn’t on this farm." };
+  }
+  if (flockId === undefined && before.flocks.length === 1) flockId = before.flocks[0]?.id;
+
+  const result = await recordEggLog(
+    apiToken.propertyId,
+    apiTokenDeviceId(apiToken),
+    { count: input.count, ...(flockId === undefined ? {} : { flockId: flockId as Ulid }) },
+    now,
+    db,
+  );
+  if (!result.ok) return { kind: "refused", reason: result.reason };
+  return { kind: "logged", eggs: await boardEggs(apiToken, now, db) };
 }

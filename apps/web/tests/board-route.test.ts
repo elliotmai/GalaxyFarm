@@ -24,7 +24,16 @@ const state = vi.hoisted(() => ({
     { kind: "ticked"; done: boolean } | { kind: "not_found" } | { kind: "refused"; reason: string },
   ticks: [] as { id: string; done: boolean }[],
   headers: [] as (string | null)[],
+  eggLog: { kind: "logged" } as { kind: "logged" } | { kind: "refused"; reason: string },
+  eggLogs: [] as { count: number; flockId?: string }[],
 }));
+
+const EGGS = {
+  date: "2026-11-16",
+  flocks: [{ id: "01ARZ3NDEKTSV4RRFFQ69G5FL1", name: "Barn hens", today: 4 }],
+  today: 4,
+  max: 200,
+};
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
@@ -44,10 +53,16 @@ vi.mock("@/lib/board-store", () => ({
     state.ticks.push({ id, done });
     return state.tick;
   },
+  boardEggs: async () => EGGS,
+  logBoardEggs: async (_token: unknown, input: { count: number; flockId?: string }) => {
+    state.eggLogs.push(input);
+    return state.eggLog.kind === "logged" ? { kind: "logged", eggs: EGGS } : state.eggLog;
+  },
 }));
 
 const { GET } = await import("../app/api/board/v1/route.js");
 const { POST } = await import("../app/api/board/v1/chores/[id]/route.js");
+const eggsRoute = await import("../app/api/board/v1/eggs/route.js");
 
 const get = (headers: Record<string, string> = { Authorization: "Bearer gfapp_x" }) =>
   GET(new Request("https://farm.example/api/board/v1", { headers }));
@@ -68,6 +83,8 @@ beforeEach(() => {
   state.tick = { kind: "ticked", done: true };
   state.ticks = [];
   state.headers = [];
+  state.eggLog = { kind: "logged" };
+  state.eggLogs = [];
 });
 
 describe("GET /api/board/v1", () => {
@@ -132,6 +149,72 @@ describe("POST /api/board/v1/chores/{id}", () => {
     expect(await response.json()).toEqual({
       error: "refused",
       detail: "The farm refused that change.",
+    });
+  });
+});
+
+describe("/api/board/v1/eggs", () => {
+  const url = "https://farm.example/api/board/v1/eggs";
+  const logEggs = (
+    body: unknown,
+    headers: Record<string, string> = { Authorization: "Bearer gfapp_x" },
+  ) =>
+    eggsRoute.POST(
+      new Request(url, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    );
+
+  it("reads the coops and today's count for a good token", async () => {
+    const response = await eggsRoute.GET(
+      new Request(url, { headers: { Authorization: "Bearer gfapp_x" } }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(EGGS);
+  });
+
+  it("refuses an unauthorised caller, reading or logging", async () => {
+    state.authorized = false;
+    expect((await eggsRoute.GET(new Request(url))).status).toBe(401);
+    expect((await logEggs({ count: 3 }, {})).status).toBe(401);
+    expect(state.eggLogs).toEqual([]);
+  });
+
+  it("logs a count, with or without a coop, and answers the new totals", async () => {
+    const response = await logEggs({ count: 6, flockId: "01ARZ3NDEKTSV4RRFFQ69G5FL1" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, ...EGGS });
+    await logEggs({ count: 1 });
+    expect(state.eggLogs).toEqual([
+      { count: 6, flockId: "01ARZ3NDEKTSV4RRFFQ69G5FL1" },
+      { count: 1 },
+    ]);
+  });
+
+  it.each([
+    ["not json"],
+    [{}],
+    [{ count: 0 }],
+    [{ count: 2.5 }],
+    [{ count: "3" }],
+    [{ count: 3, flockId: 7 }],
+    [null],
+  ])("refuses a body of %j", async (body) => {
+    const response = await logEggs(body);
+    expect(response.status).toBe(400);
+    expect(state.eggLogs).toEqual([]);
+  });
+
+  it("passes a refusal through as a 409 with the farm's reason", async () => {
+    state.eggLog = { kind: "refused", reason: "Log between 1 and 200 eggs." };
+    const response = await logEggs({ count: 900 });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "refused",
+      detail: "Log between 1 and 200 eggs.",
     });
   });
 });
