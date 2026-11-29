@@ -370,6 +370,14 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
     phase: "Phase 2",
     status: "built",
   },
+  "Coop readers": {
+    section: "5.4",
+    kind: "derivation",
+    declares: ["whereabouts", "hensNow", "henHistory", "readerStatus", "coopTagSchema"],
+    phase: "Phase 2",
+    status: "built",
+    note: "Hive's records, read live; only the tag list is written, and never deleted.",
+  },
 
   // ---------------------------------------------------------------- §5.5
   Bed: {
