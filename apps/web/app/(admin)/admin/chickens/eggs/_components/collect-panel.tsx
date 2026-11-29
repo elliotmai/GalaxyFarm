@@ -15,6 +15,7 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
 import { useMutations } from "@/lib/local/mutations";
 
 /**
@@ -148,6 +149,7 @@ export function CollectPanel({
         // flock, and a flock is only what turns these into eggs per bird.
         <p className="text-sm text-muted">No flocks yet — a total is all this needs.</p>
       ) : null}
+      <NestSitHint />
 
       {/*
         Tap it in. The date is already today and the count is already zero,
