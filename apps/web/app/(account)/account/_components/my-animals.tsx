@@ -5,6 +5,7 @@ import { EmptyState } from "@galaxy-farm/ui";
 
 import { customerView, type HistoryEntry } from "@/lib/account-store";
 import { currentActor } from "@/lib/auth";
+import { withDeadline } from "@/lib/deadline";
 
 /**
  * A customer's animals and what has happened to each: breedings (with the
@@ -41,8 +42,13 @@ export async function MyAnimals() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/account");
 
+  let unavailable = false;
   const view = can(actor, "records.read.own", new Date())
-    ? await customerView(actor)
+    ? await withDeadline(customerView(actor), "your animals").catch((error: unknown) => {
+        console.error("[account:animals]", error);
+        unavailable = true;
+        return { name: undefined, animals: [] };
+      })
     : { animals: [] };
 
   return (
@@ -56,7 +62,12 @@ export async function MyAnimals() {
         </p>
       </header>
 
-      {view.animals.length === 0 ? (
+      {unavailable ? (
+        <EmptyState
+          title="Could not load your animals"
+          detail="The farm's records did not answer. Try again in a minute."
+        />
+      ) : view.animals.length === 0 ? (
         <EmptyState
           title="No animals yet"
           detail="Your cattle show up here once they are dropped off."

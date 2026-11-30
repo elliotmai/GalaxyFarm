@@ -4,6 +4,7 @@ import { can } from "@galaxy-farm/core";
 
 import { BreederScreen } from "@/app/(breeder)/breeder/_components/breeder-screen";
 import { currentActor } from "@/lib/auth";
+import { withDeadline } from "@/lib/deadline";
 import { breederLinkLive, breederView, EMPTY_BREEDER_VIEW } from "@/lib/breeder-store";
 
 export const metadata = { title: "Breeding group" };
@@ -23,13 +24,16 @@ export default async function BreederPage() {
     can(actor, "breeding.log", now) &&
     (actor.role !== "breeder" ||
       (actor.breederLinkId !== undefined &&
-        (await breederLinkLive(actor.propertyId, actor.breederLinkId))));
+        (await withDeadline(
+          breederLinkLive(actor.propertyId, actor.breederLinkId),
+          "the breeder link",
+        ).catch(() => false))));
   if (!live) redirect("/breeder/link");
 
   let view = EMPTY_BREEDER_VIEW;
   let unavailable = false;
   try {
-    view = await breederView(actor.propertyId, now);
+    view = await withDeadline(breederView(actor.propertyId, now), "the breeding group");
   } catch (error) {
     console.error("[breeder:view]", error);
     unavailable = true;
