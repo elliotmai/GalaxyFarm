@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS "breeder_links" (
 	"name" text NOT NULL,
 	"token_hash" text NOT NULL,
 	"last_seen_at" timestamp with time zone,
-	"revoked_at" timestamp with time zone
+	"revoked_at" timestamp with time zone,
+	CONSTRAINT "breeder_links_token_hash_unique" UNIQUE("token_hash")
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "breeder_links_property_idx" ON "breeder_links" USING btree ("property_id");

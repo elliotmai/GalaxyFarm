@@ -20,7 +20,20 @@ import { homeSurfaceFor, mayReachSurface, surfaceOf } from "@/lib/surface-access
 const { auth } = NextAuth(authConfig);
 
 export default auth((request) => {
-  const surface = surfaceOf(request.nextUrl.pathname);
+  const { pathname } = request.nextUrl;
+
+  // The breeder's link reaches his page and nothing else. His page works
+  // through server actions, so no API route is his: without this, sync pull
+  // (which turns away only customers) and the session-only routes would hand
+  // a link holder the whole farm.
+  if (pathname.startsWith("/api/")) {
+    if (request.auth?.actor?.role === "breeder" && !pathname.startsWith("/api/auth/")) {
+      return NextResponse.json({ error: "Not available on a breeder's link" }, { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
+  const surface = surfaceOf(pathname);
   if (surface === undefined) return NextResponse.next();
 
   // The one page inside a gated surface a signed-out visitor has to reach:
@@ -75,6 +88,7 @@ export default auth((request) => {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/admin/:path*",
     "/account/:path*",
     "/sitter/:path*",

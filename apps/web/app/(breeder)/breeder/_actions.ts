@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { can, isUlid, type Actor, type Ulid } from "@galaxy-farm/core";
+import { can, isUlid, type Actor } from "@galaxy-farm/core";
 
 import { currentActor, signIn } from "@/lib/auth";
 import {
@@ -23,15 +23,15 @@ export type BreederActionResult =
 
 const REFUSED = "This link no longer works. Ask for a new one.";
 
-async function breeder(): Promise<{ actor: Actor; linkId: Ulid } | undefined> {
+async function breeder(): Promise<{ actor: Actor; deviceId: string } | undefined> {
   const actor = await currentActor();
   if (actor === undefined || !can(actor, "breeding.log", new Date())) return undefined;
   // An owner or member trying the page out writes as themselves.
-  if (actor.role !== "breeder") return { actor, linkId: actor.id };
+  if (actor.role !== "breeder") return { actor, deviceId: `person:${actor.id}` };
   const linkId = actor.breederLinkId;
   if (linkId === undefined || !isUlid(linkId)) return undefined;
   if (!(await breederLinkLive(actor.propertyId, linkId))) return undefined;
-  return { actor, linkId };
+  return { actor, deviceId: `breeder:${linkId}` };
 }
 
 /** A time from the form, never in the future and never more than two days back. */
@@ -55,7 +55,7 @@ export async function logHeat(input: {
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
   const result = await breederLogHeat({
     propertyId: who.actor.propertyId,
-    linkId: who.linkId,
+    deviceId: who.deviceId,
     animalId: input.animalId,
     observedAt: when(input.at),
     standing: input.standing === true,
@@ -73,7 +73,7 @@ export async function markBred(input: {
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
   const result = await breederMarkBred({
     propertyId: who.actor.propertyId,
-    linkId: who.linkId,
+    deviceId: who.deviceId,
     animalId: input.animalId,
     at: when(input.at),
   });
@@ -92,7 +92,8 @@ export async function tickFeeding(input: {
   }
   const result = await breederTickFeeding({
     propertyId: who.actor.propertyId,
-    linkId: who.linkId,
+    actorId: who.actor.id,
+    deviceId: who.deviceId,
     key: input.key,
     done: input.done === true,
   });
@@ -102,6 +103,10 @@ export async function tickFeeding(input: {
 
 /** Opening the link: the token from the address signs him in. */
 export async function openBreederLink(token: string): Promise<BreederActionResult> {
+  // Someone already signed in to the farm (the owner checking the link works)
+  // keeps their own session and sees the page as themselves.
+  const current = await currentActor();
+  if (current !== undefined && current.role !== "breeder") return { ok: true };
   if (typeof token !== "string" || token.length < 20 || token.length > 200) {
     return { ok: false, error: REFUSED };
   }

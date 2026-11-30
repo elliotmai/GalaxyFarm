@@ -136,16 +136,26 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
   /** The client cows of the group, for its feeding plan. */
   const clientIds = (drops: readonly GroupDropOff[]) => [
-    ...new Set(drops.flatMap((drop) => drop.animalIds)),
+    ...new Set(
+      drops.filter((drop) => drop.pickedUpOn === undefined).flatMap((drop) => drop.animalIds),
+    ),
   ];
 
   async function keepPlanCurrent(target: BreedingGroup, drops: readonly GroupDropOff[]) {
     const current = plans.records.find((candidate) => candidate.id === target.feedingPlanId);
     if (current === undefined) return;
     const ids = clientIds(drops);
-    if (ids.length === 0) return;
-    await planApi.update(current.id, { animalIds: ids });
+    // A plan needs someone to feed: with everybody gone home it rests, and
+    // wakes again when cattle are added.
+    await planApi.update(
+      current.id,
+      ids.length === 0 ? { active: false } : { animalIds: ids, active: true },
+    );
   }
+
+  /** The drop-offs as they will be once `drop` is changed. */
+  const withDrop = (drop: GroupDropOff) =>
+    groupDrops.map((candidate) => (candidate.id === drop.id ? drop : candidate));
 
   return {
     loading,
@@ -246,7 +256,9 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status === "boarding") await animalApi.update(id, { status: "departed" });
       }
-      return dropApi.update(drop.id, { pickedUpOn: on });
+      const result = await dropApi.update(drop.id, { pickedUpOn: on });
+      if (group !== undefined) await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: on }));
+      return result;
     },
 
     async undoPickUp(drop: GroupDropOff) {
@@ -254,7 +266,11 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status === "departed") await animalApi.update(id, { status: "boarding" });
       }
-      return dropApi.update(drop.id, { pickedUpOn: undefined });
+      const result = await dropApi.update(drop.id, { pickedUpOn: undefined });
+      if (group !== undefined) {
+        await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: undefined }));
+      }
+      return result;
     },
 
     async markStep(animalIds: readonly Ulid[], stepKeys: readonly ProtocolStepKey[]) {

@@ -164,7 +164,11 @@ export function phaseOf(
   return { phase: "after", day };
 }
 
-/** The group being worked now: one underway beats one coming, nearest first. */
+/**
+ * The group being worked now. One underway beats one coming; of two underway,
+ * the one further along, so a new group's CIDRs going in does not take the
+ * screens away from an older group still being bred.
+ */
 export function currentGroup<G extends Pick<BreedingGroup, "startsOn" | "closedOn">>(
   groups: readonly G[],
   now: Date,
@@ -172,7 +176,7 @@ export function currentGroup<G extends Pick<BreedingGroup, "startsOn" | "closedO
   const open = groups.filter((group) => group.closedOn === undefined);
   const score = (group: G) => {
     const { day } = phaseOf(group, now);
-    return day >= 0 && day <= 14 ? day - 1000 : Math.abs(day);
+    return day >= 0 && day <= 14 ? -1000 - day : Math.abs(day);
   };
   return [...open].sort((a, b) => score(a) - score(b))[0];
 }

@@ -3,7 +3,6 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import {
   diff,
   encodeUlid,
-  startOfDay,
   systemClock,
   type Animal,
   type FeedingPlan,
@@ -33,9 +32,11 @@ import {
   type ProtocolStepLog,
 } from "@galaxy-farm/module-cattle";
 
+import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { database } from "@/lib/credential-store";
-import { feedingOccurrences, tickChore } from "@/lib/sitter-store";
+import { offWallClock, onWallClock, wallClock } from "@/lib/farm-time";
+import { farmTimeZone, feedingOccurrences, tickChore } from "@/lib/sitter-store";
 
 /**
  * The breeder's side of the breeding group (spec §5.2).
@@ -206,13 +207,35 @@ export interface BreederView {
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
 
+/**
+ * The farm's clock. The group's days, a heat's twelve hours and today's
+ * feeding are all reckoned in the farm's own time, as the owner's screens
+ * reckon them in the browser; this runs on a server in UTC, where "today"
+ * turns over at six in the evening in Texas.
+ */
+async function farmClock(propertyId: Ulid, db: Database) {
+  const timeZone = (await farmTimeZone(db, propertyId)) ?? DEFAULT_TIMEZONE;
+  return {
+    timeZone,
+    on: <T>(value: T) => onWallClock(value, timeZone),
+    off: <T>(value: T) => offWallClock(value, timeZone),
+    now: (instant: Date) => wallClock(instant, timeZone),
+  };
+}
+
+type FarmClock = Awaited<ReturnType<typeof farmClock>>;
+
+/** The current group and its facts, every date on the farm's wall clock. */
 async function groupFacts(
   propertyId: Ulid,
-  now: Date,
+  wallNow: Date,
+  clock: FarmClock,
   db: Database,
 ): Promise<{ group: BreedingGroup; facts: GroupFacts<Animal> } | undefined> {
-  const groups = await repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId });
-  const group = currentGroup(groups, now);
+  const groups = clock.on(
+    await repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
+  );
+  const group = currentGroup(groups, wallNow);
   if (group === undefined) return undefined;
   const [dropOffs, animals, steps, heats, breedings, calvings] = await Promise.all([
     repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),
@@ -226,12 +249,12 @@ async function groupFacts(
     group,
     facts: {
       group,
-      dropOffs: dropOffs.filter((drop) => drop.groupId === group.id),
+      dropOffs: clock.on(dropOffs.filter((drop) => drop.groupId === group.id)),
       animals,
-      steps,
-      heats,
-      breedings,
-      calvings,
+      steps: clock.on(steps),
+      heats: clock.on(heats),
+      breedings: clock.on(breedings),
+      calvings: clock.on(calvings),
     },
   };
 }
@@ -243,14 +266,16 @@ export async function breederView(
   now: Date,
   db: Database = database(),
 ): Promise<BreederView> {
-  const found = await groupFacts(propertyId, now, db);
+  const clock = await farmClock(propertyId, db);
+  const wallNow = clock.now(now);
+  const found = await groupFacts(propertyId, wallNow, clock, db);
   if (found === undefined) return EMPTY_BREEDER_VIEW;
   const { group, facts } = found;
-  const { phase, day } = phaseOf(group, now);
-  const { inHeat, watch } = needsBred(facts, now);
+  const { phase, day } = phaseOf(group, wallNow);
+  const { inHeat, watch } = needsBred(facts, wallNow);
 
   const cows = groupCattle(facts).map((cow): BreederCow => {
-    const heat = liveHeat(facts, cow.id, now);
+    const heat = liveHeat(facts, cow.id, wallNow);
     return {
       id: cow.id,
       tag: tagOf(cow),
@@ -261,25 +286,30 @@ export async function breederView(
   });
 
   return {
-    group: { name: group.name, startsOn: group.startsOn, phase, day },
+    group: { name: group.name, startsOn: clock.off(group.startsOn), phase, day },
+    // Back to real instants for the browser, which shows them in its own zone.
     needsBred: inHeat.map(({ cow, heat, breedBy }) => ({
       id: cow.id,
       tag: tagOf(cow),
       standing: heat.standing,
-      firstSeen: heat.first,
-      breedBy,
+      firstSeen: clock.off(heat.first),
+      breedBy: clock.off(breedBy),
     })),
     watch: watch.map(tagOf),
     cows,
-    feedings: await groupFeedings(propertyId, group, now, db),
+    feedings: await groupFeedings(propertyId, group, wallNow, db),
   };
 }
 
-/** Today's feeding trips in the group's pasture, from its feeding plan. */
+/**
+ * Today's feeding trips in the group's pasture, from its feeding plan. Built
+ * exactly as a tick rebuilds them (the day and the time both the farm's wall
+ * clock now), so the key shown is the key a tick finds.
+ */
 async function groupFeedings(
   propertyId: Ulid,
   group: BreedingGroup,
-  now: Date,
+  wallNow: Date,
   db: Database,
 ): Promise<BreederFeeding[]> {
   if (group.feedingPlanId === undefined) return [];
@@ -288,7 +318,7 @@ async function groupFeedings(
     return [];
   }
   const [occurrences, tasks] = await Promise.all([
-    feedingOccurrences(propertyId, startOfDay(now), now, db),
+    feedingOccurrences(propertyId, wallNow, wallNow, db),
     repositoryFor<Task>(db, "tasks").list({ propertyId }),
   ]);
   const ticked = new Set(
@@ -314,7 +344,8 @@ export type BreederOutcome =
   { readonly ok: true; readonly id: Ulid } | { readonly ok: false; readonly reason: string };
 
 async function inGroup(propertyId: Ulid, animalId: Ulid, now: Date, db: Database) {
-  const found = await groupFacts(propertyId, now, db);
+  const clock = await farmClock(propertyId, db);
+  const found = await groupFacts(propertyId, clock.now(now), clock, db);
   if (found === undefined) return undefined;
   return groupCattle(found.facts).some((cow) => cow.id === animalId) ? found.group : undefined;
 }
@@ -322,14 +353,14 @@ async function inGroup(propertyId: Ulid, animalId: Ulid, now: Date, db: Database
 async function create(
   db: Database,
   propertyId: Ulid,
-  linkId: Ulid,
+  deviceId: string,
   entity: "heatRecords" | "breedingRecords",
   record: Record<string, unknown> & { id: Ulid },
   at: Date,
 ): Promise<BreederOutcome> {
   const changes = diff({}, record as unknown as Record<string, FieldValue>, {
     at,
-    deviceId: `breeder:${linkId}`,
+    deviceId,
   });
   const result = await applyPushAndMark(
     db,
@@ -339,7 +370,7 @@ async function create(
         operation: "create",
         patch: { entity, recordId: record.id, changes },
         queuedAt: at,
-        deviceId: `breeder:${linkId}`,
+        deviceId,
         attempts: 0,
       },
     ],
@@ -353,7 +384,8 @@ async function create(
 export async function breederLogHeat(
   input: {
     propertyId: Ulid;
-    linkId: Ulid;
+    /** Stamped on the write for the audit log: `breeder:<link>`, or the person. */
+    deviceId: string;
     animalId: Ulid;
     observedAt: Date;
     standing: boolean;
@@ -377,11 +409,11 @@ export async function breederLogHeat(
   if (!heatRecordSchema.safeParse(record).success) {
     return { ok: false, reason: "That heat could not be saved." };
   }
-  return create(db, input.propertyId, input.linkId, "heatRecords", record, now);
+  return create(db, input.propertyId, input.deviceId, "heatRecords", record, now);
 }
 
 export async function breederMarkBred(
-  input: { propertyId: Ulid; linkId: Ulid; animalId: Ulid; at: Date },
+  input: { propertyId: Ulid; deviceId: string; animalId: Ulid; at: Date },
   db: Database = database(),
 ): Promise<BreederOutcome> {
   const now = new Date();
@@ -400,30 +432,33 @@ export async function breederMarkBred(
   if (!breedingRecordSchema.safeParse(record).success) {
     return { ok: false, reason: "That breeding could not be saved." };
   }
-  return create(db, input.propertyId, input.linkId, "breedingRecords", record, now);
+  return create(db, input.propertyId, input.deviceId, "breedingRecords", record, now);
 }
 
 /** Tick, or un-tick, one of the group's feedings. */
 export async function breederTickFeeding(
-  input: { propertyId: Ulid; linkId: Ulid; key: string; done: boolean },
+  input: { propertyId: Ulid; actorId: Ulid; deviceId: string; key: string; done: boolean },
   db: Database = database(),
 ): Promise<BreederOutcome> {
   const now = new Date();
-  const found = await groupFacts(input.propertyId, now, db);
+  const clock = await farmClock(input.propertyId, db);
+  const wallNow = clock.now(now);
+  const found = await groupFacts(input.propertyId, wallNow, clock, db);
   if (found === undefined) return { ok: false, reason: "There is no breeding group right now." };
-  const feedings = await groupFeedings(input.propertyId, found.group, now, db);
+  const feedings = await groupFeedings(input.propertyId, found.group, wallNow, db);
   if (!feedings.some((feeding) => feeding.key === input.key)) {
     return { ok: false, reason: "That feeding is not on today's list." };
   }
   const outcome = await tickChore(
     {
       propertyId: input.propertyId,
-      actorId: input.linkId,
+      actorId: input.actorId,
       sourceKey: input.key,
       date: now,
       at: now,
       done: input.done,
-      deviceId: `breeder:${input.linkId}`,
+      deviceId: input.deviceId,
+      timeZone: clock.timeZone,
     },
     db,
   );

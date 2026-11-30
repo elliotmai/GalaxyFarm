@@ -1578,7 +1578,7 @@ export const breederLinks = pgTable(
   {
     ...baseColumns,
     name: text("name").notNull(),
-    tokenHash: text("token_hash").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
     revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
   },

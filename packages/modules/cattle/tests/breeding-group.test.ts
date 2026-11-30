@@ -87,6 +87,12 @@ describe("the protocol's days", () => {
     const now = { startsOn: group.startsOn, closedOn: undefined };
     expect(currentGroup([next, closed, now], at(3))).toBe(now);
   });
+
+  it("keeps the older group while it is still being bred, when a new one starts", () => {
+    const older = { startsOn: group.startsOn, closedOn: undefined };
+    const newer = { startsOn: at(9), closedOn: undefined };
+    expect(currentGroup([newer, older], at(10))).toBe(older);
+  });
 });
 
 describe("who is in the group", () => {
