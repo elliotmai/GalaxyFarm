@@ -116,6 +116,7 @@ Roles from day one, cheap to add now and painful later:
 | `member` | Everything operational (the two of you are both owners; this exists for future family/employees) |
 | `customer` | `/account` only — their animals, milestones, forms, invoices |
 | `housesitter` | `/sitter` only — care guide, today's chores (check-off), emergency info; time-boxed access window |
+| `breeder` | `/breeder` only, from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding |
 | `kiosk` | Device-scoped token; read + whitelisted quick actions (log eggs, complete chores, move animals between pens). PIN unlock for anything else |
 
 Permission checks live in the application layer (use cases declare required capability), not in UI conditionals.
@@ -453,6 +454,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/cattle                   herd list
 /admin/cattle/[id]              profile tabs: overview · pedigree · breeding · health ·
                                 weights · feeding · finance · photos
+/admin/cattle/group             breeding group: today's catch list, heats, owners and their cattle, feeding, breeder's link
 /admin/cattle/breeding          heat log, sync protocols, semen tank, breedings, preg checks
 /admin/cattle/calving
 /admin/cattle/health            treatments, withdrawal board, med inventory
@@ -513,6 +515,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 
 /account                        customer portal (scaffold): animals, milestones, forms, invoices, shows
 /sitter                         housesitter view
+/breeder                        breeder's view: mark bred, needs bred, log a heat, feed
+/breeder/link                   opens the breeder's link and signs him in
 /kiosk                          pen board · calendar · chores · egg entry · housesitter mode
 ```
 
@@ -528,7 +532,7 @@ Night is not a second look, it is a mode for people doing chores in the dark, so
 
 | Surface | Theme | Why |
 | --- | --- | --- |
-| `/admin`, `/kiosk`, `/sitter` | `flying-auto` | Work happens here at every hour. A barn screen at four in the morning during calving is the one place a white page is not neutral but a torch in the face. Follows the device — nobody sets a preference for a farm app, they set one for their phone and then open whatever they open. |
+| `/admin`, `/kiosk`, `/sitter`, `/breeder` | `flying-auto` | Work happens here at every hour. A barn screen at four in the morning during calving is the one place a white page is not neutral but a torch in the face. Follows the device — nobody sets a preference for a farm app, they set one for their phone and then open whatever they open. |
 | `/account`, `/book`, public pages | `flying-day` | The farm presented rather than worked. These get printed and shown to buyers, and whoever arrives at the front door should get the one impression rather than whichever of two their laptop was set to. |
 
 `flying-auto` shares the `flying-day` block and swaps to the `flying-night` values under `prefers-color-scheme: dark`. A media query rather than `light-dark()`: on a browser that does not know that function the whole declaration is invalid, which leaves the token unset and paints the surface transparent rather than falling back — and a barn kiosk is exactly the machine still running an old browser. The night values are therefore written twice, and `theme-tokens.test.ts` compares the two copies so they cannot drift.

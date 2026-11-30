@@ -24,6 +24,7 @@ import {
 
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
+import { BreederLinkSection } from "./breeder-link-section";
 import { formatDay, tagOf } from "./format";
 import type { GroupApi } from "./use-group";
 
@@ -86,6 +87,8 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
       </Section>
 
       <Feeding api={api} />
+
+      <BreederLinkSection />
 
       {adding ? <AddOwner api={api} group={group} onDone={() => setAdding(false)} /> : null}
     </div>

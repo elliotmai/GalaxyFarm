@@ -395,7 +395,7 @@ export async function sitterWeather(
 }
 
 /** A day's feeding trips, rebuilt from the property's own plans. */
-async function feedingOccurrences(
+export async function feedingOccurrences(
   propertyId: Ulid,
   date: Date,
   at: Date,

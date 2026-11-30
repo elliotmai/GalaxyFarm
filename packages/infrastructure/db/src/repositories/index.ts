@@ -108,6 +108,7 @@ export const SEARCHABLE_FIELDS = {
   purchaseCandidates: ["title", "location", "notes"],
   users: ["email", "name"],
   kioskDevices: ["name"],
+  breederLinks: ["name"],
 } as const satisfies Partial<Record<keyof typeof allTables, readonly string[]>>;
 
 export type RepositoryName = keyof typeof SEARCHABLE_FIELDS;

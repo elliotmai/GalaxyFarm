@@ -123,6 +123,7 @@ describe("route implementation hygiene", () => {
   const FOLLOWS_THE_DEVICE = new Set([
     "apps/web/app/(kiosk)/layout.tsx",
     "apps/web/app/(sitter)/layout.tsx",
+    "apps/web/app/(breeder)/layout.tsx",
   ]);
 
   const PINNED_TO_DAYLIGHT = new Set([

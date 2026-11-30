@@ -69,6 +69,7 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
   customer: "Customer — their own animals only",
   housesitter: "Housesitter — care guide and chores, for a set window",
   kiosk: "Kiosk — a barn screen rather than a person",
+  breeder: "Breeder — heats, breedings and feeding for the breeding group, on a link",
 };
 
 /**
@@ -79,7 +80,9 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
  * above (TypeScript requires the coverage) — it is only missing from the
  * dropdown a person is invited through.
  */
-const INVITABLE_ROLES = ROLES.filter((role) => role !== "kiosk");
+// A breeder is on a link from the breeding group screen, not an account, for
+// the same reason: nothing to invite.
+const INVITABLE_ROLES = ROLES.filter((role) => role !== "kiosk" && role !== "breeder");
 
 const ROLE_SHORT: Readonly<Record<Role, string>> = {
   owner: "Owner",
@@ -87,6 +90,7 @@ const ROLE_SHORT: Readonly<Record<Role, string>> = {
   customer: "Customer",
   housesitter: "Housesitter",
   kiosk: "Kiosk",
+  breeder: "Breeder",
 };
 
 const STATE_LABELS: Readonly<Record<AccountState, string>> = {

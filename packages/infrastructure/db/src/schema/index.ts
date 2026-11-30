@@ -1567,6 +1567,25 @@ export const kioskDevices = pgTable(
 );
 
 /**
+ * The breeding group's breeder, on a link (spec §5.2).
+ *
+ * He is not part of the household and has no account: the link carries a
+ * long random token, stored only as a hash like a kiosk screen's, and opening
+ * it signs him in to `/breeder` and nowhere else. Revocable by id.
+ */
+export const breederLinks = pgTable(
+  "breeder_links",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+  },
+  baseIndexes("breeder_links"),
+);
+
+/**
  * The shared PIN a kiosk screen asks for beyond its whitelist (spec §4.3,
  * §4.4, §4.5 tier "Elevated").
  *
@@ -1885,6 +1904,7 @@ export const allTables = {
   purchaseCandidates,
   users,
   kioskDevices,
+  breederLinks,
   syncAudit,
   syncFieldMeta,
 };

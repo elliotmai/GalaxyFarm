@@ -48,6 +48,9 @@ export const authConfig = {
         // Set only by the kiosk-device provider. Carried through so a
         // revoked screen can be told apart from the person who paired it.
         token["deviceId"] = source["deviceId"];
+        // Set only by the breeder-link provider, so a revoked link is refused
+        // on the next request rather than when the session runs out.
+        token["breederLinkId"] = source["breederLinkId"];
       }
       return token;
     },
@@ -56,6 +59,7 @@ export const authConfig = {
       const from = token["accessFrom"];
       const to = token["accessTo"];
       const deviceId = token["deviceId"];
+      const breederLinkId = token["breederLinkId"];
 
       session.actor = {
         id: token.sub as Ulid,
@@ -65,6 +69,7 @@ export const authConfig = {
           ? { accessWindow: { from: new Date(from), to: new Date(to) } }
           : {}),
         ...(typeof deviceId === "string" ? { deviceId } : {}),
+        ...(typeof breederLinkId === "string" ? { breederLinkId } : {}),
       };
       return session;
     },

@@ -29,6 +29,8 @@ export default auth((request) => {
   // (spec §4.4). Nothing here is sensitive — it is a form and a code that
   // expires in `PAIRING_TTL_MINUTES` either way.
   if (request.nextUrl.pathname === "/kiosk/pair") return NextResponse.next();
+  // The same for the breeder's link: opening it is what signs him in.
+  if (request.nextUrl.pathname === "/breeder/link") return NextResponse.next();
 
   const actor = request.auth?.actor;
 
@@ -44,7 +46,14 @@ export default auth((request) => {
     // a fridge-board tick): that is a person, and `/login` signs them in with
     // Hive. `as=person` keeps the login page from bouncing them to pairing.
     const fromHive = surface === "kiosk" && request.nextUrl.searchParams.get("from") === "hive";
-    const destination = surface === "kiosk" && !fromHive ? "/kiosk/pair" : "/login";
+    // The breeder has no password to type: back to his link page, which tells
+    // him to open the link he was sent again.
+    const destination =
+      surface === "kiosk" && !fromHive
+        ? "/kiosk/pair"
+        : surface === "breeder"
+          ? "/breeder/link"
+          : "/login";
 
     // Carry where they were going, so getting a session lands them there
     // rather than on a dashboard they then navigate away from.
@@ -65,5 +74,11 @@ export default auth((request) => {
 });
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*", "/sitter/:path*", "/kiosk/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/account/:path*",
+    "/sitter/:path*",
+    "/kiosk/:path*",
+    "/breeder/:path*",
+  ],
 };

@@ -1,0 +1,249 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+
+import { Button } from "@galaxy-farm/ui";
+
+import { logHeat, markBred, tickFeeding } from "@/app/(breeder)/breeder/_actions";
+import type { BreederView } from "@/lib/breeder-store";
+
+/**
+ * The breeder's page, in the order he works it: who to breed now, then
+ * logging a heat by tag, then the group's feeding. Big type, plain words,
+ * one tap for each thing.
+ */
+
+const PHASE_WORDS = {
+  before: "Starts soon",
+  cidr: "CIDRs in",
+  heat_watch: "Watching for heat",
+  breeding: "Breeding days",
+  after: "Breeding done",
+} as const;
+
+function time(date: Date): string {
+  return new Date(date).toLocaleString(undefined, {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+const TAG =
+  "flex min-h-16 min-w-20 items-center justify-center rounded-density border-2 px-3 py-2 font-heading text-2xl font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+
+export function BreederScreen({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
+
+  const cow = view.cows.find((candidate) => candidate.id === picked);
+
+  function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
+    start(async () => {
+      const result = await action();
+      setSaid(
+        result.ok ? { text: done } : { text: result.error ?? "That did not save.", bad: true },
+      );
+      if (result.ok) setPicked(undefined);
+      router.refresh();
+    });
+  }
+
+  if (unavailable) {
+    return (
+      <p className="text-density text-ink">
+        The group could not be loaded just now. Try again in a minute.
+      </p>
+    );
+  }
+
+  if (view.group === undefined) {
+    return (
+      <>
+        <h1 className="text-ink">Breeding group</h1>
+        <p className="text-density text-muted">There is no breeding group on right now.</p>
+      </>
+    );
+  }
+
+  const { group } = view;
+
+  return (
+    <>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-ink">{group.name}</h1>
+        <p className="text-density text-muted">
+          {group.phase === "before"
+            ? "Starts soon"
+            : `Day ${group.day}: ${PHASE_WORDS[group.phase]}`}
+        </p>
+      </header>
+
+      {said === undefined ? null : (
+        <p
+          role="status"
+          className={`rounded-density border-2 p-density text-density font-semibold ${
+            said.bad === true ? "border-danger text-danger" : "border-calm text-calm"
+          }`}
+        >
+          {said.text}
+        </p>
+      )}
+
+      <section className="flex flex-col gap-3" aria-labelledby="needs-bred">
+        <h2 id="needs-bred" className="text-ink">
+          Needs bred
+        </h2>
+        {view.needsBred.length === 0 ? (
+          <p className="text-density text-muted">Nobody in heat right now.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {view.needsBred.map((hot) => (
+              <li
+                key={hot.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density"
+              >
+                <span className="flex flex-col">
+                  <span className="font-heading text-3xl font-semibold tabular-nums">
+                    {hot.tag}
+                  </span>
+                  <span className="text-density text-ink">
+                    {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
+                  </span>
+                  <span className="text-density font-semibold text-ink">
+                    Breed by {time(hot.breedBy)}
+                  </span>
+                </span>
+                <Button
+                  variant="primary"
+                  disabled={pending}
+                  onClick={() =>
+                    run(() => markBred({ animalId: hot.id }), `${hot.tag} marked bred`)
+                  }
+                >
+                  Mark bred
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {view.watch.length === 0 ? null : (
+          <p className="text-density text-muted">
+            Still to watch: <span className="text-ink">{view.watch.join(", ")}</span>
+          </p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="log-heat">
+        <h2 id="log-heat" className="text-ink">
+          Log a heat
+        </h2>
+        <p className="text-density text-muted">Tap her tag, then say what you saw.</p>
+        <div className="flex flex-wrap gap-2">
+          {view.cows.map((candidate) => {
+            const chosen = candidate.id === picked;
+            return (
+              <button
+                key={candidate.id}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                className={[
+                  TAG,
+                  chosen
+                    ? "border-action bg-action text-action-ink"
+                    : candidate.heat === "standing"
+                      ? "border-danger bg-danger/10 text-ink"
+                      : candidate.heat === "patch"
+                        ? "border-action bg-action/10 text-ink"
+                        : candidate.done
+                          ? "border-rule bg-canvas text-muted"
+                          : "border-edge bg-panel text-ink",
+                ].join(" ")}
+              >
+                {candidate.tag}
+              </button>
+            );
+          })}
+        </div>
+        {cow === undefined ? null : (
+          <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
+            <p className="font-heading text-3xl font-semibold">{cow.tag}</p>
+            <Button
+              variant="primary"
+              block
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => logHeat({ animalId: cow.id, standing: true }),
+                  `${cow.tag}: standing heat logged`,
+                )
+              }
+            >
+              Seen standing
+            </Button>
+            <Button
+              block
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => logHeat({ animalId: cow.id, standing: false }),
+                  `${cow.tag}: heat patch logged`,
+                )
+              }
+            >
+              Heat patch rubbed
+            </Button>
+            <Button
+              block
+              disabled={pending}
+              onClick={() => run(() => markBred({ animalId: cow.id }), `${cow.tag} marked bred`)}
+            >
+              Bred her
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="feed">
+        <h2 id="feed" className="text-ink">
+          Feed
+        </h2>
+        {view.feedings.length === 0 ? (
+          <p className="text-density text-muted">No feeding set up for the group today.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {view.feedings.map((feeding) => (
+              <li
+                key={feeding.key}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density"
+              >
+                <span className="flex flex-col">
+                  <span className="text-density font-semibold text-ink">{feeding.title}</span>
+                  {feeding.detail === undefined ? null : (
+                    <span className="text-density text-muted">{feeding.detail}</span>
+                  )}
+                </span>
+                <Button
+                  variant={feeding.done ? "ghost" : "primary"}
+                  disabled={pending}
+                  onClick={() =>
+                    run(
+                      () => tickFeeding({ key: feeding.key, done: !feeding.done }),
+                      feeding.done ? "Feeding un-ticked" : "Fed",
+                    )
+                  }
+                >
+                  {feeding.done ? "Fed. Undo" : "Fed them"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

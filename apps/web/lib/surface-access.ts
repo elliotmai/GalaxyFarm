@@ -13,7 +13,7 @@ import type { Role } from "@galaxy-farm/core";
  * they cannot load is not the same as a record they cannot touch.
  */
 
-export const SURFACES = ["admin", "kiosk", "account", "sitter"] as const;
+export const SURFACES = ["admin", "kiosk", "account", "sitter", "breeder"] as const;
 export type Surface = (typeof SURFACES)[number];
 
 const ACCESS: Readonly<Record<Surface, readonly Role[]>> = {
@@ -21,6 +21,7 @@ const ACCESS: Readonly<Record<Surface, readonly Role[]>> = {
   kiosk: ["owner", "member", "kiosk"],
   account: ["owner", "customer"],
   sitter: ["owner", "member", "housesitter"],
+  breeder: ["owner", "member", "breeder"],
 };
 
 /**
@@ -56,5 +57,7 @@ export function homeSurfaceFor(role: Role): string {
       return "/account";
     case "housesitter":
       return "/sitter";
+    case "breeder":
+      return "/breeder";
   }
 }

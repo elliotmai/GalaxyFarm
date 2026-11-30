@@ -11,6 +11,9 @@
 -- breeding may leave the sire out (the straw is the owner's), which the
 -- record's schema allows only when the group is named.
 --
+-- `breeder_links` is the breeder's way in: he is not in the household, so he
+-- opens a link instead of signing in. Only the token's hash is stored.
+--
 -- New tables and one nullable column: nothing existing is rewritten.
 
 CREATE TABLE IF NOT EXISTS "breeding_groups" (
@@ -79,3 +82,23 @@ CREATE INDEX IF NOT EXISTS "protocol_step_logs_property_idx" ON "protocol_step_l
 CREATE INDEX IF NOT EXISTS "protocol_step_logs_sync_cursor_idx" ON "protocol_step_logs" USING btree ("updated_at");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "protocol_step_logs_live_idx" ON "protocol_step_logs" USING btree ("property_id") WHERE "protocol_step_logs"."deleted_at" is null;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "breeder_links" (
+	"id" text PRIMARY KEY NOT NULL,
+	"property_id" text NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL,
+	"deleted_at" timestamp with time zone,
+	"deleted_by" text,
+	"deleted_reason" text,
+	"name" text NOT NULL,
+	"token_hash" text NOT NULL,
+	"last_seen_at" timestamp with time zone,
+	"revoked_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "breeder_links_property_idx" ON "breeder_links" USING btree ("property_id");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "breeder_links_sync_cursor_idx" ON "breeder_links" USING btree ("updated_at");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "breeder_links_live_idx" ON "breeder_links" USING btree ("property_id") WHERE "breeder_links"."deleted_at" is null;
