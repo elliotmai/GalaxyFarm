@@ -4,6 +4,7 @@ import type { OutboxEntry, PushResult } from "@galaxy-farm/core";
 import { applyPush, type Database, type PushContext } from "@galaxy-farm/infra-db";
 
 import { afterFarmWrite } from "@/lib/kitchen-egg-store";
+import { syncZntFeedings } from "@/lib/znt-store";
 
 /**
  * "Has anything changed since you last looked?" — answered without Postgres.
@@ -90,7 +91,8 @@ export async function markChanged(propertyId: string): Promise<void> {
  * `applyPush` directly — the push route, the kiosk and sitter actions, the
  * Wander trip writer — so none of them can forget the stamp.
  *
- * It is also where egg logs and dispositions are sent on to the kitchen
+ * It is also where a tick of the linked cattle feed chore is recorded in ZNT,
+ * and where egg logs and dispositions are sent on to the kitchen
  * (`kitchen-egg-store.ts`): after the write has committed, so a send that
  * fails never costs the farm its write, and for every writer at once.
  */
@@ -102,10 +104,9 @@ export async function applyPushAndMark(
   const result = await applyPush(db, entries, context);
   if (result.accepted.length > 0) await markChanged(context.propertyId);
   const accepted = new Set(result.accepted);
-  await afterFarmWrite(
-    db,
-    context.propertyId,
-    entries.filter((entry) => accepted.has(entry.id)),
-  );
+  const written = entries.filter((entry) => accepted.has(entry.id));
+  await afterFarmWrite(db, context.propertyId, written);
+  // A tick of the cattle feed chore records the feeding in ZNT (znt-store.ts).
+  await syncZntFeedings(db, context.propertyId, written);
   return result;
 }
