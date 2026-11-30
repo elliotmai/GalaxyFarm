@@ -51,17 +51,17 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
     <div className="flex flex-col gap-density">
       <Section
         title="Owners"
-        description="Each owner's cattle, by the tag in their ear."
+        description="Each owner's cattle. Tags can wait: count them in at the trailer and put the tags in later."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Add an owner
+            Cattle dropped off
           </Button>
         }
       >
         {api.drops.length === 0 ? (
           <EmptyState
             title="No owners yet"
-            detail="Add each owner as they drop cattle off, then their cattle by tag."
+            detail="When a trailer pulls in, press Cattle dropped off. The owner and how many head is enough to start."
           />
         ) : (
           <div className="flex flex-col gap-density">
@@ -158,6 +158,11 @@ function serviceLine(drop: GroupDropOff): string | undefined {
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
   const [tags, setTags] = useState<string[]>([]);
+  const [count, setCount] = useState("");
+  const [tagging, setTagging] = useState<Ulid | undefined>(undefined);
+  // Folded away once they have cattle, so a card is the owner and their cows,
+  // not two empty boxes under every name.
+  const [addingMore, setAddingMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
@@ -199,6 +204,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   }
   const phone = owner?.phones[0]?.number;
   const known = new Set(cows.map((cow) => tagOf(cow)));
+  const untagged = cows.filter((cow) => cow.tagNumber === undefined);
+  const taggingCow = cows.find((cow) => cow.id === tagging);
 
   async function add() {
     const fresh = tags.map((tag) => tag.trim()).filter((tag) => tag !== "" && !known.has(tag));
@@ -208,6 +215,19 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     setBusy(false);
     setTags([]);
     show({ message: `${count} added for ${owner?.name ?? "this owner"}`, tone: "success" });
+  }
+
+  async function addUntagged() {
+    const head = Number.parseInt(count, 10);
+    if (!Number.isInteger(head) || head < 1 || head > 200) return;
+    setBusy(true);
+    const made = await api.addUntagged(drop, head);
+    setBusy(false);
+    setCount("");
+    show({
+      message: `${made} head counted in for ${owner?.name ?? "this owner"}. Put their tags in when you have them.`,
+      tone: "success",
+    });
   }
 
   async function pickUp() {
@@ -263,10 +283,37 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       )}
 
       {cows.length === 0 ? null : (
-        <p className="font-heading text-xl font-semibold tabular-nums">
-          {cows.map((cow) => tagOf(cow)).join(", ")}
-          <span className="ml-2 font-body text-sm font-normal text-muted">{cows.length} head</span>
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted">
+            <span className="font-semibold text-ink tabular-nums">{cows.length} head</span>
+            {untagged.length === 0 ? " here" : ` here, ${untagged.length} still without a tag`}
+          </p>
+          <ul className="flex flex-wrap gap-2" aria-label={`${owner?.name ?? "Their"} cattle`}>
+            {cows.map((cow) =>
+              cow.tagNumber === undefined && drop.pickedUpOn === undefined ? (
+                <li key={cow.id}>
+                  <button
+                    type="button"
+                    onClick={() => setTagging(cow.id)}
+                    className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                  >
+                    <span className="font-semibold text-ink">{tagOf(cow)}</span>
+                    <span className="text-sm text-action underline underline-offset-2">
+                      Put in her tag
+                    </span>
+                  </button>
+                </li>
+              ) : (
+                <li
+                  key={cow.id}
+                  className="flex min-h-target items-center rounded-density border border-rule bg-canvas px-3 font-heading text-xl font-semibold tabular-nums"
+                >
+                  {tagOf(cow)}
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
       )}
 
       {(drop.cows ?? []).length === 0 ? null : (
@@ -333,27 +380,133 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         </div>
       ) : null}
 
-      {drop.pickedUpOn === undefined && !onSite ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <TagInput
-              label="Add cattle by tag"
-              hint="Type a tag and press Enter. Several at once is fine."
-              value={tags}
-              onChange={setTags}
-            />
-          </div>
-          <Button
-            variant="primary"
-            busy={busy}
-            disabled={tags.length === 0}
-            onClick={() => void add()}
-          >
-            Add
+      {drop.pickedUpOn === undefined && !onSite && all.length > 0 && !addingMore ? (
+        <div className="border-t border-rule pt-3">
+          <Button variant="ghost" onClick={() => setAddingMore(true)}>
+            Add more of their cattle
           </Button>
         </div>
+      ) : drop.pickedUpOn === undefined && !onSite ? (
+        <fieldset className="flex flex-col gap-3 border-t border-rule pt-3">
+          <legend className="sr-only">More of their cattle</legend>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <TagInput label="Add by tag" value={tags} onChange={setTags} />
+              </div>
+              <Button
+                variant="secondary"
+                busy={busy}
+                disabled={tags.length === 0}
+                onClick={() => void add()}
+              >
+                Add
+              </Button>
+            </div>
+            <p className="text-sm text-muted">
+              Type a tag and press Enter. Several at once is fine.
+            </p>
+          </div>
+          <div className="flex items-end gap-2">
+            <div className="w-44">
+              <TextInput
+                label="Or how many, no tags"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={200}
+                value={count}
+                onChange={(event) => setCount(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              busy={busy}
+              disabled={!(Number.parseInt(count, 10) >= 1)}
+              onClick={() => void addUntagged()}
+            >
+              Count them in
+            </Button>
+          </div>
+        </fieldset>
       ) : null}
+
+      {taggingCow === undefined ? null : (
+        <TagCow
+          cow={taggingCow}
+          taken={known}
+          onSave={async (tag) => {
+            const result = await api.tagCow(taggingCow.id, tag);
+            if (!result.ok) {
+              show({ message: "Could not save the tag", tone: "danger" });
+              return;
+            }
+            show({ message: `${tagOf(taggingCow)} is tag ${tag}`, tone: "success" });
+            setTagging(undefined);
+          }}
+          onClose={() => setTagging(undefined)}
+        />
+      )}
     </article>
+  );
+}
+
+/** The tag read off a cow that came in without one, put in later. */
+function TagCow({
+  cow,
+  taken,
+  onSave,
+  onClose,
+}: {
+  cow: { name?: string | undefined; tagNumber?: string | undefined };
+  taken: ReadonlySet<string>;
+  onSave: (tag: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [tag, setTag] = useState("");
+  const [busy, setBusy] = useState(false);
+  const clash = taken.has(tag.trim());
+  const error =
+    tag.trim() === ""
+      ? undefined
+      : clash
+        ? "This owner already has a cow with that tag."
+        : undefined;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (tag.trim() === "" || clash) return;
+    setBusy(true);
+    await onSave(tag.trim());
+    setBusy(false);
+  }
+
+  return (
+    <Modal
+      title={`Tag for ${tagOf(cow)}`}
+      description="What is in her ear. Her breeding and heats carry over to the tag."
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy} disabled={clash}>
+            Save tag
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={(event) => void submit(event)}>
+        <TextInput
+          label="Tag"
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+          required
+          autoFocus
+          {...(error === undefined ? {} : { error })}
+        />
+      </form>
+    </Modal>
   );
 }
 
@@ -372,6 +525,8 @@ function AddOwner({
   const [phone, setPhone] = useState("");
   const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(new Date()));
   const [pickUpOn, setPickUpOn] = useState("");
+  const [head, setHead] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
@@ -389,25 +544,34 @@ function AddOwner({
       phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
       droppedOffOn: dropped,
       pickUpOn: fromDateInput(pickUpOn),
+      tags,
+      head: Math.max(tags.length, Number.parseInt(head, 10) || 0),
     });
     setBusy(false);
     if (!result.ok) {
       show({ message: "Could not add the owner", tone: "danger" });
       return;
     }
-    show({ message: `${name} added to ${group.name}`, tone: "success" });
+    const count = Math.max(tags.length, Number.parseInt(head, 10) || 0);
+    show({
+      message:
+        count === 0
+          ? `${name} added to ${group.name}`
+          : `${name}'s ${count} head added to ${group.name}`,
+      tone: "success",
+    });
     onDone();
   }
 
   return (
     <Modal
-      title="Add an owner"
-      description="Their cattle are added by tag afterwards."
+      title="Cattle dropped off"
+      description="Who brought them and how many is enough. Tags can be put in later from their card."
       onClose={onDone}
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy}>
-            Add owner
+            Add to the group
           </Button>
           <Button onClick={onDone}>Cancel</Button>
         </>
@@ -435,6 +599,22 @@ function AddOwner({
             onChange={(event) => setPhone(event.target.value)}
           />
         ) : null}
+        <TextInput
+          label="How many head came off"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={200}
+          value={head}
+          onChange={(event) => setHead(event.target.value)}
+          hint="Leave it blank if you are adding them by tag below."
+        />
+        <TagInput
+          label="Tags, if you can read them"
+          hint="Type a tag and press Enter. Any you miss are counted in without one."
+          value={tags}
+          onChange={setTags}
+        />
         <div className="grid grid-cols-2 gap-density">
           <TextInput
             label="Dropped off"

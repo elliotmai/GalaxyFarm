@@ -48,6 +48,15 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
 
   const cow = view.cows.find((candidate) => candidate.id === picked);
+  // Ours first, then each owner's bunch: two owners can both have a 12.
+  const byOwner = new Map<string, BreederView["cows"][number][]>();
+  for (const c of view.cows) {
+    const key = c.owner ?? (c.ours ? "Ours" : "Theirs");
+    byOwner.set(key, [...(byOwner.get(key) ?? []), c]);
+  }
+  const bands = [...byOwner].sort(([a], [b]) =>
+    a === "Ours" ? -1 : b === "Ours" ? 1 : a.localeCompare(b),
+  );
   const sireFor = (id: string) => view.cows.find((candidate) => candidate.id === id)?.sire;
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
@@ -197,32 +206,54 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
           Log a heat
         </h2>
         <p className="text-density text-muted">Tap her tag, then say what you saw.</p>
-        <div className="flex flex-wrap gap-2">
-          {view.cows.map((candidate) => {
-            const chosen = candidate.id === picked;
-            return (
-              <button
-                key={candidate.id}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setPicked(chosen ? undefined : candidate.id)}
-                className={[
-                  TAG,
-                  chosen
-                    ? "border-action bg-action text-action-ink"
-                    : candidate.heat === "standing"
-                      ? "border-danger bg-danger/10 text-ink"
+        <div className="flex flex-col gap-4">
+          {bands.map(([owner, cows]) => (
+            <div key={owner} className="flex flex-col gap-2">
+              <h3 className="text-density font-semibold text-muted">
+                {owner} <span className="font-normal tabular-nums">· {cows.length}</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {cows.map((candidate) => {
+                  const chosen = candidate.id === picked;
+                  // In words as well as colour, for sun glare and colour blindness.
+                  const state =
+                    candidate.heat === "standing"
+                      ? "Standing"
                       : candidate.heat === "patch"
-                        ? "border-action bg-action/10 text-ink"
+                        ? "Heat"
                         : candidate.done
-                          ? "border-rule bg-canvas text-muted"
-                          : "border-edge bg-panel text-ink",
-                ].join(" ")}
-              >
-                {candidate.tag}
-              </button>
-            );
-          })}
+                          ? "Bred"
+                          : undefined;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      aria-pressed={chosen}
+                      onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                      className={[
+                        TAG,
+                        "flex-col leading-tight",
+                        chosen
+                          ? "border-action bg-action text-action-ink"
+                          : candidate.heat === "standing"
+                            ? "border-danger bg-danger/10 text-ink"
+                            : candidate.heat === "patch"
+                              ? "border-action bg-action/10 text-ink"
+                              : candidate.done
+                                ? "border-rule bg-canvas text-muted"
+                                : "border-edge bg-panel text-ink",
+                      ].join(" ")}
+                    >
+                      {candidate.tag}
+                      {state === undefined ? null : (
+                        <span className="font-body text-sm font-semibold">{state}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
         {cow === undefined ? null : (
           <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">

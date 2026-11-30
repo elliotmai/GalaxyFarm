@@ -31,6 +31,18 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const herd = groupCattle(facts);
   const { inHeat, watch } = needsBred(facts, now);
   const cow = herd.find((candidate) => candidate.id === picked);
+  // Ours first, then each owner's: in the pen they stand in their owner's
+  // bunch, and two owners can both have a cow tagged 12.
+  const herdByOwner = [
+    { key: "ours", label: "Ours", cows: herd.filter((c) => c.ownership !== "client") },
+    ...[...new Set(herd.filter((c) => c.ownership === "client").map((c) => c.ownerId))].map(
+      (ownerId) => ({
+        key: ownerId ?? "unknown",
+        label: api.contacts.find((contact) => contact.id === ownerId)?.name ?? "Owner not recorded",
+        cows: herd.filter((c) => c.ownership === "client" && c.ownerId === ownerId),
+      }),
+    ),
+  ].filter((band) => band.cows.length > 0);
 
   const at = () => fromDateTimeInput(when) ?? new Date();
 
@@ -82,36 +94,60 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   return (
     <div className="flex flex-col gap-density">
       <Section title="Tap a tag" description="Then say what you saw.">
-        <div className="flex flex-wrap gap-2">
-          {herd.map((candidate) => {
-            const done =
-              carrying(facts, candidate.id) ||
-              bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
-            const hot = liveHeat(facts, candidate.id, now);
-            const chosen = candidate.id === picked;
-            return (
-              <button
-                key={candidate.id}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setPicked(chosen ? undefined : candidate.id)}
-                className={[
-                  TAG_BUTTON,
-                  chosen
-                    ? "border-action bg-action text-action-ink"
-                    : hot?.standing === true
-                      ? "border-danger bg-danger/10 text-ink"
+        <div className="flex flex-col gap-4">
+          {herdByOwner.map((band) => (
+            <div key={band.key} className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-muted">
+                {band.label}
+                <span className="font-normal tabular-nums"> · {band.cows.length}</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {band.cows.map((candidate) => {
+                  const done =
+                    carrying(facts, candidate.id) ||
+                    bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
+                  const hot = liveHeat(facts, candidate.id, now);
+                  const chosen = candidate.id === picked;
+                  // Said in words as well as colour, so it reads in sun glare
+                  // and to anybody who can't tell the red from the blue.
+                  const state =
+                    hot?.standing === true
+                      ? "Standing"
                       : hot !== undefined
-                        ? "border-action bg-action/10 text-ink"
+                        ? "Heat"
                         : done
-                          ? "border-rule bg-canvas text-muted"
-                          : "border-edge bg-panel text-ink",
-                ].join(" ")}
-              >
-                {tagOf(candidate)}
-              </button>
-            );
-          })}
+                          ? "Bred"
+                          : undefined;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      aria-pressed={chosen}
+                      onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                      className={[
+                        TAG_BUTTON,
+                        "flex-col leading-tight",
+                        chosen
+                          ? "border-action bg-action text-action-ink"
+                          : hot?.standing === true
+                            ? "border-danger bg-danger/10 text-ink"
+                            : hot !== undefined
+                              ? "border-action bg-action/10 text-ink"
+                              : done
+                                ? "border-rule bg-canvas text-muted"
+                                : "border-edge bg-panel text-ink",
+                      ].join(" ")}
+                    >
+                      {tagOf(candidate)}
+                      {state === undefined ? null : (
+                        <span className="font-body text-xs font-semibold">{state}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </Section>
 

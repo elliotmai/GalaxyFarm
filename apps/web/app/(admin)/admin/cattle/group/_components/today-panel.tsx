@@ -120,7 +120,13 @@ function StepJob({
                 <span className="font-heading text-2xl font-semibold tabular-nums">
                   {tagOf(cow)}
                 </span>
-                {cow.ownership === "own" ? <Pill tone="identity">Ours</Pill> : null}
+                {cow.ownership === "own" ? (
+                  <Pill tone="identity">Ours</Pill>
+                ) : (
+                  <span className="text-sm text-muted">
+                    {api.contacts.find((contact) => contact.id === cow.ownerId)?.name ?? ""}
+                  </span>
+                )}
                 {left.length < job.steps.length ? (
                   <span className="text-sm text-muted">
                     still needs {left.map((step) => STEP_LABELS[step]).join(" and ")}
