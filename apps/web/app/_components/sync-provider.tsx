@@ -15,7 +15,6 @@ import { loadCursors, saveCursors, verifyCursors } from "@/lib/local/cursors";
 import { localStore, type LocalStore } from "@/lib/local/store";
 import { photoUploader } from "@/lib/photos/uploader";
 import { nextSyncDelay } from "@/lib/sync-schedule";
-import { ZntHerdLoader } from "@/app/_components/znt-herd-loader";
 
 /**
  * Runs the sync loop for the tab (spec §4.2).
@@ -333,10 +332,7 @@ export function SyncProvider({
 
   return (
     <EngineContext.Provider value={engine}>
-      <StatusContext.Provider value={status}>
-        {children}
-        <ZntHerdLoader />
-      </StatusContext.Provider>
+      <StatusContext.Provider value={status}>{children}</StatusContext.Provider>
     </EngineContext.Provider>
   );
 }
