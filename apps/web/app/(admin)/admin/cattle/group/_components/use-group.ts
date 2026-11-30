@@ -368,13 +368,13 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         secondTagColor?: TagColor | undefined;
       },
     ) {
+      const second = tags.secondTag?.trim() || undefined;
       return animalApi.update(id, {
         tagNumber: tags.tagNumber.trim(),
-        ...(tags.tagColor === undefined ? {} : { tagColor: tags.tagColor }),
-        ...(tags.secondTag === undefined || tags.secondTag.trim() === ""
-          ? {}
-          : { secondTag: tags.secondTag.trim() }),
-        ...(tags.secondTagColor === undefined ? {} : { secondTagColor: tags.secondTagColor }),
+        // Said even when empty, so taking a colour or second tag off clears it.
+        tagColor: tags.tagColor,
+        secondTag: second,
+        secondTagColor: second === undefined ? undefined : tags.secondTagColor,
       });
     },
 

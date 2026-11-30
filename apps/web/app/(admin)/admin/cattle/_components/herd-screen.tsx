@@ -510,11 +510,11 @@ export function HerdScreen({
       photoKeys: editing?.photoKeys ?? [],
       ...(draft.name.trim() === "" ? {} : { name: draft.name.trim() }),
       ...(draft.tagNumber.trim() === "" ? {} : { tagNumber: draft.tagNumber.trim() }),
-      ...(draft.tagColor === undefined ? {} : { tagColor: draft.tagColor }),
-      ...(draft.secondTag.trim() === "" ? {} : { secondTag: draft.secondTag.trim() }),
-      ...(draft.secondTag.trim() === "" || draft.secondTagColor === undefined
-        ? {}
-        : { secondTagColor: draft.secondTagColor }),
+      // Always said, even when empty, so clearing a colour or the second tag
+      // on an edit actually clears it rather than leaving the old one.
+      tagColor: draft.tagColor,
+      secondTag: draft.secondTag.trim() === "" ? undefined : draft.secondTag.trim(),
+      secondTagColor: draft.secondTag.trim() === "" ? undefined : draft.secondTagColor,
       ...(draft.dob === "" ? {} : { dob: new Date(`${draft.dob}T00:00:00Z`) }),
       ...(draft.safetyNotes.trim() === "" ? {} : { safetyNotes: draft.safetyNotes.trim() }),
       ...(draft.notes.trim() === "" ? {} : { notes: draft.notes.trim() }),
