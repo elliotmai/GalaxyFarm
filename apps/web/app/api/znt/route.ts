@@ -10,8 +10,11 @@ import { saveZntLink, serverZntHerd, syncZntFeedings, zntConfig, zntServes } fro
 /**
  * ZNT's breeding herd, for the day sheet and the Connected apps page.
  *
- *   GET  /api/znt → { connected: false } | { connected: true, herd }
- *   POST /api/znt { zoneId, feedTypeId, timeOfDay } → { ok: true, herd }
+ *   GET  /api/znt → { propertyId, connected: false } | { propertyId, connected: true, herd }
+ *   POST /api/znt { zoneId, feedTypeId, timeOfDay } → { ok: true, propertyId, herd? }
+ *
+ * `herd` is left out of a POST answer when the save went through but ZNT did
+ * not answer the read after it.
  *
  * Reading takes `care.read` or `records.read`: the housesitter and the barn
  * kiosk feed the herd too. Linking it takes `integrations.manage`. A read also
@@ -35,15 +38,18 @@ export async function GET() {
   }
   const config = zntConfig();
   if (config === undefined || !zntServes(config, actor.propertyId)) {
-    return NextResponse.json({ connected: false });
+    return NextResponse.json({ propertyId: actor.propertyId, connected: false });
   }
   const herd = await serverZntHerd(actor.propertyId);
   if (herd === undefined) {
-    return NextResponse.json({ connected: true, error: "unreachable" }, { status: 503 });
+    return NextResponse.json(
+      { propertyId: actor.propertyId, connected: true, error: "unreachable" },
+      { status: 503 },
+    );
   }
   await syncZntFeedings(database(), actor.propertyId);
   return NextResponse.json(
-    { connected: true, herd },
+    { propertyId: actor.propertyId, connected: true, herd },
     { headers: { "cache-control": "private, no-store" } },
   );
 }
@@ -63,7 +69,6 @@ export async function POST(request: Request) {
     );
   try {
     await saveZntLink(actor.propertyId, parsed.data);
-    return NextResponse.json({ ok: true, herd: await serverZntHerd(actor.propertyId) });
   } catch (error) {
     console.error("[znt:link]", error instanceof Error ? error.message : error);
     return NextResponse.json(
@@ -71,4 +76,9 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  return NextResponse.json({
+    ok: true,
+    propertyId: actor.propertyId,
+    herd: await serverZntHerd(actor.propertyId),
+  });
 }

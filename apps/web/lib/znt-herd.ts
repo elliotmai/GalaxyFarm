@@ -214,35 +214,61 @@ export function tripPounds(input: {
 }
 
 /* ------------------------------------------------------------------------
- * The browser's copy: what the last /api/znt said, so the day sheet shows the
- * herd's chore offline and before the fetch returns.
+ * The browser's copy: what the last /api/znt said for this property, so the
+ * day sheet shows the herd's chore offline and before the fetch returns.
+ * Screens read it with `useZntHerd` (`use-znt-herd.ts`), which re-renders
+ * them when a new copy arrives. The server never uses this copy.
  * ---------------------------------------------------------------------- */
 
 const STORAGE_KEY = "galaxyfarm.znt-herd";
-let cached: ZntHerd | undefined;
+interface Copy {
+  readonly propertyId: string;
+  readonly herd: ZntHerd | undefined;
+}
+let copy: Copy | undefined;
 let loaded = false;
+const listeners = new Set<() => void>();
 
-export function cachedZntHerd(): ZntHerd | undefined {
+function load(): Copy | undefined {
   if (!loaded && typeof window !== "undefined") {
     loaded = true;
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw !== null) cached = JSON.parse(raw) as ZntHerd;
+      const parsed = raw === null ? undefined : (JSON.parse(raw) as Partial<Copy>);
+      copy =
+        typeof parsed?.propertyId === "string"
+          ? { propertyId: parsed.propertyId, herd: parsed.herd }
+          : undefined;
     } catch {
-      cached = undefined;
+      copy = undefined;
     }
   }
-  return cached;
+  return copy;
 }
 
-export function rememberZntHerd(herd: ZntHerd | undefined): void {
-  cached = herd;
+/** The last herd this browser heard about for this property, if any. */
+export function cachedZntHerd(propertyId: string | undefined): ZntHerd | undefined {
+  const current = load();
+  return propertyId !== undefined && current?.propertyId === propertyId ? current.herd : undefined;
+}
+
+export function rememberZntHerd(propertyId: string, herd: ZntHerd | undefined): void {
+  copy = { propertyId, herd };
   loaded = true;
-  if (typeof window === "undefined") return;
-  try {
-    if (herd === undefined) window.localStorage.removeItem(STORAGE_KEY);
-    else window.localStorage.setItem(STORAGE_KEY, JSON.stringify(herd));
-  } catch {
-    // Private mode: this visit only.
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+    } catch {
+      // Private mode: this visit only.
+    }
   }
+  for (const listener of listeners) listener();
+}
+
+export function subscribeZntHerd(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    // crud-guard: allow-unconfirmed — drops an in-memory listener, nothing persisted.
+    listeners.delete(listener);
+  };
 }

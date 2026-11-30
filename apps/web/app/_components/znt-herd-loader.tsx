@@ -21,9 +21,13 @@ export function ZntHerdLoader() {
       try {
         const response = await fetch("/api/znt", { cache: "no-store" });
         if (!response.ok) return;
-        const body = (await response.json()) as { connected: boolean; herd?: ZntHerd };
+        const body = (await response.json()) as {
+          propertyId: string;
+          connected: boolean;
+          herd?: ZntHerd;
+        };
         if (!live) return;
-        rememberZntHerd(body.connected ? body.herd : undefined);
+        rememberZntHerd(body.propertyId, body.connected ? body.herd : undefined);
       } catch {
         // No signal: keep what we had.
       }

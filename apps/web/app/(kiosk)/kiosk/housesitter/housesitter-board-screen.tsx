@@ -33,6 +33,7 @@ import type { PeopleNames } from "@/lib/people-names";
 import { guideForSitter } from "@/lib/care-guide-selection";
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
+import { useZntHerd } from "@/lib/use-znt-herd";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -69,6 +70,7 @@ export function HousesitterBoardScreen({
 
   const guide = guideForSitter(store.guides);
   const now = useMemo(() => new Date(), []);
+  const zntHerd = useZntHerd(propertyId);
   const trip = useMemo(() => currentTrip(store.trips, now), [store.trips, now]);
   const today = useMemo(() => {
     // Feeding rides the plans rather than a template written beside them —
@@ -79,6 +81,7 @@ export function HousesitterBoardScreen({
         feedingChoreText({ zones: store.zones, feeds: store.feeds, propertyId }),
         now,
         now,
+        zntHerd,
       ),
       // The egg round rides the flocks (§5.4), not a template.
       ...eggChoresFor(
@@ -98,6 +101,7 @@ export function HousesitterBoardScreen({
     store.flockAdjustments,
     propertyId,
     now,
+    zntHerd,
   ]);
 
   const progress = choreProgress(today);

@@ -27,6 +27,7 @@ import { LBS_PER_HEAD, rememberZntHerd, type ZntHerd } from "@/lib/znt-herd";
 type State =
   | { readonly kind: "loading" }
   | { readonly kind: "off" }
+  | { readonly kind: "denied" }
   | { readonly kind: "unreachable" }
   | { readonly kind: "on"; readonly herd: ZntHerd };
 
@@ -45,6 +46,10 @@ export function ZntLinkCard({ propertyId }: { readonly propertyId: Ulid }) {
     let live = true;
     void fetch("/api/znt", { cache: "no-store" })
       .then(async (response) => {
+        if (response.status === 401 || response.status === 403) {
+          if (live) setState({ kind: "denied" });
+          return;
+        }
         const body = (await response.json()) as { connected: boolean; herd?: ZntHerd };
         if (!live) return;
         if (!body.connected) setState({ kind: "off" });
@@ -72,14 +77,23 @@ export function ZntLinkCard({ propertyId }: { readonly propertyId: Ulid }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ zoneId, feedTypeId, timeOfDay }),
       });
-      const body = (await response.json()) as { ok?: boolean; herd?: ZntHerd; error?: string };
-      if (!response.ok || body.herd === undefined) {
+      const body = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        propertyId?: string;
+        herd?: ZntHerd;
+        error?: string;
+      };
+      if (!response.ok || body.ok !== true) {
         show({ message: body.error ?? "Could not save the link", tone: "danger" });
         return;
       }
-      rememberZntHerd(body.herd);
-      setState({ kind: "on", herd: body.herd });
+      if (body.herd !== undefined) {
+        rememberZntHerd(body.propertyId ?? propertyId, body.herd);
+        setState({ kind: "on", herd: body.herd });
+      }
       show({ message: "Linked. The cattle feed chore is on today's sheet." });
+    } catch {
+      show({ message: "Could not save the link", tone: "danger" });
     } finally {
       setSaving(false);
     }
@@ -102,6 +116,10 @@ export function ZntLinkCard({ propertyId }: { readonly propertyId: Ulid }) {
               Set HIVE_ZNT_DATABASE_URL on the farm's Netlify site to Hive's znt_farm login, then
               come back here.
             </p>
+          </Callout>
+        ) : state.kind === "denied" ? (
+          <Callout tone="neutral" title="You cannot see ZNT's herd">
+            <p>Linking ZNT needs a farm manager's account.</p>
           </Callout>
         ) : state.kind === "unreachable" ? (
           <Callout tone="danger" title="ZNT did not answer">

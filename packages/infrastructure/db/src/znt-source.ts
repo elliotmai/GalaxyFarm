@@ -51,7 +51,7 @@ async function householdOf(sql: postgres.Sql): Promise<string> {
 }
 
 export function createZntSource(url: string): ZntSource {
-  const sql = postgres(url, { ...connectionConfig({ connectTimeoutSeconds: 10 }) });
+  const sql = postgres(url, { ...connectionConfig({ connectTimeoutSeconds: 5 }) });
   let household: Promise<string> | undefined;
   const householdId = () => {
     household ??= householdOf(sql).catch((error: unknown) => {

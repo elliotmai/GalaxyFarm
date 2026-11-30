@@ -5,9 +5,11 @@ import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { feedingChoreText, feedingChoresFor } from "../lib/feeding-chores.js";
 import {
+  cachedZntHerd,
   herdFromDocs,
   isLinkedTripKey,
   parseLink,
+  rememberZntHerd,
   tripPounds,
   zntFeedingId,
   zntHerdPlan,
@@ -116,7 +118,11 @@ describe("the feed chore", () => {
     expect(entries).toHaveLength(2);
   });
 
-  it("adds nothing when the farm is not linked", () => {
+  it("adds nothing when the farm is not linked, or the browser's copy is for another property", () => {
+    rememberZntHerd(PROPERTY, herd);
+    expect(cachedZntHerd(PROPERTY)).toBe(herd);
+    expect(cachedZntHerd("01ARZ3NDEKTSV4RRFFQ69G5FP2")).toBeUndefined();
+    expect(feedingChoresFor([residents("evening")], TEXT, DATE, DATE)).toHaveLength(1);
     expect(feedingChoresFor([residents("evening")], TEXT, DATE, DATE, undefined)).toHaveLength(1);
   });
 });

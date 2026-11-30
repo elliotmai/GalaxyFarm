@@ -10,7 +10,6 @@ import type { FeedType } from "@galaxy-farm/module-feed";
 import {
   herdFromDocs,
   isLinkedTripKey,
-  rememberZntHerd,
   tripPounds,
   zntFeedingId,
   type ZntHerd,
@@ -55,19 +54,24 @@ export function zntSource(config: ZntConfig): ZntSource {
 
 /** Re-read at most this often; the head count changes when a trailer comes in. */
 const FRESH_MS = 30_000;
+/** After a failed read, wait this long before trying ZNT again, so a ZNT outage never holds up the farm's own writes. */
+const BACK_OFF_MS = 60_000;
 let last: { at: number; herd: ZntHerd } | undefined;
+let failedAt: number | undefined;
 
 /** The herd for this property, or nothing when the farm is not linked or ZNT is unreachable. */
 export async function serverZntHerd(propertyId: string): Promise<ZntHerd | undefined> {
   const config = zntConfig();
   if (config === undefined || !zntServes(config, propertyId)) return undefined;
   if (last !== undefined && Date.now() - last.at < FRESH_MS) return last.herd;
+  if (failedAt !== undefined && Date.now() - failedAt < BACK_OFF_MS) return last?.herd;
   try {
     const herd = herdFromDocs(await zntSource(config).read());
     last = { at: Date.now(), herd };
-    rememberZntHerd(herd);
+    failedAt = undefined;
     return herd;
   } catch (error) {
+    failedAt = Date.now();
     console.error("[znt:read]", error instanceof Error ? error.message : error);
     return last?.herd;
   }
@@ -79,6 +83,7 @@ export async function saveZntLink(propertyId: string, link: ZntLink): Promise<vo
     throw new Error("ZNT is not connected");
   await zntSource(config).saveSettings({ ...link });
   last = undefined;
+  failedAt = undefined;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -100,7 +105,11 @@ const touchesTasks = (entries: readonly OutboxEntry[]): boolean =>
  *
  * A tick that has no feeding in ZNT gets one (the pounds that went out on
  * that trip, the head fed); an untick, or a deleted tick, takes its feeding
- * back. Idempotent and keyed by the chore, so it is safe to run after every
+ * back, even when the link has since moved to another pasture or time. While
+ * ZNT has no breeding cattle on the place nothing is recorded: the farm's own
+ * cattle alone are not ZNT's feed. A tick caught up later (ZNT was down when
+ * it was made) is worked out from the herd and plans as they are now, which
+ * can differ from that day's by a trailer's worth of head. Idempotent and keyed by the chore, so it is safe to run after every
  * write, from every writer, and again on a retry. A failure is logged and
  * never costs the farm its write: the next write or read tries again.
  */
@@ -119,26 +128,30 @@ export async function syncZntFeedings(
 
     const query = { propertyId: propertyId as Ulid };
     const since = Date.now() - LOOK_BACK_DAYS * DAY_MS;
-    const ticks = (
+    // Every pasture-trip tick in the window, so a feeding written under an
+    // earlier link is still taken back when its tick is undone.
+    const tripTicks = (
       await repositoryFor<Task>(db, "tasks").list({ ...query, includeDeleted: true })
     ).filter(
       (task) =>
-        isLinkedTripKey(task.sourceKey, link) &&
+        (task.sourceKey?.startsWith("feeding:zone:") ?? false) &&
         (dayOfKey(task.sourceKey ?? "")?.getTime() ?? 0) >= since,
     );
-    if (ticks.length === 0) return { added: 0, removed: 0 };
+    if (tripTicks.length === 0) return { added: 0, removed: 0 };
+    const ticks = tripTicks.filter((task) => isLinkedTripKey(task.sourceKey, link));
 
     const zntSide = zntSource(config);
     const written = new Set(
-      await zntSide.feedingsWritten(ticks.map((task) => zntFeedingId(task.sourceKey ?? ""))),
+      await zntSide.feedingsWritten(tripTicks.map((task) => zntFeedingId(task.sourceKey ?? ""))),
     );
     const done = (task: Task) =>
       task.completedAt !== undefined && task.completedAt !== null && task.deletedAt === undefined;
-    const doneKeys = new Set(ticks.filter(done).map((task) => task.sourceKey));
+    const doneKeys = new Set(tripTicks.filter(done).map((task) => task.sourceKey));
 
-    const toAdd = ticks.filter(
-      (task) => done(task) && !written.has(zntFeedingId(task.sourceKey ?? "")),
-    );
+    const toAdd =
+      herd.breedingHead > 0
+        ? ticks.filter((task) => done(task) && !written.has(zntFeedingId(task.sourceKey ?? "")))
+        : [];
     // Two rows can answer one trip (a tick, an untick, a tick again on another device).
     const toRemove = [...written].filter((id) => !doneKeys.has(id.slice(3)));
 
