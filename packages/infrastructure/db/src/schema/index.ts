@@ -451,6 +451,16 @@ export const breedingGroups = pgTable(
     feedingPlanId: text("feeding_plan_id"),
     closedOn: timestamp("closed_on", { withTimezone: true, mode: "date" }),
     notes: text("notes"),
+    /** The bull planned for each of our own cows. See migration 0051. */
+    cows: jsonb("cows").$type<
+      {
+        animalId: string;
+        sireName?: string;
+        semenSource?: string;
+        semenInventoryId?: string;
+        calfId?: string;
+      }[]
+    >(),
   },
   baseIndexes("breeding_groups"),
 );

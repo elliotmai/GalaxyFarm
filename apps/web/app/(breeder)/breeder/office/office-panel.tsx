@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { OfficeBoard } from "@/app/_components/office-board";
+import { OfficeGroups } from "./office-groups";
+import { OfficeHay } from "./office-hay";
 import { OfficeTank } from "./office-tank";
 import type { OfficeNote, OfficeView } from "@/lib/office-store";
 
@@ -53,6 +55,8 @@ export function OfficePanel({
 
       <OfficeBoard notes={notes} unavailable={notesUnavailable} />
 
+      {officeUnavailable ? null : <OfficeGroups groups={office.groups} />}
+
       <OfficeTank tank={office.tank} straws={office.straws} unavailable={officeUnavailable} />
 
       <section className="flex flex-col gap-3" aria-labelledby="office-moves">
@@ -81,6 +85,8 @@ export function OfficePanel({
           </ul>
         )}
       </section>
+
+      {officeUnavailable ? null : <OfficeHay hay={office.hay} />}
     </div>
   );
 }

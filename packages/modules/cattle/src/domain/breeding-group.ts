@@ -48,6 +48,11 @@ export interface BreedingGroup extends BaseRecord {
   /** Set when the group is over and should leave Today. */
   readonly closedOn?: Date | undefined;
   readonly notes?: string | undefined;
+  /**
+   * The bull planned for each of our own cows. A customer's cow keeps hers
+   * on her drop-off instead. See migration 0051.
+   */
+  readonly cows?: readonly GroupCowPlan[] | undefined;
 }
 
 export const breedingGroupSchema = baseRecordSchema.extend({
@@ -57,6 +62,7 @@ export const breedingGroupSchema = baseRecordSchema.extend({
   feedingPlanId: ulidSchema.optional(),
   closedOn: z.coerce.date().optional(),
   notes: z.string().max(5000).optional(),
+  cows: z.lazy(() => z.array(groupCowPlanSchema)).optional(),
 }) as unknown as z.ZodType<BreedingGroup>;
 
 /**

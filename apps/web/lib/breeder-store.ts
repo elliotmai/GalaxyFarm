@@ -27,6 +27,7 @@ import {
   type BreedingGroup,
   type BreedingRecord,
   type CalvingRecord,
+  type GroupCowPlan,
   type GroupDropOff,
   type GroupFacts,
   type GroupPhase,
@@ -34,6 +35,7 @@ import {
   type ProtocolStepLog,
   type SemenInventory,
   drawStraw,
+  tankLocation,
 } from "@galaxy-farm/module-cattle";
 
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
@@ -187,6 +189,20 @@ export interface BreederCow {
   readonly heat?: "standing" | "patch" | undefined;
   /** The sire the owner picked for her, if any. */
   readonly sire?: string | undefined;
+  /** Her owner, a contact; unset for ours. Picks whose straws she can have. */
+  readonly ownerId?: Ulid | undefined;
+  /** The straw planned for her, when it is in our tank. */
+  readonly strawId?: Ulid | undefined;
+}
+
+/** A cane in the tank he can breed from: ours, or the cow's owner's. */
+export interface BreederStraw {
+  readonly id: Ulid;
+  readonly sireName: string;
+  readonly strawsOnHand: number;
+  readonly where?: string | undefined;
+  /** A customer's straws; unset for ours. */
+  readonly ownerId?: Ulid | undefined;
 }
 
 /** A breeding day at an owner's own farm: where, when, and their cows. */
@@ -220,11 +236,18 @@ export interface BreederView {
     readonly standing: boolean;
     readonly firstSeen: Date;
     readonly breedBy: Date;
+    /**
+     * The AM/PM rule, as he reads it: seen in the morning, bred that
+     * evening; seen in the evening, bred next morning.
+     */
+    readonly when: "AM" | "PM";
   }[];
   readonly watch: readonly string[];
   readonly cows: readonly BreederCow[];
   readonly visits: readonly BreederVisit[];
   readonly feedings: readonly BreederFeeding[];
+  /** What is in the tank, to pick a bull from. */
+  readonly tank: readonly BreederStraw[];
 }
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
@@ -287,15 +310,29 @@ export const EMPTY_BREEDER_VIEW: BreederView = {
   cows: [],
   visits: [],
   feedings: [],
+  tank: [],
 };
 
-/** The sire picked for a cow on her drop-off, if any. */
-function sireOf(facts: GroupFacts<Animal>, animalId: Ulid): string | undefined {
+/** Her plan for this group: on her drop-off, or on the group for ours. */
+function planIn(
+  facts: GroupFacts<Animal>,
+  group: BreedingGroup,
+  animalId: Ulid,
+): GroupCowPlan | undefined {
   for (const drop of facts.dropOffs as readonly GroupDropOff[]) {
     const plan = drop.cows?.find((entry) => entry.animalId === animalId);
-    if (plan?.sireName !== undefined) return plan.sireName;
+    if (plan !== undefined) return plan;
   }
-  return undefined;
+  return group.cows?.find((entry) => entry.animalId === animalId);
+}
+
+/** The sire picked for a cow, if any. */
+function sireOf(
+  facts: GroupFacts<Animal>,
+  group: BreedingGroup,
+  animalId: Ulid,
+): string | undefined {
+  return planIn(facts, group, animalId)?.sireName;
 }
 
 /** Breeding days at owners' farms still to do in this group. */
@@ -334,9 +371,24 @@ export async function breederView(
           : (contacts.find((contact) => contact.id === cow.ownerId)?.name ?? "Owner not recorded"),
       done: carrying(facts, cow.id) || bredInGroup(facts, cow.id, facts.breedings) !== undefined,
       heat: heat === undefined ? undefined : heat.standing ? "standing" : "patch",
-      sire: sireOf(facts, cow.id),
+      sire: sireOf(facts, group, cow.id),
+      ...(cow.ownership === "client" && cow.ownerId !== undefined ? { ownerId: cow.ownerId } : {}),
+      ...(planIn(facts, group, cow.id)?.semenInventoryId === undefined
+        ? {}
+        : { strawId: planIn(facts, group, cow.id)?.semenInventoryId }),
     };
   });
+  const straws = await repositoryFor<SemenInventory>(db, "semenInventory").list({ propertyId });
+  const tank = straws
+    .filter((straw) => straw.strawsOnHand > 0)
+    .map((straw): BreederStraw => ({
+      id: straw.id,
+      sireName: straw.sireName,
+      strawsOnHand: straw.strawsOnHand,
+      where: tankLocation(straw),
+      ...(straw.ownerContactId === undefined ? {} : { ownerId: straw.ownerContactId }),
+    }))
+    .sort((a, b) => a.sireName.localeCompare(b.sireName));
   const visits = openVisits(facts).map((drop): BreederVisit => ({
     id: drop.id,
     owner: contacts.find((contact) => contact.id === drop.ownerId)?.name ?? "Owner",
@@ -349,7 +401,11 @@ export async function breederView(
         tag: tagOf(cow),
         ours: false,
         done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
-        sire: sireOf(facts, cow.id),
+        sire: sireOf(facts, group, cow.id),
+        ownerId: drop.ownerId,
+        ...(planIn(facts, group, cow.id)?.semenInventoryId === undefined
+          ? {}
+          : { strawId: planIn(facts, group, cow.id)?.semenInventoryId }),
       })),
   }));
 
@@ -362,11 +418,15 @@ export async function breederView(
       standing: heat.standing,
       firstSeen: clock.off(heat.first),
       breedBy: clock.off(breedBy),
+      // breedBy is on the farm's wall clock here (built in local time), so
+      // its hours are the farm's.
+      when: breedBy.getHours() < 12 ? ("AM" as const) : ("PM" as const),
     })),
     watch: watch.map(tagOf),
     cows,
     visits,
     feedings: await groupFeedings(propertyId, group, wallNow, db),
+    tank,
   };
 }
 
@@ -486,13 +546,32 @@ export async function breederLogHeat(
 }
 
 export async function breederMarkBred(
-  input: { propertyId: Ulid; deviceId: string; animalId: Ulid; at: Date },
+  input: {
+    propertyId: Ulid;
+    deviceId: string;
+    animalId: Ulid;
+    at: Date;
+    /** The cane he bred her from, when he picked one on the day. */
+    strawId?: Ulid | undefined;
+    /** Anything he typed, which is optional. */
+    note?: string | undefined;
+  },
   db: Database = database(),
 ): Promise<BreederOutcome> {
   const now = new Date();
   const group = await inGroup(input.propertyId, input.animalId, now, db);
   if (group === undefined) return { ok: false, reason: "That cow is not in the breeding group." };
-  const plan = await planFor(input.propertyId, group.id, input.animalId, db);
+  const plan = await planFor(input.propertyId, group, input.animalId, db);
+  const picked =
+    input.strawId === undefined
+      ? undefined
+      : await strawFor(input.propertyId, input.animalId, input.strawId, db);
+  if (input.strawId !== undefined && picked === undefined) {
+    return { ok: false, reason: "That bull is not in the tank for her." };
+  }
+  const strawId = picked?.id ?? plan?.semenInventoryId;
+  const sireName = picked?.sireName ?? plan?.sireName;
+  const note = input.note?.trim().slice(0, 500);
   const record = {
     id: encodeUlid(now.getTime()),
     propertyId: input.propertyId,
@@ -502,29 +581,132 @@ export async function breederMarkBred(
     method: "AI",
     date: input.at,
     groupId: group.id,
-    // The sire and straw the owner and the farm planned for her.
-    ...(plan?.sireName === undefined ? {} : { sireName: plan.sireName }),
-    ...(plan?.semenInventoryId === undefined ? {} : { semenInventoryId: plan.semenInventoryId }),
+    // The bull he picked on the day, or the one planned for her.
+    ...(sireName === undefined ? {} : { sireName }),
+    ...(strawId === undefined ? {} : { semenInventoryId: strawId }),
+    ...(note === undefined || note === "" ? {} : { notes: note }),
   };
   if (!breedingRecordSchema.safeParse(record).success) {
     return { ok: false, reason: "That breeding could not be saved." };
   }
   const result = await create(db, input.propertyId, input.deviceId, "breedingRecords", record, now);
-  if (result.ok && plan?.semenSource === "stock" && plan.semenInventoryId !== undefined) {
-    await drawPlannedStraw(input.propertyId, input.deviceId, plan.semenInventoryId, now, db);
+  // A straw in our tank comes off the count, whoever owns it.
+  if (result.ok && strawId !== undefined) {
+    await drawPlannedStraw(input.propertyId, input.deviceId, strawId, now, db);
   }
   return result;
 }
 
-/** Her plan on the group's drop-off: sire, semen source and straw. */
-async function planFor(propertyId: Ulid, groupId: Ulid, animalId: Ulid, db: Database) {
+/**
+ * A cane she can be bred from: in our tank, with straws left, and either ours
+ * or her own owner's. One customer's semen never goes in another's cow.
+ */
+async function strawFor(
+  propertyId: Ulid,
+  animalId: Ulid,
+  strawId: Ulid,
+  db: Database,
+): Promise<SemenInventory | undefined> {
+  const [straw, cow] = await Promise.all([
+    repositoryFor<SemenInventory>(db, "semenInventory").findById(strawId),
+    repositoryFor<Animal>(db, "animals").findById(animalId),
+  ]);
+  if (straw === undefined || straw.propertyId !== propertyId || straw.deletedAt !== undefined) {
+    return undefined;
+  }
+  if (straw.ownerContactId === undefined) return straw;
+  return cow?.ownership === "client" && cow.ownerId === straw.ownerContactId ? straw : undefined;
+}
+
+/** Her plan for this group: on her drop-off, or on the group for ours. */
+async function planFor(propertyId: Ulid, group: BreedingGroup, animalId: Ulid, db: Database) {
   const drops = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId });
   for (const drop of drops) {
-    if (drop.groupId !== groupId || drop.pickedUpOn !== undefined) continue;
+    if (drop.groupId !== group.id || drop.pickedUpOn !== undefined) continue;
     const plan = drop.cows?.find((entry) => entry.animalId === animalId);
     if (plan !== undefined) return plan;
   }
-  return undefined;
+  return group.cows?.find((entry) => entry.animalId === animalId);
+}
+
+/**
+ * Plan her bull ahead of breeding day, or take the plan off. A customer's cow
+ * keeps her plan on her drop-off, where the Customers screen set it; ours
+ * keep theirs on the group.
+ */
+export async function breederPlanBull(
+  input: { propertyId: Ulid; deviceId: string; animalId: Ulid; strawId?: Ulid | undefined },
+  db: Database = database(),
+): Promise<BreederOutcome> {
+  const now = new Date();
+  const group = await inGroup(input.propertyId, input.animalId, now, db);
+  if (group === undefined) return { ok: false, reason: "That cow is not in the breeding group." };
+  const straw =
+    input.strawId === undefined
+      ? undefined
+      : await strawFor(input.propertyId, input.animalId, input.strawId, db);
+  if (input.strawId !== undefined && straw === undefined) {
+    return { ok: false, reason: "That bull is not in the tank for her." };
+  }
+  const plan = (old: GroupCowPlan | undefined): GroupCowPlan => {
+    const {
+      sireName: _sire,
+      semenInventoryId: _straw,
+      semenSource: _source,
+      ...rest
+    } = old ?? {
+      animalId: input.animalId,
+    };
+    return straw === undefined
+      ? { ...rest, animalId: input.animalId }
+      : {
+          ...rest,
+          animalId: input.animalId,
+          sireName: straw.sireName,
+          semenInventoryId: straw.id,
+          semenSource: straw.ownerContactId === undefined ? "stock" : "owner",
+        };
+  };
+
+  const drops = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({
+    propertyId: input.propertyId,
+  });
+  const drop = drops.find(
+    (entry) =>
+      entry.groupId === group.id &&
+      entry.pickedUpOn === undefined &&
+      entry.animalIds.includes(input.animalId),
+  );
+  const write =
+    drop !== undefined
+      ? {
+          entity: "groupDropOffs" as const,
+          operation: "update" as const,
+          recordId: drop.id,
+          before: drop,
+          after: {
+            ...drop,
+            cows: [
+              ...(drop.cows ?? []).filter((entry) => entry.animalId !== input.animalId),
+              plan(drop.cows?.find((entry) => entry.animalId === input.animalId)),
+            ],
+          },
+        }
+      : {
+          entity: "breedingGroups" as const,
+          operation: "update" as const,
+          recordId: group.id,
+          before: group,
+          after: {
+            ...group,
+            cows: [
+              ...(group.cows ?? []).filter((entry) => entry.animalId !== input.animalId),
+              plan(group.cows?.find((entry) => entry.animalId === input.animalId)),
+            ],
+          },
+        };
+  const outcome = await writeRecords(db, input.propertyId, input.deviceId, [write], now);
+  return outcome.ok ? { ok: true, id: input.animalId } : { ok: false, reason: outcome.error };
 }
 
 /**

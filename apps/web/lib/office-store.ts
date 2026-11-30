@@ -10,8 +10,10 @@ import {
   type GroupDropOff,
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
+import { feedPurchaseSchema, type FeedPurchase, type FeedType } from "@galaxy-farm/module-feed";
 
 import { database } from "@/lib/credential-store";
+import { writeRecords } from "@/lib/server-write";
 
 /**
  * The ZNT office (spec §5.2): the whiteboard, the tank and who is coming and
@@ -164,13 +166,34 @@ export interface Movement {
   readonly head: number;
 }
 
+/** A group as he draws it on the board: the day the CIDRs go in. */
+export interface GroupRow {
+  readonly id: Ulid;
+  readonly name: string;
+  readonly startsOn: Date;
+}
+
+/** Hay coming in: what it is counted in, and who brings it. */
+export interface HayView {
+  readonly feedTypeId: Ulid;
+  readonly name: string;
+  readonly unit: string;
+  readonly vendors: readonly { readonly id: Ulid; readonly name: string }[];
+  /** Whoever brought the last load, offered first. */
+  readonly lastVendorId?: Ulid | undefined;
+  readonly last?:
+    { readonly quantity: number; readonly on: Date; readonly from?: string } | undefined;
+}
+
 export interface OfficeView {
   readonly tank: readonly TankLine[];
   readonly straws: number;
   readonly movements: readonly Movement[];
+  readonly groups: readonly GroupRow[];
+  readonly hay?: HayView | undefined;
 }
 
-export const EMPTY_OFFICE_VIEW: OfficeView = { tank: [], straws: 0, movements: [] };
+export const EMPTY_OFFICE_VIEW: OfficeView = { tank: [], straws: 0, movements: [], groups: [] };
 
 /** Two weeks either side is what fits on the board and still matters. */
 const WINDOW_MS = 14 * 24 * 3600_000;
@@ -180,11 +203,13 @@ export async function officeView(
   now: Date,
   db: Database = database(),
 ): Promise<OfficeView> {
-  const [straws, groups, drops, contacts] = await Promise.all([
+  const [straws, groups, drops, contacts, feeds, purchases] = await Promise.all([
     repositoryFor<SemenInventory>(db, "semenInventory").list({ propertyId }),
     repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
     repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),
     repositoryFor<Contact>(db, "contacts").list({ propertyId }),
+    repositoryFor<FeedType>(db, "feedTypes").list({ propertyId }),
+    repositoryFor<FeedPurchase>(db, "feedPurchases").list({ propertyId }),
   ]);
 
   const nameOf = new Map(contacts.map((contact) => [contact.id, contact.name]));
@@ -242,9 +267,105 @@ export async function officeView(
     })
     .sort((a, b) => a.on.getTime() - b.on.getTime());
 
+  // The season as the board holds it: this group and the next ones, and the
+  // last couple gone by, crossed off.
+  const seasonFrom = now.getTime() - 60 * 24 * 3600_000;
+  const groupRows = groups
+    .filter((one) => new Date(one.startsOn).getTime() >= seasonFrom)
+    .sort((a, b) => new Date(a.startsOn).getTime() - new Date(b.startsOn).getTime())
+    .slice(0, 8)
+    .map((one): GroupRow => ({ id: one.id, name: one.name, startsOn: new Date(one.startsOn) }));
+
   return {
     tank,
     straws: straws.reduce((total, straw) => total + straw.strawsOnHand, 0),
     movements,
+    groups: groupRows,
+    hay: hayView(feeds, purchases, contacts),
   };
+}
+
+function hayView(
+  feeds: readonly FeedType[],
+  purchases: readonly FeedPurchase[],
+  contacts: readonly Contact[],
+): HayView | undefined {
+  const hay = feeds.find((feed) => feed.active && feed.category === "hay");
+  if (hay === undefined) return undefined;
+  const loads = purchases
+    .filter((load) => load.feedTypeId === hay.id)
+    .sort((a, b) => new Date(b.purchasedOn).getTime() - new Date(a.purchasedOn).getTime());
+  const last = loads[0];
+  const nameOf = new Map(contacts.map((contact) => [contact.id, contact.name]));
+  const from = last?.vendorContactId === undefined ? undefined : nameOf.get(last.vendorContactId);
+  return {
+    feedTypeId: hay.id,
+    name: hay.name,
+    unit: hay.unit,
+    vendors: contacts
+      .map((contact) => ({ id: contact.id, name: contact.name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    ...(last?.vendorContactId === undefined ? {} : { lastVendorId: last.vendorContactId }),
+    ...(last === undefined
+      ? {}
+      : {
+          last: {
+            quantity: last.quantity,
+            on: new Date(last.purchasedOn),
+            ...(from === undefined ? {} : { from }),
+          },
+        }),
+  };
+}
+
+/**
+ * A load of hay dropped off (Eli: Randy brings it, and it is ours). Counted
+ * now; the bill, if any, is added on the Feed screen later.
+ */
+export async function logHay(
+  input: {
+    readonly propertyId: Ulid;
+    readonly deviceId: string;
+    readonly feedTypeId: Ulid;
+    readonly quantity: number;
+    readonly vendorContactId?: Ulid | undefined;
+  },
+  now: Date,
+  db: Database = database(),
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 500) {
+    return { ok: false, reason: "Count the bales: between 1 and 500." };
+  }
+  const feed = await repositoryFor<FeedType>(db, "feedTypes").findById(input.feedTypeId);
+  if (feed === undefined || feed.propertyId !== input.propertyId) {
+    return { ok: false, reason: "That feed is not on file." };
+  }
+  if (input.vendorContactId !== undefined) {
+    const vendor = await repositoryFor<Contact>(db, "contacts").findById(input.vendorContactId);
+    if (vendor === undefined || vendor.propertyId !== input.propertyId) {
+      return { ok: false, reason: "Pick who brought it from the list." };
+    }
+  }
+  const record = {
+    id: encodeUlid(now.getTime()),
+    propertyId: input.propertyId,
+    createdAt: now,
+    updatedAt: now,
+    feedTypeId: input.feedTypeId,
+    quantity: input.quantity,
+    purchasedOn: now,
+    ...(input.vendorContactId === undefined ? {} : { vendorContactId: input.vendorContactId }),
+    notes: "Logged on the office screen",
+  };
+  if (!feedPurchaseSchema.safeParse(record).success) {
+    return { ok: false, reason: "That load could not be saved." };
+  }
+  const outcome = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [{ entity: "feedPurchases", operation: "create", recordId: record.id, after: record }],
+    now,
+  );
+  return outcome.ok ? { ok: true } : { ok: false, reason: outcome.error };
 }
