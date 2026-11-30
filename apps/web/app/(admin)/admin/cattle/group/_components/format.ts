@@ -1,8 +1,11 @@
 import type { GroupCow } from "@galaxy-farm/module-cattle";
 
 /** What is painted on her ear, which is what is read in the pen. */
-export function tagOf(cow: Pick<GroupCow, "tagNumber" | "name">): string {
-  return cow.tagNumber ?? cow.name ?? "No tag";
+export function tagOf(
+  cow: Pick<GroupCow, "tagNumber" | "name"> & { readonly secondTag?: string | undefined },
+): string {
+  const first = cow.tagNumber ?? cow.name ?? "No tag";
+  return cow.secondTag === undefined ? first : `${first} / ${cow.secondTag}`;
 }
 
 export function formatDay(date: Date): string {
@@ -34,3 +37,10 @@ export function fromDateTimeInput(value: string): Date | undefined {
 /** Big, square-ish tag buttons: read from arm's length, hit with a gloved thumb. */
 export const TAG_BUTTON =
   "flex min-h-14 min-w-16 items-center justify-center rounded-density border-2 px-3 py-2 font-heading text-xl font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+
+/**
+ * A tag you tap: the coloured tag face fills it, the border says its state,
+ * and a strip under the face says it in words.
+ */
+export const TAG_TILE =
+  "flex min-w-16 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";

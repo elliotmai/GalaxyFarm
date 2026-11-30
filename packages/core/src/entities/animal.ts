@@ -76,6 +76,36 @@ export function kindsOf(species: Species): readonly string[] {
   return SPECIES_KINDS[species] ?? [];
 }
 
+/**
+ * Ear tag colours, as they come from the tag makers. A tag is read by its
+ * colour first across a pen and its number second, and two owners' cows can
+ * share a number but rarely a number and a colour.
+ */
+export const TAG_COLORS = [
+  "yellow",
+  "white",
+  "orange",
+  "red",
+  "pink",
+  "purple",
+  "blue",
+  "green",
+  "black",
+] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+
+export const TAG_COLOR_LABELS: Readonly<Record<TagColor, string>> = {
+  yellow: "Yellow",
+  white: "White",
+  orange: "Orange",
+  red: "Red",
+  pink: "Pink",
+  purple: "Purple",
+  blue: "Blue",
+  green: "Green",
+  black: "Black",
+};
+
 export const SEXES = ["male", "female", "steer", "unknown"] as const;
 export type Sex = (typeof SEXES)[number];
 
@@ -106,6 +136,10 @@ export interface Animal extends BaseRecord {
   readonly kind?: string | undefined;
   readonly name?: string | undefined;
   readonly tagNumber?: string | undefined;
+  readonly tagColor?: TagColor | undefined;
+  /** A second ear tag, when she carries two (one in each ear, often). */
+  readonly secondTag?: string | undefined;
+  readonly secondTagColor?: TagColor | undefined;
   readonly sex: Sex;
   readonly dob?: Date | undefined;
   /** True when `dob` is a best guess — affects every age-based rule (§5.7). */
@@ -136,6 +170,9 @@ export const animalSchema = baseRecordSchema
     kind: z.string().max(40).optional(),
     name: z.string().max(80).optional(),
     tagNumber: z.string().max(40).optional(),
+    tagColor: z.enum(TAG_COLORS).optional(),
+    secondTag: z.string().max(40).optional(),
+    secondTagColor: z.enum(TAG_COLORS).optional(),
     sex: z.enum(SEXES),
     dob: z.coerce.date().optional(),
     dobIsEstimate: z.boolean(),

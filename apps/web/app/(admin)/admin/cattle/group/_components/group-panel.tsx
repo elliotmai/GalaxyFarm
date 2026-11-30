@@ -14,7 +14,7 @@ import {
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { TIMES_OF_DAY, type TimeOfDay, type Ulid } from "@galaxy-farm/core";
+import { TIMES_OF_DAY, type TagColor, type TimeOfDay, type Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
   byTag,
@@ -25,6 +25,9 @@ import {
   type GroupDropOff,
 } from "@galaxy-farm/module-cattle";
 
+import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { TagColorPicker } from "@/app/_components/tag-color-picker";
+import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { BreederLinkSection } from "./breeder-link-section";
@@ -37,6 +40,7 @@ import type { GroupApi } from "./use-group";
  */
 export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup }) {
   const [adding, setAdding] = useState(false);
+  const [ourQuery, setOurQuery] = useState("");
   const ours = api.animals
     .filter(
       (animal) =>
@@ -78,15 +82,27 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
         {ours.length === 0 ? (
           <p className="text-muted">No cows of ours on the farm.</p>
         ) : (
-          <div className="grid grid-cols-2 gap-x-density sm:grid-cols-4">
-            {ours.map((cow) => (
-              <Checkbox
-                key={cow.id}
-                label={tagOf(cow)}
-                checked={group.animalIds.includes(cow.id)}
-                onChange={() => void api.toggleOurs(cow.id)}
+          <div className="flex flex-col gap-2">
+            {ours.length < SEARCH_FROM ? null : (
+              <TagSearch
+                value={ourQuery}
+                onChange={setOurQuery}
+                count={ours.length}
+                shown={ours.filter((cow) => matchesTag(cow, ourQuery)).length}
               />
-            ))}
+            )}
+            <div className="grid grid-cols-2 gap-x-density sm:grid-cols-4">
+              {ours
+                .filter((cow) => matchesTag(cow, ourQuery))
+                .map((cow) => (
+                  <Checkbox
+                    key={cow.id}
+                    label={tagOf(cow)}
+                    checked={group.animalIds.includes(cow.id)}
+                    onChange={() => void api.toggleOurs(cow.id)}
+                  />
+                ))}
+            </div>
           </div>
         )}
       </Section>
@@ -163,6 +179,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   // Folded away once they have cattle, so a card is the owner and their cows,
   // not two empty boxes under every name.
   const [addingMore, setAddingMore] = useState(false);
+  const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
+  const [expectedQuery, setExpectedQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
@@ -211,7 +229,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     const fresh = tags.map((tag) => tag.trim()).filter((tag) => tag !== "" && !known.has(tag));
     if (fresh.length === 0) return;
     setBusy(true);
-    const count = await api.addCattle(drop, fresh);
+    const count = await api.addCattle(drop, fresh, tagColor);
     setBusy(false);
     setTags([]);
     show({ message: `${count} added for ${owner?.name ?? "this owner"}`, tone: "success" });
@@ -306,9 +324,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               ) : (
                 <li
                   key={cow.id}
-                  className="flex min-h-target items-center rounded-density border border-rule bg-canvas px-3 font-heading text-xl font-semibold tabular-nums"
+                  className="flex overflow-hidden rounded-density border border-rule bg-canvas"
                 >
-                  {tagOf(cow)}
+                  <EarTag animal={cow} />
                 </li>
               ),
             )}
@@ -356,21 +374,31 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           <p className="text-sm font-semibold text-ink">
             Expected: {expected.length} head. Untick any that didn&apos;t come.
           </p>
+          {expected.length < SEARCH_FROM ? null : (
+            <TagSearch
+              value={expectedQuery}
+              onChange={setExpectedQuery}
+              count={expected.length}
+              shown={expected.filter((animal) => matchesTag(animal, expectedQuery)).length}
+            />
+          )}
           <div className="grid grid-cols-2 gap-x-density sm:grid-cols-4">
-            {expected.map((animal) => (
-              <Checkbox
-                key={animal.id}
-                label={tagOf(animal)}
-                checked={!notComing.has(animal.id)}
-                onChange={(event) => {
-                  const next = new Set(notComing);
-                  // crud-guard: allow-unconfirmed — a Set of ticks on screen, nothing saved.
-                  if (event.target.checked) next.delete(animal.id);
-                  else next.add(animal.id);
-                  setNotComing(next);
-                }}
-              />
-            ))}
+            {expected
+              .filter((animal) => matchesTag(animal, expectedQuery))
+              .map((animal) => (
+                <Checkbox
+                  key={animal.id}
+                  label={tagOf(animal)}
+                  checked={!notComing.has(animal.id)}
+                  onChange={(event) => {
+                    const next = new Set(notComing);
+                    // crud-guard: allow-unconfirmed — a Set of ticks on screen, nothing saved.
+                    if (event.target.checked) next.delete(animal.id);
+                    else next.add(animal.id);
+                    setNotComing(next);
+                  }}
+                />
+              ))}
           </div>
           <div>
             <Button variant="primary" busy={busy} onClick={() => void arrive()}>
@@ -407,6 +435,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               Type a tag and press Enter. Several at once is fine.
             </p>
           </div>
+          {tags.length === 0 ? null : (
+            <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
+          )}
           <div className="flex items-end gap-2">
             <div className="w-44">
               <TextInput
@@ -435,13 +466,16 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         <TagCow
           cow={taggingCow}
           taken={known}
-          onSave={async (tag) => {
-            const result = await api.tagCow(taggingCow.id, tag);
+          onSave={async (tags) => {
+            const result = await api.tagCow(taggingCow.id, tags);
             if (!result.ok) {
               show({ message: "Could not save the tag", tone: "danger" });
               return;
             }
-            show({ message: `${tagOf(taggingCow)} is tag ${tag}`, tone: "success" });
+            show({
+              message: `${tagOf(taggingCow)} is tag ${tags.tagNumber}${tags.secondTag ? ` and ${tags.secondTag}` : ""}`,
+              tone: "success",
+            });
             setTagging(undefined);
           }}
           onClose={() => setTagging(undefined)}
@@ -451,7 +485,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   );
 }
 
-/** The tag read off a cow that came in without one, put in later. */
+/** The tags read off a cow that came in without one, put in later. */
 function TagCow({
   cow,
   taken,
@@ -460,11 +494,19 @@ function TagCow({
 }: {
   cow: { name?: string | undefined; tagNumber?: string | undefined };
   taken: ReadonlySet<string>;
-  onSave: (tag: string) => Promise<void>;
+  onSave: (tags: {
+    tagNumber: string;
+    tagColor?: TagColor | undefined;
+    secondTag?: string | undefined;
+    secondTagColor?: TagColor | undefined;
+  }) => Promise<void>;
   onClose: () => void;
 }) {
   const formId = useId();
   const [tag, setTag] = useState("");
+  const [color, setColor] = useState<TagColor | undefined>(undefined);
+  const [second, setSecond] = useState("");
+  const [secondColor, setSecondColor] = useState<TagColor | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const clash = taken.has(tag.trim());
   const error =
@@ -478,25 +520,34 @@ function TagCow({
     event.preventDefault();
     if (tag.trim() === "" || clash) return;
     setBusy(true);
-    await onSave(tag.trim());
+    await onSave({
+      tagNumber: tag.trim(),
+      tagColor: color,
+      secondTag: second.trim() === "" ? undefined : second.trim(),
+      secondTagColor: second.trim() === "" ? undefined : secondColor,
+    });
     setBusy(false);
   }
 
   return (
     <Modal
-      title={`Tag for ${tagOf(cow)}`}
-      description="What is in her ear. Her breeding and heats carry over to the tag."
+      title={`Tags for ${tagOf(cow)}`}
+      description="What is in her ears. Her breeding and heats carry over."
       onClose={onClose}
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy} disabled={clash}>
-            Save tag
+            Save tags
           </Button>
           <Button onClick={onClose}>Cancel</Button>
         </>
       }
     >
-      <form id={formId} onSubmit={(event) => void submit(event)}>
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
         <TextInput
           label="Tag"
           value={tag}
@@ -505,6 +556,16 @@ function TagCow({
           autoFocus
           {...(error === undefined ? {} : { error })}
         />
+        <TagColorPicker label="Tag colour" value={color} onChange={setColor} />
+        <TextInput
+          label="Second tag"
+          hint="If she has one in the other ear."
+          value={second}
+          onChange={(event) => setSecond(event.target.value)}
+        />
+        {second.trim() === "" ? null : (
+          <TagColorPicker label="Second tag colour" value={secondColor} onChange={setSecondColor} />
+        )}
       </form>
     </Modal>
   );
@@ -527,6 +588,7 @@ function AddOwner({
   const [pickUpOn, setPickUpOn] = useState("");
   const [head, setHead] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
@@ -545,6 +607,7 @@ function AddOwner({
       droppedOffOn: dropped,
       pickUpOn: fromDateInput(pickUpOn),
       tags,
+      tagColor,
       head: Math.max(tags.length, Number.parseInt(head, 10) || 0),
     });
     setBusy(false);
@@ -615,6 +678,9 @@ function AddOwner({
           value={tags}
           onChange={setTags}
         />
+        {tags.length === 0 ? null : (
+          <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
+        )}
         <div className="grid grid-cols-2 gap-density">
           <TextInput
             label="Dropped off"

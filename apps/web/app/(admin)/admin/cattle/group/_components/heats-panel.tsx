@@ -13,7 +13,10 @@ import {
   type GroupFacts,
 } from "@galaxy-farm/module-cattle";
 
-import { formatTime, fromDateTimeInput, nowInput, TAG_BUTTON, tagOf } from "./format";
+import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
+
+import { formatTime, fromDateTimeInput, nowInput, TAG_TILE, tagOf } from "./format";
 import type { GroupApi, HeatKind } from "./use-group";
 
 /**
@@ -26,6 +29,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const [picked, setPicked] = useState<Ulid | undefined>(undefined);
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
 
   const now = new Date();
   const herd = groupCattle(facts);
@@ -42,7 +46,15 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
         cows: herd.filter((c) => c.ownership === "client" && c.ownerId === ownerId),
       }),
     ),
-  ].filter((band) => band.cows.length > 0);
+  ]
+    .map((band) => ({
+      ...band,
+      cows: band.cows.filter((c) =>
+        matchesTag(c, query, band.key === "ours" ? "ours" : band.label),
+      ),
+    }))
+    .filter((band) => band.cows.length > 0);
+  const shown = herdByOwner.reduce((sum, band) => sum + band.cows.length, 0);
 
   const at = () => fromDateTimeInput(when) ?? new Date();
 
@@ -95,6 +107,9 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     <div className="flex flex-col gap-density">
       <Section title="Tap a tag" description="Then say what you saw.">
         <div className="flex flex-col gap-4">
+          {herd.length < SEARCH_FROM ? null : (
+            <TagSearch value={query} onChange={setQuery} count={herd.length} shown={shown} />
+          )}
           {herdByOwner.map((band) => (
             <div key={band.key} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-muted">
@@ -123,24 +138,37 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       key={candidate.id}
                       type="button"
                       aria-pressed={chosen}
+                      aria-label={`${tagOf(candidate)}${state === undefined ? "" : `, ${state}`}`}
                       onClick={() => setPicked(chosen ? undefined : candidate.id)}
                       className={[
-                        TAG_BUTTON,
-                        "flex-col leading-tight",
+                        TAG_TILE,
                         chosen
-                          ? "border-action bg-action text-action-ink"
+                          ? "border-action ring-4 ring-action/40"
                           : hot?.standing === true
-                            ? "border-danger bg-danger/10 text-ink"
+                            ? "border-danger"
                             : hot !== undefined
-                              ? "border-action bg-action/10 text-ink"
+                              ? "border-action"
                               : done
-                                ? "border-rule bg-canvas text-muted"
-                                : "border-edge bg-panel text-ink",
+                                ? "border-rule opacity-60"
+                                : "border-edge",
                       ].join(" ")}
                     >
-                      {tagOf(candidate)}
-                      {state === undefined ? null : (
-                        <span className="font-body text-xs font-semibold">{state}</span>
+                      <EarTag animal={candidate} />
+                      {state === undefined && !chosen ? null : (
+                        <span
+                          className={[
+                            "px-2 py-0.5 text-center text-xs font-semibold",
+                            chosen
+                              ? "bg-action text-action-ink"
+                              : hot?.standing === true
+                                ? "bg-danger text-panel"
+                                : hot !== undefined
+                                  ? "bg-action/15 text-ink"
+                                  : "bg-canvas text-muted",
+                          ].join(" ")}
+                        >
+                          {chosen ? "Picked" : state}
+                        </span>
                       )}
                     </button>
                   );

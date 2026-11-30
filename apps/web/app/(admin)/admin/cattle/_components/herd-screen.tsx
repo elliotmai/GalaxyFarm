@@ -32,6 +32,7 @@ import {
   type Animal,
   type AnimalStatus,
   type Contact,
+  type TagColor,
   type SafetyLevel,
   type Sex,
   type Ulid,
@@ -60,6 +61,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
+import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import {
   CATTLE_ACTIONS,
   CattleGlance,
@@ -152,6 +154,9 @@ interface Draft {
   /** The barn or stall, if it is in one tonight. Optional, always. */
   readonly insideZoneId: string;
   readonly tagNumber: string;
+  readonly tagColor: TagColor | undefined;
+  readonly secondTag: string;
+  readonly secondTagColor: TagColor | undefined;
   readonly sex: Sex;
   readonly dob: string;
   readonly dobIsEstimate: boolean;
@@ -166,6 +171,9 @@ const BLANK: Draft = {
   outsideZoneId: "",
   insideZoneId: "",
   tagNumber: "",
+  tagColor: undefined,
+  secondTag: "",
+  secondTagColor: undefined,
   sex: "female",
   dob: "",
   dobIsEstimate: false,
@@ -459,6 +467,9 @@ export function HerdScreen({
     setDraft({
       name: animal.name ?? "",
       tagNumber: animal.tagNumber ?? "",
+      tagColor: animal.tagColor,
+      secondTag: animal.secondTag ?? "",
+      secondTagColor: animal.secondTagColor,
       sex: animal.sex,
       // The input wants yyyy-mm-dd; slicing the ISO string is exact for a date
       // that was stored at UTC midnight, which is how a date-only field lands.
@@ -492,11 +503,18 @@ export function HerdScreen({
       sex: draft.sex,
       dobIsEstimate: draft.dobIsEstimate,
       status: draft.status,
-      ownership: "own" as const,
+      // A customer's cow edited here stays theirs.
+      ownership: editing?.ownership ?? ("own" as const),
+      ...(editing?.ownerId === undefined ? {} : { ownerId: editing.ownerId }),
       safetyLevel: draft.safetyLevel,
       photoKeys: editing?.photoKeys ?? [],
       ...(draft.name.trim() === "" ? {} : { name: draft.name.trim() }),
       ...(draft.tagNumber.trim() === "" ? {} : { tagNumber: draft.tagNumber.trim() }),
+      ...(draft.tagColor === undefined ? {} : { tagColor: draft.tagColor }),
+      ...(draft.secondTag.trim() === "" ? {} : { secondTag: draft.secondTag.trim() }),
+      ...(draft.secondTag.trim() === "" || draft.secondTagColor === undefined
+        ? {}
+        : { secondTagColor: draft.secondTagColor }),
       ...(draft.dob === "" ? {} : { dob: new Date(`${draft.dob}T00:00:00Z`) }),
       ...(draft.safetyNotes.trim() === "" ? {} : { safetyNotes: draft.safetyNotes.trim() }),
       ...(draft.notes.trim() === "" ? {} : { notes: draft.notes.trim() }),
@@ -1037,6 +1055,26 @@ export function HerdScreen({
               error={errors["tagNumber"]}
               onChange={(event) => setDraft({ ...draft, tagNumber: event.target.value })}
             />
+            <TagColorPicker
+              label="Tag colour"
+              value={draft.tagColor}
+              onChange={(tagColor) => setDraft({ ...draft, tagColor })}
+            />
+            <TextInput
+              label="Second tag"
+              hint="If it has one in the other ear."
+              value={draft.secondTag}
+              onChange={(event) => setDraft({ ...draft, secondTag: event.target.value })}
+            />
+            {draft.secondTag.trim() === "" ? (
+              <span className="hidden sm:block" />
+            ) : (
+              <TagColorPicker
+                label="Second tag colour"
+                value={draft.secondTagColor}
+                onChange={(secondTagColor) => setDraft({ ...draft, secondTagColor })}
+              />
+            )}
             <TextInput
               label="Name"
               value={draft.name}

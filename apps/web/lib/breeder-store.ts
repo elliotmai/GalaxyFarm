@@ -8,6 +8,7 @@ import {
   type Contact,
   type FeedingPlan,
   type FieldValue,
+  type TagColor,
   type Task,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -175,6 +176,9 @@ export async function breederLinkLive(
 export interface BreederCow {
   readonly id: Ulid;
   readonly tag: string;
+  readonly tagColor?: TagColor | undefined;
+  readonly secondTag?: string | undefined;
+  readonly secondTagColor?: TagColor | undefined;
   readonly ours: boolean;
   /** "Ours", or the owner's name: the bunch she stands in. */
   readonly owner?: string | undefined;
@@ -320,6 +324,9 @@ export async function breederView(
     return {
       id: cow.id,
       tag: tagOf(cow),
+      tagColor: cow.tagColor,
+      secondTag: cow.secondTag,
+      secondTagColor: cow.secondTagColor,
       ours: cow.ownership !== "client",
       owner:
         cow.ownership !== "client"

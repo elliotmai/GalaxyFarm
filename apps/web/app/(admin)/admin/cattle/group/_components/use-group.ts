@@ -10,6 +10,7 @@ import {
   type Contact,
   type FeedingPlan,
   type SafetyLevel,
+  type TagColor,
   type TimeOfDay,
   type Ulid,
   type Zone,
@@ -200,6 +201,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     tags: readonly string[],
     untagged: number,
     ownerName?: string,
+    tagColor?: TagColor,
   ): Promise<number> {
     const made: Ulid[] = [];
     const boarding = new Set<Ulid>();
@@ -229,7 +231,11 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         if (!drop.animalIds.includes(known.id)) made.push(known.id);
         continue;
       }
-      const result = await animalApi.create({ ...fresh, tagNumber: tag });
+      const result = await animalApi.create({
+        ...fresh,
+        tagNumber: tag,
+        ...(tagColor === undefined ? {} : { tagColor }),
+      });
       if (result.ok) {
         made.push(result.value.id);
         boarding.add(result.value.id);
@@ -303,6 +309,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       tags?: readonly string[] | undefined;
       /** How many head came off, tagged or not. Untagged ones are counted in. */
       head?: number | undefined;
+      /** The colour of the tags typed in, when they are all one colour. */
+      tagColor?: TagColor | undefined;
     }) {
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
@@ -327,7 +335,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       const tags = (input.tags ?? []).map((tag) => tag.trim()).filter((tag) => tag !== "");
       const untagged = Math.max(0, (input.head ?? 0) - tags.length);
       if (tags.length > 0 || untagged > 0) {
-        await admit(made.value, tags, untagged, input.ownerName);
+        await admit(made.value, tags, untagged, input.ownerName, input.tagColor);
       }
       return made;
     },
@@ -337,8 +345,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     /** Their cows, by tag: each one a client animal of theirs, boarding here. */
-    async addCattle(drop: GroupDropOff, tags: readonly string[]) {
-      return admit(drop, tags, 0);
+    async addCattle(drop: GroupDropOff, tags: readonly string[], tagColor?: TagColor) {
+      return admit(drop, tags, 0, undefined, tagColor);
     },
 
     /**
@@ -351,8 +359,23 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     /** The tag read off a cow that came in without one. */
-    async tagCow(id: Ulid, tag: string) {
-      return animalApi.update(id, { tagNumber: tag.trim() });
+    async tagCow(
+      id: Ulid,
+      tags: {
+        tagNumber: string;
+        tagColor?: TagColor | undefined;
+        secondTag?: string | undefined;
+        secondTagColor?: TagColor | undefined;
+      },
+    ) {
+      return animalApi.update(id, {
+        tagNumber: tags.tagNumber.trim(),
+        ...(tags.tagColor === undefined ? {} : { tagColor: tags.tagColor }),
+        ...(tags.secondTag === undefined || tags.secondTag.trim() === ""
+          ? {}
+          : { secondTag: tags.secondTag.trim() }),
+        ...(tags.secondTagColor === undefined ? {} : { secondTagColor: tags.secondTagColor }),
+      });
     },
 
     /**
