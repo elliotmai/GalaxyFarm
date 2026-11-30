@@ -1,11 +1,12 @@
 import Link from "next/link";
 
-import { Callout, EmptyState, Section } from "@galaxy-farm/ui";
+import { Callout, EmptyState, Section, buttonClass } from "@galaxy-farm/ui";
 
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
 import type { CustomerAnimal } from "@/lib/account-store";
+import type { OwnerCow } from "@/lib/owner-cattle-store";
 
-export const metadata = { title: "My Animals" };
+export const metadata = { title: "My Cattle" };
 export const dynamic = "force-dynamic";
 
 /** Every animal of theirs the farm has had, here now first. */
@@ -52,44 +53,93 @@ function AnimalList({
   );
 }
 
+function listedLine(cow: OwnerCow): string {
+  const look = [cow.colour, cow.breed].filter(Boolean).join(" ");
+  const born = cow.born === undefined ? undefined : `born ${new Date(cow.born).getUTCFullYear()}`;
+  const calf =
+    cow.calf === undefined
+      ? undefined
+      : `calf ${cow.calf.tag === "No tag" ? (cow.calf.colour ?? "at side") : cow.calf.tag}`;
+  return [look || undefined, cow.identification, born, calf].filter(Boolean).join(" · ");
+}
+
+/** The cows they have listed and the farm has not had yet: still theirs to change. */
+function ListedCows({ cows }: { readonly cows: readonly OwnerCow[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+      {cows.map((cow) => (
+        <li key={cow.id}>
+          <Link
+            href={`/account/animals/${cow.id}/edit`}
+            className="flex min-h-target flex-wrap items-baseline justify-between gap-2 px-density py-3 hover:bg-canvas"
+          >
+            <span className="font-heading text-xl font-semibold tabular-nums text-ink">
+              {cow.tag === "No tag" ? "No tag" : cow.tag}
+            </span>
+            <span className="text-sm text-muted">{listedLine(cow) || "Tap to add details"}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function AccountAnimalsPage() {
   const { view, unavailable } = await portalPage("/account/animals");
   const here = view.animals.filter((animal) => animal.here);
   const home = view.animals.filter((animal) => !animal.here);
+  const listed = view.cows.filter((cow) => cow.editable);
 
   return (
     <>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-ink">
-          {view.name === undefined ? "My animals" : `${view.name}'s animals`}
-        </h1>
-        <p className="text-density text-muted">
-          Every animal of yours the farm has looked after. Tap one for its full record.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-ink">My cattle</h1>
+          <p className="text-density text-muted">
+            List each cow you&apos;re bringing, with the calf at her side. The farm sees what you
+            add.
+          </p>
+        </div>
+        {view.state === "linked" ? (
+          <Link href="/account/animals/new" className={buttonClass("primary")}>
+            Add a cow
+          </Link>
+        ) : null}
       </header>
 
       {unavailable ? (
-        <Callout tone="danger" title="Could not load your animals">
+        <Callout tone="danger" title="Could not load your cattle">
           The farm&apos;s records did not answer. Try again in a minute.
         </Callout>
-      ) : view.state === "pending" ? (
-        <Callout tone="action" title="The farm is setting up your account">
-          Your animals show up here once they have matched your account to your cattle.
+      ) : view.state !== "linked" ? (
+        <Callout tone="neutral" title="Customer accounts only">
+          Sign in with a customer account to list your cattle.
         </Callout>
-      ) : view.animals.length === 0 ? (
-        <EmptyState
-          title="No animals yet"
-          detail="Your cattle show up here once they are dropped off."
-        />
       ) : (
         <>
-          <Section title={`Here now (${here.length})`}>
-            {here.length === 0 ? (
-              <p className="text-density text-muted">None of your cattle are here right now.</p>
+          <Section
+            title={`Not at the farm yet (${listed.length})`}
+            description="Yours to change until they arrive."
+          >
+            {listed.length === 0 ? (
+              <EmptyState
+                title="No cows listed"
+                detail="Add each cow you plan to bring. Colour is enough to start."
+                action={
+                  <Link href="/account/animals/new" className={buttonClass("secondary")}>
+                    Add a cow
+                  </Link>
+                }
+              />
             ) : (
-              <AnimalList animals={here} timeZone={view.timeZone} />
+              <ListedCows cows={listed} />
             )}
           </Section>
+          {here.length === 0 ? null : (
+            <Section title={`Here now (${here.length})`}>
+              <AnimalList animals={here} timeZone={view.timeZone} />
+            </Section>
+          )}
           {home.length === 0 ? null : (
             <Section title={`Gone home (${home.length})`}>
               <AnimalList animals={home} timeZone={view.timeZone} />

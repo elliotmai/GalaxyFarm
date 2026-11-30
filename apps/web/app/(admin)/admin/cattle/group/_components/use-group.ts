@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import {
   animalSchema,
@@ -18,10 +18,13 @@ import {
   breedingGroupSchema,
   breedingRecordSchema,
   currentGroup,
+  drawStraw,
   groupDropOffSchema,
   heatRecordSchema,
   LBS_PER_HEAD,
   protocolStepLogSchema,
+  returnStraw,
+  semenInventorySchema,
   type BreedingGroup,
   type BreedingRecord,
   type CalvingRecord,
@@ -30,6 +33,7 @@ import {
   type HeatRecord,
   type ProtocolStepKey,
   type ProtocolStepLog,
+  type SemenInventory,
 } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 
@@ -49,6 +53,8 @@ export type HeatKind = "standing" | "patch";
 
 export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undefined) {
   const query = useMemo(() => ({ propertyId }), [propertyId]);
+  /** Straws drawn by a breeding marked here, so its Undo can put them back. */
+  const drawnFor = useRef(new Map<Ulid, SemenInventory>());
   const groups = useRecords<BreedingGroup>("breedingGroups", query);
   const dropOffs = useRecords<GroupDropOff>("groupDropOffs", query);
   const steps = useRecords<ProtocolStepLog>("protocolStepLogs", query);
@@ -104,6 +110,14 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     propertyId,
     actorId,
   );
+  const strawApi = useMutations<SemenInventory>(
+    "semenInventory",
+    "semenInventory",
+    semenInventorySchema,
+    propertyId,
+    actorId,
+  );
+  const straws = useRecords<SemenInventory>("semenInventory", query);
   const planApi = useMutations<FeedingPlan>(
     "feedingPlans",
     "feedingPlans",
@@ -134,17 +148,41 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
   const loading = groups.loading || animals.loading;
 
-  /** The client cows of the group, for its feeding plan. */
-  const clientIds = (drops: readonly GroupDropOff[]) => [
+  /**
+   * The client cows of the group on the place, for its feeding plan. Cows
+   * still expected (not here yet, or bred at their own farm) are not fed
+   * here. `arriving` and `leaving` are cows whose status is being saved right
+   * now, which the records on screen do not show yet.
+   */
+  const clientIds = (
+    drops: readonly GroupDropOff[],
+    arriving: ReadonlySet<Ulid> = new Set(),
+    leaving: ReadonlySet<Ulid> = new Set(),
+  ) => [
     ...new Set(
-      drops.filter((drop) => drop.pickedUpOn === undefined).flatMap((drop) => drop.animalIds),
+      drops
+        .filter((drop) => drop.pickedUpOn === undefined && drop.service !== "on_site")
+        .flatMap((drop) => drop.animalIds)
+        .filter((id) => {
+          if (leaving.has(id)) return false;
+          if (arriving.has(id)) return true;
+          const animal = animals.records.find((candidate) => candidate.id === id);
+          return (
+            animal !== undefined && (animal.status === "boarding" || animal.status === "active")
+          );
+        }),
     ),
   ];
 
-  async function keepPlanCurrent(target: BreedingGroup, drops: readonly GroupDropOff[]) {
+  async function keepPlanCurrent(
+    target: BreedingGroup,
+    drops: readonly GroupDropOff[],
+    arriving: ReadonlySet<Ulid> = new Set(),
+    leaving: ReadonlySet<Ulid> = new Set(),
+  ) {
     const current = plans.records.find((candidate) => candidate.id === target.feedingPlanId);
     if (current === undefined) return;
-    const ids = clientIds(drops);
+    const ids = clientIds(drops, arriving, leaving);
     // A plan needs someone to feed: with everybody gone home it rests, and
     // wakes again when cattle are added.
     await planApi.update(
@@ -214,6 +252,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     /** Their cows, by tag: each one a client animal of theirs, boarding here. */
     async addCattle(drop: GroupDropOff, tags: readonly string[]) {
       const made: Ulid[] = [];
+      const boarding = new Set<Ulid>();
       for (const tag of tags) {
         // A cow this owner has brought before is the same animal again, so
         // her heats, breedings and calvings stay one history across rounds.
@@ -226,6 +265,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         );
         if (known !== undefined) {
           if (known.status !== "boarding") await animalApi.update(known.id, { status: "boarding" });
+          boarding.add(known.id);
           if (!drop.animalIds.includes(known.id)) made.push(known.id);
           continue;
         }
@@ -240,7 +280,10 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
           safetyLevel: 1 as SafetyLevel,
           photoKeys: [],
         });
-        if (result.ok) made.push(result.value.id);
+        if (result.ok) {
+          made.push(result.value.id);
+          boarding.add(result.value.id);
+        }
       }
       const animalIds = [...drop.animalIds, ...made];
       await dropApi.update(drop.id, { animalIds });
@@ -250,9 +293,46 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
           groupDrops.map((candidate) =>
             candidate.id === drop.id ? { ...candidate, animalIds } : candidate,
           ),
+          boarding,
         );
       }
       return made.length;
+    },
+
+    /**
+     * Their cows came off the trailer: expected cows become boarding, so they
+     * are penned, fed and counted. Only the ones ticked; a cow that did not
+     * come stays expected on the drop-off.
+     */
+    async arrive(animalIds: readonly Ulid[]) {
+      const arriving = new Set<Ulid>();
+      for (const id of animalIds) {
+        const animal = animals.records.find((candidate) => candidate.id === id);
+        if (animal?.status !== "expected") continue;
+        const result = await animalApi.update(id, { status: "boarding" });
+        if (result.ok) arriving.add(id);
+      }
+      if (group !== undefined) await keepPlanCurrent(group, groupDrops, arriving);
+      return [...arriving];
+    },
+
+    async undoArrive(animalIds: readonly Ulid[]) {
+      for (const id of animalIds) await animalApi.update(id, { status: "expected" });
+      if (group !== undefined) {
+        await keepPlanCurrent(group, groupDrops, new Set(), new Set(animalIds));
+      }
+    },
+
+    /**
+     * The breeding day at their farm is done: the drop-off is closed on that
+     * day, and their cows, never here, are recorded as at home.
+     */
+    async finishVisit(drop: GroupDropOff, on: Date) {
+      for (const id of drop.animalIds) {
+        const animal = animals.records.find((candidate) => candidate.id === id);
+        if (animal?.status === "expected") await animalApi.update(id, { status: "departed" });
+      }
+      return dropApi.update(drop.id, { pickedUpOn: on });
     },
 
     /** One of ours, in or out of the group. */
@@ -276,13 +356,17 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     async undoPickUp(drop: GroupDropOff) {
+      const back = new Set<Ulid>();
       for (const id of drop.animalIds) {
         const animal = animals.records.find((candidate) => candidate.id === id);
-        if (animal?.status === "departed") await animalApi.update(id, { status: "boarding" });
+        if (animal?.status === "departed") {
+          const result = await animalApi.update(id, { status: "boarding" });
+          if (result.ok) back.add(id);
+        }
       }
       const result = await dropApi.update(drop.id, { pickedUpOn: undefined });
       if (group !== undefined) {
-        await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: undefined }));
+        await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: undefined }), back);
       }
       return result;
     },
@@ -315,18 +399,53 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
     async markBred(animalId: Ulid, at: Date, notes?: string) {
       if (group === undefined) throw new Error("No group");
-      return breedingApi.create({
+      // The sire and straw planned for her on her owner's drop-off.
+      const plan = groupDrops
+        .filter((drop) => drop.pickedUpOn === undefined)
+        .flatMap((drop) => drop.cows ?? [])
+        .find((entry) => entry.animalId === animalId);
+      const made = await breedingApi.create({
         damId: animalId,
         method: "AI",
         date: at,
         groupId: group.id,
+        ...(plan?.sireName === undefined ? {} : { sireName: plan.sireName }),
+        ...(plan?.semenInventoryId === undefined
+          ? {}
+          : { semenInventoryId: plan.semenInventoryId }),
         ...(notes ? { notes } : {}),
       });
+      if (made.ok && plan?.semenSource === "stock" && plan.semenInventoryId !== undefined) {
+        // Off the tank count, never blocking the breeding (§5.2).
+        const straw = straws.records.find((candidate) => candidate.id === plan.semenInventoryId);
+        const drawn = straw === undefined ? undefined : drawStraw(straw, new Date());
+        if (drawn?.ok) {
+          const saved = await strawApi.update(drawn.item.id, {
+            strawsOnHand: drawn.item.strawsOnHand,
+          });
+          if (saved.ok) drawnFor.current.set(made.value.id, drawn.item);
+        }
+      }
+      return made;
     },
 
     async undoBred(id: Ulid) {
       // crud-guard: allow-unconfirmed — the Undo on the toast for a breeding just marked.
-      return breedingApi.remove(id, "Undone");
+      const result = await breedingApi.remove(id, "Undone");
+      const drawn = drawnFor.current.get(id);
+      if (result.ok && drawn !== undefined) {
+        // crud-guard: allow-unconfirmed — forgets a remembered straw, nothing saved.
+        drawnFor.current.delete(id);
+        // The records on screen may not show the draw yet; the newer one counts.
+        const shown = straws.records.find((candidate) => candidate.id === drawn.id);
+        const straw =
+          shown !== undefined && new Date(shown.updatedAt) >= new Date(drawn.updatedAt)
+            ? shown
+            : drawn;
+        const back = returnStraw(straw, new Date());
+        await strawApi.update(straw.id, { strawsOnHand: back.strawsOnHand });
+      }
+      return result;
     },
 
     async logHeat(animalId: Ulid, at: Date, kind: HeatKind) {

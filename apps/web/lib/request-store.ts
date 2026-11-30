@@ -1,14 +1,18 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import { encodeUlid, type Ulid } from "@galaxy-farm/core";
-import { serviceRequests, type Database } from "@galaxy-farm/infra-db";
+import { customerContacts, serviceRequests, users, type Database } from "@galaxy-farm/infra-db";
 
 import { database } from "@/lib/credential-store";
-import { tellTheFarm } from "@/lib/portal-store";
+import { tellTheFarm } from "@/lib/farm-notice";
 import {
+  CONTACT_METHODS,
+  OPEN_STATUSES,
   REQUEST_STATUSES,
   SERVICE_KINDS,
   SERVICE_LABELS,
+  type ContactMethod,
+  type CustomerContactLog,
   type RequestInput,
   type RequestStatus,
   type ServiceKind,
@@ -38,6 +42,8 @@ function fromRow(row: typeof serviceRequests.$inferSelect): ServiceRequest {
       : "requested",
     ...(row.decidedOn === null ? {} : { decidedOn: row.decidedOn }),
     ...(row.reply === null ? {} : { reply: row.reply }),
+    ...(row.contactedAt === null ? {} : { contactedAt: row.contactedAt }),
+    ...(row.groupId === null ? {} : { groupId: row.groupId as Ulid }),
     createdAt: row.createdAt,
   };
 }
@@ -48,6 +54,8 @@ export async function createRequest(
     readonly userId: Ulid;
     readonly contactId: Ulid;
     readonly customerName: string;
+    /** Sign-up tells the farm itself, in one message with the account. */
+    readonly quiet?: boolean | undefined;
   },
   now: Date,
   db: Database = database(),
@@ -70,14 +78,15 @@ export async function createRequest(
     })
     .returning();
 
-  const head = `${input.headCount} head`;
+  if (input.quiet === true) return fromRow(row!);
+  const head = `about ${input.headCount} head`;
   await tellTheFarm(
     input.propertyId,
     `${input.customerName} asked for ${SERVICE_LABELS[input.kind].toLowerCase()}`,
     [
       `${input.customerName} asked for ${SERVICE_LABELS[input.kind].toLowerCase()}, ${head}.`,
       input.notes?.trim() ? `"${input.notes.trim()}"` : undefined,
-      "Answer it under Customers.",
+      "Get in touch with them, then mark it under Customers.",
     ]
       .filter(Boolean)
       .join(" "),
@@ -134,19 +143,45 @@ export async function withdrawRequest(
         eq(serviceRequests.id, input.id),
         eq(serviceRequests.propertyId, input.propertyId),
         eq(serviceRequests.contactId, input.contactId),
-        eq(serviceRequests.status, "requested"),
+        inArray(serviceRequests.status, [...OPEN_STATUSES]),
       ),
     )
     .returning({ id: serviceRequests.id });
   return updated.length > 0;
 }
 
-/** The farm answers a request. A decline needs a reason the customer can read. */
-export async function decideRequest(
+/**
+ * The farm turns an ask away. A reason the customer can read is needed. The
+ * account stays (Eli): they can sign in, read the answer and ask again.
+ */
+export async function turnAwayRequest(
+  input: { readonly propertyId: Ulid; readonly id: Ulid; readonly reply: string },
+  now: Date,
+  db: Database = database(),
+): Promise<boolean> {
+  const updated = await db
+    .update(serviceRequests)
+    .set({ status: "declined", decidedOn: now, reply: input.reply.trim() || null, updatedAt: now })
+    .where(
+      and(
+        eq(serviceRequests.id, input.id),
+        eq(serviceRequests.propertyId, input.propertyId),
+        inArray(serviceRequests.status, [...OPEN_STATUSES]),
+      ),
+    )
+    .returning({ id: serviceRequests.id });
+  return updated.length > 0;
+}
+
+/**
+ * The ask is in a group. Only after the farm got in touch: every group entry
+ * needs a contact first, returning customers too.
+ */
+export async function markRequestAdded(
   input: {
     readonly propertyId: Ulid;
     readonly id: Ulid;
-    readonly approve: boolean;
+    readonly groupId?: Ulid | undefined;
     readonly reply?: string | undefined;
   },
   now: Date,
@@ -155,8 +190,9 @@ export async function decideRequest(
   const updated = await db
     .update(serviceRequests)
     .set({
-      status: input.approve ? "approved" : "declined",
+      status: "approved",
       decidedOn: now,
+      groupId: input.groupId ?? null,
       reply: input.reply?.trim() || null,
       updatedAt: now,
     })
@@ -164,9 +200,147 @@ export async function decideRequest(
       and(
         eq(serviceRequests.id, input.id),
         eq(serviceRequests.propertyId, input.propertyId),
-        eq(serviceRequests.status, "requested"),
+        eq(serviceRequests.status, "contacted"),
       ),
     )
     .returning({ id: serviceRequests.id });
   return updated.length > 0;
+}
+
+/** Back to "contacted", when adding to a group could not be saved after all. */
+export async function reopenRequest(
+  input: { readonly propertyId: Ulid; readonly id: Ulid },
+  now: Date,
+  db: Database = database(),
+): Promise<void> {
+  await db
+    .update(serviceRequests)
+    .set({ status: "contacted", decidedOn: null, groupId: null, reply: null, updatedAt: now })
+    .where(
+      and(
+        eq(serviceRequests.id, input.id),
+        eq(serviceRequests.propertyId, input.propertyId),
+        eq(serviceRequests.status, "approved"),
+      ),
+    );
+}
+
+/* ------------------------------------------------------------------------
+ * Getting in touch
+ * ---------------------------------------------------------------------- */
+
+function contactFromRow(
+  row: typeof customerContacts.$inferSelect,
+  names: ReadonlyMap<string, string>,
+): CustomerContactLog {
+  return {
+    id: row.id as Ulid,
+    contactId: row.contactId as Ulid,
+    ...(row.requestId === null ? {} : { requestId: row.requestId as Ulid }),
+    byUserId: row.byUserId as Ulid,
+    byName: names.get(row.byUserId),
+    method: (CONTACT_METHODS as readonly string[]).includes(row.method)
+      ? (row.method as ContactMethod)
+      : "call",
+    reached: row.reached,
+    at: row.at,
+    ...(row.note === null ? {} : { note: row.note }),
+  };
+}
+
+/**
+ * Log getting in touch about an ask, or trying to. A contact that reached
+ * them moves the ask on to "contacted"; a try that got nobody only goes in
+ * the log, and the ask stays on the farm's list.
+ */
+export async function logContact(
+  input: {
+    readonly propertyId: Ulid;
+    readonly requestId: Ulid;
+    readonly byUserId: Ulid;
+    readonly method: ContactMethod;
+    readonly reached: boolean;
+    readonly at: Date;
+    readonly note?: string | undefined;
+  },
+  now: Date,
+  db: Database = database(),
+): Promise<boolean> {
+  const [request] = await db
+    .select()
+    .from(serviceRequests)
+    .where(
+      and(
+        eq(serviceRequests.id, input.requestId),
+        eq(serviceRequests.propertyId, input.propertyId),
+        isNull(serviceRequests.deletedAt),
+      ),
+    )
+    .limit(1);
+  if (request === undefined || !(OPEN_STATUSES as readonly string[]).includes(request.status)) {
+    return false;
+  }
+  await db.insert(customerContacts).values({
+    id: encodeUlid(now.getTime()),
+    propertyId: input.propertyId,
+    createdAt: now,
+    updatedAt: now,
+    contactId: request.contactId,
+    requestId: request.id,
+    byUserId: input.byUserId,
+    method: input.method,
+    reached: input.reached,
+    at: input.at,
+    note: input.note?.trim().slice(0, 2000) || null,
+  });
+  if (input.reached && request.status === "requested") {
+    await db
+      .update(serviceRequests)
+      .set({ status: "contacted", contactedAt: input.at, updatedAt: now })
+      .where(and(eq(serviceRequests.id, request.id), eq(serviceRequests.status, "requested")));
+  }
+  return true;
+}
+
+/** The farm's contact log, newest first: for one owner, or the whole farm. */
+export async function contactLog(
+  propertyId: Ulid,
+  contactId?: Ulid,
+  db: Database = database(),
+): Promise<CustomerContactLog[]> {
+  const rows = await db
+    .select()
+    .from(customerContacts)
+    .where(
+      and(
+        eq(customerContacts.propertyId, propertyId),
+        isNull(customerContacts.deletedAt),
+        ...(contactId === undefined ? [] : [eq(customerContacts.contactId, contactId)]),
+      ),
+    )
+    .orderBy(desc(customerContacts.at));
+  const people = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(eq(users.propertyId, propertyId));
+  const names = new Map(people.map((person) => [person.id, person.name]));
+  return rows.map((row) => contactFromRow(row, names));
+}
+
+/** Move an owner's asks and contact log to another owner, when two are merged. */
+export async function moveAsks(
+  propertyId: Ulid,
+  from: Ulid,
+  to: Ulid,
+  now: Date,
+  db: Database = database(),
+): Promise<void> {
+  await db
+    .update(serviceRequests)
+    .set({ contactId: to, updatedAt: now })
+    .where(and(eq(serviceRequests.propertyId, propertyId), eq(serviceRequests.contactId, from)));
+  await db
+    .update(customerContacts)
+    .set({ contactId: to, updatedAt: now })
+    .where(and(eq(customerContacts.propertyId, propertyId), eq(customerContacts.contactId, from)));
 }

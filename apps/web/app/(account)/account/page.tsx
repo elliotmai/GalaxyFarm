@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Callout, EmptyState, Pill, Section, buttonClass } from "@galaxy-farm/ui";
 
 import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
+import { SireForm } from "@/app/(account)/account/_components/sire-form";
 import { SERVICE_LABELS, STATUS_LABELS } from "@/lib/service-requests";
 
 export const metadata = { title: "Home" };
@@ -20,7 +21,12 @@ export default async function AccountHomePage() {
   const { timeZone } = view;
   const now = new Date();
   const here = view.animals.filter((animal) => animal.here);
-  const waiting = view.requests.filter((request) => request.status === "requested");
+  const waiting = view.requests.filter(
+    (request) => request.status === "requested" || request.status === "contacted",
+  );
+  const asked = view.requests.find((request) => request.status === "requested");
+  const talked = view.requests.find((request) => request.status === "contacted");
+  const listed = view.cows.filter((cow) => cow.editable);
   const greeting = view.name ?? view.accountName;
 
   return (
@@ -42,6 +48,35 @@ export default async function AccountHomePage() {
         <Callout tone="danger" title="Could not load your page">
           The farm&apos;s records did not answer. Try again in a minute.
         </Callout>
+      ) : null}
+
+      {view.state === "linked" && asked !== undefined && talked === undefined ? (
+        <Callout tone="action" title="The farm will be in touch">
+          They call or text before any cows go into a group, usually within a day.
+          {listed.length === 0 ? " Meanwhile, add the cows you plan to bring." : null}
+        </Callout>
+      ) : null}
+
+      {view.state === "linked" && talked !== undefined ? (
+        <Callout tone="calm" title="You talked with the farm">
+          {view.contactedOn === undefined
+            ? "They will add your cows to a group next."
+            : `They got in touch on ${formatDay(view.contactedOn, timeZone)} and will add your cows to a group next.`}
+        </Callout>
+      ) : null}
+
+      {view.state === "linked" && listed.length === 0 && view.animals.length === 0 ? (
+        <Section title="Your cows">
+          <EmptyState
+            title="No cows listed yet"
+            detail="Add each cow you plan to bring, with the calf at her side. Colour is enough to start."
+            action={
+              <Link href="/account/animals/new" className={buttonClass("primary")}>
+                Add a cow
+              </Link>
+            }
+          />
+        </Section>
       ) : null}
 
       {view.state === "pending" ? (
@@ -81,14 +116,29 @@ export default async function AccountHomePage() {
                     <header className="flex flex-col gap-1">
                       <h3 className="font-heading text-xl font-semibold text-ink">{group.name}</h3>
                       <p className="text-sm text-muted">
-                        {group.tags.length === 0
-                          ? "Your cattle will be added at drop-off."
-                          : `Your cattle: ${group.tags.join(", ")}`}
+                        {group.service}
+                        {group.site === undefined ? null : ` · at ${group.site}`}
+                        {group.breedingOn === undefined
+                          ? ` · Drop off ${formatDay(group.droppedOffOn, timeZone)}`
+                          : null}
                         {group.pickUpOn === undefined
                           ? null
                           : ` · Pick up around ${formatDay(group.pickUpOn, timeZone)}`}
                       </p>
                     </header>
+                    {group.cows.length === 0 ? (
+                      <p className="text-sm text-muted">
+                        {group.tags.length === 0
+                          ? "Your cattle will be added at drop-off."
+                          : `Your cattle: ${group.tags.join(", ")}`}
+                      </p>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {group.cows.map((plan) => (
+                          <SireForm key={`${plan.dropOffId}:${plan.animalId}`} plan={plan} />
+                        ))}
+                      </div>
+                    )}
                     <ol className="flex flex-col divide-y divide-rule">
                       {group.schedule.map((item) => {
                         const done = (item.to ?? item.from).getTime() < now.getTime();
@@ -178,7 +228,7 @@ export default async function AccountHomePage() {
                     className="flex flex-wrap items-baseline justify-between gap-2 py-2"
                   >
                     <span className="text-density text-ink">
-                      {SERVICE_LABELS[request.kind]}, {request.headCount} head
+                      {SERVICE_LABELS[request.kind]}, about {request.headCount} head
                     </span>
                     <Pill
                       tone={

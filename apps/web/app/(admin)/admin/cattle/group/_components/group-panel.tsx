@@ -16,8 +16,11 @@ import {
 } from "@galaxy-farm/ui";
 import { TIMES_OF_DAY, type TimeOfDay, type Ulid } from "@galaxy-farm/core";
 import {
+  bredInGroup,
   byTag,
+  GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
+  SEMEN_SOURCE_LABELS,
   type BreedingGroup,
   type GroupDropOff,
 } from "@galaxy-farm/module-cattle";
@@ -69,6 +72,8 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
         )}
       </Section>
 
+      <SemenToOrder api={api} />
+
       <Section title="Our cows" description="Tick the ones going through this round.">
         {ours.length === 0 ? (
           <p className="text-muted">No cows of ours on the farm.</p>
@@ -95,12 +100,103 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
   );
 }
 
+/**
+ * Straws the farm has to buy: every cow in the group whose owner's semen "we
+ * order", by sire, so one order covers the round.
+ */
+function SemenToOrder({ api }: { api: GroupApi }) {
+  const bySire = new Map<string, string[]>();
+  for (const drop of api.drops) {
+    if (drop.pickedUpOn !== undefined) continue;
+    for (const plan of drop.cows ?? []) {
+      if (plan.semenSource !== "order") continue;
+      const cow = api.animals.find((animal) => animal.id === plan.animalId);
+      if (cow === undefined) continue;
+      if (
+        api.facts !== undefined &&
+        bredInGroup(api.facts, cow.id, api.facts.breedings) !== undefined
+      ) {
+        continue;
+      }
+      const sire = plan.sireName ?? "Sire not picked";
+      bySire.set(sire, [...(bySire.get(sire) ?? []), tagOf(cow)]);
+    }
+  }
+  if (bySire.size === 0) return null;
+  return (
+    <Section
+      title="Semen to order"
+      description="Cows whose owners asked the farm to order the semen."
+    >
+      <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+        {[...bySire.entries()].map(([sire, tags]) => (
+          <li
+            key={sire}
+            className="flex flex-wrap items-baseline justify-between gap-2 px-density py-2"
+          >
+            <span className="font-semibold text-ink">{sire}</span>
+            <span className="text-sm text-muted">
+              {tags.length} {tags.length === 1 ? "straw" : "straws"}: {tags.join(", ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** What the farm does for this owner, in a line. */
+function serviceLine(drop: GroupDropOff): string | undefined {
+  if (drop.service === undefined) return undefined;
+  const base = GROUP_SERVICE_LABELS[drop.service];
+  if (drop.service === "own_cidr") {
+    return `${base}, ${drop.ownerPullsCidrs ? "they pull them too" : "we pull them"}`;
+  }
+  return base;
+}
+
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
   const [tags, setTags] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
-  const cows = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
+  const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
+  const expected = all.filter((animal) => animal.status === "expected");
+  const cows = all.filter((animal) => animal.status !== "expected");
+  const onSite = drop.service === "on_site";
+  const planOf = (id: Ulid) => drop.cows?.find((plan) => plan.animalId === id);
+  // The ones unticked: every cow expected now, or later once records sync, is
+  // coming unless somebody says otherwise.
+  const [notComing, setNotComing] = useState<Set<Ulid>>(() => new Set());
+
+  async function arrive() {
+    const ids = expected.filter((animal) => !notComing.has(animal.id)).map((animal) => animal.id);
+    if (ids.length === 0) return;
+    setBusy(true);
+    const made = await api.arrive(ids);
+    setBusy(false);
+    show({
+      message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoArrive(made) },
+    });
+  }
+
+  async function finishVisit() {
+    await api.finishVisit(drop, drop.breedingOn ?? new Date());
+    show({ message: `Breeding day at ${owner?.name ?? "their farm"} done`, tone: "success" });
+  }
+
+  async function bred(id: Ulid) {
+    const result = await api.markBred(id, new Date());
+    if (result.ok) {
+      show({
+        message: "Marked bred",
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+      });
+    }
+  }
   const phone = owner?.phones[0]?.number;
   const known = new Set(cows.map((cow) => tagOf(cow)));
 
@@ -137,24 +233,34 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 {" · "}
               </>
             )}
-            Dropped off {formatDay(drop.droppedOffOn)}
-            {drop.pickedUpOn !== undefined
-              ? ` · picked up ${formatDay(drop.pickedUpOn)}`
-              : drop.pickUpOn !== undefined
-                ? ` · pick up ${formatDay(drop.pickUpOn)}`
-                : ""}
+            {onSite
+              ? `Breeding at their farm ${formatDay(drop.breedingOn ?? drop.droppedOffOn)}${drop.site === undefined ? "" : `, ${drop.site}`}`
+              : `${expected.length > 0 && cows.length === 0 ? "Dropping off" : "Dropped off"} ${formatDay(drop.droppedOffOn)}`}
+            {onSite
+              ? ""
+              : drop.pickedUpOn !== undefined
+                ? ` · picked up ${formatDay(drop.pickedUpOn)}`
+                : drop.pickUpOn !== undefined
+                  ? ` · pick up ${formatDay(drop.pickUpOn)}`
+                  : ""}
           </p>
         </div>
         {drop.pickedUpOn === undefined ? (
-          cows.length === 0 ? null : (
+          onSite ? (
+            <Button onClick={() => void finishVisit()}>Breeding day done</Button>
+          ) : cows.length === 0 ? null : (
             <Button onClick={() => void pickUp()}>Picked up</Button>
           )
-        ) : (
+        ) : onSite ? null : (
           <Button variant="ghost" onClick={() => void api.undoPickUp(drop)}>
             Not picked up yet
           </Button>
         )}
       </header>
+
+      {serviceLine(drop) === undefined ? null : (
+        <p className="text-sm font-semibold text-ink">{serviceLine(drop)}</p>
+      )}
 
       {cows.length === 0 ? null : (
         <p className="font-heading text-xl font-semibold tabular-nums">
@@ -163,7 +269,71 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         </p>
       )}
 
-      {drop.pickedUpOn === undefined ? (
+      {(drop.cows ?? []).length === 0 ? null : (
+        <ul className="flex flex-col gap-1 text-sm">
+          {all
+            .filter((animal) => planOf(animal.id) !== undefined)
+            .map((animal) => {
+              const plan = planOf(animal.id)!;
+              const calf = api.animals.find((candidate) => candidate.id === plan.calfId);
+              return (
+                <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span>
+                    <span className="font-semibold tabular-nums">{tagOf(animal)}</span>
+                    <span className="text-muted">
+                      {" "}
+                      · {plan.sireName ?? "sire not picked"}
+                      {plan.semenSource === undefined
+                        ? ""
+                        : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
+                      {calf === undefined ? "" : ` · calf ${tagOf(calf)}`}
+                    </span>
+                  </span>
+                  {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
+                    bredInGroup(api.facts, animal.id, api.facts.breedings) === undefined ? (
+                      <Button variant="secondary" onClick={() => void bred(animal.id)}>
+                        Bred
+                      </Button>
+                    ) : (
+                      <span className="text-muted">bred</span>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
+        </ul>
+      )}
+
+      {!onSite && expected.length > 0 && drop.pickedUpOn === undefined ? (
+        <div className="flex flex-col gap-2 rounded-density border border-rule p-3">
+          <p className="text-sm font-semibold text-ink">
+            Expected: {expected.length} head. Untick any that didn&apos;t come.
+          </p>
+          <div className="grid grid-cols-2 gap-x-density sm:grid-cols-4">
+            {expected.map((animal) => (
+              <Checkbox
+                key={animal.id}
+                label={tagOf(animal)}
+                checked={!notComing.has(animal.id)}
+                onChange={(event) => {
+                  const next = new Set(notComing);
+                  // crud-guard: allow-unconfirmed — a Set of ticks on screen, nothing saved.
+                  if (event.target.checked) next.delete(animal.id);
+                  else next.add(animal.id);
+                  setNotComing(next);
+                }}
+              />
+            ))}
+          </div>
+          <div>
+            <Button variant="primary" busy={busy} onClick={() => void arrive()}>
+              Arrived
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {drop.pickedUpOn === undefined && !onSite ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <TagInput
@@ -305,8 +475,16 @@ function Feeding({ api }: { api: GroupApi }) {
   const feedTypeId = chosenFeed || (api.feeds[0]?.id ?? "");
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("morning");
   const [busy, setBusy] = useState(false);
+  // Only cows on the place are fed here: not those still expected, nor
+  // those bred at their own farm.
   const head = new Set(
-    api.drops.filter((drop) => drop.pickedUpOn === undefined).flatMap((drop) => drop.animalIds),
+    api.drops
+      .filter((drop) => drop.pickedUpOn === undefined && drop.service !== "on_site")
+      .flatMap((drop) => drop.animalIds)
+      .filter((id) => {
+        const animal = api.animals.find((candidate) => candidate.id === id);
+        return animal?.status === "boarding" || animal?.status === "active";
+      }),
   ).size;
 
   if (api.plan !== undefined) {

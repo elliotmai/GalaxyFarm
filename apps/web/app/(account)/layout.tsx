@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
-import { Logomark } from "@galaxy-farm/ui";
+import { ConfirmProvider, Logomark, ToastProvider } from "@galaxy-farm/ui";
 
 import { AccountNav } from "@/app/(account)/_components/account-nav";
 import { PwaShell } from "@/app/_components/pwa-shell";
@@ -38,9 +38,14 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
           <AccountNav />
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-        {children}
-      </main>
+      {/* The portal's buttons confirm and toast like the farm's screens do. */}
+      <ToastProvider>
+        <ConfirmProvider>
+          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+            {children}
+          </main>
+        </ConfirmProvider>
+      </ToastProvider>
       <PwaShell />
     </div>
   );

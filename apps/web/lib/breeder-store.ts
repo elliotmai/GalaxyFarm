@@ -5,6 +5,7 @@ import {
   encodeUlid,
   systemClock,
   type Animal,
+  type Contact,
   type FeedingPlan,
   type FieldValue,
   type Task,
@@ -30,11 +31,14 @@ import {
   type GroupPhase,
   type HeatRecord,
   type ProtocolStepLog,
+  type SemenInventory,
+  drawStraw,
 } from "@galaxy-farm/module-cattle";
 
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { database } from "@/lib/credential-store";
+import { writeRecords } from "@/lib/server-write";
 import { offWallClock, onWallClock, wallClock } from "@/lib/farm-time";
 import { farmTimeZone, feedingOccurrences, tickChore } from "@/lib/sitter-store";
 
@@ -175,6 +179,17 @@ export interface BreederCow {
   /** Bred this round, or carrying from before: nothing to watch. */
   readonly done: boolean;
   readonly heat?: "standing" | "patch" | undefined;
+  /** The sire the owner picked for her, if any. */
+  readonly sire?: string | undefined;
+}
+
+/** A breeding day at an owner's own farm: where, when, and their cows. */
+export interface BreederVisit {
+  readonly id: Ulid;
+  readonly owner: string;
+  readonly site?: string | undefined;
+  readonly on: Date;
+  readonly cows: readonly BreederCow[];
 }
 
 export interface BreederFeeding {
@@ -202,6 +217,7 @@ export interface BreederView {
   }[];
   readonly watch: readonly string[];
   readonly cows: readonly BreederCow[];
+  readonly visits: readonly BreederVisit[];
   readonly feedings: readonly BreederFeeding[];
 }
 
@@ -259,7 +275,29 @@ async function groupFacts(
   };
 }
 
-export const EMPTY_BREEDER_VIEW: BreederView = { needsBred: [], watch: [], cows: [], feedings: [] };
+export const EMPTY_BREEDER_VIEW: BreederView = {
+  needsBred: [],
+  watch: [],
+  cows: [],
+  visits: [],
+  feedings: [],
+};
+
+/** The sire picked for a cow on her drop-off, if any. */
+function sireOf(facts: GroupFacts<Animal>, animalId: Ulid): string | undefined {
+  for (const drop of facts.dropOffs as readonly GroupDropOff[]) {
+    const plan = drop.cows?.find((entry) => entry.animalId === animalId);
+    if (plan?.sireName !== undefined) return plan.sireName;
+  }
+  return undefined;
+}
+
+/** Breeding days at owners' farms still to do in this group. */
+function openVisits(facts: GroupFacts<Animal>): GroupDropOff[] {
+  return (facts.dropOffs as readonly GroupDropOff[]).filter(
+    (drop) => drop.service === "on_site" && drop.pickedUpOn === undefined,
+  );
+}
 
 export async function breederView(
   propertyId: Ulid,
@@ -282,8 +320,25 @@ export async function breederView(
       ours: cow.ownership !== "client",
       done: carrying(facts, cow.id) || bredInGroup(facts, cow.id, facts.breedings) !== undefined,
       heat: heat === undefined ? undefined : heat.standing ? "standing" : "patch",
+      sire: sireOf(facts, cow.id),
     };
   });
+  const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId });
+  const visits = openVisits(facts).map((drop): BreederVisit => ({
+    id: drop.id,
+    owner: contacts.find((contact) => contact.id === drop.ownerId)?.name ?? "Owner",
+    site: drop.site,
+    on: clock.off(drop.breedingOn ?? drop.droppedOffOn),
+    cows: facts.animals
+      .filter((animal) => drop.animalIds.includes(animal.id) && animal.sex === "female")
+      .map((cow) => ({
+        id: cow.id,
+        tag: tagOf(cow),
+        ours: false,
+        done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
+        sire: sireOf(facts, cow.id),
+      })),
+  }));
 
   return {
     group: { name: group.name, startsOn: clock.off(group.startsOn), phase, day },
@@ -297,6 +352,7 @@ export async function breederView(
     })),
     watch: watch.map(tagOf),
     cows,
+    visits,
     feedings: await groupFeedings(propertyId, group, wallNow, db),
   };
 }
@@ -347,7 +403,11 @@ async function inGroup(propertyId: Ulid, animalId: Ulid, now: Date, db: Database
   const clock = await farmClock(propertyId, db);
   const found = await groupFacts(propertyId, clock.now(now), clock, db);
   if (found === undefined) return undefined;
-  return groupCattle(found.facts).some((cow) => cow.id === animalId) ? found.group : undefined;
+  // Cows bred at their owner's farm are never on this one, so they are in
+  // the group by their drop-off instead.
+  const here = groupCattle(found.facts).some((cow) => cow.id === animalId);
+  const away = openVisits(found.facts).some((drop) => drop.animalIds.includes(animalId));
+  return here || away ? found.group : undefined;
 }
 
 async function create(
@@ -419,6 +479,7 @@ export async function breederMarkBred(
   const now = new Date();
   const group = await inGroup(input.propertyId, input.animalId, now, db);
   if (group === undefined) return { ok: false, reason: "That cow is not in the breeding group." };
+  const plan = await planFor(input.propertyId, group.id, input.animalId, db);
   const record = {
     id: encodeUlid(now.getTime()),
     propertyId: input.propertyId,
@@ -428,11 +489,61 @@ export async function breederMarkBred(
     method: "AI",
     date: input.at,
     groupId: group.id,
+    // The sire and straw the owner and the farm planned for her.
+    ...(plan?.sireName === undefined ? {} : { sireName: plan.sireName }),
+    ...(plan?.semenInventoryId === undefined ? {} : { semenInventoryId: plan.semenInventoryId }),
   };
   if (!breedingRecordSchema.safeParse(record).success) {
     return { ok: false, reason: "That breeding could not be saved." };
   }
-  return create(db, input.propertyId, input.deviceId, "breedingRecords", record, now);
+  const result = await create(db, input.propertyId, input.deviceId, "breedingRecords", record, now);
+  if (result.ok && plan?.semenSource === "stock" && plan.semenInventoryId !== undefined) {
+    await drawPlannedStraw(input.propertyId, input.deviceId, plan.semenInventoryId, now, db);
+  }
+  return result;
+}
+
+/** Her plan on the group's drop-off: sire, semen source and straw. */
+async function planFor(propertyId: Ulid, groupId: Ulid, animalId: Ulid, db: Database) {
+  const drops = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId });
+  for (const drop of drops) {
+    if (drop.groupId !== groupId || drop.pickedUpOn !== undefined) continue;
+    const plan = drop.cows?.find((entry) => entry.animalId === animalId);
+    if (plan !== undefined) return plan;
+  }
+  return undefined;
+}
+
+/**
+ * A straw from our tank comes off the count (§5.2). Never blocks the
+ * breeding: an empty count is a tank to recount, not a service to lose.
+ */
+async function drawPlannedStraw(
+  propertyId: Ulid,
+  deviceId: string,
+  strawId: Ulid,
+  now: Date,
+  db: Database,
+): Promise<void> {
+  const straw = await repositoryFor<SemenInventory>(db, "semenInventory").findById(strawId);
+  if (straw === undefined || straw.propertyId !== propertyId) return;
+  const drawn = drawStraw(straw, now);
+  if (!drawn.ok) return;
+  await writeRecords(
+    db,
+    propertyId,
+    deviceId,
+    [
+      {
+        entity: "semenInventory",
+        operation: "update",
+        recordId: straw.id,
+        before: straw,
+        after: drawn.item,
+      },
+    ],
+    now,
+  );
 }
 
 /** Tick, or un-tick, one of the group's feedings. */

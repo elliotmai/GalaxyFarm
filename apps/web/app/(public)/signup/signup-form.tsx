@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
-import { Button, Card, TextInput } from "@galaxy-farm/ui";
+import { Button, Card, Select, TextInput } from "@galaxy-farm/ui";
 
 import { signUp } from "@/app/(public)/signup/sign-up";
+import { MAX_HEAD, SERVICE_LABELS, type ServiceKind } from "@/lib/service-requests";
+
+const ASK_KINDS: readonly ServiceKind[] = ["breeding", "boarding"];
 
 /**
  * Making a customer account. The password is typed twice in the browser as a
@@ -18,6 +21,9 @@ export function SignUpForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  const [kind, setKind] = useState<ServiceKind>("breeding");
+  const [head, setHead] = useState("");
+  const [when, setWhen] = useState("");
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -31,7 +37,16 @@ export function SignUpForm() {
       return;
     }
     setBusy(true);
-    const result = await signUp({ name, email, phone, password, website });
+    const result = await signUp({
+      name,
+      email,
+      phone,
+      password,
+      website,
+      kind,
+      headCount: Number(head),
+      preferredOn: when,
+    });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -44,8 +59,8 @@ export function SignUpForm() {
     return (
       <Card title="Your account is made" className="w-full">
         <p className="text-density text-ink">
-          Sign in with your email and the password you chose. The farm will match your account to
-          your cattle, usually within a day. Until then your page stays empty.
+          Sign in with your email and the password you chose, then add your cows. The farm will get
+          in touch with you, usually within a day.
         </p>
         <Link
           href="/login?next=/account"
@@ -61,8 +76,8 @@ export function SignUpForm() {
     <Card title="Make an account" className="w-full">
       <form onSubmit={submit} className="flex flex-col gap-density">
         <p className="text-sm text-muted">
-          For people who bring cattle to the farm. Once the farm matches your account to your
-          cattle, you can follow their breeding and ask for service here.
+          For people who bring cattle to the farm. Sign up, add your cows, and the farm gets in
+          touch to set up a breeding group.
         </p>
 
         <TextInput
@@ -86,7 +101,31 @@ export function SignUpForm() {
           autoComplete="tel"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
-          hint="So the farm knows who you are."
+          hint="The farm calls or texts you here before your cows go into a group."
+        />
+        <Select
+          label="What do you need?"
+          value={kind}
+          onChange={(event) => setKind(event.target.value as ServiceKind)}
+          options={ASK_KINDS.map((value) => ({ value, label: SERVICE_LABELS[value] }))}
+        />
+        <TextInput
+          label="About how many head?"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_HEAD}
+          value={head}
+          onChange={(event) => setHead(event.target.value)}
+          hint="A guess is fine. You add each cow after you sign in."
+          required
+        />
+        <TextInput
+          label="When would you like to start?"
+          type="date"
+          value={when}
+          onChange={(event) => setWhen(event.target.value)}
+          hint="Leave it empty if you are not sure yet."
         />
         <TextInput
           label="Password"
