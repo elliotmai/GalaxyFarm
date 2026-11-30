@@ -17,7 +17,6 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
-import { useZntHerd } from "@/lib/use-znt-herd";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
 
@@ -51,14 +50,12 @@ export function useTodayChores(propertyId: Ulid): {
   // — read the way Today reads them, so the barn board asks on the same
   // evenings the phone does.
   const weather = useWeatherChores(propertyId, today, today);
-  const zntHerd = useZntHerd(propertyId);
   const entries = useMemo(() => {
     const derived = feedingChoresFor(
       plans,
       feedingChoreText({ zones, feeds, animals }),
       today,
       today,
-      zntHerd,
     );
     return choreDaySheet(
       {
@@ -85,7 +82,6 @@ export function useTodayChores(propertyId: Ulid): {
     flocks,
     flockAdjustments,
     today,
-    zntHerd,
     weather.derived,
     weather.weather,
     weather.arrives,

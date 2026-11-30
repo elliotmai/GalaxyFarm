@@ -23,7 +23,6 @@ import {
 
 import { toggleChore } from "@/lib/chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
-import { useZntHerd } from "@/lib/use-znt-herd";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -62,7 +61,6 @@ export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {
   );
   const { show } = useToast();
 
-  const zntHerd = useZntHerd(propertyId);
   const now = new Date();
   const today = startOfDay(now);
   const derived = feedingChoresFor(
@@ -70,7 +68,6 @@ export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {
     feedingChoreText({ zones, feeds, propertyId }),
     today,
     now,
-    zntHerd,
   );
   // Only the feeding half of the day sheet: derived trips, and the rows
   // ticked ones became (matched back by `sourceKey`).

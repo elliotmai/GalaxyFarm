@@ -24,7 +24,6 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
-import { useZntHerd } from "@/lib/use-znt-herd";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
 
@@ -84,9 +83,8 @@ export function ChoresScreen({
 
   const text = feedingChoreText({ zones, feeds, propertyId });
   const weather = useWeatherChores(propertyId, date, now);
-  const zntHerd = useZntHerd(propertyId);
   const derived = [
-    ...feedingChoresFor(plans, text, date, now, zntHerd),
+    ...feedingChoresFor(plans, text, date, now),
     ...eggChoresFor({ flocks, adjustments: flockAdjustments, zones }, date, now),
     ...weather.derived,
   ];

@@ -12,7 +12,6 @@ import {
 import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { amountWords, nameList, receptacleWords } from "@/lib/feed-lines";
-import { withZntHerd, type ZntHerd } from "@/lib/znt-herd";
 
 /**
  * Wording a feeding trip (spec §4.1, §5.3).
@@ -95,19 +94,11 @@ export function feedingChoreText({
   };
 }
 
-/**
- * The day's feeding trips, with ZNT's breeding herd as one more plan when the
- * farm is linked to it (`znt-herd.ts`). The herd is always passed: the
- * browser's from `useZntHerd`, the server's from `serverZntHerd`, so a tick is
- * checked against the same trips that were shown and a property ZNT does not
- * serve never gets the chore.
- */
 export function feedingChoresFor(
   plans: readonly FeedingPlan[],
   text: FeedingChoreText,
   date: Date,
   now: Date,
-  herd?: ZntHerd | undefined,
 ): ChoreEntry[] {
-  return feedingOccurrences(withZntHerd(plans, herd, plans[0]?.propertyId), text, date, now);
+  return feedingOccurrences(plans, text, date, now);
 }
