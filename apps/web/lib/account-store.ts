@@ -4,7 +4,8 @@ import type {
   BreedingGroup,
   BreedingRecord,
   CalvingRecord,
-  HeatRecord,
+  ProtocolStepKey,
+  ProtocolStepLog,
 } from "@galaxy-farm/module-cattle";
 
 import { database } from "@/lib/credential-store";
@@ -41,7 +42,7 @@ export type HistoryEntry =
       readonly group?: string | undefined;
       readonly checked?: "bred" | "open" | "recheck" | undefined;
     }
-  | { readonly kind: "heat"; readonly at: Date; readonly standing: boolean }
+  | { readonly kind: "step"; readonly at: Date; readonly step: ProtocolStepKey }
   | { readonly kind: "calved"; readonly at: Date };
 
 export interface CustomerAnimal {
@@ -74,9 +75,9 @@ export async function customerView(actor: Actor, db: Database = database()): Pro
   );
   if (theirs.length === 0) return { name: contact.name, animals: [] };
 
-  const [breedings, heats, calvings, groups] = await Promise.all([
+  const [breedings, steps, calvings, groups] = await Promise.all([
     repositoryFor<BreedingRecord>(db, "breedingRecords").list({ propertyId }),
-    repositoryFor<HeatRecord>(db, "heatRecords").list({ propertyId }),
+    repositoryFor<ProtocolStepLog>(db, "protocolStepLogs").list({ propertyId }),
     repositoryFor<CalvingRecord>(db, "calvingRecords").list({ propertyId }),
     repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
   ]);
@@ -96,13 +97,10 @@ export async function customerView(actor: Actor, db: Database = database()): Pro
               group: record.groupId === undefined ? undefined : groupName.get(record.groupId),
               checked: record.pregCheck?.result,
             })),
-          ...heats
-            .filter((heat) => heat.animalId === animal.id)
-            .map((heat): HistoryEntry => ({
-              kind: "heat",
-              at: heat.observedAt,
-              standing: heat.intensity === "standing",
-            })),
+          // CIDRs and Lutalyse, which owners pay for; heats stay ours.
+          ...steps
+            .filter((log) => log.animalId === animal.id)
+            .map((log): HistoryEntry => ({ kind: "step", at: log.doneAt, step: log.step })),
           ...calvings
             .filter((calving) => calving.damId === animal.id)
             .map((calving): HistoryEntry => ({ kind: "calved", at: calving.date })),

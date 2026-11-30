@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
+import { STEP_LABELS } from "@galaxy-farm/module-cattle";
 import { EmptyState } from "@galaxy-farm/ui";
 
 import { customerView, type HistoryEntry } from "@/lib/account-store";
@@ -9,7 +10,7 @@ import { withDeadline } from "@/lib/deadline";
 
 /**
  * A customer's animals and what has happened to each: breedings (with the
- * preg check when there is one), heats and calvings, newest first. Read on
+ * preg check when there is one), CIDRs and Lutalyse, and calvings, newest first. Read on
  * the server for this account only.
  */
 
@@ -31,8 +32,8 @@ function line(entry: HistoryEntry): string {
       ]
         .filter(Boolean)
         .join(" · ");
-    case "heat":
-      return entry.standing ? "In heat, seen standing" : "In heat, heat patch";
+    case "step":
+      return STEP_LABELS[entry.step];
     case "calved":
       return "Calved";
   }
