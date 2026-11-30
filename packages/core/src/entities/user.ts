@@ -26,6 +26,8 @@ export interface User extends BaseRecord {
   readonly accessTo?: Date | undefined;
   /** `customer` only: their record in the CRM. */
   readonly contactId?: Ulid | undefined;
+  /** `customer` only: the phone they gave when they signed themselves up. */
+  readonly phone?: string | undefined;
   readonly lastSignedInAt?: Date | undefined;
   /** Cleared rather than deleted when someone leaves — history survives. */
   readonly active: boolean;
@@ -49,6 +51,7 @@ export const userSchema = baseRecordSchema.extend({
   accessFrom: z.coerce.date().optional(),
   accessTo: z.coerce.date().optional(),
   contactId: ulidSchema.optional(),
+  phone: z.string().max(40).optional(),
   lastSignedInAt: z.coerce.date().optional(),
   active: z.boolean(),
   inviteExpiresAt: z.coerce.date().optional(),

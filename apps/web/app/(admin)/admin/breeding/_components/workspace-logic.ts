@@ -14,6 +14,7 @@ import {
   relatednessVerdict,
   RELATEDNESS_GENERATIONS,
   serviceGroups,
+  ourBreedings,
   statusOf,
   type BreedingRecord,
   type CalvingLike,
@@ -111,7 +112,7 @@ export function cowsToBreed({
   const profileOf = new Map(profiles.map((profile) => [profile.animalId, profile]));
 
   const latest = new Map<string, ReturnType<typeof serviceGroups>[number]>();
-  for (const group of serviceGroups(breedings, calvings)) {
+  for (const group of serviceGroups(ourBreedings(breedings, animals), calvings)) {
     const held = latest.get(group.damId);
     if (held === undefined || held.standing.date < group.standing.date) {
       latest.set(group.damId, group);
@@ -135,6 +136,8 @@ export function cowsToBreed({
     if (animal.species !== "cattle" || animal.sex !== "female" || animal.status !== "active") {
       continue;
     }
+    // A customer's cow is bred in her owner's group, not planned here.
+    if (animal.ownership === "client") continue;
 
     const group = latest.get(animal.id);
     let state: CowState = { kind: "open", rebreed: false };

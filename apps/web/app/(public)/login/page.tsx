@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AuthShell } from "@/app/(public)/_components/public-shell";
@@ -62,7 +63,20 @@ export default async function LoginPage({
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
 
   return (
-    <AuthShell farmName={farmName} footer="No public sign-up — the farm creates accounts.">
+    <AuthShell
+      farmName={farmName}
+      footer={
+        <>
+          Bring cattle to the farm?{" "}
+          <Link
+            href="/signup"
+            className="inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
+          >
+            Make an account
+          </Link>
+        </>
+      }
+    >
       {/* On an iPhone a shared link lands here, in Safari, signed out: Safari
           and the home-screen app do not share a sign-in. Say where to go. */}
       <OpenInAppHint link={next} />

@@ -1,8 +1,211 @@
-import { MyAnimals } from "@/app/(account)/account/_components/my-animals";
+import Link from "next/link";
 
-export const metadata = { title: "My Animals" };
+import { Callout, EmptyState, Pill, Section, buttonClass } from "@galaxy-farm/ui";
+
+import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
+import { SERVICE_LABELS, STATUS_LABELS } from "@/lib/service-requests";
+
+export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
 
-export default function AccountPage() {
-  return <MyAnimals />;
+const LINK = "font-semibold text-action underline-offset-4 hover:underline";
+
+/**
+ * The owner's home page: what is happening with their cattle now. The group
+ * they are in and its CIDR and Lutalyse dates, the cows here, and where their
+ * requests stand.
+ */
+export default async function AccountHomePage() {
+  const { view, unavailable } = await portalPage("/account");
+  const { timeZone } = view;
+  const now = new Date();
+  const here = view.animals.filter((animal) => animal.here);
+  const waiting = view.requests.filter((request) => request.status === "requested");
+  const greeting = view.name ?? view.accountName;
+
+  return (
+    <>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-ink">
+          {greeting === undefined ? "Your cattle" : `Hello, ${greeting}`}
+        </h1>
+        {view.state === "linked" ? (
+          <p className="text-density text-muted">
+            {here.length === 0
+              ? "None of your cattle are here right now."
+              : `${here.length} head with us now.`}
+          </p>
+        ) : null}
+      </header>
+
+      {unavailable ? (
+        <Callout tone="danger" title="Could not load your page">
+          The farm&apos;s records did not answer. Try again in a minute.
+        </Callout>
+      ) : null}
+
+      {view.state === "pending" ? (
+        <Callout tone="action" title="The farm is setting up your account">
+          They will match your account to your cattle, usually within a day. Once they have, your
+          cattle and their breeding show up here, and you can send requests.
+        </Callout>
+      ) : null}
+
+      {view.state === "none" && !unavailable ? (
+        <Callout tone="neutral" title="This is the customer portal">
+          Customers see their own cattle here. Sign in with a customer account to see it with cattle
+          in it.
+        </Callout>
+      ) : null}
+
+      {view.state === "linked" ? (
+        <>
+          <Section title="Coming up" description="The breeding program for your cattle here.">
+            {view.groups.length === 0 ? (
+              <EmptyState
+                title="Nothing scheduled"
+                detail="When your cattle join a breeding group, its dates show here."
+                action={
+                  <Link href="/account/requests/new" className={buttonClass("secondary")}>
+                    Ask about breeding
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="flex flex-col gap-4">
+                {view.groups.map((group) => (
+                  <article
+                    key={group.id}
+                    className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density"
+                  >
+                    <header className="flex flex-col gap-1">
+                      <h3 className="font-heading text-xl font-semibold text-ink">{group.name}</h3>
+                      <p className="text-sm text-muted">
+                        {group.tags.length === 0
+                          ? "Your cattle will be added at drop-off."
+                          : `Your cattle: ${group.tags.join(", ")}`}
+                        {group.pickUpOn === undefined
+                          ? null
+                          : ` · Pick up around ${formatDay(group.pickUpOn, timeZone)}`}
+                      </p>
+                    </header>
+                    <ol className="flex flex-col divide-y divide-rule">
+                      {group.schedule.map((item) => {
+                        const done = (item.to ?? item.from).getTime() < now.getTime();
+                        return (
+                          <li
+                            key={item.label}
+                            className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                          >
+                            <span
+                              className={done ? "text-density text-muted" : "text-density text-ink"}
+                            >
+                              {item.label}
+                            </span>
+                            <span className="text-sm tabular-nums text-muted">
+                              {formatShort(item.from, timeZone)}
+                              {item.to === undefined
+                                ? null
+                                : ` to ${formatShort(item.to, timeZone)}`}
+                              {done ? " · done" : null}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </article>
+                ))}
+              </div>
+            )}
+          </Section>
+
+          <Section
+            title="With us now"
+            actions={
+              <Link href="/account/animals" className={LINK}>
+                All your animals
+              </Link>
+            }
+          >
+            {here.length === 0 ? (
+              <EmptyState
+                title="None here right now"
+                detail="Your cattle show up here once they are dropped off."
+              />
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {here.map((animal) => (
+                  <li key={animal.id}>
+                    <Link
+                      href={`/account/animals/${animal.id}`}
+                      className="flex min-h-target flex-col gap-1 rounded-density border border-rule bg-panel p-density hover:border-edge"
+                    >
+                      <span className="font-heading text-2xl font-semibold tabular-nums text-ink">
+                        {animal.tag}
+                      </span>
+                      <span className="text-sm text-muted">
+                        {animal.bred === undefined
+                          ? (animal.groups[0] ?? "Here now")
+                          : animal.bred.checked === "bred"
+                            ? `Bred ${formatDay(animal.bred.at, timeZone)}, confirmed`
+                            : `Bred ${formatDay(animal.bred.at, timeZone)}`}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section
+            title="Your requests"
+            actions={
+              <Link href="/account/requests/new" className={buttonClass("primary")}>
+                Ask for something
+              </Link>
+            }
+          >
+            {view.requests.length === 0 ? (
+              <EmptyState
+                title="No requests yet"
+                detail="Ask for breeding, boarding or anything else, and the farm's answer shows here."
+              />
+            ) : (
+              <ul className="flex flex-col divide-y divide-rule">
+                {view.requests.slice(0, 4).map((request) => (
+                  <li
+                    key={request.id}
+                    className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                  >
+                    <span className="text-density text-ink">
+                      {SERVICE_LABELS[request.kind]}, {request.headCount} head
+                    </span>
+                    <Pill
+                      tone={
+                        request.status === "approved"
+                          ? "calm"
+                          : request.status === "declined"
+                            ? "danger"
+                            : "neutral"
+                      }
+                    >
+                      {STATUS_LABELS[request.status]}
+                    </Pill>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {view.requests.length > 0 ? (
+              <Link
+                href="/account/requests"
+                className={`${LINK} mt-2 inline-flex min-h-target items-center`}
+              >
+                {waiting.length > 0 ? `All requests (${waiting.length} waiting)` : "All requests"}
+              </Link>
+            ) : null}
+          </Section>
+        </>
+      ) : null}
+    </>
+  );
 }

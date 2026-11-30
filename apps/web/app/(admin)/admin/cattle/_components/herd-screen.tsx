@@ -31,6 +31,7 @@ import {
   zoneAssignmentSchema,
   type Animal,
   type AnimalStatus,
+  type Contact,
   type SafetyLevel,
   type Sex,
   type Ulid,
@@ -41,6 +42,7 @@ import {
 import {
   animalsUnderWithdrawal,
   awaitingCalving,
+  ourBreedings,
   breedsInUse,
   breedsOf,
   CATTLE_CLASS_LABELS,
@@ -115,6 +117,16 @@ interface Filters {
   readonly unplacedOnly: boolean;
 }
 
+type Whose = "ours" | "customers";
+
+/** A customer's animal: boarded or brought for breeding, not ours. */
+const isTheirs = (animal: Animal) => animal.ownership === "client";
+
+const WHOSE_TABS: readonly { readonly key: Whose; readonly label: string }[] = [
+  { key: "ours", label: "Ours" },
+  { key: "customers", label: "Customers'" },
+];
+
 const NO_FILTERS: Filters = {
   zoneId: "",
   status: "",
@@ -172,11 +184,18 @@ export function HerdScreen({
 }) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  /**
+   * Our own cattle or the customers' boarded and bred ones. They are run as
+   * two different jobs, so the herd is shown one side at a time. A pen is the
+   * exception: whoever is standing in it is in it, so a pen shows both.
+   */
+  const [whose, setWhose] = useState<Whose>("ours");
   const { records: all, loading } = useRecords<Animal>("animals", { propertyId, search });
   // The herd unsearched, for the headcount, the class chips and the alert. A
   // count that shrank while somebody typed a name would stop being a count.
   const { records: everyone } = useRecords<Animal>("animals", { propertyId });
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
+  const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   // Needed to see past a recipient to the donor: a donor whose every calf came
   // out of a recip has still had calves, and is a cow.
@@ -196,7 +215,29 @@ export function HerdScreen({
   );
 
   const cattle = all.filter((animal) => animal.species === "cattle");
-  const herd = useMemo(() => everyone.filter((animal) => animal.species === "cattle"), [everyone]);
+  const allCattle = useMemo(
+    () => everyone.filter((animal) => animal.species === "cattle"),
+    [everyone],
+  );
+  const penView = filters.zoneId !== "";
+  const onSide = (animal: Animal) => penView || isTheirs(animal) === (whose === "customers");
+  // The side being looked at, or all of them in a pen. Counts and the alert
+  // read this, so "12 steers" means 12 of ours on the ours side.
+  const herd = useMemo(
+    () => allCattle.filter((animal) => penView || isTheirs(animal) === (whose === "customers")),
+    [allCattle, penView, whose],
+  );
+  const ownerName = useMemo(
+    () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
+    [contacts],
+  );
+  const ownerOf = (animal: Animal) =>
+    isTheirs(animal)
+      ? ((animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId)) ??
+        "Owner not recorded")
+      : undefined;
+  const theirsOnFarm = allCattle.filter((animal) => isTheirs(animal) && isOnFarm(animal)).length;
+  const oursOnFarm = allCattle.filter((animal) => !isTheirs(animal) && isOnFarm(animal)).length;
 
   // Whoever is held back by a withdrawal today. Computed once for the whole
   // list rather than per row: it reads every health record, and doing that
@@ -243,13 +284,13 @@ export function HerdScreen({
   // has calved drops off the list instead of being "due" with a calf at side.
   const dueByAnimal = useMemo(() => {
     const map = new Map<Ulid, Date>();
-    for (const record of awaitingCalving(breedings, calvings, asOf)) {
+    for (const record of awaitingCalving(ourBreedings(breedings, everyone), calvings, asOf)) {
       const due = projectedDueDate(record);
       const was = map.get(record.damId);
       if (was === undefined || due < was) map.set(record.damId, due);
     }
     return map;
-  }, [breedings, calvings, asOf]);
+  }, [breedings, everyone, calvings, asOf]);
   const classOf = (animal: Animal) =>
     cattleClass(animal, asOf, { hasCalved: calved.has(animal.id) });
 
@@ -303,6 +344,7 @@ export function HerdScreen({
   );
 
   const animals = cattle.filter((animal) => {
+    if (!onSide(animal)) return false;
     if (
       filters.zoneId !== "" &&
       !(openZonesByAnimal.get(animal.id)?.has(filters.zoneId as Ulid) ?? false)
@@ -334,7 +376,7 @@ export function HerdScreen({
   const counts = useMemo(() => classCounts(herd, asOf, calved), [herd, asOf, calved]);
   const unsexed = useMemo(() => unclassified(herd, asOf), [herd, asOf]);
   /** Head on the place — the number the Pen Board and the rosters count. */
-  const head = herd.filter(isOnFarm).length;
+  const head = allCattle.filter(isOnFarm).length;
 
   /** What is on, in the words the controls use — shown even when folded. */
   const activeFilters = [
@@ -569,6 +611,29 @@ export function HerdScreen({
 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  /**
+   * The list as drawn: one block on our side and in a pen, one block per
+   * owner on the customers' side, owners in name order.
+   */
+  const listGroups: readonly {
+    readonly key: string;
+    readonly title?: string | undefined;
+    readonly animals: readonly Animal[];
+  }[] =
+    whose === "customers" && !penView
+      ? [
+          ...animals
+            .reduce((byOwner, animal) => {
+              const name = ownerOf(animal) ?? "Owner not recorded";
+              byOwner.set(name, [...(byOwner.get(name) ?? []), animal]);
+              return byOwner;
+            }, new Map<string, Animal[]>())
+            .entries(),
+        ]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, rows]) => ({ key: name, title: name, animals: rows }))
+      : [{ key: "all", animals }];
+
   /** The one line under a name: what she is, how old, where. */
   function lineFor(animal: Animal): string {
     const name = classOf(animal);
@@ -576,6 +641,8 @@ export function HerdScreen({
       name === undefined ? animal.sex : CATTLE_CLASS_SINGULAR[name],
       ageLabel(animal, asOf),
       currentZone(animal.id)?.name,
+      // In a pen the two sides are mixed, so a customer's cow says whose she is.
+      penView ? ownerOf(animal) : undefined,
     ]
       .filter((part) => part !== undefined && part !== "")
       .join(" · ");
@@ -618,6 +685,43 @@ export function HerdScreen({
         ))}
       </nav>
       <CattleGlance propertyId={propertyId} />
+
+      {penView ? (
+        <p className="text-sm text-muted">Everybody in this pen, ours and customers' together.</p>
+      ) : (
+        <div
+          role="group"
+          aria-label="Whose cattle"
+          className="grid grid-cols-2 gap-1 rounded-density border border-rule bg-panel p-1"
+        >
+          {WHOSE_TABS.map((tab) => {
+            const on = whose === tab.key;
+            const count = tab.key === "ours" ? oursOnFarm : theirsOnFarm;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setWhose(tab.key);
+                  // A class picked on one side may not exist on the other.
+                  setFilters({ ...filters, cattleClass: "" });
+                }}
+                className={[
+                  "inline-flex min-h-target items-center justify-center gap-2 rounded-density px-3 text-sm",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+                  on
+                    ? "bg-action/15 font-semibold text-action"
+                    : "font-medium text-muted hover:text-ink",
+                ].join(" ")}
+              >
+                {tab.label}
+                <span className="gf-numeric text-xs opacity-80">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -729,55 +833,84 @@ export function HerdScreen({
         <EmptyState
           title={
             herd.length === 0
-              ? "No cattle yet"
+              ? whose === "customers" && !penView
+                ? "No customer cattle"
+                : "No cattle yet"
               : search !== ""
                 ? `Nothing matches "${search}"`
                 : "None match these filters"
           }
           detail={
             herd.length === 0
-              ? "Add the herd here. Breeding, health, and feed all hang off these records."
+              ? whose === "customers" && !penView
+                ? "Customers' cows come in when they are dropped off into a breeding group."
+                : "Add the herd here. Breeding, health, and feed all hang off these records."
               : search !== ""
                 ? "Search looks at name, tag number, and notes."
                 : undefined
           }
-          {...(herd.length === 0
+          {...(herd.length === 0 && whose === "customers" && !penView
             ? {
                 action: (
-                  <Button variant="primary" onClick={startCreate}>
-                    Add the first animal
-                  </Button>
+                  <Link
+                    href="/admin/cattle/group"
+                    className="font-semibold text-action underline-offset-2 hover:underline"
+                  >
+                    Go to breeding groups
+                  </Link>
                 ),
               }
-            : activeFilters.length > 0
+            : herd.length === 0
               ? {
-                  action: <Button onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>,
+                  action: (
+                    <Button variant="primary" onClick={startCreate}>
+                      Add the first animal
+                    </Button>
+                  ),
                 }
-              : {})}
+              : activeFilters.length > 0
+                ? {
+                    action: <Button onClick={() => setFilters(NO_FILTERS)}>Clear filters</Button>,
+                  }
+                : {})}
         />
       ) : (
-        <ul
-          aria-label="Cattle on this property"
-          className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
-        >
-          {animals.map((animal) => (
-            <HerdRow
-              key={animal.id}
-              animal={animal}
-              href={animalHref(animal)}
-              title={animalTitle(animal)}
-              line={lineFor(animal)}
-              flag={flagFor({
-                animal,
-                withdrawn: withheld.has(animal.id),
-                unplaced: unplaced.has(animal.id),
-                due: dueByAnimal.get(animal.id),
-                now: asOf,
-              })}
-              onEdit={() => startEdit(animal)}
-            />
+        <div className="flex flex-col gap-density">
+          {listGroups.map((group) => (
+            <section key={group.key} className="flex flex-col gap-2">
+              {group.title === undefined ? null : (
+                <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold text-ink">
+                  {group.title}
+                  <span className="gf-numeric text-sm font-normal text-muted">
+                    {group.animals.length} head
+                  </span>
+                </h2>
+              )}
+              <ul
+                aria-label={group.title ?? "Cattle on this property"}
+                className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+              >
+                {group.animals.map((animal) => (
+                  <HerdRow
+                    key={animal.id}
+                    animal={animal}
+                    href={animalHref(animal)}
+                    title={animalTitle(animal)}
+                    line={lineFor(animal)}
+                    flag={flagFor({
+                      animal,
+                      withdrawn: withheld.has(animal.id),
+                      unplaced: unplaced.has(animal.id),
+                      due: dueByAnimal.get(animal.id),
+                      now: asOf,
+                    })}
+                    onEdit={() => startEdit(animal)}
+                  />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       {/*

@@ -14,6 +14,7 @@ import {
 import { allTables, type Database } from "@galaxy-farm/infra-db";
 import {
   calvingWatch,
+  ourBreedings,
   describeWatch,
   type BreedingRecord,
   type CalvingRecord,
@@ -323,7 +324,7 @@ export async function POST(request: Request) {
 
     const byId = new Map(animals.map((animal) => [animal.id, animal]));
 
-    const cards = calvingWatch(breedings, calvings, snapshot.forecast, now, {
+    const cards = calvingWatch(ourBreedings(breedings, animals), calvings, snapshot.forecast, now, {
       defaultGestationDays: settings.gestationDays,
       windowDays: settings.calvingWindowDays,
       calfChillF: settings.calfChillF,

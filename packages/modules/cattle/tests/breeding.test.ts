@@ -20,6 +20,7 @@ import {
   hasCalved,
   isInCalvingWindow,
   namesASire,
+  ourBreedings,
   pregCheckDue,
   projectedDueDate,
   serviceFor,
@@ -716,5 +717,20 @@ describe("suggestedCalfTag", () => {
     // One live calf on the ground and one stillbirth recorded: the next calf
     // is 602P, not 603P.
     expect(suggestedCalfTag(["601P"], bornOn)).toBe("602P");
+  });
+});
+
+describe("ourBreedings", () => {
+  it("drops customers' cows and keeps ours and unknown dams", () => {
+    const ours = "01KDVDNA00WG3QBZK6TE2N9XH5" as Ulid;
+    const theirs = "01KH7FX1PX64J71SY9BCJ56VT2" as Ulid;
+    const unknown = "01KGJGAFWB4ED0SQRX3EW3R987" as Ulid;
+    const records = [{ damId: ours }, { damId: theirs }, { damId: unknown }];
+    const animals = [
+      { id: ours, ownership: "own" },
+      { id: theirs, ownership: "client" },
+    ];
+
+    expect(ourBreedings(records, animals).map((record) => record.damId)).toEqual([ours, unknown]);
   });
 });

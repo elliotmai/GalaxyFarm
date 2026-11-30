@@ -38,6 +38,7 @@ import {
   daysCarried,
   drawStraw,
   awaitingCalving,
+  ourBreedings,
   groupOf,
   isInCalvingWindow,
   needsRebreeding,
@@ -130,9 +131,11 @@ export function BreedingScreen({
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
-  const { records: breedings, loading } = useRecords<BreedingRecord>("breedingRecords", {
+  const { records: everyBreeding, loading } = useRecords<BreedingRecord>("breedingRecords", {
     propertyId,
   });
+  // Customers' cows are bred from the breeding group; this screen is our herd.
+  const breedings = useMemo(() => ourBreedings(everyBreeding, animals), [everyBreeding, animals]);
   const { records: straws } = useRecords<SemenInventory>("semenInventory", { propertyId });
   // What became of each service. The link is `breedingRecordId`, written by
   // the calving flow — this screen is where it is read back.
@@ -168,10 +171,15 @@ export function BreedingScreen({
   const damOf = (record: BreedingRecord) => byId.get(record.damId);
 
   // Females are the only ones that can be bred, and offering the whole herd in
-  // the dam picker is how a steer ends up with a due date.
+  // the dam picker is how a steer ends up with a due date. Customers' cows
+  // are bred through their breeding group, so this list is ours only, the
+  // same as the log below it.
   const dams = animals.filter(
     (animal) =>
-      animal.species === "cattle" && animal.sex === "female" && animal.status === "active",
+      animal.species === "cattle" &&
+      animal.sex === "female" &&
+      animal.status === "active" &&
+      animal.ownership !== "client",
   );
 
   /**

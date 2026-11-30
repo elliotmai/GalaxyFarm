@@ -1534,6 +1534,11 @@ export const users = pgTable(
     accessTo: timestamp("access_to", { withTimezone: true, mode: "date" }),
     /** Set for `customer`: their contact record in the CRM. */
     contactId: text("contact_id"),
+    /**
+     * The phone a customer gave when they signed themselves up, so the farm
+     * can tell which owner they are before linking them to a contact.
+     */
+    phone: text("phone"),
     lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true, mode: "date" }),
     active: boolean("active").notNull().default(true),
   },
@@ -1908,3 +1913,30 @@ export const allTables = {
   syncAudit,
   syncFieldMeta,
 };
+
+/**
+ * What a customer asks the farm for from the portal (breeding, boarding or
+ * anything else), and what the farm said (spec §5.7).
+ *
+ * **Deliberately outside `allTables`**, like the tables above: a request is
+ * between one customer and the farm, carries their words, and has no business
+ * on a barn screen. `apps/web/lib/request-store.ts` is its only reader and
+ * writer. Withdrawn and declined requests stay as rows with their status, so
+ * there is nothing to tombstone.
+ */
+export const serviceRequests = pgTable(
+  "service_requests",
+  {
+    ...baseColumns,
+    userId: text("user_id").notNull(),
+    contactId: text("contact_id").notNull(),
+    kind: text("kind").notNull(),
+    headCount: integer("head_count").notNull(),
+    preferredOn: timestamp("preferred_on", { withTimezone: true, mode: "date" }),
+    notes: text("notes"),
+    status: text("status").notNull(),
+    decidedOn: timestamp("decided_on", { withTimezone: true, mode: "date" }),
+    reply: text("reply"),
+  },
+  (table) => [index("service_requests_property_idx").on(table.propertyId, table.createdAt)],
+);

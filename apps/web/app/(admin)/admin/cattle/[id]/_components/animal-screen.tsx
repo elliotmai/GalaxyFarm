@@ -35,6 +35,7 @@ import {
   animalsUnderWithdrawal,
   ASSOCIATIONS,
   awaitingCalving,
+  ourBreedings,
   CATTLE_CLASS_SINGULAR,
   cattleClass,
   cattleProfileSchema,
@@ -215,7 +216,8 @@ export function AnimalScreen({
   const kind = cattleClass(animal, asOf, {
     hasCalved: damsThatHaveCalved(calvings, breedings).has(animal.id),
   });
-  const due = awaitingCalving(breedings, calvings, asOf)
+  // A customer's cow carries no due date here: when she calves is her owner's.
+  const due = awaitingCalving(ourBreedings(breedings, [animal]), calvings, asOf)
     .filter((record) => record.damId === animal.id)
     .map(projectedDueDate)
     .sort((left, right) => left.getTime() - right.getTime())[0];

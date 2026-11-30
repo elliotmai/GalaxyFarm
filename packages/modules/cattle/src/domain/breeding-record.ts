@@ -511,6 +511,24 @@ export function describeGestation(
   return `Day ${carried} — ${size} day${size === 1 ? "" : "s"} ${off < 0 ? "early" : "late"}.`;
 }
 
+/**
+ * The breedings of the farm's own cows.
+ *
+ * A customer's cow can be bred here, and her breeding is kept for her
+ * history, but when she calves is her owner's business: due dates, the
+ * calving watch, preg checks and the calendar only follow cows that are ours.
+ * A breeding whose dam is not on file is kept, so nothing goes missing.
+ */
+export function ourBreedings<T extends Pick<BreedingRecord, "damId">>(
+  records: readonly T[],
+  animals: readonly { readonly id: Ulid; readonly ownership?: string | undefined }[],
+): T[] {
+  const theirs = new Set(
+    animals.filter((animal) => animal.ownership === "client").map((animal) => animal.id),
+  );
+  return records.filter((record) => !theirs.has(record.damId));
+}
+
 /** The open breedings for one dam, most recent first. */
 export function breedingsFor(records: readonly BreedingRecord[], damId: Ulid): BreedingRecord[] {
   return records

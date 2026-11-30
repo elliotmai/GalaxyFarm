@@ -13,6 +13,7 @@ import {
 } from "@galaxy-farm/core";
 import {
   cattleCalendarEntries,
+  ourBreedings,
   type BreedingRecord,
   type CalvingRecord,
   type HealthRecord,
@@ -114,7 +115,7 @@ export function projectedCalendarEntries(
   return [
     ...cattleCalendarEntries({
       animals: sources.animals,
-      breedings: sources.breedings,
+      breedings: ourBreedings(sources.breedings, sources.animals),
       calvings: sources.calvings,
       protocols: sources.protocols,
       health: sources.health,

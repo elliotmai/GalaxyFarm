@@ -2,6 +2,7 @@ import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   awaitingCalving,
+  ourBreedings,
   boosterDue,
   isUnderWithdrawal,
   nextExpectedHeat,
@@ -103,7 +104,7 @@ export function comingUp(input: TimelineInputs): TimelineRow[] {
     });
   }
 
-  const pending = awaitingCalving(input.breedings, input.calvings, now)
+  const pending = awaitingCalving(ourBreedings(input.breedings, [animal]), input.calvings, now)
     .filter((record) => record.damId === animal.id)
     .sort((left, right) => projectedDueDate(left).getTime() - projectedDueDate(right).getTime());
   const service = pending[0];

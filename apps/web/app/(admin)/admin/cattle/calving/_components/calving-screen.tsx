@@ -38,6 +38,7 @@ import {
   producedLiveCalf,
   projectedDueDate,
   awaitingCalving,
+  ourBreedings,
   describeGestation,
   gestationLength,
   serviceFor,
@@ -136,7 +137,7 @@ export function CalvingScreen({
       animal.species === "cattle" && animal.sex === "female" && animal.status === "active",
   );
 
-  const watching = awaitingCalving(breedings, calvings, now);
+  const watching = awaitingCalving(ourBreedings(breedings, animals), calvings, now);
   const live = calvings.filter((record) => producedLiveCalf(record));
 
   async function remove(record: CalvingRecord) {
