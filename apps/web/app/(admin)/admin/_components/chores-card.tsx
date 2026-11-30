@@ -27,6 +27,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
+import { useZntHerd } from "@/lib/use-znt-herd";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores, type WeatherChores } from "@/lib/use-weather-chores";
 
@@ -89,6 +90,7 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
   const eggHandoff = useEggHandoff();
   const [busy, setBusy] = useState<string | undefined>();
 
+  const zntHerd = useZntHerd(propertyId);
   const now = new Date();
   const today = startOfDay(now);
   const feeding = feedingChoresFor(
@@ -96,6 +98,7 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
     feedingChoreText({ zones, feeds, propertyId }),
     today,
     now,
+    zntHerd,
   );
   // The weather's jobs — covers before a freeze, ice on a freezing morning —
   // sit in the chore list rather than beside it, so they are ticked the same

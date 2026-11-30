@@ -29,6 +29,7 @@ import { FeedingPlanEditor, usePlanFlocks } from "@/app/(admin)/_components/feed
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 import { toggleChore } from "@/lib/chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
+import { useZntHerd } from "@/lib/use-znt-herd";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -186,15 +187,22 @@ export function FeedScreen({
   const today = startOfDay(now);
   // Memoised to the minute: `tasks` is every chore the place has ever had, and
   // this walks all of it. It used to run on every render of the screen.
+  const zntHerd = useZntHerd(propertyId);
   const feedings = useMemo(() => {
     const at = new Date(minute * 60_000);
     const day = startOfDay(at);
-    const derived = feedingChoresFor(plans, feedingChoreText({ zones, feeds, animals }), day, at);
+    const derived = feedingChoresFor(
+      plans,
+      feedingChoreText({ zones, feeds, animals }),
+      day,
+      at,
+      zntHerd,
+    );
     // Only the feeding rows go in. The sheet otherwise carries every chore
     // still owed from any day before, to be thrown away by the filter after.
     const feedingTasks = tasks.filter((task) => task.sourceKey?.startsWith("feeding:"));
     return choreDaySheet({ tasks: feedingTasks, templates: [], derived }, day, at);
-  }, [plans, zones, feeds, propertyId, tasks, minute]);
+  }, [plans, zones, feeds, propertyId, tasks, minute, zntHerd]);
   const fed = feedings.filter((entry) => entry.completedAt !== undefined).length;
 
   // The feeding round, as somebody covering it needs it: when, which ration,
