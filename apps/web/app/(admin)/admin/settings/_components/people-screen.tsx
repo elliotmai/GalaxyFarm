@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 
+import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
 import {
   Button,
   Callout,
@@ -83,7 +84,8 @@ const ROLE_LABELS: Readonly<Record<Role, string>> = {
  * above (TypeScript requires the coverage) — it is only missing from the
  * dropdown a person is invited through.
  */
-// A breeder is on a link from the breeding group screen, not an account, for
+// A breeder is on a link (the Breeders section below, or the breeding group
+// screen), not an account, for
 // the same reason: nothing to invite.
 const INVITABLE_ROLES = ROLES.filter((role) => role !== "kiosk" && role !== "breeder");
 
@@ -505,6 +507,16 @@ export function PeopleScreen({
           </ul>
         )}
       </Section>
+
+      {/*
+        A breeder is somebody too, so they are added here as well as on the
+        breeding group screen. They never get an account: a link is the whole
+        of their way in, and stopping it is the whole of taking it away.
+      */}
+      <BreederLinkSection
+        title="Breeders"
+        description="Dad, or whoever breeds the group. They don't sign in: they get a link that opens mark bred, needs bred, log a heat and the feeding, and nothing else on the farm."
+      />
 
       {deleted.length === 0 ? null : (
         <Section

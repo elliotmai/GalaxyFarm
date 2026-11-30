@@ -14,7 +14,11 @@ import {
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
-import { animalsUnderWithdrawal, type HealthRecord } from "@galaxy-farm/module-cattle";
+import {
+  animalsUnderWithdrawal,
+  type BreedingGroup,
+  type HealthRecord,
+} from "@galaxy-farm/module-cattle";
 import type { FeedingPlan } from "@galaxy-farm/core";
 import { outstandingPetCare, type PetSpecies } from "@galaxy-farm/module-pets";
 import {
@@ -114,6 +118,10 @@ export function CattleGlance({ propertyId }: { readonly propertyId: Ulid }) {
   const withheld = new Set(animalsUnderWithdrawal(health, new Date()).map((e) => e.animalId)).size;
   const calves = weaning.batches.flatMap((batch) => batch.calves).length;
   const next = calving.cards[0];
+  const group = currentGroup(
+    useRecords<BreedingGroup>("breedingGroups", { propertyId }).records,
+    new Date(),
+  );
 
   return (
     <Glance label="Cattle at a glance">
@@ -135,9 +143,37 @@ export function CattleGlance({ propertyId }: { readonly propertyId: Ulid }) {
         href="/admin/cattle/health"
         tone={withheld > 0 ? "attention" : "neutral"}
       />
-      <Fact value="Plan" label="the next matings" href="/admin/breeding" />
+      {/* While a breeding group is running it is the cattle job of the day,
+          so it takes the last fact; between groups, planning matings does. */}
+      {group === undefined ? (
+        <Fact value="Plan" label="the next matings" href="/admin/breeding" />
+      ) : (
+        <Fact
+          value={group.day < 0 ? `${-group.day}d` : `Day ${group.day}`}
+          label={group.day < 0 ? `until ${group.name}` : group.name}
+          href="/admin/cattle/group"
+          tone={group.day >= 0 ? "attention" : "neutral"}
+        />
+      )}
     </Glance>
   );
+}
+
+/**
+ * The breeding group running now or starting within two weeks, with the day
+ * of the protocol it is on (CIDR in is day 0; negative is days to go).
+ */
+function currentGroup(
+  groups: readonly BreedingGroup[],
+  now: Date,
+): { readonly name: string; readonly day: number } | undefined {
+  const today = startOfDay(now).getTime();
+  const days = (date: Date) => Math.round((today - startOfDay(date).getTime()) / 86_400_000);
+  return groups
+    .filter((group) => group.closedOn === undefined || group.closedOn > now)
+    .map((group) => ({ name: group.name, day: days(group.startsOn) }))
+    .filter((group) => group.day >= -14 && group.day <= 30)
+    .sort((a, b) => Math.abs(a.day) - Math.abs(b.day))[0];
 }
 
 // ── Horses ──────────────────────────────────────────────────────────────────
