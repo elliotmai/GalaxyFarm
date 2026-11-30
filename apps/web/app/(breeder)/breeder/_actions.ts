@@ -9,9 +9,17 @@ import {
   breederLinkLive,
   breederLogHeat,
   breederMarkBred,
+  breederPlanBull,
   breederTickFeeding,
 } from "@/lib/breeder-store";
-import { addNote, breederLinkName, pinNote, unwipeNote, wipeNote } from "@/lib/office-store";
+import {
+  addNote,
+  breederLinkName,
+  logHay,
+  pinNote,
+  unwipeNote,
+  wipeNote,
+} from "@/lib/office-store";
 import { findUser } from "@/lib/user-store";
 
 /**
@@ -69,17 +77,47 @@ export async function logHeat(input: {
 export async function markBred(input: {
   animalId: string;
   at?: string;
+  strawId?: string;
+  note?: string;
 }): Promise<BreederActionResult> {
   const who = await breeder();
   if (who === undefined) return { ok: false, error: REFUSED };
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
+  if (input.strawId !== undefined && !isUlid(input.strawId)) {
+    return { ok: false, error: "That bull is not in the tank." };
+  }
   const result = await breederMarkBred({
     propertyId: who.actor.propertyId,
     deviceId: who.deviceId,
     animalId: input.animalId,
     at: when(input.at),
+    ...(input.strawId === undefined ? {} : { strawId: input.strawId as Ulid }),
+    ...(typeof input.note === "string" ? { note: input.note } : {}),
   });
   revalidatePath("/breeder");
+  refreshOffice();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** Plan her bull ahead of breeding day; no straw takes the plan off. */
+export async function planBull(input: {
+  animalId: string;
+  strawId?: string;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
+  if (input.strawId !== undefined && !isUlid(input.strawId)) {
+    return { ok: false, error: "That bull is not in the tank." };
+  }
+  const result = await breederPlanBull({
+    propertyId: who.actor.propertyId,
+    deviceId: who.deviceId,
+    animalId: input.animalId,
+    ...(input.strawId === undefined ? {} : { strawId: input.strawId as Ulid }),
+  });
+  revalidatePath("/breeder");
+  refreshOffice();
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
 
@@ -180,4 +218,32 @@ export async function pinOfficeNote(input: {
   await pinNote(who.actor.propertyId, input.id, input.pinned === true, new Date());
   refreshOffice();
   return { ok: true };
+}
+
+/** A load of hay dropped off at the office, counted in bales. */
+export async function logHayDelivery(input: {
+  feedTypeId: string;
+  quantity: number;
+  vendorContactId?: string;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.feedTypeId)) return { ok: false, error: "That feed is not on file." };
+  if (input.vendorContactId !== undefined && !isUlid(input.vendorContactId)) {
+    return { ok: false, error: "Pick who brought it from the list." };
+  }
+  const result = await logHay(
+    {
+      propertyId: who.actor.propertyId,
+      deviceId: who.deviceId,
+      feedTypeId: input.feedTypeId as Ulid,
+      quantity: Number(input.quantity),
+      ...(input.vendorContactId === undefined
+        ? {}
+        : { vendorContactId: input.vendorContactId as Ulid }),
+    },
+    new Date(),
+  );
+  refreshOffice();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }

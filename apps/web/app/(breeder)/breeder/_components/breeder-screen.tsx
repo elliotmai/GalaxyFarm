@@ -7,8 +7,10 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@galaxy-farm/ui";
 
-import { logHeat, markBred, tickFeeding } from "@/app/(breeder)/breeder/_actions";
-import type { BreederView } from "@/lib/breeder-store";
+import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breeder/_actions";
+import type { BreederCow, BreederView } from "@/lib/breeder-store";
+
+import { BullPicker } from "./bull-picker";
 
 /**
  * The breeder's page, in the order he works it: who to breed now, then
@@ -40,6 +42,20 @@ function time(date: Date): string {
   });
 }
 
+/** "This evening", "Tomorrow morning": how he would say when to breed her. */
+function slot(breedBy: Date, when: "AM" | "PM", now: Date): string {
+  const at = new Date(breedBy);
+  const days = Math.round(
+    (new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+      86_400_000,
+  );
+  const part = when === "AM" ? "morning" : "evening";
+  if (days <= 0) return `This ${part}`;
+  if (days === 1) return `Tomorrow ${part}`;
+  return `${at.toLocaleDateString(undefined, { weekday: "long" })} ${part}`;
+}
+
 const TAG =
   "flex min-w-20 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
@@ -48,6 +64,15 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
+  const [choosing, setChoosing] = useState<
+    | {
+        readonly id: string;
+        readonly mode: "breed" | "plan";
+        /** Where it was opened, so one cow never gets two pickers. */
+        readonly from: "heat" | "visit" | "card";
+      }
+    | undefined
+  >(undefined);
 
   const cow = view.cows.find((candidate) => candidate.id === picked);
   // Ours first, then each owner's bunch: two owners can both have a 12.
@@ -70,6 +95,32 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
     a === "Ours" ? -1 : b === "Ours" ? 1 : a.localeCompare(b),
   );
   const sireFor = (id: string) => view.cows.find((candidate) => candidate.id === id)?.sire;
+  const cowFor = (id: string): BreederCow | undefined =>
+    view.cows.find((candidate) => candidate.id === id) ??
+    view.visits.flatMap((visit) => visit.cows).find((candidate) => candidate.id === id);
+
+  /** The bull picker for one cow, in place under her. */
+  function picker(id: string, tag: string, from: "heat" | "visit" | "card") {
+    if (choosing?.id !== id || choosing.from !== from) return null;
+    const found = cowFor(id) ?? { id: id as BreederCow["id"], tag };
+    return (
+      <BullPicker
+        cow={found}
+        tank={view.tank}
+        mode={choosing.mode}
+        pending={pending}
+        onCancel={() => setChoosing(undefined)}
+        onSubmit={(choice) =>
+          choosing.mode === "plan"
+            ? run(
+                () => planBull({ animalId: id, ...choice }),
+                choice.strawId === undefined ? `${tag}: plan taken off` : `${tag}: bull planned`,
+              )
+            : run(() => markBred({ animalId: id, ...choice }), `${tag} marked bred`)
+        }
+      />
+    );
+  }
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
     start(async () => {
@@ -77,7 +128,10 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
       setSaid(
         result.ok ? { text: done } : { text: result.error ?? "That did not save.", bad: true },
       );
-      if (result.ok) setPicked(undefined);
+      if (result.ok) {
+        setPicked(undefined);
+        setChoosing(undefined);
+      }
       router.refresh();
     });
   }
@@ -130,38 +184,54 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
         {view.needsBred.length === 0 ? (
           <p className="text-density text-muted">Nobody in heat right now.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {view.needsBred.map((hot) => (
-              <li
-                key={hot.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density"
-              >
-                <span className="flex flex-col">
-                  <span className="font-heading text-3xl font-semibold tabular-nums">
-                    {hot.tag}
-                  </span>
-                  <span className="text-density text-ink">
-                    {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
-                  </span>
-                  <span className="text-density font-semibold text-ink">
-                    Breed by {time(hot.breedBy)}
-                  </span>
-                  {sireFor(hot.id) === undefined ? null : (
-                    <span className="text-density text-ink">To {sireFor(hot.id)}</span>
-                  )}
-                </span>
-                <Button
-                  variant="primary"
-                  disabled={pending}
-                  onClick={() =>
-                    run(() => markBred({ animalId: hot.id }), `${hot.tag} marked bred`)
-                  }
-                >
-                  Mark bred
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-4">
+            {[...new Set(view.needsBred.map((hot) => slot(hot.breedBy, hot.when, new Date())))].map(
+              (heading) => (
+                <div key={heading} className="flex flex-col gap-2">
+                  <h3 className="text-density font-semibold text-ink" suppressHydrationWarning>
+                    {heading}
+                  </h3>
+                  <ul className="flex flex-col gap-3">
+                    {view.needsBred
+                      .filter((hot) => slot(hot.breedBy, hot.when, new Date()) === heading)
+                      .map((hot) => (
+                        <li key={hot.id} className="flex flex-col gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
+                            <span className="flex flex-col">
+                              <span className="font-heading text-3xl font-semibold tabular-nums">
+                                {hot.tag}
+                              </span>
+                              <span className="text-density text-ink">
+                                {hot.standing ? "Seen standing" : "Heat patch"}{" "}
+                                {time(hot.firstSeen)}
+                              </span>
+                              <span className="text-density font-semibold text-ink">
+                                Breed by {time(hot.breedBy)}
+                              </span>
+                              {sireFor(hot.id) === undefined ? null : (
+                                <span className="text-density text-ink">To {sireFor(hot.id)}</span>
+                              )}
+                            </span>
+                            {choosing?.id === hot.id && choosing.from === "heat" ? null : (
+                              <Button
+                                variant="primary"
+                                disabled={pending}
+                                onClick={() =>
+                                  setChoosing({ id: hot.id, mode: "breed", from: "heat" })
+                                }
+                              >
+                                Mark bred
+                              </Button>
+                            )}
+                          </div>
+                          {picker(hot.id, hot.tag, "heat")}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ),
+            )}
+          </div>
         )}
         {view.watch.length === 0 ? null : (
           <p className="text-density text-muted">
@@ -182,31 +252,29 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
           {visit.site === undefined ? null : <p className="text-density text-ink">{visit.site}</p>}
           <ul className="flex flex-col gap-3">
             {visit.cows.map((away) => (
-              <li
-                key={away.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density"
-              >
-                <span className="flex flex-col">
-                  <span className="font-heading text-3xl font-semibold tabular-nums">
-                    {away.tag}
+              <li key={away.id} className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
+                  <span className="flex flex-col">
+                    <span className="font-heading text-3xl font-semibold tabular-nums">
+                      {away.tag}
+                    </span>
+                    {away.sire === undefined ? null : (
+                      <span className="text-density text-ink">To {away.sire}</span>
+                    )}
                   </span>
-                  {away.sire === undefined ? null : (
-                    <span className="text-density text-ink">To {away.sire}</span>
+                  {away.done ? (
+                    <span className="text-density font-semibold text-calm">Bred</span>
+                  ) : choosing?.id === away.id && choosing.from === "visit" ? null : (
+                    <Button
+                      variant="primary"
+                      disabled={pending}
+                      onClick={() => setChoosing({ id: away.id, mode: "breed", from: "visit" })}
+                    >
+                      Mark bred
+                    </Button>
                   )}
-                </span>
-                {away.done ? (
-                  <span className="text-density font-semibold text-calm">Bred</span>
-                ) : (
-                  <Button
-                    variant="primary"
-                    disabled={pending}
-                    onClick={() =>
-                      run(() => markBred({ animalId: away.id }), `${away.tag} marked bred`)
-                    }
-                  >
-                    Mark bred
-                  </Button>
-                )}
+                </div>
+                {picker(away.id, away.tag, "visit")}
               </li>
             ))}
           </ul>
@@ -299,6 +367,9 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
         {cow === undefined ? null : (
           <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
             <p className="font-heading text-3xl font-semibold">{cow.tag}</p>
+            <p className="text-density text-ink">
+              {cow.sire === undefined ? "No bull planned yet." : `Planned: ${cow.sire}`}
+            </p>
             <Button
               variant="primary"
               block
@@ -327,10 +398,18 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
             <Button
               block
               disabled={pending}
-              onClick={() => run(() => markBred({ animalId: cow.id }), `${cow.tag} marked bred`)}
+              onClick={() => setChoosing({ id: cow.id, mode: "breed", from: "card" })}
             >
               Bred her
             </Button>
+            <Button
+              block
+              disabled={pending}
+              onClick={() => setChoosing({ id: cow.id, mode: "plan", from: "card" })}
+            >
+              {cow.sire === undefined ? "Plan her bull" : "Change her bull"}
+            </Button>
+            {picker(cow.id, cow.tag, "card")}
           </div>
         )}
       </section>
