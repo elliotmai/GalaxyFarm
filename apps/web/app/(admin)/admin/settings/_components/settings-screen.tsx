@@ -172,6 +172,7 @@ export function SettingsScreen({
               </div>
             ) : active === "people" && mayManagePeople ? (
               <PeopleScreen
+                propertyId={propertyId}
                 people={people}
                 deleted={deleted}
                 actorId={actorId}

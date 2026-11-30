@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import {
   Button,
@@ -15,12 +15,14 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SearchSelect,
 } from "@galaxy-farm/ui";
 import {
   INVITATION_DAYS,
   ROLES,
   type AccountState,
   type Role,
+  type Contact,
   type Ulid,
   type User,
 } from "@galaxy-farm/core";
@@ -35,6 +37,7 @@ import {
   setPersonActive,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { useRecords } from "@/lib/local/use-records";
 
 /**
  * The people on the farm (spec §4.3, §7 `/admin/settings`).
@@ -118,9 +121,18 @@ interface Draft {
   readonly role: Role;
   readonly accessFrom: string;
   readonly accessTo: string;
+  /** A customer's own contact: their animals are the ones it owns. */
+  readonly contactId: string;
 }
 
-const BLANK: Draft = { name: "", email: "", role: "member", accessFrom: "", accessTo: "" };
+const BLANK: Draft = {
+  name: "",
+  email: "",
+  role: "member",
+  accessFrom: "",
+  accessTo: "",
+  contactId: "",
+};
 
 const dateInput = (value: Date | undefined): string =>
   value === undefined ? "" : value.toISOString().slice(0, 10);
@@ -131,11 +143,13 @@ const formatDate = (value: Date | undefined): string =>
     : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export function PeopleScreen({
+  propertyId,
   people,
   deleted,
   actorId,
   unavailable,
 }: {
+  readonly propertyId: Ulid;
   readonly people: readonly PersonRow[];
   readonly deleted: readonly PersonRow[];
   readonly actorId: Ulid;
@@ -243,6 +257,7 @@ export function PeopleScreen({
       role: row.user.role,
       accessFrom: dateInput(row.user.accessFrom),
       accessTo: dateInput(row.user.accessTo),
+      contactId: row.user.contactId ?? "",
     });
     setErrors({});
   }
@@ -259,6 +274,7 @@ export function PeopleScreen({
             role: draft.role,
             accessFrom: draft.accessFrom,
             accessTo: draft.accessTo,
+            contactId: draft.contactId,
           }),
         () => setDraft(undefined),
       );
@@ -356,6 +372,10 @@ export function PeopleScreen({
   }
 
   const housesitting = draft?.role === "housesitter";
+  const contactQuery = useMemo(() => ({ propertyId }), [propertyId]);
+  const contacts = useRecords<Contact>("contacts", contactQuery).records.filter((contact) =>
+    contact.tags.includes("customer"),
+  );
 
   return (
     <div className="flex flex-col gap-density">
@@ -565,6 +585,18 @@ export function PeopleScreen({
               options={INVITABLE_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
               onChange={(event) => setDraft({ ...draft, role: event.target.value as Role })}
             />
+
+            {draft.role === "customer" && editing === undefined ? (
+              <SearchSelect
+                label="Which customer"
+                hint="Their contact. They see the animals it owns, and nothing else."
+                value={draft.contactId}
+                onChange={(contactId) => setDraft({ ...draft, contactId })}
+                placeholder="Choose a customer"
+                options={contacts.map((contact) => ({ value: contact.id, label: contact.name }))}
+                required
+              />
+            ) : null}
 
             {housesitting ? (
               <>

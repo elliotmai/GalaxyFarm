@@ -7,6 +7,7 @@ import {
   INVITATION_DAYS,
   ROLES,
   can,
+  isUlid,
   refuseUserChange,
   type Role,
   type Ulid,
@@ -14,6 +15,7 @@ import {
 import { invitationUrl } from "@galaxy-farm/infra-auth";
 import { invitationEmail, testEmailMessage } from "@galaxy-farm/infra-email";
 
+import { farmContact } from "@/lib/account-store";
 import { currentActor } from "@/lib/auth";
 import { farmName } from "@/lib/farm-name";
 import { emailConfig, emailNotifier } from "@/lib/notifier";
@@ -198,6 +200,8 @@ export interface InviteInput {
   readonly role: string;
   readonly accessFrom?: string | undefined;
   readonly accessTo?: string | undefined;
+  /** For a customer: their contact, whose animals they see. */
+  readonly contactId?: string | undefined;
 }
 
 /**
@@ -258,6 +262,19 @@ export async function invitePerson(input: InviteInput): Promise<ActionResult> {
     return { ok: false, error: refusal.message, field: "accessFrom" };
   }
 
+  // A customer sees the animals their contact owns, so the contact has to be
+  // one of this farm's.
+  let contactId: Ulid | undefined;
+  if (input.role === "customer") {
+    contactId =
+      typeof input.contactId === "string" && isUlid(input.contactId)
+        ? await farmContact(actor.propertyId, input.contactId)
+        : undefined;
+    if (contactId === undefined) {
+      return { ok: false, error: "Choose which customer this is.", field: "contactId" };
+    }
+  }
+
   const { user, token } = await inviteUser(
     {
       propertyId: actor.propertyId,
@@ -266,6 +283,7 @@ export async function invitePerson(input: InviteInput): Promise<ActionResult> {
       role: input.role,
       accessFrom,
       accessTo,
+      contactId,
     },
     now,
   );
