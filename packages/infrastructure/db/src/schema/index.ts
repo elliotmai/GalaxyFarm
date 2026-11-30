@@ -326,6 +326,8 @@ export const breedingRecords = pgTable(
     date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
     technicianId: text("technician_id"),
     syncProtocolId: text("sync_protocol_id"),
+    /** The breeding group she was bred in. See migration 0045. */
+    groupId: text("group_id"),
     pregCheck: jsonb("preg_check").$type<{
       date: string;
       result: string;
@@ -430,6 +432,51 @@ export const heatRecords = pgTable(
     notes: text("notes"),
   },
   baseIndexes("heat_records"),
+);
+
+/**
+ * Breeding groups (§5.2): one round of the synch protocol, the owners' drop-
+ * offs for it, and each protocol step done for a cow. See migration 0045.
+ */
+export const breedingGroups = pgTable(
+  "breeding_groups",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    startsOn: timestamp("starts_on", { withTimezone: true, mode: "date" }).notNull(),
+    animalIds: text("animal_ids").array().notNull().default([]),
+    feedingPlanId: text("feeding_plan_id"),
+    closedOn: timestamp("closed_on", { withTimezone: true, mode: "date" }),
+    notes: text("notes"),
+  },
+  baseIndexes("breeding_groups"),
+);
+
+export const groupDropOffs = pgTable(
+  "group_drop_offs",
+  {
+    ...baseColumns,
+    groupId: text("group_id").notNull(),
+    ownerId: text("owner_id").notNull(),
+    droppedOffOn: timestamp("dropped_off_on", { withTimezone: true, mode: "date" }).notNull(),
+    pickUpOn: timestamp("pick_up_on", { withTimezone: true, mode: "date" }),
+    pickedUpOn: timestamp("picked_up_on", { withTimezone: true, mode: "date" }),
+    animalIds: text("animal_ids").array().notNull().default([]),
+    notes: text("notes"),
+  },
+  baseIndexes("group_drop_offs"),
+);
+
+export const protocolStepLogs = pgTable(
+  "protocol_step_logs",
+  {
+    ...baseColumns,
+    groupId: text("group_id").notNull(),
+    animalId: text("animal_id").notNull(),
+    step: text("step").notNull(),
+    doneAt: timestamp("done_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  baseIndexes("protocol_step_logs"),
 );
 
 /** What is in the medicine fridge (§5.2). */
@@ -1786,6 +1833,9 @@ export const allTables = {
   weightRecords,
   healthRecords,
   heatRecords,
+  breedingGroups,
+  groupDropOffs,
+  protocolStepLogs,
   medInventory,
   semenInventory,
   syncProtocols,

@@ -1,0 +1,245 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
+import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
+import {
+  catchList,
+  phaseOf,
+  protocolTimeline,
+  type CatchJob,
+  type GroupDropOff,
+  type GroupFacts,
+  STEP_LABELS,
+} from "@galaxy-farm/module-cattle";
+
+import { formatDay, formatTime, tagOf } from "./format";
+import type { GroupApi } from "./use-group";
+
+/**
+ * Who to catch today and what for. One list per catch, so the pen is filled
+ * once: tick a cow off as she goes through the chute, or the whole job at once.
+ */
+export function TodayPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
+  const now = new Date();
+  const jobs = catchList(facts, now);
+  const { day } = phaseOf(facts.group, now);
+
+  return (
+    <div className="flex flex-col gap-density">
+      {jobs.length === 0 ? (
+        <EmptyState
+          title="Nobody to catch today"
+          detail={
+            day < 0
+              ? `The CIDRs go in on ${formatDay(facts.group.startsOn)}.`
+              : "Every step due so far is done."
+          }
+        />
+      ) : (
+        jobs.map((job) => <Job key={job.key} job={job} api={api} />)
+      )}
+
+      <Section title="The protocol">
+        <ol className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+          {protocolTimeline(facts.group).map((step) => {
+            const past = (step.to ?? step.from).getTime() < now.getTime() - 12 * 3600_000;
+            return (
+              <li
+                key={step.label}
+                className={`flex items-baseline justify-between gap-density px-density py-3 ${past ? "text-muted" : "text-ink"}`}
+              >
+                <span className="text-density font-semibold">{step.label}</span>
+                <span className="text-sm tabular-nums">
+                  {formatDay(step.from)}
+                  {step.to === undefined ? "" : ` to ${formatDay(step.to)}`}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </Section>
+    </div>
+  );
+}
+
+function Job({ job, api }: { job: CatchJob<Animal>; api: GroupApi }) {
+  if (job.kind === "steps") return <StepJob job={job} api={api} />;
+  if (job.kind === "breed") return <BreedJob job={job} api={api} />;
+  return <PickupJob job={job} api={api} />;
+}
+
+function StepJob({
+  job,
+  api,
+}: {
+  job: Extract<CatchJob<Animal>, { kind: "steps" }>;
+  api: GroupApi;
+}) {
+  const { show } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function mark(cows: readonly Animal[]) {
+    setBusy(true);
+    const made: Ulid[] = [];
+    for (const cow of cows) made.push(...(await api.markStep([cow.id], job.left(cow))));
+    setBusy(false);
+    const who = cows.length === 1 && cows[0] !== undefined ? tagOf(cows[0]) : `${cows.length} head`;
+    show({
+      message: `${job.label}: ${who} done`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+    });
+  }
+
+  return (
+    <Section
+      title={job.label}
+      description={
+        <>
+          {job.late ? "Was due " : "Due "}
+          {formatDay(job.dueOn)} · {job.cows.length} to catch
+        </>
+      }
+      actions={
+        <Button variant="primary" busy={busy} onClick={() => void mark(job.cows)}>
+          All done
+        </Button>
+      }
+    >
+      <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+        {job.cows.map((cow) => {
+          const left = job.left(cow);
+          return (
+            <li
+              key={cow.id}
+              className="flex items-center justify-between gap-density px-density py-2"
+            >
+              <span className="flex items-baseline gap-3">
+                <span className="font-heading text-2xl font-semibold tabular-nums">
+                  {tagOf(cow)}
+                </span>
+                {cow.ownership === "own" ? <Pill tone="identity">Ours</Pill> : null}
+                {left.length < job.steps.length ? (
+                  <span className="text-sm text-muted">
+                    still needs {left.map((step) => STEP_LABELS[step]).join(" and ")}
+                  </span>
+                ) : null}
+              </span>
+              <Button disabled={busy} onClick={() => void mark([cow])}>
+                Done
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
+function BreedJob({
+  job,
+  api,
+}: {
+  job: Extract<CatchJob<Animal>, { kind: "breed" }>;
+  api: GroupApi;
+}) {
+  const { show } = useToast();
+
+  async function bred(cow: Animal) {
+    const result = await api.markBred(cow.id, new Date());
+    if (!result.ok) {
+      show({ message: `Could not mark ${tagOf(cow)} bred`, tone: "danger" });
+      return;
+    }
+    show({
+      message: `${tagOf(cow)} marked bred`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+    });
+  }
+
+  return (
+    <Section
+      title="Breed"
+      description="In heat now. Breed about twelve hours after she was first seen."
+    >
+      <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+        {job.cows.map(({ cow, heat, breedBy }) => (
+          <li
+            key={cow.id}
+            className="flex items-center justify-between gap-density px-density py-2"
+          >
+            <span className="flex flex-col">
+              <span className="flex items-baseline gap-3">
+                <span className="font-heading text-2xl font-semibold tabular-nums">
+                  {tagOf(cow)}
+                </span>
+                {heat.standing ? (
+                  <Pill tone="danger">Standing</Pill>
+                ) : (
+                  <Pill tone="action">Patch</Pill>
+                )}
+              </span>
+              <span className="text-sm text-muted">
+                First seen {formatTime(heat.first)} · breed by {formatTime(breedBy)}
+              </span>
+            </span>
+            <Button variant="primary" onClick={() => void bred(cow)}>
+              Bred
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function PickupJob({
+  job,
+  api,
+}: {
+  job: Extract<CatchJob<Animal>, { kind: "pickup" }>;
+  api: GroupApi;
+}) {
+  const { show } = useToast();
+  const due = new Set(job.cows.map((cow) => cow.id));
+  const drops = api.drops.filter(
+    (drop) => drop.pickedUpOn === undefined && drop.animalIds.some((id) => due.has(id)),
+  );
+
+  async function pickedUp(drop: GroupDropOff, owner: Contact | undefined) {
+    await api.pickUp(drop, new Date());
+    show({
+      message: `${owner?.name ?? "Owner"}'s cattle picked up`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoPickUp(drop) },
+    });
+  }
+
+  return (
+    <Section title="Pick up" description="Owners due back for their cattle.">
+      <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+        {drops.map((drop) => {
+          const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
+          const cows = job.cows.filter((cow) => drop.animalIds.includes(cow.id));
+          return (
+            <li
+              key={drop.id}
+              className="flex items-center justify-between gap-density px-density py-2"
+            >
+              <span className="flex flex-col">
+                <span className="text-density font-semibold">{owner?.name ?? "Owner"}</span>
+                <span className="text-sm text-muted">{cows.map(tagOf).join(", ")}</span>
+              </span>
+              <Button variant="primary" onClick={() => void pickedUp(drop, owner)}>
+                Picked up
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}

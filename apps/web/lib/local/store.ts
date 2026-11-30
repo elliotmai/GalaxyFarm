@@ -46,6 +46,9 @@ export const LOCAL_STORES = [
   "weightRecords",
   "healthRecords",
   "heatRecords",
+  "breedingGroups",
+  "groupDropOffs",
+  "protocolStepLogs",
   "medInventory",
   "semenInventory",
   "syncProtocols",
@@ -128,8 +131,10 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  *      appears on a returning device when the version moves.
  * 17 — trips: when the owners are away and how to reach them, which the
  *      housesitter board leads with (§5.10).
+ * 18 — breeding groups: the round, the owners' drop-offs and each protocol
+ *      step done for a cow (§5.2).
  */
-export const LOCAL_SCHEMA_VERSION = 17;
+export const LOCAL_SCHEMA_VERSION = 18;
 
 /**
  * Which fields each entity's search box looks at.
@@ -153,6 +158,9 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   weightRecords: ["notes"],
   healthRecords: ["product", "notes", "administeredBy"],
   heatRecords: ["notes", "observedBy"],
+  breedingGroups: ["name", "notes"],
+  groupDropOffs: ["notes"],
+  protocolStepLogs: [],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
   syncProtocols: ["name", "detail"],

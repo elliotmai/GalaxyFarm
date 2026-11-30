@@ -36,6 +36,11 @@ export const SEARCHABLE_FIELDS = {
   healthRecords: ["product", "notes", "administeredBy"],
   // A heat is found through its cow and its date, never by typing.
   heatRecords: ["notes", "observedBy"],
+  breedingGroups: ["name", "notes"],
+  // A drop-off is found through its owner and its cows.
+  groupDropOffs: ["notes"],
+  // A step is found through its cow and its group, never by typing.
+  protocolStepLogs: [],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
   syncProtocols: ["name", "detail"],

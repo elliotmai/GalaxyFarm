@@ -86,6 +86,13 @@ export interface BreedingRecord extends BaseRecord {
   /** Contact — the AI technician or vet who bred her. */
   readonly technicianId?: Ulid | undefined;
   readonly syncProtocolId?: Ulid | undefined;
+  /**
+   * The breeding group she was bred in (`breeding-group.ts`).
+   *
+   * A group breeding may leave the sire out: the straw is the owner's, and
+   * the bull is on the owner's papers rather than ours.
+   */
+  readonly groupId?: Ulid | undefined;
   readonly pregCheck?: PregCheck | undefined;
   /** Overrides the property default; §12 decision 2 makes it configurable. */
   readonly gestationDays?: number | undefined;
@@ -137,6 +144,7 @@ export const breedingRecordSchema = baseRecordSchema
     date: z.coerce.date(),
     technicianId: ulidSchema.optional(),
     syncProtocolId: ulidSchema.optional(),
+    groupId: ulidSchema.optional(),
     pregCheck: pregCheckSchema.optional(),
     gestationDays: z.number().int().min(MIN_GESTATION_DAYS).max(MAX_GESTATION_DAYS).optional(),
     notes: z.string().max(5000).optional(),
@@ -145,10 +153,13 @@ export const breedingRecordSchema = baseRecordSchema
     message: "A natural service needs the bull — pick him, or type his name",
     path: ["bullId"],
   })
-  .refine((record) => record.method !== "AI" || namesASire(record), {
-    message: "An AI breeding needs the sire — a straw, a bull on file, or his name",
-    path: ["semenInventoryId"],
-  })
+  .refine(
+    (record) => record.method !== "AI" || record.groupId !== undefined || namesASire(record),
+    {
+      message: "An AI breeding needs the sire — a straw, a bull on file, or his name",
+      path: ["semenInventoryId"],
+    },
+  )
   .refine((record) => record.pregCheck === undefined || record.pregCheck.date >= record.date, {
     message: "A pregnancy check cannot predate the breeding",
     path: ["pregCheck", "date"],

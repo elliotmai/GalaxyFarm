@@ -189,6 +189,7 @@ export const UTILITY: readonly NavItem[] = MORE.flatMap((group) => group.items);
 export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/cattle": [
     { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
+    { href: "/admin/cattle/group", label: "Breeding group" },
     { href: "/admin/cattle/breeding", label: "Breeding" },
     { href: "/admin/cattle/calving", label: "Calving" },
     { href: "/admin/cattle/health", label: "Health" },
@@ -350,6 +351,7 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     {
       label: "Breeding",
       views: [
+        "/admin/cattle/group",
         "/admin/cattle/breeding",
         "/admin/cattle/calving",
         "/admin/cattle/supplies",
