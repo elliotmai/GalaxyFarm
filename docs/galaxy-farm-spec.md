@@ -423,7 +423,9 @@ Route: `/admin/supplies`. Builds in Phase 2.
 
 ```
 /                               landing (public, later)
-/book                           public booking request (Phase 5)
+/book                           asking about breeding or boarding: points at sign-up and sign-in
+/signup                         a customer makes their own account; it sees no cattle until the
+                                farm links it to an owner on /admin/customers
 /login
 /invite/[token]                 set a first password from a single-use invitation; public by
                                 necessity, since the account cannot be signed in to yet
@@ -506,14 +508,25 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/horses/feeding           shell — rations, and what a horse costs to keep
 /admin/horses/breeding          shell — covers, foaling dates, what a cross was for
 /admin/horses/candidates        horses under consideration (active)
-/admin/business/*               scaffold: bookings · clients · program roster (own + client,
+/admin/customers                sign-ups waiting to be linked to an owner, and customers' service
+                                requests to approve or decline
+/admin/business/*               scaffold: clients · program roster (own + client,
                                 halter colors) · day schedule · forms · invoices
 /admin/housesitter              guide builder + PDF + access management
 /admin/settings                 branding (farm & business names), users/roles, property & zones,
                                 feed types, breeds/gestation, notification prefs, kiosk devices, integrations
 /admin/settings/trash           deleted records, restore, owner-only purge (§4.5 clause 4)
 
-/account                        customer portal (scaffold): animals, milestones, forms, invoices, shows
+/account                        customer portal home: their breeding group's CIDR and Lutalyse
+                                dates, their cattle here, where their requests stand
+/account/animals                every animal of theirs, here now first
+/account/animals/[id]           one animal: breeding, groups, CIDRs, Lutalyse, breedings, preg
+                                checks and calvings (never heats)
+/account/requests               what they asked for and the farm's answer; withdraw while open
+/account/requests/new           ask for breeding, boarding or something else
+/account/invoices               scaffold, out of the portal's tabs until Phase 5
+/account/forms                  scaffold, out of the portal's tabs until Phase 5
+/account/shows                  scaffold, out of the portal's tabs until Phase 5
 /sitter                         housesitter view
 /breeder                        breeder's view: mark bred, needs bred, log a heat, feed
 /breeder/link                   opens the breeder's link and signs him in

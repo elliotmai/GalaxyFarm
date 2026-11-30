@@ -51,6 +51,7 @@ export function userFromRow(row: typeof users.$inferSelect): User {
     ...(row.accessFrom === null ? {} : { accessFrom: row.accessFrom }),
     ...(row.accessTo === null ? {} : { accessTo: row.accessTo }),
     ...(row.contactId === null ? {} : { contactId: row.contactId as User["contactId"] }),
+    ...(row.phone === null ? {} : { phone: row.phone }),
     ...(row.lastSignedInAt === null ? {} : { lastSignedInAt: row.lastSignedInAt }),
     ...(row.inviteExpiresAt === null ? {} : { inviteExpiresAt: row.inviteExpiresAt }),
   };

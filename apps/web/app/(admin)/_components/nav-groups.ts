@@ -150,7 +150,7 @@ export const MORE: readonly MoreGroup[] = [
         label: "Housesitter",
         hint: "The guide, trips and the sitter link",
       },
-      { href: "/admin/business/bookings", label: "Bookings", hint: "Show-calf boarding requests" },
+      { href: "/admin/customers", label: "Customers", hint: "Sign-ups and service requests" },
       { href: "/admin/business/clients", label: "Clients", hint: "Boarding customers" },
       { href: "/admin/business/program", label: "Program roster", hint: "Who is in the program" },
       { href: "/admin/business/schedule", label: "Day schedule", hint: "The boarding day" },

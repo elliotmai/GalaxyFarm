@@ -72,6 +72,10 @@ export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMet
  * `kitchen_egg_links` and `kitchen_egg_sends` joined it with eggs to the
  * kitchen (§4.3): the server's record of which egg logs KitchenHub has
  * acknowledged. Bookkeeping about a connected app, of no use to a device.
+ *
+ * `service_requests` joined it with the customer portal (§5.7): what one
+ * customer asked the farm for, in their own words. The portal and the
+ * requests page read it on the server; no barn screen should hold it.
  */
 export const UNTRACKED_TABLES: readonly string[] = [
   "kiosk_pins",
@@ -81,6 +85,7 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "api_tokens",
   "kitchen_egg_links",
   "kitchen_egg_sends",
+  "service_requests",
 ];
 
 export const SYNCED_ENTITIES: readonly string[] = Object.keys(allTables).filter(

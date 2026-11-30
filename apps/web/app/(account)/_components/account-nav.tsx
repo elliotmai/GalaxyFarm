@@ -6,17 +6,15 @@ import { usePathname } from "next/navigation";
 /**
  * The customer portal's pages, as one strip of tabs (spec §7).
  *
- * Every page under `/account` and nothing else — the portal is still mostly
- * placeholders, and a strip that offered more than exists would be a promise.
+ * The pages that are built. Invoices, forms and shows wait for the business
+ * launch, and a tab that opened a placeholder would be a promise.
  * A horizontal scroller on a phone, so five tabs never widen the page past
  * the screen.
  */
 const PAGES = [
   { href: "/account", label: "Home" },
   { href: "/account/animals", label: "Animals" },
-  { href: "/account/invoices", label: "Invoices" },
-  { href: "/account/forms", label: "Forms" },
-  { href: "/account/shows", label: "Shows" },
+  { href: "/account/requests", label: "Requests" },
 ] as const;
 
 export function AccountNav() {

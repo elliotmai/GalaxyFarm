@@ -1,22 +1,38 @@
+import Link from "next/link";
+
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
+import { buttonClass } from "@galaxy-farm/ui";
 
 import { SitePage } from "@/app/(public)/_components/public-shell";
 
-import { PagePlaceholder } from "../../_components/page-placeholder";
-
-export const metadata = { title: "Request Boarding" };
+export const metadata = { title: "Ask about service" };
 
 /**
- * The boarding enquiry (spec §7). Still a placeholder until Phase 5, but in
- * the landing's frame — it is where the landing's "Enquire" goes, and a page
- * that dropped the site's header would read as somewhere else entirely.
+ * Where the landing's "Ask about boarding" goes (spec §7). Requests are made
+ * from an account, so the farm knows who is asking and the answer has
+ * somewhere to land: this page says so and points at the two doors.
  */
 export default function BookPage() {
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
 
   return (
     <SitePage farmName={farmName}>
-      <PagePlaceholder title={"Request Boarding"} route={"/book"} phase={"Phase 5"} />
+      <section className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-12 sm:px-6">
+        <h1 className="text-ink">Ask about breeding or boarding</h1>
+        <p className="text-lg text-muted">
+          Make an account and send your request from it. You will see the farm&apos;s answer there,
+          and once your cattle are here you can follow their CIDRs, Lutalyse, breeding and preg
+          checks.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link href="/signup" className={buttonClass("primary")}>
+            Make an account
+          </Link>
+          <Link href="/login?next=/account/requests/new" className={buttonClass("secondary")}>
+            I have an account
+          </Link>
+        </div>
+      </section>
     </SitePage>
   );
 }
