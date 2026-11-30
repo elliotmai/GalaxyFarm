@@ -61,6 +61,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
+import { SecondTag } from "@/app/_components/second-tag";
 import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import {
   CATTLE_ACTIONS,
@@ -1060,21 +1061,15 @@ export function HerdScreen({
               value={draft.tagColor}
               onChange={(tagColor) => setDraft({ ...draft, tagColor })}
             />
-            <TextInput
-              label="Second tag"
-              hint="If it has one in the other ear."
+            <SecondTag
+              key={editing?.id ?? "new"}
+              className="sm:col-span-2"
               value={draft.secondTag}
-              onChange={(event) => setDraft({ ...draft, secondTag: event.target.value })}
+              color={draft.secondTagColor}
+              onChange={(secondTag, secondTagColor) =>
+                setDraft({ ...draft, secondTag, secondTagColor })
+              }
             />
-            {draft.secondTag.trim() === "" ? (
-              <span className="hidden sm:block" />
-            ) : (
-              <TagColorPicker
-                label="Second tag colour"
-                value={draft.secondTagColor}
-                onChange={(secondTagColor) => setDraft({ ...draft, secondTagColor })}
-              />
-            )}
             <TextInput
               label="Name"
               value={draft.name}

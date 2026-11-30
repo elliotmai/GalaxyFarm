@@ -312,7 +312,9 @@ export function Callout({ tone = "danger", title, children, actions }: CalloutPr
     >
       <div className="flex min-w-0 flex-col gap-1">
         <p className="font-heading text-density font-semibold">{title}</p>
-        {children === undefined ? null : <div className="text-sm opacity-90">{children}</div>}
+        {/* Body in ink, not the tone at 90%: a pale tint under tinted text
+            failed contrast in sun on the calm and neutral tones. */}
+        {children === undefined ? null : <div className="text-density text-ink">{children}</div>}
       </div>
       {actions === undefined ? null : (
         <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>

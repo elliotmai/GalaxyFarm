@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Callout, EmptyState, Section, buttonClass } from "@galaxy-farm/ui";
 
+import { EarTag } from "@/app/_components/ear-tag";
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
 import type { CustomerAnimal } from "@/lib/account-store";
 import type { OwnerCow } from "@/lib/owner-cattle-store";
@@ -40,12 +41,12 @@ function AnimalList({
         <li key={animal.id}>
           <Link
             href={`/account/animals/${animal.id}`}
-            className="flex min-h-target flex-wrap items-baseline justify-between gap-2 px-density py-3 hover:bg-canvas"
+            className="flex min-h-target items-center gap-3 px-density py-3 hover:bg-canvas"
           >
-            <span className="font-heading text-xl font-semibold tabular-nums text-ink">
-              {animal.tag}
+            <span className="flex shrink-0 overflow-hidden rounded-density border-2 border-edge">
+              <EarTag animal={animal.face} />
             </span>
-            <span className="text-sm text-muted">{summary(animal, timeZone)}</span>
+            <span className="text-density text-ink">{summary(animal, timeZone)}</span>
           </Link>
         </li>
       ))}
@@ -117,11 +118,20 @@ export default async function AccountAnimalsPage() {
         </Callout>
       ) : (
         <>
+          {here.length === 0 ? null : (
+            <Section title={`Here now (${here.length})`}>
+              <AnimalList animals={here} timeZone={view.timeZone} />
+            </Section>
+          )}
           <Section
             title={`Not at the farm yet (${listed.length})`}
             description="Yours to change until they arrive."
           >
-            {listed.length === 0 ? (
+            {listed.length === 0 && view.animals.length > 0 ? (
+              <p className="text-density text-muted">
+                None listed. Add a cow before you bring more.
+              </p>
+            ) : listed.length === 0 ? (
               <EmptyState
                 title="No cows listed"
                 detail="Add each cow you plan to bring. Colour is enough to start."
@@ -135,11 +145,6 @@ export default async function AccountAnimalsPage() {
               <ListedCows cows={listed} />
             )}
           </Section>
-          {here.length === 0 ? null : (
-            <Section title={`Here now (${here.length})`}>
-              <AnimalList animals={here} timeZone={view.timeZone} />
-            </Section>
-          )}
           {home.length === 0 ? null : (
             <Section title={`Gone home (${home.length})`}>
               <AnimalList animals={home} timeZone={view.timeZone} />

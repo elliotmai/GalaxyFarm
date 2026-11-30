@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Callout, DetailList, EmptyState, Section } from "@galaxy-farm/ui";
 
+import { EarTag, tagWords } from "@/app/_components/ear-tag";
 import {
   formatDay,
   historyLine,
@@ -46,11 +47,19 @@ export default async function AccountAnimalPage({ params }: { params: Promise<{ 
   return (
     <>
       <Link href="/account/animals" className={`${LINK} inline-flex min-h-target items-center`}>
-        All your animals
+        <span aria-hidden="true">‹&nbsp;</span>My cattle
       </Link>
-      <header className="flex flex-col gap-1">
-        <h1 className="tabular-nums text-ink">{animal.tag}</h1>
-        <p className="text-density text-muted">{animal.here ? "Here now" : "Gone home"}</p>
+      <header className="flex items-center gap-4">
+        <span className="flex shrink-0 overflow-hidden rounded-density border-2 border-edge">
+          <EarTag animal={animal.face} size="lg" />
+        </span>
+        <span className="flex flex-col gap-1">
+          <h1 className="tabular-nums text-ink">
+            <span className="sr-only">Tag </span>
+            {tagWords(animal.face)}
+          </h1>
+          <span className="text-density text-muted">{animal.here ? "Here now" : "Gone home"}</span>
+        </span>
       </header>
 
       <DetailList

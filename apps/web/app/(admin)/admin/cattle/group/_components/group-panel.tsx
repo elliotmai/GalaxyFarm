@@ -26,6 +26,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { SecondTag } from "@/app/_components/second-tag";
 import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
@@ -557,15 +558,14 @@ function TagCow({
           {...(error === undefined ? {} : { error })}
         />
         <TagColorPicker label="Tag colour" value={color} onChange={setColor} />
-        <TextInput
-          label="Second tag"
-          hint="If she has one in the other ear."
+        <SecondTag
           value={second}
-          onChange={(event) => setSecond(event.target.value)}
+          color={secondColor}
+          onChange={(value, next) => {
+            setSecond(value);
+            setSecondColor(next);
+          }}
         />
-        {second.trim() === "" ? null : (
-          <TagColorPicker label="Second tag colour" value={secondColor} onChange={setSecondColor} />
-        )}
       </form>
     </Modal>
   );

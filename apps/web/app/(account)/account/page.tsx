@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Callout, EmptyState, Pill, Section, buttonClass } from "@galaxy-farm/ui";
 
+import { EarTag } from "@/app/_components/ear-tag";
 import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
 import { SireForm } from "@/app/(account)/account/_components/sire-form";
 import { SERVICE_LABELS, STATUS_LABELS } from "@/lib/service-requests";
@@ -58,10 +59,10 @@ export default async function AccountHomePage() {
       ) : null}
 
       {view.state === "linked" && talked !== undefined ? (
-        <Callout tone="calm" title="You talked with the farm">
-          {view.contactedOn === undefined
-            ? "They will add your cows to a group next."
-            : `They got in touch on ${formatDay(view.contactedOn, timeZone)} and will add your cows to a group next.`}
+        <Callout tone="calm" title="The farm got in touch">
+          {`About ${SERVICE_LABELS[talked.kind].toLowerCase()}, ${talked.headCount} head`}
+          {view.contactedOn === undefined ? "" : `, on ${formatDay(view.contactedOn, timeZone)}`}.
+          They will set it up from here.
         </Callout>
       ) : null}
 
@@ -127,11 +128,20 @@ export default async function AccountHomePage() {
                       </p>
                     </header>
                     {group.cows.length === 0 ? (
-                      <p className="text-sm text-muted">
-                        {group.tags.length === 0
-                          ? "Your cattle will be added at drop-off."
-                          : `Your cattle: ${group.tags.join(", ")}`}
-                      </p>
+                      group.faces.length === 0 ? (
+                        <p className="text-sm text-muted">Your cattle will be added at drop-off.</p>
+                      ) : (
+                        <ul className="flex flex-wrap gap-2" aria-label="Your cattle in this group">
+                          {group.faces.map((face) => (
+                            <li
+                              key={face.id}
+                              className="flex overflow-hidden rounded-density border-2 border-edge"
+                            >
+                              <EarTag animal={face} />
+                            </li>
+                          ))}
+                        </ul>
+                      )
                     ) : (
                       <div className="flex flex-col gap-2">
                         {group.cows.map((plan) => (
@@ -183,23 +193,19 @@ export default async function AccountHomePage() {
                 detail="Your cattle show up here once they are dropped off."
               />
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="flex flex-wrap gap-3">
                 {here.map((animal) => (
                   <li key={animal.id}>
                     <Link
                       href={`/account/animals/${animal.id}`}
-                      className="flex min-h-target flex-col gap-1 rounded-density border border-rule bg-panel p-density hover:border-edge"
+                      className="flex min-w-20 flex-col overflow-hidden rounded-density border-2 border-edge bg-panel text-ink hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                     >
-                      <span className="font-heading text-2xl font-semibold tabular-nums text-ink">
-                        {animal.tag}
-                      </span>
-                      <span className="text-sm text-muted">
-                        {animal.bred === undefined
-                          ? (animal.groups[0] ?? "Here now")
-                          : animal.bred.checked === "bred"
-                            ? `Bred ${formatDay(animal.bred.at, timeZone)}, confirmed`
-                            : `Bred ${formatDay(animal.bred.at, timeZone)}`}
-                      </span>
+                      <EarTag animal={animal.face} size="lg" />
+                      {animal.bred === undefined ? null : (
+                        <span className="bg-calm/15 px-2 py-1 text-center text-sm font-semibold text-ink">
+                          {animal.bred.checked === "bred" ? "Bred, confirmed" : "Bred"}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}

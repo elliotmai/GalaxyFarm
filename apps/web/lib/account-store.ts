@@ -69,9 +69,27 @@ export type HistoryEntry =
     }
   | { readonly kind: "calved"; readonly at: Date };
 
+/** What an ear tag needs to be drawn: numbers and colours. */
+export type TagFace = Pick<
+  Animal,
+  "tagNumber" | "tagColor" | "secondTag" | "secondTagColor" | "name"
+>;
+
+const faceOf = (animal: Animal): TagFace => ({
+  tagNumber: animal.tagNumber,
+  tagColor: animal.tagColor,
+  secondTag: animal.secondTag,
+  secondTagColor: animal.secondTagColor,
+  name: animal.name,
+});
+
+/** Tag order as people read it: 7, 12, 104, not 104, 12, 7. */
+const byTag = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
 export interface CustomerAnimal {
   readonly id: Ulid;
   readonly tag: string;
+  readonly face: TagFace;
   readonly here: boolean;
   readonly notes?: string | undefined;
   /** The groups she has been in here, newest first. */
@@ -113,6 +131,8 @@ export interface CustomerGroup {
   readonly closed: boolean;
   /** Their cows in this group. */
   readonly tags: readonly string[];
+  /** The same cows, as tags to draw. */
+  readonly faces: readonly (TagFace & { readonly id: Ulid })[];
   readonly droppedOffOn: Date;
   readonly pickedUpOn?: Date | undefined;
   readonly pickUpOn?: Date | undefined;
@@ -267,6 +287,7 @@ export async function customerView(
       return {
         id: animal.id,
         tag: tagOf(animal),
+        face: faceOf(animal),
         here: animal.status === "boarding" || animal.status === "active",
         notes: animal.notes,
         groups: [...new Set(herGroups.map((group) => group.name))],
@@ -278,9 +299,10 @@ export async function customerView(
         history,
       };
     })
-    .sort((a, b) => Number(b.here) - Number(a.here) || a.tag.localeCompare(b.tag));
+    .sort((a, b) => Number(b.here) - Number(a.here) || byTag(a.tag, b.tag));
 
   const tagById = new Map(theirs.map((animal) => [animal.id, tagOf(animal)]));
+  const animalById = new Map(theirs.map((animal) => [animal.id, animal]));
   // One card per group, however many trips the trailer made: cows dropped
   // off on Monday and Wednesday are still one group of theirs.
   const dropsByGroup = new Map<Ulid, GroupDropOff[]>();
@@ -328,6 +350,11 @@ export async function customerView(
           .filter((id) => theirIds.has(id))
           .map((id) => tagById.get(id) ?? "No tag")
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        faces: [...new Set(groupDrops.flatMap((drop) => drop.animalIds))]
+          .map((id) => animalById.get(id))
+          .filter((animal): animal is Animal => animal !== undefined)
+          .sort((a, b) => byTag(tagOf(a), tagOf(b)))
+          .map((animal) => ({ id: animal.id, ...faceOf(animal) })),
         droppedOffOn: earliest(groupDrops.map((drop) => drop.droppedOffOn)),
         pickedUpOn: allPickedUp ? latestOf(groupDrops.map((drop) => drop.pickedUpOn)) : undefined,
         pickUpOn: latestOf(groupDrops.map((drop) => drop.pickUpOn)),
