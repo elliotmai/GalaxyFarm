@@ -13,7 +13,13 @@ import { formatDay } from "./format";
  * The breeder's way in. He is not in the household, so he gets a link: it
  * opens his page (mark bred, needs bred, log a heat, feed) and nothing else.
  */
-export function BreederLinkSection() {
+export function BreederLinkSection({
+  title = "Breeder's link",
+  description = "For whoever breeds the group. It opens mark bred, needs bred, log a heat and feed, and nothing else on the farm.",
+}: {
+  readonly title?: string;
+  readonly description?: string;
+} = {}) {
   const { show } = useToast();
   const confirm = useConfirmDelete();
   const [links, setLinks] = useState<BreederLink[]>([]);
@@ -61,10 +67,7 @@ export function BreederLinkSection() {
   }
 
   return (
-    <Section
-      title="Breeder's link"
-      description="For whoever breeds the group. It opens mark bred, needs bred, log a heat and feed, and nothing else on the farm."
-    >
+    <Section title={title} description={description}>
       <div className="flex flex-col gap-density">
         {links.length === 0 ? null : (
           <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">

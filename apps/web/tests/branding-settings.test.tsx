@@ -88,6 +88,12 @@ vi.mock("@/app/(admin)/admin/settings/_components/api-token-actions", () => ({
 
 // And the Notifications tab, for the third time: its actions reach
 // `push_subscriptions` and `notification_settings` through the server.
+vi.mock("@/app/(admin)/admin/cattle/group/_components/breeder-link-actions", () => ({
+  breederLinks: vi.fn(async () => []),
+  makeBreederLink: vi.fn(),
+  revokeLink: vi.fn(),
+}));
+
 vi.mock("@/app/(admin)/admin/settings/_components/notification-actions", () => ({
   subscribeDevice: async () => ({ ok: true, message: "" }),
   unsubscribeDevice: async () => ({ ok: true, message: "" }),
