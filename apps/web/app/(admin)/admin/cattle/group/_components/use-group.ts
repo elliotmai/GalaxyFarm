@@ -215,6 +215,20 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     async addCattle(drop: GroupDropOff, tags: readonly string[]) {
       const made: Ulid[] = [];
       for (const tag of tags) {
+        // A cow this owner has brought before is the same animal again, so
+        // her heats, breedings and calvings stay one history across rounds.
+        const known = animals.records.find(
+          (animal) =>
+            animal.species === "cattle" &&
+            animal.ownership === "client" &&
+            animal.ownerId === drop.ownerId &&
+            animal.tagNumber?.trim().toLowerCase() === tag.trim().toLowerCase(),
+        );
+        if (known !== undefined) {
+          if (known.status !== "boarding") await animalApi.update(known.id, { status: "boarding" });
+          if (!drop.animalIds.includes(known.id)) made.push(known.id);
+          continue;
+        }
         const result = await animalApi.create({
           species: "cattle",
           tagNumber: tag,
