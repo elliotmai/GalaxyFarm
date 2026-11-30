@@ -28,12 +28,14 @@ export async function signUp(input: {
   /** A field people never see. Anything in it is a bot filling every box. */
   readonly website: string;
 }): Promise<SignUpOutcome> {
-  if (input.website.trim() !== "") return { ok: true };
+  // Anyone can post to this, so nothing about the shape is taken on trust.
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  if (text(input.website).trim() !== "") return { ok: true };
 
-  const name = input.name.trim();
-  const email = input.email.trim();
-  const phone = input.phone.trim();
-  const password = input.password.normalize("NFKC");
+  const name = text(input.name).trim();
+  const email = text(input.email).trim();
+  const phone = text(input.phone).trim();
+  const password = text(input.password).normalize("NFKC");
 
   if (name.length < 2 || name.length > 120) return { ok: false, error: "Give your name." };
   if (!EMAIL.test(email) || email.length > 200) {
@@ -53,9 +55,16 @@ export async function signUp(input: {
       new Date(),
     );
     if (result.ok) return { ok: true };
-    return result.reason === "taken"
-      ? { ok: false, error: "There is already an account with that email. Sign in instead." }
-      : { ok: false, error: "Sign-up is not open yet." };
+    if (result.reason === "taken") {
+      return { ok: false, error: "There is already an account with that email. Sign in instead." };
+    }
+    if (result.reason === "busy") {
+      return {
+        ok: false,
+        error: "A lot of people have signed up in the last hour. Try again later.",
+      };
+    }
+    return { ok: false, error: "Sign-up is not open yet." };
   } catch (error) {
     console.error("[signup]", error);
     return { ok: false, error: "Something at our end did not answer. Try again in a minute." };

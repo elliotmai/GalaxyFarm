@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
 
 import {
   contactSchema,
@@ -40,7 +40,14 @@ export async function farmPropertyId(db: Database = database()): Promise<Ulid | 
 
 export type SignUpResult =
   | { readonly ok: true; readonly id: Ulid }
-  | { readonly ok: false; readonly reason: "taken" | "no_farm" };
+  | { readonly ok: false; readonly reason: "taken" | "no_farm" | "busy" };
+
+/**
+ * Sign-ups the farm will take in an hour before it asks people to come back.
+ * Every one emails the owners, and the form is open to anybody, so a script
+ * filling it in a loop must run out of road quickly.
+ */
+export const SIGN_UPS_PER_HOUR = 10;
 
 export async function signUpCustomer(
   input: {
@@ -55,27 +62,63 @@ export async function signUpCustomer(
   const propertyId = await farmPropertyId(db);
   if (propertyId === undefined) return { ok: false, reason: "no_farm" };
 
+  const [recent] = await db
+    .select({ n: count() })
+    .from(users)
+    .where(
+      and(
+        eq(users.propertyId, propertyId),
+        eq(users.role, "customer"),
+        gt(users.createdAt, new Date(now.getTime() - 60 * 60 * 1000)),
+      ),
+    );
+  if ((recent?.n ?? 0) >= SIGN_UPS_PER_HOUR) return { ok: false, reason: "busy" };
+
   const email = input.email.trim().toLowerCase();
   const [existing] = await db
-    .select({ id: users.id })
+    .select({
+      id: users.id,
+      role: users.role,
+      contactId: users.contactId,
+      deletedAt: users.deletedAt,
+    })
     .from(users)
     .where(eq(users.email, email))
     .limit(1);
-  if (existing !== undefined) return { ok: false, reason: "taken" };
-
-  const id = encodeUlid(now.getTime()) as Ulid;
-  await db.insert(users).values({
-    id,
-    propertyId,
-    createdAt: now,
+  const fields = {
     updatedAt: now,
-    email,
     name: input.name.trim(),
-    role: "customer",
     passwordHash: input.passwordHash,
     phone: input.phone?.trim() || null,
     active: true,
-  });
+  };
+
+  let id: Ulid;
+  if (existing === undefined) {
+    id = encodeUlid(now.getTime()) as Ulid;
+    await db.insert(users).values({
+      id,
+      propertyId,
+      createdAt: now,
+      email,
+      role: "customer",
+      ...fields,
+    });
+  } else if (
+    // A sign-up the farm turned away can try again, and lands back in the
+    // waiting list. Email is unique, so the old row is the one reused.
+    existing.deletedAt !== null &&
+    existing.role === "customer" &&
+    existing.contactId === null
+  ) {
+    id = existing.id as Ulid;
+    await db
+      .update(users)
+      .set({ ...fields, createdAt: now, deletedAt: null, deletedBy: null, deletedReason: null })
+      .where(eq(users.id, id));
+  } else {
+    return { ok: false, reason: "taken" };
+  }
 
   await tellTheFarm(
     propertyId,
@@ -161,11 +204,29 @@ export async function approveCustomer(
   const row = await pendingRow(input.propertyId, input.userId, db);
   if (row === undefined) return { ok: false, error: "That account is no longer waiting." };
 
-  let contactId: Ulid | undefined;
+  /**
+   * Link the account, only if it is still waiting. Done before any new owner
+   * is made, so two people pressing Approve at once, or one approving while
+   * another turns them away, cannot leave a second owner behind or link an
+   * account that is gone.
+   */
+  const claim = async (contactId: Ulid) =>
+    (
+      await db
+        .update(users)
+        .set({ contactId, updatedAt: now })
+        .where(and(eq(users.id, input.userId), isNull(users.contactId), isNull(users.deletedAt)))
+        .returning({ id: users.id })
+    ).length > 0;
+  const gone = { ok: false, error: "That account is no longer waiting." } as const;
+
   if (input.contactId !== undefined) {
-    contactId = await farmContact(input.propertyId, input.contactId, db);
+    const contactId = await farmContact(input.propertyId, input.contactId, db);
     if (contactId === undefined) return { ok: false, error: "Choose an owner from the list." };
-  } else {
+    return (await claim(contactId)) ? { ok: true } : gone;
+  }
+
+  {
     const id = encodeUlid(now.getTime()) as Ulid;
     const record: Contact = {
       id,
@@ -184,6 +245,7 @@ export async function approveCustomer(
         error: "Their details do not make a valid owner. Pick one from the list.",
       };
     }
+    if (!(await claim(id))) return gone;
     const result = await applyPushAndMark(
       db,
       [
@@ -210,16 +272,15 @@ export async function approveCustomer(
       },
     );
     if (result.rejected.length > 0) {
+      // Back to waiting, so they can be approved again.
+      await db
+        .update(users)
+        .set({ contactId: null, updatedAt: now })
+        .where(and(eq(users.id, input.userId), eq(users.contactId, id)));
       return { ok: false, error: result.rejected[0]?.reason ?? "The owner could not be saved." };
     }
-    contactId = id;
+    return { ok: true };
   }
-
-  await db
-    .update(users)
-    .set({ contactId, updatedAt: now })
-    .where(and(eq(users.id, input.userId), isNull(users.contactId)));
-  return { ok: true };
 }
 
 /** Turn a sign-up away: the account is tombstoned and can no longer sign in. */

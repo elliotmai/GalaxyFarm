@@ -218,22 +218,35 @@ export async function customerView(
     .sort((a, b) => Number(b.here) - Number(a.here) || a.tag.localeCompare(b.tag));
 
   const tagById = new Map(theirs.map((animal) => [animal.id, tagOf(animal)]));
-  const customerGroups = theirDrops
-    .map((drop): CustomerGroup | undefined => {
-      const group = groupById.get(drop.groupId);
+  // One card per group, however many trips the trailer made: cows dropped
+  // off on Monday and Wednesday are still one group of theirs.
+  const dropsByGroup = new Map<Ulid, GroupDropOff[]>();
+  for (const drop of theirDrops) {
+    dropsByGroup.set(drop.groupId, [...(dropsByGroup.get(drop.groupId) ?? []), drop]);
+  }
+  const earliest = (dates: readonly Date[]) => dates.reduce((a, b) => (b < a ? b : a));
+  const latestOf = (dates: readonly (Date | undefined)[]) => {
+    const known = dates.filter((date): date is Date => date !== undefined);
+    return known.length === 0 ? undefined : known.reduce((a, b) => (b > a ? b : a));
+  };
+  const customerGroups = [...dropsByGroup.entries()]
+    .map(([groupId, groupDrops]): CustomerGroup | undefined => {
+      const group = groupById.get(groupId);
       if (group === undefined) return undefined;
+      // Picked up only once every load has gone home.
+      const allPickedUp = groupDrops.every((drop) => drop.pickedUpOn !== undefined);
       return {
         id: group.id,
         name: group.name,
         startsOn: group.startsOn,
         closed: group.closedOn !== undefined && group.closedOn <= now,
-        tags: drop.animalIds
+        tags: [...new Set(groupDrops.flatMap((drop) => drop.animalIds))]
           .filter((id) => theirIds.has(id))
           .map((id) => tagById.get(id) ?? "No tag")
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
-        droppedOffOn: drop.droppedOffOn,
-        pickedUpOn: drop.pickedUpOn,
-        pickUpOn: drop.pickUpOn,
+        droppedOffOn: earliest(groupDrops.map((drop) => drop.droppedOffOn)),
+        pickedUpOn: allPickedUp ? latestOf(groupDrops.map((drop) => drop.pickedUpOn)) : undefined,
+        pickUpOn: latestOf(groupDrops.map((drop) => drop.pickUpOn)),
         schedule: scheduleOf(group),
       };
     })

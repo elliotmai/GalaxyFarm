@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { can, isUlid, type Ulid } from "@galaxy-farm/core";
 
+import { farmContact } from "@/lib/account-store";
 import { currentActor } from "@/lib/auth";
 import {
   createRequest,
@@ -29,6 +30,8 @@ async function customer() {
   const found = await findUser(actor.id, now);
   const contactId = found?.user.contactId;
   if (found === undefined || contactId === undefined) return undefined;
+  // The portal shows a removed owner as not approved, and so does this.
+  if ((await farmContact(actor.propertyId, contactId)) === undefined) return undefined;
   return { actor, contactId, name: found.user.name };
 }
 

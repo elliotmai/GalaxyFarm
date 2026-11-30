@@ -17,7 +17,11 @@ function summary(animal: CustomerAnimal, timeZone: string): string {
     return `Bred ${on}`;
   }
   const opened = animal.history.find((entry) => entry.kind === "bred" && entry.checked === "open");
-  if (opened !== undefined) return `Came back open (${formatDay(opened.at, timeZone)} breeding)`;
+  // Whichever happened last: a cow open in March and calved in January is
+  // a cow that calved.
+  if (opened !== undefined && (animal.lastCalved === undefined || opened.at > animal.lastCalved)) {
+    return `Came back open (${formatDay(opened.at, timeZone)} breeding)`;
+  }
   if (animal.lastCalved !== undefined) return `Calved ${formatDay(animal.lastCalved, timeZone)}`;
   return animal.groups[0] ?? "Nothing recorded yet";
 }

@@ -136,6 +136,8 @@ export function cowsToBreed({
     if (animal.species !== "cattle" || animal.sex !== "female" || animal.status !== "active") {
       continue;
     }
+    // A customer's cow is bred in her owner's group, not planned here.
+    if (animal.ownership === "client") continue;
 
     const group = latest.get(animal.id);
     let state: CowState = { kind: "open", rebreed: false };

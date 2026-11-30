@@ -355,6 +355,19 @@ describe("Workspace arithmetic", () => {
     expect(rows.map((row) => row.state.kind)).toEqual(["open"]);
   });
 
+  it("leaves a customer's cow off our breeding list, bred or not", () => {
+    const theirs = { ...DUCHESS, ownership: "client" as const };
+    const rows = cowsToBreed({
+      animals: [theirs],
+      profiles: [],
+      breedings: [bred("01ARZ3NDEKTSV4RRFFQ69G5R09", theirs, 30)],
+      calvings: [],
+      plans: [],
+      now: NOW,
+    });
+    expect(rows).toEqual([]);
+  });
+
   it("matches a catalog result to the ancestor on file across spellings", () => {
     expect(
       onFileMatch({ association: "Maine-Anjou", regNumber: "MA-400001" }, [HAWK, MONTEGO])?.id,

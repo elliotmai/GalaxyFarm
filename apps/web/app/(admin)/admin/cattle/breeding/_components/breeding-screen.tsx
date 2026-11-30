@@ -171,10 +171,15 @@ export function BreedingScreen({
   const damOf = (record: BreedingRecord) => byId.get(record.damId);
 
   // Females are the only ones that can be bred, and offering the whole herd in
-  // the dam picker is how a steer ends up with a due date.
+  // the dam picker is how a steer ends up with a due date. Customers' cows
+  // are bred through their breeding group, so this list is ours only, the
+  // same as the log below it.
   const dams = animals.filter(
     (animal) =>
-      animal.species === "cattle" && animal.sex === "female" && animal.status === "active",
+      animal.species === "cattle" &&
+      animal.sex === "female" &&
+      animal.status === "active" &&
+      animal.ownership !== "client",
   );
 
   /**
