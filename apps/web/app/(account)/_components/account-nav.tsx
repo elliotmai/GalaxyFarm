@@ -13,7 +13,7 @@ import { usePathname } from "next/navigation";
  */
 const PAGES = [
   { href: "/account", label: "Home" },
-  { href: "/account/animals", label: "Animals" },
+  { href: "/account/animals", label: "My cattle" },
   { href: "/account/requests", label: "Requests" },
 ] as const;
 

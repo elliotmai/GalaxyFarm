@@ -90,6 +90,10 @@ export const ANIMAL_STATUSES = [
   "processed",
   "boarding",
   "departed",
+  // A customer's cow the owner has listed in the portal that has not come to
+  // the farm yet. Not on the place, so not fed, penned or counted: arriving
+  // turns her into "boarding".
+  "expected",
 ] as const;
 export type AnimalStatus = (typeof ANIMAL_STATUSES)[number];
 

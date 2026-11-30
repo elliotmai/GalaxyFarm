@@ -22,6 +22,14 @@ const PHASE_WORDS = {
   after: "Breeding done",
 } as const;
 
+function day(date: Date): string {
+  return new Date(date).toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 function time(date: Date): string {
   return new Date(date).toLocaleString(undefined, {
     weekday: "short",
@@ -40,6 +48,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
 
   const cow = view.cows.find((candidate) => candidate.id === picked);
+  const sireFor = (id: string) => view.cows.find((candidate) => candidate.id === id)?.sire;
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
     start(async () => {
@@ -116,6 +125,9 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                   <span className="text-density font-semibold text-ink">
                     Breed by {time(hot.breedBy)}
                   </span>
+                  {sireFor(hot.id) === undefined ? null : (
+                    <span className="text-density text-ink">To {sireFor(hot.id)}</span>
+                  )}
                 </span>
                 <Button
                   variant="primary"
@@ -136,6 +148,49 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
           </p>
         )}
       </section>
+
+      {view.visits.map((visit) => (
+        <section
+          key={visit.id}
+          className="flex flex-col gap-3"
+          aria-labelledby={`visit-${visit.id}`}
+        >
+          <h2 id={`visit-${visit.id}`} className="text-ink">
+            At {visit.owner}&apos;s, {day(visit.on)}
+          </h2>
+          {visit.site === undefined ? null : <p className="text-density text-ink">{visit.site}</p>}
+          <ul className="flex flex-col gap-3">
+            {visit.cows.map((away) => (
+              <li
+                key={away.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density"
+              >
+                <span className="flex flex-col">
+                  <span className="font-heading text-3xl font-semibold tabular-nums">
+                    {away.tag}
+                  </span>
+                  {away.sire === undefined ? null : (
+                    <span className="text-density text-ink">To {away.sire}</span>
+                  )}
+                </span>
+                {away.done ? (
+                  <span className="text-density font-semibold text-calm">Bred</span>
+                ) : (
+                  <Button
+                    variant="primary"
+                    disabled={pending}
+                    onClick={() =>
+                      run(() => markBred({ animalId: away.id }), `${away.tag} marked bred`)
+                    }
+                  >
+                    Mark bred
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
       <section className="flex flex-col gap-3" aria-labelledby="log-heat">
         <h2 id="log-heat" className="text-ink">

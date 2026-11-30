@@ -2,9 +2,12 @@ import type { Actor, Animal, Contact, Ulid } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
+  GROUP_SERVICE_LABELS,
+  SEMEN_SOURCE_LABELS,
   STEP_DAYS,
   currentBreeding,
   groupDay,
+  ownerSteps,
   type BreedingGroup,
   type BreedingRecord,
   type CalvingRecord,
@@ -15,6 +18,7 @@ import {
 
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
+import { ownerCows, type OwnerCow } from "@/lib/owner-cattle-store";
 import { requestsFor, type ServiceRequest } from "@/lib/request-store";
 import { farmTimeZone } from "@/lib/sitter-store";
 import { findUser } from "@/lib/user-store";
@@ -84,9 +88,27 @@ export interface UpcomingDate {
   readonly to?: Date | undefined;
 }
 
+/** One of their cows in a group: the sire, and whether they can still change it. */
+export interface CustomerCowPlan {
+  readonly dropOffId: Ulid;
+  readonly animalId: Ulid;
+  readonly tag: string;
+  readonly sireName?: string | undefined;
+  readonly semen?: string | undefined;
+  readonly semenSource?: string | undefined;
+  readonly calfTag?: string | undefined;
+  readonly bred: boolean;
+}
+
 export interface CustomerGroup {
   readonly id: Ulid;
   readonly name: string;
+  /** What the farm does for their cows, in words. */
+  readonly service: string;
+  /** Breeding at their farm: the day and the place. */
+  readonly breedingOn?: Date | undefined;
+  readonly site?: string | undefined;
+  readonly cows: readonly CustomerCowPlan[];
   readonly startsOn: Date;
   readonly closed: boolean;
   /** Their cows in this group. */
@@ -98,8 +120,12 @@ export interface CustomerGroup {
 }
 
 export interface CustomerView {
-  /** pending: signed up, not yet linked to an owner. none: not a customer. */
+  /** pending: an account with no owner (none since sign-up makes one). none: not a customer. */
   readonly state: "linked" | "pending" | "none";
+  /** The cows they have listed, with calves at side, for "My cattle". */
+  readonly cows: readonly OwnerCow[];
+  /** When the farm last got in touch, if it has. */
+  readonly contactedOn?: Date | undefined;
   readonly name?: string | undefined;
   readonly accountName?: string | undefined;
   readonly timeZone: string;
@@ -111,17 +137,40 @@ export interface CustomerView {
   readonly requests: readonly ServiceRequest[];
 }
 
-const EMPTY = { animals: [], groups: [], pastGroups: [], requests: [] } as const;
+const EMPTY = { animals: [], cows: [], groups: [], pastGroups: [], requests: [] } as const;
 
-function scheduleOf(group: Pick<BreedingGroup, "startsOn">): UpcomingDate[] {
+/**
+ * The days that matter to them. Steps they do at home are labelled theirs; a
+ * breeding at their farm is the one day the farm comes.
+ */
+function scheduleOf(
+  group: Pick<BreedingGroup, "startsOn">,
+  drops: readonly Pick<GroupDropOff, "service" | "ownerPullsCidrs" | "breedingOn">[],
+): UpcomingDate[] {
+  // Two loads in one group can differ: a step any of them leaves to the owner
+  // is shown as theirs, so it is never missed.
+  const theirs = [...new Set(drops.flatMap((drop) => ownerSteps(drop)))];
+  const drop = drops.find((candidate) => candidate.service === "on_site");
+  const who = (mine: boolean) => (mine ? "You: " : "");
+  const out = theirs.includes("cidr_out");
+  const lutalyse = theirs.includes("lutalyse");
+  const day7 =
+    out === lutalyse
+      ? `${who(out)}CIDR out and Lutalyse`
+      : `${who(out)}CIDR out, ${who(lutalyse) || "farm: "}Lutalyse`;
   return [
-    { label: "CIDR in", from: groupDay(group, STEP_DAYS.cidr_in) },
-    { label: "CIDR out and Lutalyse", from: groupDay(group, STEP_DAYS.cidr_out) },
     {
-      label: "Bred on heat",
-      from: groupDay(group, BREEDING_DAYS.from),
-      to: groupDay(group, BREEDING_DAYS.to),
+      label: `${who(theirs.includes("cidr_in"))}CIDR in`,
+      from: groupDay(group, STEP_DAYS.cidr_in),
     },
+    { label: day7, from: groupDay(group, STEP_DAYS.cidr_out) },
+    drop?.service === "on_site" && drop.breedingOn !== undefined
+      ? { label: "The farm comes to breed them", from: drop.breedingOn }
+      : {
+          label: "Bred on heat",
+          from: groupDay(group, BREEDING_DAYS.from),
+          to: groupDay(group, BREEDING_DAYS.to),
+        },
   ];
 }
 
@@ -142,10 +191,11 @@ export async function customerView(
   const contactId = found.user.contactId;
   if (contactId === undefined) return { state: "pending", accountName, timeZone, ...EMPTY };
 
-  const [contact, animals, requests] = await Promise.all([
+  const [contact, animals, requests, cows] = await Promise.all([
     repositoryFor<Contact>(db, "contacts").findById(contactId),
     repositoryFor<Animal>(db, "animals").list({ propertyId }),
     requestsFor(propertyId, contactId, db),
+    ownerCows(propertyId, contactId, db),
   ]);
   if (contact === undefined || contact.propertyId !== propertyId) {
     return { state: "pending", accountName, timeZone, ...EMPTY };
@@ -154,7 +204,19 @@ export async function customerView(
   const theirs = animals.filter(
     (animal) => animal.ownership === "client" && animal.ownerId === contactId,
   );
-  const base = { state: "linked" as const, name: contact.name, accountName, timeZone, requests };
+  const contactedOn = requests
+    .map((request) => request.contactedAt)
+    .filter((date): date is Date => date !== undefined)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+  const base = {
+    state: "linked" as const,
+    name: contact.name,
+    accountName,
+    timeZone,
+    requests,
+    cows,
+    contactedOn,
+  };
   if (theirs.length === 0) return { ...base, animals: [], groups: [], pastGroups: [] };
 
   const [breedings, steps, calvings, groups, drops] = await Promise.all([
@@ -171,6 +233,7 @@ export async function customerView(
   const theirDrops = drops.filter((drop) => drop.ownerId === contactId);
 
   const customerAnimals = theirs
+    .filter((animal) => animal.status !== "expected")
     .map((animal): CustomerAnimal => {
       const hers = breedings.filter((record) => record.damId === animal.id);
       const herCalvings = calvings
@@ -235,9 +298,30 @@ export async function customerView(
       if (group === undefined) return undefined;
       // Picked up only once every load has gone home.
       const allPickedUp = groupDrops.every((drop) => drop.pickedUpOn !== undefined);
+      const plans = groupDrops.flatMap((drop) =>
+        (drop.cows ?? []).map((plan): CustomerCowPlan => ({
+          dropOffId: drop.id,
+          animalId: plan.animalId,
+          tag: tagById.get(plan.animalId) ?? "No tag",
+          sireName: plan.sireName,
+          semenSource: plan.semenSource,
+          semen: plan.semenSource === undefined ? undefined : SEMEN_SOURCE_LABELS[plan.semenSource],
+          calfTag: plan.calfId === undefined ? undefined : tagById.get(plan.calfId),
+          bred: breedings.some(
+            (record) => record.damId === plan.animalId && record.groupId === group.id,
+          ),
+        })),
+      );
+      const onSite = groupDrops.find((drop) => drop.service === "on_site");
       return {
         id: group.id,
         name: group.name,
+        service: [
+          ...new Set(groupDrops.map((drop) => GROUP_SERVICE_LABELS[drop.service ?? "full"])),
+        ].join("; "),
+        breedingOn: onSite?.breedingOn,
+        site: onSite?.site,
+        cows: plans,
         startsOn: group.startsOn,
         closed: group.closedOn !== undefined && group.closedOn <= now,
         tags: [...new Set(groupDrops.flatMap((drop) => drop.animalIds))]
@@ -247,7 +331,7 @@ export async function customerView(
         droppedOffOn: earliest(groupDrops.map((drop) => drop.droppedOffOn)),
         pickedUpOn: allPickedUp ? latestOf(groupDrops.map((drop) => drop.pickedUpOn)) : undefined,
         pickUpOn: latestOf(groupDrops.map((drop) => drop.pickUpOn)),
-        schedule: scheduleOf(group),
+        schedule: scheduleOf(group, groupDrops),
       };
     })
     .filter((group): group is CustomerGroup => group !== undefined);

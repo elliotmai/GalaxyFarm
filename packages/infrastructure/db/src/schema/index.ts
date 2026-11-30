@@ -462,6 +462,19 @@ export const groupDropOffs = pgTable(
     pickUpOn: timestamp("pick_up_on", { withTimezone: true, mode: "date" }),
     pickedUpOn: timestamp("picked_up_on", { withTimezone: true, mode: "date" }),
     animalIds: text("animal_ids").array().notNull().default([]),
+    service: text("service"),
+    ownerPullsCidrs: boolean("owner_pulls_cidrs"),
+    breedingOn: timestamp("breeding_on", { withTimezone: true, mode: "date" }),
+    site: text("site"),
+    cows: jsonb("cows").$type<
+      {
+        animalId: string;
+        sireName?: string;
+        semenSource?: string;
+        semenInventoryId?: string;
+        calfId?: string;
+      }[]
+    >(),
     notes: text("notes"),
   },
   baseIndexes("group_drop_offs"),
@@ -1937,6 +1950,30 @@ export const serviceRequests = pgTable(
     status: text("status").notNull(),
     decidedOn: timestamp("decided_on", { withTimezone: true, mode: "date" }),
     reply: text("reply"),
+    contactedAt: timestamp("contacted_at", { withTimezone: true, mode: "date" }),
+    groupId: text("group_id"),
   },
   (table) => [index("service_requests_property_idx").on(table.propertyId, table.createdAt)],
+);
+
+/**
+ * The farm's log of getting in touch with a customer (spec §5.7). Every group
+ * entry needs one first, returning customers too. Server-only: the note is
+ * the farm's and the customer never sees it.
+ */
+export const customerContacts = pgTable(
+  "customer_contacts",
+  {
+    ...baseColumns,
+    contactId: text("contact_id").notNull(),
+    requestId: text("request_id"),
+    byUserId: text("by_user_id").notNull(),
+    /** call, text, email or in_person. */
+    method: text("method").notNull(),
+    /** False for a try that got nobody. */
+    reached: boolean("reached").notNull(),
+    at: timestamp("at", { withTimezone: true, mode: "date" }).notNull(),
+    note: text("note"),
+  },
+  (table) => [index("customer_contacts_owner_idx").on(table.propertyId, table.contactId, table.at)],
 );

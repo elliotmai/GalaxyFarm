@@ -4,13 +4,16 @@ import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 import { hashPassword } from "@galaxy-farm/infra-auth";
 
 import { signUpCustomer } from "@/lib/portal-store";
+import { requestProblem, type ServiceKind } from "@/lib/service-requests";
 
 /**
  * A customer making their own account (spec §5.7).
  *
  * Unauthenticated by necessity. What keeps it safe is what the account can
- * do: until the farm links it to an owner it sees no cattle at all, so a
- * stranger who signs up gets an empty portal and a line in the farm's list.
+ * do: it is its own owner and sees only the cows it lists itself, so a
+ * stranger who signs up gets their own empty portal and a line in the farm's
+ * list. It comes with the first ask: what they need, about how many head
+ * (a guess is fine, Eli) and when.
  *
  * Like accepting an invitation, it does not sign them in. They sign in with
  * what they just chose, like anybody else.
@@ -27,6 +30,10 @@ export async function signUp(input: {
   readonly password: string;
   /** A field people never see. Anything in it is a bot filling every box. */
   readonly website: string;
+  readonly kind: string;
+  readonly headCount: number;
+  /** yyyy-mm-dd from a date field, or empty. */
+  readonly preferredOn: string;
 }): Promise<SignUpOutcome> {
   // Anyone can post to this, so nothing about the shape is taken on trust.
   const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -42,6 +49,14 @@ export async function signUp(input: {
     return { ok: false, error: "That email address does not look right." };
   }
   if (phone.length > 40) return { ok: false, error: "That phone number is too long." };
+  const when = text(input.preferredOn);
+  const ask = {
+    kind: (text(input.kind) || "breeding") as ServiceKind,
+    headCount: Number(input.headCount),
+    preferredOn: /^\d{4}-\d{2}-\d{2}$/.test(when) ? new Date(`${when}T12:00:00Z`) : undefined,
+  };
+  const askProblem = ask.kind === "other" ? "Choose breeding or boarding." : requestProblem(ask);
+  if (askProblem !== undefined) return { ok: false, error: askProblem };
   if (password.length < MINIMUM_PASSWORD_LENGTH) {
     return {
       ok: false,
@@ -51,7 +66,7 @@ export async function signUp(input: {
 
   try {
     const result = await signUpCustomer(
-      { name, email, phone, passwordHash: await hashPassword(password) },
+      { name, email, phone, passwordHash: await hashPassword(password), ask },
       new Date(),
     );
     if (result.ok) return { ok: true };
@@ -63,6 +78,9 @@ export async function signUp(input: {
         ok: false,
         error: "A lot of people have signed up in the last hour. Try again later.",
       };
+    }
+    if (result.reason === "invalid") {
+      return { ok: false, error: "Those details could not be saved. Check your name and email." };
     }
     return { ok: false, error: "Sign-up is not open yet." };
   } catch (error) {

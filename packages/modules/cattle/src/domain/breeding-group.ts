@@ -59,6 +59,74 @@ export const breedingGroupSchema = baseRecordSchema.extend({
   notes: z.string().max(5000).optional(),
 }) as unknown as z.ZodType<BreedingGroup>;
 
+/**
+ * What the farm does for an owner's cows in a group (Eli, 2026-11-30). Some
+ * owners put their own CIDRs in, some do the CIDRs and the Lutalyse, and some
+ * do all the setup at home and have the farm come and breed the lot there on
+ * one day.
+ */
+export const GROUP_SERVICES = ["full", "own_cidr", "own_cidr_lutalyse", "on_site"] as const;
+export type GroupService = (typeof GROUP_SERVICES)[number];
+
+export const GROUP_SERVICE_LABELS: Readonly<Record<GroupService, string>> = {
+  full: "Everything here",
+  own_cidr: "They do CIDRs",
+  own_cidr_lutalyse: "They do CIDRs and Lutalyse",
+  on_site: "Breeding at their farm",
+};
+
+/**
+ * The protocol steps the owner does themselves, so the farm's catch list
+ * leaves them out. When an owner puts the CIDRs in, the farm pulls them with
+ * the Lutalyse shot unless the drop-off says the owner pulls them too
+ * (`ownerSteps`).
+ */
+export const OWNER_STEPS: Readonly<Record<GroupService, readonly ProtocolStepKey[]>> = {
+  full: [],
+  own_cidr: ["cidr_in"],
+  own_cidr_lutalyse: ["cidr_in", "cidr_out", "lutalyse"],
+  on_site: ["cidr_in", "cidr_out", "lutalyse"],
+};
+
+export function ownerSteps(
+  drop: Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs">> | undefined,
+): readonly ProtocolStepKey[] {
+  const service = drop?.service ?? "full";
+  if (service === "own_cidr" && drop?.ownerPullsCidrs === true) return ["cidr_in", "cidr_out"];
+  return OWNER_STEPS[service];
+}
+
+export const SEMEN_SOURCES = ["order", "owner", "stock"] as const;
+export type SemenSource = (typeof SEMEN_SOURCES)[number];
+
+export const SEMEN_SOURCE_LABELS: Readonly<Record<SemenSource, string>> = {
+  order: "We order it",
+  owner: "Owner provides it",
+  stock: "From our stock",
+};
+
+/**
+ * One cow's plan for this group: the sire she is to be bred to, where the
+ * straw comes from, and the calf at her side this time. The calf is tied to
+ * the cow per group because a calf can be born or weaned between groups.
+ */
+export interface GroupCowPlan {
+  readonly animalId: Ulid;
+  readonly sireName?: string | undefined;
+  readonly semenSource?: SemenSource | undefined;
+  /** The straw in our tank, when the semen comes from our stock. */
+  readonly semenInventoryId?: Ulid | undefined;
+  readonly calfId?: Ulid | undefined;
+}
+
+export const groupCowPlanSchema = z.object({
+  animalId: ulidSchema,
+  sireName: z.string().trim().max(120).optional(),
+  semenSource: z.enum(SEMEN_SOURCES).optional(),
+  semenInventoryId: ulidSchema.optional(),
+  calfId: ulidSchema.optional(),
+});
+
 export interface GroupDropOff extends BaseRecord {
   readonly groupId: Ulid;
   /** The owner, a contact. */
@@ -69,6 +137,18 @@ export interface GroupDropOff extends BaseRecord {
   /** When they actually went home. */
   readonly pickedUpOn?: Date | undefined;
   readonly animalIds: readonly Ulid[];
+  /** What the farm does for these cows. Older drop-offs are all "full". */
+  readonly service?: GroupService | undefined;
+  /**
+   * When the owner puts the CIDRs in, either they or the farm pull them
+   * (Eli). True: the owner pulls them too, so the farm only gives Lutalyse.
+   */
+  readonly ownerPullsCidrs?: boolean | undefined;
+  /** For breeding at their farm: the day the farm goes, and where. */
+  readonly breedingOn?: Date | undefined;
+  readonly site?: string | undefined;
+  /** Each cow's sire, semen and calf for this group. */
+  readonly cows?: readonly GroupCowPlan[] | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -80,6 +160,11 @@ export const groupDropOffSchema = baseRecordSchema
     pickUpOn: z.coerce.date().optional(),
     pickedUpOn: z.coerce.date().optional(),
     animalIds: z.array(ulidSchema).default([]),
+    service: z.enum(GROUP_SERVICES).optional(),
+    ownerPullsCidrs: z.boolean().optional(),
+    breedingOn: z.coerce.date().optional(),
+    site: z.string().trim().max(500).optional(),
+    cows: z.array(groupCowPlanSchema).optional(),
     notes: z.string().max(5000).optional(),
   })
   .refine((drop) => drop.pickUpOn === undefined || drop.pickUpOn >= startOfDay(drop.droppedOffOn), {
@@ -192,10 +277,11 @@ export type GroupCow = Pick<
 
 export interface GroupFacts<A extends GroupCow = GroupCow> {
   readonly group: Pick<BreedingGroup, "id" | "startsOn" | "animalIds">;
-  readonly dropOffs: readonly Pick<
+  readonly dropOffs: readonly (Pick<
     GroupDropOff,
     "id" | "groupId" | "ownerId" | "animalIds" | "pickUpOn" | "pickedUpOn"
-  >[];
+  > &
+    Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs">>)[];
   readonly animals: readonly A[];
   readonly steps: readonly Pick<
     ProtocolStepLog,
@@ -238,6 +324,24 @@ export function dropOffOf<D extends Pick<GroupDropOff, "animalIds">>(
   animalId: Ulid,
 ): D | undefined {
   return dropOffs.find((drop) => drop.animalIds.includes(animalId));
+}
+
+/**
+ * The steps the farm does for this cow in this group: all of them for our own
+ * cows and full-service drop-offs, fewer when the owner does some at home.
+ */
+export function farmSteps(
+  facts: Pick<GroupFacts, "group" | "dropOffs">,
+  animalId: Ulid,
+): readonly ProtocolStepKey[] {
+  const drop = facts.dropOffs.find(
+    (candidate) =>
+      candidate.groupId === facts.group.id &&
+      candidate.pickedUpOn === undefined &&
+      candidate.animalIds.includes(animalId),
+  );
+  const theirs = ownerSteps(drop);
+  return PROTOCOL_STEPS.filter((step) => !theirs.includes(step));
 }
 
 export function stepDone(
@@ -416,7 +520,12 @@ export function catchList<A extends GroupCow>(facts: GroupFacts<A>, now: Date): 
       byDay.set(STEP_DAYS[step], [...(byDay.get(STEP_DAYS[step]) ?? []), step]);
     }
     for (const [stepDay, steps] of byDay) {
-      const left = (cow: A) => steps.filter((step) => stepDone(facts, cow.id, step) === undefined);
+      const left = (cow: A) => {
+        const ours = farmSteps(facts, cow.id);
+        return steps.filter(
+          (step) => ours.includes(step) && stepDone(facts, cow.id, step) === undefined,
+        );
+      };
       const due = herd.filter((cow) => !carrying(facts, cow.id) && left(cow).length > 0);
       if (due.length === 0) continue;
       const dueOn = groupDay(facts.group, stepDay);

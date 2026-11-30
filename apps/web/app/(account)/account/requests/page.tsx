@@ -95,7 +95,7 @@ export default async function AccountRequestsPage({
                     <span className="font-semibold">The farm said:</span> {request.reply}
                   </p>
                 )}
-                {request.status === "requested" ? (
+                {request.status === "requested" || request.status === "contacted" ? (
                   <div>
                     <WithdrawButton id={request.id} label={title} />
                   </div>

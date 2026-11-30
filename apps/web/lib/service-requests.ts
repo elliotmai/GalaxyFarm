@@ -15,15 +15,54 @@ export const SERVICE_LABELS: Readonly<Record<ServiceKind, string>> = {
   other: "Something else",
 };
 
-export const REQUEST_STATUSES = ["requested", "approved", "declined", "withdrawn"] as const;
+/**
+ * Where an ask stands. Every group entry needs the farm to get in touch
+ * first, returning customers too (Eli), so an ask goes requested, then
+ * contacted, then approved (added to a group) or declined (turned away).
+ * "approved" keeps its stored name from before contact was a step.
+ */
+export const REQUEST_STATUSES = [
+  "requested",
+  "contacted",
+  "approved",
+  "declined",
+  "withdrawn",
+] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export const STATUS_LABELS: Readonly<Record<RequestStatus, string>> = {
-  requested: "Waiting for the farm",
-  approved: "Approved",
-  declined: "Declined",
+  requested: "Waiting for the farm to get in touch",
+  contacted: "The farm got in touch",
+  approved: "Added to a group",
+  declined: "Not this time",
   withdrawn: "Withdrawn",
 };
+
+/** Asks the farm still has to do something about. */
+export const OPEN_STATUSES: readonly RequestStatus[] = ["requested", "contacted"];
+
+export const CONTACT_METHODS = ["call", "text", "email", "in_person"] as const;
+export type ContactMethod = (typeof CONTACT_METHODS)[number];
+
+export const CONTACT_METHOD_LABELS: Readonly<Record<ContactMethod, string>> = {
+  call: "Phone call",
+  text: "Text",
+  email: "Email",
+  in_person: "In person",
+};
+
+/** One time the farm got in touch, or tried to. The note is the farm's alone. */
+export interface CustomerContactLog {
+  readonly id: Ulid;
+  readonly contactId: Ulid;
+  readonly requestId?: Ulid | undefined;
+  readonly byUserId: Ulid;
+  readonly byName?: string | undefined;
+  readonly method: ContactMethod;
+  readonly reached: boolean;
+  readonly at: Date;
+  readonly note?: string | undefined;
+}
 
 export const MAX_HEAD = 200;
 
@@ -38,6 +77,10 @@ export interface ServiceRequest {
   readonly status: RequestStatus;
   readonly decidedOn?: Date | undefined;
   readonly reply?: string | undefined;
+  /** When the farm marked that it got in touch about this ask. */
+  readonly contactedAt?: Date | undefined;
+  /** The group this ask was added to. */
+  readonly groupId?: Ulid | undefined;
   readonly createdAt: Date;
 }
 
