@@ -116,6 +116,7 @@ Roles from day one, cheap to add now and painful later:
 | `member` | Everything operational (the two of you are both owners; this exists for future family/employees) |
 | `customer` | `/account` only — their animals, milestones, forms, invoices |
 | `housesitter` | `/sitter` only — care guide, today's chores (check-off), emergency info; time-boxed access window |
+| `breeder` | `/breeder` only, from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding |
 | `kiosk` | Device-scoped token; read + whitelisted quick actions (log eggs, complete chores, move animals between pens). PIN unlock for anything else |
 
 Permission checks live in the application layer (use cases declare required capability), not in UI conditionals.
@@ -244,6 +245,8 @@ Shared fields, identical across every domain: `roadmapItemId` (optional — the 
 **SyncProtocol** — named templates (e.g., 7-day CO-Synch + CIDR) as day-offset steps; applying one to a cow projects each step onto the calendar with notifications.
 
 **HeatRecord** — cow, observed datetime, intensity, notes; supports 21-day return predictions.
+
+**BreedingGroup** — one round of the synch protocol, worked by two people (what ZNT Manager used to hold): name, day 0 (CIDRs in), the farm's own cows in it, and the feeding plan its client cows are fed on. Owners bring cows for it: a **GroupDropOff** per owner and visit names the owner (a contact), drop-off and pick-up dates and the cows, which are ordinary animals with ownership `client` and status `boarding` while here (`departed` once picked up). Each protocol step done for a cow is a **ProtocolStepLog** (CIDR in on day 0; CIDR out and Lutalyse together on day 7), so it can be taken back. Breeding is on heat over days 9 to 11, by the AM/PM rule (breed about twelve hours after standing heat is first seen; a heat counts for a day). Marking a cow bred writes a BreedingRecord carrying the group, which may leave the sire out since the straw is the owner's; a later CalvingRecord (or an open pregnancy check) ends "bred", so a cow of ours comes into the next group without anybody clearing a flag. Today's catch list (steps due, cows to breed, pick-ups due), who needs bred and who is carrying are all derived (`module-cattle` `domain/breeding-group.ts`), so both people see the same list. The breeder, who is not a member, works the group from a link that opens only his page: mark bred, needs bred, log a heat, feed.
 
 **BreedingRecord** — dam, method (`AI | natural | ET`), the sire said any of four ways — a straw from the tank (which it decrements), a bull here, an ancestor on file, or his name typed in for semen the farm never held and services done elsewhere — embryo details if ET, date, technician, linked protocol, **pregCheck** {date, result, method}, projected due date = breed-configurable gestation (default 283 days) → creates a *calving window* calendar event two weeks out with notification.
 
@@ -451,6 +454,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/cattle                   herd list
 /admin/cattle/[id]              profile tabs: overview · pedigree · breeding · health ·
                                 weights · feeding · finance · photos
+/admin/cattle/group             breeding group: today's catch list, heats, owners and their cattle, feeding, breeder's link
 /admin/cattle/breeding          heat log, sync protocols, semen tank, breedings, preg checks
 /admin/cattle/calving
 /admin/cattle/health            treatments, withdrawal board, med inventory
@@ -511,6 +515,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 
 /account                        customer portal (scaffold): animals, milestones, forms, invoices, shows
 /sitter                         housesitter view
+/breeder                        breeder's view: mark bred, needs bred, log a heat, feed
+/breeder/link                   opens the breeder's link and signs him in
 /kiosk                          pen board · calendar · chores · egg entry · housesitter mode
 ```
 
@@ -526,7 +532,7 @@ Night is not a second look, it is a mode for people doing chores in the dark, so
 
 | Surface | Theme | Why |
 | --- | --- | --- |
-| `/admin`, `/kiosk`, `/sitter` | `flying-auto` | Work happens here at every hour. A barn screen at four in the morning during calving is the one place a white page is not neutral but a torch in the face. Follows the device — nobody sets a preference for a farm app, they set one for their phone and then open whatever they open. |
+| `/admin`, `/kiosk`, `/sitter`, `/breeder` | `flying-auto` | Work happens here at every hour. A barn screen at four in the morning during calving is the one place a white page is not neutral but a torch in the face. Follows the device — nobody sets a preference for a farm app, they set one for their phone and then open whatever they open. |
 | `/account`, `/book`, public pages | `flying-day` | The farm presented rather than worked. These get printed and shown to buyers, and whoever arrives at the front door should get the one impression rather than whichever of two their laptop was set to. |
 
 `flying-auto` shares the `flying-day` block and swaps to the `flying-night` values under `prefers-color-scheme: dark`. A media query rather than `light-dark()`: on a browser that does not know that function the whole declaration is invalid, which leaves the token unset and paints the surface transparent rather than falling back — and a barn kiosk is exactly the machine still running an old browser. The night values are therefore written twice, and `theme-tokens.test.ts` compares the two copies so they cannot drift.

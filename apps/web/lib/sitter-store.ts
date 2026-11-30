@@ -30,7 +30,6 @@ import { guideForSitter, guideIncludes, visibleToSitter } from "@/lib/care-guide
 import { database } from "@/lib/credential-store";
 import { eggChoresFor, isEggChoreKey } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
-import { serverZntHerd } from "@/lib/znt-store";
 import { weatherSnapshot } from "@/lib/weather-service";
 import { choreWeatherDay, isWeatherChoreKey, weatherChores, weatherJobs } from "@/lib/weather-jobs";
 import { applyPushAndMark } from "@/lib/change-stamp";
@@ -395,7 +394,7 @@ export async function sitterWeather(
 }
 
 /** A day's feeding trips, rebuilt from the property's own plans. */
-async function feedingOccurrences(
+export async function feedingOccurrences(
   propertyId: Ulid,
   date: Date,
   at: Date,
@@ -407,8 +406,7 @@ async function feedingOccurrences(
     repositoryFor<FeedType>(db, "feedTypes").list({ propertyId }),
   ]);
 
-  const herd = await serverZntHerd(propertyId);
-  return feedingChoresFor(plans, feedingChoreText({ zones, feeds, propertyId }), date, at, herd);
+  return feedingChoresFor(plans, feedingChoreText({ zones, feeds, propertyId }), date, at);
 }
 
 /**

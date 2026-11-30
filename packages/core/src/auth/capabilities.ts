@@ -16,7 +16,7 @@ import type { Result } from "../types/result.js";
  * the capability. Infrastructure supplies the actor; it does not decide.
  */
 
-export const ROLES = ["owner", "member", "customer", "housesitter", "kiosk"] as const;
+export const ROLES = ["owner", "member", "customer", "housesitter", "kiosk", "breeder"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
@@ -39,6 +39,11 @@ export const CAPABILITIES = [
   "chores.complete",
   "eggs.log",
   "animals.move",
+  /**
+   * The breeding group's breeder (§5.2): log a heat, mark a cow bred, and tick
+   * the group's feeding. Nothing else on the farm.
+   */
+  "breeding.log",
   // Administration
   "users.manage",
   "settings.manage",
@@ -89,6 +94,7 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
     "chores.complete",
     "eggs.log",
     "animals.move",
+    "breeding.log",
     "settings.manage",
     // Deliberately not `records.purge`, `users.manage`, `devices.manage`,
     // `billing.manage`, `branding.manage` or `integrations.manage`. Purge is
@@ -107,6 +113,11 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
   // it can log what it is for and nothing else. Anything further wants a PIN,
   // which elevates the actor rather than widening the device.
   kiosk: ["records.read", "care.read", "chores.complete", "eggs.log", "animals.move"],
+
+  // The man who breeds the group, on a link rather than an account: he is not
+  // part of the household. Heats, breedings and the group's feeding, all
+  // checked against the group on the server; no wider read or write.
+  breeder: ["breeding.log"],
 };
 
 export interface Actor {
@@ -119,6 +130,8 @@ export interface Actor {
   readonly accessWindow?: { readonly from: Date; readonly to: Date };
   /** Set for `kiosk`: which device, so a lost screen can be revoked by id. */
   readonly deviceId?: string;
+  /** Set for `breeder`: which link, so it can be revoked by id. */
+  readonly breederLinkId?: string;
 }
 
 export function capabilitiesOf(role: Role): readonly Capability[] {

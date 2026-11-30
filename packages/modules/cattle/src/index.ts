@@ -12,6 +12,7 @@
  */
 
 export * from "./domain/ancestors.js";
+export * from "./domain/breeding-group.js";
 export * from "./domain/breeding-record.js";
 export * from "./domain/breeds.js";
 export * from "./domain/calendar.js";

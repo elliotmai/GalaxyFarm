@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { Button, Section, TextInput, useConfirmDelete, useToast } from "@galaxy-farm/ui";
+
+import type { BreederLink } from "@/lib/breeder-store";
+
+import { breederLinks, makeBreederLink, revokeLink } from "./breeder-link-actions";
+import { formatDay } from "./format";
+
+/**
+ * The breeder's way in. He is not in the household, so he gets a link: it
+ * opens his page (mark bred, needs bred, log a heat, feed) and nothing else.
+ */
+export function BreederLinkSection() {
+  const { show } = useToast();
+  const confirm = useConfirmDelete();
+  const [links, setLinks] = useState<BreederLink[]>([]);
+  const [name, setName] = useState("Dad");
+  const [url, setUrl] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void breederLinks().then(setLinks);
+  }, []);
+
+  async function make() {
+    setBusy(true);
+    const result = await makeBreederLink(name);
+    setBusy(false);
+    if (!result.ok) {
+      show({ message: result.error, tone: "danger" });
+      return;
+    }
+    setUrl(result.url);
+    setLinks(await breederLinks());
+  }
+
+  async function copy() {
+    if (url === undefined) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      show({ message: "Link copied", tone: "success" });
+    } catch {
+      show({ message: "Could not copy. Press and hold the link instead.", tone: "warning" });
+    }
+  }
+
+  async function revoke(link: BreederLink) {
+    const ok = await confirm({
+      tier: "standard",
+      recordName: `${link.name}'s link`,
+      entity: "breeder's link",
+      dependents: [],
+    });
+    if (!ok) return;
+    await revokeLink(link.id);
+    setLinks(await breederLinks());
+    show({ message: `${link.name}'s link stopped`, tone: "success" });
+  }
+
+  return (
+    <Section
+      title="Breeder's link"
+      description="For whoever breeds the group. It opens mark bred, needs bred, log a heat and feed, and nothing else on the farm."
+    >
+      <div className="flex flex-col gap-density">
+        {links.length === 0 ? null : (
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+            {links.map((link) => (
+              <li
+                key={link.id}
+                className="flex items-center justify-between gap-density px-density py-2"
+              >
+                <span className="flex flex-col">
+                  <span className="font-semibold">{link.name}</span>
+                  <span className="text-sm text-muted">
+                    Made {formatDay(link.createdAt)}
+                    {link.lastSeenAt === undefined
+                      ? " · not opened yet"
+                      : ` · last opened ${formatDay(link.lastSeenAt)}`}
+                  </span>
+                </span>
+                <Button variant="ghost" onClick={() => void revoke(link)}>
+                  Stop link
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {url === undefined ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <TextInput
+              label="Who it's for"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <Button variant="primary" busy={busy} onClick={() => void make()}>
+              Make a link
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
+            <p className="text-sm text-muted">
+              Send this to {name}. It is shown once: if it gets lost, stop it and make a new one.
+            </p>
+            <p className="break-all font-mono text-sm text-ink">{url}</p>
+            <span className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => void copy()}>
+                Copy link
+              </Button>
+              <Button variant="ghost" onClick={() => setUrl(undefined)}>
+                Done
+              </Button>
+            </span>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}

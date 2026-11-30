@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+
+import type { Ulid } from "@galaxy-farm/core";
+
+import {
+  breedingGroupSchema,
+  breedingRecordSchema,
+  catchList,
+  currentBreeding,
+  currentGroup,
+  groupCattle,
+  needsBred,
+  phaseOf,
+  pickupsDue,
+  type GroupFacts,
+} from "../src/index.js";
+
+/**
+ * The breeding group, as the farm runs it: CIDRs in on Wednesday 2 December,
+ * out with the Lutalyse on the 9th, bred on heat over the 11th to the 13th.
+ */
+
+const id = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G5F${String(n).padStart(2, "0")}` as Ulid;
+const GROUP = id(1);
+const DROP = id(2);
+const at = (day: number, hour = 9) => new Date(2026, 11, 2 + day, hour);
+const group = { id: GROUP, startsOn: new Date(2026, 11, 2, 12), animalIds: [id(40), id(41)] };
+
+const cow = (n: number, tag: string, status: "boarding" | "active" | "departed" = "boarding") => ({
+  id: id(n),
+  tagNumber: tag,
+  name: undefined,
+  status,
+  ownership: status === "active" ? ("own" as const) : ("client" as const),
+  ownerId: undefined,
+});
+
+const animals = [
+  cow(10, "12"),
+  cow(11, "7"),
+  cow(12, "3", "departed"),
+  cow(40, "40", "active"),
+  cow(41, "Andy", "active"),
+];
+
+const facts = (over: Partial<GroupFacts> = {}): GroupFacts => ({
+  group,
+  dropOffs: [
+    {
+      id: DROP,
+      groupId: GROUP,
+      ownerId: id(90),
+      animalIds: [id(10), id(11), id(12)],
+      pickUpOn: new Date(2026, 11, 20, 12),
+      pickedUpOn: undefined,
+    },
+  ],
+  animals,
+  steps: [],
+  heats: [],
+  // Andy was bred last spring and has not calved: she sits this round out.
+  breedings: [
+    {
+      id: id(60),
+      damId: id(41),
+      date: new Date(2026, 4, 1),
+      groupId: undefined,
+      pregCheck: undefined,
+    },
+  ],
+  calvings: [],
+  ...over,
+});
+
+describe("the protocol's days", () => {
+  it("runs before, CIDR, heat watch, breeding, after", () => {
+    expect(phaseOf(group, at(-1)).phase).toBe("before");
+    expect(phaseOf(group, at(0)).phase).toBe("cidr");
+    expect(phaseOf(group, at(7)).phase).toBe("heat_watch");
+    expect(phaseOf(group, at(9)).phase).toBe("breeding");
+    expect(phaseOf(group, at(12)).phase).toBe("after");
+  });
+
+  it("picks the group underway over one coming, and skips closed ones", () => {
+    const next = { startsOn: new Date(2027, 0, 6), closedOn: undefined };
+    const closed = { startsOn: new Date(2026, 11, 1), closedOn: new Date(2026, 11, 3) };
+    const now = { startsOn: group.startsOn, closedOn: undefined };
+    expect(currentGroup([next, closed, now], at(3))).toBe(now);
+  });
+
+  it("keeps the older group while it is still being bred, when a new one starts", () => {
+    const older = { startsOn: group.startsOn, closedOn: undefined };
+    const newer = { startsOn: at(9), closedOn: undefined };
+    expect(currentGroup([newer, older], at(10))).toBe(older);
+  });
+});
+
+describe("who is in the group", () => {
+  it("is the drop-offs' cows still here and the farm's own listed, by tag", () => {
+    expect(groupCattle(facts()).map((c) => c.tagNumber)).toEqual(["7", "12", "40", "Andy"]);
+  });
+});
+
+describe("the catch list", () => {
+  it("has CIDR in on day 0 for everybody not carrying", () => {
+    const jobs = catchList(facts(), at(0));
+    expect(jobs.map((job) => job.label)).toEqual(["CIDR in"]);
+    expect(jobs[0]?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual([
+      "7",
+      "12",
+      "40",
+    ]);
+  });
+
+  it("makes CIDR out and Lutalyse one catch on day 7, and drops a cow once both are done", () => {
+    const done = (step: "cidr_in" | "cidr_out" | "lutalyse", n: number) => ({
+      id: id(70 + n),
+      groupId: GROUP,
+      animalId: id(n),
+      step,
+      doneAt: at(7),
+    });
+    const steps = [10, 11, 40].map((n) => done("cidr_in", n));
+    const jobs = catchList(
+      facts({ steps: [...steps, done("cidr_out", 10), done("lutalyse", 10)] }),
+      at(7),
+    );
+    const job = jobs.find((j) => j.key === "cidr_out+lutalyse");
+    expect(job?.label).toBe("CIDR out and Lutalyse");
+    expect(job?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual(["7", "40"]);
+  });
+
+  it("lists a pick-up from its day", () => {
+    expect(pickupsDue(facts(), new Date(2026, 11, 19)).length).toBe(0);
+    expect(pickupsDue(facts(), new Date(2026, 11, 20, 8)).map((c) => c.tagNumber)).toEqual([
+      "7",
+      "12",
+    ]);
+  });
+});
+
+describe("who needs bred", () => {
+  it("puts a standing heat first and says breed twelve hours after it was first seen", () => {
+    const heats = [
+      { id: id(80), animalId: id(11), observedAt: at(9, 6), intensity: "strong" as const },
+      { id: id(81), animalId: id(10), observedAt: at(9, 7), intensity: "standing" as const },
+    ];
+    const { inHeat, watch } = needsBred(facts({ heats }), at(9, 10));
+    expect(inHeat.map((h) => h.cow.tagNumber)).toEqual(["12", "7"]);
+    expect(inHeat[0]?.breedBy).toEqual(at(9, 19));
+    expect(watch.map((c) => c.tagNumber)).toEqual(["40"]);
+  });
+
+  it("drops a cow bred in this group", () => {
+    const breedings = [
+      ...facts().breedings,
+      { id: id(61), damId: id(40), date: at(10), groupId: GROUP, pregCheck: undefined },
+    ];
+    expect(needsBred(facts({ breedings }), at(10, 12)).watch.map((c) => c.tagNumber)).toEqual([
+      "7",
+      "12",
+    ]);
+  });
+});
+
+describe("bred, and no longer bred", () => {
+  it("lasts until she calves", () => {
+    const bred = [{ damId: id(41), date: new Date(2026, 1, 1), pregCheck: undefined }];
+    expect(currentBreeding(id(41), bred, [])).toBeDefined();
+    expect(
+      currentBreeding(id(41), bred, [{ damId: id(41), date: new Date(2026, 10, 12) }]),
+    ).toBeUndefined();
+  });
+
+  it("ends on an open pregnancy check", () => {
+    const bred = [
+      {
+        damId: id(41),
+        date: new Date(2026, 1, 1),
+        pregCheck: {
+          date: new Date(2026, 2, 15),
+          result: "open" as const,
+          method: "palpation" as const,
+        },
+      },
+    ];
+    expect(currentBreeding(id(41), bred, [])).toBeUndefined();
+  });
+
+  it("brings a calved cow back into the catch list", () => {
+    const calvings = [{ damId: id(41), date: new Date(2026, 10, 1) }];
+    const jobs = catchList(facts({ calvings }), at(0));
+    expect(jobs[0]?.cows.length).toBe(4);
+  });
+});
+
+describe("the records", () => {
+  it("lets a group breeding leave the sire out, and nothing else", () => {
+    const base = {
+      id: id(62),
+      propertyId: id(99),
+      createdAt: at(0),
+      updatedAt: at(0),
+      damId: id(10),
+      method: "AI" as const,
+      date: at(10),
+    };
+    expect(breedingRecordSchema.safeParse({ ...base, groupId: GROUP }).success).toBe(true);
+    expect(breedingRecordSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("needs a name for a group", () => {
+    const base = {
+      id: GROUP,
+      propertyId: id(99),
+      createdAt: at(0),
+      updatedAt: at(0),
+      startsOn: at(0),
+    };
+    expect(breedingGroupSchema.safeParse({ ...base, name: " " }).success).toBe(false);
+    expect(breedingGroupSchema.safeParse({ ...base, name: "December group" }).success).toBe(true);
+  });
+});

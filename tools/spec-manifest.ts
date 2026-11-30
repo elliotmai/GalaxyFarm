@@ -247,6 +247,20 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
     phase: "Phase 1",
     status: "built",
   },
+  BreedingGroup: {
+    section: "5.2",
+    kind: "entity",
+    declares: [
+      "breedingGroupSchema",
+      "groupDropOffSchema",
+      "protocolStepLogSchema",
+      "catchList",
+      "needsBred",
+      "currentBreeding",
+    ],
+    phase: "Phase 1",
+    status: "built",
+  },
   BreedingRecord: {
     section: "5.2",
     kind: "entity",

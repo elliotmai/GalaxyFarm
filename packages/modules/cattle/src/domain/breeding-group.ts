@@ -1,0 +1,474 @@
+import { z } from "zod";
+
+import {
+  baseRecordSchema,
+  isOnFarm,
+  MS_PER_DAY,
+  ulidSchema,
+  type Animal,
+  type BaseRecord,
+  type Ulid,
+} from "@galaxy-farm/core";
+
+import type { BreedingRecord } from "./breeding-record.js";
+import type { CalvingRecord } from "./calving-record.js";
+import type { HeatRecord } from "./heat-record.js";
+
+/**
+ * A breeding group (spec §5.2, "Breeding groups"): one round of the synch
+ * protocol, worked by two people.
+ *
+ * Owners bring cows for it. Each drop-off is a `GroupDropOff` naming the
+ * owner (a contact), the day they came and the day they are to be picked up,
+ * and the cows, which are ordinary animals here with `ownership: "client"`
+ * and status `boarding` while they are on the place. The farm's own cows join
+ * the group by being listed on it.
+ *
+ * The protocol is the farm's: CIDRs in on day 0, out with the Lutalyse shot on
+ * day 7, and the cows bred on heat over days 9 to 11. What is stored is only
+ * what happened: a step done for a cow (`ProtocolStepLog`), a heat seen
+ * (`HeatRecord`), a breeding (`BreedingRecord`, carrying the group), a calving
+ * (`CalvingRecord`), a pick-up. Everything a screen asks (who needs catching
+ * today, who needs bred, who is bred) is worked out here, so the two people
+ * working the group always see the same list.
+ */
+
+/* ------------------------------------------------------------------------
+ * Records
+ * ---------------------------------------------------------------------- */
+
+export interface BreedingGroup extends BaseRecord {
+  readonly name: string;
+  /** Day 0: the day the CIDRs go in. */
+  readonly startsOn: Date;
+  /** The farm's own cows in the group. Client cows come in on drop-offs. */
+  readonly animalIds: readonly Ulid[];
+  /** The feeding plan the group's client cows are fed on, once there is one. */
+  readonly feedingPlanId?: Ulid | undefined;
+  /** Set when the group is over and should leave Today. */
+  readonly closedOn?: Date | undefined;
+  readonly notes?: string | undefined;
+}
+
+export const breedingGroupSchema = baseRecordSchema.extend({
+  name: z.string().trim().min(1, "Name the group").max(120),
+  startsOn: z.coerce.date(),
+  animalIds: z.array(ulidSchema).default([]),
+  feedingPlanId: ulidSchema.optional(),
+  closedOn: z.coerce.date().optional(),
+  notes: z.string().max(5000).optional(),
+}) as unknown as z.ZodType<BreedingGroup>;
+
+export interface GroupDropOff extends BaseRecord {
+  readonly groupId: Ulid;
+  /** The owner, a contact. */
+  readonly ownerId: Ulid;
+  readonly droppedOffOn: Date;
+  /** When the owner means to come back for them, if they said. */
+  readonly pickUpOn?: Date | undefined;
+  /** When they actually went home. */
+  readonly pickedUpOn?: Date | undefined;
+  readonly animalIds: readonly Ulid[];
+  readonly notes?: string | undefined;
+}
+
+export const groupDropOffSchema = baseRecordSchema
+  .extend({
+    groupId: ulidSchema,
+    ownerId: ulidSchema,
+    droppedOffOn: z.coerce.date(),
+    pickUpOn: z.coerce.date().optional(),
+    pickedUpOn: z.coerce.date().optional(),
+    animalIds: z.array(ulidSchema).default([]),
+    notes: z.string().max(5000).optional(),
+  })
+  .refine((drop) => drop.pickUpOn === undefined || drop.pickUpOn >= startOfDay(drop.droppedOffOn), {
+    message: "The pick-up cannot be before the drop-off",
+    path: ["pickUpOn"],
+  }) as unknown as z.ZodType<GroupDropOff>;
+
+export const PROTOCOL_STEPS = ["cidr_in", "cidr_out", "lutalyse"] as const;
+export type ProtocolStepKey = (typeof PROTOCOL_STEPS)[number];
+
+export interface ProtocolStepLog extends BaseRecord {
+  readonly groupId: Ulid;
+  readonly animalId: Ulid;
+  readonly step: ProtocolStepKey;
+  readonly doneAt: Date;
+}
+
+export const protocolStepLogSchema = baseRecordSchema.extend({
+  groupId: ulidSchema,
+  animalId: ulidSchema,
+  step: z.enum(PROTOCOL_STEPS),
+  doneAt: z.coerce.date(),
+}) as unknown as z.ZodType<ProtocolStepLog>;
+
+/* ------------------------------------------------------------------------
+ * The protocol
+ * ---------------------------------------------------------------------- */
+
+export const STEP_DAYS: Readonly<Record<ProtocolStepKey, number>> = {
+  cidr_in: 0,
+  cidr_out: 7,
+  lutalyse: 7,
+};
+
+export const STEP_LABELS: Readonly<Record<ProtocolStepKey, string>> = {
+  cidr_in: "CIDR in",
+  cidr_out: "CIDR out",
+  lutalyse: "Lutalyse",
+};
+
+/** Days 9 to 11: the cows are bred on heat. */
+export const BREEDING_DAYS = { from: 9, to: 11 } as const;
+
+/** A standing heat is worth breeding on for about a day. */
+export const HEAT_GOOD_FOR_MS = MS_PER_DAY;
+/** The AM/PM rule: breed about twelve hours after standing heat is first seen. */
+export const BREED_AFTER_HEAT_MS = 12 * 60 * 60 * 1000;
+
+/** Pounds of cubes an adult head in the pasture gets a day. */
+export const LBS_PER_HEAD = 5;
+
+export type GroupPhase = "before" | "cidr" | "heat_watch" | "breeding" | "after";
+
+export function startOfDay(date: Date): Date {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+/** Whole calendar days from `from` to `to`, local time, safe across DST. */
+export function daysBetween(from: Date, to: Date): number {
+  return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / MS_PER_DAY);
+}
+
+/** The day `offset` days after the group starts, at local noon. */
+export function groupDay(group: Pick<BreedingGroup, "startsOn">, offset: number): Date {
+  const day = startOfDay(group.startsOn);
+  day.setDate(day.getDate() + offset);
+  day.setHours(12);
+  return day;
+}
+
+export function phaseOf(
+  group: Pick<BreedingGroup, "startsOn">,
+  now: Date,
+): { readonly phase: GroupPhase; readonly day: number } {
+  const day = daysBetween(group.startsOn, now);
+  if (day < 0) return { phase: "before", day };
+  if (day < STEP_DAYS.cidr_out) return { phase: "cidr", day };
+  if (day < BREEDING_DAYS.from) return { phase: "heat_watch", day };
+  if (day <= BREEDING_DAYS.to) return { phase: "breeding", day };
+  return { phase: "after", day };
+}
+
+/**
+ * The group being worked now. One underway beats one coming; of two underway,
+ * the one further along, so a new group's CIDRs going in does not take the
+ * screens away from an older group still being bred.
+ */
+export function currentGroup<G extends Pick<BreedingGroup, "startsOn" | "closedOn">>(
+  groups: readonly G[],
+  now: Date,
+): G | undefined {
+  const open = groups.filter((group) => group.closedOn === undefined);
+  const score = (group: G) => {
+    const { day } = phaseOf(group, now);
+    return day >= 0 && day <= 14 ? -1000 - day : Math.abs(day);
+  };
+  return [...open].sort((a, b) => score(a) - score(b))[0];
+}
+
+/* ------------------------------------------------------------------------
+ * Who is in it
+ * ---------------------------------------------------------------------- */
+
+export type GroupCow = Pick<
+  Animal,
+  "id" | "tagNumber" | "name" | "status" | "ownership" | "ownerId"
+>;
+
+export interface GroupFacts<A extends GroupCow = GroupCow> {
+  readonly group: Pick<BreedingGroup, "id" | "startsOn" | "animalIds">;
+  readonly dropOffs: readonly Pick<
+    GroupDropOff,
+    "id" | "groupId" | "ownerId" | "animalIds" | "pickUpOn" | "pickedUpOn"
+  >[];
+  readonly animals: readonly A[];
+  readonly steps: readonly Pick<
+    ProtocolStepLog,
+    "id" | "groupId" | "animalId" | "step" | "doneAt"
+  >[];
+  readonly heats: readonly Pick<HeatRecord, "id" | "animalId" | "observedAt" | "intensity">[];
+  readonly breedings: readonly Pick<
+    BreedingRecord,
+    "id" | "damId" | "date" | "groupId" | "pregCheck"
+  >[];
+  readonly calvings: readonly Pick<CalvingRecord, "damId" | "date">[];
+}
+
+export function byTag(
+  a: Pick<Animal, "tagNumber" | "name">,
+  b: Pick<Animal, "tagNumber" | "name">,
+): number {
+  return String(a.tagNumber ?? a.name ?? "").localeCompare(
+    String(b.tagNumber ?? b.name ?? ""),
+    undefined,
+    {
+      numeric: true,
+    },
+  );
+}
+
+/** The group's cows still on the place: its drop-offs' and the farm's own. */
+export function groupCattle<A extends GroupCow>(facts: GroupFacts<A>): A[] {
+  const ids = new Set<Ulid>(facts.group.animalIds);
+  for (const drop of facts.dropOffs) {
+    if (drop.groupId !== facts.group.id || drop.pickedUpOn !== undefined) continue;
+    for (const id of drop.animalIds) ids.add(id);
+  }
+  return facts.animals.filter((animal) => ids.has(animal.id) && isOnFarm(animal)).sort(byTag);
+}
+
+/** The drop-off a client cow came in on, if any. */
+export function dropOffOf<D extends Pick<GroupDropOff, "animalIds">>(
+  dropOffs: readonly D[],
+  animalId: Ulid,
+): D | undefined {
+  return dropOffs.find((drop) => drop.animalIds.includes(animalId));
+}
+
+export function stepDone(
+  facts: Pick<GroupFacts, "group" | "steps">,
+  animalId: Ulid,
+  step: ProtocolStepKey,
+): Pick<ProtocolStepLog, "id" | "doneAt"> | undefined {
+  return facts.steps.find(
+    (log) => log.groupId === facts.group.id && log.animalId === animalId && log.step === step,
+  );
+}
+
+/* ------------------------------------------------------------------------
+ * Bred, and no longer bred
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Is she carrying, by the records?
+ *
+ * Her latest breeding counts until a calving after it, or a pregnancy check
+ * that found her open. A calving ends it, which is how a cow of ours comes
+ * back into the next group without anybody clearing a flag.
+ */
+export function currentBreeding<B extends Pick<BreedingRecord, "damId" | "date" | "pregCheck">>(
+  animalId: Ulid,
+  breedings: readonly B[],
+  calvings: readonly Pick<CalvingRecord, "damId" | "date">[],
+): B | undefined {
+  const latest = breedings
+    .filter((breeding) => breeding.damId === animalId)
+    .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+  if (latest === undefined) return undefined;
+  if (latest.pregCheck?.result === "open") return undefined;
+  const calvedSince = calvings.some(
+    (calving) => calving.damId === animalId && calving.date.getTime() >= latest.date.getTime(),
+  );
+  return calvedSince ? undefined : latest;
+}
+
+/** Her breeding in this group, if she has been bred in it. */
+export function bredInGroup<B extends Pick<BreedingRecord, "id" | "damId" | "date" | "groupId">>(
+  facts: { readonly group: Pick<BreedingGroup, "id"> },
+  animalId: Ulid,
+  breedings: readonly B[],
+): B | undefined {
+  return breedings
+    .filter((breeding) => breeding.damId === animalId && breeding.groupId === facts.group.id)
+    .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+}
+
+/** Bred before the group and not calved since: she sits this round out. */
+export function carrying(facts: GroupFacts, animalId: Ulid): boolean {
+  const breeding = currentBreeding(animalId, facts.breedings, facts.calvings);
+  return breeding !== undefined && breeding.groupId !== facts.group.id;
+}
+
+/* ------------------------------------------------------------------------
+ * Heats, and who needs bred
+ * ---------------------------------------------------------------------- */
+
+const STANDING = new Set(["standing"]);
+
+export interface LiveHeat {
+  readonly first: Date;
+  readonly last: Date;
+  readonly standing: boolean;
+  readonly count: number;
+}
+
+/** The heat that counts now: sightings in the last day, first one first. */
+export function liveHeat(
+  facts: Pick<GroupFacts, "heats">,
+  animalId: Ulid,
+  now: Date,
+): LiveHeat | undefined {
+  const recent = facts.heats
+    .filter(
+      (heat) =>
+        heat.animalId === animalId &&
+        now.getTime() - heat.observedAt.getTime() <= HEAT_GOOD_FOR_MS &&
+        heat.observedAt.getTime() <= now.getTime() + 60_000,
+    )
+    .sort((a, b) => a.observedAt.getTime() - b.observedAt.getTime());
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (first === undefined || last === undefined) return undefined;
+  return {
+    first: first.observedAt,
+    last: last.observedAt,
+    standing: recent.some((heat) => STANDING.has(heat.intensity)),
+    count: recent.length,
+  };
+}
+
+export interface InHeat<A> {
+  readonly cow: A;
+  readonly heat: LiveHeat;
+  readonly breedBy: Date;
+}
+
+/**
+ * Who needs bred, best first: in heat now (standing first, then the earliest
+ * seen, since she is due first), then during the breeding days the rest of
+ * the group not yet bred, as cows to watch.
+ */
+export function needsBred<A extends GroupCow>(
+  facts: GroupFacts<A>,
+  now: Date,
+): { readonly inHeat: InHeat<A>[]; readonly watch: A[] } {
+  const herd = groupCattle(facts).filter(
+    (cow) => !carrying(facts, cow.id) && bredInGroup(facts, cow.id, facts.breedings) === undefined,
+  );
+  const { phase } = phaseOf(facts.group, now);
+  const inHeat: InHeat<A>[] = [];
+  const watch: A[] = [];
+  for (const cow of herd) {
+    const heat = liveHeat(facts, cow.id, now);
+    if (heat !== undefined) {
+      inHeat.push({ cow, heat, breedBy: new Date(heat.first.getTime() + BREED_AFTER_HEAT_MS) });
+    } else if (phase === "heat_watch" || phase === "breeding") {
+      watch.push(cow);
+    }
+  }
+  inHeat.sort(
+    (a, b) =>
+      Number(b.heat.standing) - Number(a.heat.standing) ||
+      a.heat.first.getTime() - b.heat.first.getTime(),
+  );
+  return { inHeat, watch };
+}
+
+/* ------------------------------------------------------------------------
+ * The catch list
+ * ---------------------------------------------------------------------- */
+
+export type CatchJob<A> =
+  | {
+      readonly kind: "steps";
+      readonly key: string;
+      readonly steps: readonly ProtocolStepKey[];
+      readonly label: string;
+      readonly cows: readonly A[];
+      /** The steps still to do for this cow. */
+      readonly left: (cow: A) => ProtocolStepKey[];
+      readonly dueOn: Date;
+      readonly late: boolean;
+    }
+  | {
+      readonly kind: "breed";
+      readonly key: "breed";
+      readonly label: string;
+      readonly cows: readonly InHeat<A>[];
+    }
+  | {
+      readonly kind: "pickup";
+      readonly key: "pickup";
+      readonly label: string;
+      readonly cows: readonly A[];
+    };
+
+/**
+ * Who needs catching today, and for what: the protocol steps due or overdue
+ * and not done (steps on the same day are one catch, so CIDR out and Lutalyse
+ * go together), the cows to breed, and the pick-ups due. Each job lists its
+ * cows, so the catch pen is filled once.
+ */
+export function catchList<A extends GroupCow>(facts: GroupFacts<A>, now: Date): CatchJob<A>[] {
+  const jobs: CatchJob<A>[] = [];
+  const herd = groupCattle(facts);
+  const { phase, day } = phaseOf(facts.group, now);
+
+  if (phase !== "before") {
+    const byDay = new Map<number, ProtocolStepKey[]>();
+    for (const step of PROTOCOL_STEPS) {
+      if (day < STEP_DAYS[step]) continue;
+      byDay.set(STEP_DAYS[step], [...(byDay.get(STEP_DAYS[step]) ?? []), step]);
+    }
+    for (const [stepDay, steps] of byDay) {
+      const left = (cow: A) => steps.filter((step) => stepDone(facts, cow.id, step) === undefined);
+      const due = herd.filter((cow) => !carrying(facts, cow.id) && left(cow).length > 0);
+      if (due.length === 0) continue;
+      const dueOn = groupDay(facts.group, stepDay);
+      jobs.push({
+        kind: "steps",
+        key: steps.join("+"),
+        steps,
+        label: steps.map((step) => STEP_LABELS[step]).join(" and "),
+        cows: due,
+        left,
+        dueOn,
+        late: daysBetween(dueOn, now) > 0,
+      });
+    }
+  }
+
+  const { inHeat } = needsBred(facts, now);
+  if (inHeat.length > 0) jobs.push({ kind: "breed", key: "breed", label: "Breed", cows: inHeat });
+
+  const pickups = pickupsDue(facts, now);
+  if (pickups.length > 0)
+    jobs.push({ kind: "pickup", key: "pickup", label: "Pick up", cows: pickups });
+  return jobs;
+}
+
+/** Client cows whose owner is due to pick them up today or before. */
+export function pickupsDue<A extends GroupCow>(facts: GroupFacts<A>, now: Date): A[] {
+  const due = new Set<Ulid>();
+  for (const drop of facts.dropOffs) {
+    if (
+      drop.groupId !== facts.group.id ||
+      drop.pickedUpOn !== undefined ||
+      drop.pickUpOn === undefined
+    )
+      continue;
+    if (daysBetween(drop.pickUpOn, now) >= 0) for (const id of drop.animalIds) due.add(id);
+  }
+  return groupCattle(facts).filter((cow) => due.has(cow.id));
+}
+
+/** The protocol's days, for a timeline. */
+export function protocolTimeline(
+  group: Pick<BreedingGroup, "startsOn">,
+): readonly { readonly label: string; readonly from: Date; readonly to?: Date }[] {
+  return [
+    { label: "CIDR in", from: groupDay(group, STEP_DAYS.cidr_in) },
+    { label: "CIDR out and Lutalyse", from: groupDay(group, STEP_DAYS.cidr_out) },
+    { label: "Heat watch", from: groupDay(group, STEP_DAYS.cidr_out + 1) },
+    {
+      label: "Breed on heat",
+      from: groupDay(group, BREEDING_DAYS.from),
+      to: groupDay(group, BREEDING_DAYS.to),
+    },
+  ];
+}

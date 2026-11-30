@@ -31,6 +31,9 @@ import {
   fertilityTestSchema,
   healthRecordSchema,
   heatRecordSchema,
+  breedingGroupSchema,
+  groupDropOffSchema,
+  protocolStepLogSchema,
   medInventorySchema,
   plannedMatingSchema,
   processingRecordSchema,
@@ -118,6 +121,9 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   weightRecords: weightRecordSchema,
   healthRecords: healthRecordSchema,
   heatRecords: heatRecordSchema,
+  breedingGroups: breedingGroupSchema,
+  groupDropOffs: groupDropOffSchema,
+  protocolStepLogs: protocolStepLogSchema,
   medInventory: medInventorySchema,
   semenInventory: semenInventorySchema,
   syncProtocols: syncProtocolSchema,
@@ -236,6 +242,7 @@ describe("every table's columns match its entity's fields", () => {
     // checked against the entity it is supposed to store.
     const unchecked = REPOSITORY_TABLES.filter((name) => SCHEMAS[name] === undefined);
 
-    expect(unchecked, "add these to SCHEMAS above").toEqual(["kioskDevices"]);
+    // Both carry a token hash and are written only by their own server stores.
+    expect(unchecked, "add these to SCHEMAS above").toEqual(["kioskDevices", "breederLinks"]);
   });
 });

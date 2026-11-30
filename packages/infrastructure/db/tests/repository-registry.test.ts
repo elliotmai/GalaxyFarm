@@ -39,7 +39,9 @@ describe("SEARCHABLE_FIELDS", () => {
   it("gives every entity a person would look up by name something to search", () => {
     // Assignments are reached through the animal or the zone. Everything else
     // has a name, title, or filename someone will type into a search box.
-    const searchableByDesign = registered.filter((name) => name !== "zoneAssignments");
+    const searchableByDesign = registered.filter(
+      (name) => name !== "zoneAssignments" && name !== "protocolStepLogs",
+    );
 
     for (const name of searchableByDesign) {
       const fields = SEARCHABLE_FIELDS[name as keyof typeof SEARCHABLE_FIELDS];

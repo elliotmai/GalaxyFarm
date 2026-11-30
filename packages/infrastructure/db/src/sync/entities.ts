@@ -23,9 +23,10 @@ import type { RecordTable } from "../repositories/postgres-repository.js";
  *   carries a device token hash. Sync copies rows to every device, and an
  *   IndexedDB store on a phone in a barn is not where either belongs — a lost
  *   phone would be a copy of every credential on the property. Users are
- *   administered through the server, not replicated to it.
+ *   administered through the server, not replicated to it. `breederLinks`
+ *   carries a link token hash, the same thing again.
  */
-const NOT_SYNCED = new Set(["syncAudit", "syncFieldMeta", "users", "kioskDevices"]);
+const NOT_SYNCED = new Set(["syncAudit", "syncFieldMeta", "users", "kioskDevices", "breederLinks"]);
 
 /** Tables that are not entities at all — no CRUD, no repository, no search. */
 export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta"];

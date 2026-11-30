@@ -8,7 +8,6 @@ import type { NotificationSetting, Ulid } from "@galaxy-farm/core";
 import { AppearanceSetting } from "@/app/(admin)/admin/settings/_components/appearance-setting";
 import { BrandingScreen } from "@/app/(admin)/admin/settings/_components/branding-screen";
 import { ConnectedAppsScreen } from "@/app/(admin)/admin/settings/_components/connected-apps-screen";
-import { ZntLinkCard } from "@/app/(admin)/admin/settings/_components/znt-link-card";
 import { DevicesScreen } from "@/app/(admin)/admin/settings/_components/devices-screen";
 import { NotificationsScreen } from "@/app/(admin)/admin/settings/_components/notifications-screen";
 import {
@@ -173,6 +172,7 @@ export function SettingsScreen({
               </div>
             ) : active === "people" && mayManagePeople ? (
               <PeopleScreen
+                propertyId={propertyId}
                 people={people}
                 deleted={deleted}
                 actorId={actorId}
@@ -187,13 +187,10 @@ export function SettingsScreen({
                 {...(devicesUnavailable === undefined ? {} : { unavailable: devicesUnavailable })}
               />
             ) : active === "apps" && mayManageApps ? (
-              <div className="flex flex-col gap-density">
-                <ConnectedAppsScreen
-                  tokens={apiTokens}
-                  {...(appsUnavailable === undefined ? {} : { unavailable: appsUnavailable })}
-                />
-                <ZntLinkCard propertyId={propertyId} />
-              </div>
+              <ConnectedAppsScreen
+                tokens={apiTokens}
+                {...(appsUnavailable === undefined ? {} : { unavailable: appsUnavailable })}
+              />
             ) : active === "notifications" ? (
               notificationsUnavailable === undefined ? (
                 <NotificationsScreen

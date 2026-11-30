@@ -27,7 +27,6 @@ import { petBriefings, petsOnFarm } from "@galaxy-farm/module-pets";
 import { guideIncludes } from "@/lib/care-guide-selection";
 import { groupChoresForBoard, isEggCollectionChore } from "@/lib/chores";
 import { eggChoresFor } from "@/lib/egg-chores";
-import type { ZntHerd } from "@/lib/znt-herd";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import {
   guideChores,
@@ -158,8 +157,6 @@ export interface ChoreSources {
   /** The flocks and their headcount log: the egg round rides them. */
   readonly flocks?: readonly Flock[];
   readonly flockAdjustments?: readonly FlockAdjustment[];
-  /** ZNT's breeding herd, when the farm is linked (`znt-herd.ts`). */
-  readonly zntHerd?: ZntHerd | undefined;
 }
 
 export interface TodaySheet {
@@ -193,7 +190,6 @@ export function todaySheet(sources: ChoreSources, now: Date, timeZone: string): 
       }),
       today,
       today,
-      sources.zntHerd,
     ),
     // The egg round, for as long as there are laying birds (§5.4).
     ...eggChoresFor(

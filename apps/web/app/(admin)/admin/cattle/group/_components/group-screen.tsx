@@ -1,0 +1,209 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import {
+  Button,
+  EmptyState,
+  Modal,
+  PageBody,
+  PageHeader,
+  Select,
+  Tabs,
+  TextInput,
+  useToast,
+} from "@galaxy-farm/ui";
+import type { Ulid } from "@galaxy-farm/core";
+import { phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
+
+import { fromDateInput, toDateInput } from "@/lib/date-input";
+
+import { formatDay } from "./format";
+import { GroupPanel } from "./group-panel";
+import { HeatsPanel } from "./heats-panel";
+import { TodayPanel } from "./today-panel";
+import { useGroup } from "./use-group";
+
+/**
+ * The breeding group: who is in it, what needs doing to them today, and who
+ * is in heat. Client cows boarding for the round and our own, worked on one
+ * protocol (CIDR in on day 0, out with Lutalyse on day 7, bred on heat over
+ * days 9 to 11).
+ */
+
+const PHASE_WORDS: Readonly<Record<GroupPhase, string>> = {
+  before: "Starts soon",
+  cidr: "CIDRs in",
+  heat_watch: "Watching for heat",
+  breeding: "Breeding days",
+  after: "Breeding done",
+};
+
+export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId: Ulid }) {
+  const [chosenId, setChosenId] = useState<Ulid | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const api = useGroup(propertyId, actorId, chosenId);
+  const { group, facts } = api;
+
+  const now = new Date();
+  const phase = group === undefined ? undefined : phaseOf(group, now);
+  const subtitle =
+    group === undefined || phase === undefined
+      ? undefined
+      : phase.phase === "before"
+        ? `Starts ${formatDay(group.startsOn)}`
+        : `Day ${phase.day} · ${PHASE_WORDS[phase.phase]}`;
+
+  const others = api.groups.filter((candidate) => candidate.closedOn === undefined);
+
+  return (
+    <PageBody>
+      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+        <PageHeader
+          eyebrow="Cattle"
+          title={group?.name ?? "Breeding group"}
+          subtitle={subtitle}
+          actions={
+            <span className="flex flex-wrap items-end gap-2">
+              {others.length > 1 && group !== undefined ? (
+                <Select
+                  label="Group"
+                  hideLabel
+                  value={group.id}
+                  onChange={(event) => setChosenId(event.target.value as Ulid)}
+                  options={others.map((candidate) => ({
+                    value: candidate.id,
+                    label: candidate.name,
+                  }))}
+                />
+              ) : null}
+              <Button onClick={() => setCreating(true)}>New group</Button>
+            </span>
+          }
+        />
+
+        {api.loading ? (
+          <p className="text-muted">Looking…</p>
+        ) : group === undefined || facts === undefined ? (
+          <EmptyState
+            title="No breeding group yet"
+            detail="Start one with the day the CIDRs go in. The catch list, heat checks and pick-ups follow from that day."
+            action={
+              <Button variant="primary" onClick={() => setCreating(true)}>
+                Start a group
+              </Button>
+            }
+          />
+        ) : (
+          <Tabs
+            label="Breeding group views"
+            defaultTab={
+              phase?.phase === "heat_watch" || phase?.phase === "breeding" ? "heats" : "today"
+            }
+            tabs={[
+              { id: "today", label: "Today" },
+              { id: "heats", label: "Heats" },
+              { id: "group", label: "Owners and cattle" },
+            ]}
+          >
+            {(active) =>
+              active === "heats" ? (
+                <HeatsPanel api={api} facts={facts} />
+              ) : active === "group" ? (
+                <GroupPanel api={api} group={group} />
+              ) : (
+                <TodayPanel api={api} facts={facts} />
+              )
+            }
+          </Tabs>
+        )}
+      </div>
+
+      {creating ? (
+        <NewGroup
+          onDone={(id) => {
+            setCreating(false);
+            if (id !== undefined) setChosenId(id);
+          }}
+          create={api.createGroup}
+        />
+      ) : null}
+    </PageBody>
+  );
+}
+
+/** The next Wednesday, the day the CIDRs usually go in. */
+function nextWednesday(from = new Date()): Date {
+  const day = new Date(from);
+  day.setHours(12, 0, 0, 0);
+  day.setDate(day.getDate() + ((3 - day.getDay() + 7) % 7));
+  return day;
+}
+
+function NewGroup({
+  onDone,
+  create,
+}: {
+  onDone: (id?: Ulid) => void;
+  create: ReturnType<typeof useGroup>["createGroup"];
+}) {
+  const formId = useId();
+  const { show } = useToast();
+  const start = nextWednesday();
+  const [name, setName] = useState(
+    `${start.toLocaleDateString(undefined, { month: "long" })} group`,
+  );
+  const [startsOn, setStartsOn] = useState(toDateInput(start));
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const day = fromDateInput(startsOn);
+    if (day === undefined || name.trim() === "") return;
+    setBusy(true);
+    const result = await create({ name: name.trim(), startsOn: day });
+    setBusy(false);
+    if (!result.ok) {
+      show({ message: "Could not start the group", tone: "danger" });
+      return;
+    }
+    show({ message: `${result.value.name} started`, tone: "success" });
+    onDone(result.value.id);
+  }
+
+  return (
+    <Modal
+      title="Start a breeding group"
+      onClose={() => onDone()}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            Start group
+          </Button>
+          <Button onClick={() => onDone()}>Cancel</Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        <TextInput
+          label="Name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+        />
+        <TextInput
+          label="CIDRs go in on"
+          hint="Day 0. CIDR out and Lutalyse a week later, breeding on days 9 to 11."
+          type="date"
+          value={startsOn}
+          onChange={(event) => setStartsOn(event.target.value)}
+          required
+        />
+      </form>
+    </Modal>
+  );
+}

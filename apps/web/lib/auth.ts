@@ -5,6 +5,7 @@ import { systemClock, type Actor } from "@galaxy-farm/core";
 import { signIn as verifyCredentials } from "@galaxy-farm/infra-auth";
 
 import { authConfig } from "@/lib/auth.config";
+import { authenticateBreeder } from "@/lib/breeder-store";
 import { credentialStore } from "@/lib/credential-store";
 import { authenticateDevice } from "@/lib/device-store";
 import { hiveSignIn } from "@/lib/hive-sign-in";
@@ -108,6 +109,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: "kiosk",
           propertyId: device.propertyId,
           deviceId: device.id,
+        } as never;
+      },
+    }),
+
+    /**
+     * The breeding group's breeder, from his link (spec §5.2). Not in the
+     * household and not an account: the token in the link is the check, like
+     * a paired barn screen's, and it reaches `/breeder` and nothing else.
+     */
+    Credentials({
+      id: "breeder-link",
+      name: "Breeder link",
+      credentials: { token: { label: "Link token", type: "text" } },
+      async authorize(raw) {
+        const token = typeof raw?.["token"] === "string" ? raw["token"] : "";
+        if (token === "") return null;
+
+        const link = await authenticateBreeder(token, systemClock().now());
+        if (link === undefined) return null;
+
+        return {
+          id: link.id,
+          name: link.name,
+          role: "breeder",
+          propertyId: link.propertyId,
+          breederLinkId: link.id,
         } as never;
       },
     }),
