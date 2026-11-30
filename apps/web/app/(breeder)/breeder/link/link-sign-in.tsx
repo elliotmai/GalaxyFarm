@@ -10,7 +10,11 @@ export function LinkSignIn() {
   const [state, setState] = useState<"opening" | "refused" | "none">("opening");
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("t") ?? "";
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const token = params.get("t") ?? "";
+    // The office tablet's link lands on the office screen; every other link
+    // on the breeder's page. Only these two places, whatever the hash says.
+    const landing = params.get("to") === "office" ? "/breeder/office" : "/breeder";
     if (token === "") {
       setState("none");
       return;
@@ -19,7 +23,7 @@ export function LinkSignIn() {
       if (result.ok) {
         // The token leaves the address bar, so it is not in the history.
         window.history.replaceState(null, "", "/breeder/link");
-        router.replace("/breeder");
+        router.replace(landing);
       } else {
         setState("refused");
       }

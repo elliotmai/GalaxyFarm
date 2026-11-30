@@ -48,6 +48,8 @@ export interface StrawChoice {
   readonly id: Ulid;
   readonly sireName: string;
   readonly strawsOnHand: number;
+  /** A customer's name when the straws are theirs; unset for the farm's own. */
+  readonly ownerName?: string | undefined;
 }
 
 export interface OwnerCard {
@@ -124,6 +126,13 @@ export async function customersBoard(
         id: straw.id,
         sireName: straw.sireName,
         strawsOnHand: straw.strawsOnHand,
+        ...(straw.ownerContactId === undefined
+          ? {}
+          : {
+              ownerName:
+                contacts.find((contact) => contact.id === straw.ownerContactId)?.name ??
+                "A customer",
+            }),
       }))
       .sort((a, b) => a.sireName.localeCompare(b.sireName)),
   };

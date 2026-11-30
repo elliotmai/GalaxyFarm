@@ -21,13 +21,21 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { displayName, formatMoney, fromDollars, type Animal, type Ulid } from "@galaxy-farm/core";
+import {
+  displayName,
+  formatMoney,
+  fromDollars,
+  type Animal,
+  type Contact,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   allRegistrations,
   expiringSoon,
   inferAncestorSexes,
   isExpired,
   isLowSemenInventory,
+  tankName,
   MED_CATEGORIES,
   medInventorySchema,
   PROTOCOL_ACTIONS,
@@ -103,6 +111,16 @@ export function CattleSuppliesScreen({
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
+  // Whose straws they are: ZNT keeps customers' semen in its tanks too.
+  const owners = useMemo(
+    () =>
+      contacts
+        .filter((contact) => contact.tags?.includes("customer"))
+        .map((contact) => ({ id: contact.id, name: contact.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [contacts],
+  );
 
   const [tab, setTab] = useState<TabId>("semen");
   // Which tab's add panel is open. Held here so the header and the floating
@@ -215,6 +233,7 @@ export function CattleSuppliesScreen({
             active === "semen" ? (
               <SemenTab
                 straws={straws}
+                owners={owners}
                 lookup={lookup}
                 sexes={sexes}
                 propertyId={propertyId}
@@ -310,6 +329,7 @@ function failure(error: {
 
 function SemenTab({
   straws,
+  owners,
   lookup,
   sexes,
   propertyId,
@@ -318,6 +338,8 @@ function SemenTab({
   onAdding,
 }: {
   readonly straws: readonly SemenInventory[];
+  /** Customers whose straws can sit in our tanks. */
+  readonly owners: readonly { readonly id: Ulid; readonly name: string }[];
   /** Our bulls and the ancestors on file, to join a cane to one of them. */
   readonly lookup: SireLookup;
   readonly sexes: ReturnType<typeof inferAncestorSexes>;
@@ -387,7 +409,7 @@ function SemenTab({
           {straws.map((entry) => {
             const low = isLowSemenInventory(entry);
             const where = [
-              entry.tank === undefined ? undefined : `Tank ${entry.tank}`,
+              entry.tank === undefined ? undefined : tankName(entry.tank),
               entry.canister === undefined ? undefined : `canister ${entry.canister}`,
               entry.cane === undefined ? undefined : `cane ${entry.cane}`,
               entry.reorderThreshold === undefined
@@ -395,13 +417,21 @@ function SemenTab({
                 : `reorder at ${entry.reorderThreshold}`,
             ].filter((part): part is string => part !== undefined);
             const joined = sireOf(entry, lookup);
+            const owner =
+              entry.ownerContactId === undefined
+                ? undefined
+                : (owners.find((one) => one.id === entry.ownerContactId)?.name ?? "A customer");
             return (
               <SupplyRow
                 key={entry.id}
                 title={entry.sireName}
                 line={
                   <>
-                    {[...(joined === undefined ? [] : [joined.line]), ...where].join(" · ")}
+                    {[
+                      ...(owner === undefined ? [] : [`${owner}'s`]),
+                      ...(joined === undefined ? [] : [joined.line]),
+                      ...where,
+                    ].join(" · ")}
                     {joined === undefined ? (
                       // The one state of a cane worth a control on its row: a
                       // name only, which a calf can never be pedigreed from.
@@ -460,7 +490,13 @@ function SemenTab({
       )}
 
       {adding ? (
-        <AddStraw lookup={lookup} sexes={sexes} api={api} onClose={() => onAdding(false)} />
+        <AddStraw
+          lookup={lookup}
+          sexes={sexes}
+          owners={owners}
+          api={api}
+          onClose={() => onAdding(false)}
+        />
       ) : null}
 
       {opened === undefined || open === undefined ? null : (
@@ -488,6 +524,14 @@ function SemenTab({
           <DetailList
             items={[
               { label: "On hand", value: opened.strawsOnHand },
+              {
+                label: "Whose",
+                value:
+                  opened.ownerContactId === undefined
+                    ? "Ours"
+                    : (owners.find((one) => one.id === opened.ownerContactId)?.name ??
+                      "A customer"),
+              },
               { label: "Reorder at", value: opened.reorderThreshold },
               { label: "Tank", value: opened.tank },
               { label: "Canister", value: opened.canister },
@@ -541,11 +585,13 @@ function sireOf(
 function AddStraw({
   lookup,
   sexes,
+  owners,
   api,
   onClose,
 }: {
   readonly lookup: SireLookup;
   readonly sexes: ReturnType<typeof inferAncestorSexes>;
+  readonly owners: readonly { readonly id: Ulid; readonly name: string }[];
   readonly api: ReturnType<typeof useMutations<SemenInventory>>;
   readonly onClose: () => void;
 }) {
@@ -557,6 +603,7 @@ function AddStraw({
   const [canister, setCanister] = useState("");
   const [threshold, setThreshold] = useState("");
   const [price, setPrice] = useState("");
+  const [owner, setOwner] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -585,6 +632,7 @@ function AddStraw({
         ...(canister.trim() === "" ? {} : { canister: canister.trim() }),
         ...(threshold === "" ? {} : { reorderThreshold: Number(threshold) }),
         ...(price === "" ? {} : { pricePerStraw: fromDollars(Number(price)) }),
+        ...(owner === "" ? {} : { ownerContactId: owner }),
       } as never);
 
       if (!result.ok) {
@@ -636,6 +684,17 @@ function AddStraw({
             Find him in the catalog
           </Link>
         </p>
+        {owners.length === 0 ? null : (
+          <Select
+            label="Whose straws"
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            options={[
+              { value: "", label: "Ours" },
+              ...owners.map((one) => ({ value: one.id, label: one.name })),
+            ]}
+          />
+        )}
         <div className="grid grid-cols-2 gap-density">
           <TextInput
             label="Straws"

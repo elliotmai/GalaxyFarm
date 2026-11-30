@@ -532,6 +532,8 @@ export const semenInventory = pgTable(
     purchasedOn: timestamp("purchased_on", { withTimezone: true, mode: "date" }),
     reorderThreshold: integer("reorder_threshold"),
     notes: text("notes"),
+    /** Whose semen it is; null is the farm's own. See migration 0050. */
+    ownerContactId: text("owner_contact_id"),
   },
   baseIndexes("semen_inventory"),
 );
@@ -1979,4 +1981,25 @@ export const customerContacts = pgTable(
     note: text("note"),
   },
   (table) => [index("customer_contacts_owner_idx").on(table.propertyId, table.contactId, table.at)],
+);
+
+/**
+ * The office whiteboard (spec §5.2): what Dad would write on the board in
+ * the ZNT office, on the office screen and the ZNT page instead. A note is
+ * written, maybe pinned, and wiped (a tombstone, so a wipe by mistake can be
+ * brought back).
+ *
+ * **Outside `allTables`**, like the two above: written only by
+ * `apps/web/lib/office-store.ts`, read on the server, never on a barn screen.
+ */
+export const officeNotes = pgTable(
+  "office_notes",
+  {
+    ...baseColumns,
+    body: text("body").notNull(),
+    pinned: boolean("pinned").notNull().default(false),
+    /** Who wrote it, in words: "Dad", "Eli". */
+    byName: text("by_name"),
+  },
+  (table) => [index("office_notes_property_idx").on(table.propertyId, table.createdAt)],
 );

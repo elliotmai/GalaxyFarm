@@ -18,7 +18,7 @@ export const viewport: Viewport = {
 export default function BreederLayout({ children }: { children: React.ReactNode }) {
   return (
     <div data-surface="breeder" data-theme="flying-auto" data-density="kiosk">
-      <main className="mx-auto flex max-w-3xl flex-col gap-density p-density">{children}</main>
+      <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">{children}</main>
       <PwaShell />
     </div>
   );

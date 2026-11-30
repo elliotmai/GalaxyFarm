@@ -380,6 +380,7 @@ describe("isLowSemenInventory", () => {
 describe("tank bookkeeping", () => {
   it("reads the location off the tank map", () => {
     expect(tankLocation(straw())).toBe("Tank 1, canister B, cane 3");
+    expect(tankLocation({ tank: "Gold", canister: "6" })).toBe("Gold tank, canister 6");
     expect(tankLocation({})).toBeUndefined();
   });
 

@@ -11,5 +11,9 @@ export const metadata = { title: "Breeding group" };
  * carries the matching exception, and sends a signed-out breeder here.
  */
 export default function BreederLinkPage() {
-  return <LinkSignIn />;
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-density">
+      <LinkSignIn />
+    </div>
+  );
 }

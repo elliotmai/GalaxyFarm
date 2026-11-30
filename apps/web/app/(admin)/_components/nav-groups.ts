@@ -130,6 +130,16 @@ export interface MoreGroup {
 
 export const MORE: readonly MoreGroup[] = [
   {
+    label: "ZNT",
+    items: [
+      {
+        href: "/admin/znt",
+        label: "ZNT",
+        hint: "The breeding business: group, customers, tank and the office",
+      },
+    ],
+  },
+  {
     label: "Seasonal · best at a desk",
     items: [
       {

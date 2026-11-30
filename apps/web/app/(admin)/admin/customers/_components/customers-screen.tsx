@@ -463,7 +463,9 @@ function AddToGroupSheet({
                             { value: "", label: "Pick later" },
                             ...board.straws.map((straw) => ({
                               value: straw.id,
-                              label: `${straw.sireName} (${straw.strawsOnHand} on hand)`,
+                              label: `${straw.sireName} (${
+                                straw.ownerName === undefined ? "" : `${straw.ownerName}'s, `
+                              }${straw.strawsOnHand} on hand)`,
                             })),
                           ]}
                         />
