@@ -24,7 +24,10 @@ export function SecondTag({
   readonly onChange: (value: string, color: TagColor | undefined) => void;
   readonly className?: string;
 }) {
-  const [open, setOpen] = useState(value.trim() !== "");
+  const [opened, setOpen] = useState(false);
+  // Follows the value too, so a form that loads a cow with two tags without
+  // remounting still shows the second one.
+  const open = opened || value.trim() !== "";
   const panelId = useId();
 
   if (!open) {
