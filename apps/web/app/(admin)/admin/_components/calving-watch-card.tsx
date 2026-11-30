@@ -15,6 +15,7 @@ import {
 } from "@galaxy-farm/core";
 import {
   awaitingCalving,
+  ourBreedings,
   calvingWatch,
   daysBred,
   describeWatch,
@@ -70,7 +71,9 @@ export function damName(watch: CalvingWatch, card: WatchCard): string {
 }
 
 export function useCalvingWatch(propertyId: Ulid): CalvingWatch {
-  const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
+  const { records: everyBreeding } = useRecords<BreedingRecord>("breedingRecords", {
+    propertyId,
+  });
   // The other half of the watch: a cow with a calf at side is off it.
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
@@ -83,6 +86,7 @@ export function useCalvingWatch(propertyId: Ulid): CalvingWatch {
   const now = new Date();
   const settings = snapshot.settings;
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
+  const breedings = ourBreedings(everyBreeding, animals);
   const options = {
     defaultGestationDays: settings.gestationDays,
     windowDays: settings.calvingWindowDays,

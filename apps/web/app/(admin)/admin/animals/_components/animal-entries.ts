@@ -12,6 +12,7 @@ import {
 import {
   animalsUnderWithdrawal,
   awaitingCalving,
+  ourBreedings,
   CATTLE_CLASS_SINGULAR,
   cattleClass,
   damsThatHaveCalved,
@@ -164,7 +165,11 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
   const unplaced = new Set(animalsWithoutOutside(cattle, input.assignments, indoorZoneIds));
 
   const dueByAnimal = new Map<Ulid, Date>();
-  for (const record of awaitingCalving(input.breedings, input.calvings, now)) {
+  for (const record of awaitingCalving(
+    ourBreedings(input.breedings, animals),
+    input.calvings,
+    now,
+  )) {
     const due = projectedDueDate(record);
     const was = dueByAnimal.get(record.damId);
     if (was === undefined || due < was) dueByAnimal.set(record.damId, due);

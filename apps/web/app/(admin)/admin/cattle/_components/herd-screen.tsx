@@ -41,6 +41,7 @@ import {
 import {
   animalsUnderWithdrawal,
   awaitingCalving,
+  ourBreedings,
   breedsInUse,
   breedsOf,
   CATTLE_CLASS_LABELS,
@@ -243,13 +244,13 @@ export function HerdScreen({
   // has calved drops off the list instead of being "due" with a calf at side.
   const dueByAnimal = useMemo(() => {
     const map = new Map<Ulid, Date>();
-    for (const record of awaitingCalving(breedings, calvings, asOf)) {
+    for (const record of awaitingCalving(ourBreedings(breedings, everyone), calvings, asOf)) {
       const due = projectedDueDate(record);
       const was = map.get(record.damId);
       if (was === undefined || due < was) map.set(record.damId, due);
     }
     return map;
-  }, [breedings, calvings, asOf]);
+  }, [breedings, everyone, calvings, asOf]);
   const classOf = (animal: Animal) =>
     cattleClass(animal, asOf, { hasCalved: calved.has(animal.id) });
 
