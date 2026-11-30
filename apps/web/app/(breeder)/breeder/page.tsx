@@ -39,5 +39,10 @@ export default async function BreederPage() {
     unavailable = true;
   }
 
-  return <BreederScreen view={view} unavailable={unavailable} />;
+  // The phone page keeps a phone's measure; the layout is wide for the office.
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-density">
+      <BreederScreen view={view} unavailable={unavailable} />
+    </div>
+  );
 }

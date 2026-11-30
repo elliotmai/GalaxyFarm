@@ -35,6 +35,11 @@ export interface SemenInventory extends BaseRecord {
   /** Below this, §6's "low semen inventory" notification fires. */
   readonly reorderThreshold?: number | undefined;
   readonly notes?: string | undefined;
+  /**
+   * Whose semen it is. Unset means the farm's own; a customer's straws are
+   * kept in our tanks too (spec §5.2), and drawn only for their cows.
+   */
+  readonly ownerContactId?: Ulid | undefined;
 }
 
 export const semenInventorySchema = baseRecordSchema.extend({
@@ -54,14 +59,20 @@ export const semenInventorySchema = baseRecordSchema.extend({
   purchasedOn: z.coerce.date().optional(),
   reorderThreshold: z.number().int().min(0).optional(),
   notes: z.string().max(5000).optional(),
+  ownerContactId: ulidSchema.optional(),
 }) as unknown as z.ZodType<SemenInventory>;
+
+/** "Tank 1" for a numbered tank, "Gold tank" for a named one. */
+export function tankName(tank: string): string {
+  return /^\d+$/.test(tank.trim()) ? `Tank ${tank.trim()}` : `${tank.trim()} tank`;
+}
 
 /** Where to find it, as it would be read off the tank map. */
 export function tankLocation(
   item: Pick<SemenInventory, "tank" | "canister" | "cane">,
 ): string | undefined {
   const parts = [
-    item.tank === undefined ? undefined : `Tank ${item.tank}`,
+    item.tank === undefined ? undefined : tankName(item.tank),
     item.canister === undefined ? undefined : `canister ${item.canister}`,
     item.cane === undefined ? undefined : `cane ${item.cane}`,
   ].filter((part): part is string => part !== undefined);

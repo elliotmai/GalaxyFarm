@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { can, isUlid, type Actor } from "@galaxy-farm/core";
+import { can, isUlid, type Actor, type Ulid } from "@galaxy-farm/core";
 
 import { currentActor, signIn } from "@/lib/auth";
 import {
@@ -11,6 +11,8 @@ import {
   breederMarkBred,
   breederTickFeeding,
 } from "@/lib/breeder-store";
+import { addNote, breederLinkName, pinNote, unwipeNote, wipeNote } from "@/lib/office-store";
+import { findUser } from "@/lib/user-store";
 
 /**
  * The breeder's writes (spec §5.2). Each one re-checks who is asking: a
@@ -119,5 +121,63 @@ export async function openBreederLink(token: string): Promise<BreederActionResul
     console.error("[breeder:link] sign-in failed", error);
     return { ok: false, error: REFUSED };
   }
+  return { ok: true };
+}
+
+/* ------------------------------------------------------------------------
+ * The office whiteboard. Anyone who can work the group can write on it.
+ * ---------------------------------------------------------------------- */
+
+async function signature(who: { actor: Actor; deviceId: string }): Promise<string | undefined> {
+  if (who.actor.role === "breeder" && who.actor.breederLinkId !== undefined) {
+    return breederLinkName(who.actor.propertyId, who.actor.breederLinkId as Ulid);
+  }
+  const found = await findUser(who.actor.id, new Date()).catch(() => undefined);
+  return found?.user.name;
+}
+
+function refreshOffice() {
+  revalidatePath("/breeder/office");
+  revalidatePath("/admin/znt");
+}
+
+export async function addOfficeNote(input: { body: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  const result = await addNote(
+    {
+      propertyId: who.actor.propertyId,
+      body: typeof input.body === "string" ? input.body : "",
+      byName: await signature(who),
+    },
+    new Date(),
+  );
+  refreshOffice();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+export async function wipeOfficeNote(input: {
+  id: string;
+  undo?: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That note is gone." };
+  if (input.undo === true) await unwipeNote(who.actor.propertyId, input.id, new Date());
+  // crud-guard: allow-unconfirmed — a wipe is a tombstone with Undo right after
+  else await wipeNote(who.actor.propertyId, input.id, who.deviceId, new Date());
+  refreshOffice();
+  return { ok: true };
+}
+
+export async function pinOfficeNote(input: {
+  id: string;
+  pinned: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That note is gone." };
+  await pinNote(who.actor.propertyId, input.id, input.pinned === true, new Date());
+  refreshOffice();
   return { ok: true };
 }

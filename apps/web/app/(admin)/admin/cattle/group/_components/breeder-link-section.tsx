@@ -16,14 +16,18 @@ import { formatDay } from "./format";
 export function BreederLinkSection({
   title = "Breeder's link",
   description = "For whoever breeds the group. It opens mark bred, needs bred, log a heat and feed, and nothing else on the farm.",
+  offerOffice = false,
 }: {
   readonly title?: string;
   readonly description?: string;
+  /** Offer a link for the office tablet, which opens the office screen. */
+  readonly offerOffice?: boolean;
 } = {}) {
   const { show } = useToast();
   const confirm = useConfirmDelete();
   const [links, setLinks] = useState<BreederLink[]>([]);
   const [name, setName] = useState("Dad");
+  const [office, setOffice] = useState(false);
   const [url, setUrl] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
 
@@ -39,7 +43,7 @@ export function BreederLinkSection({
       show({ message: result.error, tone: "danger" });
       return;
     }
-    setUrl(result.url);
+    setUrl(office ? `${result.url}&to=office` : result.url);
     setLinks(await breederLinks());
   }
 
@@ -98,20 +102,58 @@ export function BreederLinkSection({
         )}
 
         {url === undefined ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <TextInput
-              label="Who it's for"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <Button variant="primary" busy={busy} onClick={() => void make()}>
-              Make a link
-            </Button>
+          <div className="flex flex-col gap-3">
+            {offerOffice ? (
+              <div
+                role="group"
+                aria-label="Where the link opens"
+                className="grid grid-cols-2 gap-1 rounded-density border border-rule bg-panel p-1"
+              >
+                {[
+                  { on: false, label: "His phone", name: "Dad" },
+                  { on: true, label: "Office tablet", name: "Office tablet" },
+                ].map((choice) => (
+                  <button
+                    key={choice.label}
+                    type="button"
+                    aria-pressed={office === choice.on}
+                    onClick={() => {
+                      setOffice(choice.on);
+                      setName(choice.name);
+                    }}
+                    className={`min-h-target rounded-density px-3 text-density font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${
+                      office === choice.on ? "bg-action text-action-ink" : "text-ink"
+                    }`}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {offerOffice ? (
+              <p className="text-sm text-muted">
+                {office
+                  ? "Opens the office screen: the group, the board, the tank and who is coming and going, in big type."
+                  : "Opens his breeding page: mark bred, needs bred, log a heat and feed."}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-end gap-2">
+              <TextInput
+                label="Who it's for"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <Button variant="primary" busy={busy} onClick={() => void make()}>
+                Make a link
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
             <p className="text-sm text-muted">
-              Send this to {name}. It is shown once: if it gets lost, stop it and make a new one.
+              {office
+                ? "Open this on the office tablet. It is shown once: if it gets lost, stop it and make a new one."
+                : `Send this to ${name}. It is shown once: if it gets lost, stop it and make a new one.`}
             </p>
             <p className="break-all font-mono text-sm text-ink">{url}</p>
             <span className="flex flex-wrap gap-2">

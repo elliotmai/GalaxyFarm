@@ -116,7 +116,7 @@ Roles from day one, cheap to add now and painful later:
 | `member` | Everything operational (the two of you are both owners; this exists for future family/employees) |
 | `customer` | `/account` only — their animals, milestones, forms, invoices |
 | `housesitter` | `/sitter` only — care guide, today's chores (check-off), emergency info; time-boxed access window |
-| `breeder` | `/breeder` only, from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding |
+| `breeder` | `/breeder` only (including `/breeder/office`, the office tablet), from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding |
 | `kiosk` | Device-scoped token; read + whitelisted quick actions (log eggs, complete chores, move animals between pens). PIN unlock for anything else |
 
 Permission checks live in the application layer (use cases declare required capability), not in UI conditionals.
@@ -508,6 +508,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/horses/feeding           shell — rations, and what a horse costs to keep
 /admin/horses/breeding          shell — covers, foaling dates, what a cross was for
 /admin/horses/candidates        horses under consideration (active)
+/admin/znt                      the ZNT business in one place: the group, customers, the tank,
+                                the whiteboard, and links for Dad and the office tablet
 /admin/customers                who to get in touch with (logged by call, text, email or in
                                 person), then who is ready for a group: service, cows, sires,
                                 semen and calves at side; turn away; merge a duplicate owner;
@@ -535,6 +537,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /sitter                         housesitter view
 /breeder                        breeder's view: mark bred, needs bred, log a heat, feed
 /breeder/link                   opens the breeder's link and signs him in
+/breeder/office                 the office tablet: the breeder's view beside the whiteboard,
+                                the tank, and who is coming and going this fortnight
 /kiosk                          pen board · calendar · chores · egg entry · housesitter mode
 ```
 
