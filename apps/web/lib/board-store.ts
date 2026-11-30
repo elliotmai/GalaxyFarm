@@ -1,3 +1,4 @@
+import { serverZntHerd } from "@/lib/znt-store";
 import { and, eq, gte, isNull } from "drizzle-orm";
 
 import { canSignIn, dayKey, FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
@@ -163,7 +164,11 @@ export async function boardSnapshot(
     sitterView(apiToken.propertyId, db),
   ]);
   const timeZone = resolveTimeZone(property?.timezone);
-  const sheet = todaySheet({ propertyId: apiToken.propertyId, ...view }, now, timeZone);
+  const sheet = todaySheet(
+    { propertyId: apiToken.propertyId, ...view, zntHerd: await serverZntHerd(apiToken.propertyId) },
+    now,
+    timeZone,
+  );
 
   return {
     property: boardProperty(property, process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME),
@@ -199,7 +204,11 @@ export async function tickBoardChore(
     sitterView(apiToken.propertyId, db),
   ]);
   const timeZone = resolveTimeZone(property?.timezone);
-  const sheet = todaySheet({ propertyId: apiToken.propertyId, ...view }, now, timeZone);
+  const sheet = todaySheet(
+    { propertyId: apiToken.propertyId, ...view, zntHerd: await serverZntHerd(apiToken.propertyId) },
+    now,
+    timeZone,
+  );
 
   const entry = resolveBoardChore(sheet, id);
   if (entry === undefined) return { kind: "not_found" };
