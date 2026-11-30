@@ -28,7 +28,7 @@ export const SEARCHABLE_FIELDS = {
   waterSources: ["name", "notes"],
   zones: ["name", "customInstructions"],
   pastureCareLogs: ["product", "notes"],
-  animals: ["name", "tagNumber", "notes"],
+  animals: ["name", "tagNumber", "secondTag", "notes"],
   cattleProfiles: ["colour", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["sireName", "notes", "embryoCode"],

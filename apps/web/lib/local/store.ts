@@ -150,7 +150,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   waterSources: ["name", "notes"],
   zones: ["name", "customInstructions"],
   pastureCareLogs: ["product", "notes"],
-  animals: ["name", "tagNumber", "notes"],
+  animals: ["name", "tagNumber", "secondTag", "notes"],
   cattleProfiles: ["colour", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["notes", "embryoCode"],

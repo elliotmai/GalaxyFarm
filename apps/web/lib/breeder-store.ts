@@ -8,6 +8,7 @@ import {
   type Contact,
   type FeedingPlan,
   type FieldValue,
+  type TagColor,
   type Task,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -175,7 +176,12 @@ export async function breederLinkLive(
 export interface BreederCow {
   readonly id: Ulid;
   readonly tag: string;
+  readonly tagColor?: TagColor | undefined;
+  readonly secondTag?: string | undefined;
+  readonly secondTagColor?: TagColor | undefined;
   readonly ours: boolean;
+  /** "Ours", or the owner's name: the bunch she stands in. */
+  readonly owner?: string | undefined;
   /** Bred this round, or carrying from before: nothing to watch. */
   readonly done: boolean;
   readonly heat?: "standing" | "patch" | undefined;
@@ -312,18 +318,25 @@ export async function breederView(
   const { phase, day } = phaseOf(group, wallNow);
   const { inHeat, watch } = needsBred(facts, wallNow);
 
+  const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId });
   const cows = groupCattle(facts).map((cow): BreederCow => {
     const heat = liveHeat(facts, cow.id, wallNow);
     return {
       id: cow.id,
       tag: tagOf(cow),
+      tagColor: cow.tagColor,
+      secondTag: cow.secondTag,
+      secondTagColor: cow.secondTagColor,
       ours: cow.ownership !== "client",
+      owner:
+        cow.ownership !== "client"
+          ? "Ours"
+          : (contacts.find((contact) => contact.id === cow.ownerId)?.name ?? "Owner not recorded"),
       done: carrying(facts, cow.id) || bredInGroup(facts, cow.id, facts.breedings) !== undefined,
       heat: heat === undefined ? undefined : heat.standing ? "standing" : "patch",
       sire: sireOf(facts, cow.id),
     };
   });
-  const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId });
   const visits = openVisits(facts).map((drop): BreederVisit => ({
     id: drop.id,
     owner: contacts.find((contact) => contact.id === drop.ownerId)?.name ?? "Owner",

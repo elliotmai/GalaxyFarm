@@ -1,5 +1,7 @@
 "use client";
 
+import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -39,7 +41,7 @@ function time(date: Date): string {
 }
 
 const TAG =
-  "flex min-h-16 min-w-20 items-center justify-center rounded-density border-2 px-3 py-2 font-heading text-2xl font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+  "flex min-w-20 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 export function BreederScreen({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
   const router = useRouter();
@@ -48,6 +50,25 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
 
   const cow = view.cows.find((candidate) => candidate.id === picked);
+  // Ours first, then each owner's bunch: two owners can both have a 12.
+  const [query, setQuery] = useState("");
+  const byOwner = new Map<string, BreederView["cows"][number][]>();
+  for (const c of view.cows) {
+    if (
+      !matchesTag(
+        { tagNumber: c.tag, secondTag: c.secondTag },
+        query,
+        c.owner ?? (c.ours ? "ours" : ""),
+      )
+    ) {
+      continue;
+    }
+    const key = c.owner ?? (c.ours ? "Ours" : "Theirs");
+    byOwner.set(key, [...(byOwner.get(key) ?? []), c]);
+  }
+  const bands = [...byOwner].sort(([a], [b]) =>
+    a === "Ours" ? -1 : b === "Ours" ? 1 : a.localeCompare(b),
+  );
   const sireFor = (id: string) => view.cows.find((candidate) => candidate.id === id)?.sire;
 
   function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
@@ -197,32 +218,83 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
           Log a heat
         </h2>
         <p className="text-density text-muted">Tap her tag, then say what you saw.</p>
-        <div className="flex flex-wrap gap-2">
-          {view.cows.map((candidate) => {
-            const chosen = candidate.id === picked;
-            return (
-              <button
-                key={candidate.id}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setPicked(chosen ? undefined : candidate.id)}
-                className={[
-                  TAG,
-                  chosen
-                    ? "border-action bg-action text-action-ink"
-                    : candidate.heat === "standing"
-                      ? "border-danger bg-danger/10 text-ink"
+        <div className="flex flex-col gap-4">
+          {view.cows.length < SEARCH_FROM ? null : (
+            <TagSearch
+              value={query}
+              onChange={setQuery}
+              count={view.cows.length}
+              shown={bands.reduce((sum, [, cows]) => sum + cows.length, 0)}
+            />
+          )}
+          {bands.map(([owner, cows]) => (
+            <div key={owner} className="flex flex-col gap-2">
+              <h3 className="text-density font-semibold text-muted">
+                {owner} <span className="font-normal tabular-nums">· {cows.length}</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {cows.map((candidate) => {
+                  const chosen = candidate.id === picked;
+                  // In words as well as colour, for sun glare and colour blindness.
+                  const state =
+                    candidate.heat === "standing"
+                      ? "Standing"
                       : candidate.heat === "patch"
-                        ? "border-action bg-action/10 text-ink"
+                        ? "Heat"
                         : candidate.done
-                          ? "border-rule bg-canvas text-muted"
-                          : "border-edge bg-panel text-ink",
-                ].join(" ")}
-              >
-                {candidate.tag}
-              </button>
-            );
-          })}
+                          ? "Bred"
+                          : undefined;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      aria-pressed={chosen}
+                      aria-label={`${candidate.tag}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state}`}`}
+                      onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                      className={[
+                        TAG,
+                        chosen
+                          ? "border-action ring-4 ring-action/40"
+                          : candidate.heat === "standing"
+                            ? "border-danger"
+                            : candidate.heat === "patch"
+                              ? "border-action"
+                              : candidate.done
+                                ? "border-rule opacity-60"
+                                : "border-edge",
+                      ].join(" ")}
+                    >
+                      <EarTag
+                        size="lg"
+                        animal={{
+                          tagNumber: candidate.tag,
+                          tagColor: candidate.tagColor,
+                          secondTag: candidate.secondTag,
+                          secondTagColor: candidate.secondTagColor,
+                        }}
+                      />
+                      {state === undefined && !chosen ? null : (
+                        <span
+                          className={[
+                            "px-2 py-0.5 text-center font-body text-sm font-semibold",
+                            chosen
+                              ? "bg-action text-action-ink"
+                              : candidate.heat === "standing"
+                                ? "bg-danger text-panel"
+                                : candidate.heat === "patch"
+                                  ? "bg-action/15 text-ink"
+                                  : "bg-canvas text-muted",
+                          ].join(" ")}
+                        >
+                          {chosen ? "Picked" : state}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
         {cow === undefined ? null : (
           <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">

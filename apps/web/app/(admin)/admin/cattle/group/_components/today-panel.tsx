@@ -14,6 +14,9 @@ import {
   STEP_LABELS,
 } from "@galaxy-farm/module-cattle";
 
+import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
+
 import { formatDay, formatTime, tagOf } from "./format";
 import type { GroupApi } from "./use-group";
 
@@ -79,6 +82,12 @@ function StepJob({
 }) {
   const { show } = useToast();
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const ownerOf = (cow: Animal) =>
+    cow.ownership === "own"
+      ? "ours"
+      : (api.contacts.find((contact) => contact.id === cow.ownerId)?.name ?? "");
+  const listed = job.cows.filter((cow) => matchesTag(cow, query, ownerOf(cow)));
 
   async function mark(cows: readonly Animal[]) {
     setBusy(true);
@@ -108,19 +117,35 @@ function StepJob({
         </Button>
       }
     >
+      {job.cows.length < SEARCH_FROM ? null : (
+        <div className="mb-3">
+          <TagSearch
+            value={query}
+            onChange={setQuery}
+            count={job.cows.length}
+            shown={listed.length}
+          />
+        </div>
+      )}
       <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-        {job.cows.map((cow) => {
+        {listed.map((cow) => {
           const left = job.left(cow);
           return (
             <li
               key={cow.id}
               className="flex items-center justify-between gap-density px-density py-2"
             >
-              <span className="flex items-baseline gap-3">
-                <span className="font-heading text-2xl font-semibold tabular-nums">
-                  {tagOf(cow)}
+              <span className="flex items-center gap-3">
+                <span className="flex overflow-hidden rounded-density border border-rule">
+                  <EarTag animal={cow} />
                 </span>
-                {cow.ownership === "own" ? <Pill tone="identity">Ours</Pill> : null}
+                {cow.ownership === "own" ? (
+                  <Pill tone="identity">Ours</Pill>
+                ) : (
+                  <span className="text-sm text-muted">
+                    {api.contacts.find((contact) => contact.id === cow.ownerId)?.name ?? ""}
+                  </span>
+                )}
                 {left.length < job.steps.length ? (
                   <span className="text-sm text-muted">
                     still needs {left.map((step) => STEP_LABELS[step]).join(" and ")}
@@ -172,9 +197,9 @@ function BreedJob({
             className="flex items-center justify-between gap-density px-density py-2"
           >
             <span className="flex flex-col">
-              <span className="flex items-baseline gap-3">
-                <span className="font-heading text-2xl font-semibold tabular-nums">
-                  {tagOf(cow)}
+              <span className="flex items-center gap-3">
+                <span className="flex overflow-hidden rounded-density border border-rule">
+                  <EarTag animal={cow} />
                 </span>
                 {heat.standing ? (
                   <Pill tone="danger">Standing</Pill>
