@@ -76,7 +76,7 @@ export function BreederLinkSection({
                 key={link.id}
                 className="flex items-center justify-between gap-density px-density py-2"
               >
-                <span className="flex flex-col">
+                <span className="flex min-w-0 flex-col">
                   <span className="font-semibold">{link.name}</span>
                   <span className="text-sm text-muted">
                     Made {formatDay(link.createdAt)}
@@ -85,9 +85,13 @@ export function BreederLinkSection({
                       : ` · last opened ${formatDay(link.lastSeenAt)}`}
                   </span>
                 </span>
-                <Button variant="ghost" onClick={() => void revoke(link)}>
+                <button
+                  type="button"
+                  onClick={() => void revoke(link)}
+                  className="inline-flex min-h-target shrink-0 items-center whitespace-nowrap px-2 font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                >
                   Stop link
-                </Button>
+                </button>
               </li>
             ))}
           </ul>

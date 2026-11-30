@@ -24,6 +24,7 @@ import {
   Select,
   TextArea,
   TextInput,
+  buttonClass,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
@@ -675,13 +676,13 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
   const [editing, setEditing] = useState<OwnerCow | "new" | undefined>();
   return (
     <div className="flex flex-col gap-1 text-density text-ink">
-      <p className="flex flex-wrap gap-x-3 gap-y-1">
+      <p className="flex flex-wrap gap-2">
         {owner.phones.map((phone) => (
-          <span key={phone} className="flex gap-2">
-            <a className={LINK} href={`tel:${phone}`}>
+          <span key={phone} className="flex flex-wrap gap-2">
+            <a className={buttonClass("secondary")} href={`tel:${phone}`}>
               Call {phone}
             </a>
-            <a className={LINK} href={`sms:${phone}`}>
+            <a className={buttonClass("secondary")} href={`sms:${phone}`}>
               Text
             </a>
           </span>
@@ -857,9 +858,17 @@ function AskCard({
             Add to group
           </Button>
         )}
-        <Button variant="ghost" onClick={() => setSheet("away")}>
+      </div>
+      {/* Kept apart from the buttons that move them along, and in red words
+          rather than a button, so it is never the one tapped by mistake. */}
+      <div className="flex justify-end border-t border-rule pt-2">
+        <button
+          type="button"
+          onClick={() => setSheet("away")}
+          className="inline-flex min-h-target items-center px-2 font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+        >
           Turn away
-        </Button>
+        </button>
       </div>
       {sheet === "contacted" || sheet === "missed" ? (
         <ContactSheet
@@ -929,57 +938,59 @@ export function CustomersScreen({
       />
       {adding ? <AddCustomerSheet onClose={() => setAdding(false)} /> : null}
 
-      {unavailable ? (
-        <Callout tone="danger" title="Could not reach the farm's records">
-          Try again in a minute.
-        </Callout>
-      ) : null}
+      <div className="mt-6 flex flex-col gap-10">
+        {unavailable ? (
+          <Callout tone="danger" title="Could not reach the farm's records">
+            Try again in a minute.
+          </Callout>
+        ) : null}
 
-      <Section
-        title="To contact"
-        description="New sign-ups and new asks, oldest first. Mark each one once you've talked to them."
-      >
-        {toContact.length === 0 ? (
-          <EmptyState
-            title="Nobody to call"
-            detail="New sign-ups and asks show up here. Add somebody without an account from Add a customer."
-          />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {toContact.map((ask) => (
-              <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section
-        title="Ready for a group"
-        description="You've talked to them. Add them to a group, or turn them away."
-      >
-        {ready.length === 0 ? (
-          <EmptyState
-            title="Nobody waiting on a group"
-            detail="Customers you've contacted show up here."
-          />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {ready.map((ask) => (
-              <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
-            ))}
-          </div>
-        )}
-      </Section>
-
-      {past.length === 0 ? null : (
-        <Section title="Lately">
-          <ul className="flex flex-col">
-            {past.map((ask) => (
-              <PastCard key={ask.id} ask={ask} />
-            ))}
-          </ul>
+        <Section
+          title="To contact"
+          description="New sign-ups and new asks, oldest first. Mark each one once you've talked to them."
+        >
+          {toContact.length === 0 ? (
+            <EmptyState
+              title="Nobody to call"
+              detail="New sign-ups and asks show up here. Add somebody without an account from Add a customer."
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {toContact.map((ask) => (
+                <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
+              ))}
+            </div>
+          )}
         </Section>
-      )}
+
+        <Section
+          title="Ready for a group"
+          description="You've talked to them. Add them to a group, or turn them away."
+        >
+          {ready.length === 0 ? (
+            <EmptyState
+              title="Nobody waiting on a group"
+              detail="Customers you've contacted show up here."
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {ready.map((ask) => (
+                <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
+              ))}
+            </div>
+          )}
+        </Section>
+
+        {past.length === 0 ? null : (
+          <Section title="Lately">
+            <ul className="flex flex-col">
+              {past.map((ask) => (
+                <PastCard key={ask.id} ask={ask} />
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
     </>
   );
 }
