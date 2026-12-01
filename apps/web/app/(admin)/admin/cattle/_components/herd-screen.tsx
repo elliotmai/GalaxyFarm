@@ -18,6 +18,7 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   ANIMAL_STATUSES,
   SAFETY_LEVEL_DEFAULTS,
   SEXES,
@@ -602,7 +603,7 @@ export function HerdScreen({
       // An animal is an aggregate root: everything about it — weights,
       // treatments, breedings — hangs off this record (§4.5 clause 3).
       tier: "typed",
-      recordName: animal.name ?? animal.tagNumber ?? "this animal",
+      recordName: displayNameOr(animal, "this animal"),
       entity: "animal",
       dependents: open.map((assignment) => ({
         entity: "Zone assignment",
@@ -622,7 +623,7 @@ export function HerdScreen({
     }
 
     show({
-      message: `${animal.name ?? "Animal"} deleted`,
+      message: `${displayNameOr(animal, "Animal")} deleted`,
       action: { label: "Undo", onAct: () => void mutations.restoreRecord(animal.id) },
     });
   }

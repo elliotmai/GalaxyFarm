@@ -174,7 +174,7 @@ describe("pet and horse addresses", () => {
       )?.stale,
     ).toBe(false);
     // A cow steps around her own section's views the same way.
-    expect(animalHref({ id: id(23), name: "Pens" })).toBe("/admin/cattle/pens");
+    expect(animalHref({ id: id(23), name: "Pens" })).toBe("/admin/cattle/pens-animal");
     expect(animalHref({ id: id(24), name: "Health" })).toBe("/admin/cattle/health-animal");
   });
 

@@ -165,7 +165,7 @@ describe("Adding a cane to the tank", () => {
     // Named the way the herd screens name him, tag and all.
     expect(written[0]?.input).toMatchObject({
       sireAnimalId: ORION_ID,
-      sireName: "Orion (6003A)",
+      sireName: "Orion 6003A",
     });
   });
 

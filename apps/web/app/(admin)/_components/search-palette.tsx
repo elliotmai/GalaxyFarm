@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { displayNameOr } from "@galaxy-farm/core";
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -176,7 +177,7 @@ function SearchPalette({
   const animals = useHits<Animal>("animals", propertyId, words, (animal) => ({
     key: animal.id,
     href: animalPage(animal),
-    title: animal.name ?? `Tag ${animal.tagNumber ?? "—"}`,
+    title: displayNameOr(animal, "Untagged"),
     line: [
       animal.tagNumber === undefined ? undefined : `Tag ${animal.tagNumber}`,
       animal.species,

@@ -6,6 +6,7 @@ import {
   Chalkboard,
   Clock,
   Egg,
+  Grains,
   HouseLine,
   ListChecks,
   SquaresFour,
@@ -35,7 +36,7 @@ import { KIOSK_BOARDS, type KioskBoardSlug } from "@/lib/kiosk-boards";
 /**
  * The board picker (spec §4.4).
  *
- * What a screen shows when it is not locked to one board — six large tiles in
+ * What a screen shows when it is not locked to one board — a large tile per board in
  * the spec's order, each carrying the one fact worth knowing before opening it.
  */
 export function KioskHome({
@@ -65,7 +66,7 @@ export function KioskHome({
 
       <div className="gf-kiosk-board-picker grid grid-cols-2 gap-density md:grid-cols-3">
         {/* `prefetch` fetches each board whole rather than as far as its
-            loading boundary — see `next.config.ts`. Six tiles on a screen that
+            loading boundary — see `next.config.ts`. A handful of tiles on a screen that
             is powered on and then left alone, and the barn is the place most
             likely to be out of signal by the time one of them is pressed. */}
         {KIOSK_BOARDS.map((board) => {
@@ -153,6 +154,7 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
 }
 const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, Icon>> = {
   "pen-board": SquaresFour,
+  "feed-room": Grains,
   calendar: CalendarDots,
   chores: ListChecks,
   eggs: Egg,

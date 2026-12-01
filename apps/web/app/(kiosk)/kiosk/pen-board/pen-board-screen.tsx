@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 
 import { Button, Card, Modal, PageBody, SafetyBadge, useToast } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   effectiveSafetyLevel,
   isOnFarm,
   occupantsOf,
@@ -78,7 +79,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       // the tap feel like it did something, rather than a card that only
       // catches up to itself a minute later.
       await syncNow();
-      show({ message: `${moving.name ?? "Animal"} moved.`, tone: "success" });
+      show({ message: `${displayNameOr(moving, "Animal")} moved.`, tone: "success" });
     });
   }
 
@@ -125,7 +126,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                           onClick={() => setMoving(animal)}
                           className="min-h-target w-full rounded-density border border-edge px-3 text-left text-density text-ink hover:border-action"
                         >
-                          {animal.name ?? animal.tagNumber ?? "Unnamed"}
+                          {displayNameOr(animal, "Unnamed")}
                         </button>
                       </li>
                     ))}
@@ -139,7 +140,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
       {moving === undefined ? null : (
         <Modal
-          title={`Move ${moving.name ?? moving.tagNumber ?? "this animal"}`}
+          title={`Move ${displayNameOr(moving, "this animal")}`}
           onClose={() => setMoving(undefined)}
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

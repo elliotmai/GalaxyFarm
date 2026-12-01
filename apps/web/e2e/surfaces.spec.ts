@@ -56,6 +56,7 @@ const ADMIN_ROUTES = [
 const KIOSK_BOARDS = [
   "/kiosk",
   "/kiosk/pen-board",
+  "/kiosk/feed-room",
   "/kiosk/chores",
   "/kiosk/eggs",
   "/kiosk/calendar",
@@ -119,7 +120,7 @@ test.describe("kiosk surface", () => {
       "flying-auto",
     );
     await expect(page.locator(".gf-kiosk-masthead")).toBeVisible();
-    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(7);
+    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(8);
 
     const penBoard = page.getByRole("link", { name: "Pen Board" });
     await expect(penBoard).toBeVisible();

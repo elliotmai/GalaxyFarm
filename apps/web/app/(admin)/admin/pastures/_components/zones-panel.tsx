@@ -14,6 +14,7 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   groupedZones,
   isOverCapacity,
   possibleGroupsFor,
@@ -169,7 +170,7 @@ export function ZonesPanel({
   );
   const animalName = (id: Ulid) => {
     const animal = animalsById.get(id);
-    return animal?.name ?? animal?.tagNumber ?? "Untagged animal";
+    return animal === undefined ? "Untagged animal" : displayNameOr(animal, "Untagged animal");
   };
 
   /**

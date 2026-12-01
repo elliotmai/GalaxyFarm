@@ -320,7 +320,7 @@ describe("Animal", () => {
   });
 
   it("builds a display name from whatever it has", () => {
-    expect(displayName({ name: "Dolly", tagNumber: "42" })).toBe("Dolly (42)");
+    expect(displayName({ name: "Dolly", tagNumber: "42" })).toBe("Dolly 42");
     expect(displayName({ name: "Dolly", tagNumber: undefined })).toBe("Dolly");
     expect(displayName({ name: undefined, tagNumber: "42" })).toBe("42");
     expect(displayName({ name: undefined, tagNumber: undefined })).toBe("Unnamed");

@@ -12,7 +12,11 @@ import {
   type CatchJob,
 } from "@galaxy-farm/module-cattle";
 
-import { batchLabel, formatDay, tagOf } from "@/app/(admin)/admin/cattle/group/_components/format";
+import {
+  batchLabel,
+  formatDay,
+  cowLabel,
+} from "@/app/(admin)/admin/cattle/group/_components/format";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
 
 /**
@@ -39,7 +43,7 @@ function stage(day: number, startsOn: Date): string {
 }
 
 function tags(cows: readonly Pick<Animal, "tagNumber" | "name" | "secondTag">[], max = 10): string {
-  const shown = cows.slice(0, max).map(tagOf).join(", ");
+  const shown = cows.slice(0, max).map(cowLabel).join(", ");
   return cows.length > max ? `${shown} and ${cows.length - max} more` : shown;
 }
 

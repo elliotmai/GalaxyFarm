@@ -237,9 +237,21 @@ export function isOnFarm(animal: Pick<Animal, "status">): boolean {
   return animal.status === "active" || animal.status === "boarding";
 }
 
+/**
+ * How an animal is named in a list: "Andromeda 6001A" — name, a space, then
+ * tag (Eli, 2026-12-01). Either alone when that is all it has.
+ */
 export function displayName(animal: Pick<Animal, "name" | "tagNumber">): string {
+  return displayNameOr(animal, "Unnamed");
+}
+
+/** `displayName`, with the words to use when it has neither name nor tag. */
+export function displayNameOr(
+  animal: Pick<Animal, "name" | "tagNumber">,
+  fallback: string,
+): string {
   if (animal.name !== undefined && animal.tagNumber !== undefined) {
-    return `${animal.name} (${animal.tagNumber})`;
+    return `${animal.name} ${animal.tagNumber}`;
   }
-  return animal.name ?? animal.tagNumber ?? "Unnamed";
+  return animal.name ?? animal.tagNumber ?? fallback;
 }

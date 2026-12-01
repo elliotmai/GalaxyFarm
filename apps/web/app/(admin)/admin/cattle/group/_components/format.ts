@@ -1,11 +1,21 @@
 import type { GroupCow } from "@galaxy-farm/module-cattle";
 
-/** What is painted on her ear, which is what is read in the pen. */
-export function tagOf(
+/**
+ * How a cow is named on the group screens: name, a space, then what is painted
+ * on her ear (Eli, 2026-12-01: "Name space Tag"). A customer's cow usually has
+ * only a tag, and an untagged one only her stand-in name.
+ */
+export function cowLabel(
   cow: Pick<GroupCow, "tagNumber" | "name"> & { readonly secondTag?: string | undefined },
 ): string {
-  const first = cow.tagNumber ?? cow.name ?? "No tag";
-  return cow.secondTag === undefined ? first : `${first} / ${cow.secondTag}`;
+  const tag =
+    cow.tagNumber === undefined
+      ? undefined
+      : cow.secondTag === undefined
+        ? cow.tagNumber
+        : `${cow.tagNumber} / ${cow.secondTag}`;
+  if (cow.name !== undefined && tag !== undefined) return `${cow.name} ${tag}`;
+  return tag ?? cow.name ?? "No tag";
 }
 
 export function formatDay(date: Date): string {

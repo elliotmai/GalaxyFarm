@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Select } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   assignmentInSlot,
   conflictingAssignments,
   encodeUlid,
@@ -164,7 +165,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           // was asked for, and the calves get a line of their own.
           if (changed) {
             const calf = everyone.find((candidate) => candidate.id === member.animalId);
-            followers.push(calf?.name ?? calf?.tagNumber ?? "a calf");
+            followers.push(calf === undefined ? "a calf" : displayNameOr(calf, "a calf"));
           }
           continue;
         }
