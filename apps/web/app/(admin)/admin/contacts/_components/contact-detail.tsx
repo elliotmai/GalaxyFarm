@@ -33,6 +33,7 @@ import type {
   ProcessingRecord,
   SaleRecord,
 } from "@galaxy-farm/module-cattle";
+import { dropHead } from "@galaxy-farm/module-cattle";
 import type { FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 
 import {
@@ -320,7 +321,7 @@ export function ContactDetail({
                   {groups.find((group) => group.id === drop.groupId)?.name ?? "A breeding group"}
                 </span>
                 <span className="text-sm text-muted">
-                  {drop.animalIds.length} head, dropped off {formatDate(drop.droppedOffOn)}
+                  {dropHead(drop)} head, dropped off {formatDate(drop.droppedOffOn)}
                   {drop.pickedUpOn !== undefined
                     ? `, went home ${formatDate(drop.pickedUpOn)}`
                     : drop.pickUpOn !== undefined

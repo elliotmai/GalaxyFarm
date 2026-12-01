@@ -8,6 +8,7 @@ import {
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
+  dropHead,
   GROUP_SERVICES,
   groupDropOffSchema,
   SEMEN_SOURCES,
@@ -122,7 +123,7 @@ export async function customersBoard(
         group.animalIds.length +
         drops
           .filter((drop) => drop.groupId === group.id)
-          .reduce((sum, drop) => sum + drop.animalIds.length, 0),
+          .reduce((sum, drop) => sum + dropHead(drop), 0),
     }));
   return {
     owners: owners.sort((a, b) => a.name.localeCompare(b.name)),

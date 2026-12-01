@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
+  dropHead,
   breedingBatches,
   catchList,
   daysBetween,
@@ -103,9 +104,7 @@ export function BreedingGroupCard({
                   : formatDay(drop.droppedOffOn!)}
               </span>
               <span className="text-sm text-muted">
-                {drop.animalIds.length === 0
-                  ? "No cows listed yet"
-                  : `${drop.animalIds.length} head`}
+                {dropHead(drop) === 0 ? "No head count yet" : `${dropHead(drop)} head`}
               </span>
             </li>
           ))}

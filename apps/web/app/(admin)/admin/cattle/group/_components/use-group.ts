@@ -193,16 +193,15 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
   }
 
   /**
-   * Put cows on a drop-off: by tag (the same animal again when this owner has
-   * brought her before), and any number with no tag yet.
+   * Put cows on a drop-off as they come off the trailer: picked from this
+   * owner's herd (the same animal again), or new cows of theirs just added.
+   * Nobody gets a stand-in cow (Eli, 2026-12-01): until each is identified
+   * the drop-off only counts the head they said they are bringing.
    */
   async function admit(
     drop: GroupDropOff,
-    tags: readonly string[],
-    untagged: number,
-    ownerName?: string,
-    tagColor?: TagColor,
     returning: readonly Ulid[] = [],
+    added: readonly Ulid[] = [],
   ): Promise<number> {
     const made: Ulid[] = [];
     const boarding = new Set<Ulid>();
@@ -215,61 +214,9 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       boarding.add(known.id);
       if (!drop.animalIds.includes(known.id) && !made.includes(known.id)) made.push(known.id);
     }
-    const fresh = {
-      species: "cattle",
-      sex: "female",
-      dobIsEstimate: true,
-      status: "boarding",
-      ownership: "client",
-      ownerId: drop.ownerId,
-      safetyLevel: 1 as SafetyLevel,
-      photoKeys: [],
-    } as const;
-    for (const tag of tags) {
-      // A cow this owner has brought before is the same animal again, so
-      // her heats, breedings and calvings stay one history across rounds.
-      const known = animals.records.find(
-        (animal) =>
-          animal.species === "cattle" &&
-          animal.ownership === "client" &&
-          animal.ownerId === drop.ownerId &&
-          animal.tagNumber?.trim().toLowerCase() === tag.trim().toLowerCase(),
-      );
-      if (known !== undefined) {
-        if (known.status !== "boarding") await animalApi.update(known.id, { status: "boarding" });
-        boarding.add(known.id);
-        if (!drop.animalIds.includes(known.id)) made.push(known.id);
-        continue;
-      }
-      const result = await animalApi.create({
-        ...fresh,
-        tagNumber: tag,
-        ...(tagColor === undefined ? {} : { tagColor }),
-      });
-      if (result.ok) {
-        made.push(result.value.id);
-        boarding.add(result.value.id);
-      }
-    }
-    if (untagged > 0) {
-      const name =
-        ownerName ?? contacts.records.find((contact) => contact.id === drop.ownerId)?.name ?? "";
-      const first = name.trim().split(/\s+/)[0] || "Their";
-      // Numbered on from the stand-ins this owner already has, so a second
-      // trailer load does not make a second "cow 1".
-      const already = animals.records.filter(
-        (animal) =>
-          animal.ownerId === drop.ownerId &&
-          animal.tagNumber === undefined &&
-          animal.name?.startsWith(`${first} cow `) === true,
-      ).length;
-      for (let k = 1; k <= untagged; k++) {
-        const result = await animalApi.create({ ...fresh, name: `${first} cow ${already + k}` });
-        if (result.ok) {
-          made.push(result.value.id);
-          boarding.add(result.value.id);
-        }
-      }
+    for (const id of added) {
+      boarding.add(id);
+      if (!drop.animalIds.includes(id) && !made.includes(id)) made.push(id);
     }
     const animalIds = [...drop.animalIds, ...made];
     await dropApi.update(drop.id, { animalIds });
@@ -308,21 +255,18 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       return groupApi.update(id, patch);
     },
 
-    /** An owner drops cows off: a contact (new or existing) and the drop-off. */
+    /**
+     * An owner coming with how many head (Eli, 2026-12-01): a contact (new or
+     * existing) and the drop-off. Which cows they are is settled at the trailer.
+     */
     async addDropOff(input: {
       ownerId?: Ulid | undefined;
       ownerName: string;
       phone?: string | undefined;
       droppedOffOn: Date;
       pickUpOn?: Date | undefined;
-      /** Tags read off the cows at the trailer, if anybody could read them. */
-      tags?: readonly string[] | undefined;
-      /** How many head came off, tagged or not. Untagged ones are counted in. */
-      head?: number | undefined;
-      /** The colour of the tags typed in, when they are all one colour. */
-      tagColor?: TagColor | undefined;
-      /** Their cows on file from earlier years, back again. */
-      returning?: readonly Ulid[] | undefined;
+      /** How many head they are bringing. */
+      head: number;
     }) {
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
@@ -341,35 +285,65 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         if (!made.ok) return made;
         ownerId = made.value.id;
       }
-      const made = await dropApi.create({
+      return dropApi.create({
         groupId: group.id,
         ownerId,
         droppedOffOn: input.droppedOffOn,
         ...(input.pickUpOn === undefined ? {} : { pickUpOn: input.pickUpOn }),
         animalIds: [],
+        expectedHead: input.head,
       });
-      if (!made.ok) return made;
-      const tags = (input.tags ?? []).map((tag) => tag.trim()).filter((tag) => tag !== "");
-      const returning = input.returning ?? [];
-      const untagged = Math.max(0, (input.head ?? 0) - tags.length - returning.length);
-      if (tags.length > 0 || untagged > 0 || returning.length > 0) {
-        await admit(made.value, tags, untagged, input.ownerName, input.tagColor, returning);
-      }
-      return made;
     },
 
     async updateDropOff(id: Ulid, patch: Partial<GroupDropOff>) {
       return dropApi.update(id, patch);
     },
 
-    /** Their cows, by tag: each one a client animal of theirs, boarding here. */
-    async addCattle(drop: GroupDropOff, tags: readonly string[], tagColor?: TagColor) {
-      return admit(drop, tags, 0, undefined, tagColor);
+    /** How many head they say they are bringing, changed with - and +. */
+    async setExpectedHead(drop: GroupDropOff, head: number) {
+      return dropApi.update(drop.id, { expectedHead: Math.max(0, Math.round(head)) });
     },
 
-    /** Their cows on file from earlier years, back for this group. */
+    /** Their cows from their herd, identified as they come off the trailer. */
     async addReturning(drop: GroupDropOff, ids: readonly Ulid[]) {
-      return admit(drop, [], 0, undefined, undefined, ids);
+      return admit(drop, ids);
+    },
+
+    /**
+     * A cow of theirs not in their herd yet, identified at the trailer: color
+     * is required, tags and marks if there are any (spec decision 69).
+     */
+    async addNewCow(
+      drop: GroupDropOff,
+      cow: {
+        tagNumber?: string | undefined;
+        tagColor?: TagColor | undefined;
+        color: string;
+        marks?: string | undefined;
+        breed?: string | undefined;
+        name?: string | undefined;
+      },
+    ) {
+      const result = await animalApi.create({
+        species: "cattle",
+        sex: "female",
+        dobIsEstimate: true,
+        status: "boarding",
+        ownership: "client",
+        ownerId: drop.ownerId,
+        safetyLevel: 1 as SafetyLevel,
+        photoKeys: [],
+        color: cow.color,
+        ...(cow.tagNumber === undefined ? {} : { tagNumber: cow.tagNumber }),
+        ...(cow.tagNumber === undefined || cow.tagColor === undefined
+          ? {}
+          : { tagColor: cow.tagColor }),
+        ...(cow.marks === undefined ? {} : { marks: cow.marks }),
+        ...(cow.breed === undefined ? {} : { breed: cow.breed }),
+        ...(cow.name === undefined ? {} : { name: cow.name }),
+      });
+      if (result.ok) await admit(drop, [], [result.value.id]);
+      return result;
     },
 
     /**
@@ -387,15 +361,6 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
           !inGroup.has(animal.id) &&
           !["sold", "deceased", "processed"].includes(animal.status),
       );
-    },
-
-    /**
-     * Cows off the trailer with no tag anybody could read. Each is a client
-     * animal of theirs straight away, so she is penned, fed and counted, and
-     * gets a stand-in name ("Butch cow 1") until her tag is put in.
-     */
-    async addUntagged(drop: GroupDropOff, count: number) {
-      return admit(drop, [], count);
     },
 
     /** The tag read off a cow that came in without one. */

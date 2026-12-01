@@ -142,7 +142,17 @@ export interface GroupDropOff extends BaseRecord {
   readonly pickUpOn?: Date | undefined;
   /** When they actually went home. */
   readonly pickedUpOn?: Date | undefined;
+  /**
+   * Their cattle once each one is identified: picked from their herd, or
+   * added as a new cow of theirs at the trailer.
+   */
   readonly animalIds: readonly Ulid[];
+  /**
+   * How many head they said they are bringing (Eli, 2026-12-01). The group
+   * counts this many before anybody knows which cows they are, and nobody
+   * makes stand-in cows for them: at the trailer each one is identified.
+   */
+  readonly expectedHead?: number | undefined;
   /** What the farm does for these cows. Older drop-offs are all "full". */
   readonly service?: GroupService | undefined;
   /**
@@ -158,6 +168,22 @@ export interface GroupDropOff extends BaseRecord {
   readonly notes?: string | undefined;
 }
 
+/** The most head one owner can bring to one group. */
+export const MAX_DROP_HEAD = 200;
+
+/**
+ * An owner's head in the group: what they said they are bringing, or the
+ * cattle identified, whichever is more (one extra off the trailer counts).
+ */
+export function dropHead(drop: Pick<GroupDropOff, "animalIds" | "expectedHead">): number {
+  return Math.max(drop.expectedHead ?? 0, drop.animalIds.length);
+}
+
+/** Head they said they are bringing that nobody has identified yet. */
+export function unidentifiedHead(drop: Pick<GroupDropOff, "animalIds" | "expectedHead">): number {
+  return Math.max(0, (drop.expectedHead ?? 0) - drop.animalIds.length);
+}
+
 export const groupDropOffSchema = baseRecordSchema
   .extend({
     groupId: ulidSchema,
@@ -166,6 +192,7 @@ export const groupDropOffSchema = baseRecordSchema
     pickUpOn: z.coerce.date().optional(),
     pickedUpOn: z.coerce.date().optional(),
     animalIds: z.array(ulidSchema).default([]),
+    expectedHead: z.number().int().min(0).max(MAX_DROP_HEAD).optional(),
     service: z.enum(GROUP_SERVICES).optional(),
     ownerPullsCidrs: z.boolean().optional(),
     breedingOn: z.coerce.date().optional(),
