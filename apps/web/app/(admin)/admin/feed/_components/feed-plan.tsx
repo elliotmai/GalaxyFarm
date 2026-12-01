@@ -108,7 +108,7 @@ export function PlanView({
             plans.length > feeding && `${plans.length - feeding} off`,
           )}
         </p>
-        <span className="hidden sm:block">
+        <span className="block">
           <Button variant="primary" aria-haspopup="dialog" onClick={onAdd}>
             <PlusIcon />
             Add feeding plan

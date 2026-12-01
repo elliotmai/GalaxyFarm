@@ -102,7 +102,7 @@ export function ShedView({
           <Button aria-haspopup="dialog" onClick={() => onCount()}>
             Count the shed
           </Button>
-          <span className="hidden sm:block">
+          <span className="block">
             <Button variant="primary" aria-haspopup="dialog" onClick={() => onRestock()}>
               <PlusIcon />
               Record purchase

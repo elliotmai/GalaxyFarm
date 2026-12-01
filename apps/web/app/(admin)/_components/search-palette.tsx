@@ -67,6 +67,7 @@ function allPages(): readonly PageHit[] {
   };
 
   for (const destination of NAV) {
+    add(destination.href, destination.label, destination.label);
     for (const section of destination.sections) {
       add(section.href, section.label, destination.label);
       for (const view of SUB_SECTIONS[section.href] ?? []) {
@@ -74,7 +75,7 @@ function allPages(): readonly PageHit[] {
       }
     }
   }
-  for (const item of UTILITY) add(item.href, item.label, "More");
+  for (const item of UTILITY) add(item.href, item.label, "Settings");
   for (const item of SUB_SECTIONS["/admin/settings"] ?? []) add(item.href, item.label, "Settings");
 
   return pages;

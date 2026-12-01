@@ -10,7 +10,6 @@ import {
   type Column,
   DataTable,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -294,8 +293,7 @@ export function CalvingScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, for the floating button and the tab bar. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Calving"
@@ -307,7 +305,7 @@ export function CalvingScreen({
           actions={
             // A wrapper hides it on a phone: the button's own `inline-flex`
             // would win over a `hidden` passed to it.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setRecordingFor("")}>
                 <PlusIcon />
                 Record a calving
@@ -376,8 +374,6 @@ export function CalvingScreen({
             />
           )}
         </Section>
-
-        <Fab onClick={() => setRecordingFor("")}>Record a calving</Fab>
       </div>
 
       {recordingFor === undefined ? null : (

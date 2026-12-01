@@ -6,7 +6,6 @@ import {
   Button,
   DetailList,
   EmptyState,
-  Fab,
   Modal,
   optionLabel,
   PageBody,
@@ -181,8 +180,7 @@ export function CattleCandidatesScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, for the floating button and the tab bar. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Candidates"
@@ -194,7 +192,7 @@ export function CattleCandidatesScreen({
           actions={
             // A wrapper hides it on a phone: the button's own `inline-flex`
             // would win over a `hidden` passed to it.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 Add candidate
@@ -320,8 +318,6 @@ export function CattleCandidatesScreen({
             </ul>
           )}
         </Section>
-
-        <Fab onClick={() => setAdding(true)}>Add candidate</Fab>
       </div>
 
       {adding ? <AddCandidate api={api} onClose={() => setAdding(false)} /> : null}

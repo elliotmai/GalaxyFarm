@@ -10,9 +10,10 @@ import type { BreederView } from "@/lib/breeder-store";
 import type { OfficeNote, OfficeView } from "@/lib/office-store";
 
 /**
- * The ZNT page: one block per part of the business, each with its numbers
- * and a way into the full screen. Read top to bottom in the order the work
- * comes: the group, the people, the tank, the board, the links.
+ * The Business room: one block per part of the work done for other people,
+ * each with its numbers and a way into the full screen. Read top to bottom in
+ * the order the work comes: the group, the people, the tank, the board, the
+ * links.
  */
 
 const PHASE_WORDS = {
@@ -73,7 +74,7 @@ function Figure({ value, label, warn = false }: { value: number; label: string; 
   );
 }
 
-export function ZntScreen({
+export function BusinessScreen({
   group,
   groupUnavailable,
   toContact,
@@ -101,8 +102,8 @@ export function ZntScreen({
   return (
     <>
       <PageHeader
-        title="ZNT"
-        subtitle="The breeding business in one place: the group, customers, the tank and the office."
+        title="Business"
+        subtitle="ZNT breeding: the group, requests, the tank and the office. Dad is the contact."
         actions={
           <Link href="/breeder/office" className={buttonClass("secondary")}>
             Open the office screen
@@ -218,6 +219,13 @@ export function ZntScreen({
               )}
             </>
           )}
+        </Block>
+
+        <Block title="People" href="/admin/contacts" action="Open people">
+          <p className="text-density text-muted">
+            Customers of both businesses, the vet, the farrier and everyone else the farm deals
+            with.
+          </p>
         </Block>
 
         <div className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">

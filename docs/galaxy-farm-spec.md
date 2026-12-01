@@ -433,17 +433,18 @@ Route: `/admin/supplies`. Builds in Phase 2.
                                 never loaded and cannot fetch (§3); precached, so it needs no
                                 session and no data
 
-/admin                          dashboard: today's chores, alerts, calving countdowns, run-outs
-/admin/home                     Home on the bottom bar: our animals and the farm, one list each;
-                                Business (ZNT) is its own tab beside it
-/admin/animals                  every animal on the place, all species, in one list; select
-                                several to log one thing for all of them (§8 v1.7)
+/admin                          Today: today's chores, alerts, calving countdowns, run-outs; its
+                                Calendar is a tab beside it. The bar's four rooms are Today,
+                                Animals, Farm, Business and never change (§8 v1.8)
+/admin/animals                  the Animals room: a card per herd or flock, then every animal
+                                on the place in one list; select several to log one thing for
+                                all of them (§8 v1.7)
+/admin/farm                     the Farm room: a card each for pastures and pens, feed and
+                                supplies, equipment, the garden and money (§8 v1.8)
 /admin/breeding                 the season's breeding workspace, at a desk: cows to breed, a
                                 sire from the tank or the catalog, the pairing's risks (§8 v1.7)
 /admin/log                      log anything for one animal or several: what, who, details
                                 (§8 v1.7); ?kind=, ?animals= and ?flock= start it part-way
-/admin/more                     everything not daily: reports, calendar, contacts, housesitter,
-                                boarding business, chore templates, settings (§8 v1.7)
 /admin/map                      property map — draw pens/pastures over aerial photo,
                                 drag animal chips between zones, tap for instructions; each
                                 zone opens a panel for its boundary and temporary fencing
@@ -510,8 +511,9 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/horses/feeding           shell — rations, and what a horse costs to keep
 /admin/horses/breeding          shell — covers, foaling dates, what a cross was for
 /admin/horses/candidates        horses under consideration (active)
-/admin/znt                      the ZNT business in one place: the group, customers, the tank,
-                                the whiteboard, Dad's link, and how to pair the office tablet
+/admin/business                 the Business room: ZNT in one place (the group, requests, the
+                                tank, people, the whiteboard, Dad's link, how to pair the office
+                                tablet); GLXY show prep joins as its own block (§8 v1.8)
 /admin/requests                 customers' asks (the people are in /admin/contacts): who to
                                 get in touch with (logged by call, text, email or in
                                 person), then who is ready for a group: service, cows, sires,
@@ -763,3 +765,9 @@ The point of expressing §4.1 and §4.5 as *executable* checks rather than prose
 58. **One row of navigation on a phone** (§8). Under the app bar and above the title, a phone stacked an underline strip of sections and a strip of pills, and the underline row scrolled the current section off its own edge — in the garden it showed Feed, Pastures, Map, Supplies and not Garden. A phone now gets one row: a chip naming where you are ("Garden ▾", "Herd ▾") that opens every sibling in a sheet with the current one ticked, then that place's own views as pills (the one that repeats the chip's name reads "Overview"). Laptops keep both strips. Every strip, and every `Tabs` strip, scrolls its current item into view, never the page. Garden Plantings drops from six tabs to five — Up next, Plan, Plantings, Beds, Care — with When to plant inside Plan (`?tab=calendar` still lands there). On a phone, an animal page's glance hides facts that are zero; a laptop still shows them.
 59. **The coop's readers are Hive's, read live** (§5.4). The RFID readers in the coop report to Hive's database, so the Coop screen reads them there through a login that can see one household's coop tables and nothing else, instead of copying visits into this one. That breaks "everything is local-first" for one screen, on purpose: the readings are only worth having live, a copy would go stale the moment a hen walked through the door, and offline there is nothing new to see anyway. The screen says plainly when Hive is unreachable and keeps the last reading on screen. Hens are not individual records here (a flock is a headcount), so the tag list's hen name is the hen.
 60. **Customers sign themselves up; the farm gets in touch before a group** (§7). Anyone can make an account at `/signup` with what they need, about how many head (a guess is fine) and when; there is no approval gate, and turning someone away never deletes their account. They add their own cows, each needing only a colour (tag, other identification such as a brand or markings, breed and birth month or age are optional), with a calf at side assigned per group because a calf can be born or weaned between groups. Every ask, from a new or a returning customer, needs a logged contact that reached them before `/admin/requests` will put them in a group. A drop-off carries a service: the farm does everything, the owner does the CIDRs (and who pulls them is chosen per drop-off), the owner does the CIDRs and Lutalyse, or the owner does all setup and the farm breeds at their place on one day. Each cow carries the sire she is bred to, which the owner can change until she is bred, and where the semen comes from: ordered, brought by the owner, or a straw from the farm's stock, drawn when she is marked bred. Cows not yet here are `expected`, which keeps them out of every pen, catch list and feed count until they are marked arrived. The farm can add a customer by hand, with their ask and their cows, for somebody who never makes an account; the ask goes to an owner already on file with the same phone or email, and if they sign up later the sign-up is offered for merging into that owner. Owners only ever see their own animals. New customers and asks notify owners and members, and the breeder by ntfy with a message that names nobody.
+
+**v1.8 additions:**
+
+61. **Four rooms that never change** (§7, §8, amends 41, 45 and 58). Finding things took up to five layers (bar, Home's tiles, a "Herd ▾" sheet, pills, a page's tabs), and Home and More were pages you only passed through. The bar is now Today, Animals, Farm and Business, and stays that way as the farm grows: a new herd, a meat flock, pigs, a hay field or the GLXY show-prep business arrives as a card inside a room, never as a tab. Each room opens on its cards (Animals: a card per herd or flock, then every animal; Farm: pastures and pens, feed and supplies, equipment, garden, money; Business: ZNT's group, requests, tank and people). A section draws one row of its own tabs and never a row of its siblings: every herd uses Herd, Breeding, Health, Feed and Sales, with a tab's views as pills when it has more than one. The calendar is a tab of Today. Settings is a gear in the top bar and holds the sitter guide, chores and trash; search and Log sit in the top bar beside it. `/admin/home`, `/admin/more` and `/admin/znt` redirect to Animals, Settings and Business.
+62. **The way up, not the way back** (§8, replaces 41). The link above a page names the page it sits under — a cow under Cattle, Cattle under Animals, Trash under Settings — rather than the last page visited, which put "‹ Weights" on the ZNT page. It reads the same however the page was reached, every admin page but a room's own landing has one (a test walks every route), and a page the nav does not know falls back to the nearest address above it that it does. The browser's own back still walks history.
+63. **Nothing floats over the page** (§8). The floating add buttons covered the last row of a list and the Log button rose over the tab bar. Every page's Add is in its title row on every screen size, and Log sits beside search, so the bottom of a phone is the four tabs and nothing else.

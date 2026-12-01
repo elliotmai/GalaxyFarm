@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { can, type NotificationSetting } from "@galaxy-farm/core";
 
+import { SignOutButton } from "@/app/_components/sign-out-button";
 import { SettingsScreen } from "@/app/(admin)/admin/settings/_components/settings-screen";
 import type { PersonRow } from "@/app/(admin)/admin/settings/_components/people-screen";
 import { listApiTokens, type ApiToken } from "@/lib/api-token-store";
@@ -138,26 +139,30 @@ export default async function AdminSettingsPage() {
   }
 
   return (
-    <SettingsScreen
-      propertyId={actor.propertyId}
-      actorId={actor.id}
-      people={people}
-      deleted={deleted}
-      mayManagePeople={mayManagePeople}
-      mayManageBranding={mayManageBranding}
-      mayManageDevices={mayManageDevices}
-      devices={devices}
-      deletedDevices={deletedDevices}
-      pinSet={pinSet}
-      mayManageApps={mayManageApps}
-      apiTokens={apiTokens}
-      pushDevices={pushDevices}
-      notificationSettings={notificationSettings}
-      {...(push.ok ? { vapidPublicKey: push.publicKey } : { pushUnavailable: push.reason })}
-      {...(unavailable === undefined ? {} : { unavailable })}
-      {...(devicesUnavailable === undefined ? {} : { devicesUnavailable })}
-      {...(notificationsUnavailable === undefined ? {} : { notificationsUnavailable })}
-      {...(appsUnavailable === undefined ? {} : { appsUnavailable })}
-    />
+    <div className="flex flex-col gap-density">
+      <SettingsScreen
+        propertyId={actor.propertyId}
+        actorId={actor.id}
+        people={people}
+        deleted={deleted}
+        mayManagePeople={mayManagePeople}
+        mayManageBranding={mayManageBranding}
+        mayManageDevices={mayManageDevices}
+        devices={devices}
+        deletedDevices={deletedDevices}
+        pinSet={pinSet}
+        mayManageApps={mayManageApps}
+        apiTokens={apiTokens}
+        pushDevices={pushDevices}
+        notificationSettings={notificationSettings}
+        {...(push.ok ? { vapidPublicKey: push.publicKey } : { pushUnavailable: push.reason })}
+        {...(unavailable === undefined ? {} : { unavailable })}
+        {...(devicesUnavailable === undefined ? {} : { devicesUnavailable })}
+        {...(notificationsUnavailable === undefined ? {} : { notificationsUnavailable })}
+        {...(appsUnavailable === undefined ? {} : { appsUnavailable })}
+      />
+      {/* Moved here with the More page, which held it before (2026-12-01). */}
+      <SignOutButton />
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { Button, Fab } from "../src/primitives/button.js";
+import { Button } from "../src/primitives/button.js";
 import { Checkbox, Select, TextArea, TextInput } from "../src/primitives/field.js";
 import { Card, DataTable, EmptyState } from "../src/primitives/surfaces.js";
 import { Tabs } from "../src/primitives/tabs.js";
@@ -249,25 +249,6 @@ describe("Card and Pill", () => {
     render(<Pill tone="danger">Overdue</Pill>);
 
     expect(screen.getByText("Overdue")).toBeInTheDocument();
-  });
-});
-
-describe("Fab", () => {
-  it("is named by its label alone, with the plus hidden from assistive tech", () => {
-    render(<Fab onClick={() => undefined}>Add animal</Fab>);
-
-    const button = screen.getByRole("button", { name: "Add animal" });
-    expect(button).toHaveAttribute("type", "button");
-    expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden");
-  });
-
-  it("calls back when tapped", async () => {
-    const onClick = vi.fn();
-    render(<Fab onClick={onClick}>Record a calving</Fab>);
-
-    await userEvent.click(screen.getByRole("button", { name: "Record a calving" }));
-    expect(onClick).toHaveBeenCalledOnce();
   });
 });
 

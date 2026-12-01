@@ -57,25 +57,26 @@ describe("admin nav reachability", () => {
     expect(dangling, "the nav links to routes with no page").toEqual([]);
   });
 
-  it("keeps the sidebar short, which was the point", () => {
-    // Four tabs and Log: Today, Home, Business, More (Eli, 2026-12-01). The
-    // wall it replaced was fifty-five links across nine collapsing groups;
-    // Animals and Farm are reached through Home, everything else from More.
-    // If the bar creeps back up, the restructure has been undone one
-    // convenient addition at a time.
-    expect(BAR.map((tab) => tab.label)).toEqual(["Today", "Home", "Business", "More"]);
+  it("keeps the bar to the four rooms, which never change", () => {
+    // Today, Animals, Farm, Business (Eli, 2026-12-01). The farm will grow —
+    // more herds, flocks, a hay field, a second business — and each of those
+    // is a card inside a room. If the bar creeps up, the plan has been undone
+    // one convenient addition at a time.
+    expect(BAR.map((tab) => tab.label)).toEqual(["Today", "Animals", "Farm", "Business"]);
   });
 
   it("puts every route under exactly one destination", () => {
     // A route claimed by two destinations lights two rail items, and the reader
     // has no way to tell which one is the truth.
     for (const route of adminRoutes) {
-      const owners = NAV.filter((destination) =>
-        destination.sections.some(
-          (section) =>
-            section.href === route ||
-            (SUB_SECTIONS[section.href] ?? []).some((sub) => sub.href === route),
-        ),
+      const owners = NAV.filter(
+        (destination) =>
+          destination.href === route ||
+          destination.sections.some(
+            (section) =>
+              section.href === route ||
+              (SUB_SECTIONS[section.href] ?? []).some((sub) => sub.href === route),
+          ),
       );
 
       // Utility routes belong to no destination, which is deliberate.

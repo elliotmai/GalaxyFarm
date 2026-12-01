@@ -10,7 +10,6 @@ import {
   Callout,
   Checkbox,
   EmptyState,
-  Fab,
   Modal,
   optionLabel,
   PageBody,
@@ -174,8 +173,7 @@ export function SalesScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, so the floating button never covers a row. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <ScreenHeader
           title="Sales and finance"
           facts={facts(
@@ -184,7 +182,7 @@ export function SalesScreen({
             incomplete > 0 && `${incomplete} incomplete`,
           )}
           action={
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" aria-haspopup="dialog" onClick={startAdd}>
                 <PlusIcon />
                 {ADD_LABEL[tab]}
@@ -279,8 +277,6 @@ export function SalesScreen({
             )
           }
         </Tabs>
-
-        <Fab onClick={startAdd}>{ADD_LABEL[tab]}</Fab>
       </div>
     </PageBody>
   );

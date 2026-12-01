@@ -200,9 +200,6 @@ export function ScreenHeader({
           </span>
         )}
       </div>
-      {/* A screen with a floating add button hides this one on a phone by
-          wrapping it in `hidden sm:block` — a wrapper, because the button's
-          own `inline-flex` wins over a `hidden` passed in. */}
       {action === undefined ? null : <span className="shrink-0">{action}</span>}
     </header>
   );

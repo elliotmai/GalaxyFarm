@@ -218,23 +218,19 @@ function PencilIcon() {
 /**
  * The top of a Kit screen: title, the facts beside it, one primary action.
  *
- * The action is hidden on a phone by a wrapper, not a class on the button —
- * the button's own `inline-flex` wins over a `hidden` passed in — because the
- * floating `Fab` is the phone's version of it.
+ * The action sits in the title row on every screen size. Nothing floats over
+ * the page (Eli, 2026-12-01).
  */
 export function KitHeader({
   title,
   facts,
   action,
   eyebrow,
-  phoneAction = false,
 }: {
   readonly title: string;
   readonly facts?: string | undefined;
   readonly action?: ReactNode;
   readonly eyebrow?: ReactNode;
-  /** Keep the action on a phone too — for a screen with no floating button. */
-  readonly phoneAction?: boolean;
 }) {
   return (
     <header className="flex items-center justify-between gap-density">
@@ -251,9 +247,7 @@ export function KitHeader({
           )}
         </div>
       </div>
-      {action === undefined ? null : (
-        <span className={phoneAction ? "shrink-0" : "hidden shrink-0 sm:block"}>{action}</span>
-      )}
+      {action === undefined ? null : <span className="shrink-0">{action}</span>}
     </header>
   );
 }

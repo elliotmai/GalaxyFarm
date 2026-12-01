@@ -8,7 +8,6 @@ import {
   Button,
   DetailList,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -219,8 +218,7 @@ export function CattleRoadmapScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, for the floating button and the tab bar. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Genetic roadmap"
@@ -235,7 +233,7 @@ export function CattleRoadmapScreen({
           actions={
             // A wrapper hides it on a phone: the button's own `inline-flex`
             // would win over a `hidden` passed to it.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setPlanning(true)}>
                 <PlusIcon />
                 Plan a mating
@@ -338,8 +336,6 @@ export function CattleRoadmapScreen({
             </ul>
           )}
         </Section>
-
-        <Fab onClick={() => setPlanning(true)}>Plan a mating</Fab>
       </div>
 
       {planning ? (

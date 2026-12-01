@@ -58,7 +58,7 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
 
   return (
     <PageBody>
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title={group?.name ?? "Breeding group"}

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Button, Fab, Pill, PlusIcon, type Tone } from "@galaxy-farm/ui";
+import { Button, Pill, PlusIcon, type Tone } from "@galaxy-farm/ui";
 
 /**
  * The small parts every Land screen is built from — pastures, the property
@@ -220,10 +220,8 @@ export function FilteredLine({
 }
 
 /**
- * The primary action, twice: in the toolbar on anything wider than a phone,
- * floating bottom-right on one, where a thumb already is and clear of the tab
- * bar. The toolbar copy is hidden by a wrapper, not a class on the button —
- * the button's own `inline-flex` would win over a `hidden` passed in.
+ * The primary action, in the toolbar on every screen size. Nothing floats over
+ * the page, so it can never cover a row (Eli, 2026-12-01).
  */
 export function AddAction({
   label,
@@ -236,22 +234,10 @@ export function AddAction({
   readonly disabled?: boolean;
 }) {
   return (
-    <>
-      <span className="hidden sm:block">
-        <Button
-          variant="primary"
-          onClick={onClick}
-          disabled={disabled}
-          className="whitespace-nowrap"
-        >
-          <PlusIcon />
-          {label}
-        </Button>
-      </span>
-      <Fab onClick={onClick} disabled={disabled}>
-        {label}
-      </Fab>
-    </>
+    <Button variant="primary" onClick={onClick} disabled={disabled} className="whitespace-nowrap">
+      <PlusIcon />
+      {label}
+    </Button>
   );
 }
 

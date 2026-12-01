@@ -4,7 +4,7 @@ import { Plus } from "@phosphor-icons/react/dist/ssr";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { buttonClass, FAB_CLASS, type ButtonVariant } from "./button-styles.js";
+import { buttonClass, type ButtonVariant } from "./button-styles.js";
 
 /**
  * The button (spec §8).
@@ -79,34 +79,5 @@ export function PlusIcon({
       weight="bold"
       className={["shrink-0", className ?? ""].filter(Boolean).join(" ")}
     />
-  );
-}
-
-export interface FabProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
-  /** What tapping it adds: "Add animal", "Record a calving". */
-  readonly children: ReactNode;
-}
-
-/**
- * The phone's add button, floating bottom-right where a thumb already is and
- * clear of the tab bar. Not drawn on anything wider, where the same action
- * sits in the page header.
- *
- * It was written out by hand on fifteen screens — the same eighteen classes
- * pasted each time, plus two local components with different props — so a
- * change to its height or its shadow meant fifteen edits and usually got
- * twelve. It opens a sheet, so it says so to assistive technology.
- */
-export function Fab({ children, className, type = "button", ...rest }: FabProps) {
-  return (
-    <button
-      type={type}
-      aria-haspopup="dialog"
-      className={[FAB_CLASS, className ?? ""].filter(Boolean).join(" ")}
-      {...rest}
-    >
-      <PlusIcon size={20} />
-      {children}
-    </button>
   );
 }

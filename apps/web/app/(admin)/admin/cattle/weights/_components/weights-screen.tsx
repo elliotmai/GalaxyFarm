@@ -7,7 +7,6 @@ import { useId, useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PlusIcon,
@@ -163,8 +162,7 @@ export function WeightsScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, so the floating button never covers a row. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <ScreenHeader
           title="Weights"
           facts={facts(
@@ -173,7 +171,7 @@ export function WeightsScreen({
             bestAdg !== undefined && bestAdg > 0 && `best ${bestAdg.toFixed(2)} lb/d`,
           )}
           action={
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
                 <PlusIcon />
                 Record weight
@@ -260,8 +258,6 @@ export function WeightsScreen({
             })}
           </Rows>
         )}
-
-        <Fab onClick={() => setAdding(true)}>Record weight</Fab>
 
         {adding ? <AddWeight cattle={cattle} api={api} onClose={() => setAdding(false)} /> : null}
       </div>

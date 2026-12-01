@@ -7,7 +7,6 @@ import {
   Button,
   DetailList,
   EmptyState,
-  Fab,
   Modal,
   optionLabel,
   PageBody,
@@ -301,8 +300,7 @@ export function HorseRoadmapScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating add button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Horses"
           title="Roadmap"
@@ -319,7 +317,7 @@ export function HorseRoadmapScreen({
             .filter((part) => part !== undefined)
             .join(" · ")}
           actions={
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => startCreate("wishlist")}>
                 <PlusIcon />
                 Add want
@@ -465,8 +463,6 @@ export function HorseRoadmapScreen({
             </RowList>
           </details>
         )}
-
-        <Fab onClick={() => startCreate("wishlist")}>Add want</Fab>
       </div>
 
       {looking === undefined ? null : (

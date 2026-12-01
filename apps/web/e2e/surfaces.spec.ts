@@ -21,6 +21,9 @@ import { storageStatePath } from "./session.js";
 
 const ADMIN_ROUTES = [
   "/admin",
+  "/admin/animals",
+  "/admin/farm",
+  "/admin/business",
   "/admin/map",
   "/admin/pastures",
   "/admin/calendar",

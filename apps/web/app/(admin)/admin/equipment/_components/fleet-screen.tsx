@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Button, EmptyState, Fab, PageBody, Pill, PlusIcon, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, Pill, PlusIcon, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Money, type Ulid } from "@galaxy-farm/core";
 import {
   latestReadings,
@@ -245,10 +245,8 @@ export function FleetScreen({
   );
 
   return (
-    // Bottom clearance on a phone, so the floating add button and the tab bar
-    // under it never sit on top of the last row.
     <PageBody>
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
           title="Equipment"
@@ -329,8 +327,6 @@ export function FleetScreen({
             ))}
           </KitList>
         )}
-
-        <Fab onClick={startCreate}>Add machine</Fab>
       </div>
 
       {panel?.kind === "add" ? (

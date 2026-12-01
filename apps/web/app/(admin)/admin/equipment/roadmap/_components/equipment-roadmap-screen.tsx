@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   PageBody,
   Pill,
   PlusIcon,
@@ -267,8 +266,7 @@ export function EquipmentRoadmapScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating add button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
           title="Equipment roadmap"
@@ -338,8 +336,6 @@ export function EquipmentRoadmapScreen({
             })}
           </KitList>
         )}
-
-        <Fab onClick={openEditor}>Add to roadmap</Fab>
       </div>
 
       {panel === undefined ? null : (

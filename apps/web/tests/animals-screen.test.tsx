@@ -96,13 +96,12 @@ beforeEach(() => {
 });
 
 describe("the Animals list", () => {
-  it("lists every species, with a chip that counts each", async () => {
+  it("lists every species, with a card per herd that counts it", async () => {
     const user = userEvent.setup();
     render(<AnimalsScreen propertyId={PROPERTY} />);
 
     const list = screen.getByRole("list", { name: "Animals on this property" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(4);
-    expect(screen.getByRole("button", { name: /All\s*4/ })).toBeTruthy();
     expect(screen.getByText("18 birds")).toBeTruthy();
 
     // Rows go to each species' own screen.
@@ -119,17 +118,26 @@ describe("the Animals list", () => {
       "/admin/chickens/flock/layers",
     );
 
-    // Each species chip opens that species' own page.
-    expect(screen.getByRole("link", { name: /Dogs\s*1/ }).getAttribute("href")).toBe(
+    // Each herd's card opens that species' own page.
+    const herds = screen.getByRole("navigation", { name: "Herds and flocks" });
+    expect(within(herds).getByRole("link", { name: /Dogs/ }).getAttribute("href")).toBe(
       "/admin/pets/dogs",
     );
-    expect(screen.getByRole("link", { name: /Chickens\s*1/ }).getAttribute("href")).toBe(
-      "/admin/chickens/flock",
-    );
+    expect(
+      within(herds)
+        .getByRole("link", { name: /Chickens/ })
+        .getAttribute("href"),
+    ).toBe("/admin/chickens/flock");
+    // Cats have no card until there is a cat.
+    expect(within(herds).queryByRole("link", { name: /Cats/ })).toBeNull();
 
     // The sold cow is folded away, not lost.
     await user.click(screen.getByRole("button", { name: "Show 1 no longer here" }));
-    expect(screen.getByRole("button", { name: /All\s*5/ })).toBeTruthy();
+    expect(
+      within(screen.getByRole("list", { name: "Animals on this property" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(5);
     expect(screen.getByText("Gone")).toBeTruthy();
   });
 

@@ -92,13 +92,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   {/* Tighter gutters on a phone: 14px of padding either side of a
                   375px screen is 7% of the width, and every table and form
                   inside is competing for the rest. */}
-                  {/* The bottom padding on a phone clears the tab bar, the floating
-                  add button above it and the home-indicator inset, so the last
-                  row of a list scrolls clear of both rather than under them. */}
+                  {/* The bottom padding on a phone clears the tab bar and the
+                  home-indicator inset, so the last row of a list scrolls clear
+                  of it rather than under it. Nothing else floats. */}
                   {/* Capped on a wide monitor: past ~80rem a row of text or a list
                   stretches so far that the eye loses the line, and the
                   controls at the right edge drift away from what they act on. */}
-                  <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(9rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
+                  <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
                     <OpenInAppHint />
                     <Refreshable>
                       {/*

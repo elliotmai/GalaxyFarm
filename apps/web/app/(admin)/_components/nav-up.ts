@@ -1,0 +1,97 @@
+import {
+  LOG_HREF,
+  NAV,
+  SETTINGS_HREF,
+  SUB_SECTIONS,
+  UTILITY,
+  VIEW_GROUPS,
+  allNavRoutes,
+  destinationFor,
+  sectionFor,
+} from "@/app/(admin)/_components/nav-groups";
+
+/**
+ * The way up (spec §8): every page but a room's own landing names the page it
+ * sits under, and goes there (Eli, 2026-12-01: never get stuck on a page).
+ *
+ * It used to be a trail of where you had been, which put "‹ Weights" on the
+ * ZNT page because Weights was the last thing opened. A parent never changes
+ * with how you arrived, so the link always reads the same and always leads
+ * somewhere you can recognise:
+ *
+ *   a record (a cow, a machine)     → its section       ‹ Cattle
+ *   a section or one of its tabs    → its room          ‹ Animals
+ *   the gear's pages                → Settings          ‹ Settings
+ *   Settings itself                 → Today             ‹ Today
+ *   anything the nav has not heard of → the nearest page above it that it has
+ *
+ * Pure, so the rules are pinned by a test rather than by clicking around.
+ */
+
+export interface Parent {
+  readonly href: string;
+  readonly label: string;
+}
+
+const TODAY: Parent = { href: "/admin", label: "Today" };
+
+/** Every page the nav names, with the name it gives it. */
+const LABELS: ReadonlyMap<string, string> = new Map(
+  [
+    ...Object.values(SUB_SECTIONS).flat(),
+    ...UTILITY,
+    ...NAV.flatMap((destination) => destination.sections),
+    ...NAV,
+  ].map((item) => [item.href, item.label] as const),
+);
+
+const KNOWN = new Set(allNavRoutes());
+
+/** Is this route a tab of its section (or the section itself)? */
+function isTabOf(section: string, pathname: string): boolean {
+  if (pathname === section) return true;
+  if ((SUB_SECTIONS[section] ?? []).some((sub) => sub.href === pathname)) return true;
+  return (VIEW_GROUPS[section] ?? []).some((group) =>
+    group.views.some((view) => view.href === pathname),
+  );
+}
+
+export function parentOf(pathname: string): Parent | undefined {
+  if (pathname === LOG_HREF || pathname.startsWith(`${LOG_HREF}/`)) return undefined;
+  if (NAV.some((destination) => destination.href === pathname)) return undefined;
+
+  if (pathname === SETTINGS_HREF) return TODAY;
+
+  const destination = destinationFor(pathname);
+  const section = sectionFor(pathname);
+  if (section !== undefined) {
+    if (isTabOf(section.href, pathname)) {
+      if (destination !== undefined) return { href: destination.href, label: destination.label };
+      // One of the gear's own pages.
+      return { href: SETTINGS_HREF, label: "Settings" };
+    }
+    // A record, under the list that owns it: a bull plan under Plans, a cow
+    // under Cattle (whose own list is its first tab).
+    const owner = (SUB_SECTIONS[section.href] ?? []).find(
+      (sub) => sub.href !== section.href && (sub.owns ?? []).some((p) => pathname.startsWith(p)),
+    );
+    return owner === undefined
+      ? { href: section.href, label: section.label }
+      : { href: owner.href, label: owner.label };
+  }
+
+  // Not in the nav at all: the nearest address above it that is.
+  const segments = pathname.split("/").filter(Boolean);
+  for (let length = segments.length - 1; length >= 1; length -= 1) {
+    const candidate = `/${segments.slice(0, length).join("/")}`;
+    if (KNOWN.has(candidate)) return { href: candidate, label: LABELS.get(candidate) ?? "Back" };
+  }
+  return TODAY;
+}
+
+/** The label after the chevron, short. */
+export function backLabel(title: string | undefined, fallback: string): string {
+  const text = title?.trim() ?? "";
+  if (text === "") return fallback;
+  return text.length > 32 ? `${text.slice(0, 31)}…` : text;
+}

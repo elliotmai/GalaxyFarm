@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button, Fab, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { Button, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import { addCalendarDays, endOfDay, startOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   lossesIn,
@@ -125,8 +125,7 @@ export function FlockScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating record button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Chickens"
           title="Headcount"
@@ -141,7 +140,7 @@ export function FlockScreen({
             // The most-used write on this screen, so it is the one primary
             // action. Hidden on a phone by a wrapper — the button's own
             // `inline-flex` wins over a `hidden` passed in.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setRecording("any")}>
                 <span aria-hidden="true">±</span> Record a change
               </Button>
@@ -207,8 +206,6 @@ export function FlockScreen({
             )
           }
         </Tabs>
-
-        <Fab onClick={() => setRecording("any")}>Record a change</Fab>
       </div>
 
       {recording === undefined ? null : (

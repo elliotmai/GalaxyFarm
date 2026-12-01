@@ -567,7 +567,7 @@ export function SeasonPlanPanel({
   );
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {/* The way in for most people: say what you want, and let it plan. */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density">
         <div className="flex min-w-0 flex-col">

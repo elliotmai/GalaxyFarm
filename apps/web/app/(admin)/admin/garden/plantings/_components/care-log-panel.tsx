@@ -267,7 +267,7 @@ export function CareLogPanel({
     .sort((left, right) => right.performedOn.getTime() - left.performedOn.getTime());
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {/* Against a bed when it is the ground being treated, against a
           planting when it is the crop. */}
       {care.length === 0 ? (

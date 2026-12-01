@@ -9,7 +9,6 @@ import {
   Button,
   DetailList,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -125,8 +124,8 @@ export function CattleSuppliesScreen({
   );
 
   const [tab, setTab] = useState<TabId>("semen");
-  // Which tab's add panel is open. Held here so the header and the floating
-  // button on a phone can both open it; the tab owns the form itself.
+  // Which tab's add panel is open. Held here so the header button can open
+  // it; the tab owns the form itself.
   const [adding, setAdding] = useState<TabId | undefined>();
 
   /**
@@ -164,8 +163,7 @@ export function CattleSuppliesScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, for the floating button and the tab bar. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Tank and fridge"
@@ -173,7 +171,7 @@ export function CattleSuppliesScreen({
           actions={
             // A wrapper hides it on a phone: the button's own `inline-flex`
             // would win over a `hidden` passed to it.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setAdding(tab)}>
                 <PlusIcon />
                 {ADD_LABEL[tab]}
@@ -265,8 +263,6 @@ export function CattleSuppliesScreen({
             )
           }
         </Tabs>
-
-        <Fab onClick={() => setAdding(tab)}>{ADD_LABEL[tab]}</Fab>
       </div>
     </PageBody>
   );
