@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   CalendarDots,
   Chalkboard,
-  Clock,
+  Barn,
   Egg,
   Grains,
   HouseLine,
@@ -158,7 +158,7 @@ const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, Icon>> = {
   calendar: CalendarDots,
   chores: ListChecks,
   eggs: Egg,
-  "program-day": Clock,
+  "program-day": Barn,
   housesitter: HouseLine,
   office: Chalkboard,
 };

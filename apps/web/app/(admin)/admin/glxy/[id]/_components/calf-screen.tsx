@@ -1,0 +1,739 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
+import {
+  Button,
+  Checkbox,
+  EmptyState,
+  HalterSwatch,
+  Modal,
+  PageBody,
+  Section,
+  TextArea,
+  TextInput,
+  useToast,
+} from "@galaxy-farm/ui";
+import { formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  BARN_PARTS,
+  BARN_PART_LABELS,
+  programEnrollmentSchema,
+  showEntrySchema,
+  trainingLogSchema,
+  type Milestone,
+  type ProgramEnrollment,
+  type ShowEntry,
+  type TrainingLog,
+} from "@galaxy-farm/module-business";
+
+import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import {
+  EnrolForm,
+  dateValue,
+  fromDateValue,
+  type EnrolValues,
+} from "@/app/(admin)/admin/glxy/_components/enrol-form";
+import { PhotoPanel } from "@/app/_components/photo-panel";
+import {
+  MILESTONES,
+  MILESTONE_LABELS,
+  daysWorked,
+  halterName,
+  progressNotes,
+  showCalves,
+} from "@/lib/glxy";
+import { useMutations } from "@/lib/local/mutations";
+import { useRecords } from "@/lib/local/use-records";
+
+/**
+ * One calf on the GLXY programme (spec §5.7; Eli, 2026-12-01): today's barn
+ * day, the milestones, the notes (each one marked for the owner or not), her
+ * shows and how they went, photos, and the bill. Everything the owner sees on
+ * their page is here first, so what they read is what was written.
+ */
+
+function shortDay(date: Date): string {
+  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Noon today, so a tick belongs to today in every timezone the farm reads it. */
+function noonToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+}
+
+export function CalfScreen({
+  propertyId,
+  actorId,
+  enrollmentId,
+}: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly enrollmentId: Ulid;
+}) {
+  const query = useMemo(() => ({ propertyId }), [propertyId]);
+  const { records: enrollments, loading } = useRecords<ProgramEnrollment>(
+    "programEnrollments",
+    query,
+  );
+  const { records: animals } = useRecords<Animal>("animals", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
+  const { records: logs } = useRecords<TrainingLog>("trainingLogs", query);
+  const { records: shows } = useRecords<ShowEntry>("showEntries", query);
+  const enrolMutations = useMutations<ProgramEnrollment>(
+    "programEnrollments",
+    "programEnrollments",
+    programEnrollmentSchema,
+    propertyId,
+    actorId,
+  );
+  const logMutations = useMutations<TrainingLog>(
+    "trainingLogs",
+    "trainingLogs",
+    trainingLogSchema,
+    propertyId,
+    actorId,
+  );
+  const showMutations = useMutations<ShowEntry>(
+    "showEntries",
+    "showEntries",
+    showEntrySchema,
+    propertyId,
+    actorId,
+  );
+  const { show } = useToast();
+  const [editing, setEditing] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const [addingShow, setAddingShow] = useState(false);
+  const [resultFor, setResultFor] = useState<ShowEntry | undefined>();
+
+  const today = useMemo(() => new Date(), []);
+  const calf = useMemo(
+    () =>
+      showCalves({
+        enrollments: enrollments.filter((enrollment) => enrollment.id === enrollmentId),
+        animals,
+        contacts,
+        logs,
+        date: today,
+        includeEnded: true,
+      })[0],
+    [enrollments, enrollmentId, animals, contacts, logs, today],
+  );
+
+  if (loading) {
+    return (
+      <PageBody>
+        <p className="text-muted">Loading…</p>
+      </PageBody>
+    );
+  }
+  if (calf === undefined) {
+    return (
+      <PageBody>
+        <EmptyState
+          title="This calf is not on the programme"
+          detail="She may have been taken off. The show string has everyone who is."
+          action={
+            <Link href="/admin/glxy" className="font-semibold text-action underline">
+              Open the show string
+            </Link>
+          }
+        />
+      </PageBody>
+    );
+  }
+
+  const { enrollment, bill } = calf;
+  const gone = enrollment.endedOn !== undefined;
+  const notes = progressNotes(logs, enrollment.id);
+  const theirShows = shows
+    .filter((entry) => entry.enrollmentId === enrollment.id && entry.deletedAt === undefined)
+    .sort((a, b) => new Date(b.showDate).getTime() - new Date(a.showDate).getTime());
+  const color = enrollment.halterColor;
+
+  async function toggleStep(key: string) {
+    const tick = calf?.ticked.get(key);
+    const result =
+      tick === undefined
+        ? await logMutations.create({
+            enrollmentId,
+            loggedOn: noonToday(),
+            activity: calf?.steps.find((step) => step.key === key)?.label ?? key,
+            milestonesAchieved: [],
+            visibleToOwner: false,
+            routineStep: key,
+          })
+        : // crud-guard: allow-unconfirmed — an untick; tapping again puts it back, like the barn board
+          await logMutations.remove(tick.id, "Unticked");
+    if (!result.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+  }
+
+  async function saveDetails(values: EnrolValues): Promise<string | undefined> {
+    const { animalId: _same, ...rest } = values;
+    const result = await enrolMutations.update(enrollment.id, rest);
+    if (!result.ok) return "That could not be saved. Check the dates and rates.";
+    setEditing(false);
+    return undefined;
+  }
+
+  async function endProgramme() {
+    const result = await enrolMutations.update(enrollment.id, {
+      active: false,
+      endedOn: noonToday(),
+    });
+    setEnding(false);
+    show(
+      result.ok
+        ? { message: "Gone home. The bill stops today.", tone: "success" }
+        : { message: "That could not be saved.", tone: "danger" },
+    );
+  }
+
+  async function backOn() {
+    const result = await enrolMutations.update(enrollment.id, {
+      active: true,
+      endedOn: undefined,
+    });
+    if (!result.ok) show({ message: "That could not be saved.", tone: "danger" });
+  }
+
+  return (
+    <PageBody>
+      <div className="flex flex-col gap-density">
+        <ScreenHeader
+          title={calf.label}
+          facts={facts(
+            calf.owner,
+            calf.packages,
+            gone ? `Went home ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
+          )}
+          action={
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+          }
+        />
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-density">
+          <HalterSwatch color={color} name={halterName(color) ?? "Halter"} showName />
+          <span className="text-muted">
+            Came {shortDay(enrollment.startDate)}
+            {enrollment.estPickupDate === undefined
+              ? ""
+              : ` · going home ${shortDay(enrollment.estPickupDate)}`}
+          </span>
+          <span className="text-muted">
+            {enrollment.walks === false ? "Not leading yet: rinsed in the chute" : "Leads"}
+          </span>
+          {calf.animal === undefined ? null : (
+            <Link
+              href={`/admin/cattle/${calf.animal.id}`}
+              className="font-semibold text-action underline-offset-4 hover:underline"
+            >
+              Her herd record
+            </Link>
+          )}
+        </div>
+
+        <div className="grid items-start gap-density lg:grid-cols-2">
+          {gone ? null : (
+            <Section
+              title="Today's barn day"
+              description="Ticked here or on the barn screen; they are the same ticks."
+            >
+              <div className="flex flex-col gap-3">
+                {BARN_PARTS.map((part) => {
+                  const steps = calf.steps.filter((step) => step.part === part);
+                  if (steps.length === 0) return null;
+                  return (
+                    <div key={part} className="flex flex-col gap-1">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                        {BARN_PART_LABELS[part]}
+                      </h3>
+                      <ul className="flex flex-col gap-1">
+                        {steps.map((step) => {
+                          const done = calf.ticked.has(step.key);
+                          return (
+                            <li key={step.key}>
+                              <button
+                                type="button"
+                                aria-pressed={done}
+                                onClick={() => void toggleStep(step.key)}
+                                className="flex min-h-target w-full items-center gap-3 rounded-density px-2 text-left hover:bg-canvas"
+                              >
+                                <span
+                                  aria-hidden
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                                    done ? "border-calm bg-calm text-canvas" : "border-edge"
+                                  }`}
+                                >
+                                  {done ? <Check size={14} weight="bold" /> : null}
+                                </span>
+                                <span className="flex flex-col">
+                                  <span className={done ? "text-muted line-through" : "text-ink"}>
+                                    {step.label}
+                                  </span>
+                                  {step.detail === undefined || done ? null : (
+                                    <span className="text-sm text-muted">{step.detail}</span>
+                                  )}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+
+          <Section
+            title="Bill"
+            description={
+              calf.ours
+                ? "Our own calf: nothing to bill."
+                : `${bill.days} ${bill.days === 1 ? "day" : "days"}, the day she came included${
+                    gone ? " and the day she went" : ""
+                  }.`
+            }
+          >
+            {calf.ours ? null : bill.unpriced ? (
+              <p className="text-density text-muted">
+                No rates yet. Add the daily feed and service rates under Edit.
+              </p>
+            ) : (
+              <dl className="flex flex-col divide-y divide-rule text-density">
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted">
+                    Feed
+                    {enrollment.dailyFeedRate === undefined
+                      ? ""
+                      : ` · ${formatMoney(enrollment.dailyFeedRate)} a day`}
+                  </dt>
+                  <dd className="tabular-nums text-ink">{formatMoney(bill.feed)}</dd>
+                </div>
+                <div className="flex justify-between py-1.5">
+                  <dt className="text-muted">
+                    Service
+                    {enrollment.dailyServiceRate === undefined
+                      ? ""
+                      : ` · ${formatMoney(enrollment.dailyServiceRate)} a day`}
+                  </dt>
+                  <dd className="tabular-nums text-ink">{formatMoney(bill.service)}</dd>
+                </div>
+                <div className="flex justify-between py-1.5 font-semibold">
+                  <dt className="text-ink">So far</dt>
+                  <dd className="tabular-nums text-ink">{formatMoney(bill.total)}</dd>
+                </div>
+              </dl>
+            )}
+          </Section>
+
+          <Section
+            title="Milestones"
+            description={`${daysWorked(logs, enrollment.id)} days worked. Tick a milestone on a note when she reaches it.`}
+          >
+            <ul className="flex flex-col divide-y divide-rule">
+              {MILESTONES.map((milestone) => {
+                const on = calf.milestones.get(milestone);
+                return (
+                  <li key={milestone} className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+                          on === undefined ? "border-edge" : "border-calm bg-calm text-canvas"
+                        }`}
+                      >
+                        {on === undefined ? null : <Check size={12} weight="bold" />}
+                      </span>
+                      <span className={on === undefined ? "text-muted" : "text-ink"}>
+                        {MILESTONE_LABELS[milestone]}
+                      </span>
+                    </span>
+                    <span className="text-sm tabular-nums text-muted">
+                      {on === undefined ? "Not yet" : shortDay(on)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+
+          <Section
+            title="Notes"
+            description={
+              calf.ours
+                ? "Our own calf: notes stay with us."
+                : "Notes marked for the owner show on their page."
+            }
+            actions={
+              <Button variant="secondary" onClick={() => setNoting(true)}>
+                Add a note
+              </Button>
+            }
+          >
+            {notes.length === 0 ? (
+              <p className="text-density text-muted">No notes yet.</p>
+            ) : (
+              <ol className="flex flex-col divide-y divide-rule">
+                {notes.map((note) => (
+                  <li key={note.id} className="flex flex-col gap-0.5 py-2">
+                    <span className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-semibold text-ink">{note.activity}</span>
+                      <span className="text-sm tabular-nums text-muted">
+                        {shortDay(note.loggedOn)}
+                        {calf.ours ? "" : note.visibleToOwner ? " · owner sees it" : " · just us"}
+                      </span>
+                    </span>
+                    {note.notes === undefined ? null : (
+                      <span className="whitespace-pre-line text-density text-ink">
+                        {note.notes}
+                      </span>
+                    )}
+                    {note.milestonesAchieved.length === 0 ? null : (
+                      <span className="text-sm text-calm">
+                        {note.milestonesAchieved.map((m) => MILESTONE_LABELS[m]).join(", ")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+
+          <Section
+            title="Shows"
+            description="Where she is going and how she did. Owners see the results."
+            actions={
+              <Button variant="secondary" onClick={() => setAddingShow(true)}>
+                Add a show
+              </Button>
+            }
+          >
+            {theirShows.length === 0 ? (
+              <p className="text-density text-muted">No shows yet.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-rule">
+                {theirShows.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <span className="flex flex-col">
+                      <span className="font-semibold text-ink">{entry.showName}</span>
+                      <span className="text-sm text-muted">
+                        {facts(shortDay(entry.showDate), entry.location)}
+                      </span>
+                      {entry.result === undefined ? null : (
+                        <span className="text-density text-ink">{entry.result}</span>
+                      )}
+                    </span>
+                    <Button variant="ghost" onClick={() => setResultFor(entry)}>
+                      {entry.result === undefined ? "Add how she did" : "Change"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        <PhotoPanel
+          propertyId={propertyId}
+          actorId={actorId}
+          ownerEntity="ProgramEnrollment"
+          ownerId={enrollment.id}
+          recordName={calf.label}
+          title={calf.ours ? "Photos" : "Photos (the owner sees these)"}
+        />
+
+        <div className="flex flex-wrap gap-3 border-t border-rule pt-density">
+          {gone ? (
+            <Button variant="secondary" onClick={() => void backOn()}>
+              She is back on the programme
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setEnding(true)}>
+              She went home
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {editing ? (
+        <EnrolForm
+          title={`Edit ${calf.label}`}
+          animals={animals}
+          contacts={contacts}
+          enrolledAnimalIds={new Set()}
+          initial={enrollment}
+          onSave={saveDetails}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+
+      {ending ? (
+        <Modal
+          title={`${calf.label} went home today?`}
+          description="Her bill stops counting today, the day she went included. You can put her back on if this was a mistake."
+          onClose={() => setEnding(false)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setEnding(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={() => void endProgramme()}>
+                She went home
+              </Button>
+            </div>
+          }
+        >
+          {calf.ours ? null : (
+            <p className="text-density text-ink">
+              Final bill: {formatMoney(bill.total)} for {bill.days} days.
+            </p>
+          )}
+        </Modal>
+      ) : null}
+
+      {noting ? (
+        <NoteForm
+          ours={calf.ours}
+          onClose={() => setNoting(false)}
+          onSave={async (values) => {
+            const result = await logMutations.create({ enrollmentId, ...values });
+            if (!result.ok) return "That note could not be saved.";
+            setNoting(false);
+            return undefined;
+          }}
+        />
+      ) : null}
+
+      {addingShow || resultFor !== undefined ? (
+        <ShowForm
+          initial={resultFor}
+          onClose={() => {
+            setAddingShow(false);
+            setResultFor(undefined);
+          }}
+          onSave={async (values) => {
+            const result =
+              resultFor === undefined
+                ? await showMutations.create({ enrollmentId, requestUsToShow: false, ...values })
+                : await showMutations.update(resultFor.id, values);
+            if (!result.ok) return "That show could not be saved.";
+            setAddingShow(false);
+            setResultFor(undefined);
+            return undefined;
+          }}
+        />
+      ) : null}
+    </PageBody>
+  );
+}
+
+function NoteForm({
+  ours,
+  onSave,
+  onClose,
+}: {
+  readonly ours: boolean;
+  readonly onSave: (
+    values: Pick<
+      TrainingLog,
+      "loggedOn" | "activity" | "notes" | "milestonesAchieved" | "visibleToOwner"
+    >,
+  ) => Promise<string | undefined>;
+  readonly onClose: () => void;
+}) {
+  const [day, setDay] = useState(dateValue(new Date()));
+  const [activity, setActivity] = useState("");
+  const [text, setText] = useState("");
+  const [reached, setReached] = useState<readonly Milestone[]>([]);
+  const [visible, setVisible] = useState(!ours);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const loggedOn = fromDateValue(day);
+    if (loggedOn === undefined) return setError("Pick the day.");
+    if (activity.trim() === "") return setError("Say what was worked on.");
+    setBusy(true);
+    const failure = await onSave({
+      loggedOn,
+      activity: activity.trim(),
+      notes: text.trim() === "" ? undefined : text.trim(),
+      milestonesAchieved: reached,
+      visibleToOwner: !ours && visible,
+    });
+    setBusy(false);
+    if (failure !== undefined) setError(failure);
+  }
+
+  return (
+    <Modal
+      title="Add a note"
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void save()} busy={busy}>
+            Save note
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <TextInput
+          label="What was worked on"
+          value={activity}
+          onChange={(event) => setActivity(event.target.value)}
+          placeholder="Leading at the walk, setting up"
+          maxLength={160}
+          required
+        />
+        <TextArea
+          label="How it went"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={4}
+        />
+        <TextInput
+          label="Day"
+          type="date"
+          value={day}
+          onChange={(event) => setDay(event.target.value)}
+        />
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-sm font-semibold text-ink">Reached today</legend>
+          <div className="flex flex-wrap gap-x-5">
+            {MILESTONES.map((milestone) => (
+              <Checkbox
+                key={milestone}
+                label={MILESTONE_LABELS[milestone]}
+                checked={reached.includes(milestone)}
+                onChange={() =>
+                  setReached((current) =>
+                    current.includes(milestone)
+                      ? current.filter((item) => item !== milestone)
+                      : [...current, milestone],
+                  )
+                }
+              />
+            ))}
+          </div>
+        </fieldset>
+        {ours ? null : (
+          <Checkbox
+            label="The owner sees this note"
+            checked={visible}
+            onChange={(event) => setVisible(event.target.checked)}
+          />
+        )}
+        {error === undefined ? null : (
+          <p role="alert" className="text-density font-semibold text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function ShowForm({
+  initial,
+  onSave,
+  onClose,
+}: {
+  readonly initial?: ShowEntry | undefined;
+  readonly onSave: (
+    values: Pick<ShowEntry, "showName" | "showDate" | "location" | "result">,
+  ) => Promise<string | undefined>;
+  readonly onClose: () => void;
+}) {
+  const [name, setName] = useState(initial?.showName ?? "");
+  const [day, setDay] = useState(dateValue(initial?.showDate));
+  const [location, setLocation] = useState(initial?.location ?? "");
+  const [result, setResult] = useState(initial?.result ?? "");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const showDate = fromDateValue(day);
+    if (name.trim() === "") return setError("Name the show.");
+    if (showDate === undefined) return setError("Pick the day of the show.");
+    setBusy(true);
+    const failure = await onSave({
+      showName: name.trim(),
+      showDate,
+      location: location.trim() === "" ? undefined : location.trim(),
+      result: result.trim() === "" ? undefined : result.trim(),
+    });
+    setBusy(false);
+    if (failure !== undefined) setError(failure);
+  }
+
+  return (
+    <Modal
+      title={initial === undefined ? "Add a show" : initial.showName}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void save()} busy={busy}>
+            Save
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <TextInput
+          label="Show"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="County fair"
+          maxLength={160}
+          required
+        />
+        <TextInput
+          label="Day"
+          type="date"
+          value={day}
+          onChange={(event) => setDay(event.target.value)}
+          required
+        />
+        <TextInput
+          label="Where"
+          value={location}
+          onChange={(event) => setLocation(event.target.value)}
+          maxLength={200}
+        />
+        <TextInput
+          label="How she did"
+          value={result}
+          onChange={(event) => setResult(event.target.value)}
+          placeholder="Reserve champion heifer, 3rd of 11"
+          hint="Leave blank until the show is over."
+          maxLength={200}
+        />
+        {error === undefined ? null : (
+          <p role="alert" className="text-density font-semibold text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

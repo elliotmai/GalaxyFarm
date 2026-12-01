@@ -24,6 +24,7 @@ const ADMIN_ROUTES = [
   "/admin/animals",
   "/admin/farm",
   "/admin/business",
+  "/admin/glxy",
   "/admin/map",
   "/admin/pastures",
   "/admin/calendar",

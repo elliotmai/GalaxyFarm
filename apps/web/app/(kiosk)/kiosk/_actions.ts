@@ -7,7 +7,12 @@ import { can, isUlid, type Ulid } from "@galaxy-farm/core";
 import { currentActor, signOut } from "@/lib/auth";
 import { isDeviceLive, revokeDevice } from "@/lib/device-store";
 import { forgetDeviceToken } from "@/lib/kiosk-session";
-import { logEggsForKiosk, moveAnimalForKiosk, type LogEggsInput } from "@/lib/kiosk-store";
+import {
+  logEggsForKiosk,
+  moveAnimalForKiosk,
+  setBarnStepForKiosk,
+  type LogEggsInput,
+} from "@/lib/kiosk-store";
 import { verifyKioskPin } from "@/lib/kiosk-pin-store";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { tickChore } from "@/lib/sitter-store";
@@ -160,6 +165,41 @@ export async function moveKioskAnimal(input: {
     revalidatePath("/kiosk/pen-board");
     return { ok: true };
   }, "pen-board");
+}
+
+/** One step of one calf's barn day, ticked or unticked (Eli, 2026-12-01). */
+export async function setKioskBarnStep(input: {
+  readonly enrollmentId: string;
+  readonly step: string;
+  /** Noon on the day in the screen's own timezone, as an instant. */
+  readonly day: string;
+  readonly done: boolean;
+}): Promise<KioskResult> {
+  const actor = await kioskActor();
+  if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
+  if (!isUlid(input.enrollmentId)) return { ok: false, error: "That calf is not on the board." };
+  if (typeof input.step !== "string" || input.step.length === 0 || input.step.length > 60) {
+    return { ok: false, error: "That step is not on the board." };
+  }
+  const day = new Date(input.day);
+  if (Number.isNaN(day.getTime())) return { ok: false, error: "That day is not a day." };
+
+  return orUnreachable(async () => {
+    const outcome = await setBarnStepForKiosk(
+      actor,
+      {
+        enrollmentId: input.enrollmentId as Ulid,
+        step: input.step,
+        day,
+        done: input.done === true,
+      },
+      new Date(),
+    );
+    if (!outcome.ok) return { ok: false, error: outcome.reason };
+
+    revalidatePath("/kiosk/program-day");
+    return { ok: true };
+  }, "barn-day");
 }
 
 /**

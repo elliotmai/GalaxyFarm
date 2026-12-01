@@ -58,6 +58,11 @@ import {
 } from "@galaxy-farm/module-equipment";
 
 import { careGuideSchema, guideSectionSchema, tripSchema } from "@galaxy-farm/module-housesitting";
+import {
+  programEnrollmentSchema,
+  showEntrySchema,
+  trainingLogSchema,
+} from "@galaxy-farm/module-business";
 
 import {
   bedSchema,
@@ -124,6 +129,9 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   breedingGroups: breedingGroupSchema,
   groupDropOffs: groupDropOffSchema,
   protocolStepLogs: protocolStepLogSchema,
+  programEnrollments: programEnrollmentSchema,
+  trainingLogs: trainingLogSchema,
+  showEntries: showEntrySchema,
   medInventory: medInventorySchema,
   semenInventory: semenInventorySchema,
   syncProtocols: syncProtocolSchema,

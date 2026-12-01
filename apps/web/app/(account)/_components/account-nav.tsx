@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 /**
  * The customer portal's pages, as one strip of tabs (spec §7).
  *
- * The pages that are built. Invoices, forms and shows wait for the business
- * launch, and a tab that opened a placeholder would be a promise.
+ * The pages that are built. Show calves is GLXY's programme (Eli,
+ * 2026-12-01); invoices and forms wait, and a tab that opened a placeholder
+ * would be a promise.
  * A horizontal scroller on a phone, so five tabs never widen the page past
  * the screen.
  */
 const PAGES = [
   { href: "/account", label: "Home" },
   { href: "/account/animals", label: "My cattle" },
+  { href: "/account/shows", label: "Show calves" },
   { href: "/account/requests", label: "Requests" },
   { href: "/account/profile", label: "Profile" },
 ] as const;

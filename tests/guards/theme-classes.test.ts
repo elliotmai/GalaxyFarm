@@ -99,6 +99,7 @@ const NOT_COLOURS = new Set([
   "border-collapse",
   "border-separate",
   "border-spacing-0",
+  "border-spacing-1",
   "outline-none",
   "outline-0",
   "outline-1",

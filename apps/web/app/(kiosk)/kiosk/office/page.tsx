@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { can } from "@galaxy-farm/core";
 
 import { OfficeScreen } from "@/app/(breeder)/breeder/office/office-screen";
+import { KioskBackLink } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { currentActor } from "@/lib/auth";
 
 export const metadata = { title: "ZNT Office" };
@@ -18,5 +19,11 @@ export default async function KioskOfficePage() {
   if (actor === undefined) redirect("/kiosk/pair?next=/kiosk/office");
   if (!can(actor, "breeding.log", new Date())) redirect("/kiosk");
 
-  return <OfficeScreen propertyId={actor.propertyId} />;
+  // The way back to the boards, like every other board: nobody gets stuck.
+  return (
+    <div className="flex flex-col gap-density">
+      <KioskBackLink />
+      <OfficeScreen propertyId={actor.propertyId} />
+    </div>
+  );
 }

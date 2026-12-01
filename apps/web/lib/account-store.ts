@@ -1,4 +1,4 @@
-import type { Actor, Animal, Contact, Ulid } from "@galaxy-farm/core";
+import { displayNameOr, type Actor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
@@ -194,7 +194,8 @@ function scheduleOf(
   ];
 }
 
-const tagOf = (animal: Animal) => animal.tagNumber ?? animal.name ?? "No tag";
+/** Name and tag, the way every list of cattle reads (Eli, 2026-12-01). */
+const tagOf = (animal: Animal) => displayNameOr(animal, "No tag");
 
 export async function customerView(
   actor: Actor,

@@ -68,7 +68,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   for (const c of view.cows) {
     if (
       !matchesTag(
-        { tagNumber: c.tag, secondTag: c.secondTag },
+        { tagNumber: c.tag, secondTag: c.secondTag, name: c.label },
         query,
         c.owner ?? (c.ours ? "ours" : ""),
       )
@@ -89,7 +89,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
   /** The bull picker for one cow, in place under her. */
   function picker(id: string, tag: string, from: "heat" | "visit" | "card") {
     if (choosing?.id !== id || choosing.from !== from) return null;
-    const found = cowFor(id) ?? { id: id as BreederCow["id"], tag };
+    const found = cowFor(id) ?? { id: id as BreederCow["id"], tag, label: tag };
     return (
       <BullPicker
         cow={found}
@@ -189,7 +189,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
                           <span className="flex flex-col">
                             <span className="font-heading text-3xl font-semibold tabular-nums">
-                              {hot.tag}
+                              {hot.label}
                             </span>
                             <span className="text-density text-ink">
                               {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
@@ -210,7 +210,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                             </Button>
                           )}
                         </div>
-                        {picker(hot.id, hot.tag, "heat")}
+                        {picker(hot.id, hot.label, "heat")}
                       </li>
                     ))}
                 </ul>
@@ -241,7 +241,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
                   <span className="flex flex-col">
                     <span className="font-heading text-3xl font-semibold tabular-nums">
-                      {away.tag}
+                      {away.label}
                     </span>
                     {away.sire === undefined ? null : (
                       <span className="text-density text-ink">To {away.sire}</span>
@@ -259,7 +259,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                     </Button>
                   )}
                 </div>
-                {picker(away.id, away.tag, "visit")}
+                {picker(away.id, away.label, "visit")}
               </li>
             ))}
           </ul>
@@ -302,7 +302,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                       key={candidate.id}
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={`${candidate.tag}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state}`}`}
+                      aria-label={`${candidate.label}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state}`}`}
                       onClick={() => setPicked(chosen ? undefined : candidate.id)}
                       className={[
                         TAG,
@@ -326,6 +326,12 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
                           secondTagColor: candidate.secondTagColor,
                         }}
                       />
+                      {candidate.label === candidate.tag ? null : (
+                        // Her name under the tag: Name Tag, the way cattle read.
+                        <span className="max-w-24 truncate px-1 text-center font-body text-sm text-ink">
+                          {candidate.label.replace(` ${candidate.tag}`, "")}
+                        </span>
+                      )}
                       {state === undefined && !chosen ? null : (
                         <span
                           className={[
@@ -351,7 +357,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
         </div>
         {cow === undefined ? null : (
           <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
-            <p className="font-heading text-3xl font-semibold">{cow.tag}</p>
+            <p className="font-heading text-3xl font-semibold">{cow.label}</p>
             <p className="text-density text-ink">
               {cow.sire === undefined ? "No bull planned yet." : `Planned: ${cow.sire}`}
             </p>
@@ -362,7 +368,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
               onClick={() =>
                 run(
                   () => logHeat({ animalId: cow.id, standing: true }),
-                  `${cow.tag}: standing heat logged`,
+                  `${cow.label}: standing heat logged`,
                 )
               }
             >
@@ -374,7 +380,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
               onClick={() =>
                 run(
                   () => logHeat({ animalId: cow.id, standing: false }),
-                  `${cow.tag}: heat patch logged`,
+                  `${cow.label}: heat patch logged`,
                 )
               }
             >
@@ -394,7 +400,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
             >
               {cow.sire === undefined ? "Plan her bull" : "Change her bull"}
             </Button>
-            {picker(cow.id, cow.tag, "card")}
+            {picker(cow.id, cow.label, "card")}
           </div>
         )}
       </section>

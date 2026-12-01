@@ -215,6 +215,7 @@ const ROUTES = [
   "/admin/cattle/calving",
   "/admin/cattle/health",
   "/admin/cattle/pens",
+  "/admin/glxy",
   "/admin/cattle/weights",
   "/admin/cattle/ancestors",
   "/admin/cattle/candidates",

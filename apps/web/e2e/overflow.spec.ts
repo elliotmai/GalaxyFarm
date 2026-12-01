@@ -27,6 +27,7 @@ const ROUTES = [
   "/admin/cattle/supplies",
   "/admin/cattle/health",
   "/admin/cattle/pens",
+  "/admin/glxy",
   "/admin/cattle/weights",
   "/admin/cattle/feed",
   "/admin/cattle/sales",
