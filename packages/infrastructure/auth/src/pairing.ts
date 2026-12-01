@@ -37,7 +37,7 @@ export function mintPairingCode(): string {
 }
 
 /** How the code is compared: case- and space-insensitive, since it is read aloud as often as typed. */
-export function normalisePairingCode(input: string): string {
+export function normalizePairingCode(input: string): string {
   return input.replace(/\s+/g, "").toUpperCase();
 }
 

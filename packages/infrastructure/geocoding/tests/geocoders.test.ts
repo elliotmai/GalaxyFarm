@@ -62,7 +62,7 @@ describe("censusGeocoder", () => {
     expect(result?.longitude).toBeCloseTo(-97.4419, 4);
   });
 
-  it("carries the normalised address back for confirmation", async () => {
+  it("carries the normalized address back for confirmation", async () => {
     // A rural route matched to the wrong side of a county line gives a wrong
     // forecast that looks entirely plausible. This string is what gives it away.
     const fetch = vi.fn().mockResolvedValue(jsonResponse(CENSUS_MATCH));

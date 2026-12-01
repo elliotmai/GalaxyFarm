@@ -250,7 +250,7 @@ describe("local days", () => {
 
 describe("asDate", () => {
   /**
-   * The last line of defence for a date that arrived as something else.
+   * The last line of defense for a date that arrived as something else.
    *
    * Timestamps inside a JSON column came off the wire as strings, and a screen
    * formatting one threw mid-render — which React answers by unmounting the

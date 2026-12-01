@@ -5,9 +5,9 @@ import { TAG_COLORS, TAG_COLOR_LABELS, type TagColor } from "@galaxy-farm/core";
 import { TAG_SWATCH } from "./ear-tag";
 
 /**
- * The tag's colour, picked by tapping the colour itself. Each swatch is
+ * The tag's color, picked by tapping the color itself. Each swatch is
  * named, and the picked one gets a heavy border and a check, so the choice
- * reads without telling colours apart.
+ * reads without telling colors apart.
  */
 export function TagColorPicker({
   label,
@@ -46,7 +46,7 @@ export function TagColorPicker({
         })}
       </div>
       <p className="text-sm text-muted">
-        {value === undefined ? "No colour picked." : `${TAG_COLOR_LABELS[value]} tag.`}
+        {value === undefined ? "No color picked." : `${TAG_COLOR_LABELS[value]} tag.`}
       </p>
     </fieldset>
   );

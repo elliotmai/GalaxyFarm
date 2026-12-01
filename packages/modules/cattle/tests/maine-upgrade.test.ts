@@ -162,7 +162,7 @@ describe("the class the papers state", () => {
 
   it("refuses a code from another registry rather than guessing", () => {
     // The same field on a Chianina page reads `1CM`, which means something
-    // else entirely — a wrong class here ends up in a sale catalogue.
+    // else entirely — a wrong class here ends up in a sale catalog.
     expect(maineClassFromCode("1CM")).toBeUndefined();
     expect(maineClassFromCode("SH100")).toBeUndefined();
   });

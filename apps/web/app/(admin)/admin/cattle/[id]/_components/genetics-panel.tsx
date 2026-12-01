@@ -29,14 +29,14 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { coatFor } from "@/lib/coat";
-import { carriedColourFor, defectsFor } from "@/lib/inherited-genetics";
+import { carriedColorFor, defectsFor } from "@/lib/inherited-genetics";
 import { useMutations } from "@/lib/local/mutations";
 
 /**
  * Hair-card results and coat alleles (spec §5.2).
  *
  * Two things live here because they arrive on the same piece of paper: a
- * genomic test comes back with the defect panel and the colour loci together,
+ * genomic test comes back with the defect panel and the color loci together,
  * and splitting them across two screens would mean typing from one card twice.
  *
  * The defect list is a fixed grid rather than an add-a-row list. Every animal
@@ -116,7 +116,7 @@ export function GeneticsPanel({
 
   /** The red an animal can be hiding behind a black coat. */
   const carried = useMemo(
-    () => carriedColourFor(parents, records, {}),
+    () => carriedColorFor(parents, records, {}),
     [profile, profiles, outsiders],
   );
   const verdict = herdRuleVerdict(tests);

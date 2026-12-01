@@ -90,7 +90,7 @@ describe("the two vocabularies", () => {
     expect(graphAssociation("AAA")).toBe("ANGUS");
   });
 
-  it("passes an unrecognised code straight through", () => {
+  it("passes an unrecognized code straight through", () => {
     // A registry neither side knows about should not become a silent blank.
     expect(ourAssociation("HERF")).toBe("HERF");
     expect(graphAssociation("HERF")).toBe("HERF");
@@ -130,7 +130,7 @@ describe("reading an animal", () => {
       name: "ZNT MONTEGO BAY 901W",
       sex: "male",
       tattoo: "ZNT901W",
-      colour: "Black",
+      color: "Black",
       hornStatus: "Polled",
     });
     expect(found?.dob?.toISOString().slice(0, 10)).toBe("2009-06-19");
@@ -205,9 +205,9 @@ describe("reading an animal", () => {
     ]);
   });
 
-  it("never rounds an unrecognised defect code down to free", async () => {
+  it("never rounds an unrecognized defect code down to free", async () => {
     // The same rule the page parsers follow. On a place whose house rule is
-    // that no carrier comes onto it, a code nobody recognised must not read
+    // that no carrier comes onto it, a code nobody recognized must not read
     // as "fine".
     const row = [...montegoBay];
     row[5] = [{ defect: "TH", status: "?" }];
@@ -233,7 +233,7 @@ describe("searching", () => {
     // pedigree walk creates exactly that, since a sire becomes a node the
     // moment somebody's papers name him.
     //
-    // It cannot be *listed*: everything downstream identifies a catalogue
+    // It cannot be *listed*: everything downstream identifies a catalog
     // animal by association and number, and it has neither. It can be counted,
     // and "nothing matched" is a lie when it is not nought.
     const fetch = vi
@@ -367,7 +367,7 @@ describe("searching", () => {
   });
 
   it("says how many the filters removed, when a filter is set", async () => {
-    // An empty table means two completely different things — the catalogue
+    // An empty table means two completely different things — the catalog
     // does not hold it, or your filters took it out — and they are fixed in
     // different places. The registry filter matches the *registration*, so a
     // bull papered in two associations is invisible under the one whose
@@ -550,7 +550,7 @@ describe("walking a pedigree", () => {
     expect(found[0]?.generation).toBe(2);
   });
 
-  it("never walks further than the catalogue is asked to", async () => {
+  it("never walks further than the catalog is asked to", async () => {
     // A mistyped registration can make an animal its own grandsire, and an
     // unbounded walk on that never returns.
     const fetch = vi.fn().mockResolvedValue(reply([...ANIMAL_FIELDS, "steps", "generation"], []));

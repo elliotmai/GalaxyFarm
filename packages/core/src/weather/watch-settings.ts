@@ -37,7 +37,7 @@ export type WatchSignal = (typeof WATCH_SIGNALS)[number];
  *
  * A window rather than one age. Weaning is not a thing that happens on one
  * correct day: a calf **may** come off from the earlier figure and **must** be
- * off by the later one, and everything between is a judgement about what else
+ * off by the later one, and everything between is a judgment about what else
  * is on that week. A single number could only be one of the two, and either
  * choice is wrong — the early one nags for a month about work that is not late,
  * the late one never warns until it already is.

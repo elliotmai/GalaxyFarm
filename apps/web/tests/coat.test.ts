@@ -55,10 +55,10 @@ describe("crossing both stores", () => {
   it("settles a calf of ours from an ancestor off a certificate", () => {
     // The ordinary case here: the papered parents are outside animals, the
     // calf is one of ours, and nothing in either store has been hair-tested.
-    const redDam = outsider({ name: "A RED COW", colour: "Red" });
-    const blackSire = outsider({ name: "A BLACK BULL", colour: "Black" });
+    const redDam = outsider({ name: "A RED COW", color: "Red" });
+    const blackSire = outsider({ name: "A BLACK BULL", color: "Black" });
     const calf = profile({
-      colour: "Black",
+      color: "Black",
       sire: { kind: "external", id: blackSire.id },
       dam: { kind: "external", id: redDam.id },
     });
@@ -76,10 +76,10 @@ describe("crossing both stores", () => {
     // The requirement, stated as a test. The same calf, the same records, one
     // fact added — and the answer has to move. A genotype written down at
     // import time would still read "black, unknown" here.
-    const sire = outsider({ name: "A BLACK BULL", colour: "Black" });
-    const dam = outsider({ name: "A BLACK COW", colour: "Black" });
+    const sire = outsider({ name: "A BLACK BULL", color: "Black" });
+    const dam = outsider({ name: "A BLACK COW", color: "Black" });
     const calf = profile({
-      colour: "Black",
+      color: "Black",
       sire: { kind: "external", id: sire.id },
       dam: { kind: "external", id: dam.id },
     });
@@ -92,7 +92,7 @@ describe("crossing both stores", () => {
     // A red full sibling turns up. Both parents must carry red, so the calf's
     // own odds move — without anybody touching the calf's record.
     const sibling = profile({
-      colour: "Red",
+      color: "Red",
       sire: { kind: "external", id: sire.id },
       dam: { kind: "external", id: dam.id },
     });
@@ -104,8 +104,8 @@ describe("crossing both stores", () => {
   });
 
   it("proves a bull carries red off a calf, not off his own record", () => {
-    const bull = outsider({ name: "A BLACK BULL", colour: "Black" });
-    const calf = profile({ colour: "Red", sire: { kind: "external", id: bull.id } });
+    const bull = outsider({ name: "A BLACK BULL", color: "Black" });
+    const calf = profile({ color: "Red", sire: { kind: "external", id: bull.id } });
 
     const herd: Herd = { profiles: [calf], outsiders: [bull] };
 
@@ -117,7 +117,7 @@ describe("crossing both stores", () => {
   it("answers for one of ours with no profile row, rather than vanishing", () => {
     // A cattle profile is only written once somebody edits an animal's
     // breeding or genetics, so plenty of the herd has none. Returning nothing
-    // for her took the whole colour prediction off the breeding form with no
+    // for her took the whole color prediction off the breeding form with no
     // explanation — "nothing is known about her" is a different answer from
     // "no such animal", and it is the one that lets a screen say why.
     const known = coatResolver({ profiles: [], outsiders: [] }).of({
@@ -145,8 +145,8 @@ describe("a pedigree that loops", () => {
   it("stops rather than walking forever", () => {
     // A mistyped registration can make an animal its own grandsire. That is a
     // record to go and fix, not a reason for the page to hang.
-    const a = outsider({ name: "A", colour: "Black" });
-    const b = outsider({ name: "B", colour: "Black" });
+    const a = outsider({ name: "A", color: "Black" });
+    const b = outsider({ name: "B", color: "Black" });
     const looped = [
       { ...a, sire: { kind: "external" as const, id: b.id } },
       { ...b, sire: { kind: "external" as const, id: a.id } },
@@ -163,7 +163,7 @@ describe("a pedigree that loops", () => {
 
 describe("the roan locus", () => {
   it("reads straight off the coat, because roan hides nothing", () => {
-    const roanCow = outsider({ name: "A ROAN COW", colour: "Red Roan" });
+    const roanCow = outsider({ name: "A ROAN COW", color: "Red Roan" });
     const herd: Herd = { profiles: [], outsiders: [roanCow] };
 
     const found = coatResolver(herd).of({ kind: "external", id: roanCow.id });

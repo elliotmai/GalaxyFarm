@@ -14,7 +14,7 @@ import {
  * Small on purpose. The engine owns the reconciliation logic — what to retry,
  * in what order, how long to wait — and this only carries bytes. Everything
  * interesting is already tested against a fake transport that fails, delays,
- * and reorders; putting judgement in here would put it somewhere that only a
+ * and reorders; putting judgment in here would put it somewhere that only a
  * real server can exercise.
  *
  * Dates go out as ISO strings and come back the same way, so the reviving

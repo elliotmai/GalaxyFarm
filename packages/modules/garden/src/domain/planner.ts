@@ -25,7 +25,7 @@ import type { FrostDates } from "./season-plan.js";
  *   a three-year plan walks the nightshades round the beds.
  * - **Room.** A bed holds what fits at each crop's spacing, *at the same
  *   time*: lettuce harvested in June leaves room for the fall carrots.
- * - **Neighbours.** Not beside something it does not get on with.
+ * - **Neighbors.** Not beside something it does not get on with.
  * - **Packing.** A bed already part-used is preferred to an empty one, so the
  *   plan does not spread six plants across six beds.
  *
@@ -302,7 +302,7 @@ export function planGarden(input: PlannerInput): PlannerResult {
             .filter((entry) => entry.bedId === bed.id && entry.family === family)
             .map((entry) => (window.from.getTime() - entry.plantedOn.getTime()) / (365.25 * DAY))
             .filter((years) => years >= -0.01 && years < rotationYears);
-          // The same family in the same bed *this* season is a neighbour, not
+          // The same family in the same bed *this* season is a neighbor, not
           // a rotation break: four tomatoes and two peppers share a bed.
           const sameSeason = since.some((years) => years < 0.5);
           const broke = since.some((years) => years >= 0.5);
@@ -314,11 +314,11 @@ export function planGarden(input: PlannerInput): PlannerResult {
           }
         }
 
-        for (const neighbour of sharing) {
-          const pairing = companionship(cropName, neighbour.cropName);
+        for (const neighbor of sharing) {
+          const pairing = companionship(cropName, neighbor.cropName);
           if (pairing?.kind === "bad") {
             score -= 40;
-            notes.push(`Next to ${neighbour.name} in ${bed.name}: ${pairing.why.toLowerCase()}`);
+            notes.push(`Next to ${neighbor.name} in ${bed.name}: ${pairing.why.toLowerCase()}`);
           } else if (pairing?.kind === "good") {
             score += 8;
           }

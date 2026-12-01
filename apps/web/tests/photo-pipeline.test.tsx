@@ -259,7 +259,7 @@ describe("a photo taken with no signal at all", () => {
   });
 
   it("still shows the picture, read back out of the queue", async () => {
-    // Not merely a grey box. The photograph is on the device and there is no
+    // Not merely a gray box. The photograph is on the device and there is no
     // reason somebody standing in the pen should not be able to see it.
     const { result } = harness();
     await ready(result);

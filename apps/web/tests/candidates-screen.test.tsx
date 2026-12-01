@@ -123,7 +123,7 @@ describe("The comparison", () => {
     expect(within(panel).getByRole("button", { name: "Delete" })).toBeTruthy();
   });
 
-  it("adds one in a side panel, with the hauling itemised", async () => {
+  it("adds one in a side panel, with the hauling itemized", async () => {
     const user = userEvent.setup();
     view();
 

@@ -88,7 +88,7 @@ interface Draft {
   readonly sex: string;
   readonly tattoo: string;
   readonly breed: readonly string[];
-  readonly colour: string;
+  readonly color: string;
   readonly dob: string;
   readonly hornStatus: string;
   readonly sire: string;
@@ -103,7 +103,7 @@ const BLANK: Draft = {
   sex: "",
   tattoo: "",
   breed: [],
-  colour: "",
+  color: "",
   dob: "",
   hornStatus: "",
   sire: "",
@@ -225,7 +225,7 @@ export function AncestorsScreen({
    *
    * Split, because one list of four hundred names with the cows in it is how a
    * cow gets recorded as a bull's sire — and every pedigree, relatedness figure
-   * and colour prediction drawn afterwards is wrong in a way that looks
+   * and color prediction drawn afterwards is wrong in a way that looks
    * perfectly ordinary on screen. An ancestor nobody has placed yet appears in
    * both, since hiding the animal somebody is looking for is the worse failure.
    */
@@ -335,7 +335,7 @@ export function AncestorsScreen({
       sex: outsider.sex ?? "",
       tattoo: outsider.tattoo ?? "",
       breed: outsider.breed ?? [],
-      colour: outsider.colour ?? "",
+      color: outsider.color ?? "",
       dob: outsider.dob === undefined ? "" : outsider.dob.toISOString().slice(0, 10),
       hornStatus: outsider.hornStatus ?? "",
       sire: refKey(outsider.sire),
@@ -382,7 +382,7 @@ export function AncestorsScreen({
         ...(draft.sex === "" ? {} : { sex: draft.sex }),
         ...(draft.tattoo.trim() === "" ? {} : { tattoo: draft.tattoo.trim() }),
         ...(draft.breed.length === 0 ? {} : { breed: [...draft.breed] }),
-        ...(draft.colour.trim() === "" ? {} : { colour: draft.colour.trim() }),
+        ...(draft.color.trim() === "" ? {} : { color: draft.color.trim() }),
         ...(draft.dob === "" ? {} : { dob: new Date(`${draft.dob}T00:00:00`) }),
         ...(draft.hornStatus.trim() === "" ? {} : { hornStatus: draft.hornStatus.trim() }),
         ...(sire === undefined ? {} : { sire }),
@@ -404,7 +404,7 @@ export function AncestorsScreen({
               sex: undefined,
               tattoo: undefined,
               breed: undefined,
-              colour: undefined,
+              color: undefined,
               dob: undefined,
               hornStatus: undefined,
               notes: undefined,
@@ -562,7 +562,7 @@ export function AncestorsScreen({
    * The one muted line under a name: its papers, its breed, and its parents.
    *
    * What the old seven-column table spread across a row, said as a sentence.
-   * Colour, horns, makeup and who descends from it are on the record itself,
+   * Color, horns, makeup and who descends from it are on the record itself,
    * one tap away, where they can be read alongside everything else it is.
    */
   const lineFor = (row: ExternalAnimal) => {
@@ -715,7 +715,7 @@ export function AncestorsScreen({
               hideLabel
               value={filter.search}
               onChange={(event) => setFilter({ ...filter, search: event.target.value })}
-              placeholder="Name, number, tattoo, colour or breeder"
+              placeholder="Name, number, tattoo, color or breeder"
             />
           </div>
           <Button aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
@@ -1123,8 +1123,8 @@ export function AncestorsScreen({
               <TextInput
                 label="Color"
                 hint="Feeds the calf-color prediction."
-                value={draft.colour}
-                onChange={(event) => setDraft({ ...draft, colour: event.target.value })}
+                value={draft.color}
+                onChange={(event) => setDraft({ ...draft, color: event.target.value })}
               />
               <TextInput
                 label="Horns"

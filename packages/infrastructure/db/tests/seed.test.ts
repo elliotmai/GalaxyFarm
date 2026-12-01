@@ -108,7 +108,7 @@ describe("seed", () => {
   });
 
   it("shares tanks between zones instead of giving each one its own", async () => {
-    // The modelling decision this whole entity exists for: four tanks serve
+    // The modeling decision this whole entity exists for: four tanks serve
     // eight zones, one of them serving three. Per-zone water would fire eight
     // ice-breaking chores for four tanks.
     await seed(db, { now: NOW });

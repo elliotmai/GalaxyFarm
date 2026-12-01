@@ -42,7 +42,7 @@ describe("horseCandidateSchema", () => {
 
   it("refuses a height with a fourth of a hand", () => {
     // A hand is four inches, so the decimal runs .0 to .3. "15.4 hands" is
-    // somebody typing centimetres or guessing.
+    // somebody typing centimeters or guessing.
     expect(horseCandidateSchema.safeParse({ ...detail, heightHands: 15.4 }).success).toBe(false);
     expect(horseCandidateSchema.safeParse({ ...detail, heightHands: 15.3 }).success).toBe(true);
   });
@@ -130,7 +130,7 @@ describe("disciplineFit", () => {
 });
 
 describe("concerns", () => {
-  it("names what to ask about before travelling to see one", () => {
+  it("names what to ask about before traveling to see one", () => {
     const found = concerns({
       ...detail,
       soundness: "unsound",

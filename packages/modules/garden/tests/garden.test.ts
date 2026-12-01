@@ -270,10 +270,10 @@ describe("plantingWindows", () => {
     expect(plantingWindows([planned()], new Date("2027-03-15"), 7)[0]?.closingSoon).toBe(true);
   });
 
-  it("raises nothing for a plan already realised", () => {
-    // §5.5: notifications fire for what is in the plan, not the seed catalogue,
+  it("raises nothing for a plan already realized", () => {
+    // §5.5: notifications fire for what is in the plan, not the seed catalog,
     // and a plan already acted on is no longer in it.
-    expect(plantingWindows([planned({ planStatus: "realised" })], AT, 7)).toEqual([]);
+    expect(plantingWindows([planned({ planStatus: "realized" })], AT, 7)).toEqual([]);
   });
 
   it("raises nothing for a window that has already closed", () => {
@@ -324,8 +324,8 @@ describe("plantingToActual", () => {
     }
   });
 
-  it("refuses to realise a plan twice", () => {
-    expect(plantingToActual(planned({ planStatus: "realised" }), AT).ok).toBe(false);
+  it("refuses to realize a plan twice", () => {
+    expect(plantingToActual(planned({ planStatus: "realized" }), AT).ok).toBe(false);
   });
 });
 

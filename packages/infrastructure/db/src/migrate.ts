@@ -73,7 +73,7 @@ const ALREADY_EXISTS = new Set(["42P07", "42701", "42P06", "42710"]);
  * Turn a migration failure into something somebody can act on.
  *
  * The default is a Postgres stack trace ending in `heap_create_with_catalog`,
- * which says nothing about what to do next. The one case worth recognising by
+ * which says nothing about what to do next. The one case worth recognizing by
  * name is a database that already has the schema: nothing is broken, the
  * ledger is simply empty, and running `db:baseline` is the whole fix.
  */

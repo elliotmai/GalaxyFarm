@@ -45,7 +45,7 @@ export const TILES: readonly {
   { kind: "treatment", label: "Treatment", hint: "Shot, drench, pour-on" },
   { kind: "weight", label: "Weight", hint: "One or a run of animals" },
   { kind: "feeding", label: "Feeding", hint: "Tick or log amounts" },
-  { kind: "calving", label: "Calving", hint: "Calf, ease, vigour" },
+  { kind: "calving", label: "Calving", hint: "Calf, ease, vigor" },
   { kind: "heat", label: "Heat / breeding", hint: "Seen in heat, AI, bull", also: ["breeding"] },
   { kind: "move", label: "Move", hint: "To a pen or pasture" },
   { kind: "eggs", label: "Eggs", hint: "Today’s basket" },
@@ -175,7 +175,7 @@ export const LOG_HOME = "/admin";
  *
  * Every way in carries `?from=` — Weight on Andromeda's page closes back to
  * her page, ＋ Log in the tab bar back to whatever was underneath. Only an
- * admin page is honoured, so a crafted link cannot send someone off the site
+ * admin page is honored, so a crafted link cannot send someone off the site
  * or round in a loop back into the Log.
  */
 export function returnTo(from: string | null | undefined): string {

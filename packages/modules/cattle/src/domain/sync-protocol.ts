@@ -3,7 +3,7 @@ import { z } from "zod";
 import { addDays, baseRecordSchema, type BaseRecord, type Ulid } from "@galaxy-farm/core";
 
 /**
- * Oestrus synchronisation protocols (spec §5.2).
+ * Estrus synchronization protocols (spec §5.2).
  *
  * A protocol is a template of day offsets — "CIDR in on day 0, GnRH day 0,
  * CIDR out and PG on day 7, breed on day 10" — and applying one to a cow

@@ -73,7 +73,7 @@ export function weightIn(
  * `((weaning − birth) ÷ age in days) × 205 + birth`, which is the standard
  * formula with the age-of-dam and sex adjustment factors left off. §5.2 is
  * explicit that those are a future enhancement, so this is deliberately the
- * unadjusted figure and must be labelled that way wherever it is shown —
+ * unadjusted figure and must be labeled that way wherever it is shown —
  * quoting an unadjusted weight as an adjusted one to a buyer is a real problem,
  * not a rounding difference.
  */

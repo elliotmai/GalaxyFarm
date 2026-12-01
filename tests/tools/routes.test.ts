@@ -156,7 +156,7 @@ describe("parseSpecRoutes", () => {
 });
 
 describe("isGroupedUnder", () => {
-  it("recognises descendants", () => {
+  it("recognizes descendants", () => {
     expect(isGroupedUnder("/kiosk/pen-board", "/kiosk")).toBe(true);
     expect(isGroupedUnder("/admin/business/invoices", "/admin/business")).toBe(true);
   });

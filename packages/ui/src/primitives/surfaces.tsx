@@ -23,7 +23,7 @@ export function Card({ title, actions, children, className, ...rest }: CardProps
         // `rule`, not `edge`. A card is not a control: its boundary separates
         // one group of content from the next, and holding that to the 3:1 a
         // control needs is what made the old screens read as a grid of
-        // outlines. The panel is white on a light grey canvas, so the surface
+        // outlines. The panel is white on a light gray canvas, so the surface
         // itself now does the separating and the hairline only tidies it.
         "rounded-density border border-rule bg-panel p-density text-ink",
         "shadow-card",
@@ -49,7 +49,7 @@ export function Card({ title, actions, children, className, ...rest }: CardProps
  * then built filled — the same tint, radius and padding as `Pill` — while
  * `Pill` was documented as the filled one so the two could be told apart. Two
  * names for one chip meant every screen picked one at random. `Pill` is the
- * chip; `Tone` is its colour.
+ * chip; `Tone` is its color.
  */
 
 export interface Column<T> {
@@ -99,7 +99,7 @@ export function DataTable<T>({
         sideways, and the moment you drag, the name of the animal the row is
         about scrolls off the left — so every value you are looking at belongs
         to a row you can no longer identify. The card keeps the name at the top
-        and puts the rest underneath as labelled pairs.
+        and puts the rest underneath as labeled pairs.
 
         Built from the same `columns`, so a screen cannot add a column to one
         layout and forget the other.
@@ -151,7 +151,7 @@ export function DataTable<T>({
             .join(" ")}
           {...rest}
         >
-          {/* Named for screen readers; a page of unlabelled tables is a maze. */}
+          {/* Named for screen readers; a page of unlabeled tables is a maze. */}
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="gf-label border-b border-rule text-left">

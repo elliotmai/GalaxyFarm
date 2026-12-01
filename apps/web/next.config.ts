@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
      * everything through them — `import { Card, Pill } from "@galaxy-farm/ui"`
      * asks the bundler to load the whole design system and the whole kernel to
      * find two components. It shakes back out of the production bundle, but
-     * only after every module has been read and analysed, and in `next dev`
+     * only after every module has been read and analyzed, and in `next dev`
      * nothing shakes at all: the barrel is compiled and shipped whole on the
      * first request to any page that touches it.
      */

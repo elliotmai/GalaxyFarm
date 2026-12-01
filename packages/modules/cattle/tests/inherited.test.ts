@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  carriedColour,
+  carriedColor,
   describeCarried,
   inheritedDefects,
   possibleRoan,
@@ -142,7 +142,7 @@ describe("what an animal can be carrying", () => {
     // The whole reason this exists: a recessive is invisible. A black cow out
     // of a red-carrying bull looks exactly like one out of two homozygous
     // blacks, and the two throw different calves.
-    const carried = carriedColour(blackCarryingRed, black);
+    const carried = carriedColor(blackCarryingRed, black);
 
     expect(carried?.carriesRed).toBe(0.5);
     expect(describeCarried(carried as never)).toMatch(/50%/);
@@ -151,7 +151,7 @@ describe("what an animal can be carrying", () => {
   it("knows a calf out of two red-carriers is certain to carry it if it is black", () => {
     // ED/ED, ED/e, ED/e, e/e. Seeing a black coat rules out the e/e, leaving
     // one in three homozygous and two in three carrying.
-    const carried = carriedColour(blackCarryingRed, blackCarryingRed, { extension: "black" });
+    const carried = carriedColor(blackCarryingRed, blackCarryingRed, { extension: "black" });
 
     expect(carried?.carriesRed).toBeCloseTo(2 / 3, 5);
   });
@@ -159,26 +159,26 @@ describe("what an animal can be carrying", () => {
   it("uses the coat that was actually seen to rule genotypes out", () => {
     // A red calf is e/e however unlikely that was beforehand. That turns a
     // prediction into a deduction.
-    const carried = carriedColour(blackCarryingRed, blackCarryingRed, { extension: "red" });
+    const carried = carriedColor(blackCarryingRed, blackCarryingRed, { extension: "red" });
 
     expect(carried?.possible).toEqual([{ genotype: "e/e", chance: 1 }]);
     expect(carried?.carriesRed).toBe(0);
   });
 
   it("says a red animal does not carry red", () => {
-    expect(carriedColour(red, red)?.carriesRed).toBe(0);
-    expect(describeCarried(carriedColour(red, red) as never)).toBeUndefined();
+    expect(carriedColor(red, red)?.carriesRed).toBe(0);
+    expect(describeCarried(carriedColor(red, red) as never)).toBeUndefined();
   });
 
   it("says nothing at all rather than guessing when a parent is untyped", () => {
-    expect(carriedColour(undefined, black)).toBeUndefined();
-    expect(carriedColour(black, {})).toBeUndefined();
+    expect(carriedColor(undefined, black)).toBeUndefined();
+    expect(carriedColor(black, {})).toBeUndefined();
   });
 
   it("never claims roan is carried unseen", () => {
     // Roan is co-dominant: one copy shows. Suggesting it can hide would
     // suggest a test worth running that is not.
-    const carried = carriedColour(
+    const carried = carriedColor(
       { extension: ["ED", "ED"], roan: ["R", "r"] },
       { extension: ["ED", "ED"], roan: ["r", "r"] },
     );

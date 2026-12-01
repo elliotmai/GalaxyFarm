@@ -40,7 +40,7 @@ export interface CreepPlanSuggestion {
  * Build the offer, or decline to.
  *
  * Returns undefined when there is nothing sensible to suggest — no live calf,
- * or no creep feed in the catalogue. An empty plan offered anyway would train
+ * or no creep feed in the catalog. An empty plan offered anyway would train
  * people to dismiss the prompt, and then the one that mattered gets dismissed
  * too.
  */

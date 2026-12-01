@@ -26,7 +26,7 @@ describe("the American Simmental Association's animal page", () => {
     expect(animal.registration).toBe("3789539");
     expect(animal.name).toBe("KBHR BOLD RULER H152");
     expect(animal.tattoo).toBe("H152");
-    expect(animal.colour).toBe("Black");
+    expect(animal.color).toBe("Black");
     expect(animal.hornStatus).toBe("Polled");
     expect(animal.dob).toBe("2020-03-26");
   });

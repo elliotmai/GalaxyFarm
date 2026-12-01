@@ -160,7 +160,7 @@ describe("naming a registry", () => {
   });
 
   it("still understands a record written under the old initials", () => {
-    // These are on file. A reader that stopped recognising them would lose
+    // These are on file. A reader that stopped recognizing them would lose
     // every registration entered before the rename.
     expect(registryCode("AMAA")).toBe("Maine-Anjou");
     expect(registryCode("ACA")).toBe("Chianina");

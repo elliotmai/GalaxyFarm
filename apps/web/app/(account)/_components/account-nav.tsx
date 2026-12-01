@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 /**
  * The customer portal's pages, as one strip of tabs (spec §7).
  *
- * The pages that are built. Show calves is GLXY's programme (Eli,
+ * The pages that are built. Show calves is GLXY's program (Eli,
  * 2026-12-01); invoices and forms wait, and a tab that opened a placeholder
  * would be a promise.
  * A horizontal scroller on a phone, so five tabs never widen the page past

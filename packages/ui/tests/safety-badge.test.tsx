@@ -16,7 +16,7 @@ import { HalterSwatch } from "../src/halter/halter-swatch.js";
 
 describe("SafetyBadge", () => {
   it("always shows the number", () => {
-    // Not configurable. A badge reduced to a coloured dot carries nothing to
+    // Not configurable. A badge reduced to a colored dot carries nothing to
     // a photocopy, and nothing to a third of the people who will look at it.
     render(<SafetyBadge level={4} />);
 
@@ -24,7 +24,7 @@ describe("SafetyBadge", () => {
   });
 
   it("tells a screen reader what the level means, not just its number", () => {
-    // "3" alone says nothing to someone who cannot see the colour either.
+    // "3" alone says nothing to someone who cannot see the color either.
     render(<SafetyBadge level={3} />);
 
     expect(screen.getByText(/Safety level 3, Confident handlers only/)).toBeInTheDocument();
@@ -83,13 +83,13 @@ describe("SafetyBadge", () => {
 });
 
 describe("HalterSwatch", () => {
-  it("defaults to black, which is what an unlabelled calf wears", () => {
+  it("defaults to black, which is what an unlabeled calf wears", () => {
     render(<HalterSwatch />);
 
     expect(screen.getByText("Black halter")).toBeInTheDocument();
   });
 
-  it("names the colour for anyone who cannot see it", () => {
+  it("names the color for anyone who cannot see it", () => {
     // "The one in the red halter" is the sentence people say. Two calves in
     // navy and black are the same swatch in a dark barn.
     render(<HalterSwatch color="#1B2A4A" name="Navy" />);

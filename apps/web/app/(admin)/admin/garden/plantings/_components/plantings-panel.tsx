@@ -263,7 +263,7 @@ export function PlantingsPanel({
    * know their soil better than the folklore, and a bed can be crammed on
    * purpose.
    */
-  const neighbours = useMemo(() => {
+  const neighbors = useMemo(() => {
     if (draft === undefined || draft.bedId === "" || draft.varietyId === "") return undefined;
     const others = plantings.filter(
       (planting) =>
@@ -277,7 +277,7 @@ export function PlantingsPanel({
       return variety === undefined ? undefined : byId(crops).get(variety.cropId)?.name;
     };
     const mine = name(draft.varietyId as Ulid);
-    // This crop against each neighbour — not the neighbours against each
+    // This crop against each neighbor — not the neighbors against each
     // other, which is the bed's business and not this form's.
     const clashes =
       mine === undefined
@@ -675,17 +675,17 @@ export function PlantingsPanel({
               </RotationCallout>
             )}
 
-            {neighbours === undefined || neighbours.clashes.length === 0 ? null : (
-              <Callout tone="danger" title="Bad neighbours in this bed">
-                {neighbours.clashes.map((clash) => `${clash.with}: ${clash.why}.`).join(" ")} A
+            {neighbors === undefined || neighbors.clashes.length === 0 ? null : (
+              <Callout tone="danger" title="Bad neighbors in this bed">
+                {neighbors.clashes.map((clash) => `${clash.with}: ${clash.why}.`).join(" ")} A
                 warning, not a block.
               </Callout>
             )}
-            {neighbours?.fits === undefined ? null : (
+            {neighbors?.fits === undefined ? null : (
               <p className="text-sm text-muted">
-                About {neighbours.fits} fit in {neighbours.bedName} at this spacing
+                About {neighbors.fits} fit in {neighbors.bedName} at this spacing
                 {optionalNumber(draft.quantity) !== undefined &&
-                (optionalNumber(draft.quantity) as number) > neighbours.fits
+                (optionalNumber(draft.quantity) as number) > neighbors.fits
                   ? " — more than that is crowding it."
                   : "."}
               </p>

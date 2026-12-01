@@ -20,13 +20,13 @@ import { ChipRow } from "@/app/(admin)/admin/horses/_components/list-row";
 /**
  * Egg production trends (spec §6, §7 — "logs + trends").
  *
- * §6 asks for production "by coop/colour/size", and the number that actually
+ * §6 asks for production "by coop/color/size", and the number that actually
  * says how the flock is doing is none of those three: it is eggs per bird per
  * day. Twenty eggs from forty hens is a problem and twenty from twenty-two is
  * a good week, and only the rate tells them apart — which is why the headcount
  * log next door is what makes this screen worth reading.
  *
- * The colour and size totals count only the collections that carried a
+ * The color and size totals count only the collections that carried a
  * breakdown, and say so. §5.4 makes the breakdown optional, so a total drawn
  * from it is a sample and presenting it as the whole would be a quiet lie.
  */
@@ -82,7 +82,7 @@ export function TrendsPanel({
   const now = endOfDay(new Date());
   const totals = [...eggTotalsByPeriod(shown, period)].slice(-BUCKETS);
   const peak = totals.reduce((most, [, count]) => Math.max(most, count), 0);
-  const { byColour, bySize } = breakdownTotals(shown);
+  const { byColor, bySize } = breakdownTotals(shown);
 
   const collected = shown.reduce((sum, log) => sum + log.total, 0);
   const withBreakdown = shown.filter((log) => log.breakdown.length > 0);
@@ -182,7 +182,7 @@ export function TrendsPanel({
       */}
       <section aria-labelledby="eggs-breakdown" className="flex flex-col gap-2.5">
         <h2 id="eggs-breakdown" className="gf-label">
-          Colour and size
+          Color and size
         </h2>
         {withBreakdown.length === 0 ? (
           <p className="text-sm text-muted">No breakdowns logged yet.</p>
@@ -193,9 +193,9 @@ export function TrendsPanel({
               {withBreakdown.length === 1 ? "" : "s"}
             </p>
             <p className="text-ink">
-              {[...byColour]
+              {[...byColor]
                 .sort(([, left], [, right]) => right - left)
-                .map(([colour, count]) => `${count} ${colour}`)
+                .map(([color, count]) => `${count} ${color}`)
                 .join(" · ")}
             </p>
             <p className="text-ink">

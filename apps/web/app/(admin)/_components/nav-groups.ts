@@ -79,7 +79,7 @@ export const NAV: readonly NavDestination[] = [
       // One Breeding page for every cow, ours and customers': the season's
       // group, the bull plans, and the log (Eli, 2026-12-01).
       { href: "/admin/cattle/group", label: "Breeding" },
-      // GLXY: the calves on the programme, each with her own page.
+      // GLXY: the calves on the program, each with her own page.
       { href: "/admin/glxy", label: "Show string", owns: ["/admin/glxy/"] },
       { href: "/admin/requests", label: "Requests" },
       { href: "/admin/cattle/supplies", label: "Semen tank" },

@@ -11,7 +11,7 @@ import {
 /**
  * Password hashing.
  *
- * These run at reduced cost where the test is about behaviour rather than
+ * These run at reduced cost where the test is about behavior rather than
  * about the cost itself — a full-strength hash is ~100ms by design, and a
  * suite that pays that thirty times stops being run.
  */
@@ -48,7 +48,7 @@ describe("hashPassword", () => {
     expect(hash).not.toContain("Andromeda");
   });
 
-  it("normalises unicode, so the same typed password always works", async () => {
+  it("normalizes unicode, so the same typed password always works", async () => {
     // "é" can be one code point or two. A password typed on a phone and then
     // on a laptop can differ by that alone, and the sign-in failure is
     // impossible for the person to explain.

@@ -13,7 +13,7 @@ import type { DigitalBeefBreed } from "./digital-beef-breed.js";
  * **The percentage field is a register code and a number.** `SH100`, `AR50`,
  * `AR25`, `0`. Reading the letters as a breed was a real bug: an `AR50` animal
  * came out as "50% AR", a breed that does not exist, instead of half
- * Shorthorn. The field is labelled *Shorthorn %*, so whatever prefix it
+ * Shorthorn. The field is labeled *Shorthorn %*, so whatever prefix it
  * carries, the number is the Shorthorn share — and the prefix is the register
  * the animal sits in, which is this template's way of stating a class.
  *
@@ -30,16 +30,16 @@ import type { DigitalBeefBreed } from "./digital-beef-breed.js";
  * otherwise she is three different cows.
  *
  * **An ancestor gets a second line**: `Roan, 09/22/1955, LEWIS W. THIEMAN` —
- * colour, date of birth, breeder. On a pedigree that reaches back to 1955 that
+ * color, date of birth, breeder. On a pedigree that reaches back to 1955 that
  * is the only record of those coats that exists anywhere, and it is half of
- * what the coat-colour prediction needs.
+ * what the coat-color prediction needs.
  */
 
 export const SHORTHORN: DigitalBeefBreed = {
   association: "Shorthorn",
   breed: "Shorthorn",
   host: "shorthorn.digitalbeef.com",
-  /** `reg  [ tattoo ]  name`, then the colour-and-date line under it. */
+  /** `reg  [ tattoo ]  name`, then the color-and-date line under it. */
   pedigreeLayout: "reg-tattoo-name",
 
   tattooOf(field: FieldReader): string | undefined {

@@ -12,7 +12,7 @@ of the same letter are read "Double M" rather than M M.
 
 ## Why it is two files
 
-A mark is one colour, and the one colour has to change with the ground under
+A mark is one color, and the one color has to change with the ground under
 it. The two variants are the same drawing in the two identity values —
 day and night — so whichever ground a mark is placed on, there is a file that
 reads on it.
@@ -25,16 +25,16 @@ ground, not the route. Renaming them is worth doing and is not done here.
 The marks are **transparent**. They carry no background, because they sit on the
 ground the surface theme provides.
 
-## Why it is one colour
+## Why it is one color
 
-A brand is a burn: the iron does not change weight or colour partway through a
+A brand is a burn: the iron does not change weight or color partway through a
 mark. This one is a single connected figure, so there is no second element to
-give a second colour to even if it wanted one. Identity carries the whole mark
+give a second color to even if it wanted one. Identity carries the whole mark
 on both grounds — 10.75:1 on the day canvas, 8.48:1 on the night one.
 
 ## Rules
 
-- **Colours come from `packages/config/tailwind.preset.ts`.** Do not introduce
+- **Colors come from `packages/config/tailwind.preset.ts`.** Do not introduce
   literals here. Brass stays in reserve; the safety scale is not brand.
 - **Keep the shared leg straight.** It is what makes the pair one mark rather
   than two letters standing near each other, and it has to stand upright: the
@@ -52,8 +52,8 @@ on both grounds — 10.75:1 on the day canvas, 8.48:1 on the night one.
 
 The geometry appears in three places and they must not drift:
 
-- `logomark.tsx` — the component, taking its colour from theme tokens
-- `apps/web/app/icon.svg` — the favicon, with literal colours, because browser
+- `logomark.tsx` — the component, taking its color from theme tokens
+- `apps/web/app/icon.svg` — the favicon, with literal colors, because browser
   chrome paints it with no theme of ours in scope
 - `tools/generate-icons.py` — the PWA and iOS rasters, regenerated with
   `python3 tools/generate-icons.py`

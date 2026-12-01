@@ -18,7 +18,7 @@ import {
  *
  * Nothing here sends anything. What is being checked is which channels exist
  * for a given environment — the wiring §6 turns into "web push later behind
- * the same port" — and the behaviour of each adapter is its own package's
+ * the same port" — and the behavior of each adapter is its own package's
  * problem.
  */
 

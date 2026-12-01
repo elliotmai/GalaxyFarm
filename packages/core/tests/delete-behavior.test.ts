@@ -66,7 +66,7 @@ describe("delete impact — spec §4.5", () => {
     expect(impact.detaches).toHaveLength(1);
   });
 
-  it("combines behaviours across several relationships", () => {
+  it("combines behaviors across several relationships", () => {
     const restrict = rel("restrict", "a");
     const cascade = rel("cascade", "b");
     const detach = rel("detach", "c");

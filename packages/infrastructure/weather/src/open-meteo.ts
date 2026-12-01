@@ -25,7 +25,7 @@ const ENDPOINT = "https://api.open-meteo.com/v1/forecast";
 export const MAX_FORECAST_DAYS = 16;
 
 export interface OpenMeteoOptions {
-  /** Injected so tests do not reach the network and so the proxy is honoured. */
+  /** Injected so tests do not reach the network and so the proxy is honored. */
   readonly fetch?: typeof globalThis.fetch;
   readonly endpoint?: string;
 }

@@ -40,7 +40,7 @@ export const COMPRESSED_TYPE = "image/jpeg";
  * The ceiling on what may be *picked*, before compression.
  *
  * Generous, because it is a guard against a video or a RAW file arriving
- * through a file input rather than a judgement about photographs — a 50 MB
+ * through a file input rather than a judgment about photographs — a 50 MB
  * original still compresses to something an upload can carry.
  */
 export const MAX_ORIGINAL_BYTES = 50 * 1024 * 1024;

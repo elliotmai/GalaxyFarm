@@ -129,7 +129,7 @@ describe("usageCostFor", () => {
     );
   });
 
-  it("honours a billing window", () => {
+  it("honors a billing window", () => {
     const january = usage({ animalId: id(50), usedOn: new Date("2026-01-15") });
     const august = usage({ id: id(21), animalId: id(50), usedOn: new Date("2026-08-01") });
     const window = { from: new Date("2026-07-01"), to: new Date("2026-08-31") };
@@ -196,7 +196,7 @@ describe("durable assignments", () => {
 });
 
 describe("a purchase with no price", () => {
-  // The neighbour's pallet of shavings, or a bag bought on the run with no
+  // The neighbor's pallet of shavings, or a bag bought on the run with no
   // receipt: it moves the count, and it is not free (migration 0038).
   const unpriced = purchase({ id: id(12), quantity: 8, unitCost: undefined });
 

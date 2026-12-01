@@ -124,7 +124,7 @@ describe("the fields a pull writes", () => {
     startDate: new Date(2026, 8, 15, 12),
     endDate: new Date(2026, 8, 20, 12),
     legs: [],
-    travellers: ["Elliot", "Mai"],
+    travelers: ["Elliot", "Mai"],
     droppedLegs: 0,
   };
 
@@ -153,8 +153,8 @@ describe("the fields a pull writes", () => {
   it("falls back to the trip name when Wander names nobody", () => {
     // `whoIsAway` is required by `tripSchema`, so an empty one fails the write
     // rather than showing a blank banner — the fallback is what keeps a trip
-    // with no named travellers linkable at all.
-    const anonymous = { ...travel, travellers: [] };
+    // with no named travelers linkable at all.
+    const anonymous = { ...travel, travelers: [] };
 
     expect(tripFieldsFrom(anonymous, "t1").whoIsAway).toBe("Orlando and Cincinnati");
   });

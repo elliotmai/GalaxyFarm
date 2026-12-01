@@ -136,7 +136,7 @@ function transport(value: unknown): TripTransport {
   const named = str(value);
   // Wander has `subway`, `taxi` and `walk` besides ours. None of them is a
   // reason to drop a leg, and "other" is the honest rendering of a taxi on a
-  // board that only ever says how somebody is travelling.
+  // board that only ever says how somebody is traveling.
   return named !== undefined && (TRIP_TRANSPORTS as readonly string[]).includes(named)
     ? (named as TripTransport)
     : "other";
@@ -189,7 +189,7 @@ export interface WanderTravel {
   readonly endDate: Date;
   readonly legs: readonly TripLeg[];
   /** Everyone Wander names on a leg, deduped and in the order first seen. */
-  readonly travellers: readonly string[];
+  readonly travelers: readonly string[];
   /** Legs Wander sent that could not be trusted, so the screen can say so. */
   readonly droppedLegs: number;
 }
@@ -199,7 +199,7 @@ export interface WanderTravel {
  *
  * Read aloud off a barn screen, so it is written the way somebody would say
  * it rather than comma-separated. Falls back to the trip's name when Wander
- * names nobody — a leg with no travellers is possible there, and "Orlando and
+ * names nobody — a leg with no travelers is possible there, and "Orlando and
  * Cincinnati are away" is at least honest about where the farm got it.
  */
 export function saidAloud(names: readonly string[]): string | undefined {
@@ -208,7 +208,7 @@ export function saidAloud(names: readonly string[]): string | undefined {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function travellerNames(rawLegs: readonly unknown[]): string[] {
+function travelerNames(rawLegs: readonly unknown[]): string[] {
   const seen: string[] = [];
   for (const raw of rawLegs) {
     const names = record(raw)?.traveler_names;
@@ -260,7 +260,7 @@ export async function fetchTravel(
     startDate: dayToDate(startDate),
     endDate: dayToDate(endDate),
     legs,
-    travellers: travellerNames(rawLegs),
+    travelers: travelerNames(rawLegs),
     droppedLegs: rawLegs.length - legs.length,
   };
 }
@@ -288,7 +288,7 @@ export function tripFieldsFrom(
     startDate: travel.startDate,
     endDate: travel.endDate,
     whoIsAway:
-      kept !== undefined && kept !== "" ? kept : (saidAloud(travel.travellers) ?? travel.name),
+      kept !== undefined && kept !== "" ? kept : (saidAloud(travel.travelers) ?? travel.name),
     legs: travel.legs,
     source: "wander",
     externalId,

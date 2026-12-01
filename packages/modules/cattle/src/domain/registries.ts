@@ -29,7 +29,7 @@
  * Shorthorn cow under a breed society that does not exist. Codes that are not
  * listed are left attached to the number, exactly as printed.
  *
- * The rule generalises in both directions and is applied that way: a number on
+ * The rule generalizes in both directions and is applied that way: a number on
  * any breed's page tagged with another breed's code belongs to that other
  * breed, and it is that registry's page that gets fetched — not the one it was
  * printed on, which has nothing filed under that number at all.
@@ -134,7 +134,7 @@ export const REGISTRIES: readonly Registry[] = [
  * Its breed, the initials it used to be filed under, and — for the two whose
  * breed is one word — the plain word on its own. Lower case because `ASA`,
  * `asa` and `Shorthorn` all have to land on the same registry, and because a
- * code typed into a form is not going to match the table's capitalisation.
+ * code typed into a form is not going to match the table's capitalization.
  */
 const BY_ALIAS = new Map<string, Registry>(
   REGISTRIES.flatMap((registry) => [
@@ -156,7 +156,7 @@ export function registryFor(code: string): Registry | undefined {
  * Reading through this means both spell the same registry everywhere, without a
  * single screen having to know that the rename happened.
  *
- * Anything unrecognised comes back trimmed and otherwise untouched. A registry
+ * Anything unrecognized comes back trimmed and otherwise untouched. A registry
  * this app has never heard of is still a real registry, and blanking it would
  * lose the only thing the record said about where the number came from.
  */
@@ -268,7 +268,7 @@ export function canRefresh(code: string, registration?: string): boolean {
  * Whether a code is one of the registries an animal here can be papered with.
  *
  * Takes the old initials as well as the breed, so a value read off a record
- * written before the rename is still recognised — but narrows to the breed, so
+ * written before the rename is still recognized — but narrows to the breed, so
  * whatever comes out is what gets stored.
  */
 export const isAssociation = (code: string): code is Association => {

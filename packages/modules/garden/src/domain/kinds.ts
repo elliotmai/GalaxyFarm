@@ -281,7 +281,7 @@ export const GARDEN_KINDS: readonly GardenKind[] = [
     growing: { daysToMaturity: 80, spacingInches: 12 },
   },
 
-  // Onions — the day length matters more than the colour.
+  // Onions — the day length matters more than the color.
   {
     name: "Yellow onion",
     crop: "Onion",

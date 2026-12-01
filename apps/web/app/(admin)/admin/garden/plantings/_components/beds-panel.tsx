@@ -298,7 +298,7 @@ export function BedsPanel({
       area === undefined ? "no dimensions" : `${bed.lengthFt}′ × ${bed.widthFt}′ · ${area} sq ft`,
       inIt === 0 ? "empty" : `${inIt} growing`,
       inIt === 0 ? undefined : fillLabel(report.fill),
-      ...report.clashes.map((clash) => `${clash.a} and ${clash.b} are bad neighbours`),
+      ...report.clashes.map((clash) => `${clash.a} and ${clash.b} are bad neighbors`),
     ]
       .filter((part) => part !== undefined)
       .join(" · ");
@@ -345,7 +345,7 @@ export function BedsPanel({
                     !bed.active
                       ? { tone: "neutral", label: "Switched off" }
                       : bedReport(bed, plantings, varieties, crops).clashes.length > 0
-                        ? { tone: "danger", label: "Bad neighbours" }
+                        ? { tone: "danger", label: "Bad neighbors" }
                         : undefined
                   }
                   quiet={!bed.active}

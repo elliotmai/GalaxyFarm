@@ -59,13 +59,13 @@ describe("PurchaseCandidate — spec §5.1", () => {
     expect(purchaseCandidateSchema.safeParse(candidate({ title: "" })).success).toBe(false);
   });
 
-  it("requires every additional cost to be labelled", () => {
-    // An unlabelled $900 in the total is worse than no total at all.
-    const unlabelled = candidate({
+  it("requires every additional cost to be labeled", () => {
+    // An unlabeled $900 in the total is worse than no total at all.
+    const unlabeled = candidate({
       additionalCosts: [{ label: "", amount: fromDollars(900) }],
     });
 
-    expect(purchaseCandidateSchema.safeParse(unlabelled).success).toBe(false);
+    expect(purchaseCandidateSchema.safeParse(unlabeled).success).toBe(false);
   });
 });
 
@@ -74,14 +74,14 @@ describe("total acquisition cost — the number that decides things", () => {
     expect(toDollars(totalAcquisitionCost(candidate()))).toBe(34_500);
   });
 
-  it("adds every itemised cost", () => {
-    // Hauling a truck 300 miles and replacing its tyres is real money, and the
+  it("adds every itemized cost", () => {
+    // Hauling a truck 300 miles and replacing its tires is real money, and the
     // sticker price is the one figure that never settles a purchase.
     const withCosts = candidate({
       additionalCosts: [
         { label: "hauling", amount: fromDollars(450) },
         { label: "inspection", amount: fromDollars(150) },
-        { label: "tyres", amount: fromDollars(1_200) },
+        { label: "tires", amount: fromDollars(1_200) },
       ],
     });
 
@@ -186,7 +186,7 @@ describe("status and timing", () => {
       expect(isExpiring({ expiresAt: undefined, status: "watching" }, now)).toBe(false);
     });
 
-    it("honours a custom window", () => {
+    it("honors a custom window", () => {
       const twoWeeksOut = {
         expiresAt: new Date("2026-02-14T00:00:00Z"),
         status: "watching" as const,
@@ -233,7 +233,7 @@ describe("ranking", () => {
 });
 
 describe("a candidate with no price yet", () => {
-  // "Price on request", a sale-barn lot, a neighbour who has not decided.
+  // "Price on request", a sale-barn lot, a neighbor who has not decided.
   const unpriced = candidate({
     askingPrice: undefined,
     additionalCosts: [{ label: "hauling", amount: fromDollars(900) }],

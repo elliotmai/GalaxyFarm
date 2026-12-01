@@ -321,7 +321,7 @@ export async function setBarnStepForKiosk(
     enrollment.deletedAt !== undefined ||
     enrollment.endedOn !== undefined
   ) {
-    return refused("That calf is not on the programme any more.");
+    return refused("That calf is not on the program any more.");
   }
   const step = barnStepsFor(enrollment, input.day).find(
     (candidate) => candidate.key === input.step,

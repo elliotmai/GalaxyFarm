@@ -66,7 +66,7 @@ export function describeLine(
   const amount = Number(line.amount);
   if (!Number.isFinite(amount) || amount <= 0) return "";
 
-  // The feed's own weight applies only to the unit it is catalogued in. A
+  // The feed's own weight applies only to the unit it is cataloged in. A
   // 1,200 lb round bale says nothing about what a scoop of it weighs.
   const perUnit =
     feed !== undefined && feed.unit === line.unit ? feed.estWeightLbPerUnit : undefined;

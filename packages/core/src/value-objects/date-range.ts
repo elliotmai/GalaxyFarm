@@ -5,7 +5,7 @@ import { z } from "zod";
  *
  * An open end is the normal case here, not an edge case: the current
  * ZoneAssignment is the one with no `to`, and a boarding agreement runs until
- * the calf goes home. Modelling "still true" as `undefined` rather than a
+ * the calf goes home. Modeling "still true" as `undefined` rather than a
  * sentinel date keeps that honest.
  */
 

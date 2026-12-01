@@ -393,7 +393,7 @@ export function FeedingPlanEditor({
 
   /**
    * The feeds this species eats, by category — and any feed already on a line,
-   * so a plan written before the catalogue knew better still opens intact.
+   * so a plan written before the catalog knew better still opens intact.
    */
   const offered = useMemo(() => {
     const onLines = new Set(lines.map((line) => line.feedId));
@@ -685,7 +685,7 @@ export function FeedingPlanEditor({
 
         {offered.length === 0 ? (
           <p className="text-sm text-danger">
-            No feed for {speciesWord} in the catalogue yet.{" "}
+            No feed for {speciesWord} in the catalog yet.{" "}
             <Link href="/admin/feed?view=shed" className="underline underline-offset-2">
               Add one in the shed
             </Link>{" "}
@@ -707,7 +707,7 @@ export function FeedingPlanEditor({
                 value={line.feedId}
                 onChange={(event) => {
                   const feed = feedById.get(event.target.value);
-                  // The catalogue's unit is the starting point, nothing more —
+                  // The catalog's unit is the starting point, nothing more —
                   // kibble bought by the bag is fed by the cup.
                   editLine(line.key, {
                     feedId: event.target.value,
@@ -816,7 +816,7 @@ export function FeedingPlanEditor({
   );
 }
 
-/** The first category a species eats — what the empty-catalogue hint suggests. */
+/** The first category a species eats — what the empty-catalog hint suggests. */
 function firstCategoryFor(species: Species) {
   const categories = Object.keys(FEED_CATEGORY_INFO) as (keyof typeof FEED_CATEGORY_INFO)[];
   return categories.find((category) => suits(category, species)) ?? "supplement";

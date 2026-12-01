@@ -61,13 +61,13 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * One CRM for everyone the farm touches, tagged rather than split into
  * separate vet, buyer and vendor lists — §5.1 is explicit about why: the
- * hauler is often also the neighbour who buys a steer, and three tables lose
+ * hauler is often also the neighbor who buys a steer, and three tables lose
  * that connection the moment somebody is entered twice.
  *
  * A list of rows rather than cards or a table. The question this screen
  * answers is almost always "what is the vet's number", which wants a name, one
  * line, and a phone button in one glance — not eleven columns of which nine are
- * empty, nor a card of labelled pairs per person. Everything else about them,
+ * empty, nor a card of labeled pairs per person. Everything else about them,
  * including edit and delete, is in the panel the row opens.
  */
 

@@ -168,7 +168,7 @@ describe("route implementation hygiene", () => {
 
   it("matches the browser chrome to whichever way a surface goes", () => {
     // A surface that goes dark under a light title bar has a bar of the wrong
-    // colour across the top of every screen. The root layout is light, so a
+    // color across the top of every screen. The root layout is light, so a
     // following surface has to say otherwise for itself.
     for (const file of FOLLOWS_THE_DEVICE) {
       const source = readText(file);

@@ -85,13 +85,13 @@ describe("splitStatements", () => {
 });
 
 describe("isEntryPoint", () => {
-  it("recognises the module it was asked to run", () => {
+  it("recognizes the module it was asked to run", () => {
     expect(isEntryPoint(pathToFileURL("/repo/src/migrate.ts").href, "/repo/src/migrate.ts")).toBe(
       true,
     );
   });
 
-  it("recognises a Windows path, which a hand-built file:// URL does not", () => {
+  it("recognizes a Windows path, which a hand-built file:// URL does not", () => {
     // The bug this exists for: `file://${argv[1]}` gives `file://C:\repo\...`,
     // `import.meta.url` gives `file:///C:/repo/...`, they never match, and
     // `pnpm db:migrate` exits 0 having applied nothing. A migration runner

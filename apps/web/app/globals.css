@@ -24,7 +24,7 @@
 
 /*
  * `inline` is load-bearing. Without it Tailwind resolves `var(--gf-canvas)`
- * once at `:root`, where it is undefined, and every semantic colour comes out
+ * once at `:root`, where it is undefined, and every semantic color comes out
  * empty. Inlined, `bg-canvas` compiles to `background-color: var(--gf-canvas)`
  * and resolves on the element — which is the whole point, since the value
  * depends on which surface the element is inside.
@@ -95,9 +95,9 @@ html {
  * Asked as a question about the document rather than hard-coded per route:
  * `:has()` matches only when the page really does contain an auto surface, so
  * `/account` and the public pages keep their light ground on the same device.
- * A browser without `:has()` ignores the rule and keeps today's behaviour,
+ * A browser without `:has()` ignores the rule and keeps today's behavior,
  * which is the right way round for a progressive enhancement — unlike a
- * fallback that would leave the colour unset.
+ * fallback that would leave the color unset.
  */
 @media (prefers-color-scheme: dark) {
   html:has([data-theme="flying-auto"]) {
@@ -223,7 +223,7 @@ thead[data-print-part="running"] {
  *   anything was missing. Taking the chrome out of the layout instead means
  *   the guide is simply the page's only content, in normal flow, and the
  *   browser paginates it the way it paginates any long document.
- * - **The safety levels printed grey.** See `print-color-adjust` below.
+ * - **The safety levels printed gray.** See `print-color-adjust` below.
  *
  * A browser without `:has()` drops both of the rules that use it, and prints
  * the guide with the app around it. That is the right way round: the document
@@ -278,11 +278,11 @@ thead[data-print-part="running"] {
      *
      * Browsers print backgrounds only when the reader ticks "Background
      * graphics", which is off by default, and the chip's fill is a background.
-     * Worse than losing the colour: the fill is what the number is legible
+     * Worse than losing the color: the fill is what the number is legible
      * against, so a level 5 chip — white numeral, red ground — printed as
-     * Chromium's courtesy grey on white, measured at #ababab, about 2.2:1.
-     * "Do not handle" arriving as a grey smudge is the exact failure this
-     * feature cannot have, so the guide asks for its colours exactly. The
+     * Chromium's courtesy gray on white, measured at #ababab, about 2.2:1.
+     * "Do not handle" arriving as a gray smudge is the exact failure this
+     * feature cannot have, so the guide asks for its colors exactly. The
      * property inherits, which is what carries it to every badge inside.
      */
     print-color-adjust: exact;
@@ -339,7 +339,7 @@ thead[data-print-part="running"] {
   [data-print-part="sheet"] > * > tr > td {
     display: table-cell;
     padding: 0;
-    /* A head is a line across the page, not a caption centred over a column. */
+    /* A head is a line across the page, not a caption centered over a column. */
     text-align: left;
   }
 

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every colour a component names has to be one the theme declares (spec §8).
+ * Every color a component names has to be one the theme declares (spec §8).
  *
  * The bug this exists for shipped and was reported: `bg-surface` and
- * `bg-raised` are not colours this theme has. Tailwind does not error on an
+ * `bg-raised` are not colors this theme has. Tailwind does not error on an
  * unknown utility — it emits nothing — so the class silently did nothing and
  * the elements rendered **transparent**. The dropdown list was see-through
  * with the page text showing through it, and so were the stat tiles.
@@ -15,17 +15,17 @@ import { describe, expect, it } from "vitest";
  * That is the worst shape a styling mistake can take: it does not fail, it
  * does not warn, and it looks like a design decision. Nothing in typecheck,
  * lint or the test suite could have caught it, because at no point is the name
- * of a colour checked against anything.
+ * of a color checked against anything.
  *
  * So it is checked here. The palette is read from the app's `@theme inline`
- * block — the one place the CSS variables become Tailwind colour names — and
- * any colour-shaped utility naming something else fails the build.
+ * block — the one place the CSS variables become Tailwind color names — and
+ * any color-shaped utility naming something else fails the build.
  */
 
 const ROOT = process.cwd();
 
-/** The colour names Tailwind knows about, straight from `@theme inline`. */
-function declaredColours(): Set<string> {
+/** The color names Tailwind knows about, straight from `@theme inline`. */
+function declaredColors(): Set<string> {
   const css = readFileSync(join(ROOT, "apps/web/app/globals.css"), "utf8");
   const names = new Set<string>();
   for (const [, name] of css.matchAll(/--color-([a-z0-9-]+)\s*:/g)) names.add(name as string);
@@ -33,14 +33,14 @@ function declaredColours(): Set<string> {
 }
 
 /**
- * Utilities that share a prefix with a colour but are not one.
+ * Utilities that share a prefix with a color but are not one.
  *
  * Listed rather than pattern-matched: `text-sm` is a size and `text-danger` is
- * a colour, and only a list knows which is which. A new one added here is a
+ * a color, and only a list knows which is which. A new one added here is a
  * deliberate act, which is the point — the alternative is a clever pattern
  * that also lets `bg-surface` through.
  */
-const NOT_COLOURS = new Set([
+const NOT_COLORS = new Set([
   "text-xs",
   "text-sm",
   "text-base",
@@ -83,7 +83,7 @@ const NOT_COLOURS = new Set([
   "border-dotted",
   "border-none",
   // The same five line styles, on the underline rather than the box. Missing
-  // from this list, `decoration-dotted` reads as a request for a colour called
+  // from this list, `decoration-dotted` reads as a request for a color called
   // "dotted" and the guard fails on a class Tailwind emits perfectly well.
   "decoration-solid",
   "decoration-double",
@@ -116,7 +116,7 @@ const NOT_COLOURS = new Set([
   "shadow-2xl",
   "shadow-none",
   "shadow-inner",
-  // The three elevation tokens (theme.css), which are heights, not colours.
+  // The three elevation tokens (theme.css), which are heights, not colors.
   "shadow-card",
   "shadow-float",
   "shadow-overlay",
@@ -135,7 +135,7 @@ const NOT_COLOURS = new Set([
   "bg-none",
 ]);
 
-/** Colours every theme has, whatever it declares. */
+/** Colors every theme has, whatever it declares. */
 const UNIVERSAL = new Set(["transparent", "current", "inherit", "black", "white"]);
 
 const PREFIXES = [
@@ -171,13 +171,13 @@ function sources(directory: string, found: string[] = []): string[] {
 }
 
 /**
- * Colour-shaped classes in a file, with variants and opacity stripped.
+ * Color-shaped classes in a file, with variants and opacity stripped.
  *
  * Scoped to what is inside a quoted string, because prose in a doc comment
  * contains things like "to-do" that are not classes, and a false failure in a
  * guard is how a guard gets deleted.
  */
-export function colourClasses(source: string): string[] {
+export function colorClasses(source: string): string[] {
   const found: string[] = [];
 
   for (const [, quoted] of source.matchAll(/["'`]([^"'`\n]*)["'`]/g)) {
@@ -186,23 +186,23 @@ export function colourClasses(source: string): string[] {
       const token = raw.replace(/^(?:[^:\s]*:)*/, "").replace(/\/\d+$/, "");
       const prefix = PREFIXES.find((candidate) => token.startsWith(`${candidate}-`));
       if (prefix === undefined) continue;
-      if (NOT_COLOURS.has(token)) continue;
-      // `outline-offset-2`, `ring-offset-[-2px]` — a distance, not a colour.
+      if (NOT_COLORS.has(token)) continue;
+      // `outline-offset-2`, `ring-offset-[-2px]` — a distance, not a color.
       if (/^(?:outline|ring)-offset-/.test(token)) continue;
 
-      const colour = token.slice(prefix.length + 1);
+      const color = token.slice(prefix.length + 1);
       // Arbitrary values and CSS variables are somebody being explicit.
-      if (colour.startsWith("[") || colour.startsWith("(")) continue;
-      found.push(colour);
+      if (color.startsWith("[") || color.startsWith("(")) continue;
+      found.push(color);
     }
   }
 
   return found;
 }
 
-describe("§8 — a colour named by a component is one the theme declares", () => {
-  it("finds no utility naming a colour that does not exist", () => {
-    const palette = declaredColours();
+describe("§8 — a color named by a component is one the theme declares", () => {
+  it("finds no utility naming a color that does not exist", () => {
+    const palette = declaredColors();
     const files = [
       ...sources(join(ROOT, "packages/ui/src")),
       ...sources(join(ROOT, "apps/web/app")),
@@ -210,9 +210,9 @@ describe("§8 — a colour named by a component is one the theme declares", () =
 
     const strays: string[] = [];
     for (const file of files) {
-      for (const colour of colourClasses(readFileSync(file, "utf8"))) {
-        if (palette.has(colour) || UNIVERSAL.has(colour)) continue;
-        strays.push(`${file.slice(ROOT.length + 1)} — no colour called "${colour}"`);
+      for (const color of colorClasses(readFileSync(file, "utf8"))) {
+        if (palette.has(color) || UNIVERSAL.has(color)) continue;
+        strays.push(`${file.slice(ROOT.length + 1)} — no color called "${color}"`);
       }
     }
 
@@ -222,25 +222,25 @@ describe("§8 — a colour named by a component is one the theme declares", () =
   });
 
   it("reads the palette off the stylesheet rather than a copy of it", () => {
-    const palette = declaredColours();
+    const palette = declaredColors();
 
     expect(palette.has("panel")).toBe(true);
     expect(palette.has("ink")).toBe(true);
     expect(palette.has("surface")).toBe(false);
   });
 
-  it("does not mistake a size for a colour", () => {
-    expect(colourClasses('className="text-sm border-t shadow-lg"')).toEqual([]);
+  it("does not mistake a size for a color", () => {
+    expect(colorClasses('className="text-sm border-t shadow-lg"')).toEqual([]);
   });
 
   it("sees through a variant and an opacity", () => {
-    expect(colourClasses('className="hover:bg-panel/60 focus-visible:ring-action"')).toEqual([
+    expect(colorClasses('className="hover:bg-panel/60 focus-visible:ring-action"')).toEqual([
       "panel",
       "action",
     ]);
   });
 
   it("catches the class of mistake it was written for", () => {
-    expect(colourClasses('className="bg-surface"')).toEqual(["surface"]);
+    expect(colorClasses('className="bg-surface"')).toEqual(["surface"]);
   });
 });

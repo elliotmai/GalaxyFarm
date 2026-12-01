@@ -8,7 +8,7 @@ import { registrationClasses } from "../src/domain/registration-rules.js";
  * Transcribed from the association rules the owner supplied. The thresholds
  * are the whole content, so they are the whole test — and the Maine-Anjou case
  * is here specifically to prove the code says "not on file" rather than
- * inventing a class, because a wrong eligibility ends up in a sale catalogue.
+ * inventing a class, because a wrong eligibility ends up in a sale catalog.
  */
 
 const names = (composition: { breed: string; percent: number }[]) =>
@@ -79,7 +79,7 @@ describe("Chianina", () => {
       { breed: "AN", percent: 75 },
     ]).classes.find((entry) => entry.name.startsWith("Chiangus"));
 
-    // Colour, poll and registered parentage are conditions no makeup can
+    // Color, poll and registered parentage are conditions no makeup can
     // answer, so they are listed rather than assumed.
     expect(chiangus?.alsoRequires?.join(" ")).toMatch(/polled or scurred/i);
     expect(chiangus?.alsoRequires?.join(" ")).toMatch(/black or red/i);

@@ -167,7 +167,7 @@ def button(d, k, text, primary=True):
 
 
 def mark(d, size, color=None):
-    """Flying Double M Connected, taking the direction's identity colour."""
+    """Flying Double M Connected, taking the direction's identity color."""
     c = color or d["i"]
     return (f'<svg viewBox="0 0 100 100" width="{size}" height="{size}" aria-hidden="true" '
             f'style="flex:none;display:block">'

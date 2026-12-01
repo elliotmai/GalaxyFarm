@@ -57,7 +57,7 @@ vi.mock("next/navigation", () => ({
 
 const { BreedingWorkspace } =
   await import("../app/(admin)/admin/breeding/_components/breeding-workspace.js");
-const { analysePairing, cowsToBreed, onFileMatch, polledOutlook, readHorn, seasonOf } =
+const { analyzePairing, cowsToBreed, onFileMatch, polledOutlook, readHorn, seasonOf } =
   await import("../app/(admin)/admin/breeding/_components/workspace-logic.js");
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -386,7 +386,7 @@ describe("Workspace arithmetic", () => {
         ref.id === grandsire.id ? { name: "Old Sire", regNumber: "MA1" } : { name: "x" },
     };
 
-    const result = analysePairing({
+    const result = analyzePairing({
       sireRef: sire,
       damRef: dam,
       sireTests: free,
@@ -401,7 +401,7 @@ describe("Workspace arithmetic", () => {
     const fact = (label: string) => result.facts.find((entry) => entry.label === label)?.value;
     expect(fact("Relatedness")).toBe("12.5% — half-sibs or closer");
     expect(fact("Shared ancestors")).toBe("Old Sire MA1");
-    expect(fact("Coat colour")).toBe("Nothing to go on yet");
+    expect(fact("Coat color")).toBe("Nothing to go on yet");
     expect(result.refusal).toBe("These two are close.");
   });
 });

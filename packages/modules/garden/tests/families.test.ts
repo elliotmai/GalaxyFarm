@@ -9,14 +9,14 @@ import {
   gardenCropFor,
   gardenEntryFor,
   inferFamily,
-  normaliseFamily,
+  normalizeFamily,
   searchGardenCrops,
 } from "../src/domain/families.js";
 
 /**
  * The family is inferred, so the rotation guard needs no typing (§5.5).
  *
- * What these pin is the behaviour a gardener would notice: a tomato is a
+ * What these pin is the behavior a gardener would notice: a tomato is a
  * nightshade without anybody saying so, a family somebody did type wins, and
  * an old spelling of a family does not split one rotation into two.
  */
@@ -76,8 +76,8 @@ describe("cropFamily", () => {
 
   it("folds old family names so one rotation is not read as two", () => {
     expect(cropFamily({ name: "Onion", family: "Alliaceae" })).toBe(cropFamily({ name: "Onion" }));
-    expect(normaliseFamily("leguminosae")).toBe("Fabaceae");
-    expect(normaliseFamily("solanaceae ")).toBe("Solanaceae");
+    expect(normalizeFamily("leguminosae")).toBe("Fabaceae");
+    expect(normalizeFamily("solanaceae ")).toBe("Solanaceae");
   });
 });
 
@@ -138,7 +138,7 @@ describe("searchGardenCrops", () => {
     const families = new Set(GARDEN_CROPS.map((crop) => crop.family));
     expect(families.has("Alliaceae")).toBe(false);
     expect(families.has("Chenopodiaceae")).toBe(false);
-    for (const family of families) expect(normaliseFamily(family)).toBe(family);
+    for (const family of families) expect(normalizeFamily(family)).toBe(family);
   });
 });
 

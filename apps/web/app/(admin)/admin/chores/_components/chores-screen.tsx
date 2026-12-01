@@ -97,7 +97,7 @@ export function ChoresScreen({
   const day = dayLabel(date, today);
 
   // The first tab is named for the day it is showing. Stepping back to
-  // yesterday and finding a tab still labelled "Today" reads as the step
+  // yesterday and finding a tab still labeled "Today" reads as the step
   // having done nothing.
   const tabs = [
     { id: "today", label: day, adornment: progress.open === 0 ? undefined : progress.open },

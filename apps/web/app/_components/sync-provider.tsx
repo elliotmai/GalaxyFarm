@@ -158,7 +158,7 @@ export function SyncProvider({
    * Not an effect either, though, which is where it used to be. An effect
    * cannot run until after the first paint, so every screen under this
    * provider rendered once with no store to read from, painted a skeleton, and
-   * only then started opening the database. Doing it in the initialiser starts
+   * only then started opening the database. Doing it in the initializer starts
    * the connection during the render that mounts the surface, so the read is
    * already in flight — often already answered, from `live-records`' cache —
    * by the time a screen asks. `localStore` is idempotent, so React calling

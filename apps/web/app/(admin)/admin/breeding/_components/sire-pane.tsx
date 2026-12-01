@@ -29,7 +29,7 @@ import { sireValue } from "@/lib/sires";
  * brought across from the papers — sit a chip away, and the catalog search is
  * the same `/api/registry/search` the catalog screen asks.
  *
- * A catalog bull is pickable only once he is on file. Relatedness and colour
+ * A catalog bull is pickable only once he is on file. Relatedness and color
  * are walked off the pedigree, and a bull with no pedigree here would produce
  * a confident "no shared ancestors" that only means nobody looked — so a
  * result not yet brought across links to the catalog to do that, the one
@@ -182,7 +182,7 @@ export function SirePane({
             <ul aria-label="Catalog results" className={`border-t border-rule ${PICK_LIST}`}>
               {result.found.map((animal) => {
                 const match = onFileMatch(animal, outsiders);
-                const line = [`${animal.association} ${animal.regNumber}`, animal.colour]
+                const line = [`${animal.association} ${animal.regNumber}`, animal.color]
                   .filter(Boolean)
                   .join(" · ");
                 if (match !== undefined) {

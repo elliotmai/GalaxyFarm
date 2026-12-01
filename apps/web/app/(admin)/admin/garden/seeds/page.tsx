@@ -6,7 +6,7 @@ import { currentActor } from "@/lib/auth";
 export const metadata = { title: "What to grow" };
 
 /**
- * The seed box, and the catalogue underneath it (§5.5, §7 `/admin/garden/seeds`).
+ * The seed box, and the catalog underneath it (§5.5, §7 `/admin/garden/seeds`).
  *
  * Three entities on one screen because they are one idea in three layers: a
  * crop is what it is, a variety is which one, and a seed entry is how much of

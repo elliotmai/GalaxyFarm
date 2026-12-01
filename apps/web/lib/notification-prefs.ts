@@ -134,7 +134,7 @@ export async function saveSetting(
  * because push was the thing being configured".
  *
  * An address that belongs to nobody on the farm — a contact, a vet — gets the
- * default. There are no preferences to honour for somebody who has no account,
+ * default. There are no preferences to honor for somebody who has no account,
  * and no subscriptions either, so push quietly reaches nothing.
  */
 export function preferenceRouter(db?: Database): ChannelRouter {

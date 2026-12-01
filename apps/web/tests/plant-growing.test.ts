@@ -18,7 +18,7 @@ import {
  *
  * Recorded, as GBIF's are: CI cannot be assumed to reach growstuff.org.
  * `growstuff-search-borage.json` is the real search for "Borago officinalis"
- * (borage first, then a herb garden's worth of neighbours) and
+ * (borage first, then a herb garden's worth of neighbors) and
  * `growstuff-borage.json` the borage record, trimmed.
  */
 

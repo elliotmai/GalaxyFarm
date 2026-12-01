@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { GeoPoint, Property, Ulid, Zone } from "@galaxy-farm/core";
-import { METRES_PER_DEGREE_LATITUDE, metresPerDegreeLongitude } from "@galaxy-farm/ui";
+import { METERS_PER_DEGREE_LATITUDE, metersPerDegreeLongitude } from "@galaxy-farm/ui";
 import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 
 import {
-  METRES_PER_FOOT,
+  METERS_PER_FOOT,
   ROTATION_CLEAR,
   ROTATION_INSIDE_WINDOW,
   ROTATION_LAST_SEASON,
@@ -27,12 +27,12 @@ import {
  * The one thing here that no screen would show going wrong is the **round
  * trip**. A `Bed` keeps feet on a plan and the editor speaks lat/lng, so every
  * drawn corner crosses that seam twice — once to be drawn, once to be stored —
- * and a lat/lng swap or a metres-for-feet slip would still produce a rectangle
+ * and a lat/lng swap or a meters-for-feet slip would still produce a rectangle
  * on screen. It would just be the wrong rectangle, on ground nobody measured,
  * and the beds list would quietly disagree with the drawing.
  *
  * The rest is the same three questions `map-shapes.test.ts` asks of the
- * property: what colour a shape carries, which ground is drawn as in use, and
+ * property: what color a shape carries, which ground is drawn as in use, and
  * which chips land where.
  */
 
@@ -76,10 +76,10 @@ const CROPS = [NIGHTSHADE, BRASSICA];
 const VARIETIES = [CHEROKEE, RED_RUSSIAN];
 
 /** How far apart two coordinates are on the ground, north-south and east-west. */
-function metresBetween(from: GeoPoint, to: GeoPoint) {
+function metersBetween(from: GeoPoint, to: GeoPoint) {
   return {
-    east: (to.lng - from.lng) * metresPerDegreeLongitude(from.lat),
-    south: (from.lat - to.lat) * METRES_PER_DEGREE_LATITUDE,
+    east: (to.lng - from.lng) * metersPerDegreeLongitude(from.lat),
+    south: (from.lat - to.lat) * METERS_PER_DEGREE_LATITUDE,
   };
 }
 
@@ -113,9 +113,9 @@ describe("bed geometry", () => {
     const northEast = ring[1] as GeoPoint;
     const southWest = ring[3] as GeoPoint;
 
-    expect(metresBetween(northWest, northEast).east).toBeCloseTo(12 * METRES_PER_FOOT, 4);
-    expect(metresBetween(northWest, northEast).south).toBeCloseTo(0, 6);
-    expect(metresBetween(northWest, southWest).south).toBeCloseTo(3 * METRES_PER_FOOT, 4);
+    expect(metersBetween(northWest, northEast).east).toBeCloseTo(12 * METERS_PER_FOOT, 4);
+    expect(metersBetween(northWest, northEast).south).toBeCloseTo(0, 6);
+    expect(metersBetween(northWest, southWest).south).toBeCloseTo(3 * METERS_PER_FOOT, 4);
   });
 
   it("reads a drawn ring as the rectangle around it, whatever was clicked", () => {
@@ -160,7 +160,7 @@ describe("bed geometry", () => {
   });
 
   it("snaps to the foot, because that is what the tape says", () => {
-    expect(gardenGrid(ORIGIN)).toEqual({ metres: METRES_PER_FOOT, anchor: ORIGIN });
+    expect(gardenGrid(ORIGIN)).toEqual({ meters: METERS_PER_FOOT, anchor: ORIGIN });
   });
 });
 
@@ -212,12 +212,12 @@ describe("beds as shapes", () => {
 
   it("says nothing about rotation until somebody says what is going in", () => {
     // "Is this bed clear" is not a question a bed can answer on its own, so an
-    // uncoloured plan is the honest drawing rather than a missing feature.
+    // uncolored plan is the honest drawing rather than a missing feature.
     const [drawn] = bedShapes([north], [lastSeason], VARIETIES, CROPS, ORIGIN, NOW);
     expect(drawn?.rank).toBeUndefined();
   });
 
-  it("colours every bed for the family about to be planted", () => {
+  it("colors every bed for the family about to be planted", () => {
     const shapes = bedShapes(
       [north, south],
       [lastSeason],
@@ -293,8 +293,8 @@ describe("plantings as chips", () => {
     expect(chips[0]?.shapeId).toBe(north.id);
   });
 
-  it("gives one family one colour, and always names it", () => {
-    // The colour is the fast path and never the only one (§5.1): the accent
+  it("gives one family one color, and always names it", () => {
+    // The color is the fast path and never the only one (§5.1): the accent
     // travels with `accentLabel`, which the palette reads out as "family".
     const another = { ...CHEROKEE, id: id(92), name: "Roma" } as Variety;
     const chips = plantingChips(
@@ -315,7 +315,7 @@ describe("plantings as chips", () => {
     expect(byLabel.get("Red Russian · Kale")?.accentLabel).toBe("Brassicaceae");
   });
 
-  it("has no colour for a planting whose crop is gone", () => {
+  it("has no color for a planting whose crop is gone", () => {
     const orphan = planting({ id: id(60), bedId: north.id, varietyId: id(99) });
     const [chip] = plantingChips([orphan], VARIETIES, CROPS);
 
@@ -345,7 +345,7 @@ describe("bedReport", () => {
     expect(fillLabel(report.fill)).toBe("about 50% full");
   });
 
-  it("names the bad neighbours already sharing it", () => {
+  it("names the bad neighbors already sharing it", () => {
     const report = bedReport(
       raised,
       [

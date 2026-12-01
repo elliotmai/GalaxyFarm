@@ -13,7 +13,7 @@ import type { SpatialChip, SpatialDraft, SpatialShape } from "./types.js";
  * is a record, drawn from what is stored, and a draft is a gesture in
  * progress, drawn from what the caller is holding. Keeping the draft on top
  * and in white is what makes a half-traced pen legible over a pen that is
- * already there in the colour of its safety level.
+ * already there in the color of its safety level.
  */
 
 export function ShapeFigure({
@@ -40,7 +40,7 @@ export function ShapeFigure({
   if (ring.length < 3) return null;
 
   const step = rankOf(palette, shape.rank);
-  const colour = step?.color ?? "#FFFFFF";
+  const color = step?.color ?? "#FFFFFF";
   const dimmed = shape.resting === true || shape.inactive === true;
   const middle = centroid(ring);
 
@@ -72,13 +72,13 @@ export function ShapeFigure({
             },
           }
         : { "aria-hidden": true, pointerEvents: "none" as const })}
-      style={{ cursor: interactive ? "pointer" : "crosshair", color: colour }}
+      style={{ cursor: interactive ? "pointer" : "crosshair", color }}
     >
       <path
         d={pathData(ring, view)}
-        fill={colour}
+        fill={color}
         fillOpacity={fillOpacity}
-        stroke={colour}
+        stroke={color}
         strokeOpacity={dimmed ? 0.45 : 0.95}
         strokeWidth={selected ? 5 : dimmed ? 2 : 3}
         strokeLinejoin="round"

@@ -28,8 +28,8 @@ import {
   resolveCompositionFor,
   matingAllowed,
   matingDefectRisk,
-  predictCalfColour,
-  predictColour,
+  predictCalfColor,
+  predictColor,
   relatedness,
   registrationClasses,
   relatednessVerdict,
@@ -55,7 +55,7 @@ import { useRecords } from "@/lib/local/use-records";
  * three times and skipped the fourth:
  *
  * 1. **What will the calf be?** Each parent contributes half its own breeding.
- * 2. **What colour?** Both loci together — roan takes the colour Extension
+ * 2. **What color?** Both loci together — roan takes the color Extension
  *    gave it, so black through roan is a blue roan.
  * 3. **Are they too close?** Wright's coefficient over four generations, with
  *    the shared ancestors named rather than counted.
@@ -147,9 +147,9 @@ export function PairingPlanner({
   const eligibility = registrationClasses(composition);
 
   /**
-   * The calf's colour, off what can be *worked out* about the parents.
+   * The calf's color, off what can be *worked out* about the parents.
    *
-   * This used to need a hair card on both sides and so said "no colour
+   * This used to need a hair card on both sides and so said "no color
    * genotype on file" for every pairing anybody actually made — there is a
    * card for almost nothing here. A red cow is `e/e` whether or not a lab ever
    * said so, and a bull who has thrown a red calf carries red whatever his own
@@ -162,15 +162,15 @@ export function PairingPlanner({
   const coats = useMemo(() => coatResolver({ profiles, outsiders }), [profiles, outsiders]);
   const sireCoat = sireRef === undefined ? undefined : coats.of(sireRef);
   const damCoat = damRef === undefined ? undefined : coats.of(damRef);
-  const calfColour =
+  const calfColor =
     sireCoat === undefined || damCoat === undefined
       ? undefined
-      : predictCalfColour(sireCoat, damCoat);
+      : predictCalfColor(sireCoat, damCoat);
 
-  const colour =
+  const color =
     sireProfile?.coatGenotype === undefined || damProfile?.coatGenotype === undefined
       ? undefined
-      : predictColour(sireProfile.coatGenotype, damProfile.coatGenotype);
+      : predictColor(sireProfile.coatGenotype, damProfile.coatGenotype);
 
   const kinship =
     sireRef === undefined || damRef === undefined
@@ -192,7 +192,7 @@ export function PairingPlanner({
    * Bulls only.
    *
    * The list used to be every ancestor on file, cows included — and a cow
-   * picked as a sire produces a colour prediction, a relatedness figure and a
+   * picked as a sire produces a color prediction, a relatedness figure and a
    * breed makeup that all look perfectly ordinary and are all nonsense.
    */
   const sexes = inferAncestorSexes(outsiders, [...profiles, ...outsiders]);
@@ -261,7 +261,7 @@ export function PairingPlanner({
       {!chosen ? (
         <EmptyState
           title="Pick a sire and a dam"
-          detail="Breeding, colour, relatedness and defect risk for the calf."
+          detail="Breeding, color, relatedness and defect risk for the calf."
         />
       ) : (
         <>
@@ -413,9 +413,9 @@ export function PairingPlanner({
 
           <Section
             title="What color"
-            description="Both loci together, from the parents' coats and pedigrees. Roan takes the colour Extension gave it, so black through roan is a blue roan."
+            description="Both loci together, from the parents' coats and pedigrees. Roan takes the color Extension gave it, so black through roan is a blue roan."
           >
-            {calfColour === undefined || calfColour.outcomes.length === 0 ? (
+            {calfColor === undefined || calfColor.outcomes.length === 0 ? (
               <EmptyState
                 title="Nothing to go on yet"
                 detail={
@@ -423,14 +423,14 @@ export function PairingPlanner({
                     ? "That bull is not on file, so there is no coat and no pedigree to work from."
                     : damCoat === undefined
                       ? "That cow is not on file, so there is no coat and no pedigree to work from."
-                      : "Record a colour on each parent — that is usually enough."
+                      : "Record a color on each parent — that is usually enough."
                 }
               />
             ) : (
               <div className="flex flex-col gap-density">
                 <Card>
                   <div className="flex flex-col gap-3">
-                    {calfColour.outcomes.map((outcome) => (
+                    {calfColor.outcomes.map((outcome) => (
                       <div key={outcome.name} className="flex flex-col gap-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-density text-ink">{outcome.name}</span>
@@ -439,9 +439,9 @@ export function PairingPlanner({
                         <Meter value={outcome.chance} tone="action" />
                       </div>
                     ))}
-                    {calfColour.missing.length === 0 ? null : (
+                    {calfColor.missing.length === 0 ? null : (
                       <ul className="flex flex-col gap-1 text-sm text-muted">
-                        {calfColour.missing.map((line) => (
+                        {calfColor.missing.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
                       </ul>
@@ -449,10 +449,10 @@ export function PairingPlanner({
                   </div>
                 </Card>
 
-                {colour === undefined ? null : (
+                {color === undefined ? null : (
                   <Card title="Off the hair cards">
                     <div className="flex flex-col gap-3">
-                      {colour.outcomes.map((outcome) => (
+                      {color.outcomes.map((outcome) => (
                         <div key={outcome.label} className="flex flex-col gap-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-density text-ink">
@@ -481,20 +481,20 @@ export function PairingPlanner({
                   be four boxes of guesswork wearing the same clothes.
                 */}
                 <div className="grid grid-cols-1 gap-density md:grid-cols-2">
-                  {colour?.extensionSquare === undefined ? null : (
+                  {color?.extensionSquare === undefined ? null : (
                     <PunnettTable
                       title="Extension — black or red"
-                      square={colour.extensionSquare.map((row) =>
+                      square={color.extensionSquare.map((row) =>
                         row.map((cell) => writeExtension(cell.genotype)),
                       )}
                       sire={sireProfile?.coatGenotype?.extension ?? []}
                       dam={damProfile?.coatGenotype?.extension ?? []}
                     />
                   )}
-                  {colour?.roanSquare === undefined ? null : (
+                  {color?.roanSquare === undefined ? null : (
                     <PunnettTable
                       title="Roan — solid, roan or white"
-                      square={colour.roanSquare.map((row) =>
+                      square={color.roanSquare.map((row) =>
                         row.map((cell) => writeRoan(cell.genotype)),
                       )}
                       sire={sireProfile?.coatGenotype?.roan ?? []}
@@ -503,9 +503,9 @@ export function PairingPlanner({
                   )}
                 </div>
 
-                {colour === undefined ? null : (
+                {color === undefined ? null : (
                   <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
-                    {colour.caveats.map((caveat) => (
+                    {color.caveats.map((caveat) => (
                       <li key={caveat}>{caveat}</li>
                     ))}
                   </ul>

@@ -40,7 +40,7 @@ const MAX_GENERATIONS = 6;
 
 interface Node {
   readonly key: string;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly tested?: CattleProfile["coatGenotype"];
   readonly sire?: ParentRef | undefined;
   readonly dam?: ParentRef | undefined;
@@ -58,14 +58,14 @@ function index({ profiles, outsiders }: Herd) {
       // A cattle profile is written the first time somebody edits an animal's
       // breeding or genetics, so plenty of the herd has none — and one of ours
       // picked out of a dropdown certainly exists whether or not that row
-      // does. Returning nothing for her made the whole colour prediction
+      // does. Returning nothing for her made the whole color prediction
       // vanish with no explanation; an animal nobody has recorded anything
       // about is "nothing known", which is a different and far more useful
       // answer than "no such animal".
       if (profile === undefined) return { key: keyOf(ref) };
       return {
         key: keyOf(ref),
-        colour: profile.colour,
+        color: profile.color,
         ...(profile.coatGenotype === undefined ? {} : { tested: profile.coatGenotype }),
         sire: profile.sire,
         dam: profile.dam,
@@ -75,7 +75,7 @@ function index({ profiles, outsiders }: Herd) {
     if (outsider === undefined) return undefined;
     return {
       key: keyOf(ref),
-      colour: outsider.colour,
+      color: outsider.color,
       sire: outsider.sire,
       dam: outsider.dam,
     };
@@ -89,9 +89,9 @@ function index({ profiles, outsiders }: Herd) {
    * a page with forty cattle on it takes a second to draw.
    */
   const calves = new Map<string, Phenotype[]>();
-  const addCalf = (parent: ParentRef | undefined, colour: string | undefined) => {
+  const addCalf = (parent: ParentRef | undefined, color: string | undefined) => {
     if (parent === undefined) return;
-    const phenotype = readPhenotype(colour);
+    const phenotype = readPhenotype(color);
     if (phenotype.base === undefined && phenotype.pattern === undefined) return;
     const held = calves.get(keyOf(parent));
     if (held === undefined) calves.set(keyOf(parent), [phenotype]);
@@ -99,12 +99,12 @@ function index({ profiles, outsiders }: Herd) {
   };
 
   for (const profile of profiles) {
-    addCalf(profile.sire, profile.colour);
-    addCalf(profile.dam, profile.colour);
+    addCalf(profile.sire, profile.color);
+    addCalf(profile.dam, profile.color);
   }
   for (const outsider of outsiders) {
-    addCalf(outsider.sire, outsider.colour);
-    addCalf(outsider.dam, outsider.colour);
+    addCalf(outsider.sire, outsider.color);
+    addCalf(outsider.dam, outsider.color);
   }
 
   return { node, calves };
@@ -132,7 +132,7 @@ export function coatResolver(herd: Herd) {
     if (entry === undefined) return undefined;
     if (generation === 0 && done.has(entry.key)) return done.get(entry.key);
 
-    const observed = readPhenotype(entry.colour);
+    const observed = readPhenotype(entry.color);
     const deeper = generation < MAX_GENERATIONS && !seen.has(entry.key);
     const nextSeen = new Set(seen).add(entry.key);
 

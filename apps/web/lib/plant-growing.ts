@@ -13,7 +13,7 @@ import { growingFor, isEmptyGrowing, type GrowingFacts } from "@galaxy-farm/modu
  *    herb, the flower for the bees. Searched on the scientific name and the
  *    common name, and a candidate is taken only when its own scientific name
  *    is the one picked, so "borage" never comes back as rosemary because the
- *    search ranked a herb garden's neighbours together.
+ *    search ranked a herb garden's neighbors together.
  *
  * Server-side only, behind `/api/plants/growing`, cached for everybody, and
  * never an error on a form: no answer is `{}` and the fields stay as typed.
@@ -55,7 +55,7 @@ function fold(value: string | undefined): string {
     .trim();
 }
 
-/** Centimetres to the nearest inch — a spacing, not a measurement. */
+/** Centimeters to the nearest inch — a spacing, not a measurement. */
 function inches(cm: number): number {
   return Math.max(1, Math.round(cm / 2.54));
 }

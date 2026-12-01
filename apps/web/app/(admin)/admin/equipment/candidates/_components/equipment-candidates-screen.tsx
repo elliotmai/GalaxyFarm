@@ -54,7 +54,7 @@ import { CandidatePanel } from "./candidate-panel";
  * The comparison is the feature, and it sorts on **total acquisition cost**:
  * §5.1 is explicit that the sticker price "is the one number that never
  * decides anything", and a tractor three hundred miles away with a $900 haul
- * and a set of tyres to buy is not the cheap one.
+ * and a set of tires to buy is not the cheap one.
  *
  * §5.6 adds the two figures that make different machines comparable at all —
  * price per mile and price per hour — and both divide the all-in cost rather
@@ -185,7 +185,7 @@ export function EquipmentCandidatesScreen({
   /**
    * The plan becomes the fact (§5.1).
    *
-   * The machine is created first and the candidate marked realised only once
+   * The machine is created first and the candidate marked realized only once
    * it exists — a candidate claiming to have become a machine that was never
    * written would leave nothing to open and nothing to prompt for again.
    */
@@ -216,9 +216,9 @@ export function EquipmentCandidatesScreen({
 
     await api.update(candidate.id, {
       status: "purchased",
-      planStatus: "realised",
-      realisedAs: created.value.id,
-      realisedAt: new Date(),
+      planStatus: "realized",
+      realizedAs: created.value.id,
+      realizedAt: new Date(),
     } as Partial<PurchaseCandidate>);
 
     show({
@@ -258,11 +258,11 @@ export function EquipmentCandidatesScreen({
       recordName: candidate.title,
       entity: "candidate",
       dependents:
-        candidate.realisedAs === undefined
+        candidate.realizedAs === undefined
           ? []
           : [{ entity: "Machine", label: candidate.title, effect: "detached" as const }],
       consequence:
-        candidate.realisedAs === undefined
+        candidate.realizedAs === undefined
           ? "Marking it passed keeps the record and the reason. Deleting loses what you turned down and why."
           : "The machine it became stays in the fleet. Only the record of shopping for it is deleted.",
       action: "Delete",
@@ -514,7 +514,7 @@ export function EquipmentCandidatesScreen({
                   }
                   detail={
                     candidates.length === 0
-                      ? "Add the truck you keep opening the listing for, with hauling, inspection and tyres, so the comparison is on what it would really cost."
+                      ? "Add the truck you keep opening the listing for, with hauling, inspection and tires, so the comparison is on what it would really cost."
                       : undefined
                   }
                   action={

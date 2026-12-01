@@ -24,7 +24,7 @@ function violation(file: string, specifier: string, rule: string): string {
 }
 
 describe("spec §4.1 — dependency rules", () => {
-  it("the import graph is non-empty (the analyser is actually seeing files)", () => {
+  it("the import graph is non-empty (the analyzer is actually seeing files)", () => {
     // Guards against a silently broken walker turning every rule below into a
     // vacuous pass.
     expect(graph.length).toBeGreaterThan(0);

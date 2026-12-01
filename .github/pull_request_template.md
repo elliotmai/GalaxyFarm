@@ -15,13 +15,13 @@ cannot tell whether a confirmation dialog names the right dependents.
 - [ ] Input is validated by **one shared Zod schema**, imported by the form, the sync payload, and the API handler
 - [ ] Every destructive action **confirms first**, naming the record and what else it affects
 - [ ] Deletes write a **tombstone** and are restorable from Trash
-- [ ] Every new relationship declares its **delete behaviour** (`restrict` / `cascade` / `detach`)
+- [ ] Every new relationship declares its **delete behavior** (`restrict` / `cascade` / `detach`)
 - [ ] N/A — this PR touches no entities <!-- delete the boxes above if so -->
 
 ## Checks
 
 - [ ] Works offline (reads from the local store; writes go through the outbox)
-- [ ] Tests cover the behaviour, not just the happy path
+- [ ] Tests cover the behavior, not just the happy path
 - [ ] Spec updated if this changed a decision (§12 decision log)
 
 ## Screenshots

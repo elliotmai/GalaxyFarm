@@ -4,7 +4,7 @@ The candidate palettes, audited (docs/ui-redesign.md).
 
     python3 tools/palette-audit.py
 
-A palette is not a mood board — it is eight colours that have to survive being
+A palette is not a mood board — it is eight colors that have to survive being
 put next to each other, and §8 already insists that gets computed rather than
 eyeballed. The formulas below are a straight port of
 `packages/ui/src/tokens/contrast.ts`, so anything this prints can go into
@@ -22,7 +22,7 @@ ground at 3.07 and keeps black ink on it at 5.66.
 from reading as safety-scale green and measures it by saturation; a green
 *primary* is that problem one step louder, because it lands on every button on
 the screen rather than on a few resting pastures. A mid-tone pasture green sits
-14.4° of hue from safety level 1 at 1.02:1 — the same colour by every measure
+14.4° of hue from safety level 1 at 1.02:1 — the same color by every measure
 that matters. See REJECTED.
 """
 
@@ -34,8 +34,8 @@ def _channel(v):
     return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
 
 
-def luminance(hex_colour):
-    h = hex_colour.lstrip("#")
+def luminance(hex_color):
+    h = hex_color.lstrip("#")
     r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
     return 0.2126 * _channel(r) + 0.7152 * _channel(g) + 0.0722 * _channel(b)
 
@@ -45,9 +45,9 @@ def ratio(fg, bg):
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
 
-def saturation(hex_colour):
+def saturation(hex_color):
     """HSL saturation, 0–1. §8 measures the sage/safety-green distinction here."""
-    h = hex_colour.lstrip("#")
+    h = hex_color.lstrip("#")
     r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
     mx, mn = max(r, g, b), min(r, g, b)
     if mx == mn:
@@ -56,9 +56,9 @@ def saturation(hex_colour):
     return (mx - mn) / (2 - mx - mn) if li > 0.5 else (mx - mn) / (mx + mn)
 
 
-def hue(hex_colour):
+def hue(hex_color):
     import colorsys
-    h = hex_colour.lstrip("#")
+    h = hex_color.lstrip("#")
     rgb = tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
     return colorsys.rgb_to_hls(*rgb)[0] * 360
 
@@ -74,8 +74,8 @@ PALETTES = [
         "key": "registry",
         "name": "Registry Green",
         "family": "Green",
-        "story": "The colour the paperwork is printed in. Herd books, "
-                 "registration certificates and sale catalogues have used a "
+        "story": "The color the paperwork is printed in. Herd books, "
+                 "registration certificates and sale catalogs have used a "
                  "deep desaturated green for a century — which is the same "
                  "argument the redesign itself rests on.",
         "ground": "#f6f7f2", "surface": "#ffffff", "ink": "#171a16",
@@ -97,7 +97,7 @@ PALETTES = [
         "primary": "#4f5a1e", "on_primary": "#ffffff",
         "alert": "#8c3a2b", "ok": "#3f6b4a",
         "note": "Sits far enough from the safety greens in hue to keep confirm "
-                "as a separate colour, which the other two greens cannot.",
+                "as a separate color, which the other two greens cannot.",
     },
     {
         "key": "teal",
@@ -163,7 +163,7 @@ SAFETY = {1: "#2f6b3d", 2: "#3f8f4f", 3: "#bc811c", 4: "#c0392b", 5: "#8e1f14"}
 SAFETY_GREENS = (1, 2)
 
 # Kept as evidence rather than deleted. A mid-tone pasture green is the obvious
-# choice for a farm and it is the one colour a farm cannot use: at #1F6B43 it is
+# choice for a farm and it is the one color a farm cannot use: at #1F6B43 it is
 # 14.4° of hue from safety level 1 with near-identical luminance (1.02:1), so a
 # button and "this pen is safe to walk into" become the same green. Solving it
 # against the ramp only pushes it down onto Registry.
@@ -248,14 +248,14 @@ def report() -> int:
               f"satD {s:.2f}  contrast {l:.2f}  -> {verdict}{tail}")
 
     print("\n-- safety ramp, weakest contrast against any ground --")
-    for level, colour in sorted(SAFETY.items()):
-        worst = min(ratio(colour, p["ground"]) for p in PALETTES)
-        white, black = ratio("#ffffff", colour), ratio("#111111", colour)
+    for level, color in sorted(SAFETY.items()):
+        worst = min(ratio(color, p["ground"]) for p in PALETTES)
+        white, black = ratio("#ffffff", color), ratio("#111111", color)
         ink = "white" if white >= black else "black"
         if worst < AA_NON_TEXT:
             failures += 1
         state = "ok" if worst >= AA_NON_TEXT else "FAIL"
-        print(f"  level {level} {colour}  on ground {worst:5.2f} {state:5s}"
+        print(f"  level {level} {color}  on ground {worst:5.2f} {state:5s}"
               f"  ink {ink} ({max(white, black):.2f})")
 
     print("\n-- primary against alert, in degrees of hue --")

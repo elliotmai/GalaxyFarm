@@ -18,9 +18,9 @@ import {
 export const HEAT_INTENSITIES = ["standing", "strong", "moderate", "weak", "suspected"] as const;
 export type HeatIntensity = (typeof HEAT_INTENSITIES)[number];
 
-/** The bovine oestrous cycle. Eighteen to twenty-four days; twenty-one is the middle. */
-export const OESTRUS_CYCLE_DAYS = 21;
-export const OESTRUS_CYCLE_SPREAD_DAYS = 3;
+/** The bovine estrous cycle. Eighteen to twenty-four days; twenty-one is the middle. */
+export const ESTRUS_CYCLE_DAYS = 21;
+export const ESTRUS_CYCLE_SPREAD_DAYS = 3;
 
 export interface HeatRecord extends BaseRecord {
   readonly animalId: Ulid;
@@ -61,11 +61,11 @@ export function nextExpectedHeat(
   const [latest] = heatsFor(records, animalId);
   if (latest === undefined) return undefined;
 
-  const expected = addDays(latest.observedAt, OESTRUS_CYCLE_DAYS);
+  const expected = addDays(latest.observedAt, ESTRUS_CYCLE_DAYS);
   return {
-    from: addDays(expected, -OESTRUS_CYCLE_SPREAD_DAYS),
+    from: addDays(expected, -ESTRUS_CYCLE_SPREAD_DAYS),
     expected,
-    to: addDays(expected, OESTRUS_CYCLE_SPREAD_DAYS),
+    to: addDays(expected, ESTRUS_CYCLE_SPREAD_DAYS),
   };
 }
 
@@ -82,8 +82,8 @@ export function suspectedReturnToHeat(
   animalId: Ulid,
   bredOn: Date,
 ): HeatRecord | undefined {
-  const from = addDays(bredOn, OESTRUS_CYCLE_DAYS - OESTRUS_CYCLE_SPREAD_DAYS);
-  const to = addDays(bredOn, OESTRUS_CYCLE_DAYS + OESTRUS_CYCLE_SPREAD_DAYS);
+  const from = addDays(bredOn, ESTRUS_CYCLE_DAYS - ESTRUS_CYCLE_SPREAD_DAYS);
+  const to = addDays(bredOn, ESTRUS_CYCLE_DAYS + ESTRUS_CYCLE_SPREAD_DAYS);
 
   return heatsFor(records, animalId).find(
     (record) => record.observedAt >= from && record.observedAt <= to,

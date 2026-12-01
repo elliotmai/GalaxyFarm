@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 
 import {
-  animalSchema,
   can,
   contactSchema,
   encodeUlid,
@@ -10,7 +9,6 @@ import {
   type Animal,
   type Contact,
   type Role,
-  type TagColor,
   type Ulid,
   splitFullName,
 } from "@galaxy-farm/core";
@@ -18,9 +16,11 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   breedingGroupSchema,
   currentGroup,
+  dropHead,
   GROUP_SERVICE_LABELS,
   GROUP_SERVICES,
   groupDropOffSchema,
+  MAX_DROP_HEAD,
   phaseOf,
   type BreedingGroup,
   type GroupDropOff,
@@ -139,6 +139,8 @@ export interface BoardGroup {
     readonly pickUpOn?: string | undefined;
     readonly pickedUpOn?: string | undefined;
     readonly cows: readonly BoardGroupCow[];
+    /** Head they are bringing or have here, identified or not. */
+    readonly head: number;
     readonly notes?: string | undefined;
   }[];
   readonly notes?: string | undefined;
@@ -212,6 +214,7 @@ export async function boardGroups(
               ? {}
               : { pickedUpOn: dayIn(drop.pickedUpOn, timeZone) }),
             cows: drop.animalIds.flatMap(cow),
+            head: dropHead(drop),
             ...(drop.notes === undefined ? {} : { notes: drop.notes }),
           }));
         const ours = group.animalIds.flatMap(cow);
@@ -226,7 +229,7 @@ export async function boardGroups(
             ours.length +
             owners
               .filter((owner) => owner.pickedUpOn === undefined)
-              .reduce((sum, owner) => sum + owner.cows.length, 0),
+              .reduce((sum, owner) => sum + owner.head, 0),
           ours,
           owners,
           ...(group.notes === undefined ? {} : { notes: group.notes }),
@@ -356,9 +359,9 @@ export interface AddOwnerInput extends Keyed {
   /** `YYYY-MM-DD`; the group's start day when not said. */
   readonly droppedOffOn?: string | undefined;
   readonly pickUpOn?: string | undefined;
-  /** Tags on the cows they are bringing, if known. */
+  /** Tags of cows in their herd that are coming back, if known. */
   readonly tags?: readonly string[] | undefined;
-  /** How many head they are bringing in all, tagged or not. */
+  /** How many head they are bringing to this group in all. */
   readonly head?: number | undefined;
   readonly tagColor?: string | undefined;
   readonly service?: string | undefined;
@@ -376,15 +379,19 @@ export interface AddOwnerResult {
     readonly pickUpOn?: string | undefined;
     readonly service: string;
   };
-  /** Cows put on, by tag or stand-in name. */
+  /** Cows from their herd put on by tag, coming back again. */
   readonly added: readonly { readonly tag: string; readonly returning: boolean }[];
   /** Tags already on their drop-off in this group. */
   readonly already: readonly string[];
+  /** Tags not in their herd: those cows are identified when they arrive. */
+  readonly unmatched: readonly string[];
   /** Their head in this group once saved. */
   readonly headCount: number;
+  /** Their head in this group before, when they were in it already. */
+  readonly headBefore?: number | undefined;
 }
 
-const MAX_HEAD = 200;
+const MAX_HEAD = MAX_DROP_HEAD;
 
 export function addOwnerProblem(input: AddOwnerInput): string | undefined {
   const keyed = keyProblem(input);
@@ -414,10 +421,10 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
     return `Say how many head, up to ${MAX_HEAD}.`;
   }
   if (tags.every((tag) => tag.trim() === "") && (input.head ?? 0) === 0) {
-    return "Give their cows' tags or how many head.";
+    return "Say how many head they are bringing.";
   }
   if (input.tagColor !== undefined && !(TAG_COLORS as readonly string[]).includes(input.tagColor)) {
-    return `Tag colour is one of ${TAG_COLORS.join(", ")}.`;
+    return `Tag color is one of ${TAG_COLORS.join(", ")}.`;
   }
   if (
     input.service !== undefined &&
@@ -432,15 +439,14 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
 }
 
 /**
- * Put an owner and the cows they are bringing into a group, as the group
- * screen's Add owner does, except that the cows are *expected* rather than
- * off the trailer: they are not fed or counted on the place until somebody
- * marks them arrived there.
+ * Put an owner into a group with how many head they are bringing, as the
+ * group screen's Add owner does. No cows are made for them: when they arrive,
+ * each is identified on the group screen, from their herd or as a new cow.
  *
- * Tags name cows: one this owner has brought before is the same animal again
- * (so her history stays one), anything else is a new cow of theirs. Head
- * beyond the tags get stand-in names ("Butch cow 3") until their tags are put
- * in. An owner already in the group gets the cows added to their drop-off.
+ * Tags name cows already in their herd, put on as *expected* (the same animal
+ * again, so her history stays one). A tag not in their herd is only reported
+ * back. Head is their total in the group: an owner already in it gets their
+ * count set to it, never added to, so the same write twice changes nothing.
  */
 export async function addBoardOwner(
   token: ApiToken,
@@ -533,7 +539,8 @@ export async function addBoardOwner(
     (input.service as GroupService | undefined) ?? existing?.service ?? "full";
   const notes = input.notes?.trim() || existing?.notes;
 
-  // The cows.
+  // The cows. Only cows already in their herd are named now; the rest are a
+  // head count, identified at the trailer (Eli, 2026-12-01).
   const theirs = animals.filter(
     (animal) =>
       live(animal) &&
@@ -552,82 +559,37 @@ export async function addBoardOwner(
   ];
   const added: { tag: string; returning: boolean }[] = [];
   const already: string[] = [];
+  const unmatched: string[] = [];
   const animalIds = [...(existing?.animalIds ?? [])];
-  const fresh = {
-    propertyId,
-    createdAt: now,
-    updatedAt: now,
-    species: "cattle",
-    sex: "female",
-    dobIsEstimate: true,
-    status: "expected",
-    ownership: "client",
-    ownerId: owner.id,
-    safetyLevel: 1,
-    photoKeys: [],
-  } as const;
-  let n = 1;
   for (const tag of tags) {
     const known = theirs.find((animal) => norm(animal.tagNumber) === norm(tag));
-    if (known !== undefined && onDrop.has(known.id)) {
+    if (known === undefined) {
+      unmatched.push(tag);
+      continue;
+    }
+    if (onDrop.has(known.id)) {
       already.push(tagOf(known));
       continue;
     }
-    if (known !== undefined) {
-      animalIds.push(known.id);
-      added.push({ tag: tagOf(known), returning: true });
-      if (known.status === "departed") {
-        writes.push({
-          entity: "animals",
-          operation: "update",
-          recordId: known.id,
-          before: known,
-          after: { ...known, status: "expected", updatedAt: now },
-        });
-      }
-      continue;
-    }
-    const cow = {
-      ...fresh,
-      id: keyedId(input.key, at, n++),
-      tagNumber: tag,
-      ...(input.tagColor === undefined ? {} : { tagColor: input.tagColor as TagColor }),
-    } as Animal;
-    if (!animalSchema.safeParse(cow).success)
-      return { ok: false, error: `Tag ${tag} could not be saved.` };
-    animalIds.push(cow.id);
-    added.push({ tag, returning: false });
-    writes.push({ entity: "animals", operation: "create", recordId: cow.id, after: cow });
-  }
-  const untagged = Math.max(0, (input.head ?? 0) - tags.length);
-  if (untagged > 0) {
-    const first = owner.name.trim().split(/\s+/)[0] || "Their";
-    const standIns = theirs.filter(
-      (animal) =>
-        animal.tagNumber === undefined && animal.name?.startsWith(`${first} cow `) === true,
-    ).length;
-    let named = 0;
-    for (let k = 1; k <= untagged; k++) {
-      // Made by this same write before (a retried confirm): already theirs.
-      const made = animals.find((animal) => animal.id === keyedId(input.key, at, 100 + k));
-      if (input.key !== undefined && made !== undefined) {
-        if (!animalIds.includes(made.id)) animalIds.push(made.id);
-        already.push(tagOf(made));
-        continue;
-      }
-      named++;
-      const cow = {
-        ...fresh,
-        id: keyedId(input.key, at, 100 + k),
-        name: `${first} cow ${standIns + named}`,
-      } as Animal;
-      if (!animalSchema.safeParse(cow).success)
-        return { ok: false, error: "Those cows could not be saved." };
-      animalIds.push(cow.id);
-      added.push({ tag: cow.name!, returning: false });
-      writes.push({ entity: "animals", operation: "create", recordId: cow.id, after: cow });
+    animalIds.push(known.id);
+    added.push({ tag: tagOf(known), returning: true });
+    if (known.status === "departed") {
+      writes.push({
+        entity: "animals",
+        operation: "update",
+        recordId: known.id,
+        before: known,
+        after: { ...known, status: "expected", updatedAt: now },
+      });
     }
   }
+  // Head is their total in this group, so sending it again changes nothing.
+  const expectedHead = Math.max(
+    input.head ?? 0,
+    animalIds.length,
+    existing === undefined || input.head !== undefined ? 0 : dropHead(existing),
+  );
+  const before = existing === undefined ? undefined : dropHead(existing);
 
   const dropId = existing?.id ?? keyedId(input.key, at, 99);
   const drop: GroupDropOff = {
@@ -642,6 +604,7 @@ export async function addBoardOwner(
     droppedOffOn,
     ...(pickUpOn === undefined ? {} : { pickUpOn }),
     animalIds,
+    expectedHead,
     service,
     ...(service === "own_cidr"
       ? { ownerPullsCidrs: input.ownerPullsCidrs ?? existing?.ownerPullsCidrs ?? false }
@@ -675,10 +638,22 @@ export async function addBoardOwner(
     },
     added,
     already,
-    headCount: animalIds.length,
+    unmatched,
+    headCount: expectedHead,
+    ...(before === undefined ? {} : { headBefore: before }),
   };
   if (input.dryRun === true) return { ok: true, saved: false, ...result };
-  if (added.length === 0) return { ok: true, saved: false, ...result };
+  const changed =
+    existing === undefined ||
+    added.length > 0 ||
+    expectedHead !== (existing.expectedHead ?? existing.animalIds.length) ||
+    writes.some((write) => write.entity === "contacts") ||
+    (input.droppedOffOn !== undefined &&
+      droppedOffOn.getTime() !== existing.droppedOffOn.getTime()) ||
+    (input.pickUpOn !== undefined && pickUpOn?.getTime() !== existing.pickUpOn?.getTime()) ||
+    (input.service !== undefined && service !== existing.service) ||
+    ((input.notes?.trim() || undefined) !== undefined && notes !== existing.notes);
+  if (!changed) return { ok: true, saved: false, ...result };
   const saved = await writeRecords(db, propertyId, apiTokenDeviceId(token), writes, now);
   return saved.ok ? { ok: true, saved: true, ...result } : saved;
 }

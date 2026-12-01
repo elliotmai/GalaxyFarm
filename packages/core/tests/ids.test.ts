@@ -32,7 +32,7 @@ describe("ULID", () => {
     expect(encodeUlid(at, constantRandom(0))).not.toBe(encodeUlid(at, constantRandom(0.9)));
   });
 
-  it("recognises its own output", () => {
+  it("recognizes its own output", () => {
     expect(isUlid(encodeUlid(Date.now(), constantRandom(0.25)))).toBe(true);
   });
 

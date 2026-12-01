@@ -27,7 +27,7 @@ import { describePlanLine } from "@/lib/feed-lines";
  * A health record, as care that may come round again.
  *
  * The label is the product where there is one — "Rabies" and "Bravecto" are
- * what somebody would ask about, and two vaccinations both labelled
+ * what somebody would ask about, and two vaccinations both labeled
  * `vaccination` would satisfy each other's boosters.
  */
 export function careRecordsFor(records: readonly HealthRecord[]): PetCareRecord[] {

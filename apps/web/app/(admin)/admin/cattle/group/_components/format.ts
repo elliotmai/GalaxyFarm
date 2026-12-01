@@ -81,7 +81,7 @@ export const TAG_BUTTON =
   "flex min-h-14 min-w-16 items-center justify-center rounded-density border-2 px-3 py-2 font-heading text-xl font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 /**
- * A tag you tap: the coloured tag face fills it, the border says its state,
+ * A tag you tap: the colored tag face fills it, the border says its state,
  * and a strip under the face says it in words.
  */
 export const TAG_TILE =

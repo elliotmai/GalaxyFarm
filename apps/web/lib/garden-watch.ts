@@ -28,7 +28,7 @@ import { varietyLabel } from "@/lib/garden";
  *   nothing else. §5.5 is explicit — "notifications fire only for what's *in
  *   the plan*, not the whole seed catalog" — and the reason is arithmetic: a
  *   seed box holds forty varieties, each with a spring window and most with a
- *   fall one, so a catalogue-wide alert would be eighty emails a year about
+ *   fall one, so a catalog-wide alert would be eighty emails a year about
  *   work nobody had decided to do. The general planting calendar stays
  *   browseable for the rest.
  * - **A frost warning** fires on the forecast, during the growing season, at

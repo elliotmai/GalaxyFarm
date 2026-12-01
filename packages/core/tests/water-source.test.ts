@@ -145,7 +145,7 @@ describe("covers — the job that has to happen before the freeze, not during it
 
 describe("freeze-day chores — one per tank, not one per zone", () => {
   it("produces four chores for eight zones", () => {
-    // The bug this modelling exists to prevent: per-zone, this would be eight.
+    // The bug this modeling exists to prevent: per-zone, this would be eight.
     const targets = freezeCheckTargets(sources, zones);
 
     expect(targets).toHaveLength(4);

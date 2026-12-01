@@ -21,7 +21,7 @@ import type { HTMLAttributes, ReactNode } from "react";
  * `subtitle` and `description` were documented as one line and handed
  * paragraphs: a hundred and ninety-nine of them, median 116 characters. The
  * first fix folded everything after the first sentence behind "More", which
- * still left a grey sentence above every heading on every screen.
+ * still left a gray sentence above every heading on every screen.
  *
  * So a header now carries facts only — "42 head", "Deleted records" — and an
  * explanation goes behind a `?` beside the title. Short single-sentence text is
@@ -251,7 +251,7 @@ export function DetailList({ items, columns = 2 }: DetailListProps) {
  * and the badge slot removed and every other line the same — same wrapper,
  * same label, same figure, same hint. Two components that differ by three
  * pixels are not two components; they are one component and a screen that
- * looks subtly unlike its neighbour for no reason anybody can name.
+ * looks subtly unlike its neighbor for no reason anybody can name.
  */
 export function StatRow({ children }: { readonly children: ReactNode }) {
   return <div className="gf-stat-row">{children}</div>;

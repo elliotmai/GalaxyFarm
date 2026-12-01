@@ -20,22 +20,22 @@ import {
 import type { Ulid } from "@galaxy-farm/core";
 import {
   carries,
-  catalogueParentPatch,
-  catalogueRecord,
+  catalogParentPatch,
+  catalogRecord,
   describeBreed,
   externalAnimalSchema,
   isKnownFree,
-  MAX_CATALOGUE_GENERATIONS,
+  MAX_CATALOG_GENERATIONS,
   mergeRegistration,
-  planCatalogueImport,
+  planCatalogImport,
   READABLE_REGISTRIES,
   registrationUrl,
   reviveRegistryAnimal,
   semenInventorySchema,
   STATUS_LABELS,
   DEFECT_NAMES,
-  type CataloguePlan,
-  type CatalogueRow,
+  type CatalogPlan,
+  type CatalogRow,
   type ExternalAnimal,
   type GeneticTest,
   type RegistryAnimal,
@@ -57,7 +57,7 @@ import { useRecords } from "@/lib/local/use-records";
  * It is kept apart from the Ancestors screen because the two are trusted
  * differently. The ancestors are the pedigree behind this herd: a few dozen
  * records, corrected by hand when a page is misread, and the thing every
- * relatedness figure and colour prediction is drawn from. The catalog is
+ * relatedness figure and color prediction is drawn from. The catalog is
  * somebody else's crawl. Merging them would bury the thirty records that
  * matter and let a mistyped crawl quietly rewrite a pedigree built by hand.
  *
@@ -106,9 +106,9 @@ const papersOf = (animal: RegistryAnimal): string =>
     .map((entry) => `${entry.association} ${entry.regNumber}`)
     .join(", ");
 
-/** Colour and horns, the two things read off a straw catalogue at a glance. */
+/** Color and horns, the two things read off a straw catalog at a glance. */
 const lookOf = (animal: RegistryAnimal): string | undefined =>
-  [animal.colour, animal.hornStatus].filter(Boolean).join(" · ") || undefined;
+  [animal.color, animal.hornStatus].filter(Boolean).join(" · ") || undefined;
 
 /**
  * The one chip a result row carries.
@@ -186,7 +186,7 @@ export function CatalogScreen({
   const [opened, setOpened] = useState<
     | {
         readonly animal: RegistryAnimal;
-        readonly plan: CataloguePlan;
+        readonly plan: CatalogPlan;
         readonly generations: number;
       }
     | undefined
@@ -275,7 +275,7 @@ export function CatalogScreen({
         const subject = reviveRegistryAnimal(detail.animal);
         const pedigree = detail.pedigree.map(reviveRegistryAnimal);
 
-        const plan = planCatalogueImport(subject, pedigree, onFile);
+        const plan = planCatalogImport(subject, pedigree, onFile);
         setOpened({ animal: subject, plan, generations });
         // Certain matches are not a decision — they are the same animal. Only
         // the proposals start unticked.
@@ -302,7 +302,7 @@ export function CatalogScreen({
     setBringing(true);
 
     const ids = new Map<string, Ulid>();
-    const written: { row: CatalogueRow; existing?: ExternalAnimal | undefined }[] = [];
+    const written: { row: CatalogRow; existing?: ExternalAnimal | undefined }[] = [];
     let created = 0;
     let merged = 0;
 
@@ -332,7 +332,7 @@ export function CatalogScreen({
         }
 
         const outcome = await api.create(
-          catalogueRecord(row) as Omit<
+          catalogRecord(row) as Omit<
             ExternalAnimal,
             "id" | "propertyId" | "createdAt" | "updatedAt"
           >,
@@ -349,7 +349,7 @@ export function CatalogScreen({
         const id = ids.get(entry.row.key);
         if (id === undefined) continue;
 
-        const patch = catalogueParentPatch(entry.row, ids, entry.existing);
+        const patch = catalogParentPatch(entry.row, ids, entry.existing);
         if (patch === undefined) continue;
 
         await api.update(id, patch);
@@ -554,7 +554,7 @@ export function CatalogScreen({
       ) : (
         <ResultList
           found={result.found}
-          onOpen={(animal) => void open(animal, MAX_CATALOGUE_GENERATIONS)}
+          onOpen={(animal) => void open(animal, MAX_CATALOG_GENERATIONS)}
         />
       )}
 
@@ -570,7 +570,7 @@ export function CatalogScreen({
         app rather than a gap in the crawl.
       */}
       {/*
-        A filter that removes everything looks exactly like a catalogue that
+        A filter that removes everything looks exactly like a catalog that
         does not hold the animal — an empty table — and the two are fixed in
         completely different places. Two ways it happens and neither shows from
         outside: the registry filter matches the *registration*, so a bull
@@ -604,7 +604,7 @@ export function CatalogScreen({
 
       {opening && opened === undefined ? (
         <p role="status" className="text-sm text-muted">
-          Reading the pedigree, {MAX_CATALOGUE_GENERATIONS} generations back…
+          Reading the pedigree, {MAX_CATALOG_GENERATIONS} generations back…
         </p>
       ) : null}
 
@@ -677,7 +677,7 @@ function ResultList({
       <div aria-hidden="true" className={`hidden gap-4 px-4 py-2 gf-label md:grid ${columns}`}>
         <span>Name</span>
         <span>Registration</span>
-        <span>Colour · horn</span>
+        <span>Color · horn</span>
         <span>Born</span>
         <span>Tests</span>
       </div>
@@ -789,7 +789,7 @@ function AddToTank({
 /**
  * The preview, which is the whole point of the screen.
  *
- * Everything this would write, what it recognised, and what it is only
+ * Everything this would write, what it recognized, and what it is only
  * guessing at — before a single record is created. A wrong merge welds two
  * animals' descendants together and nothing looks unusual afterwards, so the
  * guesses are ticked by a person and the certainties are not asked about.
@@ -809,7 +809,7 @@ function BringAcross({
   onCancel,
   onConfirm,
 }: {
-  readonly opened: { animal: RegistryAnimal; plan: CataloguePlan; generations: number };
+  readonly opened: { animal: RegistryAnimal; plan: CatalogPlan; generations: number };
   readonly merging: ReadonlySet<string>;
   readonly setMerging: (next: ReadonlySet<string>) => void;
   readonly busy: boolean;
@@ -859,7 +859,7 @@ function BringAcross({
               onChange={(event) => onGenerations(Number(event.target.value))}
               className="min-h-target rounded-density border border-edge bg-panel px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action"
             >
-              {Array.from({ length: MAX_CATALOGUE_GENERATIONS + 1 }, (_, count) => (
+              {Array.from({ length: MAX_CATALOG_GENERATIONS + 1 }, (_, count) => (
                 <option key={count} value={count}>
                   {count === 0 ? "No ancestors" : `${count} generation${count === 1 ? "" : "s"}`}
                 </option>
@@ -903,7 +903,7 @@ function BringAcross({
         items={[
           { label: "Sex", value: animal.sex ?? "—" },
           { label: "DOB", value: dayOf(animal.dob) },
-          { label: "Color", value: animal.colour ?? "—" },
+          { label: "Color", value: animal.color ?? "—" },
           { label: "Horns", value: animal.hornStatus ?? "—" },
           { label: "Tattoo", value: animal.tattoo ?? "—" },
           { label: "Class on the papers", value: animal.classification ?? "—" },

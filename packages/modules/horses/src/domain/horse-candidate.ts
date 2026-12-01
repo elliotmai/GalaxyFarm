@@ -71,7 +71,7 @@ export interface HorseCandidateDetail {
 /**
  * A hand is four inches, so the decimal runs .0 to .3.
  *
- * 15.4 hands is not a height — it is somebody typing centimetres or guessing.
+ * 15.4 hands is not a height — it is somebody typing centimeters or guessing.
  * Exported because the form checks it while the number is being typed and the
  * schema checks it on the way in: one rule with two callers, so the message on
  * the field and the reason the save was refused cannot drift apart.
@@ -115,7 +115,7 @@ export function describeHeight(hands: number | undefined): string | undefined {
 }
 
 /**
- * What to ask about before travelling to see one.
+ * What to ask about before traveling to see one.
  *
  * Same shape as the equipment concerns and for the same reason: a list, not a
  * score. §5.1's comparison view exists for a decision made away from the

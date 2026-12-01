@@ -86,7 +86,7 @@ describe("feedTypeSchema", () => {
 
   it("refuses a unit feed is not bought in", () => {
     // The kernel's unit list covers doses and acres too. A feed measured in
-    // millilitres is a medicine somebody filed in the wrong place.
+    // milliliters is a medicine somebody filed in the wrong place.
     expect(feedTypeSchema.safeParse({ ...hay, unit: "ml" }).success).toBe(false);
   });
 });
@@ -505,7 +505,7 @@ describe("herdDemand", () => {
     expect(unconvertible).toEqual([HAY]);
   });
 
-  it("takes a ration for a feed that has left the catalogue at face value", () => {
+  it("takes a ration for a feed that has left the catalog at face value", () => {
     const { perDay } = herdDemand({ plans: [plan()], feeds: [], animals: onFarm(...COWS) });
     expect(perDay.get(HAY)).toBeCloseTo(1, 6);
   });

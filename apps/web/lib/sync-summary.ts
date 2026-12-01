@@ -31,7 +31,7 @@ const HOW: Readonly<Record<OutboxEntry["operation"], string>> = {
   delete: "deleted",
 };
 
-/** Store names that do not singularise by dropping an "s". */
+/** Store names that do not singularize by dropping an "s". */
 const WORDS: Readonly<Record<string, string>> = {
   animals: "Animal",
   tasks: "Chore",

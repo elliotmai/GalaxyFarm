@@ -135,9 +135,9 @@ describe("planting windows", () => {
     expect(alerts).toEqual([]);
   });
 
-  it("says nothing about a plan that has already been realised or abandoned", () => {
+  it("says nothing about a plan that has already been realized or abandoned", () => {
     const closed = [
-      plan({ id: id(35), planStatus: "realised", realisedAs: id(50) }),
+      plan({ id: id(35), planStatus: "realized", realizedAs: id(50) }),
       plan({ id: id(36), planStatus: "abandoned", abandonedReason: "No room" }),
     ];
 
@@ -214,7 +214,7 @@ describe("frost warnings", () => {
     expect(frostAlerts([day(on(2026, 4, 3), 41)], "8b", settings)).toEqual([]);
   });
 
-  it("honours a threshold the property has moved", () => {
+  it("honors a threshold the property has moved", () => {
     // §6 makes every threshold configurable, and a farm in a frost pocket will
     // want to hear about 40 °F.
     const alerts = frostAlerts([day(on(2026, 4, 3), 39)], "8b", { frostF: 40, hardFreezeF: 28 });

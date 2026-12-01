@@ -448,7 +448,7 @@ def desktop_animal(p):
 
     facts = ""
     for k, v in (("Date of birth", "14 March 2022"), ("Registration", "MA 4612093"),
-                 ("Breed", "Maine-Anjou"), ("Colour", "Black, white face"),
+                 ("Breed", "Maine-Anjou"), ("Color", "Black, white face"),
                  ("Sire", "Ridgeline Monarch"), ("Dam", "Galaxy Farm Willow"),
                  ("Halter", "Red"), ("Acquired", "Born on farm")):
         facts += (f'<div style="display:flex;flex-direction:column;gap:2px">{lbl(p, k, 9)}'
@@ -1467,7 +1467,7 @@ code {{ font-family:"IBM Plex Mono",monospace; font-size:.85em; }}
     These are compositions, not a running app. They settle how the palette
     behaves across surfaces, states and densities, which is what the choice
     turns on — but the weight chart's crosshair, the sheet's drag, and the tab
-    strip's keyboard behaviour are all real work that these pages only imply.
+    strip's keyboard behavior are all real work that these pages only imply.
   </p>
 </section>
 

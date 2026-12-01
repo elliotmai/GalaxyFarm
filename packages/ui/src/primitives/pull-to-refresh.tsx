@@ -56,8 +56,8 @@ export function PullToRefresh({
     const y = event.touches[0]?.clientY;
     if (origin === undefined || y === undefined) return;
 
-    const travelled = y - origin;
-    if (travelled <= 0) {
+    const traveled = y - origin;
+    if (traveled <= 0) {
       // Pulled back up past where it started: abandon rather than sit at
       // zero, so the next downward move is a fresh scroll and not a
       // resumed pull.
@@ -69,14 +69,14 @@ export function PullToRefresh({
     // Square-root resistance: the first pixels move nearly one-for-one and
     // it gets progressively heavier, which is what makes the gesture feel
     // attached to something rather than linear and slack.
-    setPull(Math.min(MAX_PULL, Math.sqrt(travelled) * RESISTANCE + travelled / RESISTANCE));
+    setPull(Math.min(MAX_PULL, Math.sqrt(traveled) * RESISTANCE + traveled / RESISTANCE));
   }, []);
 
   const end = useCallback(async () => {
-    const travelled = pull;
+    const traveled = pull;
     startY.current = undefined;
 
-    if (travelled < PULL_THRESHOLD || busy) {
+    if (traveled < PULL_THRESHOLD || busy) {
       setPull(0);
       return;
     }

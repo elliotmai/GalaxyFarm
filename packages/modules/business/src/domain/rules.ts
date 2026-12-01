@@ -22,7 +22,7 @@ export const RULE_IDS = [
   "bull-ringed-by-eight-months",
   "bull-departs-by-ten-months",
   "depart-by-twelve-months",
-  "behaviour-termination",
+  "behavior-termination",
   "owner-pays-consumables",
   "owner-liability",
 ] as const;
@@ -85,7 +85,7 @@ export const BOARDING_RULES: readonly BoardingRule[] = [
     ageMonths: 12,
     appliesTo: "heifers-and-steers",
   },
-  { id: "behaviour-termination", statement: "Behavior termination clause", enforcement: "manual" },
+  { id: "behavior-termination", statement: "Behavior termination clause", enforcement: "manual" },
   {
     id: "owner-pays-consumables",
     statement: "Owner pays feed & supplies",

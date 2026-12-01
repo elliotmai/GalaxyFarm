@@ -123,7 +123,7 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  * 7 — the rest of §5.2: health, heats, the medicine fridge, the semen tank,
  *     sync protocols, processing, what animals cost and brought, and the
  *     genetic plan.
- * 8 — the feed catalogue, so a plan's lines can name what they feed (§5.3).
+ * 8 — the feed catalog, so a plan's lines can name what they feed (§5.3).
  * 12 — the flock, its headcount log, and the eggs (§5.4).
  * 13 — the Kit: the fleet with its meters, rules, service and fuel (§5.6), and
  *      the supply shelf with its purchases, usage and durables (§5.11).
@@ -138,7 +138,7 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  *      housesitter board leads with (§5.10).
  * 18 — breeding groups: the round, the owners' drop-offs and each protocol
  *      step done for a cow (§5.2).
- * 19 — GLXY's show string: each calf on the programme, what was worked on and
+ * 19 — GLXY's show string: each calf on the program, what was worked on and
  *      each barn day step ticked, and the shows (§5.7).
  * 20 — owner herds: notes about animals, and animals moving between herds.
  */
@@ -162,7 +162,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   animalNotes: ["body"],
   // A move between herds is found through the animal.
   ownershipChanges: ["notes"],
-  cattleProfiles: ["colour", "markings"],
+  cattleProfiles: ["color", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],

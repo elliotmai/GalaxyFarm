@@ -68,7 +68,7 @@ import { useRecords } from "@/lib/local/use-records";
  * header's only line, so what the figures cover is never a click away.
  *
  * **Every report states its window and what it could not price.** A herd whose
- * feed has never been catalogued shows a flattering profit; a total that did
+ * feed has never been cataloged shows a flattering profit; a total that did
  * not say so would be arithmetically right and practically misleading, and
  * these are numbers somebody makes a decision on.
  */
@@ -208,7 +208,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
     { key: "sold", header: "Sold lb", render: (row) => row.poundsSold },
     {
       key: "perlb",
-      header: "$/lb realised",
+      header: "$/lb realized",
       render: (row) => (row.pricePerLbSold === undefined ? "—" : formatMoney(row.pricePerLbSold)),
     },
     { key: "revenue", header: "Revenue", render: (row) => formatMoney(row.revenue) },
@@ -448,7 +448,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
           ) : active === "yields" ? (
             <Section
               title="Processing yields"
-              description="Dressing against the rail, cutting yield against the box, and what a pound realised. 60–64% is an ordinary dressing range for finished beef."
+              description="Dressing against the rail, cutting yield against the box, and what a pound realized. 60–64% is an ordinary dressing range for finished beef."
               actions={
                 <Button
                   onClick={() =>
@@ -466,7 +466,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
                         },
                         { header: "Kept lb", value: (row) => row.poundsKept },
                         { header: "Sold lb", value: (row) => row.poundsSold },
-                        { header: "$/lb realised", value: (row) => row.pricePerLbSold },
+                        { header: "$/lb realized", value: (row) => row.pricePerLbSold },
                         { header: "Revenue", value: (row) => row.revenue },
                       ],
                       yields,

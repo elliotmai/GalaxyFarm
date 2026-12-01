@@ -10,7 +10,7 @@ export const metadata = { title: "Show calves" };
 export const dynamic = "force-dynamic";
 
 /**
- * The owner's show calves on the GLXY programme (spec §5.7; Eli, 2026-12-01):
+ * The owner's show calves on the GLXY program (spec §5.7; Eli, 2026-12-01):
  * how she is coming along, the milestones she has reached, her shows and how
  * she did, photos, and the bill so far, feed and service by the day.
  */
@@ -42,7 +42,7 @@ export default async function AccountShowsPage() {
       ) : view.calves.length === 0 ? (
         <EmptyState
           title="No show calves with us"
-          detail="When a calf of yours is on the programme, her progress, photos and bill show here."
+          detail="When a calf of yours is on the program, her progress, photos and bill show here."
         />
       ) : (
         view.calves.map((calf) => <Calf key={calf.id} calf={calf} timeZone={timeZone} />)

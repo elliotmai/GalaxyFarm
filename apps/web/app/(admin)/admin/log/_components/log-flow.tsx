@@ -49,7 +49,7 @@ import { WhoStep } from "./who-step";
  * logged here and a weight logged on the weights screen are the same thing.
  *
  * On a phone it covers the whole screen, tab bar included — it is a task, not
- * a place — and on a desk it sits in a centred column.
+ * a place — and on a desk it sits in a centered column.
  */
 
 const DETAILS: Readonly<Record<LogKind, ComponentType<DetailsProps>>> = {

@@ -75,12 +75,12 @@ describe("dueNotifications", () => {
     expect(dueNotifications([candidate()], [], AT)).toHaveLength(1);
   });
 
-  it("honours a per-trigger opt-out", () => {
+  it("honors a per-trigger opt-out", () => {
     expect(dueNotifications([candidate()], [setting({ enabled: false })], AT)).toEqual([]);
     expect(dueNotifications([candidate()], [setting({ channel: "none" })], AT)).toEqual([]);
   });
 
-  it("honours a longer lead time", () => {
+  it("honors a longer lead time", () => {
     const early = dueNotifications(
       [candidate()],
       [setting({ leadDays: 30 })],

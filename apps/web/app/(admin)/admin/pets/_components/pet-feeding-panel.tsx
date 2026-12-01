@@ -46,7 +46,7 @@ export function PetFeedingPanel({
 
   if (loading) return <p className="text-muted">Loading feeding plans…</p>;
 
-  // Said once, above the pets, when the catalogue has nothing any of them eat.
+  // Said once, above the pets, when the catalog has nothing any of them eat.
   const anyFood = feeds.some(
     (feed) => feed.active && pets.some((pet) => suits(feed.category, pet.species)),
   );
@@ -55,7 +55,7 @@ export function PetFeedingPanel({
     <div className="flex flex-col gap-density">
       {pets.length > 0 && !anyFood ? (
         <p className="text-sm text-danger">
-          No pet food in the catalogue yet — add the kibble, wet food or crickets on Farm › Feed ›
+          No pet food in the catalog yet — add the kibble, wet food or crickets on Farm › Feed ›
           Shed first.
         </p>
       ) : null}
@@ -83,7 +83,7 @@ export function PetFeedingPanel({
               </div>
               {mine.length === 0 ? (
                 // The guide will say so too, which is the same as telling a
-                // helper to guess — so it is said in the action colour.
+                // helper to guess — so it is said in the action color.
                 <p className="text-sm text-action">Nothing written down.</p>
               ) : (
                 <PlanRows

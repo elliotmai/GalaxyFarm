@@ -41,7 +41,7 @@ export function hashInvitationToken(token: string): string {
  * Compare in constant time.
  *
  * The lookup is by hash and a mismatched length is already a mismatch, so the
- * timing here leaks very little — but "very little" is the sort of judgement
+ * timing here leaks very little — but "very little" is the sort of judgment
  * that ages badly, and this costs nothing.
  */
 export function invitationTokenMatches(token: string, storedHash: string): boolean {

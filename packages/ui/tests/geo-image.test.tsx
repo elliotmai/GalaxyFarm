@@ -18,7 +18,7 @@ import { project, type Viewport } from "../src/spatial-editor/geometry.js";
 const BOUNDS = { south: 32.73, west: -97.412, north: 32.742, east: -97.4 };
 
 const view: Viewport = {
-  centre: { lat: 32.736, lng: -97.406 },
+  center: { lat: 32.736, lng: -97.406 },
   zoom: 17,
   width: 800,
   height: 600,
@@ -45,7 +45,7 @@ describe("GeoImage", () => {
   });
 
   it("does not letterbox itself inside those bounds", () => {
-    // Preserving the aspect ratio would centre the pixels in the box and leave
+    // Preserving the aspect ratio would center the pixels in the box and leave
     // the ground somewhere other than the coordinates that placed it — which
     // is the one thing this component exists to get right.
     expect(draw({ imagery: IMAGERY, view })?.getAttribute("preserveAspectRatio")).toBe("none");

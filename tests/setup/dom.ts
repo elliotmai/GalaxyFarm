@@ -65,7 +65,7 @@ if (typeof document !== "undefined") {
    * for the same reason `<dialog>` is.
    *
    * It reports whatever `getBoundingClientRect` says, which in jsdom is zeros
-   * until a test stubs it. That is the honest behaviour: an element that has
+   * until a test stubs it. That is the honest behavior: an element that has
    * not been laid out has no size, and a component that draws itself into one
    * has to cope with being told so.
    */

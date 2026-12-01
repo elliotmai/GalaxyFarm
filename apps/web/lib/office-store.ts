@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { encodeUlid, type Contact, type Ulid } from "@galaxy-farm/core";
 import { breederLinks, officeNotes, repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
+  dropHead,
   currentGroup,
   isLowSemenInventory,
   tankLocation,
@@ -248,7 +249,7 @@ export async function officeView(
     .filter((drop) => group === undefined || drop.groupId === group.id)
     .flatMap((drop): Movement[] => {
       const owner = nameOf.get(drop.ownerId) ?? "A customer";
-      const head = drop.animalIds.length;
+      const head = dropHead(drop);
       const out: Movement[] = [];
       const arriving = new Date(drop.droppedOffOn);
       if (arriving.getTime() >= now.getTime() - 24 * 3600_000 && near(arriving)) {

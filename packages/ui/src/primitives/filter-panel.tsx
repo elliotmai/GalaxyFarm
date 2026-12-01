@@ -22,7 +22,7 @@ import { Button } from "./button.js";
  * So the summary always carries how many filters are set and what they are,
  * and the button to clear them is reachable **without opening the panel** —
  * one press from any state, because the state that needs it most is the one
- * where somebody has not realised yet.
+ * where somebody has not realized yet.
  *
  * ## Why it opens itself
  *

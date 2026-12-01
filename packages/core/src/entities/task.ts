@@ -389,7 +389,7 @@ export function choreDaySheet(input: ChoreDayInput, date: Date, now: Date): Chor
   );
 
   // A template fires once per day, and the row it became is that day's answer.
-  const materialised = new Set(
+  const materialized = new Set(
     onDay
       .filter((task) => task.templateId !== undefined)
       .map((task) => occurrenceId(task.templateId as Ulid, task.dueAt)),
@@ -407,7 +407,7 @@ export function choreDaySheet(input: ChoreDayInput, date: Date, now: Date): Chor
   const generated = input.templates
     .filter((template) => occursOn(template, date))
     .filter((template) => weatherAllows(template, input.weather))
-    .filter((template) => !materialised.has(occurrenceId(template.id, date)))
+    .filter((template) => !materialized.has(occurrenceId(template.id, date)))
     .map((template): ChoreEntry => {
       const usual = templateDueAt(template, date);
       const arrives =

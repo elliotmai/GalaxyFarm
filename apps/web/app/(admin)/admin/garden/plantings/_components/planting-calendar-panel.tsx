@@ -28,7 +28,7 @@ import { LandRow, RowList } from "@/app/(admin)/admin/pastures/_components/land-
  * this month?" is the question it answers first.
  *
  * Your crops by default, every crop the garden knows behind one switch: the
- * catalogue is short in a new garden, and a calendar of three crops answers
+ * catalog is short in a new garden, and a calendar of three crops answers
  * nothing about what else could go in.
  */
 

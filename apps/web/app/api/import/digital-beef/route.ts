@@ -30,7 +30,7 @@ import { pedigreeDocuments } from "@/lib/digital-beef-panels";
  * rounds to find. **The pedigree chart is not in the animal's page.** Digital
  * Beef renders the detail panel server-side and loads the tabs beneath it —
  * pedigree, EPDs, progeny — separately, so a plain fetch of the animal's URL
- * comes back with the name, the sex and the colour and no ancestors at all.
+ * comes back with the name, the sex and the color and no ancestors at all.
  * Pasting the page works because a browser has already run those requests and
  * a select-all copies what they produced.
  *
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   // Angus is not Digital Beef — a different site, a different page, its own
-  // reader. Recognised here rather than in a second route because everything
+  // reader. Recognized here rather than in a second route because everything
   // around the parse is identical: the same fetch, the same allow-list, the
   // same paste-the-page fallback when a host will not talk to a datacenter IP.
   const parsed = parseAnimalUrl(body.url);

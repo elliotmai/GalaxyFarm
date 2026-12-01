@@ -55,7 +55,7 @@ describe("mayReachSurface", () => {
 });
 
 describe("surfaceOf", () => {
-  it("recognises a surface root and everything under it", () => {
+  it("recognizes a surface root and everything under it", () => {
     expect(surfaceOf("/admin")).toBe("admin");
     expect(surfaceOf("/admin/cattle/breeding")).toBe("admin");
     expect(surfaceOf("/kiosk/pen-board")).toBe("kiosk");

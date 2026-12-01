@@ -22,7 +22,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-action text-action-ink hover:opacity-90",
   secondary: "bg-panel text-ink border border-edge hover:bg-canvas",
   // `raised`, not `panel`: a ghost button mostly sits on a panel, where a
-  // panel-coloured hover is no hover at all.
+  // panel-colored hover is no hover at all.
   ghost: "bg-transparent text-ink hover:bg-raised",
   danger: "bg-danger text-panel hover:opacity-90",
 };

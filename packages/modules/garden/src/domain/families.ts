@@ -21,7 +21,7 @@ import { GARDEN_KINDS } from "./kinds.js";
  * Families follow APG IV, so onions are Amaryllidaceae rather than the older
  * Alliaceae and beets and spinach are Amaranthaceae rather than
  * Chenopodiaceae. Two spellings of one family would read as two families to
- * the guard, which compares the strings — `normaliseFamily` folds the old
+ * the guard, which compares the strings — `normalizeFamily` folds the old
  * names onto the current ones for the same reason.
  */
 
@@ -303,7 +303,7 @@ const FAMILY_SYNONYMS: Readonly<Record<string, string>> = {
 };
 
 /** "solanaceae " → "Solanaceae"; "Alliaceae" → "Amaryllidaceae". */
-export function normaliseFamily(family: string | undefined): string | undefined {
+export function normalizeFamily(family: string | undefined): string | undefined {
   const trimmed = family?.trim() ?? "";
   if (trimmed === "") return undefined;
   const synonym = FAMILY_SYNONYMS[trimmed.toLowerCase()];
@@ -427,7 +427,7 @@ export function cropFamily(
   crop: Pick<Crop, "name" | "family" | "scientificName"> | undefined,
 ): string | undefined {
   if (crop === undefined) return undefined;
-  return normaliseFamily(crop.family) ?? inferFamily(crop.name, crop.scientificName);
+  return normalizeFamily(crop.family) ?? inferFamily(crop.name, crop.scientificName);
 }
 
 /**

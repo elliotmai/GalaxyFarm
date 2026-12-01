@@ -162,14 +162,14 @@ export function BusinessScreen({
             <p className="text-density text-danger">
               The show string could not be loaded just now.
             </p>
-          ) : showString.onProgramme === 0 ? (
+          ) : showString.onProgram === 0 ? (
             <p className="text-density text-muted">
-              No calves on the programme. Put one on from the show string.
+              No calves on the program. Put one on from the show string.
             </p>
           ) : (
             <>
               <div className="flex flex-wrap gap-x-8 gap-y-3">
-                <Figure value={showString.onProgramme} label="On the programme" />
+                <Figure value={showString.onProgram} label="On the program" />
                 <Figure value={showString.customers} label="Customers'" />
                 <Figure
                   value={showString.stepsToday - showString.doneToday}

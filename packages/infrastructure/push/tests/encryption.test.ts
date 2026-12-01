@@ -11,7 +11,7 @@ import { decrypt, receiver, recordSizeOf } from "./receiver.js";
  * written from the RFC rather than from the implementation. The frozen vector
  * proves the bytes have not quietly changed shape — it was produced by this
  * code and then decrypted by `http_ece`, the implementation the rest of the
- * ecosystem uses, so it is a check against something other than ourselves.
+ * ecozystem uses, so it is a check against something other than ourselves.
  */
 
 const SUBSCRIBER = receiver("a".repeat(64), "0123456789abcdef");

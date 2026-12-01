@@ -26,7 +26,7 @@ import {
  * from the rulebook extracts, the Maine-Anjou classes from the AMAA upgrading
  * chart. Nothing is inferred — a confidently wrong eligibility class is worse
  * than a blank one, because it is the sort of thing that gets quoted in a sale
- * catalogue.
+ * catalog.
  *
  * Percentages are compared with a small tolerance, because an association's
  * arithmetic and ours will not agree to the last decimal — 87.5% and 87.49%
@@ -139,7 +139,7 @@ function chianina(composition: readonly BreedShare[]): RegistrationClass[] {
   if (chi > 0 && hereford > 0) {
     both("Chiford", "Fullblood Chianina on Hereford or Polled Hereford.", [
       "The Hereford parent registered with the American Hereford Association or the ACA",
-      "Colour from pale fawn through to Hereford red and white",
+      "Color from pale fawn through to Hereford red and white",
     ]);
   }
 

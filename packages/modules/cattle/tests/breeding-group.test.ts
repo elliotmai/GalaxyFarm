@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Ulid } from "@galaxy-farm/core";
 
 import {
+  dropHead,
+  unidentifiedHead,
   breedingBatches,
   breedingGroupSchema,
   breedingRecordSchema,
@@ -266,5 +268,19 @@ describe("breeding batches", () => {
     const [batch] = breedingBatches([hot(1, at(10, 6))], now);
     expect(batch!.late).toBe(true);
     expect(batch!.at.getTime()).toBe(now.getTime());
+  });
+});
+
+describe("an owner's head in a group", () => {
+  it("counts what they said they are bringing until more are identified", () => {
+    expect(dropHead({ animalIds: [], expectedHead: 5 })).toBe(5);
+    expect(unidentifiedHead({ animalIds: [], expectedHead: 5 })).toBe(5);
+    const two = ["01ARZ3NDEKTSV4RRFFQ69G5FAV", "01ARZ3NDEKTSV4RRFFQ69G5FAW"] as never;
+    expect(dropHead({ animalIds: two, expectedHead: 5 })).toBe(5);
+    expect(unidentifiedHead({ animalIds: two, expectedHead: 5 })).toBe(3);
+    // One extra off the trailer counts; older drop-offs have no count.
+    expect(dropHead({ animalIds: two, expectedHead: 1 })).toBe(2);
+    expect(dropHead({ animalIds: two })).toBe(2);
+    expect(unidentifiedHead({ animalIds: two })).toBe(0);
   });
 });

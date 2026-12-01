@@ -24,7 +24,7 @@ export interface FertilityTest extends BaseRecord {
   readonly animalId: Ulid;
   readonly date: Date;
   readonly verdict: FertilityVerdict;
-  /** Centimetres. Under 30 at a year old is the usual line. */
+  /** Centimeters. Under 30 at a year old is the usual line. */
   readonly scrotalCircumferenceCm?: number | undefined;
   /** Percent progressively motile. */
   readonly motilityPercent?: number | undefined;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { EXTENSION_ALLELES, ROAN_ALLELES } from "../src/domain/coat-colour.js";
+import { EXTENSION_ALLELES, ROAN_ALLELES } from "../src/domain/coat-color.js";
 import {
   describeLocus,
-  predictCalfColour,
+  predictCalfColor,
   inferCoat,
   readPhenotype,
   settledGenotype,
@@ -13,7 +13,7 @@ import {
 /**
  * Working a coat genotype out rather than testing for one (spec §5.2).
  *
- * Nothing on this place is hair-tested for colour, and most of it does not need
+ * Nothing on this place is hair-tested for color, and most of it does not need
  * to be. The assertions below are the genetics, not the implementation: a red
  * animal is `e/e`, a roan is `R/r`, and a black calf out of a red cow carries
  * red because she had nothing else to hand it.
@@ -23,7 +23,7 @@ const extension = (inference: CoatInference) =>
   describeLocus(inference.extension, EXTENSION_ALLELES);
 const roan = (inference: CoatInference) => describeLocus(inference.roan, ROAN_ALLELES);
 
-const seen = (colour: string) => inferCoat({ observed: readPhenotype(colour) });
+const seen = (color: string) => inferCoat({ observed: readPhenotype(color) });
 
 describe("reading a coat off what somebody wrote", () => {
   it("knows the three Shorthorn patterns apart", () => {
@@ -42,7 +42,7 @@ describe("reading a coat off what somebody wrote", () => {
     expect(readPhenotype("Black and White")).toEqual({ base: "black", pattern: "solid" });
   });
 
-  it("says nothing about a colour it does not recognise", () => {
+  it("says nothing about a color it does not recognize", () => {
     // Better to leave the locus to the parents than to guess at it.
     expect(readPhenotype("Smoky")).toEqual({});
     expect(readPhenotype(undefined)).toEqual({});
@@ -247,7 +247,7 @@ describe("saying why", () => {
   });
 });
 
-describe("what colour the calf can be", () => {
+describe("what color the calf can be", () => {
   it("works off inferred parents, with no hair card anywhere", () => {
     // The point of the exercise. A red cow is e/e whether or not anybody paid
     // a lab to say so, and a planner that needs a card for every pairing is
@@ -258,7 +258,7 @@ describe("what colour the calf can be", () => {
       progeny: [readPhenotype("Red")],
     });
 
-    const calf = predictCalfColour(blackBull, redCow);
+    const calf = predictCalfColor(blackBull, redCow);
 
     // He carries red and she is red, so half the calves are red.
     const red = calf.outcomes.find((outcome) => outcome.name === "red");
@@ -274,20 +274,20 @@ describe("what colour the calf can be", () => {
       progeny: [readPhenotype("Red")],
     });
 
-    const calf = predictCalfColour(carrier, carrier);
+    const calf = predictCalfColor(carrier, carrier);
 
     expect(calf.outcomes.find((outcome) => outcome.name === "red")?.chance).toBeCloseTo(0.25, 5);
     expect(calf.outcomes.find((outcome) => outcome.name === "black")?.chance).toBeCloseTo(0.75, 5);
   });
 
   it("names the coat both loci make, not one of each", () => {
-    // Roan has no colour of its own — it takes the one Extension gave it, so
+    // Roan has no color of its own — it takes the one Extension gave it, so
     // black through roan is a blue roan. Reporting the loci apart would say
     // "half black, half roan" about a mating where every calf is a blue roan.
     const blueRoan = seen("Blue Roan");
     const black = inferCoat({ tested: { extension: ["ED", "ED"], roan: ["R", "R"] } });
 
-    const calf = predictCalfColour(black, blueRoan);
+    const calf = predictCalfColor(black, blueRoan);
 
     expect(calf.outcomes.map((outcome) => outcome.name).sort()).toEqual(["black", "blue roan"]);
     expect(calf.outcomes.every((outcome) => outcome.chance === 0.5)).toBe(true);
@@ -304,7 +304,7 @@ describe("what colour the calf can be", () => {
     });
     const cow = seen("Red Roan");
 
-    const calf = predictCalfColour(bull, cow);
+    const calf = predictCalfColor(bull, cow);
 
     expect(
       Object.fromEntries(calf.outcomes.map((outcome) => [outcome.name, outcome.chance])),
@@ -330,7 +330,7 @@ describe("what colour the calf can be", () => {
     });
     const red = inferCoat({ tested: { extension: ["e", "e"] } });
 
-    const calf = predictCalfColour(carrier, red);
+    const calf = predictCalfColor(carrier, red);
 
     expect(calf.outcomes.map((outcome) => outcome.name).sort()).toEqual([
       "black — solid, roan or white",
@@ -345,7 +345,7 @@ describe("what colour the calf can be", () => {
   it("says which half of the answer is missing rather than half-answering", () => {
     // Two black animals with no pedigree: the pattern is settled by their
     // coats, the base is not.
-    const calf = predictCalfColour(seen("Black"), seen("Black"));
+    const calf = predictCalfColor(seen("Black"), seen("Black"));
 
     expect(calf.outcomes.map((outcome) => outcome.name)).toEqual(["solid — red or black"]);
     expect(calf.missing.join(" ")).toContain("Red or black is open");
@@ -353,7 +353,7 @@ describe("what colour the calf can be", () => {
 
   it("never offers an outcome that cannot happen", () => {
     const red = seen("Red");
-    const calf = predictCalfColour(red, red);
+    const calf = predictCalfColor(red, red);
 
     expect(calf.outcomes.map((outcome) => outcome.name)).toEqual(["red"]);
   });
@@ -365,7 +365,7 @@ describe("what colour the calf can be", () => {
     const cow = seen("Red Roan");
     const bull = inferCoat({});
 
-    const calf = predictCalfColour(bull, cow);
+    const calf = predictCalfColor(bull, cow);
 
     expect(calf.missing.join(" ")).toContain("the sire's");
     expect(calf.missing.join(" ")).not.toContain("neither parent");
@@ -374,11 +374,11 @@ describe("what colour the calf can be", () => {
   it("gives four outcomes for the owner's own roan cow and carrier bull", () => {
     // Straight off the records that were on screen. The cow is roan out of two
     // parents who both came out solid — which is why this was wrong: her coat
-    // was being discarded in favour of her parents, so she was forced to R/R
+    // was being discarded in favor of her parents, so she was forced to R/R
     // and every calf out of her came back solid.
     const cow = inferCoat({
       observed: readPhenotype("Roan"),
-      // Her sire reads e/e on his own record, so his colour names red — he is
+      // Her sire reads e/e on his own record, so his color names red — he is
       // the red roan she got her roan from.
       sire: inferCoat({ observed: readPhenotype("Red Roan") }),
       dam: inferCoat({ observed: readPhenotype("Red") }),
@@ -393,7 +393,7 @@ describe("what colour the calf can be", () => {
     expect(roan(bull)).toBe("R/R");
     expect(extension(bull)).toBe("ED/e or E/e");
 
-    const calf = predictCalfColour(bull, cow);
+    const calf = predictCalfColor(bull, cow);
 
     expect(
       Object.fromEntries(calf.outcomes.map((outcome) => [outcome.name, outcome.chance])),
@@ -407,7 +407,7 @@ describe("what colour the calf can be", () => {
 
   it("keeps the coat and flags the pedigree when the two cannot both be true", () => {
     // A roan out of two solid parents. The coat is a fact about the animal in
-    // front of you; the cross is a deduction resting on colours nobody
+    // front of you; the cross is a deduction resting on colors nobody
     // recorded and parent links that may be wrong. The deduction is the
     // unsafe half, and something in that pedigree needs looking at.
     const solid = seen("Black");

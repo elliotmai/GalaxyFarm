@@ -61,7 +61,7 @@ describe("signIn", () => {
   }, 20_000);
 
   it("is case- and whitespace-forgiving about the address", async () => {
-    // Somebody's phone will capitalise the first letter. That is not a
+    // Somebody's phone will capitalize the first letter. That is not a
     // different account.
     const result = await signIn(
       await store(await credential()),

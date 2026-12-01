@@ -9,7 +9,7 @@ import type { PlannedMating } from "@galaxy-farm/module-cattle";
 /**
  * The genetic roadmap (spec §5.2, §5.9, issue #20).
  *
- * Marking a plan realised creates the breeding record — the plan becomes the
+ * Marking a plan realized creates the breeding record — the plan becomes the
  * fact in one tap. That tap stays on the row; setting a plan aside and
  * deleting it moved into its panel, and these pin all three.
  */
@@ -117,7 +117,7 @@ describe("A planned mating", () => {
       expect.objectContaining({
         store: "plannedMatings",
         id: PLAN.id,
-        patch: expect.objectContaining({ planStatus: "realised" }),
+        patch: expect.objectContaining({ planStatus: "realized" }),
       }),
     );
   });

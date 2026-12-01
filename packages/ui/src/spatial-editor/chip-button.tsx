@@ -27,7 +27,7 @@ const CHIP_GAP = 4;
  *
  * Below the label and wrapped into a block, so a pen holding eight animals
  * reads as a cluster over that pen rather than a column running off it. The
- * cluster is centred horizontally and hangs downwards, which keeps the shape's
+ * cluster is centered horizontally and hangs downwards, which keeps the shape's
  * name legible above it.
  */
 export function chipPlacement(anchor: ScreenPoint, index: number, total: number): ScreenPoint {

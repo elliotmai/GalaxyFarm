@@ -48,7 +48,7 @@ export { NAV, isCurrent } from "@/app/(admin)/_components/nav-groups";
 /**
  * One Phosphor icon per room, keyed by href so the data in `nav-groups.ts`
  * stays free of markup. The current tab takes the filled weight, so it is told
- * by shape as well as colour.
+ * by shape as well as color.
  */
 const ICONS: Readonly<Record<string, Icon>> = {
   "/admin": SunHorizon,
@@ -233,7 +233,7 @@ export function BottomTabs() {
             }`}
           >
             {/* The current tab sits in a tinted pill as well as taking the
-                action ink, so it is told by shape and not by colour alone. */}
+                action ink, so it is told by shape and not by color alone. */}
             <span
               className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
                 here ? "bg-action/20" : ""

@@ -26,7 +26,7 @@ import { HALTER_COLORS } from "@galaxy-farm/ui";
  *
  * The admin list, the calf's page, the barn day board and the owner's portal
  * all say the same things about a calf: whose she is, what halter she wears,
- * what she is on the programme for, how far through today she is, and what
+ * what she is on the program for, how far through today she is, and what
  * the bill stands at. One place to say them, so the four never disagree.
  */
 
@@ -48,7 +48,7 @@ export const MILESTONE_LABELS: Readonly<Record<Milestone, string>> = {
 
 export { MILESTONES };
 
-/** "Royal blue" for a known halter colour, or nothing for a custom one. */
+/** "Royal blue" for a known halter color, or nothing for a custom one. */
 export function halterName(color: string): string | undefined {
   return HALTER_COLORS.find((entry) => entry.color.toLowerCase() === color.toLowerCase())?.name;
 }

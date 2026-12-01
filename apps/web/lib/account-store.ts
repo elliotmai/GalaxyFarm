@@ -69,7 +69,7 @@ export type HistoryEntry =
     }
   | { readonly kind: "calved"; readonly at: Date };
 
-/** What an ear tag needs to be drawn: numbers and colours. */
+/** What an ear tag needs to be drawn: numbers and colors. */
 export type TagFace = Pick<
   Animal,
   "tagNumber" | "tagColor" | "secondTag" | "secondTagColor" | "name"
@@ -160,7 +160,7 @@ export interface CustomerView {
 const EMPTY = { animals: [], cows: [], groups: [], pastGroups: [], requests: [] } as const;
 
 /**
- * The days that matter to them. Steps they do at home are labelled theirs; a
+ * The days that matter to them. Steps they do at home are labeled theirs; a
  * breeding at their farm is the one day the farm comes.
  */
 function scheduleOf(

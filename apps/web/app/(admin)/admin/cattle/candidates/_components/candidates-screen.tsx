@@ -165,7 +165,7 @@ export function CattleCandidatesScreen({
     .filter((candidate) => inView(candidate, view))
     .sort((left, right) => totalAcquisitionCost(left).cents - totalAcquisitionCost(right).cents);
 
-  /** The sale-date chip: a deadline, coloured by how close it is. */
+  /** The sale-date chip: a deadline, colored by how close it is. */
   const saleChip = (candidate: PurchaseCandidate) => {
     const on = saleDateOf(candidate);
     if (on === undefined) return undefined;
@@ -463,7 +463,7 @@ function AddCandidate({
         title: title.trim(),
         status: "watching",
         askingPrice: fromDollars(Number(asking || "0")),
-        // Itemised rather than folded into the price, so the comparison can
+        // Itemized rather than folded into the price, so the comparison can
         // show why one animal is dearer than her sticker suggests.
         additionalCosts:
           haul === "" ? [] : [{ label: "Hauling", amount: fromDollars(Number(haul)) }],

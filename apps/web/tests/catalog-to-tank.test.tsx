@@ -57,7 +57,7 @@ const BULL = {
   association: "Maine-Anjou",
   regNumber: "MA364424",
   sex: "male",
-  colour: "red",
+  color: "red",
 };
 
 /** The crawl, as the two routes answer. */

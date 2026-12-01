@@ -4,6 +4,7 @@ import {
   baseRecordSchema,
   ulidSchema,
   type BaseRecord,
+  fromLegacyPlanStatus,
   type PlanStatus,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -51,8 +52,8 @@ export interface PlannedMating extends BaseRecord {
   readonly rationale?: string | undefined;
   readonly planStatus: PlanStatus;
   /** The BreedingRecord this became. */
-  readonly realisedAs?: Ulid | undefined;
-  readonly realisedAt?: Date | undefined;
+  readonly realizedAs?: Ulid | undefined;
+  readonly realizedAt?: Date | undefined;
   readonly abandonedReason?: string | undefined;
 }
 
@@ -67,9 +68,12 @@ export const plannedMatingSchema = baseRecordSchema
     targetSeason: z.string().max(60).optional(),
     targetDate: z.coerce.date().optional(),
     rationale: z.string().max(2000).optional(),
-    planStatus: z.enum(["open", "realised", "abandoned"]) as z.ZodType<PlanStatus>,
-    realisedAs: ulidSchema.optional(),
-    realisedAt: z.coerce.date().optional(),
+    planStatus: z.preprocess(
+      fromLegacyPlanStatus,
+      z.enum(["open", "realized", "abandoned"]),
+    ) as z.ZodType<PlanStatus>,
+    realizedAs: ulidSchema.optional(),
+    realizedAt: z.coerce.date().optional(),
     abandonedReason: z.string().max(1000).optional(),
   })
   .refine((plan) => plan.damId !== undefined || plan.damCriteria !== undefined, {

@@ -46,7 +46,7 @@ export const BREED_NAMES: Record<string, string> = {
   XX: "Unrecorded",
 };
 
-/** A code or a name, as a name. Anything unrecognised comes back as it went in. */
+/** A code or a name, as a name. Anything unrecognized comes back as it went in. */
 export function breedName(code: string): string {
   const trimmed = code.trim();
   return BREED_NAMES[trimmed.toUpperCase()] ?? trimmed;

@@ -2,7 +2,7 @@
  * Flying Double M Connected, as a component (spec §8).
  *
  * The same drawing as the two SVG files beside this one, inlined so it can
- * take its colour from the surface's theme tokens rather than from a literal.
+ * take its color from the surface's theme tokens rather than from a literal.
  * An `<img>` cannot do that — it would need a third file the day a token
  * changes, and the two would drift.
  *
@@ -55,9 +55,9 @@ export function Logomark({ size = "default", decorative = false, className }: Lo
         : { role: "img" as const, "aria-label": "Flying Double M" })}
     >
       {/*
-        One colour, one width. A brand is a burn: the iron does not change
+        One color, one width. A brand is a burn: the iron does not change
         weight partway through a mark, and there is no second element here to
-        give a second colour to. Identity carries it on both surfaces.
+        give a second color to. Identity carries it on both surfaces.
       */}
       <g
         fill="none"

@@ -96,9 +96,9 @@ export interface SpatialChip {
   /** The palette's scale again — this animal's own safety level. */
   readonly rank?: number | undefined;
   /**
-   * A colour that identifies this one thing rather than grading it: the halter
-   * a calf wears, the flower of a variety. Any CSS colour. `accentLabel` is
-   * what it is called, and it travels with the colour everywhere the colour
+   * A color that identifies this one thing rather than grading it: the halter
+   * a calf wears, the flower of a variety. Any CSS color. `accentLabel` is
+   * what it is called, and it travels with the color everywhere the color
    * goes — two calves in navy and black are the same chip in a dark barn.
    */
   readonly accent?: string | undefined;

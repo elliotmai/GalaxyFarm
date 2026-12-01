@@ -358,7 +358,7 @@ function FlockItem({ row }: { readonly row: FlockRow }) {
           row.title
         ) : (
           // The sign is the point of a headcount row, so it says which way
-          // the count went in colour, as it does in the headcount log.
+          // the count went in color, as it does in the headcount log.
           <>
             <span className={row.direction > 0 ? "text-calm" : "text-danger"}>
               {row.title.split(" ")[0]}

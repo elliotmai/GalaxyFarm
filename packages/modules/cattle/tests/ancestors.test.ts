@@ -20,7 +20,7 @@ import type { Ulid } from "@galaxy-farm/core";
  * rather than a sex field, so sex is derived from how an animal is used — and
  * the reason it matters is that a sire dropdown with four hundred names in it,
  * half of them cows, is how a cow gets recorded as a bull's sire. Every
- * pedigree, relatedness figure and colour prediction drawn afterwards is then
+ * pedigree, relatedness figure and color prediction drawn afterwards is then
  * wrong in a way that looks perfectly ordinary on screen.
  */
 
@@ -41,7 +41,7 @@ describe("which slot an ancestor sits in", () => {
     expect(sexFromPosition("sire's sire's dam")).toBe("female");
   });
 
-  it("says nothing about a position it does not recognise", () => {
+  it("says nothing about a position it does not recognize", () => {
     expect(sexFromPosition("somewhere on the dam's side")).toBeUndefined();
   });
 });
@@ -112,7 +112,7 @@ describe("finding one", () => {
     regNumber: "*x4157771",
     association: "Shorthorn",
     tattoo: "9213",
-    colour: "Red",
+    color: "Red",
   });
 
   it("matches every word, in any order", () => {
@@ -131,7 +131,7 @@ describe("finding one", () => {
     expect(ancestorMatches(solution, "shorthorn")).toBe(true);
   });
 
-  it("finds one by tattoo or colour", () => {
+  it("finds one by tattoo or color", () => {
     expect(ancestorMatches(solution, "9213")).toBe(true);
     expect(ancestorMatches(solution, "red")).toBe(true);
   });
@@ -300,14 +300,14 @@ describe("folding two records for one animal into one", () => {
     name: "ZNT JENNA 707T",
     regNumber: "378987",
     association: "Maine-Anjou",
-    colour: "Black",
+    color: "Black",
   });
   const drop = animal({
     name: "ZNT JENNA 707T",
     regNumber: "337003",
     association: "Chianina",
     tattoo: "707T",
-    colour: "Black",
+    color: "Black",
   });
 
   it("keeps both registration numbers", () => {
@@ -326,11 +326,11 @@ describe("folding two records for one animal into one", () => {
   it("never overwrites a value the kept record already has", () => {
     // A merge cannot be undone, and quietly preferring one of two hand-typed
     // values is the kind of thing nobody would notice going wrong.
-    const different = animal({ name: "ZNT JENNA 707T", colour: "Red" });
+    const different = animal({ name: "ZNT JENNA 707T", color: "Red" });
     const plan = planAncestorMerge(keep, different, [], []);
 
-    expect(plan.patch.colour).toBeUndefined();
-    expect(plan.warnings.some((warning) => warning.includes("colour"))).toBe(true);
+    expect(plan.patch.color).toBeUndefined();
+    expect(plan.warnings.some((warning) => warning.includes("color"))).toBe(true);
   });
 
   it("says so when the two are named differently", () => {

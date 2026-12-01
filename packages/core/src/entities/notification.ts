@@ -149,7 +149,7 @@ export function settingFor(
  *   gives applies: a trigger that silently defaulted to off is one nobody
  *   knows they are missing.
  * - **No trigger on the message means every channel.** An invitation or a test
- *   send is not one of §6's twenty-two, so there is no preference to honour and
+ *   send is not one of §6's twenty-two, so there is no preference to honor and
  *   nothing to suppress it.
  *
  * Neither default is as loud as it sounds, because a channel only delivers
@@ -180,7 +180,7 @@ export function deliveryChannels(
 }
 
 /**
- * Filter candidates down to the ones actually due, honouring the settings.
+ * Filter candidates down to the ones actually due, honoring the settings.
  *
  * The lead time is applied here rather than by each producing module, so
  * "tell me earlier about calving" is one setting change rather than an

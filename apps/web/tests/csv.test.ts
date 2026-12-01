@@ -18,9 +18,9 @@ describe("csvCell", () => {
   });
 
   it("quotes a value holding a comma, and doubles its quotes", () => {
-    // `Sold to Bill, "the neighbour"` is exactly the value that breaks a naive
+    // `Sold to Bill, "the neighbor"` is exactly the value that breaks a naive
     // join, and notes are the field most likely to carry one.
-    expect(csvCell('Sold to Bill, "the neighbour"')).toBe('"Sold to Bill, ""the neighbour"""');
+    expect(csvCell('Sold to Bill, "the neighbor"')).toBe('"Sold to Bill, ""the neighbor"""');
   });
 
   it("quotes a value with a newline in it", () => {

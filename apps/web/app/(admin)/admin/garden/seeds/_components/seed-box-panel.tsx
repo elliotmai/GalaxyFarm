@@ -175,7 +175,7 @@ export function SeedBoxPanel({
    * Standard tier: nothing points at a packet. A planting names the *variety*,
    * not the seed it came out of, so removing an entry from the box takes
    * nothing else with it — which is exactly why the undo toast is enough here
-   * and a typed confirmation would be theatre.
+   * and a typed confirmation would be theater.
    */
   async function remove(entry: SeedInventory) {
     const label = nameOf(entry.varietyId);

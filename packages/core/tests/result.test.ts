@@ -47,7 +47,7 @@ describe("Result", () => {
 
     it("reports EVERY error, not just the first", () => {
       // A form that surfaces one problem at a time is a form people fill in
-      // five times. This is the behaviour that stops that.
+      // five times. This is the behavior that stops that.
       const result = all([ok(1), err("a"), ok(2), err("b")]);
 
       expect(result).toEqual(err(["a", "b"]));

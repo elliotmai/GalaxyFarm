@@ -248,7 +248,7 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
 
   // Kept running for a moment rather than torn down on the spot. A navigation
   // unmounts the outgoing screen before it mounts the incoming one, and
-  // neighbouring screens ask many of the same questions — dropping the
+  // neighboring screens ask many of the same questions — dropping the
   // subscription in between would close it and reopen it on the same tick.
   entry.idle = setTimeout(() => {
     entry.idle = undefined;

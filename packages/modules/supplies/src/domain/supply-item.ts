@@ -75,7 +75,7 @@ export interface SupplyPurchase extends BaseRecord {
    * What each one cost, when somebody wrote it down.
    *
    * Optional because the purchase is a fact about stock before it is a fact
-   * about money: a pallet of shavings that turned up from the neighbour, or a
+   * about money: a pallet of shavings that turned up from the neighbor, or a
    * bag bought on the run with no receipt, still moves the count. Absent is
    * not zero — a purchase with no price is left out of the spend and out of
    * the cost a calf is charged, rather than dragging both down as a gift.

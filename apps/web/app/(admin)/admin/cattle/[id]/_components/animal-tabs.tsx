@@ -84,7 +84,7 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * Records are rows (`record-rows.tsx`), the herd list's anatomy: what happened
  * in bold, one muted line of facts, at most one chip. They used to be a card
- * per record holding a grid of six labelled pairs, which on a phone is a
+ * per record holding a grid of six labeled pairs, which on a phone is a
  * screen per breeding.
  *
  * Split out of `animal-screen.tsx` because that file had grown past the point
@@ -577,7 +577,7 @@ function Parents({
    * A certificate has a sire column and a dam column rather than a sex field,
    * so this is worked out from where each animal sits in the pedigrees already
    * on file. It is what keeps a cow out of the sire list — and a cow recorded
-   * as somebody's sire makes every relatedness figure and colour prediction
+   * as somebody's sire makes every relatedness figure and color prediction
    * drawn afterwards wrong in a way that looks perfectly ordinary on screen.
    */
   const sexes = useMemo(
@@ -790,7 +790,7 @@ export function BreedingTab({
                     result === undefined ? (
                       <Pill tone="neutral">Not checked</Pill>
                     ) : (
-                      <Pill tone={CHECK_TONE[result] ?? "neutral"}>{capitalise(result)}</Pill>
+                      <Pill tone={CHECK_TONE[result] ?? "neutral"}>{capitalize(result)}</Pill>
                     )
                   }
                 />
@@ -816,7 +816,7 @@ export function BreedingTab({
                 title={`Calved ${formatDate(record.date)}`}
                 line={facts(
                   `ease ${record.calvingEase}`,
-                  `vigour ${record.vigour}`,
+                  `vigor ${record.vigor}`,
                   record.birthWeightLb === undefined ? undefined : lb(record.birthWeightLb),
                 )}
                 notes={record.notes}
@@ -869,7 +869,7 @@ export function HealthTab({
             return (
               <Row
                 key={record.id}
-                title={record.product ?? capitalise(record.type)}
+                title={record.product ?? capitalize(record.type)}
                 line={facts(
                   formatDate(record.date),
                   record.product === undefined ? undefined : record.type,
@@ -1019,6 +1019,6 @@ function Money({ value }: { readonly value: string }) {
   return <span className="gf-numeric text-ink">{value}</span>;
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

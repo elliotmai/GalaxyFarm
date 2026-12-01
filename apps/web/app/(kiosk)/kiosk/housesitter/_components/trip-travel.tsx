@@ -38,7 +38,7 @@ function clockFace(wallClock: string): string {
 }
 
 /**
- * `America/Chicago` → `CDT`, on the date the leg is travelled.
+ * `America/Chicago` → `CDT`, on the date the leg is traveled.
  *
  * Asked at **noon UTC on that day** rather than at the leg's own time. The
  * stored wall clock carries no offset, so it cannot name an instant on its

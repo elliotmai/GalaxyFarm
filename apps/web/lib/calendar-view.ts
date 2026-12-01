@@ -135,7 +135,7 @@ export const MODULE_LABELS: Readonly<Record<CalendarModule, string>> = {
 };
 
 /**
- * A colour per module, so a month grid is readable without being read.
+ * A color per module, so a month grid is readable without being read.
  *
  * Only five tones exist and there are ten modules, so several share one. The
  * pairings are by urgency rather than by alphabet: what has a deadline with

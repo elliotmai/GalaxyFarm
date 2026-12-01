@@ -1,10 +1,10 @@
 /**
  * WCAG 2.1 contrast, computed rather than eyeballed (spec §8).
  *
- * Every colour pair the design system puts together is asserted against these
+ * Every color pair the design system puts together is asserted against these
  * in `tests/contrast.test.ts`. Two problems turned up the first time it ran, and
  * neither was visible by looking: the light theme's sage failed AA as body text
- * at 3.99, and no single ink colour passes on all five safety chips — white
+ * at 3.99, and no single ink color passes on all five safety chips — white
  * fails on the yellow-greens, black fails on the dark green and the red.
  *
  * The formulas are from WCAG 2.1 §1.4.3 and are not approximations.
@@ -34,7 +34,7 @@ export function parseHex(hex: string): Rgb {
       : cleaned;
 
   if (!/^[0-9a-fA-F]{6}$/.test(expanded)) {
-    throw new Error(`Not a hex colour: "${hex}"`);
+    throw new Error(`Not a hex color: "${hex}"`);
   }
 
   return {
@@ -45,8 +45,8 @@ export function parseHex(hex: string): Rgb {
 }
 
 /** Relative luminance, WCAG 2.1 §1.4.3. */
-export function relativeLuminance(colour: string | Rgb): number {
-  const { r, g, b } = typeof colour === "string" ? parseHex(colour) : colour;
+export function relativeLuminance(color: string | Rgb): number {
+  const { r, g, b } = typeof color === "string" ? parseHex(color) : color;
 
   const channel = (value: number): number => {
     const scaled = value / 255;
@@ -56,7 +56,7 @@ export function relativeLuminance(colour: string | Rgb): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
-/** Contrast ratio between two colours, 1 (identical) to 21 (black on white). */
+/** Contrast ratio between two colors, 1 (identical) to 21 (black on white). */
 export function contrastRatio(foreground: string, background: string): number {
   const a = relativeLuminance(foreground);
   const b = relativeLuminance(background);
@@ -76,7 +76,7 @@ export function meetsContrast(
 /**
  * Whichever of two inks reads better on a background.
  *
- * Used for the safety chips, where the five colours span from a dark green to
+ * Used for the safety chips, where the five colors span from a dark green to
  * a mid yellow and no single ink survives all of them.
  */
 export function readableInk(background: string, inks: readonly [string, string]): string {
@@ -92,8 +92,8 @@ export function readableInk(background: string, inks: readonly [string, string])
  * hue by design — what separates them is that sage is deliberately
  * gray-leaning. That is a saturation difference, so that is what gets measured.
  */
-export function saturation(colour: string): number {
-  const { r, g, b } = parseHex(colour);
+export function saturation(color: string): number {
+  const { r, g, b } = parseHex(color);
   const max = Math.max(r, g, b) / 255;
   const min = Math.min(r, g, b) / 255;
   if (max === min) return 0;

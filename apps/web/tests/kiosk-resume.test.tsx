@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * A barn screen getting its own session back (spec §4.4).
  *
- * The behaviour under test is the one nobody is present for. A wall-mounted
+ * The behavior under test is the one nobody is present for. A wall-mounted
  * tablet whose session lapsed used to land on `/login` — a form with no
  * keyboard, no account, and no way forward except somebody walking out with a
  * fresh pairing code. It now lands here and signs itself back in with the

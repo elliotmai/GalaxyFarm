@@ -103,7 +103,7 @@ export function mergePatch(current: RecordState, patch: Patch, resolvedAt: Date)
 }
 
 /** Collapse field states back into a plain record. */
-export function materialise(state: RecordState): Record<string, FieldValue> {
+export function materialize(state: RecordState): Record<string, FieldValue> {
   return Object.fromEntries(Object.entries(state).map(([field, s]) => [field, s.value]));
 }
 

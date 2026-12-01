@@ -22,7 +22,7 @@ const farmName = process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME;
  *
  * This surface runs `flying-auto`, so on a device set to dark the page is the
  * night canvas — and the root layout's light chrome would sit above it as a
- * bar of the wrong colour across the top of every screen. Overridden here
+ * bar of the wrong color across the top of every screen. Overridden here
  * rather than at the root because `/account` and the public pages stay light
  * whatever the device says.
  */

@@ -22,7 +22,7 @@ import {
   gardenEntryFor,
   GROWING,
   inferFamily,
-  normaliseFamily,
+  normalizeFamily,
   seedInventorySchema,
   varietySchema,
   type Crop,
@@ -620,7 +620,7 @@ export function PlantsPanel({
       ? undefined
       : resolved.kind === "existing"
         ? cropFamily({ ...resolved.crop, family: undefined })
-        : (normaliseFamily(resolved.family) ?? inferFamily(resolved.name, resolved.scientificName));
+        : (normalizeFamily(resolved.family) ?? inferFamily(resolved.name, resolved.scientificName));
   const shared = resolved?.kind === "existing" ? (plantsOf.get(resolved.crop.id) ?? []).length : 0;
 
   return (
@@ -788,7 +788,7 @@ export function PlantsPanel({
                   />
                   <TextInput
                     label="Where to get seed"
-                    placeholder="Baker Creek, a neighbour, the feed store"
+                    placeholder="Baker Creek, a neighbor, the feed store"
                     value={draft.source}
                     error={errors["source"]}
                     onChange={(event) => setDraft({ ...draft, source: event.target.value })}

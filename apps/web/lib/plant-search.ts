@@ -1,6 +1,6 @@
 import {
   GROWING,
-  normaliseFamily,
+  normalizeFamily,
   searchGardenCrops,
   type GrowingFacts,
 } from "@galaxy-farm/module-garden";
@@ -126,7 +126,7 @@ export function parseGbif(body: unknown, query: string): PlantMatch[] {
             ? 1
             : 0;
 
-    const family = normaliseFamily(result.family);
+    const family = normalizeFamily(result.family);
     scored.push({
       match: {
         commonName: sentenceCase(commonName),

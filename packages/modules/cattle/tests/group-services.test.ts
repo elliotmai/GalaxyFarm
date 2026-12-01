@@ -151,7 +151,7 @@ describe("the drop-off record", () => {
     expect(
       groupDropOffSchema.safeParse({
         ...base,
-        cows: [{ animalId: id(10), semenSource: "neighbour" }],
+        cows: [{ animalId: id(10), semenSource: "neighbor" }],
       }).success,
     ).toBe(false);
   });

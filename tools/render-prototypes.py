@@ -13,7 +13,7 @@ true size with a bottom bar and a laptop gets Herd Book with a sidebar. The
 control strip in the corner forces the kiosk density, or add ?kiosk to the URL.
 
 Which means the prototype is built the way the redesign is actually proposed:
-one set of colour tokens, three type-and-shape treatments selected by density,
+one set of color tokens, three type-and-shape treatments selected by density,
 nothing branching on which palette is in use. If it holds together here it
 holds together in the app.
 
@@ -23,7 +23,7 @@ is what makes the page about 760 KB.
 
 Output is pure ASCII, because a page served without a charset is a page whose
 encoding the browser guesses. Note that entities are decoded in markup but NOT
-inside <script>, so any non-ASCII character the behaviour depends on is
+inside <script>, so any non-ASCII character the behavior depends on is
 written as a JavaScript escape sequence rather than as a literal.
 """
 
@@ -34,7 +34,7 @@ ROOT = HERE.parent
 OUT_DIR = ROOT / "docs" / "prototypes"
 
 # The webfont data and the palette values both live beside this file, so a
-# prototype cannot drift from the audit that validated its colours.
+# prototype cannot drift from the audit that validated its colors.
 FACES = (HERE / "webfonts.css").read_text(encoding="utf-8")
 
 _audit = HERE / "palette-audit.py"
@@ -500,7 +500,7 @@ def pedigree():
 
 
 def mark(size=26):
-    """Flying Double M Connected. One colour, as the iron draws it."""
+    """Flying Double M Connected. One color, as the iron draws it."""
     return (f'<svg viewBox="0 0 100 100" width="{size}" height="{size}" aria-hidden="true" '
             f'style="flex:none;display:block">'
             f'<g fill="none" stroke="var(--ink)" stroke-width="7.84" stroke-linecap="round" stroke-linejoin="round"><path d="M22 77.89 L27.6 33.09 L38.8 54.37 L50 33.09 L61.2 54.37 L72.4 33.09 L78 77.89"/><path d="M50 33.09 L50 77.89"/><path d="M27.6 33.09 Q18.64 17.41 11.92 24.13 M72.4 33.09 Q81.36 17.41 88.08 24.13"/></g></svg>')
@@ -631,7 +631,7 @@ def screen_animal():
     facts = "".join(
         f'<div><span class="lbl">{k}</span><span class="fv">{v}</span></div>'
         for k, v in (("Date of birth", "14 March 2022"), ("Registration", "MA 4612093"),
-                     ("Breed", "Maine-Anjou"), ("Colour", "Black, white face"),
+                     ("Breed", "Maine-Anjou"), ("Color", "Black, white face"),
                      ("Sire", "Ridgeline Monarch"), ("Dam", "Galaxy Farm Willow"),
                      ("Halter", "Red"), ("Acquired", "Born on farm")))
     health_rows = "".join(

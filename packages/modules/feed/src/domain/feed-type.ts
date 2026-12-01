@@ -14,7 +14,7 @@ import {
 import { measureToPounds } from "./grain-measures.js";
 
 /**
- * What gets fed, as a catalogue entry (spec §5.3).
+ * What gets fed, as a catalog entry (spec §5.3).
  *
  * Cross-species by design: the same round bale feeds cattle and the same
  * scratch feeds chickens, and §4.1 puts feed in one module rather than one per
@@ -100,7 +100,7 @@ export function suits(category: FeedCategory, species: Species): boolean {
   return FEED_CATEGORY_INFO[category]?.species.includes(species) ?? false;
 }
 
-/** The categories a species eats, in catalogue order. */
+/** The categories a species eats, in catalog order. */
 export function categoriesFor(species: Species): FeedCategory[] {
   return FEED_CATEGORIES.filter((category) => suits(category, species));
 }
@@ -226,7 +226,7 @@ export function poundsOf(
  * the unit the feed is counted in, so the two have to be reconciled somewhere,
  * and pounds is the only thing they have in common.
  *
- * The feed's own weight per unit applies to the unit it is catalogued in and
+ * The feed's own weight per unit applies to the unit it is cataloged in and
  * nowhere else. A 1,200 lb round bale says nothing about what a scoop of it
  * weighs, and borrowing the figure would report a scoop as most of a ton.
  */
@@ -242,7 +242,7 @@ export function poundsIn(
 /**
  * An amount of this feed, restated in the unit the feed is counted in.
  *
- * Undefined when there is no honest answer — a feed catalogued in a unit
+ * Undefined when there is no honest answer — a feed cataloged in a unit
  * nobody has given a weight for, fed in a different one. Undefined rather than
  * the raw number, because passing scoops off as bags is an eighteen-fold error
  * in the direction that empties a barn without warning, and it is the sort of

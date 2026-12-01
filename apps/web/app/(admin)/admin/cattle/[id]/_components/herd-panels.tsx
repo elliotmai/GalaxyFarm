@@ -31,7 +31,7 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 
-import { dateValue, fromDateValue } from "@/app/(admin)/admin/glxy/_components/enrol-form";
+import { dateValue, fromDateValue } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { labelerFor } from "@/lib/cattle-names";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";

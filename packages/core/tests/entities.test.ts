@@ -446,7 +446,7 @@ describe("Attachment", () => {
     expect(attachmentSchema.safeParse(valid).success).toBe(true);
   });
 
-  it("recognises images", () => {
+  it("recognizes images", () => {
     expect(isImage({ contentType: "image/jpeg" })).toBe(true);
     expect(isImage({ contentType: "application/pdf" })).toBe(false);
   });

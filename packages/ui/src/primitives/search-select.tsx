@@ -32,7 +32,7 @@ import { CONTROL_CLASS, Field } from "./field.js";
 export interface SearchOption {
   readonly value: string;
   readonly label: string;
-  /** Shown greyed beside the label and searched with it — a number, a tattoo. */
+  /** Shown grayed beside the label and searched with it — a number, a tattoo. */
   readonly detail?: string | undefined;
   /** Heading this option sits under. Options keep the order they arrive in. */
   readonly group?: string | undefined;

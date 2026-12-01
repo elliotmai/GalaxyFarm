@@ -50,7 +50,7 @@ function topLevelSection(markdown: string, number: number): string {
  * the name itself: `WaterSource (added v1.3)` → `WaterSource`, and a trailing
  * full stop on a sentence-shaped lead-in like `Planned → actual.`.
  */
-export function normaliseLabel(raw: string): string {
+export function normalizeLabel(raw: string): string {
   return raw
     .replace(/\s*\((?:added|generic aggregate)[^)]*\)/gi, "")
     .replace(/\s*\(base\)\s*$/i, "")
@@ -82,7 +82,7 @@ export function parseDomainModelItems(markdown: string = readText(SPEC_PATH)): S
 
     const lead = /^\*\*(.+?)\*\*/.exec(line.trim());
     if (lead?.[1] === undefined) continue;
-    items.push({ section: current, label: normaliseLabel(lead[1]), raw: lead[1] });
+    items.push({ section: current, label: normalizeLabel(lead[1]), raw: lead[1] });
   }
 
   return items;

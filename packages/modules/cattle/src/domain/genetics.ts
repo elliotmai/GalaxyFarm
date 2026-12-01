@@ -101,7 +101,7 @@ export const DEFECT_STATUSES = [
 ] as const;
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 
-/** How each status reads to somebody who has not memorised the vocabulary. */
+/** How each status reads to somebody who has not memorized the vocabulary. */
 export const STATUS_LABELS: Record<DefectStatus, string> = {
   free: "Free — tested",
   free_by_parentage: "Free by parentage",
@@ -218,7 +218,7 @@ export interface MatingDefectRisk {
  * carrier. Carrier × free is nothing affected and a half carrier — which is
  * the mating a "manage the carriers" policy permits and this farm does not.
  *
- * An affected animal passes the gene every time, so it is modelled at 1 rather
+ * An affected animal passes the gene every time, so it is modeled at 1 rather
  * than at 0.5. Untested is reported as uncertain rather than assumed free:
  * assuming free is how a defect gets into a herd.
  */

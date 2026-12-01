@@ -37,7 +37,7 @@ export interface FlockRow {
   readonly line: string;
   /** Wraps rather than truncating — a note cut mid-word loses the point. */
   readonly notes?: string | undefined;
-  /** Which way a headcount entry moved the count, for the sign's colour. */
+  /** Which way a headcount entry moved the count, for the sign's color. */
   readonly direction?: 1 | -1 | undefined;
   readonly chip?: { readonly tone: Tone; readonly label: string } | undefined;
 }

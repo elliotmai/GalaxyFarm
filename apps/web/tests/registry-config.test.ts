@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { missingRegistrySettings } from "../lib/registry";
 
 /**
- * Whether the catalogue is connected (spec §4.1).
+ * Whether the catalog is connected (spec §4.1).
  *
  * Not being connected is a real state rather than a fault — the crawl is an
  * optional extra and every other screen works without it. But "not connected"
@@ -19,7 +19,7 @@ const all = {
   NEO4J_DATABASE: "x",
 };
 
-describe("what the catalogue is still waiting for", () => {
+describe("what the catalog is still waiting for", () => {
   it("is satisfied when all four are set", () => {
     expect(missingRegistrySettings(all)).toEqual([]);
   });

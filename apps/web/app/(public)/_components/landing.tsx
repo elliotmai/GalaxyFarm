@@ -14,7 +14,7 @@ import { SiteHeader } from "@/app/(public)/_components/public-shell";
  *
  * **The admin way in is deliberately quiet.** It is a small link in the footer,
  * not a button in the header. Nothing about it is hidden — hiding it would be
- * security theatre, since `/admin` is gated by the middleware whether or not
+ * security theater, since `/admin` is gated by the middleware whether or not
  * anything links to it (§4.3) — but a customer reading about the farm should
  * not be offered a staff door as one of two equal choices at the top of the
  * page. The person who needs it knows it is there.

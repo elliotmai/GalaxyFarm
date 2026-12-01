@@ -6,7 +6,7 @@ import { storageStatePath } from "./session.js";
  * Smoke coverage over the surfaces from spec §4 and §7.
  *
  * Deliberately shallow: it asserts that every surface boots, routes resolve,
- * and each one renders the theme its spec assigns it. Feature behaviour belongs
+ * and each one renders the theme its spec assigns it. Feature behavior belongs
  * in the unit and component suites — the job here is to catch the class of
  * breakage that only shows up once the app is actually assembled and served.
  *
@@ -355,7 +355,7 @@ test.describe("the gate itself", () => {
   });
 });
 
-test.describe("routing behaviour", () => {
+test.describe("routing behavior", () => {
   test.use({ storageState: storageStatePath("owner") });
 
   test("an unknown route 404s rather than rendering a blank page", async ({ page }) => {

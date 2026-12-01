@@ -62,7 +62,7 @@ export interface CalvingInput {
   readonly damId: Ulid;
   readonly date: Date;
   readonly calvingEase: 1 | 2 | 3 | 4 | 5;
-  readonly vigour: "vigorous" | "slow" | "weak" | "stillborn";
+  readonly vigor: "vigorous" | "slow" | "weak" | "stillborn";
   readonly calfSex?: "male" | "female" | "steer" | "unknown";
   readonly birthWeightLb?: number;
   readonly assisted: boolean;
@@ -171,7 +171,7 @@ export function useRecordCalving(
         ...(service === undefined ? {} : { breedingRecordId: service.id }),
         date: input.date,
         calvingEase: input.calvingEase,
-        vigour: input.vigour,
+        vigor: input.vigor,
         ...(input.calfSex === undefined ? {} : { calfSex: input.calfSex }),
         ...(input.birthWeightLb === undefined ? {} : { birthWeightLb: input.birthWeightLb }),
         assisted: input.assisted,

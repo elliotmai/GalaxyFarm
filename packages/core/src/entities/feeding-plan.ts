@@ -108,7 +108,7 @@ export const RECEPTACLE_INFO: Readonly<
   by_hand: { label: "By hand", species: SPECIES },
 };
 
-/** The receptacles that make sense for a species, in catalogue order. */
+/** The receptacles that make sense for a species, in catalog order. */
 export function receptaclesFor(species: Species): Receptacle[] {
   return RECEPTACLES.filter((receptacle) => RECEPTACLE_INFO[receptacle].species.includes(species));
 }

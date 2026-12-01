@@ -500,7 +500,7 @@ function Overview({
     },
     { label: "Papers", value: profile !== undefined && isPapered(profile) ? "Papered" : "None" },
     { label: "Horns", value: profile?.hornStatus },
-    { label: "Color", value: animal.color ?? profile?.colour },
+    { label: "Color", value: animal.color ?? profile?.color },
     { label: "Marks", value: animal.marks ?? profile?.markings, wide: true },
   ].filter((item) => item.value !== undefined && item.value !== "");
 
@@ -832,7 +832,7 @@ function Registrations({
 }
 
 /**
- * Horn status, colour and markings (§5.2).
+ * Horn status, color and markings (§5.2).
  *
  * These are how you tell one black baldy from the next black baldy in a pen of
  * eleven, which is why they are here rather than in a notes field. Horn status
@@ -870,9 +870,9 @@ function Description({
   const { show } = useToast();
 
   const [hornStatus, setHornStatus] = useState(profile?.hornStatus ?? "");
-  // Colour, marks and breed live on the animal now (0054); the papers' own
-  // colour is the fallback for a cow described before then.
-  const [colour, setColour] = useState(animal.color ?? profile?.colour ?? "");
+  // Color, marks and breed live on the animal now (0054); the papers' own
+  // color is the fallback for a cow described before then.
+  const [color, setColor] = useState(animal.color ?? profile?.color ?? "");
   const [markings, setMarkings] = useState(animal.marks ?? profile?.markings ?? "");
   const [breed, setBreed] = useState(animal.breed ?? "");
   const [busy, setBusy] = useState(false);
@@ -893,7 +893,7 @@ function Description({
       hornStatus: hornStatus === "" ? undefined : (hornStatus as HornStatus),
     };
     const identity = {
-      color: colour.trim() === "" ? undefined : colour.trim(),
+      color: color.trim() === "" ? undefined : color.trim(),
       marks: markings.trim() === "" ? undefined : markings.trim(),
       breed: breed.trim() === "" ? undefined : breed.trim(),
     };
@@ -971,8 +971,8 @@ function Description({
           label="Color"
           required
           hint="Black, red, roan, black baldie."
-          value={colour}
-          onChange={(event) => setColour(event.target.value)}
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
         />
         <TextArea
           label="Marks"

@@ -21,7 +21,7 @@ export default async function AddCowPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Add a cow</h1>
         <p className="text-density text-muted">
-          Colour is all you need to start. Add her tag, brand or markings if she has them, and the
+          Color is all you need to start. Add her tag, brand or markings if she has them, and the
           calf at her side.
         </p>
       </header>

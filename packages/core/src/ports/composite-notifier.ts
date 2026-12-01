@@ -59,7 +59,7 @@ export const everyChannel: ChannelRouter = (message) => deliveryChannels([], mes
  * error would say neither.
  *
  * No channel allowed at all is a successful no-op with an empty receipt. That
- * is §6 being honoured rather than an error: somebody said they did not want
+ * is §6 being honored rather than an error: somebody said they did not want
  * this, and the caller did nothing wrong by offering it.
  */
 export function compositeNotifier(

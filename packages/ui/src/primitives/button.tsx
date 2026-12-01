@@ -14,7 +14,7 @@ import { buttonClass, type ButtonVariant } from "./button-styles.js";
  * button written once is right on all three. Nothing here names a theme or a
  * surface.
  *
- * `danger` is a colour, not a confirmation. Destructive actions still route
+ * `danger` is a color, not a confirmation. Destructive actions still route
  * through `useConfirmDelete` (§4.5 clause 3); a red button that fires on one
  * tap is exactly what that clause exists to prevent.
  */

@@ -11,7 +11,7 @@ import { TagColorPicker } from "./tag-color-picker";
  * The second tag, kept out of the way. Most cows have one tag, so the form
  * shows a single "Add a second tag" button until she has one; it opens by
  * itself when editing a cow that already does. Taking it off clears both the
- * number and its colour.
+ * number and its color.
  */
 export function SecondTag({
   value,
@@ -53,7 +53,7 @@ export function SecondTag({
         onChange={(event) => onChange(event.target.value, color)}
       />
       <TagColorPicker
-        label="Second tag colour"
+        label="Second tag color"
         value={color}
         onChange={(next) => onChange(value, next)}
       />

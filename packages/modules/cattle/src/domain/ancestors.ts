@@ -2,7 +2,7 @@ import type { Ulid } from "@galaxy-farm/core";
 
 import { breedsOf } from "./breeds.js";
 import type { ParentRef } from "./cattle-profile.js";
-import { allRegistrations, normaliseRegistration, type ExternalAnimal } from "./pedigree.js";
+import { allRegistrations, normalizeRegistration, type ExternalAnimal } from "./pedigree.js";
 
 /**
  * Which of an outside animal's ancestors is a bull and which is a cow
@@ -22,7 +22,7 @@ import { allRegistrations, normaliseRegistration, type ExternalAnimal } from "./
  *
  * The point of doing this at all: a sire dropdown listing four hundred names,
  * half of them cows, is how a cow ends up recorded as a bull's sire — and
- * every pedigree, relatedness figure and colour prediction drawn afterwards is
+ * every pedigree, relatedness figure and color prediction drawn afterwards is
  * wrong in a way that looks perfectly normal on screen.
  */
 
@@ -172,7 +172,7 @@ export function ancestorMatches(animal: ExternalAnimal, search: string): boolean
     [
       animal.name,
       animal.tattoo ?? "",
-      animal.colour ?? "",
+      animal.color ?? "",
       animal.hornStatus ?? "",
       animal.status ?? "",
       // The breeds it is, however they were arrived at — typed on the record
@@ -297,7 +297,7 @@ export function planAncestorMerge(
     const held = registrations.some(
       (known) =>
         known.association === entry.association &&
-        normaliseRegistration(known.regNumber) === normaliseRegistration(entry.regNumber),
+        normalizeRegistration(known.regNumber) === normalizeRegistration(entry.regNumber),
     );
     if (!held) registrations.push(entry);
   }
@@ -308,7 +308,7 @@ export function planAncestorMerge(
     "tattoo",
     "sex",
     "dob",
-    "colour",
+    "color",
     "hornStatus",
     "breedComposition",
     "coi",

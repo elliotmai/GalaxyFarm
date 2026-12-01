@@ -7,8 +7,8 @@ import {
   isKnownFree,
   matingAllowed,
   matingDefectRisk,
-  normaliseRegistration,
-  predictCalfColour,
+  normalizeRegistration,
+  predictCalfColor,
   projectedDueDate,
   relatedness,
   relatednessVerdict,
@@ -32,7 +32,7 @@ import type { Tone } from "@galaxy-farm/ui";
  * The arithmetic behind the breeding workspace, kept apart from the screen so
  * it can be pinned by tests without rendering three panes.
  *
- * Nothing here is new genetics. Defects, relatedness and colour are the same
+ * Nothing here is new genetics. Defects, relatedness and color are the same
  * module functions the pairing planner on the breeding log calls; this only
  * boils each one down to the single line a desk pane has room for.
  */
@@ -197,7 +197,7 @@ export function sireFlag(
 /**
  * The ancestor on file a catalog result already is, when it is one.
  *
- * Matched on any registration either side holds, normalised the way the
+ * Matched on any registration either side holds, normalized the way the
  * catalog import matches — so a bull brought across under his Chianina number
  * is still found from his Maine-Anjou page.
  */
@@ -206,11 +206,11 @@ export function onFileMatch(
   outsiders: readonly ExternalAnimal[],
 ): ExternalAnimal | undefined {
   const keys = new Set(
-    allRegistrations(found).map((r) => `${r.association}:${normaliseRegistration(r.regNumber)}`),
+    allRegistrations(found).map((r) => `${r.association}:${normalizeRegistration(r.regNumber)}`),
   );
   return outsiders.find((outsider) =>
     allRegistrations(outsider).some((r) =>
-      keys.has(`${r.association}:${normaliseRegistration(r.regNumber)}`),
+      keys.has(`${r.association}:${normalizeRegistration(r.regNumber)}`),
     ),
   );
 }
@@ -294,7 +294,7 @@ export interface PairingResult {
 const pct = (value: number, digits = 0): string => `${(value * 100).toFixed(digits)}%`;
 
 /** The five answers, one line each, off the same functions the planner uses. */
-export function analysePairing(input: PairingInput): PairingResult {
+export function analyzePairing(input: PairingInput): PairingResult {
   // Defects: TH, PHA and DS against the house rule, plus whatever else either
   // side has on file — an affected calf is worth naming whatever the defect.
   let defect: PairingFact;
@@ -360,16 +360,16 @@ export function analysePairing(input: PairingInput): PairingResult {
     refusal = "These two are close.";
   }
 
-  const colour =
+  const color =
     input.sireCoat === undefined || input.damCoat === undefined
       ? undefined
-      : predictCalfColour(input.sireCoat, input.damCoat);
+      : predictCalfColor(input.sireCoat, input.damCoat);
   const coat: PairingFact = {
-    label: "Coat colour",
+    label: "Coat color",
     value:
-      colour === undefined || colour.outcomes.length === 0
+      color === undefined || color.outcomes.length === 0
         ? "Nothing to go on yet"
-        : colour.outcomes
+        : color.outcomes
             .slice(0, 3)
             .map((outcome) => `${outcome.name} ${pct(outcome.chance)}`)
             .join(" · "),

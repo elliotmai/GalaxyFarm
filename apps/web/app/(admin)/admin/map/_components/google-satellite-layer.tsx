@@ -10,7 +10,7 @@ import { mapsNamespace, type MapsMap } from "@/lib/google-maps-api";
 /**
  * Google's satellite tiles, as a passive background (spec §8).
  *
- * The editor above owns the view — where it is centred, how far in — and this
+ * The editor above owns the view — where it is centered, how far in — and this
  * follows it. That is the opposite of how the old map screen worked, and the
  * inversion is the point: Google was the map and the pens were drawn into it,
  * so nothing about a pen could be shown without Google, and the offline
@@ -60,7 +60,7 @@ export function GoogleSatelliteLayer({
         if (maps === undefined || host.current === null) return;
 
         map.current = new maps.Map(host.current, {
-          center: latest.current.centre,
+          center: latest.current.center,
           zoom: Math.round(latest.current.zoom),
           // Hybrid rather than plain satellite: the road and the county-road
           // label are how somebody orients themselves before the pens exist.
@@ -95,9 +95,9 @@ export function GoogleSatelliteLayer({
    * exactly the detail somebody is tracing against.
    */
   useEffect(() => {
-    map.current?.setCenter(view.centre);
+    map.current?.setCenter(view.center);
     map.current?.setZoom(Math.round(view.zoom));
-  }, [view.centre, view.zoom]);
+  }, [view.center, view.zoom]);
 
   return <div ref={host} className="h-full w-full" style={{ pointerEvents: "none" }} />;
 }

@@ -24,7 +24,7 @@ import {
 import { Pane, PICK_LIST, PickRow } from "@/app/(admin)/admin/breeding/_components/pane";
 import { SirePane, type SireOption } from "@/app/(admin)/admin/breeding/_components/sire-pane";
 import {
-  analysePairing,
+  analyzePairing,
   cowsToBreed,
   seasonOf,
   sireFlag,
@@ -217,7 +217,7 @@ export function BreedingWorkspace({
   const pairing =
     sireRef === undefined || damRef === undefined
       ? undefined
-      : analysePairing({
+      : analyzePairing({
           sireRef,
           damRef,
           sireTests: testsOf(sireRef),

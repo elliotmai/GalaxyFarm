@@ -22,7 +22,7 @@ import { forgetEndpoint, subscriptionsForEmail } from "@/lib/push-store";
  * and reports itself as unconfigured. `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is the
  * exception and is meant to be public — it is handed to the browser at
  * subscribe time, and it identifies this application server rather than
- * authorising anything.
+ * authorizing anything.
  *
  * **Two notifiers, and the difference matters.** `emailNotifier` is email and
  * says so; an invitation link and the Test email button are email features,

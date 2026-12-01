@@ -70,7 +70,7 @@ import { compositionLookup } from "@/lib/composition";
  * **It says where each answer came from.** A breed makeup off the papers and
  * one worked out from two parents are different claims; a defect result read
  * off an association's chart and one typed off a hair card are different
- * claims. Both are labelled, because only one of each pair can be quoted to a
+ * claims. Both are labeled, because only one of each pair can be quoted to a
  * buyer.
  */
 
@@ -236,11 +236,11 @@ export function AncestorDetail({
               value: breeds.length === 0 ? undefined : breeds.join(" · "),
             },
             { label: "Tattoo", value: animal.tattoo },
-            { label: "Color", value: animal.colour },
+            { label: "Color", value: animal.color },
             {
               // Worked out, not stored. A red ancestor is `e/e` whether or not
               // anybody ever tested one, and that is exactly the fact a calf's
-              // colour prediction three generations down needs.
+              // color prediction three generations down needs.
               label: "Coat genotype",
               value:
                 coat === undefined
@@ -299,7 +299,7 @@ export function AncestorDetail({
                   </span>
                   <span className="text-sm text-muted">{entry.because}</span>
                   {entry.alsoRequires === undefined ? null : (
-                    // Colour, poll and registered parentage are conditions no
+                    // Color, poll and registered parentage are conditions no
                     // percentage can answer. Listed rather than assumed, so
                     // nobody quotes a class the animal does not hold.
                     <ul className="flex flex-col gap-0.5 text-sm text-muted">

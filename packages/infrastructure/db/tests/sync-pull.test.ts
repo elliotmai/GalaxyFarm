@@ -201,7 +201,7 @@ describe("pullSince", () => {
     expect(await pull()).toEqual([]);
   });
 
-  it("skips an entity it does not recognise instead of failing the pull", async () => {
+  it("skips an entity it does not recognize instead of failing the pull", async () => {
     // An older device asking for something this deploy renamed should still
     // sync everything else it knows about.
     await repository().save(animal(id(1)));

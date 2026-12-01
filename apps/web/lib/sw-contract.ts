@@ -102,7 +102,7 @@ export function parsePushPayload(raw: string | undefined): PushPayload {
  * Whether a navigation's response may be written to the app-shell cache.
  *
  * Shared with `app/sw.ts` for the same reason as everything else in this file:
- * the worker is a separate program, and this is a rule about its behaviour
+ * the worker is a separate program, and this is a rule about its behavior
  * that is worth being able to test without one.
  *
  * The rule is that only a page may be stored, and only under the URL it was

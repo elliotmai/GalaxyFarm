@@ -8,7 +8,7 @@ import type { PresignUploadRequest } from "./presign.js";
  * an address, then PUT the bytes straight to R2. The uploader that drives them
  * knows neither URL, which is what lets the whole offline-then-sync path be
  * tested against a transport that refuses, stalls, and comes back — the only
- * way to have any confidence in behaviour that misbehaves solely on a bad
+ * way to have any confidence in behavior that misbehaves solely on a bad
  * connection in a metal barn.
  */
 

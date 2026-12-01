@@ -29,7 +29,7 @@ export type PastureCareAction = (typeof PASTURE_CARE_ACTIONS)[number];
 /**
  * The units a per-acre rate is written in — a subset of the kernel's `UNITS`,
  * the same shape `FEED_UNITS` takes and for the same reason. Offering all
- * fourteen would put millilitres and round bales in a seeding-rate dropdown.
+ * fourteen would put milliliters and round bales in a seeding-rate dropdown.
  */
 export const PASTURE_RATE_UNITS = ["lb", "ton", "bag", "each"] as const;
 export type PastureRateUnit = (typeof PASTURE_RATE_UNITS)[number];
@@ -156,7 +156,7 @@ export interface SeasonalJob {
  */
 export const SEASONAL_CARE: readonly SeasonalJob[] = [
   { action: "overseed", label: "Overseed winter rye", fromMonth: 9, toMonth: 11 },
-  { action: "fertilize", label: "Spring fertiliser", fromMonth: 3, toMonth: 5 },
+  { action: "fertilize", label: "Spring fertilizer", fromMonth: 3, toMonth: 5 },
 ];
 
 /** Minimum a zone must expose to be asked whether its season is due. */

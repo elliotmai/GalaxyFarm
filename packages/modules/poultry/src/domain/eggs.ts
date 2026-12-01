@@ -14,19 +14,19 @@ import {
  * Eggs (spec §5.4).
  *
  * The kiosk entry for this is a row of +1 buttons at the coop (§4.4), so the
- * total is the required field and the colour and size breakdown is optional on
+ * total is the required field and the color and size breakdown is optional on
  * the same screen. A log that demanded a breakdown would be a log nobody fills
  * in, and §8's "logging must be fast" is the constraint that decides it.
  */
 
-export const EGG_COLOURS = ["brown", "white", "blue", "green", "cream", "speckled"] as const;
-export type EggColour = (typeof EGG_COLOURS)[number];
+export const EGG_COLORS = ["brown", "white", "blue", "green", "cream", "speckled"] as const;
+export type EggColor = (typeof EGG_COLORS)[number];
 
 export const EGG_SIZES = ["peewee", "small", "medium", "large", "extra_large", "jumbo"] as const;
 export type EggSize = (typeof EGG_SIZES)[number];
 
 export interface EggBreakdown {
-  readonly colour: EggColour;
+  readonly color: EggColor;
   readonly size: EggSize;
   readonly count: number;
 }
@@ -40,11 +40,25 @@ export interface EggLog extends BaseRecord {
   readonly notes?: string | undefined;
 }
 
-export const eggBreakdownSchema = z.object({
-  colour: z.enum(EGG_COLOURS),
-  size: z.enum(EGG_SIZES),
-  count: z.number().int().positive(),
-});
+/**
+ * A breakdown line saved before the switch to American spelling carries
+ * `colour`. Migration 0056 rewrote the database, but a device that has not
+ * synced since can still hold the old key, so read it as `color`.
+ */
+const fromLegacyBreakdown = (value: unknown): unknown => {
+  if (typeof value !== "object" || value === null || !("colour" in value)) return value;
+  const { colour, ...rest } = value as Record<string, unknown>;
+  return "color" in rest ? rest : { ...rest, color: colour };
+};
+
+export const eggBreakdownSchema = z.preprocess(
+  fromLegacyBreakdown,
+  z.object({
+    color: z.enum(EGG_COLORS),
+    size: z.enum(EGG_SIZES),
+    count: z.number().int().positive(),
+  }),
+);
 
 export const eggLogSchema = baseRecordSchema
   .extend({
@@ -199,20 +213,20 @@ export function dispositionTotals(
   };
 }
 
-/** Totals by colour and size, for the breakdown §6's report asks for. */
+/** Totals by color and size, for the breakdown §6's report asks for. */
 export function breakdownTotals(logs: readonly EggLog[]): {
-  byColour: Map<EggColour, number>;
+  byColor: Map<EggColor, number>;
   bySize: Map<EggSize, number>;
 } {
-  const byColour = new Map<EggColour, number>();
+  const byColor = new Map<EggColor, number>();
   const bySize = new Map<EggSize, number>();
 
   for (const log of logs) {
     for (const row of log.breakdown) {
-      byColour.set(row.colour, (byColour.get(row.colour) ?? 0) + row.count);
+      byColor.set(row.color, (byColor.get(row.color) ?? 0) + row.count);
       bySize.set(row.size, (bySize.get(row.size) ?? 0) + row.count);
     }
   }
 
-  return { byColour, bySize };
+  return { byColor, bySize };
 }

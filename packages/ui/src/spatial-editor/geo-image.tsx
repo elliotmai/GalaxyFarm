@@ -8,7 +8,7 @@ import { project, type Viewport } from "./geometry.js";
  * are never stored — their terms do not permit it, and that single sentence is
  * the entire reason this component exists — so the background that ships to a
  * barn kiosk with no signal is a USDA NAIP snapshot of the property: public
- * domain, roughly half-metre resolution, downloaded once, kept in R2 and
+ * domain, roughly half-meter resolution, downloaded once, kept in R2 and
  * cached by the service worker. The pens drawn over it are the same lat/lng
  * rings drawn over Google online, which is what makes the two interchangeable
  * rather than two implementations of a map.

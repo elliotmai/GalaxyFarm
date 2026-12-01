@@ -79,7 +79,7 @@ describe("every number an animal is known by", () => {
   });
 });
 
-describe("recognising an animal already on file", () => {
+describe("recognizing an animal already on file", () => {
   const jenna = external({
     name: "ZNT JENNA 707T",
     regNumber: "378987",
@@ -155,7 +155,7 @@ describe("planning an import", () => {
     expect(plan.rows.every((row) => row.match === undefined)).toBe(true);
   });
 
-  it("recognises a re-import of the same page and proposes nothing new", () => {
+  it("recognizes a re-import of the same page and proposes nothing new", () => {
     const animal = maine();
     const onFile = [
       external({ name: animal.name as string, regNumber: "402303", association: "Maine-Anjou" }),

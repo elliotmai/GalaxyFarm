@@ -20,7 +20,7 @@ import { currentActor } from "@/lib/auth";
  * Nothing is saved here. The route answers with what it found and the screen
  * shows it for confirmation before anything is written — a rural route matched
  * to the wrong side of a county line gives a wrong forecast that looks entirely
- * plausible, and the normalised address is the only thing that gives it away.
+ * plausible, and the normalized address is the only thing that gives it away.
  */
 
 export const dynamic = "force-dynamic";

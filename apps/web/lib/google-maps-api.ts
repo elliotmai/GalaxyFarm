@@ -24,7 +24,7 @@ export interface LatLngLiteral {
 }
 
 export interface MapsMap {
-  setCenter(centre: LatLngLiteral): void;
+  setCenter(center: LatLngLiteral): void;
   setZoom(zoom: number): void;
 }
 
@@ -53,7 +53,7 @@ export interface MapsNamespace {
  *
  * The one cast in the whole feature. Everything past this point is typed, so a
  * misspelled option is a compile error rather than a silently ignored key —
- * which is how Google's API fails, since it reads the options it recognises
+ * which is how Google's API fails, since it reads the options it recognizes
  * and says nothing about the rest.
  */
 export function mapsNamespace(): MapsNamespace | undefined {

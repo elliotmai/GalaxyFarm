@@ -98,7 +98,7 @@ export function Dashboard({
 
   if (zonesLoading) {
     // The layout is known long before the records are, so draw it. A line of
-    // grey text told the reader nothing about what was coming and let the page
+    // gray text told the reader nothing about what was coming and let the page
     // jump the moment it did — this holds the geometry the rows will land in.
     return <SkeletonScreen title="Today" stats={0} rows={5} />;
   }
@@ -571,7 +571,7 @@ function AroundThePlace({
           {/*
             Cattle, not every animal on the place. One Animal model serves every
             species (§2), so the unfiltered list is the herd plus the flock, the
-            dogs and the horses — and a tile labelled "Cattle" that counts the
+            dogs and the horses — and a tile labeled "Cattle" that counts the
             hens is wrong in the quietest possible way.
           */}
           <Tile
@@ -606,7 +606,7 @@ interface PenRow {
  * forty rows on one number; this is nine pens where the question is "what is
  * in this one and do I need to be careful", which is three facts about each
  * and no comparison at all. The accent edge carries the safety level, so a pen
- * holding a fresh cow is findable by colour before anybody reads a word.
+ * holding a fresh cow is findable by color before anybody reads a word.
  *
  * The safety shown is the *effective* level — the higher of the zone's own
  * baseline and whatever is standing in it. A quiet pen holding a fresh cow is

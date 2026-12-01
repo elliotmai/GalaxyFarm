@@ -224,7 +224,7 @@ describe("the pantry shelf", () => {
     expect(shelf[0]?.latest).toEqual(on(2026, 8, 12));
   });
 
-  it("matches labels regardless of how they were capitalised or spaced", () => {
+  it("matches labels regardless of how they were capitalized or spaced", () => {
     const shelf = pantryShelf([
       jar({ id: id(42), label: "Green beans" }),
       jar({ id: id(43), label: "  green BEANS " }),

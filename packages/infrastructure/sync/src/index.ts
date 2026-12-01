@@ -14,7 +14,7 @@ export {
   isEqual,
   winner,
   mergePatch,
-  materialise,
+  materialize,
   initialState,
   changesToState,
   cursorFor,

@@ -5,7 +5,7 @@ import { baseRecordSchema, ulidSchema, type BaseRecord, type Ulid } from "@galax
 /**
  * The show barn's daily rhythm as data (spec §5.7, added v0.6).
  *
- * A programme-wide template of time-slotted activities, overridable per calf,
+ * A program-wide template of time-slotted activities, overridable per calf,
  * generating a daily checklist per calf that merges into the ordinary chore
  * system. §4.4's Program Day Sheet renders it as a calf × activity grid.
  *
@@ -37,7 +37,7 @@ export interface ScheduleSlot {
 
 export interface ProgramSchedule extends BaseRecord {
   readonly name: string;
-  /** Absent on the programme-wide default; set on a per-calf override. */
+  /** Absent on the program-wide default; set on a per-calf override. */
   readonly enrollmentId?: Ulid | undefined;
   readonly slots: readonly ScheduleSlot[];
   readonly active: boolean;
@@ -113,7 +113,7 @@ export interface DaySheetRow {
  * The whole barn's day, as §4.4's calf × activity grid.
  *
  * Every calf gets a row even if its day is empty, because a missing row reads
- * as "that calf is not in the programme" rather than "nothing scheduled".
+ * as "that calf is not in the program" rather than "nothing scheduled".
  */
 export function daySheet(
   template: Pick<ProgramSchedule, "slots">,

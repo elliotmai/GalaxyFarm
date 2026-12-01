@@ -70,7 +70,7 @@ const TONE_GLYPH: Record<ToastTone, string> = {
   danger: "\u2715",
 };
 
-const TONE_GLYPH_COLOUR: Record<ToastTone, string> = {
+const TONE_GLYPH_COLOR: Record<ToastTone, string> = {
   info: "text-action",
   success: "text-calm",
   warning: "text-identity",
@@ -187,10 +187,10 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
             key={toast.id}
             role={toast.tone === "danger" || toast.tone === "warning" ? "alert" : "status"}
             className={[
-              // The accent is a bar down the left rather than a coloured
+              // The accent is a bar down the left rather than a colored
               // border all the way round. A fully outlined toast in five
               // tones competes with the safety chips, which are the one place
-              // a saturated block of colour means something specific.
+              // a saturated block of color means something specific.
               "pointer-events-auto relative flex min-h-target w-full max-w-md items-center justify-between gap-4",
               "overflow-hidden rounded-density border border-edge bg-panel py-2 pl-4 pr-2 text-density text-ink",
               "shadow-overlay",
@@ -199,7 +199,7 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
             ].join(" ")}
           >
             <span className="flex items-center gap-2">
-              <span aria-hidden className={TONE_GLYPH_COLOUR[toast.tone ?? "info"]}>
+              <span aria-hidden className={TONE_GLYPH_COLOR[toast.tone ?? "info"]}>
                 {TONE_GLYPH[toast.tone ?? "info"]}
               </span>
               {toast.message}

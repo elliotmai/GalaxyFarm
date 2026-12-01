@@ -196,7 +196,7 @@ export function DigitalBeefImport({
    * Write the animals, then wire the parents.
    *
    * Two passes, because an ancestor's sire is another ancestor that may not
-   * exist yet. Anything recognised as already here is left alone — with its
+   * exist yet. Anything recognized as already here is left alone — with its
    * new registry number folded in when this page brought one.
    */
   async function commit(animal: ImportedAnimal, plan: ImportPlan) {
@@ -224,7 +224,7 @@ export function DigitalBeefImport({
 
           // Anything this page knows that the record does not. A Chianina page
           // carries a breed makeup a Maine-Anjou page does not print at all,
-          // and a Shorthorn pedigree carries colours going back to 1955.
+          // and a Shorthorn pedigree carries colors going back to 1955.
           // Existing values are never overwritten: the record on file may have
           // been corrected by hand, and an import is not evidence against that.
           const fill = fillBlanks(record, recordFor(row, animal));
@@ -450,7 +450,7 @@ function Preview({
             { label: "Tattoo", value: animal.tattoo },
             { label: "Sex", value: animal.sex },
             { label: "DOB", value: animal.dob },
-            { label: "Color", value: animal.colour },
+            { label: "Color", value: animal.color },
             { label: "Horns", value: animal.hornStatus },
             { label: "Status", value: animal.status },
             { label: "Disposed", value: animal.disposedOn },
@@ -543,7 +543,7 @@ function Row({
     (test) => test.status === "carrier" || test.status === "affected",
   );
   // What else is coming in with this animal, so nothing is saved unseen.
-  const detail = [row.ancestor?.tattoo, row.ancestor?.colour, row.ancestor?.dob]
+  const detail = [row.ancestor?.tattoo, row.ancestor?.color, row.ancestor?.dob]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
 
@@ -604,7 +604,7 @@ function Row({
  * One place, so the subject animal and its thirty ancestors are written the
  * same way. They were not: the subject row carried no `ancestor`, so the
  * animal the page is actually *about* was saved with a name and a number while
- * its colour, birth date, horn status, breed makeup and defect results — all
+ * its color, birth date, horn status, breed makeup and defect results — all
  * of them already parsed — were dropped on the floor.
  *
  * Breeders and owners are read and deliberately not kept. They are a matter of
@@ -621,7 +621,7 @@ function recordFor(row: ImportRow, animal: ImportedAnimal): Partial<ExternalAnim
   };
 
   const dob = date(subject ? animal.dob : ancestor?.dob);
-  const colour = subject ? animal.colour : ancestor?.colour;
+  const color = subject ? animal.color : ancestor?.color;
   const tattoo = subject ? animal.tattoo : ancestor?.tattoo;
   const tests = subject ? [] : (ancestor?.geneticTests ?? []);
 
@@ -648,7 +648,7 @@ function recordFor(row: ImportRow, animal: ImportedAnimal): Partial<ExternalAnim
     ...(tattoo === undefined ? {} : { tattoo }),
     ...(sex === undefined ? {} : { sex }),
     ...(dob === undefined ? {} : { dob }),
-    ...(colour === undefined ? {} : { colour }),
+    ...(color === undefined ? {} : { color }),
     ...(tests.length === 0 ? {} : { geneticTests: tests }),
     ...(!subject
       ? {}

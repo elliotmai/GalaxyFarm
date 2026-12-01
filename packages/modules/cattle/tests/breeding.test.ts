@@ -172,7 +172,7 @@ describe("breedingRecordSchema", () => {
   });
 
   it("takes a natural service by a bull who is only named", () => {
-    // A leased bull, or the neighbour's over the fence. There is no record of
+    // A leased bull, or the neighbor's over the fence. There is no record of
     // him here and the cow is still bred.
     const result = breedingRecordSchema.safeParse({
       ...breeding(),
@@ -293,7 +293,7 @@ const calving = (over: Partial<CalvingRecord> = {}): CalvingRecord => ({
   date: new Date("2026-11-22T04:00:00Z"),
   calvingEase: 1,
   birthType: "natural",
-  vigour: "vigorous",
+  vigor: "vigorous",
   calfSex: "female",
   birthWeightLb: 78,
   assisted: false,
@@ -548,7 +548,7 @@ describe("calfFromCalving", () => {
   it("creates nothing for a stillbirth", () => {
     // The calving is still recorded — it matters to the dam's history — but
     // there is no animal.
-    expect(calfFromCalving(calving({ vigour: "stillborn" }), {}, context)).toBeUndefined();
+    expect(calfFromCalving(calving({ vigor: "stillborn" }), {}, context)).toBeUndefined();
   });
 
   it("refuses to create the calf twice", () => {
@@ -583,8 +583,8 @@ describe("producedLiveCalf", () => {
     ["slow", true],
     ["weak", true],
     ["stillborn", false],
-  ] as const)("%s → %s", (vigour, expected) => {
-    expect(producedLiveCalf({ vigour })).toBe(expected);
+  ] as const)("%s → %s", (vigor, expected) => {
+    expect(producedLiveCalf({ vigor })).toBe(expected);
   });
 });
 
@@ -704,7 +704,7 @@ describe("suggestedCalfTag", () => {
     // for the next live calf. A stillbirth that consumed 602P would leave a
     // gap in the year's tags that nobody could account for later.
     const stillborn = calfFromCalving(
-      calving({ vigour: "stillborn" }),
+      calving({ vigor: "stillborn" }),
       {},
       {
         propertyId: id(0),

@@ -5,7 +5,7 @@ import {
   hashDeviceToken,
   mintDeviceToken,
   mintPairingCode,
-  normalisePairingCode,
+  normalizePairingCode,
   pairingExpiry,
 } from "@galaxy-farm/infra-auth";
 import { kioskDevices, retryOnDroppedConnection, type Database } from "@galaxy-farm/infra-db";
@@ -170,15 +170,15 @@ export async function redeemPairing(
   now: Date,
   db: Database = database(),
 ): Promise<{ readonly device: KioskDevice; readonly token: string } | undefined> {
-  const normalised = normalisePairingCode(code);
-  if (normalised === "") return undefined;
+  const normalized = normalizePairingCode(code);
+  if (normalized === "") return undefined;
 
   const [row] = await db
     .select()
     .from(kioskDevices)
     .where(
       and(
-        eq(kioskDevices.pairingCode, normalised),
+        eq(kioskDevices.pairingCode, normalized),
         isNull(kioskDevices.deletedAt),
         isNull(kioskDevices.revokedAt),
       ),
@@ -302,7 +302,7 @@ export async function reissuePairing(
  * can correct, and the tombstone below.
  *
  * Revoking is not deleting, and the two answer different questions. Revoke
- * says *this screen has stopped*, and leaves the row in Settings, greyed out,
+ * says *this screen has stopped*, and leaves the row in Settings, grayed out,
  * as the record that it existed and when it ended. Delete says *stop showing
  * me this row at all*.
  */

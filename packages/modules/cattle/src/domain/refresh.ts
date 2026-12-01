@@ -1,6 +1,6 @@
 import { HORN_STATUSES, type CattleProfile } from "./cattle-profile.js";
 import type { ImportedAnimal } from "./parsers/page.js";
-import { allRegistrations, normaliseRegistration, type ExternalAnimal } from "./pedigree.js";
+import { allRegistrations, normalizeRegistration, type ExternalAnimal } from "./pedigree.js";
 import { splitRegistration } from "./registries.js";
 
 /**
@@ -44,7 +44,7 @@ const LABELS: Record<string, string> = {
   tattoo: "Tattoo",
   sex: "Bull or cow",
   dob: "Date of birth",
-  colour: "Color",
+  color: "Color",
   hornStatus: "Horns",
   breedComposition: "Breed makeup",
   coi: "Their inbreeding figure",
@@ -118,7 +118,7 @@ export function refreshChanges(
     ...(imported.tattoo === undefined ? {} : { tattoo: imported.tattoo }),
     ...(sexOf(imported.sex) === undefined ? {} : { sex: sexOf(imported.sex) }),
     ...(asDate(imported.dob) === undefined ? {} : { dob: asDate(imported.dob) }),
-    ...(imported.colour === undefined ? {} : { colour: imported.colour }),
+    ...(imported.color === undefined ? {} : { color: imported.color }),
     ...(imported.hornStatus === undefined ? {} : { hornStatus: imported.hornStatus }),
     ...(imported.breedComposition.length === 0
       ? {}
@@ -239,7 +239,7 @@ function findParent(
     const wanted = new Set(chartKeys(parent.regNumber, association));
     const byNumber = everyone.find((animal) =>
       allRegistrations(animal).some((entry) =>
-        wanted.has(`${entry.association}:${normaliseRegistration(entry.regNumber)}`),
+        wanted.has(`${entry.association}:${normalizeRegistration(entry.regNumber)}`),
       ),
     );
     if (byNumber !== undefined) return byNumber;
@@ -269,7 +269,7 @@ function findParent(
  * registration within the association whose page it is — the only comparison
  * that is safe, since two registries number the same animal differently.
  *
- * Colour and date of birth come the same way. Shorthorn prints both beneath
+ * Color and date of birth come the same way. Shorthorn prints both beneath
  * every chart entry, going back to bulls born in the 1950s, and that is the
  * only record of either that exists anywhere.
  */
@@ -291,8 +291,8 @@ function findParent(
 function chartKeys(regNumber: string, onPage: string): string[] {
   const issued = splitRegistration(regNumber, onPage);
   return [
-    `${issued.association}:${normaliseRegistration(issued.regNumber)}`,
-    `${onPage}:${normaliseRegistration(regNumber)}`,
+    `${issued.association}:${normalizeRegistration(issued.regNumber)}`,
+    `${onPage}:${normalizeRegistration(regNumber)}`,
   ];
 }
 
@@ -304,7 +304,7 @@ export function pedigreeChanges(
   for (const animal of existing) {
     for (const registration of allRegistrations(animal)) {
       index.set(
-        `${registration.association}:${normaliseRegistration(registration.regNumber)}`,
+        `${registration.association}:${normalizeRegistration(registration.regNumber)}`,
         animal,
       );
     }
@@ -336,7 +336,7 @@ export function pedigreeChanges(
     };
 
     add("tattoo", ancestor.tattoo);
-    add("colour", ancestor.colour);
+    add("color", ancestor.color);
     add("dob", asDate(ancestor.dob));
     if (ancestor.position !== undefined) {
       add(
@@ -396,7 +396,7 @@ export function profileChanges(profile: CattleProfile, imported: ImportedAnimal)
     ...(imported.breedComposition.length === 0
       ? {}
       : { breedComposition: imported.breedComposition }),
-    ...(imported.colour === undefined ? {} : { colour: imported.colour }),
+    ...(imported.color === undefined ? {} : { color: imported.color }),
     ...(horn === undefined ? {} : { hornStatus: horn }),
   };
 
@@ -456,7 +456,7 @@ export function unknownOnChart(
   const known = new Set<string>();
   for (const animal of existing) {
     for (const registration of allRegistrations(animal)) {
-      known.add(`${registration.association}:${normaliseRegistration(registration.regNumber)}`);
+      known.add(`${registration.association}:${normalizeRegistration(registration.regNumber)}`);
     }
   }
 

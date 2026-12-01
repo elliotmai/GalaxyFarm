@@ -26,7 +26,7 @@ export interface HourlyWeather {
 }
 
 /**
- * The weather right now, as the provider last observed or modelled it.
+ * The weather right now, as the provider last observed or modeled it.
  *
  * Separate from the hours because it is fresher — a quarter-hour reading, not
  * the hour's forecast — and because a board on a barn wall is asked "what is

@@ -56,7 +56,7 @@ import { weatherSnapshot } from "@/lib/weather-service";
  * calendar with four copies of the same 2am warning is a calendar people stop
  * reading.
  *
- * Authorisation is a shared secret in a header rather than a session: the
+ * Authorization is a shared secret in a header rather than a session: the
  * caller is a scheduler, not a person. With no secret configured the route
  * refuses rather than running open — a cron endpoint that anybody can trigger
  * is a way to spend somebody else's API quota.
@@ -64,7 +64,7 @@ import { weatherSnapshot } from "@/lib/weather-service";
 
 export const dynamic = "force-dynamic";
 
-function authorised(request: Request): boolean {
+function authorized(request: Request): boolean {
   const expected = process.env["CRON_SECRET"];
   if (expected === undefined || expected === "") return false;
 
@@ -113,7 +113,7 @@ interface GardenResult {
  * own, under keys `windowKey` and `frostKey` mint — not a second projection
  * path built alongside the first. A calendar that re-derived planting windows
  * from `plannedPlantings` itself would draw every window twice, once from each
- * source, and the two would disagree the moment a plan was realised between
+ * source, and the two would disagree the moment a plan was realized between
  * polls.
  */
 async function runGardenWatch(
@@ -218,7 +218,7 @@ async function runGardenWatch(
   for (const to of recipients) {
     for (const digest of digests) {
       try {
-        // The trigger rides along so the notifier can honour §6's per-trigger
+        // The trigger rides along so the notifier can honor §6's per-trigger
         // preferences. Which channels that turns into is not this route's
         // business — that is the whole point of the port.
         await send.send({
@@ -240,8 +240,8 @@ async function runGardenWatch(
 }
 
 export async function POST(request: Request) {
-  if (!authorised(request)) {
-    return NextResponse.json({ error: "Not authorised" }, { status: 401 });
+  if (!authorized(request)) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   }
 
   const db = database();

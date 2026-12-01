@@ -17,7 +17,7 @@ import { RowTag } from "@/app/_components/ear-tag";
  * one muted line, and at most one chip. A row is for finding the animal, not
  * for reading her — the old table carried breed, status, pen, handling level
  * and withdrawal side by side, and on a phone that became a card per cow with
- * seven labelled pairs in it, which is a list nobody scans. Everything that
+ * seven labeled pairs in it, which is a list nobody scans. Everything that
  * was dropped is one tap away on her own page.
  *
  * The one chip is the most important thing that is true of her today, chosen
@@ -113,7 +113,7 @@ export function flagFor({
   now,
 }: FlagInput): HerdFlag | undefined {
   if (animal.status !== "active" && animal.status !== "boarding") {
-    return { kind: "pill", tone: "neutral", label: capitalise(animal.status) };
+    return { kind: "pill", tone: "neutral", label: capitalize(animal.status) };
   }
   if (withdrawn) return { kind: "pill", tone: "danger", label: "Withdrawal" };
   if (animal.safetyLevel >= 4) return { kind: "safety", level: animal.safetyLevel };
@@ -163,6 +163,6 @@ function startOfDay(value: Date): number {
   return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

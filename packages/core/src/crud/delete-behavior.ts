@@ -2,7 +2,7 @@ import type { Ulid } from "../types/ids.js";
 
 /**
  * Every relationship declares what happens to its dependents when the parent is
- * deleted (spec §4.5). A relationship with no declared behaviour is a build
+ * deleted (spec §4.5). A relationship with no declared behavior is a build
  * error, not a runtime surprise — which is why `DeleteBehavior` has no default.
  */
 
@@ -22,7 +22,7 @@ export interface RelationshipDeclaration {
   /** Field on `from` holding the reference. */
   readonly field: string;
   readonly onDelete: DeleteBehavior;
-  /** Why this behaviour is right. Future-you deletes something and reads this. */
+  /** Why this behavior is right. Future-you deletes something and reads this. */
   readonly rationale: string;
 }
 

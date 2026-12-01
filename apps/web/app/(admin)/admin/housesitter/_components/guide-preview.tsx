@@ -279,7 +279,7 @@ export function GuidePreview({
                         Each pen is a table too, and for the reason the whole
                         document is one: a pen with the herd in it is longer
                         than a sheet of paper, and `break-inside: avoid` can
-                        only be honoured by a box that fits. When one spills,
+                        only be honored by a box that fits. When one spills,
                         the head goes on the continuation page — so somebody
                         who picks up sheet five reads "5 · Do not handle ·
                         North Trap" above the names, instead of a list of

@@ -20,7 +20,7 @@ export interface CowFormInput {
 
 export interface Fields {
   tag: string;
-  colour: string;
+  color: string;
   identification: string;
   breed: string;
   bornMonth: string;
@@ -34,11 +34,11 @@ function monthOf(date: Date | undefined): string {
 }
 
 function fieldsOf(
-  animal: Pick<OwnerCow, "tag" | "colour" | "identification" | "breed" | "born"> | undefined,
+  animal: Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> | undefined,
 ): Fields {
   return {
     tag: animal === undefined || animal.tag === "No tag" ? "" : animal.tag,
-    colour: animal?.colour ?? "",
+    color: animal?.color ?? "",
     identification: animal?.identification ?? "",
     breed: animal?.breed ?? "",
     bornMonth: monthOf(animal?.born),
@@ -46,7 +46,7 @@ function fieldsOf(
   };
 }
 
-/** The same fields for a cow and her calf: colour required, the rest optional. */
+/** The same fields for a cow and her calf: color required, the rest optional. */
 function CattleFields({
   who,
   value,
@@ -60,10 +60,10 @@ function CattleFields({
   return (
     <div className="grid gap-density sm:grid-cols-2">
       <TextInput
-        label="Colour"
-        value={value.colour}
-        onChange={(event) => set({ colour: event.target.value })}
-        hint={who === "cow" ? "Black, red baldy, grey..." : undefined}
+        label="Color"
+        value={value.color}
+        onChange={(event) => set({ color: event.target.value })}
+        hint={who === "cow" ? "Black, red baldy, gray..." : undefined}
         required
       />
       <TextInput
@@ -163,7 +163,7 @@ export function CowForm({
     if (cow === undefined) return;
     const ok = await confirm({
       tier: "standard",
-      recordName: cow.tag === "No tag" ? (cow.colour ?? "This cow") : cow.tag,
+      recordName: cow.tag === "No tag" ? (cow.color ?? "This cow") : cow.tag,
       entity: "cow",
       dependents:
         cow.calf === undefined ? [] : [{ entity: "Calf", label: cow.calf.tag, effect: "deleted" }],

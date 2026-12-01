@@ -112,14 +112,14 @@ describe("PhotoGrid", () => {
     expect(screen.getByAltText("Scar on the near hip")).toBeInTheDocument();
   });
 
-  it("falls back to the filename, so no photo is unlabelled", () => {
+  it("falls back to the filename, so no photo is unlabeled", () => {
     render(<PhotoGrid photos={[tile()]} />);
 
     expect(screen.getByAltText("calf.jpg")).toBeInTheDocument();
   });
 
   it("still shows a photograph that has not uploaded yet", () => {
-    // Read back out of the upload queue. A grey box where the calf should be
+    // Read back out of the upload queue. A gray box where the calf should be
     // is a much worse answer than "it is here, it just has not gone".
     render(<PhotoGrid photos={[tile({ pending: true, src: "blob:local" })]} />);
 

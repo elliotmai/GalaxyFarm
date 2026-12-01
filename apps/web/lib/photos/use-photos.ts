@@ -174,7 +174,7 @@ export function useAttachPhotos(options: PhotoLibraryOptions): PhotoIntake {
  *   answer to "does this animal have photographs";
  * - the upload queue, which holds the bytes of the ones that have not gone
  *   yet — read back so a photo taken in a pen still *shows*, after a reload,
- *   with no signal, rather than being a grey box for the rest of the day;
+ *   with no signal, rather than being a gray box for the rest of the day;
  * - signed URLs for the ones that have landed, since the bucket is private.
  */
 export function usePhotos(options: PhotoLibraryOptions): PhotoLibrary {

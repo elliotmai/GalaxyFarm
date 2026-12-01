@@ -9,7 +9,7 @@ import type { GeocodeRequest, Geocoder } from "@galaxy-farm/core";
  * not the number.
  *
  * Nominatim's usage policy requires an identifying User-Agent and permits at
- * most one request a second. Both are honoured here: the header is set below,
+ * most one request a second. Both are honored here: the header is set below,
  * and this is only ever reached when somebody presses a button in Settings,
  * which is a handful of requests a year rather than a poll.
  */

@@ -121,7 +121,7 @@ function machineWithHistory() {
       {
         ...base("01ARZ3NDEKTSV4RRFFQ69G5L01"),
         equipmentId: MACHINE,
-        task: "New tyres",
+        task: "New tires",
         performedOn: new Date("2026-05-01T12:00:00"),
       },
     ],

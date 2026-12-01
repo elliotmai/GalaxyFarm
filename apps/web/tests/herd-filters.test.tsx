@@ -11,7 +11,7 @@ import type { CattleProfile } from "@galaxy-farm/module-cattle";
  * Breed is the one filter that has to look somewhere other than the animal:
  * it lives on the cattle profile, so the row and the filter both have to find
  * the profile belonging to an animal. That lookup used to be declared below
- * the filter that calls it — a `const` read before its own initialiser, which
+ * the filter that calls it — a `const` read before its own initializer, which
  * is a `ReferenceError` rather than an `undefined`. Nothing caught it because
  * nothing reads it until a breed is actually chosen: the herd loads, the panel
  * opens, and the screen dies on the first selection.

@@ -19,7 +19,7 @@ import type { DefectStatus, GeneticDefect, GeneticTest } from "../genetics.js";
  *    status" and not a blank that reads as "no horn status".
  * 3. **Nothing is written from here.** The caller previews and a person saves,
  *    so a wrong parse costs a glance rather than a corrupted pedigree.
- * 4. **A code nobody recognised is never rounded down to "fine".** On a place
+ * 4. **A code nobody recognized is never rounded down to "fine".** On a place
  *    whose house rule is that no carrier comes onto it, that is the one
  *    failure that matters.
  */
@@ -34,7 +34,7 @@ export const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\
  *
  * **Blank lines stay.** An empty row in the pedigree chart is an ancestor
  * nobody recorded, and it holds the slot open. Collapsing blank lines away —
- * which the obvious whitespace normalisation does — shifts every ancestor
+ * which the obvious whitespace normalization does — shifts every ancestor
  * below it up one, which puts a bull in his own grandfather's place.
  *
  * Handles a pasted page as readily as fetched HTML: a paste from a browser
@@ -144,7 +144,7 @@ export const looksLikeRegistration = (token: string): boolean => REGISTRATION.te
  *
  * Only the suffixes worth acting on are mapped. Anything else lands as
  * `suspect`, which is not free and not carrier — because the one thing that
- * must not happen is a code nobody recognised being rounded down to "fine" on
+ * must not happen is a code nobody recognized being rounded down to "fine" on
  * a page where the house rule is that no carrier comes onto the place.
  */
 const DEFECT_CODE = /^(MSUD|PHA|TH|DS|DD|D2|M1|OH|AM|NH|CA|OS)(FT|FP|CT|AT|F|C|A|P|S|H)?$/;
@@ -167,10 +167,10 @@ const LOOSE_DEFECT_CODE = /^(MSUD|PHA|TH|DS|DD|D2|M1|OH|AM|NH|CA|OS)([A-Z]{1,2})
  * Read one flag. Unknown suffixes are suspect, never free.
  *
  * `certain` says the token came from somewhere that holds nothing but codes —
- * the bracket on an Angus page. Then an unrecognised suffix is *suspect*
+ * the bracket on an Angus page. Then an unrecognized suffix is *suspect*
  * rather than discarded, which matters: `AMZ` dropped is a result nobody sees,
  * and the one thing that must not happen is an animal reading as clear because
- * a code went unrecognised.
+ * a code went unrecognized.
  *
  * Off a page where codes sit among words, the strict list applies instead. A
  * bull called `RED CAP` ends in a word that a loose reading calls "CA, free by
@@ -196,7 +196,7 @@ export interface ImportedAncestor {
   readonly name?: string | undefined;
   readonly regNumber?: string | undefined;
   readonly tattoo?: string | undefined;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly dob?: string | undefined;
   readonly breeder?: string | undefined;
   readonly geneticTests: readonly GeneticTest[];
@@ -219,8 +219,8 @@ const DATE = /\b(\d{1,2}\/\d{1,2}\/\d{4})\b/;
 /**
  * Shorthorn's second line: `Roan, 09/22/1955, LEWIS W. THIEMAN`.
  *
- * Colour on an ancestor is worth having for its own sake — it is half of what
- * the coat-colour prediction needs, and on a pedigree that reaches back to
+ * Color on an ancestor is worth having for its own sake — it is half of what
+ * the coat-color prediction needs, and on a pedigree that reaches back to
  * 1955 it is the only record of it that exists.
  */
 export function parseAncestorDetail(line: string): Partial<ImportedAncestor> {
@@ -232,10 +232,10 @@ export function parseAncestorDetail(line: string): Partial<ImportedAncestor> {
 
   const dob = parts.find((part) => DATE.test(part));
   const rest = parts.filter((part) => part !== dob);
-  const [colour, ...breeder] = rest;
+  const [color, ...breeder] = rest;
 
   return {
-    ...(colour === undefined ? {} : { colour }),
+    ...(color === undefined ? {} : { color }),
     ...(dob === undefined ? {} : { dob }),
     ...(breeder.length === 0 ? {} : { breeder: breeder.join(", ") }),
   };
@@ -281,7 +281,7 @@ export function parseComposition(value: string): { breed: string; percent: numbe
  * `SH100`, `AR50`, `AR25`, `0`. The letters are the **register** the animal
  * sits in, not a breed — and reading them as one was a real bug: an `AR50`
  * animal came out as "50% AR", a breed that does not exist, instead of half
- * Shorthorn. The field is labelled *Shorthorn %*, so whatever prefix it
+ * Shorthorn. The field is labeled *Shorthorn %*, so whatever prefix it
  * carries, the number is the Shorthorn share.
  *
  * The code itself is kept verbatim rather than expanded, because what `AR`
@@ -323,7 +323,7 @@ export interface ImportedAnimal {
   readonly tattoo?: string | undefined;
   readonly sex?: string | undefined;
   readonly dob?: string | undefined;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly hornStatus?: string | undefined;
   readonly status?: string | undefined;
   readonly disposedOn?: string | undefined;

@@ -10,7 +10,7 @@ import type { HTMLAttributes, ReactNode } from "react";
  * does not look like a name, and a thing that is 84% of the way through looks
  * like a thing that is 84% of the way through.
  *
- * Everything here takes its colour from the surface's tokens. Nothing names a
+ * Everything here takes its color from the surface's tokens. Nothing names a
  * theme, so all of it is right on the barn kiosk and the customer portal.
  */
 
@@ -53,7 +53,7 @@ export interface PillProps extends HTMLAttributes<HTMLSpanElement> {
  *
  * Filled with a pale tint of its tone rather than a saturated block, so a row
  * of them never competes with the safety chips — the one place a full fill
- * of colour means something specific. Add `dot` for a live state.
+ * of color means something specific. Add `dot` for a live state.
  */
 export function Pill({ tone = "neutral", dot = false, children, className, ...rest }: PillProps) {
   return (
@@ -156,7 +156,7 @@ export interface TileProps {
 }
 
 /**
- * One number, with a coloured edge.
+ * One number, with a colored edge.
  *
  * The edge is a three-pixel bar rather than a border on all four sides. A row
  * of fully outlined boxes is the "template feel" §8 asks to avoid — the eye
@@ -169,7 +169,7 @@ export function Tile({ label, value, hint, tone = "neutral", emphasis = false, b
       className={[
         "relative flex min-w-[9.5rem] shrink-0 snap-start flex-col gap-1 overflow-hidden rounded-density border border-rule bg-panel px-density py-3 lg:min-w-0",
         // Only a tile with something to say gets the edge. A neutral tile
-        // wearing one too made every rank of numbers a row of coloured bars,
+        // wearing one too made every rank of numbers a row of colored bars,
         // and the tiles that mattered looked like all the others.
         tone === "neutral"
           ? ""
@@ -184,7 +184,7 @@ export function Tile({ label, value, hint, tone = "neutral", emphasis = false, b
         className={[
           // One size for every figure in a row. Emphasis used to double the
           // size of one tile, so a rank of four numbers read as one number
-          // and three captions; colour does the drawing of the eye instead.
+          // and three captions; color does the drawing of the eye instead.
           "gf-numeric text-[1.5em] font-semibold leading-tight",
           emphasis && tone !== "neutral" ? TONE_TEXT[tone] : "text-ink",
         ].join(" ")}
@@ -219,7 +219,7 @@ export interface RecordCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
  * phone at any count.
  *
  * The accent edge carries the state, so a pen with a fresh cow in it is
- * findable by colour before anybody reads a word.
+ * findable by color before anybody reads a word.
  */
 export function RecordCard({
   title,

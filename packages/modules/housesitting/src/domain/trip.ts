@@ -19,7 +19,7 @@ import { baseRecordSchema, type BaseRecord } from "@galaxy-farm/core";
  * today, pulled tomorrow, same shape either way; `source` says which happened.
  */
 
-/** What a leg is travelled on. Wander's `transport` values, verbatim. */
+/** What a leg is traveled on. Wander's `transport` values, verbatim. */
 export const TRIP_TRANSPORTS = ["flight", "train", "bus", "car", "ferry", "other"] as const;
 export type TripTransport = (typeof TRIP_TRANSPORTS)[number];
 
@@ -171,7 +171,7 @@ export function currentTrip(trips: readonly Trip[], now: Date): Trip | undefined
     .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())[0];
 }
 
-/** Legs in the order they are travelled. Wall clocks sort lexically by design. */
+/** Legs in the order they are traveled. Wall clocks sort lexically by design. */
 export function legsInOrder(trip: Pick<Trip, "legs">): readonly TripLeg[] {
   return [...trip.legs].sort((a, b) => a.departAt.localeCompare(b.departAt));
 }

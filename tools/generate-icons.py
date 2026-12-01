@@ -90,9 +90,9 @@ def draw_icon(size, maskable):
     inset = 0.8 if maskable else 1.0
 
     def point(x, y):
-        centred_x = (x - 50) * inset + 50
-        centred_y = (y - 50) * inset + 50
-        return (centred_x * scale, centred_y * scale)
+        centered_x = (x - 50) * inset + 50
+        centered_y = (y - 50) * inset + 50
+        return (centered_x * scale, centered_y * scale)
 
     # Every stroke, then a disc at every vertex of it. The discs are not only
     # for the round ends: Pillow leaves a wedge open on the outside of each

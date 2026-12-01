@@ -10,11 +10,12 @@ import {
   SearchSelect,
   Section,
   Select,
-  TagInput,
+  PlusIcon,
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  herdClash,
   TIMES_OF_DAY,
   type Animal,
   type TagColor,
@@ -24,14 +25,22 @@ import {
 import {
   bredInGroup,
   byTag,
+  dropHead,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
   SEMEN_SOURCE_LABELS,
   type BreedingGroup,
   type GroupDropOff,
+  unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { HeadStepper } from "@/app/_components/head-stepper";
+import {
+  HerdIdentityFields,
+  identityFields,
+  type HerdIdentity,
+} from "@/app/_components/herd-identity-fields";
 import { SecondTag } from "@/app/_components/second-tag";
 import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
@@ -62,17 +71,17 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
     <div className="flex flex-col gap-density">
       <Section
         title="Owners"
-        description="Each owner's cattle. Tags can wait: count them in at the trailer and put the tags in later."
+        description="Who is coming and how many head. When they arrive, pick which cattle they brought."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Add owner and cattle
+            Add owner
           </Button>
         }
       >
         {api.drops.length === 0 ? (
           <EmptyState
             title="No owners yet"
-            detail="Press Add owner and cattle, for a customer already on file or a new one. The owner and how many head is enough to start."
+            detail="Press Add owner, for a customer already on file or a new one, and say how many head they are bringing."
           />
         ) : (
           <div className="flex flex-col gap-density">
@@ -180,13 +189,11 @@ function serviceLine(drop: GroupDropOff): string | undefined {
 
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
-  const [tags, setTags] = useState<string[]>([]);
-  const [count, setCount] = useState("");
   const [tagging, setTagging] = useState<Ulid | undefined>(undefined);
+  const [addingNew, setAddingNew] = useState(false);
   // Folded away once they have cattle, so a card is the owner and their cows,
   // not two empty boxes under every name.
   const [addingMore, setAddingMore] = useState(false);
-  const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
   const [expectedQuery, setExpectedQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
@@ -242,30 +249,16 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     const made = await api.addReturning(drop, [...backAgain]);
     setBusy(false);
     setBackAgain(new Set());
-    show({ message: `${made} back for ${owner?.name ?? "this owner"}`, tone: "success" });
+    setAddingMore(false);
+    show({ message: `${made} came for ${owner?.name ?? "this owner"}`, tone: "success" });
   }
 
-  async function add() {
-    const fresh = tags.map((tag) => tag.trim()).filter((tag) => tag !== "" && !known.has(tag));
-    if (fresh.length === 0) return;
-    setBusy(true);
-    const count = await api.addCattle(drop, fresh, tagColor);
-    setBusy(false);
-    setTags([]);
-    show({ message: `${count} added for ${owner?.name ?? "this owner"}`, tone: "success" });
-  }
+  const head = dropHead(drop);
+  const toIdentify = unidentifiedHead(drop);
 
-  async function addUntagged() {
-    const head = Number.parseInt(count, 10);
-    if (!Number.isInteger(head) || head < 1 || head > 200) return;
-    setBusy(true);
-    const made = await api.addUntagged(drop, head);
-    setBusy(false);
-    setCount("");
-    show({
-      message: `${made} head counted in for ${owner?.name ?? "this owner"}. Put their tags in when you have them.`,
-      tone: "success",
-    });
+  async function setHead(next: number) {
+    const result = await api.setExpectedHead(drop, next);
+    if (!result.ok) show({ message: "Could not change the head count", tone: "danger" });
   }
 
   async function pickUp() {
@@ -293,7 +286,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             )}
             {onSite
               ? `Breeding at their farm ${formatDay(drop.breedingOn ?? drop.droppedOffOn)}${drop.site === undefined ? "" : `, ${drop.site}`}`
-              : `${expected.length > 0 && cows.length === 0 ? "Dropping off" : "Dropped off"} ${formatDay(drop.droppedOffOn)}`}
+              : `${cows.length === 0 ? "Dropping off" : "Dropped off"} ${formatDay(drop.droppedOffOn)}`}
             {onSite
               ? ""
               : drop.pickedUpOn !== undefined
@@ -319,6 +312,24 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {serviceLine(drop) === undefined ? null : (
         <p className="text-sm font-semibold text-ink">{serviceLine(drop)}</p>
       )}
+
+      {!onSite && drop.pickedUpOn === undefined ? (
+        <div className="flex flex-wrap items-end gap-x-density gap-y-2">
+          <HeadStepper
+            label="Bringing"
+            value={head}
+            min={all.length}
+            onChange={(next) => void setHead(next)}
+          />
+          <p className="pb-2 text-sm text-muted">
+            {toIdentify === 0
+              ? `All ${head} identified`
+              : all.length === 0
+                ? `${head} head, none identified yet`
+                : `${all.length} identified, ${toIdentify} to go`}
+          </p>
+        </div>
+      ) : null}
 
       {cows.length === 0 ? null : (
         <div className="flex flex-col gap-2">
@@ -439,15 +450,17 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         </div>
       ) : null}
 
-      {drop.pickedUpOn === undefined && !onSite && all.length > 0 && !addingMore ? (
+      {drop.pickedUpOn === undefined && !onSite && toIdentify === 0 && !addingMore ? (
         <div className="border-t border-rule pt-3">
           <Button variant="ghost" onClick={() => setAddingMore(true)}>
-            Add more of their cattle
+            They brought another
           </Button>
         </div>
       ) : drop.pickedUpOn === undefined && !onSite ? (
         <fieldset className="flex flex-col gap-3 border-t border-rule pt-3">
-          <legend className="sr-only">More of their cattle</legend>
+          <legend className="pt-3 text-sm font-semibold text-ink">
+            {toIdentify > 0 ? `Which ones came: ${toIdentify} still to identify` : "Which one came"}
+          </legend>
           {onFile.length === 0 ? null : (
             <div className="flex flex-col gap-2">
               <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
@@ -458,54 +471,41 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   disabled={backAgain.size === 0}
                   onClick={() => void addBack()}
                 >
-                  Add {backAgain.size === 0 ? "them" : backAgain.size} back
+                  {backAgain.size === 0 ? "These came" : `These ${backAgain.size} came`}
                 </Button>
               </div>
             </div>
           )}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <TagInput label="Add by tag" value={tags} onChange={setTags} />
-              </div>
-              <Button
-                variant="secondary"
-                busy={busy}
-                disabled={tags.length === 0}
-                onClick={() => void add()}
-              >
-                Add
-              </Button>
-            </div>
-            <p className="text-sm text-muted">
-              Type a tag and press Enter. Several at once is fine.
-            </p>
-          </div>
-          {tags.length === 0 ? null : (
-            <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
-          )}
-          <div className="flex items-end gap-2">
-            <div className="w-44">
-              <TextInput
-                label="Or how many, no tags"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={200}
-                value={count}
-                onChange={(event) => setCount(event.target.value)}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              busy={busy}
-              disabled={!(Number.parseInt(count, 10) >= 1)}
-              onClick={() => void addUntagged()}
-            >
-              Count them in
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setAddingNew(true)}>
+              <PlusIcon />
+              {onFile.length === 0 ? "Add a cow of theirs" : "A new cow, not in their herd"}
             </Button>
+            <span className="text-sm text-muted">Color, and tags or marks if she has them.</span>
           </div>
         </fieldset>
+      ) : null}
+
+      {addingNew ? (
+        <NewCow
+          owner={owner?.name ?? "this owner"}
+          ownerId={drop.ownerId}
+          animals={api.animals}
+          onSave={async (cow) => {
+            const result = await api.addNewCow(drop, cow);
+            if (!result.ok) {
+              show({ message: "Could not add her", tone: "danger" });
+              return;
+            }
+            show({
+              message: `${cowLabel(result.value)} added for ${owner?.name ?? "this owner"}`,
+              tone: "success",
+            });
+            setAddingNew(false);
+            setAddingMore(false);
+          }}
+          onClose={() => setAddingNew(false)}
+        />
       ) : null}
 
       {taggingCow === undefined ? null : (
@@ -667,7 +667,7 @@ function TagCow({
           autoFocus={cow.tagNumber === undefined}
           {...(error === undefined ? {} : { error })}
         />
-        <TagColorPicker label="Tag colour" value={color} onChange={setColor} />
+        <TagColorPicker label="Tag color" value={color} onChange={setColor} />
         <SecondTag
           value={second}
           color={secondColor}
@@ -694,20 +694,13 @@ function AddOwner({
   const { show } = useToast();
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
-  const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(new Date()));
+  const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(group.startsOn));
   const [pickUpOn, setPickUpOn] = useState("");
-  const [head, setHead] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
+  const [head, setHead] = useState(1);
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const existing = api.contacts.find((contact) => contact.id === owner);
-  // Their cows from earlier years, so a returning cow is the same animal
-  // again rather than a new one every group.
-  const onFile = api.returningFor(existing?.id as Ulid | undefined).sort(byTag);
-  const [backAgain, setBackAgain] = useState<ReadonlySet<Ulid>>(() => new Set());
-  const returning = onFile.filter((cow) => backAgain.has(cow.id)).map((cow) => cow.id);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -721,31 +714,21 @@ function AddOwner({
       phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
       droppedOffOn: dropped,
       pickUpOn: fromDateInput(pickUpOn),
-      tags,
-      tagColor,
-      returning,
-      head: Math.max(tags.length + returning.length, Number.parseInt(head, 10) || 0),
+      head,
     });
     setBusy(false);
     if (!result.ok) {
       show({ message: "Could not add the owner", tone: "danger" });
       return;
     }
-    const count = Math.max(tags.length + returning.length, Number.parseInt(head, 10) || 0);
-    show({
-      message:
-        count === 0
-          ? `${name} added to ${group.name}`
-          : `${name}'s ${count} head added to ${group.name}`,
-      tone: "success",
-    });
+    show({ message: `${name} bringing ${head} head to ${group.name}`, tone: "success" });
     onDone();
   }
 
   return (
     <Modal
-      title="Add owner and cattle"
-      description="Pick a customer or type a new owner's first and last name. How many head is enough; tags can be put in later from their card."
+      title="Add owner"
+      description="Who is coming and how many head. When they arrive, pick which cattle they brought from their card."
       onClose={onDone}
       footer={
         <>
@@ -777,32 +760,15 @@ function AddOwner({
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
           />
+        ) : existing.doNotBook === true ? (
+          <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
+            {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
+          </p>
         ) : null}
-        {onFile.length === 0 ? null : (
-          <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
-        )}
-        <TextInput
-          label="How many head came off"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={200}
-          value={head}
-          onChange={(event) => setHead(event.target.value)}
-          hint="Leave it blank if you are adding them by tag or picking them above."
-        />
-        <TagInput
-          label={onFile.length === 0 ? "Tags, if you can read them" : "New cows' tags"}
-          hint="Type a tag and press Enter. A tag they have had here before is the same cow again."
-          value={tags}
-          onChange={setTags}
-        />
-        {tags.length === 0 ? null : (
-          <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
-        )}
+        <HeadStepper label="How many head" value={head} min={1} onChange={setHead} />
         <div className="grid grid-cols-2 gap-density">
           <TextInput
-            label="Dropped off"
+            label="Dropping off"
             type="date"
             value={droppedOffOn}
             onChange={(event) => setDroppedOffOn(event.target.value)}
@@ -816,6 +782,124 @@ function AddOwner({
             onChange={(event) => setPickUpOn(event.target.value)}
           />
         </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * A cow of theirs that is not in their herd yet, identified at the trailer.
+ * Color is required; tags and marks tell her apart from the rest of their
+ * herd (spec decision 69).
+ */
+function NewCow({
+  owner,
+  ownerId,
+  animals,
+  onSave,
+  onClose,
+}: {
+  owner: string;
+  ownerId: Ulid;
+  animals: readonly Animal[];
+  onSave: (cow: {
+    tagNumber?: string | undefined;
+    tagColor?: TagColor | undefined;
+    color: string;
+    marks?: string | undefined;
+    breed?: string | undefined;
+    name?: string | undefined;
+  }) => Promise<void>;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [tag, setTag] = useState("");
+  const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
+  const [name, setName] = useState("");
+  const [identity, setIdentity] = useState<HerdIdentity>({ color: "", marks: "", breed: "" });
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const fields = identityFields(identity);
+    if (fields.color === undefined) {
+      setErrors({ color: "Give her color." });
+      return;
+    }
+    const tagNumber = tag.trim() === "" ? undefined : tag.trim();
+    const clash = herdClash(
+      {
+        ownership: "client",
+        ownerId,
+        tagColor: tagNumber === undefined ? undefined : tagColor,
+        tagNumber,
+        color: fields.color,
+        marks: fields.marks,
+      },
+      animals,
+    );
+    if (clash !== undefined) {
+      const message = `${cowLabel(clash)} is already in ${owner}'s herd with the same tag, color and marks. Pick her from their herd, or add marks that tell them apart.`;
+      setErrors({ marks: message });
+      return;
+    }
+    setBusy(true);
+    await onSave({
+      tagNumber,
+      tagColor: tagNumber === undefined ? undefined : tagColor,
+      color: fields.color,
+      marks: fields.marks,
+      breed: fields.breed,
+      name: name.trim() === "" ? undefined : name.trim(),
+    });
+    setBusy(false);
+  }
+
+  return (
+    <Modal
+      title={`A cow of ${owner}'s`}
+      description="She joins their herd and this group. Her tags can be put in later if they can't be read now."
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            Add her
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        <TextInput
+          label="Tag"
+          hint="Leave it blank if she has none, or it can't be read."
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+          autoFocus
+        />
+        {tag.trim() === "" ? null : (
+          <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
+        )}
+        <HerdIdentityFields
+          idPrefix={`${formId}-identity`}
+          value={identity}
+          onChange={(next) => {
+            setIdentity(next);
+            setErrors({});
+          }}
+          errors={errors}
+        />
+        <TextInput
+          label="Name"
+          hint="If the owner calls her something."
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
       </form>
     </Modal>
   );

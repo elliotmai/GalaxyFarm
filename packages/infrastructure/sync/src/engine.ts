@@ -29,7 +29,7 @@ import { type OutboxEntry, type OutboxOperation, type OutboxStore } from "./outb
  * It deliberately owns no transport of its own. The server is reached through
  * a port, so the whole reconciliation loop can be tested against a fake that
  * fails, delays, and reorders — which is the only way to have any confidence in
- * behaviour that only ever misbehaves on a bad connection in a metal barn.
+ * behavior that only ever misbehaves on a bad connection in a metal barn.
  */
 
 /**

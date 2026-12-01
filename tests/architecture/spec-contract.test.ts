@@ -44,7 +44,7 @@ describe("spec §4.5 — the data operations contract survives", () => {
     }
   });
 
-  it("requires a declared delete behaviour on every relationship", () => {
+  it("requires a declared delete behavior on every relationship", () => {
     expect(spec).toMatch(/`restrict`/);
     expect(spec).toMatch(/`cascade`/);
     expect(spec).toMatch(/`detach`/);

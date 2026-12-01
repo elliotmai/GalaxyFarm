@@ -139,7 +139,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
           loading
             ? undefined
             : calves.length === 0
-              ? "No calves on the programme"
+              ? "No calves on the program"
               : left === 0
                 ? "Everyone's day is done"
                 : `${BARN_PART_LABELS[now]} · ${left} of ${cells.length} left`
@@ -150,7 +150,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
         <p className="text-muted">Loading…</p>
       ) : calves.length === 0 ? (
         <p className="text-muted">
-          Nobody on the programme. Calves are put on under Business, Show string.
+          Nobody on the program. Calves are put on under Business, Show string.
         </p>
       ) : (
         <div className="overflow-x-auto">

@@ -24,7 +24,7 @@ export const COLOR_SUGGESTIONS = [
   "Red roan",
   "Blue roan",
   "White",
-  "Grey",
+  "Gray",
   "Smoky",
   "Brindle",
   "Dun",

@@ -150,7 +150,7 @@ describe("who may", () => {
 });
 
 describe("adding who is coming", () => {
-  it("puts a known owner in by name, a returning cow by tag, new tags and head as expected cows", async () => {
+  it("puts an owner in with a head count, their returning cow by tag, and makes no stand-ins", async () => {
     const input = {
       ownerName: "butch walker",
       tags: ["B7", "B9"],
@@ -164,43 +164,39 @@ describe("adding who is coming", () => {
       saved: false,
       owner: { id: BUTCH, name: "Butch Walker", new: false },
       dropOff: { new: true, droppedOffOn: "2026-12-02", service: "Everything here" },
-      added: [
-        { tag: "B7", returning: true },
-        { tag: "B9", returning: false },
-        { tag: "Butch cow 1", returning: false },
-        { tag: "Butch cow 2", returning: false },
-      ],
+      added: [{ tag: "B7", returning: true }],
+      unmatched: ["B9"],
       headCount: 4,
     });
     // A dry run writes nothing.
     expect(
       await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId: PROPERTY }),
     ).toEqual([]);
+    const before = await repositoryFor<Animal>(db, "animals").list({ propertyId: PROPERTY });
 
     const saved = await addBoardOwner(OWNER, GROUP, input, NOW, db);
     expect(saved).toMatchObject({ ok: true, saved: true, headCount: 4 });
     const [drop] = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({
       propertyId: PROPERTY,
     });
-    expect(drop).toMatchObject({ groupId: GROUP, ownerId: BUTCH, service: "full" });
-    expect(drop?.animalIds).toHaveLength(4);
+    expect(drop).toMatchObject({
+      groupId: GROUP,
+      ownerId: BUTCH,
+      service: "full",
+      expectedHead: 4,
+    });
+    // Only the cow already in their herd is on it; nobody made stand-ins.
+    expect(drop?.animalIds).toHaveLength(1);
     const animals = await repositoryFor<Animal>(db, "animals").list({ propertyId: PROPERTY });
-    const theirs = animals.filter((animal) => drop?.animalIds.includes(animal.id));
-    expect(theirs.every((animal) => animal.status === "expected" && animal.ownerId === BUTCH)).toBe(
-      true,
-    );
+    expect(animals).toHaveLength(before.length);
+    expect(animals.find((animal) => animal.id === drop?.animalIds[0])).toMatchObject({
+      status: "expected",
+      ownerId: BUTCH,
+    });
 
-    // The same keyed write again (a retried confirm) adds nothing.
+    // The same keyed write again (a retried confirm) changes nothing.
     const again = await addBoardOwner(OWNER, GROUP, input, NOW, db);
-    expect(again).toMatchObject({
-      ok: true,
-      saved: false,
-      already: ["B7", "B9", "Butch cow 1", "Butch cow 2"],
-    });
-    const [after] = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({
-      propertyId: PROPERTY,
-    });
-    expect(after?.animalIds).toHaveLength(4);
+    expect(again).toMatchObject({ ok: true, saved: false, already: ["B7"], headCount: 4 });
 
     const read = await boardGroups(OWNER, NOW, db);
     expect(read.groups[0]).toMatchObject({
@@ -208,12 +204,12 @@ describe("adding who is coming", () => {
       startsOn: "2026-12-02",
       current: true,
       headCount: 4,
-      owners: [{ owner: "Butch Walker", droppedOffOn: "2026-12-02" }],
+      owners: [{ owner: "Butch Walker", droppedOffOn: "2026-12-02", head: 4 }],
     });
     expect(read.customers).toEqual([{ id: BUTCH, name: "Butch Walker", phone: "940 555 0101" }]);
   });
 
-  it("makes a new owner when nobody on file matches, and adds to their drop-off the second time", async () => {
+  it("makes a new owner when nobody on file matches, and sets their head the second time", async () => {
     const first = await addBoardOwner(
       OWNER,
       GROUP,
@@ -239,7 +235,7 @@ describe("adding who is coming", () => {
       {
         ownerName: "Edwin",
         phone: "(512) 555-0199",
-        tags: ["E4"],
+        head: 4,
         key: "f".repeat(20),
         at: NOW.getTime(),
       },
@@ -252,6 +248,7 @@ describe("adding who is coming", () => {
       owner: { name: "Edwin Ruiz", new: false },
       dropOff: { new: false, droppedOffOn: "2026-12-01" },
       headCount: 4,
+      headBefore: 3,
     });
     const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId: PROPERTY });
     expect(contacts.filter((contact) => contact.name === "Edwin Ruiz")).toHaveLength(1);
@@ -260,7 +257,7 @@ describe("adding who is coming", () => {
   it("refuses what the group screen would refuse", async () => {
     expect(await addBoardOwner(OWNER, GROUP, { ownerName: "Butch Walker" }, NOW, db)).toEqual({
       ok: false,
-      error: "Give their cows' tags or how many head.",
+      error: "Say how many head they are bringing.",
     });
     expect(
       await addBoardOwner(

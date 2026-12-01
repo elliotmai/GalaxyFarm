@@ -9,7 +9,7 @@ import { pedigreeDocuments } from "../lib/digital-beef-panels";
  * like a different bug. Digital Beef renders an animal's detail panel
  * server-side and loads the tabs beneath it — pedigree, EPDs, progeny —
  * separately. A plain fetch of the animal's URL comes back with the name, the
- * sex and the colour and **no ancestors at all**, while pasting the page works
+ * sex and the color and **no ancestors at all**, while pasting the page works
  * perfectly, because a browser has already run those requests and a select-all
  * copies what they produced.
  *

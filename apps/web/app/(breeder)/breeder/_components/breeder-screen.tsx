@@ -288,7 +288,7 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
               <div className="flex flex-wrap gap-2">
                 {cows.map((candidate) => {
                   const chosen = candidate.id === picked;
-                  // In words as well as colour, for sun glare and colour blindness.
+                  // In words as well as color, for sun glare and color blindness.
                   const state =
                     candidate.heat === "standing"
                       ? "Standing"

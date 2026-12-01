@@ -6,7 +6,7 @@ import { baseRecordSchema, type BaseRecord } from "./record.js";
 /**
  * A trough, tank, or natural water — its own record, because tanks are shared.
  *
- * Modelling water as a boolean on `Zone` assumed one tank per zone. On this
+ * Modeling water as a boolean on `Zone` assumed one tank per zone. On this
  * place three of the four tanks serve two zones each and one serves three, so
  * the freeze chore in §6 would have fired once per *zone* — seven or eight
  * chores for four tanks, sending someone to the same trough twice. A chore list

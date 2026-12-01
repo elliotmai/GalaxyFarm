@@ -7,7 +7,7 @@ import { buttonClass, Logomark } from "@galaxy-farm/ui";
  * The frames every public page sits in (spec §7, §8).
  *
  * Two of them, because the front door has two kinds of page. The site pages —
- * the landing, the boarding enquiry — share the landing's header, so somebody
+ * the landing, the boarding inquiry — share the landing's header, so somebody
  * moving between them is plainly still on the same site. The account pages —
  * sign in, set a password — are one card on the canvas under the mark, the
  * shape every sign-in screen has, with nothing else to read.
@@ -26,7 +26,7 @@ export function SiteHeader({ farmName }: { readonly farmName: string }) {
           <span className="truncate font-heading text-lg font-semibold text-ink">{farmName}</span>
         </Link>
         <Link href="/book" className={buttonClass("primary", { className: "shrink-0" })}>
-          Enquire
+          Inquire
         </Link>
       </div>
     </header>

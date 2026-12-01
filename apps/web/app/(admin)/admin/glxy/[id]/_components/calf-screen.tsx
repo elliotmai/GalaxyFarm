@@ -32,11 +32,11 @@ import {
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import {
-  EnrolForm,
+  EnrollForm,
   dateValue,
   fromDateValue,
-  type EnrolValues,
-} from "@/app/(admin)/admin/glxy/_components/enrol-form";
+  type EnrollValues,
+} from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import {
   MILESTONES,
@@ -50,7 +50,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
- * One calf on the GLXY programme (spec §5.7; Eli, 2026-12-01): today's barn
+ * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
  * day, the milestones, the notes (each one marked for the owner or not), her
  * shows and how they went, photos, and the bill. Everything the owner sees on
  * their page is here first, so what they read is what was written.
@@ -92,7 +92,7 @@ export function CalfScreen({
     propertyId,
     actorId,
   );
-  const enrolMutations = useMutations<ProgramEnrollment>(
+  const enrollMutations = useMutations<ProgramEnrollment>(
     "programEnrollments",
     "programEnrollments",
     programEnrollmentSchema,
@@ -145,7 +145,7 @@ export function CalfScreen({
     return (
       <PageBody>
         <EmptyState
-          title="This calf is not on the programme"
+          title="This calf is not on the program"
           detail="She may have been taken off. The show string has everyone who is."
           action={
             <Link href="/admin/glxy" className="font-semibold text-action underline">
@@ -190,17 +190,17 @@ export function CalfScreen({
     if (!result.ok) show({ message: "That tick could not be saved.", tone: "danger" });
   }
 
-  async function saveDetails(values: EnrolValues): Promise<string | undefined> {
+  async function saveDetails(values: EnrollValues): Promise<string | undefined> {
     const { animalId: _same, ...rest } = values;
-    const result = await enrolMutations.update(enrollment.id, rest);
+    const result = await enrollMutations.update(enrollment.id, rest);
     if (!result.ok) return "That could not be saved. Check the dates and rates.";
     await animalMutations.update(enrollment.animalId, { halterColor: values.halterColor });
     setEditing(false);
     return undefined;
   }
 
-  async function endProgramme() {
-    const result = await enrolMutations.update(enrollment.id, {
+  async function endProgram() {
+    const result = await enrollMutations.update(enrollment.id, {
       active: false,
       endedOn: noonToday(),
     });
@@ -213,7 +213,7 @@ export function CalfScreen({
   }
 
   async function backOn() {
-    const result = await enrolMutations.update(enrollment.id, {
+    const result = await enrollMutations.update(enrollment.id, {
       active: true,
       endedOn: undefined,
     });
@@ -477,7 +477,7 @@ export function CalfScreen({
         <div className="flex flex-wrap gap-3 border-t border-rule pt-density">
           {gone ? (
             <Button variant="secondary" onClick={() => void backOn()}>
-              She is back on the programme
+              She is back on the program
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => setEnding(true)}>
@@ -488,7 +488,7 @@ export function CalfScreen({
       </div>
 
       {editing ? (
-        <EnrolForm
+        <EnrollForm
           title={`Edit ${calf.label}`}
           animals={animals}
           contacts={contacts}
@@ -509,7 +509,7 @@ export function CalfScreen({
               <Button variant="ghost" onClick={() => setEnding(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" onClick={() => void endProgramme()}>
+              <Button variant="primary" onClick={() => void endProgram()}>
                 She went home
               </Button>
             </div>

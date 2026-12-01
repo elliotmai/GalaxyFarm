@@ -6,7 +6,7 @@ const failure = (code: string) => Object.assign(new Error(code), { code });
 
 describe("isDroppedConnection", () => {
   it.each(["CONNECTION_CLOSED", "CONNECTION_ENDED", "ECONNRESET", "EPIPE", "57P01", "08006"])(
-    "recognises %s as a dead connection",
+    "recognizes %s as a dead connection",
     (code) => expect(isDroppedConnection(failure(code))).toBe(true),
   );
 

@@ -175,11 +175,11 @@ describe("programEnrollmentSchema", () => {
   };
 
   it("accepts an enrollment with no customer, which is your own calf", () => {
-    // §12 decision 11: the programme is decoupled from ownership.
+    // §12 decision 11: the program is decoupled from ownership.
     expect(programEnrollmentSchema.safeParse(enrollment).success).toBe(true);
   });
 
-  it("defaults the halter colour to black", () => {
+  it("defaults the halter color to black", () => {
     // §12 decision 15.
     expect(DEFAULT_HALTER_COLOR).toBe("#000000");
   });
@@ -189,7 +189,7 @@ describe("programEnrollmentSchema", () => {
     expect(programEnrollmentSchema.safeParse(orphan).success).toBe(false);
   });
 
-  it("refuses a halter colour that is not a colour", () => {
+  it("refuses a halter color that is not a color", () => {
     expect(programEnrollmentSchema.safeParse({ ...enrollment, halterColor: "black" }).success).toBe(
       false,
     );
@@ -198,7 +198,7 @@ describe("programEnrollmentSchema", () => {
 
 describe("boardingAgreementSchema", () => {
   it("refuses an undocumented termination", () => {
-    // §5.7's behaviour clause is "a manual action with documented incident log".
+    // §5.7's behavior clause is "a manual action with documented incident log".
     const agreement = {
       id: id(30),
       ...base,
@@ -335,7 +335,7 @@ describe("daySheet", () => {
   const template = { slots: [{ activity: "rinse" as const, atMinutes: 600 }] };
 
   it("gives every enrolled calf a row, even an empty one", () => {
-    // A missing row reads as "not in the programme" rather than "nothing on".
+    // A missing row reads as "not in the program" rather than "nothing on".
     const rows = daySheet({ slots: [] }, [
       { id: id(20), packages: [] },
       { id: id(21), packages: ["hair_growing"] },

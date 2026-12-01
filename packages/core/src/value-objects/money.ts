@@ -4,7 +4,7 @@ import { z } from "zod";
  * Money is stored in whole cents.
  *
  * Floating-point dollars drift, and this app adds up feed purchases, treatment
- * costs, hauling, and packer cheques to produce a per-animal P&L someone will
+ * costs, hauling, and packer checks to produce a per-animal P&L someone will
  * make decisions on. Integer cents cannot drift.
  */
 
@@ -48,7 +48,7 @@ export function sumMoney(values: readonly Money[]): Money {
  * Round to the nearest cent, correcting for binary floating-point error first.
  *
  * `100 * 1.005` evaluates to 100.49999999999999, which rounds *down* and
- * quietly loses a cent. Normalising to 12 significant digits before rounding
+ * quietly loses a cent. Normalizing to 12 significant digits before rounding
  * recovers the value a person would have written down. Integer cents protect
  * addition; this protects scaling.
  */

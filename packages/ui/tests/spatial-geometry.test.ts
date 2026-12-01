@@ -15,8 +15,8 @@ import {
   lineData,
   MAX_LATITUDE,
   MAX_ZOOM,
-  METRES_PER_DEGREE_LATITUDE,
-  metresPerDegreeLongitude,
+  METERS_PER_DEGREE_LATITUDE,
+  metersPerDegreeLongitude,
   MIN_ZOOM,
   panBy,
   pathData,
@@ -35,7 +35,7 @@ import {
  * Two things are tested harder than the rest, because they are the two that
  * fail silently. The **round trip** is the one that writes to records: every
  * corner a user clicks is a screen point unprojected back into a coordinate,
- * and a projection that is out by a metre stores a fence a metre from where it
+ * and a projection that is out by a meter stores a fence a meter from where it
  * was traced with nothing on screen to show for it. The **lat/lng order** is
  * the other: two numbers of the same type in the same order, swapped, and the
  * map still draws a perfectly convincing polygon — in Antarctica.
@@ -45,7 +45,7 @@ import {
 const FARM: GeoPoint = { lat: 32.7357, lng: -97.4089 };
 
 const view = (over: Partial<Viewport> = {}): Viewport => ({
-  centre: FARM,
+  center: FARM,
   zoom: 18,
   width: 800,
   height: 600,
@@ -55,11 +55,11 @@ const view = (over: Partial<Viewport> = {}): Viewport => ({
 /**
  * Great-circle distance, written out rather than imported.
  *
- * The grid tests below have to check that a metre is a metre on the ground,
+ * The grid tests below have to check that a meter is a meter on the ground,
  * and measuring that with the same helpers the grid is built from would prove
  * only that the code agrees with itself.
  */
-function metresBetween(from: GeoPoint, to: GeoPoint): number {
+function metersBetween(from: GeoPoint, to: GeoPoint): number {
   const radius = 6_371_008.8;
   const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
@@ -84,10 +84,10 @@ describe("projection", () => {
 
     for (const zoom of [4, 12, 16, 18, 21]) {
       for (const point of points) {
-        const there = project(point, view({ zoom, centre: point }));
-        const back = unproject(there, view({ zoom, centre: point }));
+        const there = project(point, view({ zoom, center: point }));
+        const back = unproject(there, view({ zoom, center: point }));
 
-        // Sub-millimetre. Looser than the arithmetic deserves and tight enough
+        // Sub-millimeter. Looser than the arithmetic deserves and tight enough
         // that a swapped axis or a dropped scale factor cannot hide in it.
         expect(back.lat).toBeCloseTo(point.lat, 9);
         expect(back.lng).toBeCloseTo(point.lng, 9);
@@ -107,7 +107,7 @@ describe("projection", () => {
     expect(east.y).toBeCloseTo(here.y, 6);
   });
 
-  it("centres the viewport's centre in the panel", () => {
+  it("centers the viewport's center in the panel", () => {
     const at = project(FARM, view());
 
     expect(at.x).toBeCloseTo(400, 6);
@@ -165,8 +165,8 @@ describe("fitting a view to what is drawn", () => {
     );
 
     expect(fitted.zoom).toBe(DEFAULT_ZOOM);
-    expect(fitted.centre.lat).toBeCloseTo(FARM.lat, 9);
-    expect(fitted.centre.lng).toBeCloseTo(FARM.lng, 9);
+    expect(fitted.center.lat).toBeCloseTo(FARM.lat, 9);
+    expect(fitted.center.lng).toBeCloseTo(FARM.lng, 9);
   });
 
   it("fits a boundary with no width to the height it does have", () => {
@@ -203,7 +203,7 @@ describe("panning and zooming", () => {
     const moved = panBy(view(), 100, 0);
 
     // The map moved right, so the ground now under the middle is to the west.
-    expect(moved.centre.lng).toBeLessThan(FARM.lng);
+    expect(moved.center.lng).toBeLessThan(FARM.lng);
     expect(project(FARM, moved).x).toBeCloseTo(500, 6);
   });
 
@@ -224,7 +224,7 @@ describe("panning and zooming", () => {
     const zoomed = zoomTo(view(), 19);
 
     expect(zoomed.zoom).toBe(19);
-    expect(zoomed.centre).toEqual(FARM);
+    expect(zoomed.center).toEqual(FARM);
   });
 });
 
@@ -308,7 +308,7 @@ describe("rings", () => {
 });
 
 describe("the grid", () => {
-  const grid = { metres: 1, anchor: FARM };
+  const grid = { meters: 1, anchor: FARM };
 
   it("leaves the anchor exactly where it is", () => {
     expect(snapToGrid(FARM, grid)).toEqual(FARM);
@@ -316,13 +316,13 @@ describe("the grid", () => {
 
   it("snaps to the nearest intersection", () => {
     const nudged = {
-      lat: FARM.lat + 2.4 / METRES_PER_DEGREE_LATITUDE,
-      lng: FARM.lng + 0.4 / metresPerDegreeLongitude(FARM.lat),
+      lat: FARM.lat + 2.4 / METERS_PER_DEGREE_LATITUDE,
+      lng: FARM.lng + 0.4 / metersPerDegreeLongitude(FARM.lat),
     };
     const snapped = snapToGrid(nudged, grid);
 
-    expect(metresBetween(FARM, { lat: snapped.lat, lng: FARM.lng })).toBeCloseTo(2, 2);
-    expect(metresBetween(FARM, { lat: FARM.lat, lng: snapped.lng })).toBeCloseTo(0, 2);
+    expect(metersBetween(FARM, { lat: snapped.lat, lng: FARM.lng })).toBeCloseTo(2, 2);
+    expect(metersBetween(FARM, { lat: FARM.lat, lng: snapped.lng })).toBeCloseTo(0, 2);
   });
 
   it("is square on the ground, which is not square in degrees", () => {
@@ -330,16 +330,16 @@ describe("the grid", () => {
     // grid snapped in projected units comes out 19% coarser one way than the
     // other at this farm's latitude, and the beds are built oblong.
     const east = snapToGrid(
-      { lat: FARM.lat, lng: FARM.lng + 5.2 / metresPerDegreeLongitude(FARM.lat) },
-      { metres: 5, anchor: FARM },
+      { lat: FARM.lat, lng: FARM.lng + 5.2 / metersPerDegreeLongitude(FARM.lat) },
+      { meters: 5, anchor: FARM },
     );
     const north = snapToGrid(
-      { lat: FARM.lat + 5.2 / METRES_PER_DEGREE_LATITUDE, lng: FARM.lng },
-      { metres: 5, anchor: FARM },
+      { lat: FARM.lat + 5.2 / METERS_PER_DEGREE_LATITUDE, lng: FARM.lng },
+      { meters: 5, anchor: FARM },
     );
 
-    expect(metresBetween(FARM, east)).toBeCloseTo(5, 1);
-    expect(metresBetween(FARM, north)).toBeCloseTo(5, 1);
+    expect(metersBetween(FARM, east)).toBeCloseTo(5, 1);
+    expect(metersBetween(FARM, north)).toBeCloseTo(5, 1);
 
     // Same distance, different number of degrees — that is the whole point.
     const degreesEast = Math.abs(east.lng - FARM.lng);
@@ -348,15 +348,15 @@ describe("the grid", () => {
   });
 
   it("does nothing when there is no grid to speak of", () => {
-    expect(snapToGrid(FARM, { metres: 0, anchor: FARM })).toEqual(FARM);
-    expect(gridLines(view(), { metres: 0, anchor: FARM })).toEqual({
+    expect(snapToGrid(FARM, { meters: 0, anchor: FARM })).toEqual(FARM);
+    expect(gridLines(view(), { meters: 0, anchor: FARM })).toEqual({
       vertical: [],
       horizontal: [],
     });
   });
 
   it("draws lines through the panel, anchored where it was told", () => {
-    const lines = gridLines(view({ zoom: 21 }), { metres: 5, anchor: FARM });
+    const lines = gridLines(view({ zoom: 21 }), { meters: 5, anchor: FARM });
 
     expect(lines.vertical.length).toBeGreaterThan(0);
     expect(lines.horizontal.length).toBeGreaterThan(0);
@@ -366,9 +366,9 @@ describe("the grid", () => {
   });
 
   it("draws nothing rather than a solid block when the grid is finer than the pixels", () => {
-    // Half a metre while the panel shows a county is tens of thousands of
-    // lines that render as grey and lock the tab up drawing them.
-    expect(gridLines(view({ zoom: 10 }), { metres: 0.5, anchor: FARM })).toEqual({
+    // Half a meter while the panel shows a county is tens of thousands of
+    // lines that render as gray and lock the tab up drawing them.
+    expect(gridLines(view({ zoom: 10 }), { meters: 0.5, anchor: FARM })).toEqual({
       vertical: [],
       horizontal: [],
     });

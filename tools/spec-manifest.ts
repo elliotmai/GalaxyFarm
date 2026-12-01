@@ -53,7 +53,7 @@ export interface SpecCoverageEntry {
 
 /**
  * Keyed by the spec's own bold lead-in, with `(added vN)` annotations stripped
- * — `normaliseLabel` in `spec-model.ts` does the stripping, so the key here is
+ * — `normalizeLabel` in `spec-model.ts` does the stripping, so the key here is
  * the name as a person would say it.
  */
 export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
@@ -178,7 +178,7 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
     phase: "Phase 1",
     status: "built",
   },
-  "Costs are itemised, not guessed": {
+  "Costs are itemized, not guessed": {
     section: "5.1",
     kind: "derivation",
     declares: ["totalAcquisitionCost", "compareToBudget"],
@@ -196,7 +196,7 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
   "Planned → actual": {
     section: "5.1",
     kind: "derivation",
-    declares: ["realise", "abandon", "isPlanOpen"],
+    declares: ["realize", "abandon", "isPlanOpen"],
     phase: "Phase 1",
     status: "built",
     note: "One conversion used by PurchaseCandidate, PlannedMating and PlannedPlanting.",
@@ -243,7 +243,7 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
   HeatRecord: {
     section: "5.2",
     kind: "entity",
-    declares: ["heatRecordSchema", "nextExpectedHeat", "OESTRUS_CYCLE_DAYS"],
+    declares: ["heatRecordSchema", "nextExpectedHeat", "ESTRUS_CYCLE_DAYS"],
     phase: "Phase 1",
     status: "built",
   },
@@ -411,7 +411,7 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
   "The family is inferred, not asked for": {
     section: "5.5",
     kind: "derivation",
-    declares: ["GARDEN_CROPS", "inferFamily", "cropFamily", "normaliseFamily"],
+    declares: ["GARDEN_CROPS", "inferFamily", "cropFamily", "normalizeFamily"],
     phase: "Phase 3",
     status: "built",
   },
@@ -767,7 +767,7 @@ export const RULE_COVERAGE: Readonly<
   "Bulls ringed by 8 months": { id: "bull-ringed-by-eight-months", status: "built" },
   "Bulls depart by 10 months": { id: "bull-departs-by-ten-months", status: "built" },
   "Heifers/steers depart by 12 months": { id: "depart-by-twelve-months", status: "built" },
-  "Behavior termination clause": { id: "behaviour-termination", status: "built" },
+  "Behavior termination clause": { id: "behavior-termination", status: "built" },
   "Owner pays feed & supplies": { id: "owner-pays-consumables", status: "built" },
   "Owner liability for damages / no responsibility assumed / owner handles medical": {
     id: "owner-liability",

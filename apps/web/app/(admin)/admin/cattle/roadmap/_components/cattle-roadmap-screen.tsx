@@ -43,7 +43,7 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * Two halves that only make sense together: the traits being selected for, and
  * the specific matings planned to move them. §5.9's planned-to-actual pattern
- * applies to the second — **marking a plan realised creates the breeding
+ * applies to the second — **marking a plan realized creates the breeding
  * record**, carrying the dam, method and sire across. The plan becomes the
  * fact in one tap and nothing is typed twice, which is the whole reason to
  * plan in the app rather than on a whiteboard.
@@ -103,16 +103,16 @@ export function CattleRoadmapScreen({
   );
 
   const open = plans.filter((plan) => plan.planStatus === "open");
-  const realised = plans.filter((plan) => plan.planStatus === "realised");
+  const realized = plans.filter((plan) => plan.planStatus === "realized");
 
   /**
    * The plan becomes the fact (§5.9).
    *
-   * Creates the breeding first and only marks the plan realised once it
+   * Creates the breeding first and only marks the plan realized once it
    * exists — a plan pointing at a breeding that was never created is worse
    * than a plan still open, because nothing will prompt for it again.
    */
-  async function realise(plan: PlannedMating) {
+  async function realize(plan: PlannedMating) {
     if (plan.damId === undefined) {
       show({
         message: "This plan has no specific dam yet — choose one before recording it",
@@ -139,9 +139,9 @@ export function CattleRoadmapScreen({
     }
 
     await plansApi.update(plan.id, {
-      planStatus: "realised",
-      realisedAs: created.value.id,
-      realisedAt: at,
+      planStatus: "realized",
+      realizedAs: created.value.id,
+      realizedAt: at,
     } as Partial<PlannedMating>);
 
     show({ message: "Bred. The plan is now a breeding record.", tone: "success" });
@@ -174,11 +174,11 @@ export function CattleRoadmapScreen({
   async function removePlan(plan: PlannedMating) {
     const dam = plan.damId === undefined ? undefined : byId.get(plan.damId);
     const confirmed = await confirmDelete({
-      tier: plan.planStatus === "realised" ? "elevated" : "standard",
+      tier: plan.planStatus === "realized" ? "elevated" : "standard",
       recordName: `${dam === undefined ? (plan.damCriteria ?? "an unnamed dam") : displayName(dam)} · ${plan.method}`,
       entity: "planned mating",
       dependents:
-        plan.planStatus === "realised"
+        plan.planStatus === "realized"
           ? [
               {
                 entity: "Breeding record",
@@ -188,7 +188,7 @@ export function CattleRoadmapScreen({
             ]
           : [],
       consequence:
-        plan.planStatus === "realised"
+        plan.planStatus === "realized"
           ? "The breeding it became stays. Only the plan is deleted."
           : undefined,
       action: "Delete",
@@ -224,7 +224,7 @@ export function CattleRoadmapScreen({
           title="Genetic roadmap"
           subtitle={[
             `${open.length} planned`,
-            `${realised.length} realised`,
+            `${realized.length} realized`,
             `${activeGoals} goal${activeGoals === 1 ? "" : "s"}`,
             ...(committed === 0
               ? []
@@ -276,11 +276,11 @@ export function CattleRoadmapScreen({
                         plan.rationale,
                       ]}
                       chip={
-                        plan.planStatus === "realised" ? (
+                        plan.planStatus === "realized" ? (
                           <Pill tone="calm">
-                            {plan.realisedAt === undefined
+                            {plan.realizedAt === undefined
                               ? "Bred"
-                              : `Bred ${formatDate(plan.realisedAt)}`}
+                              : `Bred ${formatDate(plan.realizedAt)}`}
                           </Pill>
                         ) : plan.planStatus === "abandoned" ? (
                           <Pill tone="neutral">Set aside</Pill>
@@ -289,7 +289,7 @@ export function CattleRoadmapScreen({
                     >
                       {/* The plan-to-fact step stays one tap on the row. */}
                       {plan.planStatus === "open" ? (
-                        <Button onClick={() => void realise(plan)}>Record as bred</Button>
+                        <Button onClick={() => void realize(plan)}>Record as bred</Button>
                       ) : null}
                       <button
                         type="button"
@@ -384,7 +384,7 @@ export function CattleRoadmapScreen({
               { label: "Target season", value: opened.targetSeason },
               {
                 label: "Bred",
-                value: opened.realisedAt === undefined ? undefined : formatDate(opened.realisedAt),
+                value: opened.realizedAt === undefined ? undefined : formatDate(opened.realizedAt),
               },
               { label: "Why this cross", value: opened.rationale, wide: true },
             ]}

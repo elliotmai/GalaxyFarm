@@ -47,7 +47,7 @@ describe("what may be attached", () => {
     expect(isAcceptedImageType(type)).toBe(true);
   });
 
-  it("accepts a type however the phone capitalised it", () => {
+  it("accepts a type however the phone capitalized it", () => {
     expect(isAcceptedImageType("IMAGE/JPEG")).toBe(true);
   });
 
@@ -201,7 +201,7 @@ describe("which property an object belongs to", () => {
     expect(keyBelongsToProperty(`${PROPERTY}EXTRA/Animal/a/b.jpg`, PROPERTY)).toBe(false);
   });
 
-  it("refuses traversal outright rather than normalising it", () => {
+  it("refuses traversal outright rather than normalizing it", () => {
     expect(keyBelongsToProperty(`${PROPERTY}/../${OTHER_PROPERTY}/x.jpg`, PROPERTY)).toBe(false);
   });
 
@@ -247,7 +247,7 @@ describe("the presign response", () => {
 });
 
 describe("telling a refusal from an outage", () => {
-  it("recognises a refusal", () => {
+  it("recognizes a refusal", () => {
     expect(isPhotoUploadRefusal(new PhotoUploadRefused(422, "too large"))).toBe(true);
   });
 

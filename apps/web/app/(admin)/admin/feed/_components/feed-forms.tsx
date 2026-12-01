@@ -105,7 +105,7 @@ export function PurchaseForm({
   start,
 }: Common & {
   readonly feeds: readonly FeedType[];
-  /** Who it came from — the feed store, or the neighbour with hay. */
+  /** Who it came from — the feed store, or the neighbor with hay. */
   readonly contacts: readonly Contact[];
   readonly editing?: FeedPurchase | undefined;
   /** Where a new purchase starts — "Restock" from a feed's row in the shed. */

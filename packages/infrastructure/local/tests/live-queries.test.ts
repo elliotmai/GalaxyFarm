@@ -112,7 +112,7 @@ describe("observe", () => {
     await waitFor(() => seen.at(-1)?.length === 0);
   });
 
-  it("honours the query's filters", async () => {
+  it("honors the query's filters", async () => {
     const repo = await repository();
     const seen: Cow[][] = [];
     stop.push(repo.observe({ propertyId, search: "hay" }, (records) => seen.push(records)));

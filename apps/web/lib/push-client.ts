@@ -11,7 +11,7 @@
  * what they are about to get.
  *
  * The pure parts are exported separately from the parts that touch the
- * browser, so the encoding and the labelling can be tested without a
+ * browser, so the encoding and the labeling can be tested without a
  * `PushManager` — which no test environment has.
  */
 
@@ -44,7 +44,7 @@ export function applicationServerKey(base64url: string): Uint8Array<ArrayBuffer>
 }
 
 /**
- * A name a person will recognise for the device they are looking at.
+ * A name a person will recognize for the device they are looking at.
  *
  * A push endpoint is two hundred characters of opaque URL, and "revoke this
  * one" is only a meaningful choice if the list says which one. Guessed from

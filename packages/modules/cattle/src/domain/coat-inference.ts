@@ -2,18 +2,18 @@ import {
   EXTENSION_ALLELES,
   ROAN_ALLELES,
   coatName,
-  extensionColour,
-  roanColour,
+  extensionColor,
+  roanColor,
   type CoatGenotype,
   type ExtensionAllele,
   type RoanAllele,
-} from "./coat-colour.js";
+} from "./coat-color.js";
 
 /**
  * Working out an animal's coat genotype from everything that bears on it
  * (spec §5.2).
  *
- * Almost nothing on this place is hair-tested for colour, and it does not need
+ * Almost nothing on this place is hair-tested for color, and it does not need
  * to be: most of a genotype follows from what you can see plus who the parents
  * are. A red animal is `e/e` and there is nothing to test. A roan is `R/r`,
  * because roan is co-dominant and the coat *is* the genotype. A black calf out
@@ -62,18 +62,18 @@ export interface Phenotype {
 }
 
 /**
- * Read a phenotype off the colour somebody wrote down.
+ * Read a phenotype off the color somebody wrote down.
  *
  * Deliberately narrow. `Red & White` on a Shorthorn is a *spotted* animal —
  * patches of each — and it is `R/R` at this locus, because roan is white hairs
  * mixed *through* the coat rather than in patches of their own. Reading it as
  * white would make a red-and-white cow `r/r` and every calf out of her a roan
- * that never arrives. Anything not recognised returns nothing at all, which
+ * that never arrives. Anything not recognized returns nothing at all, which
  * leaves the locus to the parents rather than to a guess.
  */
-export function readPhenotype(colour: string | undefined): Phenotype {
-  if (colour === undefined) return {};
-  const text = colour.toLowerCase();
+export function readPhenotype(color: string | undefined): Phenotype {
+  if (color === undefined) return {};
+  const text = color.toLowerCase();
 
   const base = /\b(blue|black|blk)\b/.test(text)
     ? ("black" as const)
@@ -205,7 +205,7 @@ function finish<A extends string>(
     };
   }
 
-  const priced = renormalise(possible);
+  const priced = renormalize(possible);
   return {
     possible: priced,
     settled: false,
@@ -244,7 +244,7 @@ function narrow<A extends string>(
   };
 }
 
-const renormalise = <A extends string>(possible: readonly Possible<A>[]): Possible<A>[] => {
+const renormalize = <A extends string>(possible: readonly Possible<A>[]): Possible<A>[] => {
   const total = possible.reduce((sum, entry) => sum + (entry.chance ?? 0), 0);
   if (total <= 0) return possible.map((entry) => ({ pair: entry.pair }));
   return possible.map((entry) => ({
@@ -321,11 +321,11 @@ function fromParents<A extends string>(
  * **What the animal itself proves beats what its parents imply**, and getting
  * that backwards was a real bug with real consequences. A cow recorded as roan
  * out of two parents that both came out solid was being *forced* to solid —
- * her own coat discarded in favour of an inference — and every calf predicted
+ * her own coat discarded in favor of an inference — and every calf predicted
  * off her came out solid too, so a roan cow could never throw a roan.
  *
  * The coat is a fact about the animal standing in front of you. The parents'
- * cross is a deduction, and it rests on things that are often wrong: a colour
+ * cross is a deduction, and it rests on things that are often wrong: a color
  * nobody recorded on a grandparent, a sire linked to the wrong bull, a page
  * misread. When a deduction contradicts an observation, it is the deduction
  * that is unsafe.
@@ -414,7 +414,7 @@ function inferExtension(evidence: CoatEvidence): LocusInference<ExtensionAllele>
     const base = evidence.observed.base;
     direct = narrow(
       direct,
-      (pair) => extensionColour(pair) === base,
+      (pair) => extensionColor(pair) === base,
       base === "red"
         ? "It is red, and red is e/e — there is nothing else it can be."
         : "It is black, so it holds at least one ED or E.",
@@ -460,7 +460,7 @@ function inferRoan(evidence: CoatEvidence): LocusInference<RoanAllele> {
     const pattern = evidence.observed.pattern;
     direct = narrow(
       direct,
-      (pair) => roanColour(pair) === pattern,
+      (pair) => roanColor(pair) === pattern,
       pattern === "roan"
         ? "It is roan, and roan is R/r — roan shows itself, so there is no other pair it can be."
         : pattern === "white"
@@ -495,7 +495,7 @@ export function inferCoat(evidence: CoatEvidence): CoatInference {
   const roan = inferRoan(evidence);
 
   const carrying = extension.possible.filter(
-    (entry) => extensionColour(entry.pair) === "black" && entry.pair.includes("e"),
+    (entry) => extensionColor(entry.pair) === "black" && entry.pair.includes("e"),
   );
   const carriesRed: CoatInference["carriesRed"] =
     carrying.length === 0
@@ -528,7 +528,7 @@ export function inferCoat(evidence: CoatEvidence): CoatInference {
  * to a red bull.
  *
  * Only ever reported for an animal known to be black. "Carrying" means hiding
- * it behind a dark coat, and on an animal whose colour nobody wrote down there
+ * it behind a dark coat, and on an animal whose color nobody wrote down there
  * is no question to answer.
  */
 function chanceOfCarryingRed(
@@ -538,7 +538,7 @@ function chanceOfCarryingRed(
   if (evidence.observed?.base !== "black") return undefined;
   if (extension.weighted) {
     const carrying = extension.possible.filter(
-      (entry) => extensionColour(entry.pair) === "black" && entry.pair.includes("e"),
+      (entry) => extensionColor(entry.pair) === "black" && entry.pair.includes("e"),
     );
     return { chance: carrying.reduce((sum, entry) => sum + (entry.chance ?? 0), 0) };
   }
@@ -555,7 +555,7 @@ function chanceOfCarryingRed(
   return { chance: carries / (1 - red) };
 }
 
-export interface CalfColour {
+export interface CalfColor {
   /** What the calf can be, commonest first. */
   readonly outcomes: readonly { name: string; chance: number }[];
   /** What stopped a fuller answer, when something did. */
@@ -563,11 +563,11 @@ export interface CalfColour {
 }
 
 /**
- * What colour a calf out of these two could be (spec §5.2).
+ * What color a calf out of these two could be (spec §5.2).
  *
  * Off the parents' *inferred* genotypes rather than off hair cards, which is
  * the whole point: this farm has cards for almost nothing, and a planner that
- * says "no colour genotype on file" for every pairing is a planner nobody
+ * says "no color genotype on file" for every pairing is a planner nobody
  * opens twice. A red cow is `e/e` whether or not anybody paid a lab to say so.
  *
  * Worked from how often each parent hands an allele down rather than from
@@ -580,12 +580,12 @@ export interface CalfColour {
  * named in `missing` so the screen can say which half of the answer is absent
  * instead of showing a confident-looking list that is only half the story.
  */
-export function predictCalfColour(sire: CoatInference, dam: CoatInference): CalfColour {
+export function predictCalfColor(sire: CoatInference, dam: CoatInference): CalfColor {
   /**
    * Which side is actually short.
    *
    * "Neither parent's roan pair is pinned down" is plainly wrong when the cow
-   * is a roan and it is the bull nobody has recorded a colour for — and it
+   * is a roan and it is the bull nobody has recorded a color for — and it
    * sends somebody to the wrong record. Naming the side is the difference
    * between a message that gets acted on and one that gets ignored.
    */
@@ -613,7 +613,7 @@ export function predictCalfColour(sire: CoatInference, dam: CoatInference): Calf
   if (base === undefined) {
     missing.push(
       `Red or black is open — ${shortOf(redFromSire, redFromDam)} Extension is not pinned down.` +
-        " A colour on the animal usually settles it: red is e/e outright, and a black one out of a red parent carries red.",
+        " A color on the animal usually settles it: red is e/e outright, and a black one out of a red parent carries red.",
     );
   }
 
@@ -630,7 +630,7 @@ export function predictCalfColour(sire: CoatInference, dam: CoatInference): Calf
   if (pattern === undefined) {
     missing.push(
       `Solid, roan or white is open — ${shortOf(roanFromSire, roanFromDam)} roan pair is not pinned down.` +
-        " A colour settles this one outright, because roan hides nothing: roan is R/r, solid is R/R and white is r/r.",
+        " A color settles this one outright, because roan hides nothing: roan is R/r, solid is R/R and white is r/r.",
     );
   }
 
