@@ -14,6 +14,8 @@ import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 import "./kiosk.css";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
+import { snapshotScope } from "@/lib/open-snapshot";
 
 const farmName = process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME;
 
@@ -89,8 +91,15 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       data-theme="flying-auto"
       data-density="kiosk"
     >
+      {/* A screen that reloads (a new build, a power cut) comes back on the
+          board it was showing rather than on a skeleton (lib/open-snapshot.ts). */}
+      <OpenSnapshotBoot scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)} />
       <KioskMasthead locked={locked} />
       <RefreshOnOpen />
+      <OpenSnapshotKeeper
+        surface="kiosk"
+        scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)}
+      />
       {/* Off for a kiosk device (spec §4.3): its outbox is always empty —
           writes go through the server actions in `kiosk/_actions.ts` rather
           than `useMutations` — and `/api/sync/push` refuses anything that is

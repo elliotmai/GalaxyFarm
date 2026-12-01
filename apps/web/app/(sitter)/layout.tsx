@@ -1,6 +1,10 @@
 import type { Viewport } from "next";
 
+import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { currentActor } from "@/lib/auth";
+import { snapshotScope } from "@/lib/open-snapshot";
 
 /**
  * The browser chrome, matched to the surface (spec §8 v0.9).
@@ -23,10 +27,17 @@ export const viewport: Viewport = {
  * (spec §8 v0.9) — a housesitter is doing the same chores at the same hours on
  * their own phone, so they get the same treatment the owner does.
  */
-export default function SitterLayout({ children }: { children: React.ReactNode }) {
+export default async function SitterLayout({ children }: { children: React.ReactNode }) {
+  const actor = await currentActor();
+  const snapshot = actor === undefined ? undefined : snapshotScope("sitter", actor.id);
   return (
     <div data-surface="sitter" data-theme="flying-auto">
+      {snapshot === undefined ? null : <OpenSnapshotBoot scope={snapshot} />}
       {children}
+      {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
+          parts are asked for again on open and on coming back. */}
+      <RefreshOnOpen />
+      {snapshot === undefined ? null : <OpenSnapshotKeeper surface="sitter" scope={snapshot} />}
       <PwaShell />
     </div>
   );

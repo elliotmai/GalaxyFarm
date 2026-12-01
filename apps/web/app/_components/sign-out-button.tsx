@@ -2,6 +2,21 @@
 
 import { signOut } from "next-auth/react";
 
+import { snapshotKeysIn } from "@/lib/open-snapshot";
+
+/**
+ * The saved pictures of the last few screens (`lib/open-snapshot.ts`) go with
+ * the session. They are already keyed to the person, so nobody else would be
+ * shown them; clearing them is so a signed-out phone keeps nothing of the farm.
+ */
+function forgetSnapshots(): void {
+  try {
+    for (const key of snapshotKeysIn(localStorage)) localStorage.removeItem(key);
+  } catch {
+    // Blocked storage has nothing in it to forget.
+  }
+}
+
 /**
  * Signing out, for a person (never a paired screen, which unpairs instead).
  *
@@ -13,7 +28,10 @@ export function SignOutButton({ className }: { readonly className?: string }) {
   return (
     <button
       type="button"
-      onClick={() => void signOut({ redirectTo: "/login" })}
+      onClick={() => {
+        forgetSnapshots();
+        void signOut({ redirectTo: "/login" });
+      }}
       className={
         className ??
         "inline-flex min-h-target items-center self-start text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
