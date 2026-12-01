@@ -605,7 +605,7 @@ export function ContactsScreen({
             </>
           }
         >
-          <ContactDetail contact={current} propertyId={propertyId} />
+          <ContactDetail contact={current} propertyId={propertyId} actorId={actorId} />
         </Modal>
       )}
       {merging === undefined ? null : (

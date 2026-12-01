@@ -1,0 +1,319 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import {
+  animalSchema,
+  herdClash,
+  SEXES,
+  type Animal,
+  type AnimalStatus,
+  type SafetyLevel,
+  type Sex,
+  type TagColor,
+  type Ulid,
+} from "@galaxy-farm/core";
+import { Button, Checkbox, Select, TextInput } from "@galaxy-farm/ui";
+
+import { HerdIdentityFields, identityFields, type HerdIdentity } from "./herd-identity-fields";
+import { SecondTag } from "./second-tag";
+import { TagColorPicker } from "./tag-color-picker";
+
+import { useMutations } from "@/lib/local/mutations";
+
+/**
+ * Who an animal is, edited in one short form (Eli, 2026-12-01): her tags,
+ * color, marks and breed, her name, sex, birthday and where she is. The
+ * owner's page edits her herd with it in place, and her own page opens it from
+ * its Edit button. Pens, handling and papers stay on their own screens: this
+ * is the part people fix while standing beside her.
+ *
+ * Color is required. No two animals in one herd share tag color, tag number,
+ * color and marks.
+ */
+
+/** Where a customer's cow is, in the words people use about her. */
+const CLIENT_PLACES: readonly { value: AnimalStatus; label: string }[] = [
+  { value: "departed", label: "At home" },
+  { value: "expected", label: "Coming" },
+  { value: "boarding", label: "Here" },
+  { value: "sold", label: "Sold" },
+  { value: "deceased", label: "Died" },
+];
+
+const OUR_PLACES: readonly { value: AnimalStatus; label: string }[] = [
+  { value: "active", label: "Here" },
+  { value: "retired", label: "Retired" },
+  { value: "sold", label: "Sold" },
+  { value: "deceased", label: "Died" },
+  { value: "processed", label: "Processed" },
+];
+
+const SEX_WORDS: Readonly<Record<Sex, string>> = {
+  female: "Female",
+  male: "Bull",
+  steer: "Steer",
+  unknown: "Not sure",
+};
+
+export const PLACE_WORDS: Readonly<Record<AnimalStatus, string>> = {
+  active: "Here",
+  boarding: "Here",
+  departed: "At home",
+  expected: "Coming",
+  retired: "Retired",
+  sold: "Sold",
+  deceased: "Died",
+  processed: "Processed",
+};
+
+interface Draft {
+  tagNumber: string;
+  tagColor: TagColor | undefined;
+  secondTag: string;
+  secondTagColor: TagColor | undefined;
+  identity: HerdIdentity;
+  name: string;
+  sex: Sex;
+  dob: string;
+  dobIsEstimate: boolean;
+  status: AnimalStatus;
+}
+
+function draftOf(animal: Animal | undefined, client: boolean): Draft {
+  return {
+    tagNumber: animal?.tagNumber ?? "",
+    tagColor: animal?.tagColor,
+    secondTag: animal?.secondTag ?? "",
+    secondTagColor: animal?.secondTagColor,
+    identity: {
+      color: animal?.color ?? "",
+      marks: animal?.marks ?? "",
+      breed: animal?.breed ?? "",
+    },
+    name: animal?.name ?? "",
+    sex: animal?.sex ?? "female",
+    dob: animal?.dob === undefined ? "" : new Date(animal.dob).toISOString().slice(0, 10),
+    dobIsEstimate: animal?.dobIsEstimate ?? true,
+    status: animal?.status ?? (client ? "departed" : "active"),
+  };
+}
+
+export function AnimalEditor({
+  animal,
+  ownerId,
+  ownerName,
+  animals,
+  propertyId,
+  actorId,
+  onSaved,
+  onCancel,
+  children,
+}: {
+  /** The animal to edit; leave out to add one. */
+  readonly animal?: Animal | undefined;
+  /** For a new animal: whose herd she joins. Leave out for ours. */
+  readonly ownerId?: Ulid | undefined;
+  /** For the clash message: "already in Haney's herd". */
+  readonly ownerName?: string | undefined;
+  readonly animals: readonly Animal[];
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly onSaved: (animal: Animal) => void;
+  readonly onCancel: () => void;
+  /** More actions under the form, beside Save and Cancel. */
+  readonly children?: React.ReactNode;
+}) {
+  const formId = useId();
+  const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
+  const client = animal === undefined ? ownerId !== undefined : animal.ownership === "client";
+  const [draft, setDraft] = useState<Draft>(() => draftOf(animal, client));
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [busy, setBusy] = useState(false);
+
+  const places = client ? CLIENT_PLACES : OUR_PLACES;
+  const placeOptions = places.some((place) => place.value === draft.status)
+    ? places
+    : [...places, { value: draft.status, label: PLACE_WORDS[draft.status] }];
+
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setErrors({});
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const identity = identityFields(draft.identity);
+    if (identity.color === undefined) {
+      setErrors({ color: "Give her color. With no tag it is how she is told apart." });
+      return;
+    }
+    const tagNumber = draft.tagNumber.trim() === "" ? undefined : draft.tagNumber.trim();
+    const owner = animal === undefined ? ownerId : animal.ownerId;
+    const ownership = client ? ("client" as const) : ("own" as const);
+    const clash = herdClash(
+      {
+        ownership,
+        ownerId: client ? owner : undefined,
+        tagColor: tagNumber === undefined ? undefined : draft.tagColor,
+        tagNumber,
+        ...identity,
+      },
+      animals,
+      animal?.id,
+    );
+    if (clash !== undefined) {
+      const who = ownerName === undefined ? "this herd" : `${ownerName}'s herd`;
+      const message = `${clash.tagNumber ?? clash.name ?? "Another animal"} is already in ${who} with the same tag, color and marks. Add marks that tell them apart.`;
+      setErrors({ marks: message });
+      return;
+    }
+    const second = draft.secondTag.trim() === "" ? undefined : draft.secondTag.trim();
+    const fields = {
+      ...identity,
+      tagNumber,
+      // Said even when empty, so taking a tag or its color off clears it.
+      tagColor: tagNumber === undefined ? undefined : draft.tagColor,
+      secondTag: second,
+      secondTagColor: second === undefined ? undefined : draft.secondTagColor,
+      name: draft.name.trim() === "" ? undefined : draft.name.trim(),
+      sex: draft.sex,
+      dob: draft.dob === "" ? undefined : new Date(`${draft.dob}T00:00:00Z`),
+      dobIsEstimate: draft.dobIsEstimate,
+      status: draft.status,
+    };
+    setBusy(true);
+    const result =
+      animal === undefined
+        ? await mutations.create({
+            species: "cattle",
+            ownership,
+            ...(client && owner !== undefined ? { ownerId: owner } : {}),
+            safetyLevel: 1 as SafetyLevel,
+            photoKeys: [],
+            ...fields,
+          })
+        : await mutations.update(animal.id, fields);
+    setBusy(false);
+    if (!result.ok) {
+      setErrors(
+        result.error.kind === "validation"
+          ? Object.fromEntries(
+              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+            )
+          : { color: "Could not save. Check the fields and try again." },
+      );
+      return;
+    }
+    onSaved(result.value as Animal);
+  }
+
+  return (
+    <form
+      id={formId}
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-density"
+      aria-label={animal === undefined ? "New animal" : "Edit animal"}
+    >
+      <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-start gap-density max-sm:grid-cols-1">
+        <TextInput
+          label="Tag"
+          numeric
+          autoComplete="off"
+          value={draft.tagNumber}
+          error={errors["tagNumber"]}
+          hint="Blank if she has none."
+          onChange={(event) => set("tagNumber", event.target.value)}
+        />
+        {draft.tagNumber.trim() === "" ? (
+          <span aria-hidden className="max-sm:hidden" />
+        ) : (
+          <TagColorPicker
+            label="Tag color"
+            value={draft.tagColor}
+            onChange={(value) => set("tagColor", value)}
+          />
+        )}
+      </div>
+      <SecondTag
+        value={draft.secondTag}
+        color={draft.secondTagColor}
+        onChange={(value, color) => {
+          set("secondTag", value);
+          set("secondTagColor", color);
+        }}
+      />
+      <div className="grid gap-density sm:grid-cols-2">
+        <HerdIdentityFields
+          idPrefix={`${formId}-identity`}
+          value={draft.identity}
+          errors={errors}
+          onChange={(value) => set("identity", value)}
+        />
+        <TextInput
+          label="Name"
+          autoComplete="off"
+          value={draft.name}
+          error={errors["name"]}
+          hint="If she is called something."
+          onChange={(event) => set("name", event.target.value)}
+        />
+      </div>
+      <div className="grid gap-density sm:grid-cols-2">
+        <Select
+          label="Sex"
+          value={draft.sex}
+          options={SEXES.map((value) => ({ value, label: SEX_WORDS[value] }))}
+          onChange={(event) => set("sex", event.target.value as Sex)}
+        />
+        <div className="flex flex-col gap-1">
+          <TextInput
+            label="Born"
+            type="date"
+            value={draft.dob}
+            error={errors["dob"]}
+            onChange={(event) => set("dob", event.target.value)}
+          />
+          <Checkbox
+            label="About then"
+            checked={draft.dobIsEstimate}
+            onChange={(event) => set("dobIsEstimate", event.target.checked)}
+          />
+        </div>
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-density font-semibold text-ink">Where she is</legend>
+        <div className="flex flex-wrap gap-2">
+          {placeOptions.map((place) => {
+            const on = draft.status === place.value;
+            return (
+              <label
+                key={place.value}
+                className={`inline-flex min-h-target cursor-pointer items-center rounded-full border px-4 text-density font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${
+                  on ? "border-action bg-action text-action-ink" : "border-edge bg-panel text-ink"
+                }`}
+              >
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={`${formId}-place`}
+                  value={place.value}
+                  checked={on}
+                  onChange={() => set("status", place.value)}
+                />
+                {place.label}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-density">
+        <Button type="submit" variant="primary" busy={busy}>
+          {animal === undefined ? "Add her" : "Save"}
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+        {children}
+      </div>
+    </form>
+  );
+}

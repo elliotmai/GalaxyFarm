@@ -32,6 +32,19 @@ export interface Sluggable {
   readonly id: Ulid;
   readonly tagNumber?: string | undefined;
   readonly name?: string | undefined;
+  readonly ownership?: Animal["ownership"] | undefined;
+}
+
+/**
+ * The end of a customer's cow's address: four characters of her id.
+ *
+ * Every owner numbers their own cattle, so "52" is Haney 52, Waller 52 and our
+ * own 52 at once (Eli, 2026-12-01). A bare tag sent every one of them to the
+ * oldest cow with that number, so opening a customer's cow could show, and
+ * edit, somebody else's. Our own cattle keep the bare tag.
+ */
+function herdSuffix(animal: Sluggable): string {
+  return animal.ownership === "client" ? `-${animal.id.slice(-4).toLowerCase()}` : "";
 }
 
 /**
@@ -55,6 +68,8 @@ export function animalSlug(
     // A horse called "Herd" would be `/admin/horses/herd`, which is the herd
     // list: Next serves a fixed segment before a dynamic one, so the page for
     // her would never be reached. Such a name keeps its word and gains one.
+    const suffix = herdSuffix(animal);
+    if (suffix !== "") return `${slug}${suffix}`;
     return reserved.has(slug) ? `${slug}-${RESERVED_SUFFIX}` : slug;
   }
 

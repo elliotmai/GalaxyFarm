@@ -60,6 +60,9 @@ import {
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
 
+import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
+
+import { AnimalEditor } from "@/app/_components/animal-editor";
 import { RowTag } from "@/app/_components/ear-tag";
 import { AnimalActions } from "@/app/(admin)/admin/cattle/[id]/_components/animal-actions";
 import {
@@ -124,6 +127,11 @@ export function AnimalScreen({
   readonly actorId: Ulid;
 }) {
   const router = useRouter();
+  const { show } = useToast();
+  // Editing who she is: tags, color, name, sex, birthday, where she is. It was
+  // only reachable through "Edit description" under the fold, which is why
+  // cattle looked uneditable (Eli, 2026-12-01).
+  const [editing, setEditing] = useState(false);
   const { records: animals, loading } = useRecords<Animal>("animals", { propertyId });
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
@@ -282,6 +290,12 @@ export function AnimalScreen({
           )
         }
         facts={facts}
+        action={
+          <Button aria-haspopup="dialog" onClick={() => setEditing(true)}>
+            <PencilSimple aria-hidden weight="bold" />
+            Edit
+          </Button>
+        }
       >
         {/* Why she is a handful, said before anybody opens her gate — the one
             part of the old Overview that cannot wait behind a disclosure. */}
@@ -293,6 +307,27 @@ export function AnimalScreen({
       </AnimalHeader>
 
       <AnimalActions animalId={animal.id} propertyId={propertyId} actorId={actorId} />
+
+      {editing ? (
+        <Modal
+          placement="side"
+          title={`Edit ${animalTitle(animal)}`}
+          description="Her tags, color and marks, name, birthday and where she is."
+          onClose={() => setEditing(false)}
+        >
+          <AnimalEditor
+            animal={animal}
+            animals={animals}
+            propertyId={propertyId}
+            actorId={actorId}
+            onSaved={() => {
+              show({ message: "Saved", tone: "success" });
+              setEditing(false);
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        </Modal>
+      ) : null}
 
       <HerdPanels animal={animal} animals={animals} propertyId={propertyId} actorId={actorId} />
 
