@@ -73,6 +73,7 @@ describe("authorizeBoardRequest with a Hive pass", () => {
       propertyId: "01PROP",
       createdBy: "01OWNER",
       via: "hive",
+      role: "owner",
     });
     expect(apiTokenDeviceId(caller!)).toBe("hive:01OWNER");
   });
@@ -138,12 +139,15 @@ describe("a household pass (Hive's household screen)", () => {
   });
 
   it("reads the farm an owner among the household's people owns", async () => {
-    expect(await check(`Hive ${household()}`)).toMatchObject({
+    const caller = await check(`Hive ${household()}`);
+    expect(caller).toMatchObject({
       id: "01OWNER",
       propertyId: "01PROP",
       label: "Hive household screen",
       via: "hive",
     });
+    // A wall screen, not a person: no role, so no breeding groups.
+    expect(caller?.role).toBeUndefined();
   });
 
   it("refuses a household with no owner here", async () => {
