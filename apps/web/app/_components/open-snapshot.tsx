@@ -94,6 +94,7 @@ export function OpenSnapshotKeeper({
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           overlay.style.opacity = "0";
+          // crud-guard: allow-unconfirmed — lifts a picture of the screen, nothing persisted
           setTimeout(() => overlay.remove(), 160);
         }),
       );
@@ -112,6 +113,7 @@ export function OpenSnapshotKeeper({
 
     return () => {
       if (timer !== undefined) clearTimeout(timer);
+      // crud-guard: allow-unconfirmed — lifts a picture of the screen, nothing persisted
       if (!done) overlay.remove();
     };
   }, [surface]);

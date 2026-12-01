@@ -201,6 +201,7 @@ export function snapshotBootScript(scope: string): string {
     `d.style.cssText="position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:var(--gf-canvas);transition:opacity .15s ease-out";` +
     `var i=document.createElement("div");i.setAttribute("inert","");i.style.pointerEvents="none";` +
     `i.innerHTML=s.html;d.appendChild(i);document.body.appendChild(d);` +
+    // crud-guard: allow-unconfirmed — a touch lifts the picture of the screen, nothing persisted
     `d.addEventListener("pointerdown",function(){d.remove()},{once:true})}}}catch(e){}`
   );
 }
