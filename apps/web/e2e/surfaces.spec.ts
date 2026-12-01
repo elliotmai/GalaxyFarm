@@ -56,6 +56,7 @@ const ADMIN_ROUTES = [
 const KIOSK_BOARDS = [
   "/kiosk",
   "/kiosk/pen-board",
+  "/kiosk/feed-room",
   "/kiosk/chores",
   "/kiosk/eggs",
   "/kiosk/calendar",

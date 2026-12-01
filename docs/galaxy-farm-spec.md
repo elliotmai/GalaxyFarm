@@ -463,6 +463,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/cattle/breeding          heat log, sync protocols, semen tank, breedings, preg checks
 /admin/cattle/calving
 /admin/cattle/health            treatments, withdrawal board, med inventory
+/admin/cattle/pens              the herd by pen: who is in each, how many of what, every ration fed there
 /admin/cattle/weights           weights, ADG, unadjusted 205-day
 /admin/cattle/supplies          semen tank, medicine fridge, sync protocols
 /admin/cattle/feed              feeding plans per animal & group
@@ -543,7 +544,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /breeder/link                   opens the breeder's link and signs him in
 /breeder/office                 the office tablet: the breeder's view beside the whiteboard,
                                 the tank, and who is coming and going this fortnight
-/kiosk                          pen board · calendar · chores · egg entry · housesitter mode ·
+/kiosk                          pen board · feed room (/kiosk/feed-room: scoop totals, pen by pen, ticked as fed) ·
+                                calendar · chores · egg entry · housesitter mode ·
                                 ZNT office (/kiosk/office: the group, whiteboard and tank)
 ```
 
@@ -771,3 +773,5 @@ The point of expressing §4.1 and §4.5 as *executable* checks rather than prose
 61. **Four rooms that never change** (§7, §8, amends 41, 45 and 58). Finding things took up to five layers (bar, Home's tiles, a "Herd ▾" sheet, pills, a page's tabs), and Home and More were pages you only passed through. The bar is now Today, Animals, Farm and Business, and stays that way as the farm grows: a new herd, a meat flock, pigs, a hay field or the GLXY show-prep business arrives as a card inside a room, never as a tab. Each room opens on its cards (Animals: a card per herd or flock, then every animal; Farm: pastures and pens, feed and supplies, equipment, garden, money; Business: ZNT's group, requests, tank and people). A section draws one row of its own tabs and never a row of its siblings: every herd uses Herd, Breeding, Health, Feed and Sales, with a tab's views as pills when it has more than one. The calendar is a tab of Today. Settings is a gear in the top bar and holds the sitter guide, chores and trash; search and Log sit in the top bar beside it. `/admin/home`, `/admin/more` and `/admin/znt` redirect to Animals, Settings and Business.
 62. **The way up, not the way back** (§8, replaces 41). The link above a page names the page it sits under — a cow under Cattle, Cattle under Animals, Trash under Settings — rather than the last page visited, which put "‹ Weights" on the ZNT page. It reads the same however the page was reached, every admin page but a room's own landing has one (a test walks every route), and a page the nav does not know falls back to the nearest address above it that it does. The browser's own back still walks history.
 63. **Nothing floats over the page** (§8). The floating add buttons covered the last row of a list and the Log button rose over the tab bar. Every page's Add is in its title row on every screen size, and Log sits beside search, so the bottom of a phone is the four tabs and nothing else.
+64. **A feed room board and the herd by pen** (§4.4, §5.1). The farm runs cattle in groups, one group to a pen, with the show calves among the heifers and bulls on their own mixes. Cattle › Herd › Pens shows each pen with who is in it (Name Tag), how many of what, and every ration fed there. The barn's Feed Room board shows, for each part of the day, how much of each feed to scoop altogether and then pen by pen what goes where; ticking a pen ticks that feeding chore everywhere, because it is the same chore.
+65. **Our cattle read Name Tag** ("Andromeda 6001A") wherever a cow is listed by name or tag alone. The customer portal and the breeder's office keep their own wording.

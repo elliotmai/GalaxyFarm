@@ -1,0 +1,215 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
+import { PageBody, useToast } from "@galaxy-farm/ui";
+import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
+import type { FeedType } from "@galaxy-farm/module-feed";
+
+import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { useSyncEngine } from "@/app/_components/sync-provider";
+import { feedRoomDay, type FeedRoomStop } from "@/lib/feed-room";
+import { useRecords } from "@/lib/local/use-records";
+
+/**
+ * The feed room board (spec §4.4; Eli, 2026-12-01).
+ *
+ * Read standing at the bins with a bucket in each hand. Each part of the day
+ * is a column: first what to scoop altogether, feed by feed, then pen by pen
+ * what goes where, in what, and for how many head. Tapping a pen marks it fed.
+ *
+ * The ticks are the feeding chores themselves, written through the same
+ * kiosk action under the same ids, so a pen fed here is fed on Today's
+ * Chores, the phone and the sitter's screen too.
+ */
+
+/** Noon on the day in this device's timezone; see `ChoreBoard`. */
+function dayString(date: Date): string {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0).toISOString();
+}
+
+export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
+  const query = useMemo(() => ({ propertyId }), [propertyId]);
+  const { records: plans, loading } = useRecords<FeedingPlan>("feedingPlans", query);
+  const { records: zones } = useRecords<Zone>("zones", query);
+  const { records: feeds } = useRecords<FeedType>("feedTypes", query);
+  const { records: animals } = useRecords<Animal>("animals", query);
+  const { records: tasks } = useRecords<Task>("tasks", query);
+  const { syncNow } = useSyncEngine();
+  const { show } = useToast();
+  const [, startTransition] = useTransition();
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  /** What a tapped pen shows until the synced store agrees. */
+  const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map());
+
+  const today = useMemo(() => new Date(), []);
+  const times = useMemo(
+    () => feedRoomDay({ plans, zones, feeds, animals, tasks, date: today }),
+    [plans, zones, feeds, animals, tasks, today],
+  );
+
+  const isDone = (stop: FeedRoomStop): boolean => overrides.get(stop.id) ?? stop.done;
+
+  function toggle(stop: FeedRoomStop) {
+    if (busy.has(stop.id)) return;
+    const done = !isDone(stop);
+    setBusy((current) => new Set(current).add(stop.id));
+    setOverrides((current) => new Map(current).set(stop.id, done));
+
+    startTransition(async () => {
+      const result = await setKioskChoreDone({
+        ...(stop.task === undefined ? { sourceKey: stop.id } : { taskId: stop.task.id }),
+        day: dayString(today),
+        done,
+      });
+      setBusy((current) => {
+        const next = new Set(current);
+        // crud-guard: allow-unconfirmed — clears an in-flight id, nothing persisted
+        next.delete(stop.id);
+        return next;
+      });
+      if (!result.ok) {
+        setOverrides((current) => {
+          const next = new Map(current);
+          // crud-guard: allow-unconfirmed — puts a render-local tick back, nothing persisted
+          next.delete(stop.id);
+          return next;
+        });
+        show({ message: result.error, tone: "danger" });
+        return;
+      }
+      await syncNow();
+    });
+  }
+
+  const stops = times.flatMap((time) => time.stops);
+  const left = stops.filter((stop) => !isDone(stop)).length;
+
+  return (
+    <PageBody>
+      <KioskHeader
+        title="Feed room"
+        fact={
+          loading
+            ? undefined
+            : stops.length === 0
+              ? "No feeding plans yet"
+              : left === 0
+                ? "Everyone is fed"
+                : `${left} of ${stops.length} to feed`
+        }
+      />
+
+      {loading ? (
+        <p className="text-muted">Loading…</p>
+      ) : times.length === 0 ? (
+        <p className="text-muted">
+          Nothing to feed today. Feeding plans are made under each herd&apos;s Feed tab.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-density md:grid-cols-2 xl:grid-cols-3">
+          {times.map((time) => (
+            <section
+              key={time.timeOfDay}
+              aria-label={time.label}
+              className="flex flex-col gap-2 border-t-4 border-action bg-raised p-2"
+            >
+              <h2 className="text-xl text-ink">{time.label}</h2>
+
+              {/* The scoop list: everything for this part of the day. */}
+              <div className="bg-panel p-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Scoop in all
+                </h3>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {time.totals.map((total) => (
+                    <li
+                      key={`${total.feed}:${total.amount}`}
+                      className="flex items-baseline justify-between gap-3 text-lg"
+                    >
+                      <span className="text-ink">{total.feed}</span>
+                      <span className="font-semibold tabular-nums text-ink">{total.amount}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <ul className="flex flex-col gap-1.5">
+                {time.stops.map((stop) => {
+                  const done = isDone(stop);
+                  return (
+                    <li key={stop.id}>
+                      <button
+                        type="button"
+                        onClick={() => toggle(stop)}
+                        disabled={busy.has(stop.id)}
+                        aria-pressed={done}
+                        aria-label={`${stop.where}, ${time.label.toLowerCase()}: ${
+                          done ? "fed" : "not fed yet"
+                        }`}
+                        className={`flex w-full items-start gap-3 border-l-4 bg-panel p-3 text-left hover:bg-canvas disabled:opacity-40 ${
+                          done ? "border-calm" : "border-edge"
+                        }`}
+                      >
+                        <span
+                          aria-hidden
+                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${
+                            done ? "border-calm bg-calm text-canvas" : "border-edge"
+                          }`}
+                        >
+                          {done ? <Check size={18} weight="bold" /> : null}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <span
+                            className={`font-heading text-lg leading-tight ${
+                              done ? "text-muted line-through" : "text-ink"
+                            }`}
+                          >
+                            {stop.where}
+                          </span>
+                          {done
+                            ? null
+                            : stop.groups.map((group) => (
+                                <span key={group.name} className="flex flex-col gap-0.5">
+                                  <span className="text-sm font-semibold text-muted">
+                                    {group.name}
+                                    {group.head > 1 ? ` · ${group.head} head` : ""}
+                                  </span>
+                                  {group.lines.map((line, index) => (
+                                    <span key={index} className="text-base text-ink">
+                                      <span className="font-semibold">{line.scoop}</span>
+                                      {line.forWhom === "" ? null : (
+                                        <span className="text-muted"> {line.forWhom}</span>
+                                      )}
+                                      {line.into === "" ? null : (
+                                        <span className="text-muted"> · {line.into}</span>
+                                      )}
+                                      {line.notes === undefined ? null : (
+                                        <span className="block text-sm text-muted">
+                                          {line.notes}
+                                        </span>
+                                      )}
+                                    </span>
+                                  ))}
+                                  {group.specialNotes === undefined ? null : (
+                                    <span className="text-sm font-semibold text-ink">
+                                      {group.specialNotes}
+                                    </span>
+                                  )}
+                                </span>
+                              ))}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </PageBody>
+  );
+}

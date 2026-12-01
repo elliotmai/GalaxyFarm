@@ -10,7 +10,14 @@
  */
 
 export type KioskBoardSlug =
-  "pen-board" | "calendar" | "chores" | "eggs" | "program-day" | "housesitter" | "office";
+  | "pen-board"
+  | "feed-room"
+  | "calendar"
+  | "chores"
+  | "eggs"
+  | "program-day"
+  | "housesitter"
+  | "office";
 
 export interface KioskBoard {
   readonly slug: KioskBoardSlug;
@@ -22,6 +29,8 @@ export interface KioskBoard {
 
 export const KIOSK_BOARDS: readonly KioskBoard[] = [
   { slug: "pen-board", label: "Pen Board", short: "Pens", route: "/kiosk/pen-board" },
+  // The bins: what to scoop, then pen by pen, ticked as each is fed.
+  { slug: "feed-room", label: "Feed Room", short: "Feed", route: "/kiosk/feed-room" },
   { slug: "calendar", label: "Calendar", short: "Calendar", route: "/kiosk/calendar" },
   { slug: "chores", label: "Today's Chores", short: "Chores", route: "/kiosk/chores" },
   { slug: "eggs", label: "Egg Quick-Entry", short: "Eggs", route: "/kiosk/eggs" },

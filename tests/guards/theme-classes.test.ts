@@ -76,6 +76,8 @@ const NOT_COLOURS = new Set([
   "border-b-2",
   "border-l-2",
   "border-r-2",
+  "border-t-4",
+  "border-l-4",
   "border-solid",
   "border-dashed",
   "border-dotted",

@@ -116,6 +116,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   ],
   "/admin/cattle": [
     { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
+    { href: "/admin/cattle/pens", label: "Pens" },
     { href: "/admin/cattle/weights", label: "Weights" },
     { href: "/admin/cattle/calving", label: "Calving" },
     { href: "/admin/cattle/ancestors", label: "Ancestors" },
@@ -285,7 +286,10 @@ const cattleView = (href: string): NavItem => {
  */
 export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
   "/admin/cattle": [
-    { label: "Herd", views: ["/admin/cattle", "/admin/cattle/weights"].map(cattleView) },
+    {
+      label: "Herd",
+      views: ["/admin/cattle", "/admin/cattle/pens", "/admin/cattle/weights"].map(cattleView),
+    },
     {
       label: "Breeding",
       views: [
