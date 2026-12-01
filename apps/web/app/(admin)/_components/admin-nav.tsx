@@ -2,7 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import {
+  Barn,
+  Briefcase,
+  Circle,
+  Cow,
+  DotsThreeOutline,
+  HouseLine,
+  MagnifyingGlass,
+  Plus,
+  SunHorizon,
+} from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 
 import { Logomark } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
@@ -33,98 +44,40 @@ export { NAV, isCurrent } from "@/app/(admin)/_components/nav-groups";
  */
 
 /**
- * Line icons, one per destination, drawn inline so the rail costs no icon set
- * and nothing to download. Keyed by href so the data in `nav-groups.ts` stays
- * free of markup.
+ * One Phosphor icon per destination, keyed by href so the data in
+ * `nav-groups.ts` stays free of markup. The current tab takes the filled
+ * weight, so it is told by shape as well as colour.
  */
-const ICONS: Readonly<Record<string, ReactNode>> = {
-  "/admin": (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </>
-  ),
-  "/admin/animals": (
-    <>
-      <path d="M4 8c0-2 1-3 3-3M20 8c0-2-1-3-3-3" />
-      <path d="M6 8h12v5a6 6 0 0 1-12 0z" />
-    </>
-  ),
-  "/admin/feed": <path d="M3 18l6-9 4 6 3-4 5 7z" />,
-  "/admin/home": (
-    <>
-      <path d="M3 11l9-7 9 7" />
-      <path d="M5 10v10h14V10" />
-      <path d="M10 20v-5h4v5" />
-    </>
-  ),
-  "/admin/znt": (
-    <>
-      <rect x="3" y="7" width="18" height="13" rx="2" />
-      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />
-    </>
-  ),
-  "/admin/more": (
-    <>
-      <circle cx="5" cy="12" r="1.5" />
-      <circle cx="12" cy="12" r="1.5" />
-      <circle cx="19" cy="12" r="1.5" />
-    </>
-  ),
+const ICONS: Readonly<Record<string, Icon>> = {
+  "/admin": SunHorizon,
+  "/admin/animals": Cow,
+  "/admin/feed": Barn,
+  "/admin/home": HouseLine,
+  "/admin/znt": Briefcase,
+  "/admin/more": DotsThreeOutline,
 };
 
-export function NavIcon({ href, size = 20 }: { readonly href: string; readonly size?: number }) {
+export function NavIcon({
+  href,
+  size = 20,
+  current = false,
+}: {
+  readonly href: string;
+  readonly size?: number;
+  readonly current?: boolean;
+}) {
+  const Glyph = ICONS[href] ?? Circle;
   return (
-    <svg
-      aria-hidden
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0"
-    >
-      {ICONS[href] ?? <circle cx="12" cy="12" r="3" />}
-    </svg>
+    <Glyph aria-hidden size={size} weight={current ? "fill" : "regular"} className="shrink-0" />
   );
 }
 
 function PlusIcon({ size }: { readonly size: number }) {
-  return (
-    <svg
-      aria-hidden
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
+  return <Plus aria-hidden size={size} weight="bold" />;
 }
 
 function SearchIcon() {
-  return (
-    <svg
-      aria-hidden
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
-    </svg>
-  );
+  return <MagnifyingGlass aria-hidden size={18} weight="bold" />;
 }
 
 export function AdminNav({
@@ -213,7 +166,7 @@ export function AdminNav({
                 }`}
               >
                 <span className={here ? "text-action" : "text-muted"}>
-                  <NavIcon href={destination.href} />
+                  <NavIcon href={destination.href} current={here} />
                 </span>
                 {destination.label}
               </Link>
@@ -251,14 +204,14 @@ export function BottomTabs() {
           here ? "font-semibold text-action" : "font-medium text-muted"
         }`}
       >
-        {/* The current tab sits in a brass-tinted pill as well as taking the
-            brass ink, so it is told by shape and not by colour alone. */}
+        {/* The current tab sits in a tinted pill as well as taking the
+            action ink, so it is told by shape and not by colour alone. */}
         <span
           className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
             here ? "bg-action/20" : ""
           }`}
         >
-          <NavIcon href={destination.href} size={22} />
+          <NavIcon href={destination.href} size={22} current={here} />
         </span>
         {destination.label}
       </Link>

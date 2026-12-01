@@ -13,6 +13,7 @@ import { findDevice } from "@/lib/device-store";
 import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 import "./kiosk.css";
+import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 
 const farmName = process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME;
 
@@ -89,6 +90,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       data-density="kiosk"
     >
       <KioskMasthead locked={locked} />
+      <RefreshOnOpen />
       {/* Off for a kiosk device (spec §4.3): its outbox is always empty —
           writes go through the server actions in `kiosk/_actions.ts` rather
           than `useMutations` — and `/api/sync/push` refuses anything that is

@@ -286,10 +286,10 @@ export function ContactDetail({
             ))}
           </ul>
           <Link
-            href="/admin/customers"
+            href="/admin/requests"
             className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
           >
-            Open Customers
+            Open requests
           </Link>
         </Section>
       )}

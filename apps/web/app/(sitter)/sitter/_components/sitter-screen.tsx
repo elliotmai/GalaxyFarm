@@ -1,3 +1,4 @@
+import { CaretRight, Phone } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 
 import { Callout, EmptyState, SafetyBadge } from "@galaxy-farm/ui";
@@ -136,16 +137,12 @@ function Fold({
     <details className="group rounded-density border border-rule bg-panel">
       <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 items-center gap-2 font-semibold text-ink">
-          <svg
+          <CaretRight
             aria-hidden
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
+            size={16}
+            weight="bold"
             className="shrink-0 text-muted transition-transform group-open:rotate-90"
-          >
-            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          />
           <span className="min-w-0">{title}</span>
         </span>
         {fact === undefined ? null : <span className="shrink-0 text-sm text-muted">{fact}</span>}
@@ -156,16 +153,7 @@ function Fold({
 }
 
 function PhoneIcon() {
-  return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" className="shrink-0">
-      <path
-        d="M6.6 3.5h2.6l1.4 4-2 1.3a12 12 0 006.6 6.6l1.3-2 4 1.4v2.6a2 2 0 01-2.2 2A17 17 0 014.6 5.7a2 2 0 012-2.2z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Phone aria-hidden size={18} weight="regular" className="shrink-0" />;
 }
 
 /**

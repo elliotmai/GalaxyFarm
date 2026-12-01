@@ -1,5 +1,7 @@
 "use client";
 
+import { CaretRight, Check } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
@@ -57,16 +59,12 @@ function Face({ need, open }: { readonly need: Need; readonly open?: boolean }) 
       >
         {need.action}
       </span>
-      <svg
+      <CaretRight
         aria-hidden
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
+        size={18}
+        weight="bold"
         className={`shrink-0 text-muted transition-transform sm:hidden ${open === true ? "rotate-90" : ""}`}
-      >
-        <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      />
     </>
   );
 }
@@ -113,15 +111,7 @@ function NeedRow({ need }: { readonly need: Need }) {
 export function AllClear({ children }: { readonly children: ReactNode }) {
   return (
     <p className="flex items-center gap-2.5 rounded-density bg-calm/15 px-4 py-3 text-sm text-calm">
-      <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" className="shrink-0">
-        <path
-          d="M5 12l5 5 9-10"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <Check aria-hidden size={18} weight="bold" className="shrink-0" />
       <span>{children}</span>
     </p>
   );

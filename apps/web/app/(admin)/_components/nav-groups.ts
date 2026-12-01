@@ -130,7 +130,7 @@ export const NAV: readonly NavDestination[] = [
     sections: [
       { href: "/admin/znt", label: "ZNT" },
       { href: "/admin/cattle/group", label: "Breeding group" },
-      { href: "/admin/customers", label: "Customers" },
+      { href: "/admin/requests", label: "Requests" },
       { href: "/admin/cattle/supplies", label: "Tank" },
       { href: "/admin/breeding", label: "Breeding plans", owns: ["/admin/breeding/"] },
       { href: "/admin/contacts", label: "People" },
@@ -168,22 +168,17 @@ export const MORE: readonly MoreGroup[] = [
     ],
   },
   {
-    label: "People and boarding",
+    // The boarding pages (clients, program, schedule, forms, invoices) were
+    // listed here before any of them existed, five placeholders posing as
+    // features beside the real People and Requests. They come back, under
+    // Business, when the halter-breaking business is built.
+    label: "People",
     items: [
       {
         href: "/admin/housesitter",
         label: "Housesitter",
         hint: "The guide, trips and the sitter link",
       },
-      {
-        href: "/admin/business/clients",
-        label: "Clients",
-        hint: "Show-calf boarding clients, not ZNT customers",
-      },
-      { href: "/admin/business/program", label: "Program roster", hint: "Who is in the program" },
-      { href: "/admin/business/schedule", label: "Day schedule", hint: "The boarding day" },
-      { href: "/admin/business/forms", label: "Forms", hint: "Agreements and releases" },
-      { href: "/admin/business/invoices", label: "Invoices", hint: "What customers owe" },
     ],
   },
   {

@@ -14,9 +14,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "react": "^19.0.0",
+    "@galaxy-farm/config": "workspace:*",
     "@galaxy-farm/core": "workspace:*",
-    "@galaxy-farm/config": "workspace:*"
+    "@phosphor-icons/react": "2.1.10",
+    "react": "^19.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

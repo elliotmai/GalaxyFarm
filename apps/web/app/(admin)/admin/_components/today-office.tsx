@@ -1,5 +1,7 @@
 "use client";
 
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
+
 import { Suspense, use } from "react";
 
 import { OfficeBoard } from "@/app/_components/office-board";
@@ -40,16 +42,12 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
     >
       <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink">
         <span className="flex items-center gap-2">
-          <svg
+          <CaretRight
             aria-hidden
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
+            size={16}
+            weight="bold"
             className="text-muted transition-transform group-open:rotate-90"
-          >
-            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          />
           Office board
         </span>
         <span className="text-sm font-normal text-muted">

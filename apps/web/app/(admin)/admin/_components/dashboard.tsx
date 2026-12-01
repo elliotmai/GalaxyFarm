@@ -1,5 +1,7 @@
 "use client";
 
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 
 import {
@@ -552,16 +554,12 @@ function AroundThePlace({
     <details className="group rounded-density border border-rule bg-panel">
       <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2 font-semibold text-ink">
-          <svg
+          <CaretRight
             aria-hidden
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
+            size={16}
+            weight="bold"
             className="text-muted transition-transform group-open:rotate-90"
-          >
-            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          />
           Around the place
         </span>
         <span className="text-sm text-muted">{inUse} in use</span>

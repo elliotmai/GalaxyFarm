@@ -1,6 +1,8 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode, SVGAttributes } from "react";
+import { Plus } from "@phosphor-icons/react/dist/ssr";
+
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { buttonClass, FAB_CLASS, type ButtonVariant } from "./button-styles.js";
 
@@ -59,34 +61,24 @@ export function Button({
 }
 
 /**
- * The plus on every "add" control.
- *
- * Drawn, not typed. A typed "+" takes the metrics of whichever face the
- * density loaded — thin in the serif, heavy in the condensed kiosk face, and
- * never centred on the label beside it — so the same action looked like three
- * different glyphs on three screens. Sized in `em`, so it follows the label.
+ * The plus on every "add" control: Phosphor's bold plus, sized in `em` so it
+ * follows the label beside it whatever face the density loaded.
  */
 export function PlusIcon({
   size = "1.05em",
   className,
-  ...rest
-}: SVGAttributes<SVGSVGElement> & { readonly size?: string | number }) {
+}: {
+  readonly size?: string | number;
+  readonly className?: string;
+}) {
   return (
-    <svg
+    <Plus
       aria-hidden
       focusable="false"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
+      size={size}
+      weight="bold"
       className={["shrink-0", className ?? ""].filter(Boolean).join(" ")}
-      {...rest}
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
+    />
   );
 }
 

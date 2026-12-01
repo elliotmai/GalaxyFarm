@@ -71,7 +71,7 @@ describe("AdminNav", () => {
   it("puts what used to be the utility rail on the More page", () => {
     render(<MorePage />);
 
-    for (const label of ["Reports", "Housesitter", "Settings", "Invoices"]) {
+    for (const label of ["Reports", "Housesitter", "Settings", "Calendar"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
     }
   });

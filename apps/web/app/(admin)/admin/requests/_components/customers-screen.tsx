@@ -543,7 +543,7 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
 
   return (
     <Modal
-      title="Add a customer"
+      title="Add a request"
       description="For somebody who hasn't made an account. If they sign up later, you can merge the two."
       onClose={onClose}
       size="wide"
@@ -930,11 +930,11 @@ export function CustomersScreen({
   return (
     <>
       <PageHeader
-        title="Customers"
-        subtitle="Get in touch with everyone before their cows go into a group, returning customers too."
+        title="Requests"
+        subtitle="Breeding and boarding asks from customers. Call each one, then put their cows in a group. The people themselves are in People."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Add a customer
+            Add a request
           </Button>
         }
       />
@@ -954,7 +954,7 @@ export function CustomersScreen({
           {toContact.length === 0 ? (
             <EmptyState
               title="Nobody to call"
-              detail="New sign-ups and asks show up here. Add somebody without an account from Add a customer."
+              detail="New sign-ups and asks show up here. Somebody who called instead? Use Add a request."
             />
           ) : (
             <div className="flex flex-col gap-4">

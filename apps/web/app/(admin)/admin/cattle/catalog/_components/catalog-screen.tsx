@@ -1,5 +1,7 @@
 "use client";
 
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
+
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
@@ -445,20 +447,7 @@ export function CatalogScreen({
             Name, number or tattoo
           </label>
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-density border-2 border-action bg-panel px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-action">
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="shrink-0 text-muted"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
+            <MagnifyingGlass aria-hidden size={20} weight="bold" className="shrink-0 text-muted" />
             <input
               id={`${helpId}-q`}
               type="search"

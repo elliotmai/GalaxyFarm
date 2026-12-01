@@ -22,10 +22,6 @@ export interface SpecRoute {
  */
 export const GROUPED_SPEC_ROUTES: ReadonlyArray<{ route: string; because: string }> = [
   {
-    route: "/admin/business",
-    because: "spec §7 writes `/admin/business/*` and lists the scaffold sub-pages inline",
-  },
-  {
     route: "/kiosk",
     because: "spec §7 lists the kiosk boards inline; §4.4 names them individually",
   },

@@ -26,7 +26,7 @@ import {
 
 /**
  * Getting in touch with customers, turning them away and putting them in a
- * group, from `/admin/customers`. Every input is checked here, whatever the
+ * group, from `/admin/requests`. Every input is checked here, whatever the
  * browser sent.
  */
 
@@ -44,7 +44,7 @@ async function worker() {
 }
 
 function done(): Outcome {
-  revalidatePath("/admin/customers");
+  revalidatePath("/admin/requests");
   revalidatePath("/account");
   return { ok: true };
 }

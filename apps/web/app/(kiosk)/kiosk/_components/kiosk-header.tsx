@@ -1,3 +1,4 @@
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -60,15 +61,7 @@ export function KioskBackLink({ href = "/kiosk" }: { readonly href?: string } = 
       aria-label={href === "/kiosk" ? "All boards" : "Back"}
       className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center self-start rounded-density border border-rule bg-panel text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
     >
-      <svg aria-hidden width="28" height="28" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M15 6l-6 6 6 6"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <CaretLeft aria-hidden size={28} weight="bold" />
     </Link>
   );
 }

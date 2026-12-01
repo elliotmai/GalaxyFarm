@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type ComponentType } from "react";
@@ -277,19 +279,7 @@ function Saved({
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3.5 overflow-y-auto px-6 py-10 text-center">
       <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-calm/15 text-calm">
-        <svg
-          aria-hidden="true"
-          width="34"
-          height="34"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 12l5 5 9-10" />
-        </svg>
+        <Check aria-hidden size={34} weight="bold" />
       </span>
       {/* Announced, so a screen reader hears the save land. */}
       <div role="status" className="flex flex-col gap-2">

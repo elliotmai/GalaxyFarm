@@ -1,4 +1,21 @@
 import Link from "next/link";
+import {
+  Bug,
+  Cat,
+  Circle,
+  Cow,
+  Dog,
+  Egg,
+  Grains,
+  Horse,
+  MapTrifold,
+  Package,
+  PawPrint,
+  Plant,
+  PottedPlant,
+  Tractor,
+} from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 
 import { PageBody, PageHeader } from "@galaxy-farm/ui";
 
@@ -35,49 +52,28 @@ const GROUPS = [
   { label: "The farm", from: "/admin/feed" },
 ] as const;
 
-/**
- * One small drawing per place, so the grid is scanned by shape before it is
- * read. Drawn on a 24 grid with a 2px stroke, in the brand navy on a paper
- * tile.
- */
-const ICONS: Readonly<Record<string, string>> = {
-  "/admin/animals": "M4 6h16M4 12h16M4 18h10",
-  "/admin/cattle":
-    "M5 7c-1.5 0-2.5-1-3-2.5C3.5 5 5 5 6 5.5M19 7c1.5 0 2.5-1 3-2.5C20.5 5 19 5 18 5.5M7 6h10l1 6-2 6H8l-2-6 1-6zM10 15h.01M14 15h.01",
-  "/admin/horses": "M8 20l1-7-4-2 3-7 6 1 4 5-2 2-3-2v10",
-  "/admin/chickens/flock":
-    "M7 20h9a5 5 0 0 0 5-5c0-3-2-5-4-6l-1-4-3 1-2 3a6 6 0 0 0-4 11zM10 20v2M14 20v2",
-  "/admin/pets/dogs": "M5 9l2-5 3 3h4l3-3 2 5v5a7 7 0 0 1-14 0V9zM10 13h.01M14 13h.01M11 17h2",
-  "/admin/pets/cats": "M5 20V8l3-4 2 4h4l2-4 3 4v12zM10 13h.01M14 13h.01",
-  "/admin/pets/reptiles": "M4 15c3 0 4-6 8-6s5 4 8 4M8 13l-2 4M15 11l2 4M20 13c1 0 2 1 2 2",
-  "/admin/feed": "M4 9h16v10H4zM4 13h16M9 9v10M15 9v10M6 9l2-4h8l2 4",
-  "/admin/pastures":
-    "M3 18c3-2 6-2 9 0s6 2 9 0M12 3v9M12 6c-2 0-3 1-3 3 2 0 3-1 3-3zm0 0c2 0 3 1 3 3-2 0-3-1-3-3z",
-  "/admin/map": "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
-  "/admin/supplies": "M4 8l8-4 8 4v8l-8 4-8-4V8zM4 8l8 4 8-4M12 12v8",
-  "/admin/equipment":
-    "M3 17a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM14 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM6 14V8h6l2 6M12 8V5h3v9",
-  "/admin/garden/plantings":
-    "M12 21v-9M12 12c0-4 3-7 7-7 0 4-3 7-7 7zm0 0c0-3-2-5-5-5 0 3 2 5 5 5zM6 21h12",
+/** One Phosphor icon per place, so the grid is scanned by shape before it is read. */
+const ICONS: Readonly<Record<string, Icon>> = {
+  "/admin/animals": PawPrint,
+  "/admin/cattle": Cow,
+  "/admin/horses": Horse,
+  "/admin/chickens/flock": Egg,
+  "/admin/pets/dogs": Dog,
+  "/admin/pets/cats": Cat,
+  "/admin/pets/reptiles": Bug,
+  "/admin/feed": Grains,
+  "/admin/pastures": Plant,
+  "/admin/map": MapTrifold,
+  "/admin/supplies": Package,
+  "/admin/equipment": Tractor,
+  "/admin/garden/plantings": PottedPlant,
 };
 
 function PlaceIcon({ href }: { readonly href: string }) {
-  const d = ICONS[href];
+  const Glyph = ICONS[href] ?? Circle;
   return (
     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-density bg-raised text-action">
-      <svg
-        aria-hidden
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {d === undefined ? <circle cx="12" cy="12" r="6" /> : <path d={d} />}
-      </svg>
+      <Glyph aria-hidden size={26} weight="duotone" />
     </span>
   );
 }
