@@ -289,10 +289,10 @@ describe("animalChips", () => {
 
     const [chip] = animalChips([TRAP], [cow], [], NOW);
 
-    expect(chip?.label).toBe("Dolly (17)");
+    expect(chip?.label).toBe("Dolly 17");
     expect(chip?.rank).toBe(4);
     expect(chip?.rankNote).toBe("Kicks when cornered.");
-    expect(chip?.instructions).toEqual([{ from: "Dolly (17)", text: "Hand feed only." }]);
+    expect(chip?.instructions).toEqual([{ from: "Dolly 17", text: "Hand feed only." }]);
   });
 });
 

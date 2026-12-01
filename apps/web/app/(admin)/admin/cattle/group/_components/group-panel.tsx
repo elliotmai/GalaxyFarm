@@ -32,7 +32,7 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { BreederLinkSection } from "./breeder-link-section";
-import { formatDay, tagOf } from "./format";
+import { formatDay, cowLabel } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -98,7 +98,7 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
                 .map((cow) => (
                   <Checkbox
                     key={cow.id}
-                    label={tagOf(cow)}
+                    label={cowLabel(cow)}
                     checked={group.animalIds.includes(cow.id)}
                     onChange={() => void api.toggleOurs(cow.id)}
                   />
@@ -136,7 +136,7 @@ function SemenToOrder({ api }: { api: GroupApi }) {
         continue;
       }
       const sire = plan.sireName ?? "Sire not picked";
-      bySire.set(sire, [...(bySire.get(sire) ?? []), tagOf(cow)]);
+      bySire.set(sire, [...(bySire.get(sire) ?? []), cowLabel(cow)]);
     }
   }
   if (bySire.size === 0) return null;
@@ -222,7 +222,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     }
   }
   const phone = owner?.phones[0]?.number;
-  const known = new Set(cows.map((cow) => tagOf(cow)));
+  const known = new Set(
+    cows.flatMap((cow) => (cow.tagNumber === undefined ? [] : [cow.tagNumber])),
+  );
   const untagged = cows.filter((cow) => cow.tagNumber === undefined);
   const taggingCow = cows.find((cow) => cow.id === tagging);
 
@@ -316,7 +318,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                     onClick={() => setTagging(cow.id)}
                     className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   >
-                    <span className="font-semibold text-ink">{tagOf(cow)}</span>
+                    <span className="font-semibold text-ink">{cowLabel(cow)}</span>
                     <span className="text-sm text-action underline underline-offset-2">
                       Put in her tag
                     </span>
@@ -345,14 +347,14 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               return (
                 <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
-                    <span className="font-semibold tabular-nums">{tagOf(animal)}</span>
+                    <span className="font-semibold tabular-nums">{cowLabel(animal)}</span>
                     <span className="text-muted">
                       {" "}
                       · {plan.sireName ?? "sire not picked"}
                       {plan.semenSource === undefined
                         ? ""
                         : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
-                      {calf === undefined ? "" : ` · calf ${tagOf(calf)}`}
+                      {calf === undefined ? "" : ` · calf ${cowLabel(calf)}`}
                     </span>
                   </span>
                   {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
@@ -389,7 +391,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               .map((animal) => (
                 <Checkbox
                   key={animal.id}
-                  label={tagOf(animal)}
+                  label={cowLabel(animal)}
                   checked={!notComing.has(animal.id)}
                   onChange={(event) => {
                     const next = new Set(notComing);
@@ -474,7 +476,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               return;
             }
             show({
-              message: `${tagOf(taggingCow)} is tag ${tags.tagNumber}${tags.secondTag ? ` and ${tags.secondTag}` : ""}`,
+              message: `${cowLabel(taggingCow)} is tag ${tags.tagNumber}${tags.secondTag ? ` and ${tags.secondTag}` : ""}`,
               tone: "success",
             });
             setTagging(undefined);
@@ -532,7 +534,7 @@ function TagCow({
 
   return (
     <Modal
-      title={`Tags for ${tagOf(cow)}`}
+      title={`Tags for ${cowLabel(cow)}`}
       description="What is in her ears. Her breeding and heats carry over."
       onClose={onClose}
       footer={

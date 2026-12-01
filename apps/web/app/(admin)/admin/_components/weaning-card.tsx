@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { Button, Checkbox, Select, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   encodeUlid,
   moveToZone,
   resolveWatchSettings,
@@ -332,9 +333,7 @@ export function WeaningPanel({
                       />
                       <span className="text-sm text-muted">{calf.ageDays} days</span>
                       {dam === undefined ? null : (
-                        <span className="text-sm text-muted">
-                          on {dam.name ?? dam.tagNumber ?? "a cow"}
-                        </span>
+                        <span className="text-sm text-muted">on {displayNameOr(dam, "a cow")}</span>
                       )}
                       {/* The pen and the papers are different facts on an ET or
                           grafted calf, and following the papers would send
@@ -342,7 +341,7 @@ export function WeaningPanel({
                       {genetic === undefined ? null : (
                         <span className="text-sm text-muted">
                           ({calf.raisedByOther === "grafted" ? "grafted on" : "recipient"}; out of{" "}
-                          {genetic.name ?? genetic.tagNumber ?? "another cow"})
+                          {displayNameOr(genetic, "another cow")})
                         </span>
                       )}
                     </li>

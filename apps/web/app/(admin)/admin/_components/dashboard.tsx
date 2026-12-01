@@ -18,6 +18,7 @@ import {
   Tile,
 } from "@galaxy-farm/ui";
 import {
+  displayNameOr,
   addCalendarDays,
   effectiveSafetyLevel,
   frostRisk,
@@ -674,7 +675,7 @@ function PenBoard({
               ) : (
                 row.occupants.map((animal) => (
                   <Pill key={animal.id} tone={animal.safetyLevel >= 3 ? "danger" : "neutral"}>
-                    {animal.name ?? animal.tagNumber ?? "Untagged"}
+                    {displayNameOr(animal, "Untagged")}
                   </Pill>
                 ))
               )

@@ -266,9 +266,6 @@ export function WhoStep({
                 cls === undefined
                   ? (SPECIES_GROUP[animal.species] ?? animal.species)
                   : CATTLE_CLASS_SINGULAR[cls],
-                animal.tagNumber === undefined || animal.name === undefined
-                  ? undefined
-                  : `#${animal.tagNumber}`,
               ]
                 .filter(Boolean)
                 .join(" · ");

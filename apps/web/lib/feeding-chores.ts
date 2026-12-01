@@ -1,4 +1,5 @@
 import {
+  displayNameOr,
   feedingOccurrences,
   isTotal,
   type Animal,
@@ -63,9 +64,7 @@ export function feedingChoreText({
 }): FeedingChoreText {
   const zoneById = new Map(zones.map((zone) => [zone.id, zone]));
   const feedById = new Map(feeds.map((feed) => [feed.id, feed]));
-  const nameOf = new Map(
-    animals.map((animal) => [animal.id, animal.name ?? animal.tagNumber ?? "one"]),
-  );
+  const nameOf = new Map(animals.map((animal) => [animal.id, displayNameOr(animal, "one")]));
 
   return {
     zone: (zoneId: Ulid) => zoneById.get(zoneId)?.name ?? "a pen",

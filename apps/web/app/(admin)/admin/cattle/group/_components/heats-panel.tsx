@@ -16,7 +16,7 @@ import {
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
-import { formatTime, fromDateTimeInput, nowInput, TAG_TILE, tagOf } from "./format";
+import { formatTime, fromDateTimeInput, nowInput, TAG_TILE, cowLabel } from "./format";
 import type { GroupApi, HeatKind } from "./use-group";
 
 /**
@@ -64,11 +64,11 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     const result = await api.logHeat(cow.id, at(), kind);
     setBusy(false);
     if (!result.ok) {
-      show({ message: `Could not log ${tagOf(cow)}'s heat`, tone: "danger" });
+      show({ message: `Could not log ${cowLabel(cow)}'s heat`, tone: "danger" });
       return;
     }
     show({
-      message: `${tagOf(cow)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
+      message: `${cowLabel(cow)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.undoHeat(result.value.id) },
     });
@@ -82,11 +82,11 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     const result = await api.markBred(cow.id, at());
     setBusy(false);
     if (!result.ok) {
-      show({ message: `Could not mark ${tagOf(cow)} bred`, tone: "danger" });
+      show({ message: `Could not mark ${cowLabel(cow)} bred`, tone: "danger" });
       return;
     }
     show({
-      message: `${tagOf(cow)} marked bred`,
+      message: `${cowLabel(cow)} marked bred`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
     });
@@ -138,7 +138,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       key={candidate.id}
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={`${tagOf(candidate)}${state === undefined ? "" : `, ${state}`}`}
+                      aria-label={`${cowLabel(candidate)}${state === undefined ? "" : `, ${state}`}`}
                       onClick={() => setPicked(chosen ? undefined : candidate.id)}
                       className={[
                         TAG_TILE,
@@ -182,7 +182,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
       {cow === undefined ? null : (
         <div className="flex flex-col gap-density rounded-density border-2 border-action bg-panel p-density">
           <p className="font-heading text-2xl font-semibold">
-            {tagOf(cow)}
+            {cowLabel(cow)}
             {cow.ownership === "own" ? (
               <span className="ml-3 align-middle">
                 <Pill tone="identity">Ours</Pill>
@@ -227,7 +227,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                 <span className="flex flex-col">
                   <span className="flex items-baseline gap-3">
                     <span className="font-heading text-2xl font-semibold tabular-nums">
-                      {tagOf(hot)}
+                      {cowLabel(hot)}
                     </span>
                     {heat.standing ? (
                       <Pill tone="danger">Standing</Pill>
@@ -237,7 +237,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                   </span>
                   <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
-                <Button onClick={() => setPicked(hot.id)} aria-label={`Mark ${tagOf(hot)} bred`}>
+                <Button onClick={() => setPicked(hot.id)} aria-label={`Mark ${cowLabel(hot)} bred`}>
                   Mark bred
                 </Button>
               </li>
@@ -246,7 +246,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
         )}
         {watch.length === 0 ? null : (
           <p className="mt-3 text-sm text-muted">
-            Still to watch: <span className="text-ink">{watch.map(tagOf).join(", ")}</span>
+            Still to watch: <span className="text-ink">{watch.map(cowLabel).join(", ")}</span>
           </p>
         )}
       </Section>

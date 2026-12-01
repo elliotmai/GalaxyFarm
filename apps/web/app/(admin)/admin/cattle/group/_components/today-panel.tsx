@@ -18,7 +18,7 @@ import {
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
-import { batchLabel, formatDay, formatTime, tagOf } from "./format";
+import { batchLabel, formatDay, formatTime, cowLabel } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -95,7 +95,8 @@ function StepJob({
     const made: Ulid[] = [];
     for (const cow of cows) made.push(...(await api.markStep([cow.id], job.left(cow))));
     setBusy(false);
-    const who = cows.length === 1 && cows[0] !== undefined ? tagOf(cows[0]) : `${cows.length} head`;
+    const who =
+      cows.length === 1 && cows[0] !== undefined ? cowLabel(cows[0]) : `${cows.length} head`;
     show({
       message: `${job.label}: ${who} done`,
       tone: "success",
@@ -176,11 +177,11 @@ function BreedJob({
   async function bred(cow: Animal) {
     const result = await api.markBred(cow.id, new Date());
     if (!result.ok) {
-      show({ message: `Could not mark ${tagOf(cow)} bred`, tone: "danger" });
+      show({ message: `Could not mark ${cowLabel(cow)} bred`, tone: "danger" });
       return;
     }
     show({
-      message: `${tagOf(cow)} marked bred`,
+      message: `${cowLabel(cow)} marked bred`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
     });
@@ -261,7 +262,7 @@ function PickupJob({
             >
               <span className="flex flex-col">
                 <span className="text-density font-semibold">{owner?.name ?? "Owner"}</span>
-                <span className="text-sm text-muted">{cows.map(tagOf).join(", ")}</span>
+                <span className="text-sm text-muted">{cows.map(cowLabel).join(", ")}</span>
               </span>
               <Button variant="primary" onClick={() => void pickedUp(drop, owner)}>
                 Picked up

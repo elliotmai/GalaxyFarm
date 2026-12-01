@@ -299,7 +299,7 @@ describe("Cattle · Calving", () => {
       .click(screen.getAllByRole("button", { name: "Record a calving" })[0] as HTMLElement);
 
     const dams = optionsOf("Dam");
-    expect(dams).toContain("Andromeda (6001A)");
+    expect(dams).toContain("Andromeda 6001A");
     for (const name of OTHER_SPECIES) expect(dams.join(" · ")).not.toContain(name);
   });
 });
