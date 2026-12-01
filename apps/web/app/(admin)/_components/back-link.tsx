@@ -126,7 +126,14 @@ export function BackLink() {
   // The Log is a full-screen task with its own Close.
   if (pathname === LOG_HREF) return null;
 
-  const previous = trail.length >= 2 ? trail.at(-2) : undefined;
+  // A step that names this same page is not a way back: an address that was
+  // rewritten in place (an id swapped for a tag) can leave one behind, and a
+  // link reading "‹ Cassiopeia" on Cassiopeia's own page goes nowhere useful.
+  const here = trail.at(-1);
+  const previous = trail
+    .slice(0, -1)
+    .reverse()
+    .find((step) => here?.title === undefined || step.title !== here.title);
   if (previous !== undefined) {
     return (
       <Back

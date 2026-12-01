@@ -237,7 +237,9 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                   </span>
                   <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
-                <Button onClick={() => setPicked(hot.id)}>Choose</Button>
+                <Button onClick={() => setPicked(hot.id)} aria-label={`Mark ${tagOf(hot)} bred`}>
+                  Mark bred
+                </Button>
               </li>
             ))}
           </ul>

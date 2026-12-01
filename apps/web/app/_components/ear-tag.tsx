@@ -104,3 +104,39 @@ export function EarTag({
     </span>
   );
 }
+
+/**
+ * A cow's tag as it hangs in her ear, small enough for a list row: the tag's
+ * own colour, the number in the farm's numerals, and the punched hole at the
+ * top that makes it read as a tag at a glance rather than one more grey dot.
+ * Untagged animals get a plain outline with a dash.
+ */
+export function RowTag({
+  animal,
+  size = "md",
+}: {
+  readonly animal: EarTagAnimal;
+  readonly size?: "md" | "lg";
+}) {
+  const swatch = animal.tagColor === undefined ? undefined : TAG_SWATCH[animal.tagColor];
+  const text = animal.tagNumber ?? "–";
+  return (
+    <span
+      aria-hidden={animal.tagNumber === undefined ? true : undefined}
+      className={`gf-numeric relative flex shrink-0 items-end justify-center whitespace-nowrap rounded-b-md px-2 font-semibold shadow-card ${
+        size === "lg"
+          ? "h-[4.5rem] min-w-16 rounded-t-[1.5rem] pb-2.5 text-2xl"
+          : "h-12 min-w-12 rounded-t-[1.1rem] pb-1.5 text-base"
+      } ${
+        swatch === undefined ? "border border-edge bg-raised text-ink" : "border border-black/15"
+      }`}
+      style={swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }}
+    >
+      <span
+        aria-hidden
+        className="absolute left-1/2 top-1.5 h-2 w-2 -translate-x-1/2 rounded-full border border-black/20 bg-canvas"
+      />
+      {text}
+    </span>
+  );
+}

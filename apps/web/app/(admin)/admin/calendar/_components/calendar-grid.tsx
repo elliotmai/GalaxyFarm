@@ -23,6 +23,13 @@ import { MODULE_TONES, type CalendarPeriod } from "@/lib/calendar-view";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MAX_ROWS = 3;
 
+function routineLast(entries: readonly CalendarEntry[]): CalendarEntry[] {
+  return [
+    ...entries.filter((entry) => entry.module !== "chores"),
+    ...entries.filter((entry) => entry.module === "chores"),
+  ];
+}
+
 export function CalendarGrid({
   period,
   byDay,
@@ -54,7 +61,10 @@ export function CalendarGrid({
       <div className="grid grid-cols-7">
         {days.map((day) => {
           const key = dayKey(day);
-          const entries = byDay.get(key) ?? [];
+          // Routine chores go last in a cell. They repeat every day, so with
+          // three rows to spend they filled every cell and pushed the dated
+          // things — a group's CIDR day, a calving, a delivery — under "more".
+          const entries = routineLast(byDay.get(key) ?? []);
           // Days from the month either side are drawn rather than left blank:
           // the last days of July are what somebody looking at August's first
           // week is usually looking for.

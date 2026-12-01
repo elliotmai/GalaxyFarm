@@ -32,18 +32,18 @@
  */
 [data-theme="flying-day"],
 [data-theme="flying-auto"] {
-  --gf-canvas: #f5f6f8;
-  --gf-panel: #ffffff;
-  --gf-raised: #edeff3;
-  --gf-text: #14171b;
-  --gf-muted: #525860;
-  --gf-border: #7f8b96;
-  --gf-rule: #dde1e6;
+  --gf-canvas: #f4eee3;
+  --gf-panel: #fffcf6;
+  --gf-raised: #ebe3d3;
+  --gf-text: #1f1a14;
+  --gf-muted: #5a5145;
+  --gf-border: #857865;
+  --gf-rule: #e3d9c7;
   --gf-action: #1b3a5c;
   --gf-action-ink: #ffffff;
   --gf-identity: #1b3a5c;
-  --gf-calm: #4e6654;
-  --gf-danger: #a8321f;
+  --gf-calm: #4a6250;
+  --gf-danger: #a3301d;
 
   color-scheme: light;
 }
@@ -61,6 +61,24 @@
   --gf-identity: #8fb3d9;
   --gf-calm: #a3bca9;
   --gf-danger: #e8897c;
+
+  color-scheme: dark;
+}
+
+/* The brand iron as a band (rail, phone bars, kiosk masthead). See the preset. */
+[data-theme="flying-iron"] {
+  --gf-canvas: #17324f;
+  --gf-panel: #1b3a5c;
+  --gf-raised: #244869;
+  --gf-text: #f6f0e4;
+  --gf-muted: #b8c5d4;
+  --gf-border: #7e96b0;
+  --gf-rule: #2e5175;
+  --gf-action: #d9b45e;
+  --gf-action-ink: #1f1a14;
+  --gf-identity: #d9b45e;
+  --gf-calm: #a9c2ae;
+  --gf-danger: #f0a090;
 
   color-scheme: dark;
 }
@@ -139,7 +157,7 @@
   --gf-text-size: 16px;
   --gf-gap: 14px;
   --gf-radius: 10px;
-  --gf-font-display: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
+  --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
   --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
   --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
 }
@@ -174,7 +192,7 @@
   --gf-text-size: 16px;
   --gf-gap: 14px;
   --gf-radius: 10px;
-  --gf-font-display: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
+  --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
   --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
   --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
 }
@@ -248,14 +266,16 @@
   }
 
   [data-theme] h1 {
-    font-size: 1.75em;
-    /* Only at the top size, and only a little: a serif set large looks loose
-       at the tracking that suits it at 15px. */
-    letter-spacing: -0.011em;
+    /* Bigger and tighter since the 2026-12 redesign: the page title is the
+       one place the serif gets to be a headline. */
+    font-size: 2em;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
   }
 
   [data-theme] h2 {
-    font-size: 1.3em;
+    font-size: 1.35em;
+    letter-spacing: -0.01em;
   }
 
   [data-theme] h3 {
@@ -301,9 +321,12 @@
  * they live in their own blocks and the night values follow below.
  */
 [data-theme] {
-  --gf-shadow-card: 0 1px 2px rgb(20 23 27 / 5%), 0 6px 16px -12px rgb(20 23 27 / 22%);
-  --gf-shadow-float: 0 2px 4px rgb(20 23 27 / 8%), 0 10px 24px -10px rgb(20 23 27 / 34%);
-  --gf-shadow-overlay: 0 4px 8px rgb(20 23 27 / 6%), 0 22px 48px -18px rgb(20 23 27 / 38%);
+  /* Tinted toward the espresso ink rather than a cold grey, so a card sits on
+     the paper ground instead of floating over it. */
+  --gf-shadow-card:
+    0 1px 1px rgb(60 42 24 / 6%), 0 2px 4px rgb(60 42 24 / 5%), 0 8px 18px -12px rgb(60 42 24 / 22%);
+  --gf-shadow-float: 0 2px 4px rgb(60 42 24 / 8%), 0 10px 24px -10px rgb(60 42 24 / 34%);
+  --gf-shadow-overlay: 0 4px 8px rgb(60 42 24 / 6%), 0 22px 48px -18px rgb(60 42 24 / 38%);
 }
 
 /* On a dark ground a shadow has to be deeper to read as a shadow at all. */
@@ -332,11 +355,14 @@
  */
 /* In `components`, so a utility beside it — a colour, a size — still wins. */
 @layer components {
+  /* A ledger column head: small capitals with air between them. */
   .gf-label {
     font-family: var(--gf-font-ui);
-    font-size: 0.8125rem;
+    font-size: 0.72rem;
     font-weight: 600;
     line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--gf-muted);
   }
 
@@ -353,6 +379,12 @@
  * eyebrow stands down. On a record page, which draws no strip, it stays and
  * carries the trail.
  */
+/* A label set on a heading element (Today's "Needs you") keeps the label's
+   face: the heading rule above is unlayered and would otherwise win. */
+[data-theme] .gf-label {
+  font-family: var(--gf-font-ui);
+}
+
 [data-section-strip] ~ * .gf-eyebrow {
   display: none;
 }

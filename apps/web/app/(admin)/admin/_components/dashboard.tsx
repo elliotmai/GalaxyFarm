@@ -36,7 +36,6 @@ import {
   type CalvingWatch,
 } from "@/app/(admin)/admin/_components/calving-watch-card";
 import {
-  DayProgress,
   TickList,
   useChoreSheet,
   type ChoreSheet,
@@ -387,9 +386,7 @@ function Today({
 
   return (
     <PageBody>
-      <PageHeader title="Today" subtitle={weather === undefined ? date : `${date} · ${weather}`} />
-
-      <DayProgress chores={chores} />
+      <TodayHero now={now} weather={weather} chores={chores} />
 
       {needs.length === 0 ? null : <NeedsYou needs={needs} />}
 
@@ -453,6 +450,81 @@ function Today({
 
       <AroundThePlace zones={zones} animals={animals} placements={placements} />
     </PageBody>
+  );
+}
+
+function greeting(now: Date): string {
+  const hour = now.getHours();
+  if (hour < 5) return "Late night";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+/**
+ * The top of Today, on the brand-iron band: the day, the weather and how the
+ * list stands, as one block somebody can read at a glance from the doorway.
+ *
+ * The heading is the greeting, but `data-title` keeps "Today" as the page's
+ * name for the back link and for sharing.
+ */
+function TodayHero({
+  now,
+  weather,
+  chores,
+}: {
+  readonly now: Date;
+  readonly weather: string | undefined;
+  readonly chores: ChoreSheet;
+}) {
+  const { done, total } = chores.progress;
+  const date = now.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  const share = total === 0 ? 0 : Math.round((done / total) * 100);
+
+  return (
+    <header
+      data-theme="flying-iron"
+      className="relative -mx-3 -mt-density flex flex-col gap-4 overflow-hidden bg-panel px-5 pb-5 pt-4 md:mx-0 md:mt-0 md:rounded-density md:px-6 md:pt-5"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="gf-label text-action">{date}</p>
+        <h1 data-title="Today" className="text-ink">
+          {greeting(now)}
+        </h1>
+        {weather === undefined ? null : <p className="text-sm text-muted">{weather}</p>}
+      </div>
+      {total === 0 ? null : (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="sr-only">
+              {done} of {total} done
+            </span>
+            <span aria-hidden className="flex items-baseline gap-2">
+              <span className="gf-figure text-ink">{done}</span>
+              <span className="text-density text-muted">of {total} done today</span>
+            </span>
+            <span className="text-sm text-muted">Same list as the barn kiosk</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Feeding and chores done today"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+            className="h-2.5 overflow-hidden rounded-full bg-canvas"
+          >
+            <div
+              className="h-full rounded-full bg-action transition-[width] duration-300 ease-out"
+              style={{ width: `${share}%` }}
+            />
+          </div>
+        </div>
+      )}
+    </header>
   );
 }
 

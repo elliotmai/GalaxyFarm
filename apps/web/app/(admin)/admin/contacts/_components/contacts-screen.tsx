@@ -301,9 +301,11 @@ export function ContactsScreen({
     return [
       contact.company,
       customers.has(contact.id) ? "ZNT customer" : undefined,
-      // Emergency is the row's chip, so it is not said twice.
+      // Emergency is the row's chip, and "ZNT customer" already says
+      // customer, so neither is said twice.
       contact.tags
         .filter((tag) => tag !== "emergency")
+        .filter((tag) => !(tag === "customer" && customers.has(contact.id)))
         .map((tag) => TAG_LABELS[tag])
         .join(", "),
       primaryPhone(contact),

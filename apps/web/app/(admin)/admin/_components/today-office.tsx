@@ -36,10 +36,22 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
   return (
     <details
       open={open || pinned}
-      className="rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden"
+      className="group rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden"
     >
-      <summary className="flex min-h-target cursor-pointer items-center justify-between gap-3 text-density font-semibold text-ink">
-        Office board
+      <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink">
+        <span className="flex items-center gap-2">
+          <svg
+            aria-hidden
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="text-muted transition-transform group-open:rotate-90"
+          >
+            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          Office board
+        </span>
         <span className="text-sm font-normal text-muted">
           {board.unavailable
             ? "Could not be read"
@@ -49,7 +61,7 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
         </span>
       </summary>
       <div className="pt-3">
-        <OfficeBoard notes={board.notes} unavailable={board.unavailable} />
+        <OfficeBoard notes={board.notes} unavailable={board.unavailable} titled={false} />
       </div>
     </details>
   );

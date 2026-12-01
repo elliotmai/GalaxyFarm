@@ -116,6 +116,9 @@ export function PageHeader({ title, subtitle, eyebrow, actions, meta }: PageHead
           {eyebrow === undefined ? null : (
             <p className="gf-eyebrow hidden text-xs font-medium text-muted md:block">{eyebrow}</p>
           )}
+          {/* The brand's brass, held for one mark per page: a short rule over
+              the title, like the stamp at the head of a registration paper. */}
+          <span aria-hidden className="mb-1 block h-1 w-9 rounded-full bg-brass" />
           <div className="flex items-center gap-2">
             <h1 className="text-ink">{title}</h1>
             {isExplanation(subtitle) ? <HelpToggle about={title}>{subtitle}</HelpToggle> : null}
