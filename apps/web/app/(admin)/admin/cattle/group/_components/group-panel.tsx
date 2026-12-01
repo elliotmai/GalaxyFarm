@@ -59,14 +59,14 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
         description="Each owner's cattle. Tags can wait: count them in at the trailer and put the tags in later."
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Cattle dropped off
+            Add owner and cattle
           </Button>
         }
       >
         {api.drops.length === 0 ? (
           <EmptyState
             title="No owners yet"
-            detail="When a trailer pulls in, press Cattle dropped off. The owner and how many head is enough to start."
+            detail="Press Add owner and cattle, for a customer already on file or a new one. The owner and how many head is enough to start."
           />
         ) : (
           <div className="flex flex-col gap-density">
@@ -628,8 +628,8 @@ function AddOwner({
 
   return (
     <Modal
-      title="Cattle dropped off"
-      description="Who brought them and how many is enough. Tags can be put in later from their card."
+      title="Add owner and cattle"
+      description="Pick a customer or type a new name. How many head is enough; tags can be put in later from their card."
       onClose={onDone}
       footer={
         <>
