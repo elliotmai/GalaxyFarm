@@ -514,6 +514,7 @@ export const groupDropOffs = pgTable(
     pickUpOn: timestamp("pick_up_on", { withTimezone: true, mode: "date" }),
     pickedUpOn: timestamp("picked_up_on", { withTimezone: true, mode: "date" }),
     animalIds: text("animal_ids").array().notNull().default([]),
+    expectedHead: integer("expected_head"),
     service: text("service"),
     ownerPullsCidrs: boolean("owner_pulls_cidrs"),
     breedingOn: timestamp("breeding_on", { withTimezone: true, mode: "date" }),
