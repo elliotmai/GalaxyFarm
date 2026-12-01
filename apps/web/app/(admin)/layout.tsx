@@ -25,7 +25,7 @@ import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
  * scheme gave a phone set to dark, reads as a broken page.
  */
 export const viewport: Viewport = {
-  themeColor: "#F5F6F8",
+  themeColor: "#1B3A5C",
 };
 
 /**
@@ -81,7 +81,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 on screen forty rows into the herd, rather than back at the top
                 where you would have to scroll to reach it.
               */}
-                  <aside className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r">
+                  <aside
+                    data-theme="flying-iron"
+                    className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r"
+                  >
                     <AdminNav propertyId={actor.propertyId} farmName={farmName} />
                   </aside>
                   {/* Tighter gutters on a phone: 14px of padding either side of a

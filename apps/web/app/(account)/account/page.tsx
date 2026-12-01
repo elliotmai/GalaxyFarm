@@ -32,7 +32,13 @@ export default async function AccountHomePage() {
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      {/* Continues the iron band of the header above, so a customer lands on
+          the farm's own colours with their name on them. */}
+      <header
+        data-theme="flying-iron"
+        className="-mx-4 -mt-8 flex flex-col gap-1 bg-panel px-4 pb-7 pt-6 sm:-mx-6 sm:px-6"
+      >
+        <span aria-hidden className="mb-1 block h-1 w-9 rounded-full bg-action" />
         <h1 className="text-ink">
           {greeting === undefined ? "Your cattle" : `Hello, ${greeting}`}
         </h1>

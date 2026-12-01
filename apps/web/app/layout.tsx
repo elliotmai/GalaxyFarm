@@ -117,8 +117,8 @@ export const viewport: Viewport = {
   // go dark when the device does, and chrome that stayed light above a dark
   // page is a visible seam across the top of every screen.
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#F5F6F8" },
-    { media: "(prefers-color-scheme: light)", color: "#F5F6F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#F4EEE3" },
+    { media: "(prefers-color-scheme: light)", color: "#F4EEE3" },
   ],
 };
 

@@ -435,6 +435,7 @@ export function MoreDisclosure({
 export function AnimalHeader({
   back,
   badge,
+  mark,
   title,
   chip,
   facts,
@@ -448,6 +449,8 @@ export function AnimalHeader({
   readonly back?: { readonly href: string; readonly label: string } | undefined;
   /** What sits in the round badge: the tag, or a stand-in where there is none. */
   readonly badge: string | undefined;
+  /** Drawn in place of the round badge: a cow's own ear tag, in its colour. */
+  readonly mark?: ReactNode;
   readonly title: string;
   readonly chip?: ReactNode;
   readonly facts: string;
@@ -472,12 +475,14 @@ export function AnimalHeader({
         </p>
       )}
       <div className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden={badge === undefined || badge === "" ? true : undefined}
-          className="gf-numeric flex h-14 min-w-[3.5rem] max-w-[7rem] shrink-0 items-center justify-center rounded-full bg-raised px-2 font-semibold text-action"
-        >
-          <span className="truncate">{badge === undefined || badge === "" ? "–" : badge}</span>
-        </span>
+        {mark ?? (
+          <span
+            aria-hidden={badge === undefined || badge === "" ? true : undefined}
+            className="gf-numeric flex h-14 min-w-[3.5rem] max-w-[7rem] shrink-0 items-center justify-center rounded-full bg-raised px-2 font-semibold text-action"
+          >
+            <span className="truncate">{badge === undefined || badge === "" ? "–" : badge}</span>
+          </span>
+        )}
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="min-w-0 break-words text-ink">{title}</h1>

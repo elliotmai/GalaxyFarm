@@ -14,7 +14,7 @@ import { PwaShell } from "@/app/_components/pwa-shell";
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#0F1419" },
-    { media: "(prefers-color-scheme: light)", color: "#F5F6F8" },
+    { media: "(prefers-color-scheme: light)", color: "#F4EEE3" },
   ],
 };
 

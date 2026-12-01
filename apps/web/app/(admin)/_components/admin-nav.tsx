@@ -251,7 +251,15 @@ export function BottomTabs() {
           here ? "font-semibold text-action" : "font-medium text-muted"
         }`}
       >
-        <NavIcon href={destination.href} size={22} />
+        {/* The current tab sits in a brass-tinted pill as well as taking the
+            brass ink, so it is told by shape and not by colour alone. */}
+        <span
+          className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+            here ? "bg-action/20" : ""
+          }`}
+        >
+          <NavIcon href={destination.href} size={22} />
+        </span>
         {destination.label}
       </Link>
     );
@@ -260,6 +268,7 @@ export function BottomTabs() {
   return (
     <nav
       aria-label="Main"
+      data-theme="flying-iron"
       className="fixed inset-x-0 bottom-0 z-30 flex items-end border-t border-rule bg-panel px-1 pb-[var(--safe-bottom)] md:hidden"
     >
       {BAR.slice(0, 2).map(tab)}
@@ -270,7 +279,7 @@ export function BottomTabs() {
         aria-current={pathname === LOG_HREF ? "page" : undefined}
         className="flex min-h-14 flex-1 flex-col items-center justify-end gap-0.5 pb-1 text-[11px] font-semibold text-action"
       >
-        <span className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-action text-action-ink shadow-float">
+        <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-action text-action-ink shadow-float ring-4 ring-panel">
           <PlusIcon size={26} />
         </span>
         Log

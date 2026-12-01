@@ -3,8 +3,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Pill, SafetyBadge, TagMark, type Tone } from "@galaxy-farm/ui";
+import { Pill, SafetyBadge, type Tone } from "@galaxy-farm/ui";
 import { ageInDays, type Animal, type SafetyLevel } from "@galaxy-farm/core";
+
+import { RowTag } from "@/app/_components/ear-tag";
 
 /**
  * One animal in the herd list (spec §7, §8).
@@ -48,7 +50,7 @@ export function HerdRow({ animal, href, title, line, flag, onEdit }: HerdRowProp
         href={href}
         className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        <TagMark tag={animal.tagNumber} />
+        <RowTag animal={animal} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-semibold">{title}</span>
           {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}

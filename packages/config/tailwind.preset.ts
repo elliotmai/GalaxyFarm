@@ -79,30 +79,26 @@ export const safetyScale = {
  */
 export const themes = {
   "flying-day": {
-    canvas: "#F5F6F8",
-    panel: "#FFFFFF",
+    // Ranch-ledger paper rather than office grey (2026-12 redesign). The
+    // ground is warm hay-coloured stock, the cards a cream a step lighter, and
+    // the ink an espresso near-black, so the navy of the brand iron reads as
+    // the one deliberate colour on the page instead of one more cool grey.
+    canvas: "#F4EEE3",
+    panel: "#FFFCF6",
     // A step above panel, for anything sitting *on* a panel — a table head, a
-    // selected row, a nested well. Without a third surface the screen is one
-    // of two near-identical values and reads as flat.
-    raised: "#EDEFF3",
-    text: "#14171B",
-    muted: "#525860",
-    // Two edges, not one. `border` bounds a control — an input, a button, a
-    // chip — which §1.4.11 treats as information, so it is a measured 3:1
-    // against canvas, panel and raised alike. `rule` only separates one group
-    // of content from the next, and holding that to 3:1 was what made the old
-    // screens read as a grid of outlines: the border was four times more
-    // visible than the surface it outlined.
-    border: "#7F8B96",
-    rule: "#DDE1E6",
+    // selected row, a nested well.
+    raised: "#EBE3D3",
+    text: "#1F1A14",
+    muted: "#5A5145",
+    // Two edges, not one. `border` bounds a control and is a measured 3:1
+    // against canvas, panel and raised alike; `rule` only separates groups.
+    border: "#857865",
+    rule: "#E3D9C7",
     action: palette.navy,
     actionInk: chipInk.light,
-    // The same navy as `action`, deliberately. The mark and the primary action
-    // are one colour because there is one brand colour; a separate identity
-    // hue would be a second accent competing with the first.
     identity: palette.navy,
-    calm: "#4E6654",
-    danger: "#A8321F",
+    calm: "#4A6250",
+    danger: "#A3301D",
   },
   "flying-night": {
     canvas: "#0F1419",
@@ -117,6 +113,28 @@ export const themes = {
     identity: palette.navyNight,
     calm: "#A3BCA9",
     danger: "#E8897C",
+  },
+  /**
+   * The brand iron as a band: the navy rail on a laptop, the bars along the
+   * top and bottom of a phone, the kiosk masthead. Set with
+   * `data-theme="flying-iron"` on the band itself, so everything inside —
+   * links, the sync pill, the search box — takes these colours without a
+   * component knowing it is on navy. Brass is the band's action, which is what
+   * makes Log the one warm spot on the screen.
+   */
+  "flying-iron": {
+    canvas: "#17324F",
+    panel: "#1B3A5C",
+    raised: "#244869",
+    text: "#F6F0E4",
+    muted: "#B8C5D4",
+    border: "#7E96B0",
+    rule: "#2E5175",
+    action: "#D9B45E",
+    actionInk: "#1F1A14",
+    identity: "#D9B45E",
+    calm: "#A9C2AE",
+    danger: "#F0A090",
   },
 } as const;
 
@@ -155,7 +173,10 @@ export const densityFonts = {
     numeric: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
   },
   mobile: {
-    display: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
+    // The serif on a phone too (2026-12 redesign): the headings are where the
+    // ledger character lives, and a grotesque heading over grotesque body made
+    // every phone screen read as one flat grey voice.
+    display: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
     ui: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
     numeric: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
   },

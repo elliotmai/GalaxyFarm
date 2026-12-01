@@ -68,17 +68,27 @@ export function AuthShell({
   readonly footer?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col items-center justify-center gap-6 px-4 py-10">
-      <Link href="/" className="flex flex-col items-center gap-2 text-center">
-        <Logomark size="large" decorative />
-        <h1 className="text-ink">{farmName}</h1>
-      </Link>
+    <main className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col md:flex-row">
+      {/* The brand iron, as the half of the page that says whose farm this is:
+          a band across the top of a phone, the left half of a laptop. */}
+      <div
+        data-theme="flying-iron"
+        className="relative flex flex-col items-center justify-end gap-3 overflow-hidden px-6 pb-14 pt-[calc(3rem+var(--safe-top))] text-center md:w-[44%] md:items-start md:justify-center md:px-14 md:pb-0 md:text-left"
+      >
+        <Link href="/" className="flex flex-col items-center gap-4 md:items-start">
+          <Logomark size="large" decorative />
+          <h1 className="text-ink md:text-5xl">{farmName}</h1>
+        </Link>
+        <span aria-hidden className="h-1 w-12 rounded-full bg-action" />
+      </div>
 
-      <div className="flex w-full max-w-sm flex-col gap-4">{children}</div>
+      <div className="-mt-8 flex flex-1 flex-col items-center gap-6 px-4 pb-10 md:mt-0 md:justify-center md:py-10">
+        <div className="flex w-full max-w-sm flex-col gap-4">{children}</div>
 
-      {footer === undefined ? null : (
-        <div className="max-w-sm text-center text-sm text-muted">{footer}</div>
-      )}
+        {footer === undefined ? null : (
+          <div className="max-w-sm text-center text-sm text-muted">{footer}</div>
+        )}
+      </div>
     </main>
   );
 }

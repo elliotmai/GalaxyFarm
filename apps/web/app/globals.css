@@ -81,7 +81,7 @@ html {
   /* The ground behind the surfaces. Without it a short page shows the
      browser's own white below the fold, which is a visible seam wherever the
      canvas is not pure white — and it never is. */
-  background-color: var(--gf-canvas, #f5f6f8);
+  background-color: var(--gf-canvas, #f4eee3);
 }
 
 /*
@@ -393,4 +393,19 @@ thead[data-print-part="running"] {
   @page {
     margin: 18mm;
   }
+}
+
+/*
+ * Cards sit on the paper (2026-12 redesign).
+ *
+ * A panel with a rule border and the density radius is a card in this app,
+ * everywhere: dozens of screens build one by hand from those three classes.
+ * Giving them the warm card shadow here, rather than editing every screen,
+ * keeps them one family — and a card that should stay flat (a nested well, a
+ * row inside a list) has no radius of its own, so it does not match.
+ * Not on the kiosk, where the screens are flat by design (radius 0).
+ */
+[data-surface="admin"] .bg-panel.border-rule.rounded-density,
+[data-surface="account"] .bg-panel.border-rule.rounded-density {
+  box-shadow: var(--gf-shadow-card);
 }

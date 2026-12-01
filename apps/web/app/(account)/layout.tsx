@@ -30,7 +30,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       data-theme="flying-day"
       className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col"
     >
-      <header className="border-b border-rule bg-panel">
+      <header data-theme="flying-iron" className="border-b border-rule bg-panel">
         <div className="mx-auto flex w-full max-w-5xl flex-col px-4 sm:px-6">
           <div className="flex items-center justify-between gap-3 pt-2">
             <Link href="/account" className="flex min-h-target min-w-0 items-center gap-2.5">

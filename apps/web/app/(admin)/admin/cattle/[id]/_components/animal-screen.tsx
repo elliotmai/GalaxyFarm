@@ -58,6 +58,7 @@ import {
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
 
+import { RowTag } from "@/app/_components/ear-tag";
 import { AnimalActions } from "@/app/(admin)/admin/cattle/[id]/_components/animal-actions";
 import {
   AnimalHeader,
@@ -267,6 +268,7 @@ export function AnimalScreen({
           line. The badge is the ear tag — what somebody at the chute reads. */}
       <AnimalHeader
         badge={tag}
+        mark={<RowTag animal={animal} size="lg" />}
         title={animalTitle(animal)}
         chip={
           flag === undefined ? undefined : flag.kind === "safety" ? (

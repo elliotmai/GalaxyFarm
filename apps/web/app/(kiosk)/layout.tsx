@@ -28,7 +28,7 @@ const farmName = process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME;
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#0F1419" },
-    { media: "(prefers-color-scheme: light)", color: "#F5F6F8" },
+    { media: "(prefers-color-scheme: light)", color: "#F4EEE3" },
   ],
 };
 
@@ -112,7 +112,9 @@ export default async function KioskLayout({ children }: { children: React.ReactN
 
 function KioskMasthead({ locked }: { readonly locked: boolean }) {
   return (
-    <header className="gf-kiosk-masthead">
+    // On the brand-iron band: the board below is the paper, the masthead is
+    // the iron, the same split the household app uses.
+    <header className="gf-kiosk-masthead" data-theme="flying-iron" data-density="kiosk">
       <div className="gf-kiosk-masthead__inner">
         <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
           <Wordmark farmName={farmName} size="small" />
