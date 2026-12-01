@@ -49,8 +49,9 @@ export function LoginForm({ next }: { readonly next: string }) {
     }
 
     // A full navigation rather than a router push: the session cookie was just
-    // set, and every server component past this point needs to see it.
-    window.location.assign(next);
+    // set, and every server component past this point needs to see it. Via
+    // `/login/continue`, which can read who signed in and picks the landing.
+    window.location.assign(`/login/continue?next=${encodeURIComponent(next)}`);
   }
 
   return (

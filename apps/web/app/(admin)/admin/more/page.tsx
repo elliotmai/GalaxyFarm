@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageBody, PageHeader } from "@galaxy-farm/ui";
 
 import { MORE } from "@/app/(admin)/_components/nav-groups";
+import { SignOutButton } from "@/app/_components/sign-out-button";
 
 export const metadata = { title: "More" };
 
@@ -44,6 +45,7 @@ export default function MorePage() {
           </ul>
         </section>
       ))}
+      <SignOutButton />
     </PageBody>
   );
 }

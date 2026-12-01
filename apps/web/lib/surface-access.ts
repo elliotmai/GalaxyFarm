@@ -61,3 +61,25 @@ export function homeSurfaceFor(role: Role): string {
       return "/breeder";
   }
 }
+
+/**
+ * Where someone lands right after signing in, given where they were headed.
+ *
+ * Usually `next` itself. Two exceptions, both about the customer portal:
+ *
+ * - An owner sent toward `/account` — by the sign-up page's "Already have an
+ *   account?" link, or a customer's link opened on the owner's phone — goes to
+ *   their own home instead. An owner *may* look at the portal, but landing
+ *   there straight from sign-in reads as "it signed me in as a customer".
+ * - Anyone headed for a surface they cannot reach goes home rather than taking
+ *   a second redirect through the middleware.
+ *
+ * A public path (`/`, `/book`) is left alone. The caller has already checked
+ * `next` is a path on this site.
+ */
+export function landingAfterSignIn(role: Role, next: string): string {
+  const surface = surfaceOf(next.split(/[?#]/)[0] ?? next);
+  if (surface === undefined) return next;
+  if (surface === "account" && role !== "customer") return homeSurfaceFor(role);
+  return mayReachSurface(role, surface) ? next : homeSurfaceFor(role);
+}

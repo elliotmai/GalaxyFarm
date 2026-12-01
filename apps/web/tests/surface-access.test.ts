@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { ROLES, type Role } from "@galaxy-farm/core";
 
-import { SURFACES, homeSurfaceFor, mayReachSurface, surfaceOf } from "../lib/surface-access.js";
+import {
+  SURFACES,
+  homeSurfaceFor,
+  landingAfterSignIn,
+  mayReachSurface,
+  surfaceOf,
+} from "../lib/surface-access.js";
 
 /**
  * Which roles reach which surface (spec §4.3).
@@ -78,5 +84,30 @@ describe("homeSurfaceFor", () => {
       expect(home, role).toMatch(/^\/\w/);
       expect(mayReachSurface(role as Role, surfaceOf(home)!), role).toBe(true);
     }
+  });
+});
+
+describe("landingAfterSignIn", () => {
+  it("sends an owner headed for the portal to the farm instead", () => {
+    expect(landingAfterSignIn("owner", "/account")).toBe("/admin");
+    expect(landingAfterSignIn("owner", "/account/requests/new")).toBe("/admin");
+    expect(landingAfterSignIn("member", "/account?tab=bills")).toBe("/admin");
+  });
+
+  it("keeps a customer's way into the portal", () => {
+    expect(landingAfterSignIn("customer", "/account/requests/new")).toBe("/account/requests/new");
+  });
+
+  it("sends a customer headed for the farm's screens to the portal", () => {
+    expect(landingAfterSignIn("customer", "/admin")).toBe("/account");
+  });
+
+  it("keeps a reachable destination, query and all", () => {
+    expect(landingAfterSignIn("owner", "/admin/cattle?tab=cows")).toBe("/admin/cattle?tab=cows");
+    expect(landingAfterSignIn("housesitter", "/sitter")).toBe("/sitter");
+  });
+
+  it("leaves public paths alone", () => {
+    expect(landingAfterSignIn("customer", "/book")).toBe("/book");
   });
 });

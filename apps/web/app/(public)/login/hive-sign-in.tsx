@@ -67,7 +67,7 @@ export function HiveSignIn({ next }: { readonly next: string }) {
       const result = await signIn("hive-pass", { pass, redirect: false }).catch(() => undefined);
       if (result !== undefined && (result.error === undefined || result.error === null)) {
         // As the form does: a full navigation, so the new cookie is seen.
-        window.location.assign(next);
+        window.location.assign(`/login/continue?next=${encodeURIComponent(next)}`);
         return;
       }
       setBusy(false);
