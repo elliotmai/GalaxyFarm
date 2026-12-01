@@ -253,17 +253,17 @@ export function ChoreBoard({
             onClick={() => toggle(entry)}
             disabled={busy.has(entry.id)}
             aria-pressed={finished}
-            className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 px-2.5 text-left hover:bg-raised disabled:opacity-40"
+            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 text-left hover:bg-raised disabled:opacity-40"
           >
             <span
               aria-hidden
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
                 finished ? "border-calm bg-calm text-canvas" : "border-edge text-transparent"
               }`}
             >
               ✓
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm">
+            <span className="min-w-0 flex-1 truncate text-base">
               <span className={finished ? "text-muted line-through" : "font-medium text-ink"}>
                 {entry.title}
               </span>
@@ -272,13 +272,13 @@ export function ChoreBoard({
               )}
             </span>
             {where === undefined || finished ? null : (
-              <span className="max-w-24 shrink-0 truncate text-xs text-muted">{where}</span>
+              <span className="max-w-28 shrink-0 truncate text-sm text-muted">{where}</span>
             )}
             {entry.overdue && !finished ? (
-              <span className="shrink-0 text-xs font-semibold text-danger">late</span>
+              <span className="shrink-0 text-sm font-semibold text-danger">late</span>
             ) : null}
             {finished && entry.completedAt !== undefined ? (
-              <span className="shrink-0 text-xs text-muted">{doneBy(entry, known)}</span>
+              <span className="shrink-0 text-sm text-muted">{doneBy(entry, known)}</span>
             ) : null}
           </button>
 
@@ -290,7 +290,7 @@ export function ChoreBoard({
               onClick={() => toggleDetail(entry.id)}
               aria-expanded={open}
               aria-label={open ? "Hide the detail" : "Show the whole detail"}
-              className="flex w-12 shrink-0 items-center justify-center border-l border-rule text-muted hover:bg-raised"
+              className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-lg text-muted hover:bg-raised"
             >
               <span aria-hidden className={`transition-transform ${open ? "rotate-90" : ""}`}>
                 ›

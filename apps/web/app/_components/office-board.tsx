@@ -27,9 +27,12 @@ function when(date: Date): string {
 export function OfficeBoard({
   notes,
   unavailable = false,
+  titled = true,
 }: {
   readonly notes: readonly OfficeNote[];
   readonly unavailable?: boolean;
+  /** False where the surrounding card already names the board, so it is not said twice. */
+  readonly titled?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -56,10 +59,15 @@ export function OfficeBoard({
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby={`${inputId}-title`}>
-      <h2 id={`${inputId}-title`} className="text-ink">
-        The board
-      </h2>
+    <section
+      className="flex flex-col gap-3"
+      {...(titled ? { "aria-labelledby": `${inputId}-title` } : { "aria-label": "The board" })}
+    >
+      {titled ? (
+        <h2 id={`${inputId}-title`} className="text-ink">
+          The board
+        </h2>
+      ) : null}
 
       <form
         className="flex flex-col gap-2"
@@ -122,18 +130,25 @@ export function OfficeBoard({
           {notes.map((note) => (
             <li
               key={note.id}
-              className={`flex flex-col gap-2 rounded-density border-2 bg-panel p-density ${
-                note.pinned ? "border-ink" : "border-rule"
-              }`}
+              className="relative flex flex-col gap-1 overflow-hidden rounded-density border border-rule bg-panel py-3 pl-4 pr-3"
             >
-              <p className="whitespace-pre-line text-xl leading-snug text-ink">{note.body}</p>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              {note.pinned ? (
+                <>
+                  {/* A bar down the edge rather than a heavier outline: it marks
+                      the note without making the card shout over the rest. */}
+                  <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-action" />
+                  <span className="text-xs font-semibold uppercase tracking-wide text-action">
+                    Pinned
+                  </span>
+                </>
+              ) : null}
+              <p className="whitespace-pre-line text-lg leading-snug text-ink">{note.body}</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="text-sm text-muted">
-                  {note.pinned ? "Pinned · " : ""}
-                  {note.byName === undefined ? "" : `${note.byName}, `}
+                  {note.byName === undefined ? "" : `${note.byName} · `}
                   {when(note.createdAt)}
                 </span>
-                <span className="flex flex-wrap items-center gap-2">
+                <span className="flex flex-wrap items-center gap-4">
                   <Button
                     variant="ghost"
                     disabled={pending}

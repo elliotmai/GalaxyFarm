@@ -54,7 +54,9 @@ export default async function AccountHomePage() {
       {view.state === "linked" && asked !== undefined && talked === undefined ? (
         <Callout tone="action" title="The farm will be in touch">
           They call or text before any cows go into a group, usually within a day.
-          {listed.length === 0 ? " Meanwhile, add the cows you plan to bring." : null}
+          {listed.length === 0 && view.animals.length === 0
+            ? " Meanwhile, add the cows you plan to bring."
+            : null}
         </Callout>
       ) : null}
 

@@ -1,13 +1,16 @@
 import type { Viewport } from "next";
 import Link from "next/link";
 
-import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
+import { FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
 import { ConfirmProvider, ToastProvider, Wordmark } from "@galaxy-farm/ui";
 
 import { KioskNav } from "@/app/(kiosk)/kiosk/_components/kiosk-nav";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
 import { currentActor } from "@/lib/auth";
+import { withDeadline } from "@/lib/deadline";
+import { findDevice } from "@/lib/device-store";
+import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 import "./kiosk.css";
 
@@ -64,6 +67,20 @@ export default async function KioskLayout({ children }: { children: React.ReactN
     );
   }
 
+  /*
+   * A screen locked to one board (the office tablet, say) shows that board and
+   * nothing else. The kiosk home already redirects it; without this the
+   * masthead still offered every other board one tap away, which is the
+   * opposite of the simple screen the lock was asked for. A failed read keeps
+   * the nav: an unlocked-looking screen is the safe way to be wrong.
+   */
+  const locked =
+    actor.role === "kiosk" && actor.deviceId !== undefined
+      ? await withDeadline(findDevice(actor.deviceId as Ulid), "the kiosk device")
+          .then((device) => kioskBoardFor(device?.lockedToBoard) !== undefined)
+          .catch(() => false)
+      : false;
+
   return (
     <div
       className="gf-kiosk-frame"
@@ -71,7 +88,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       data-theme="flying-auto"
       data-density="kiosk"
     >
-      <KioskMasthead />
+      <KioskMasthead locked={locked} />
       {/* Off for a kiosk device (spec §4.3): its outbox is always empty —
           writes go through the server actions in `kiosk/_actions.ts` rather
           than `useMutations` — and `/api/sync/push` refuses anything that is
@@ -93,14 +110,14 @@ export default async function KioskLayout({ children }: { children: React.ReactN
   );
 }
 
-function KioskMasthead() {
+function KioskMasthead({ locked }: { readonly locked: boolean }) {
   return (
     <header className="gf-kiosk-masthead">
       <div className="gf-kiosk-masthead__inner">
         <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
           <Wordmark farmName={farmName} size="small" />
         </Link>
-        <KioskNav />
+        {locked ? null : <KioskNav />}
       </div>
     </header>
   );

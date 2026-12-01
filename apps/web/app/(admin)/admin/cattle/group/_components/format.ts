@@ -59,6 +59,11 @@ export function batchLabel(at: Date, late: boolean, now: Date): string {
       new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
       86_400_000,
   );
+  // "12:00 AM tomorrow" read at nine at night sounds a day away; it is three
+  // hours. Midnight is said the way it is said out loud.
+  if (rounded.getHours() === 0 && rounded.getMinutes() === 0 && days === 1) {
+    return "Breed at midnight tonight";
+  }
   const time = rounded.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const day =
     days <= 0

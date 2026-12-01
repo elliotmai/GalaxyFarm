@@ -127,7 +127,7 @@ export function flagFor({
   if (withdrawn) return { kind: "pill", tone: "danger", label: "Withdrawal" };
   if (animal.safetyLevel >= 4) return { kind: "safety", level: animal.safetyLevel };
   if (due !== undefined) return { kind: "pill", tone: "action", label: dueLabel(due, now) };
-  if (unplaced) return { kind: "pill", tone: "danger", label: "No pen" };
+  if (unplaced) return { kind: "pill", tone: "neutral", label: "No pen" };
   // Somebody else's calf, here on purpose — worth knowing, never urgent.
   if (animal.status === "boarding") return { kind: "pill", tone: "identity", label: "Boarding" };
   return undefined;
