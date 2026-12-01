@@ -531,6 +531,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
                                 checks and calvings (never heats)
 /account/requests               what they asked for and the farm's answer; withdraw while open
 /account/requests/new           ask for breeding, boarding or something else
+/account/profile                their name and phone, sign-in email, change password, sign out
 /account/invoices               scaffold, out of the portal's tabs until Phase 5
 /account/forms                  scaffold, out of the portal's tabs until Phase 5
 /account/shows                  scaffold, out of the portal's tabs until Phase 5

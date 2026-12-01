@@ -15,6 +15,7 @@ const PAGES = [
   { href: "/account", label: "Home" },
   { href: "/account/animals", label: "My cattle" },
   { href: "/account/requests", label: "Requests" },
+  { href: "/account/profile", label: "Profile" },
 ] as const;
 
 export function AccountNav() {
