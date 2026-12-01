@@ -1,13 +1,24 @@
 import { and, asc, count, eq, gt, isNull } from "drizzle-orm";
 
-import { contactSchema, encodeUlid, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
-import { properties, repositoryFor, users, type Database } from "@galaxy-farm/infra-db";
-import type { GroupDropOff } from "@galaxy-farm/module-cattle";
+import {
+  contactSchema,
+  encodeUlid,
+  type BaseRecord,
+  type Contact,
+  type Ulid,
+} from "@galaxy-farm/core";
+import {
+  properties,
+  repositoryFor,
+  users,
+  type Database,
+  type RepositoryName,
+} from "@galaxy-farm/infra-db";
 
 import { database } from "@/lib/credential-store";
 import { tellTheFarm } from "@/lib/farm-notice";
 import { createRequest, moveAsks } from "@/lib/request-store";
-import { tombstoned, writeRecords } from "@/lib/server-write";
+import { tombstoned, writeRecords, type RecordWrite } from "@/lib/server-write";
 import { SERVICE_LABELS, type RequestInput } from "@/lib/service-requests";
 
 export { tellTheFarm } from "@/lib/farm-notice";
@@ -210,7 +221,8 @@ export function ownerMatches(owners: readonly Contact[]): OwnerMatch[] {
 }
 
 /**
- * Fold a sign-up's owner into the owner the farm already had: the login, the
+ * Fold one contact into another (a sign-up into the owner the farm already
+ * had, or two entries for the same person): the login, the
  * asks, the contact log, any cows they listed and any groups they are in
  * move across, and the
  * sign-up's owner is deleted (restorable from Trash).
@@ -225,7 +237,7 @@ export async function mergeOwners(
   now: Date,
   db: Database = database(),
 ): Promise<ApproveResult> {
-  if (input.from === input.into) return { ok: false, error: "Those are the same owner." };
+  if (input.from === input.into) return { ok: false, error: "Those are the same person." };
   const contacts = repositoryFor<Contact>(db, "contacts");
   const [from, into] = await Promise.all([
     contacts.findById(input.from),
@@ -235,35 +247,42 @@ export async function mergeOwners(
     contact !== undefined &&
     contact.propertyId === input.propertyId &&
     contact.deletedAt === undefined;
-  if (!live(from) || !live(into)) return { ok: false, error: "One of those owners is gone." };
+  if (!live(from) || !live(into)) return { ok: false, error: "One of those people is gone." };
 
-  const animals = (
-    await repositoryFor<Animal>(db, "animals").list({ propertyId: input.propertyId })
-  ).filter((animal) => animal.ownerId === input.from);
-  // Groups they were already put in follow them too, or the portal loses them.
-  const drops = (
-    await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId: input.propertyId })
-  ).filter((drop) => drop.ownerId === input.from);
+  const writes: RecordWrite[] = [];
+  for (const [entity, fields] of CONTACT_REFERENCES) {
+    const records = await repositoryFor<BaseRecord & Record<string, unknown>>(db, entity).list({
+      propertyId: input.propertyId,
+    });
+    for (const record of records) {
+      if (record["deletedAt"] !== undefined && record["deletedAt"] !== null) continue;
+      const after = repointed(record, fields, input.from, input.into);
+      if (after === undefined) continue;
+      writes.push({
+        entity,
+        operation: "update",
+        recordId: record.id,
+        before: record,
+        after: { ...after, updatedAt: now },
+      });
+    }
+  }
+
   const deviceId = `person:${input.actorId}`;
   const saved = await writeRecords(
     db,
     input.propertyId,
     deviceId,
     [
-      ...animals.map((animal) => ({
-        entity: "animals",
+      ...writes,
+      // What only the duplicate knew (a second phone, a tag) comes along.
+      {
+        entity: "contacts",
         operation: "update" as const,
-        recordId: animal.id,
-        before: animal,
-        after: { ...animal, ownerId: input.into, updatedAt: now },
-      })),
-      ...drops.map((drop) => ({
-        entity: "groupDropOffs",
-        operation: "update" as const,
-        recordId: drop.id,
-        before: drop,
-        after: { ...drop, ownerId: input.into, updatedAt: now },
-      })),
+        recordId: input.into,
+        before: into!,
+        after: { ...combined(into!, from!), updatedAt: now },
+      },
       {
         entity: "contacts",
         operation: "delete" as const,
@@ -281,6 +300,79 @@ export async function mergeOwners(
     .where(and(eq(users.propertyId, input.propertyId), eq(users.contactId, input.from)));
   await moveAsks(input.propertyId, input.from, input.into, now, db);
   return { ok: true };
+}
+
+/**
+ * Every synced record field that names a contact, so a merge leaves nothing
+ * pointing at the duplicate. `cutLines.buyerId` is the one nested field.
+ */
+const CONTACT_REFERENCES: readonly (readonly [RepositoryName, readonly string[]])[] = [
+  ["animals", ["ownerId"]],
+  ["groupDropOffs", ["ownerId"]],
+  ["semenInventory", ["vendorContactId", "ownerContactId"]],
+  ["medInventory", ["vendorContactId"]],
+  ["feedPurchases", ["vendorContactId"]],
+  ["supplyPurchases", ["vendorContactId"]],
+  ["healthRecords", ["vetContactId"]],
+  ["breedingRecords", ["technicianId"]],
+  ["processingRecords", ["processorId", "cutLines.buyerId"]],
+  ["acquisitionRecords", ["counterpartyId"]],
+  ["saleRecords", ["counterpartyId"]],
+  ["eggDispositions", ["contactId"]],
+  ["purchaseCandidates", ["sellerId"]],
+];
+
+/** The record with `from` swapped for `into` in the given fields, or undefined if none named them. */
+export function repointed<T extends Record<string, unknown>>(
+  record: T,
+  fields: readonly string[],
+  from: Ulid,
+  into: Ulid,
+): T | undefined {
+  let changed = false;
+  const next: Record<string, unknown> = { ...record };
+  for (const field of fields) {
+    const [head, nested] = field.split(".");
+    if (nested === undefined) {
+      if (next[head!] === from) {
+        next[head!] = into;
+        changed = true;
+      }
+      continue;
+    }
+    const list = next[head!];
+    if (!Array.isArray(list)) continue;
+    next[head!] = list.map((item: Record<string, unknown>) => {
+      if (item?.[nested] !== from) return item;
+      changed = true;
+      return { ...item, [nested]: into };
+    });
+  }
+  return changed ? (next as T) : undefined;
+}
+
+/** The kept contact, with the duplicate's phones, emails and tags it lacked, and its notes. */
+export function combined(into: Contact, from: Contact): Contact {
+  const phones = [...into.phones];
+  for (const phone of from.phones) {
+    if (!phones.some((held) => held.number === phone.number)) phones.push(phone);
+  }
+  const emails = [...into.emails];
+  for (const email of from.emails) {
+    const address = email.address.toLowerCase();
+    if (!emails.some((held) => held.address.toLowerCase() === address)) emails.push(email);
+  }
+  const tags = [...new Set([...into.tags, ...from.tags])];
+  const notes = [into.notes, from.notes].filter((note) => note !== undefined && note !== "");
+  return {
+    ...into,
+    phones,
+    emails,
+    tags,
+    company: into.company ?? from.company,
+    address: into.address ?? from.address,
+    notes: notes.length === 0 ? undefined : [...new Set(notes)].join("\n\n"),
+  };
 }
 
 export type ApproveResult = { readonly ok: true } | { readonly ok: false; readonly error: string };

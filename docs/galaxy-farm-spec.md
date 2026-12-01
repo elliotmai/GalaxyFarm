@@ -142,7 +142,7 @@ Anything without a live token or a good pass is `401 { error: "unauthorized" }`.
 
 ### 4.4 Kiosk mode
 
-Barn screens pair via a one-time code and hold a long-lived device token. Kiosk home offers preset boards: **Pen Board** (property map + who's where + care instructions), **Calendar**, **Today's Chores**, **Egg Quick-Entry** (count only: big −1 / +1 / +6 / +12 buttons per coop, logged once as one total — no color or size; ticking off an egg-collection chore — “Collect eggs”, “Collect chicken eggs” — anywhere a chore is ticked opens it and hands back there once logged: the kiosk boards, the home screen and `/admin/chores` (today only), and, through the board API's `eggs` flag, the fridge board and Hive's chore widget), **Program Day Sheet** (today's show-program schedule as a calf × activity grid — tap to check off rinses, exercise, and training slots as they happen), and **Housesitter Mode**. Large touch targets, high contrast, auto-refresh on sync, screen-wake hints. Any screen can be locked to a single board from settings.
+Barn screens pair via a one-time code and hold a long-lived device token. Kiosk home offers preset boards: **Pen Board** (property map + who's where + care instructions), **Calendar**, **Today's Chores**, **Egg Quick-Entry** (count only: big −1 / +1 / +6 / +12 buttons per coop, logged once as one total — no color or size; ticking off an egg-collection chore — “Collect eggs”, “Collect chicken eggs” — anywhere a chore is ticked opens it and hands back there once logged: the kiosk boards, the home screen and `/admin/chores` (today only), and, through the board API's `eggs` flag, the fridge board and Hive's chore widget), **Program Day Sheet** (today's show-program schedule as a calf × activity grid — tap to check off rinses, exercise, and training slots as they happen), **Housesitter Mode**, and **ZNT Office** (the breeding group, the whiteboard and the tank, for the tablet in the ZNT office; a kiosk may log heats and breedings and write on the whiteboard, the same narrow writes as the breeder's link). Large touch targets, high contrast, auto-refresh on sync, screen-wake hints. Any screen can be locked to a single board from settings.
 
 ### 4.5 Data operations contract (non-negotiable)
 
@@ -434,6 +434,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
                                 session and no data
 
 /admin                          dashboard: today's chores, alerts, calving countdowns, run-outs
+/admin/home                     Home on the bottom bar: our animals and the farm, one list each;
+                                Business (ZNT) is its own tab beside it
 /admin/animals                  every animal on the place, all species, in one list; select
                                 several to log one thing for all of them (§8 v1.7)
 /admin/breeding                 the season's breeding workspace, at a desk: cows to breed, a
@@ -509,7 +511,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/horses/breeding          shell — covers, foaling dates, what a cross was for
 /admin/horses/candidates        horses under consideration (active)
 /admin/znt                      the ZNT business in one place: the group, customers, the tank,
-                                the whiteboard, and links for Dad and the office tablet
+                                the whiteboard, Dad's link, and how to pair the office tablet
 /admin/customers                who to get in touch with (logged by call, text, email or in
                                 person), then who is ready for a group: service, cows, sires,
                                 semen and calves at side; turn away; merge a duplicate owner;
@@ -540,7 +542,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /breeder/link                   opens the breeder's link and signs him in
 /breeder/office                 the office tablet: the breeder's view beside the whiteboard,
                                 the tank, and who is coming and going this fortnight
-/kiosk                          pen board · calendar · chores · egg entry · housesitter mode
+/kiosk                          pen board · calendar · chores · egg entry · housesitter mode ·
+                                ZNT office (/kiosk/office: the group, whiteboard and tank)
 ```
 
 ## 8. UI/UX notes

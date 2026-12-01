@@ -215,8 +215,8 @@ describe("spec §4.4 — every kiosk board has a route", () => {
   const boards = parseKioskBoards();
   const routes = new Set(appPageRoutes());
 
-  it("reads all six boards", () => {
-    expect(boards).toHaveLength(6);
+  it("reads all seven boards", () => {
+    expect(boards).toHaveLength(7);
   });
 
   it.each(boards)("%s is routed and the route exists", (board) => {

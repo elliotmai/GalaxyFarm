@@ -82,6 +82,7 @@ describe("the grant table", () => {
 
     expect(can(kiosk, "eggs.log", NOW)).toBe(true);
     expect(can(kiosk, "animals.move", NOW)).toBe(true);
+    expect(can(kiosk, "breeding.log", NOW)).toBe(true);
     expect(can(kiosk, "records.write", NOW)).toBe(false);
     expect(can(kiosk, "records.delete", NOW)).toBe(false);
   });

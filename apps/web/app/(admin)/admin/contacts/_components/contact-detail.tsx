@@ -19,9 +19,14 @@ import {
   type PurchaseCandidate,
   type Ulid,
 } from "@galaxy-farm/core";
+import Link from "next/link";
+
 import type {
   AcquisitionRecord,
+  BreedingGroup,
   BreedingRecord,
+  GroupDropOff,
+  SemenInventory,
   HealthRecord,
   ProcessingRecord,
   SaleRecord,
@@ -90,6 +95,18 @@ export function ContactDetail({
   const { records: feedPurchases } = useRecords<FeedPurchase>("feedPurchases", query);
   const { records: feedTypes } = useRecords<FeedType>("feedTypes", query);
   const { records: candidates } = useRecords<PurchaseCandidate>("purchaseCandidates", query);
+  const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
+  const { records: semen } = useRecords<SemenInventory>("semenInventory", query);
+
+  const theirCows = animals.filter((animal) => animal.ownerId === contact.id);
+  const theirDrops = dropOffs
+    .filter((drop) => drop.ownerId === contact.id)
+    .sort((left, right) => right.droppedOffOn.getTime() - left.droppedOffOn.getTime());
+  const theirStraws = semen.filter(
+    (line) => line.ownerContactId === contact.id && line.strawsOnHand > 0,
+  );
+  const withZnt = theirCows.length + theirDrops.length + theirStraws.length > 0;
 
   const links = linkedHistory(contact.id, {
     acquisitions,
@@ -223,6 +240,59 @@ export function ContactDetail({
             : [{ label: "Notes", value: contact.notes, wide: true }]),
         ]}
       />
+
+      {!withZnt ? null : (
+        <Section title="With ZNT" description="Their cows, groups and straws in our tanks.">
+          <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+            {theirDrops.map((drop) => (
+              <li key={drop.id} className="flex flex-col gap-0.5 px-4 py-2">
+                <span className="text-density font-semibold text-ink">
+                  {groups.find((group) => group.id === drop.groupId)?.name ?? "A breeding group"}
+                </span>
+                <span className="text-sm text-muted">
+                  {drop.animalIds.length} head, dropped off {formatDate(drop.droppedOffOn)}
+                  {drop.pickedUpOn !== undefined
+                    ? `, went home ${formatDate(drop.pickedUpOn)}`
+                    : drop.pickUpOn !== undefined
+                      ? `, picking up ${formatDate(drop.pickUpOn)}`
+                      : ""}
+                </span>
+              </li>
+            ))}
+            {theirCows.length === 0 ? null : (
+              <li className="flex flex-col gap-0.5 px-4 py-2">
+                <span className="text-density font-semibold text-ink">
+                  {theirCows.length} {theirCows.length === 1 ? "cow" : "cows"} on the books
+                </span>
+                <span className="text-sm text-muted tabular-nums">
+                  {theirCows
+                    .slice(0, 12)
+                    .map((cow) => displayName(cow))
+                    .join(", ")}
+                  {theirCows.length > 12 ? ` and ${theirCows.length - 12} more` : ""}
+                </span>
+              </li>
+            )}
+            {theirStraws.map((line) => (
+              <li key={line.id} className="flex flex-col gap-0.5 px-4 py-2">
+                <span className="text-density font-semibold text-ink">
+                  {line.sireName}: {line.strawsOnHand}{" "}
+                  {line.strawsOnHand === 1 ? "straw" : "straws"}
+                </span>
+                {line.tank === undefined ? null : (
+                  <span className="text-sm text-muted">{line.tank} tank</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Link
+            href="/admin/customers"
+            className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+          >
+            Open Customers
+          </Link>
+        </Section>
+      )}
 
       <Section title="History" description="Every record that names them.">
         {links.length === 0 ? (

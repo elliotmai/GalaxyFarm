@@ -1,5 +1,5 @@
 /**
- * The six kiosk boards (spec §4.4), named once.
+ * The kiosk boards (spec §4.4), named once.
  *
  * Settings' "lock to board" dropdown and the kiosk home picker both need this
  * exact list — a board added to one and not the other is a screen Settings can
@@ -10,7 +10,7 @@
  */
 
 export type KioskBoardSlug =
-  "pen-board" | "calendar" | "chores" | "eggs" | "program-day" | "housesitter";
+  "pen-board" | "calendar" | "chores" | "eggs" | "program-day" | "housesitter" | "office";
 
 export interface KioskBoard {
   readonly slug: KioskBoardSlug;
@@ -32,6 +32,8 @@ export const KIOSK_BOARDS: readonly KioskBoard[] = [
     route: "/kiosk/program-day",
   },
   { slug: "housesitter", label: "Housesitter Mode", short: "Sitter", route: "/kiosk/housesitter" },
+  // Dad's tablet in the ZNT office: lock it to this board in Settings, Devices.
+  { slug: "office", label: "ZNT Office", short: "Office", route: "/kiosk/office" },
 ] as const;
 
 export function kioskBoardFor(slug: string | undefined): KioskBoard | undefined {

@@ -161,7 +161,7 @@ export async function mergeOwner(from: string, into: string): Promise<Outcome> {
   const actor = await currentActor();
   const now = new Date();
   if (actor === undefined || !can(actor, "users.manage", now)) {
-    return { ok: false, error: "Only the farm's owner can merge owners." };
+    return { ok: false, error: "Only the farm's owner can merge people." };
   }
   if (!isUlid(from) || !isUlid(into)) return { ok: false, error: "One of those owners is gone." };
   // crud-guard: allow-unconfirmed — the screen asks before calling this.
