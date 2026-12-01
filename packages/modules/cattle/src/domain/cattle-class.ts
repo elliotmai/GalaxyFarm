@@ -24,18 +24,13 @@ import { ageInDays, type Animal, type Sex, type Ulid } from "@galaxy-farm/core";
  * six-month-old steer counted as a calf disappears from the number that
  * matters most about him.
  *
- * ## A heifer becomes a cow by calving, not by ageing
+ * ## A heifer becomes a cow by age (Eli, 2026-12-01)
  *
- * This is the one class that is not a fact about the animal on its own. A
- * four-year-old female who has never calved is still a heifer, and a
- * two-year-old who has raised one is a cow — the distinction is what she has
- * *done*, and it is the one that decides whether she is on a breeding list, a
- * replacement list or a cull list.
- *
- * So `cattleClass` needs to be told whether she has calved. Callers that do not
- * know say nothing, and she reads as a heifer: that is the honest default,
- * because a female with no calving on file is far likelier never to have calved
- * than to have calved without anybody writing it down.
+ * Nobody types cow or heifer: a female is a heifer from twelve months until
+ * she is two, and a cow from two on. Most of the cows through here are
+ * customers' cows whose calvings were never on file, so waiting for a
+ * calving record would call a ten-year-old brood cow a heifer. A female who
+ * has calved is a cow at any age, which only ever moves her earlier.
  */
 
 export const CATTLE_CLASSES = ["cow", "heifer", "bull", "steer", "calf"] as const;
@@ -43,6 +38,9 @@ export type CattleClass = (typeof CATTLE_CLASSES)[number];
 
 /** Under this many days old is a calf. Twelve months, as it is spoken. */
 export const CALF_MAX_DAYS = 365;
+
+/** From this many days old a female is a cow. Two years. */
+export const COW_MIN_DAYS = 730;
 
 export const CATTLE_CLASS_LABELS: Readonly<Record<CattleClass, string>> = {
   cow: "Cows",
@@ -62,7 +60,7 @@ export const CATTLE_CLASS_SINGULAR: Readonly<Record<CattleClass, string>> = {
 };
 
 const classForSex = (sex: Sex): CattleClass | undefined => {
-  // Female resolves to heifer or cow further down, once calving is known.
+  // Female resolves to heifer or cow further down, by age.
   if (sex === "female") return "heifer";
   if (sex === "male") return "bull";
   if (sex === "steer") return "steer";
@@ -74,9 +72,8 @@ export interface ClassContext {
   /**
    * Whether this female has ever calved.
    *
-   * Absent means "not as far as anything on file says", which reads as a
-   * heifer. Deliberately not "unknown": a fifth answer on a screen that sorts
-   * the herd would be a bucket nobody could act on.
+   * Absent means "not as far as anything on file says", and age decides.
+   * A calving only ever makes her a cow sooner.
    */
   readonly hasCalved?: boolean | undefined;
 }
@@ -114,6 +111,9 @@ export function cattleClass(
 
   const age = ageInDays(animal, asOf);
   if (age !== undefined && age < CALF_MAX_DAYS) return "calf";
+
+  // Grown, or with no birthday (came here grown): two and over is a cow.
+  if (grown === "heifer" && (age === undefined || age >= COW_MIN_DAYS)) return "cow";
 
   return grown;
 }

@@ -184,7 +184,7 @@ describe("the owner's cattle", () => {
       NOW,
       db,
     );
-    expect(saved).toEqual({ ok: false, error: "Give her colour." });
+    expect(saved).toEqual({ ok: false, error: "Give her color." });
   });
 });
 

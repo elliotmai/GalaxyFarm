@@ -39,6 +39,8 @@ export const LOCAL_STORES = [
   "zones",
   "pastureCareLogs",
   "animals",
+  "animalNotes",
+  "ownershipChanges",
   "cattleProfiles",
   "externalAnimals",
   "breedingRecords",
@@ -138,8 +140,9 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  *      step done for a cow (§5.2).
  * 19 — GLXY's show string: each calf on the programme, what was worked on and
  *      each barn day step ticked, and the shows (§5.7).
+ * 20 — owner herds: notes about animals, and animals moving between herds.
  */
-export const LOCAL_SCHEMA_VERSION = 19;
+export const LOCAL_SCHEMA_VERSION = 20;
 
 /**
  * Which fields each entity's search box looks at.
@@ -155,7 +158,10 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   waterSources: ["name", "notes"],
   zones: ["name", "customInstructions"],
   pastureCareLogs: ["product", "notes"],
-  animals: ["name", "tagNumber", "secondTag", "notes"],
+  animals: ["name", "tagNumber", "secondTag", "color", "marks", "breed", "notes"],
+  animalNotes: ["body"],
+  // A move between herds is found through the animal.
+  ownershipChanges: ["notes"],
   cattleProfiles: ["colour", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["notes", "embryoCode"],

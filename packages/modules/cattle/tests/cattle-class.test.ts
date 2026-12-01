@@ -4,6 +4,7 @@ import type { Animal } from "@galaxy-farm/core";
 
 import {
   CALF_MAX_DAYS,
+  COW_MIN_DAYS,
   cattleClass,
   classCounts,
   damsThatHaveCalved,
@@ -32,18 +33,13 @@ describe("what kind of animal this is", () => {
     expect(cattleClass(beast("male", 900), TODAY)).toBe("bull");
   });
 
-  it("separates a heifer from a cow by what she has done, not her age", () => {
-    // A four-year-old who has never calved is still a heifer; a two-year-old
-    // who has raised one is a cow. It is the distinction that decides whether
-    // she is on a breeding list, a replacement list or a cull list.
-    expect(cattleClass(beast("female", 1500), TODAY)).toBe("heifer");
-    expect(cattleClass(beast("female", 1500), TODAY, { hasCalved: true })).toBe("cow");
-  });
-
-  it("reads a female with nothing on file as a heifer", () => {
-    // The honest default: a female with no calving recorded is far likelier
-    // never to have calved than to have calved without anybody writing it down.
-    expect(cattleClass(beast("female", 900), TODAY, {})).toBe("heifer");
+  it("separates a heifer from a cow by age (Eli, 2026-12-01)", () => {
+    // A heifer from one until two, a cow from two on: customers' cows come
+    // with no calvings on file, and a ten-year-old brood cow is not a heifer.
+    expect(cattleClass(beast("female", 1500), TODAY)).toBe("cow");
+    expect(cattleClass(beast("female", COW_MIN_DAYS), TODAY)).toBe("cow");
+    expect(cattleClass(beast("female", COW_MIN_DAYS - 1), TODAY)).toBe("heifer");
+    expect(cattleClass(beast("female", 600), TODAY, {})).toBe("heifer");
   });
 
   it("calls a young female with a calf at side a cow, not a calf", () => {
@@ -79,7 +75,7 @@ describe("what kind of animal this is", () => {
     // that came onto the place already grown than one born here — calves born
     // here arrive through a calving record, which carries the date. The other
     // way round puts every bought cow in the calf count.
-    expect(cattleClass(beast("female"), TODAY)).toBe("heifer");
+    expect(cattleClass(beast("female"), TODAY)).toBe("cow");
     expect(cattleClass(beast("male"), TODAY)).toBe("bull");
   });
 
@@ -103,9 +99,9 @@ describe("the herd split by class", () => {
     const counts = classCounts(herd, TODAY);
     const of = (name: string) => counts.find((entry) => entry.cattleClass === name)?.count;
 
-    // Both grown females read as heifers with no calvings supplied.
-    expect(of("cow")).toBe(0);
-    expect(of("heifer")).toBe(2);
+    // Both grown females are over two, so cows by age alone.
+    expect(of("cow")).toBe(2);
+    expect(of("heifer")).toBe(0);
     expect(of("bull")).toBe(1);
     expect(of("steer")).toBe(1);
     expect(of("calf")).toBe(2);

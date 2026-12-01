@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   animalSchema,
+  animalNoteSchema,
+  ownershipChangeSchema,
   attachmentSchema,
   brandingConfigSchema,
   calendarEventSchema,
@@ -119,6 +121,8 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   zones: zoneSchema,
   pastureCareLogs: pastureCareLogSchema,
   animals: animalSchema,
+  animalNotes: animalNoteSchema,
+  ownershipChanges: ownershipChangeSchema,
   cattleProfiles: cattleProfileSchema,
   externalAnimals: externalAnimalSchema,
   breedingRecords: breedingRecordSchema,

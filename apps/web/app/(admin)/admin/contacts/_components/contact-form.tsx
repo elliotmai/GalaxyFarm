@@ -45,6 +45,7 @@ export interface ContactDraft {
   readonly emails: readonly LabelledValue[];
   readonly address: string;
   readonly notes: string;
+  readonly doNotBook: boolean;
 }
 
 export const BLANK_CONTACT: ContactDraft = {
@@ -56,6 +57,7 @@ export const BLANK_CONTACT: ContactDraft = {
   emails: [],
   address: "",
   notes: "",
+  doNotBook: false,
 };
 
 /**
@@ -85,6 +87,7 @@ export function draftFrom(contact: Contact): ContactDraft {
     emails: contact.emails.map((email) => ({ label: email.label, value: email.address })),
     address: contact.address ?? "",
     notes: contact.notes ?? "",
+    doNotBook: contact.doNotBook === true,
   };
 }
 
@@ -118,6 +121,7 @@ export function contactFields(draft: ContactDraft) {
       .map((email) => ({ label: email.label.trim(), address: email.value.trim() })),
     address: text(draft.address),
     notes: text(draft.notes),
+    doNotBook: draft.doNotBook ? true : undefined,
   };
 }
 
@@ -217,12 +221,19 @@ export function ContactForm({
       />
 
       <TextArea
-        label="Notes"
+        label="Farm notes"
         rows={3}
-        hint="Whatever you would otherwise have to remember. Gate codes, who to ask for, what they charge."
+        hint="Only the farm sees these, never them. Gate codes, what they charge, how their cattle usually come in."
         value={draft.notes}
         error={errors["notes"]}
         onChange={(event) => onChange({ ...draft, notes: event.target.value })}
+      />
+
+      <Checkbox
+        label="Don't take their cattle"
+        hint="Shown wherever they could be picked as an owner. Only the farm sees it."
+        checked={draft.doNotBook}
+        onChange={(event) => onChange({ ...draft, doNotBook: event.target.checked })}
       />
     </div>
   );

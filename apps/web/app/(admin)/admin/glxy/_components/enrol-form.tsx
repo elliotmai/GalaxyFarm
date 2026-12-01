@@ -138,6 +138,8 @@ export function EnrolForm({
     setAnimalId(id);
     // A customer's calf is usually on the programme for that customer.
     const animal = animals.find((candidate) => candidate.id === id);
+    // The halter she wore last time is the one she wears again.
+    if (!editing && animal?.halterColor !== undefined) setHalter(animal.halterColor);
     if (!editing && animal?.ownership === "client" && animal.ownerId !== undefined) {
       if (customers.some((contact) => contact.id === animal.ownerId)) setOwner(animal.ownerId);
     }

@@ -177,6 +177,13 @@ export const animals = pgTable(
     tagColor: text("tag_color"),
     secondTag: text("second_tag"),
     secondTagColor: text("second_tag_color"),
+    /** Required on every add and edit since 0054; older rows may be blank. */
+    color: text("color"),
+    /** Brands, build, markings: the physical identifier of the herd key. */
+    marks: text("marks"),
+    breed: text("breed"),
+    /** GLXY's halter colour for her. */
+    halterColor: text("halter_color"),
     sex: text("sex").notNull(),
     dob: timestamp("dob", { withTimezone: true, mode: "date" }),
     dobIsEstimate: boolean("dob_is_estimate").notNull(),
@@ -192,6 +199,38 @@ export const animals = pgTable(
     notes: text("notes"),
   },
   baseIndexes("animals"),
+);
+
+/**
+ * Notes about animals (0054): dated, one or many animals each, farm-only
+ * unless shared with the owner.
+ */
+export const animalNotes = pgTable(
+  "animal_notes",
+  {
+    ...baseColumns,
+    animalIds: text("animal_ids").array().notNull().default([]),
+    notedOn: timestamp("noted_on", { withTimezone: true, mode: "date" }).notNull(),
+    body: text("body").notNull(),
+    writtenBy: text("written_by"),
+    sharedWithOwner: boolean("shared_with_owner").notNull(),
+  },
+  baseIndexes("animal_notes"),
+);
+
+/** An animal moving from one owner's herd to another's (0054). */
+export const ownershipChanges = pgTable(
+  "ownership_changes",
+  {
+    ...baseColumns,
+    animalId: text("animal_id").notNull(),
+    fromOwnerId: text("from_owner_id"),
+    toOwnerId: text("to_owner_id"),
+    changedOn: timestamp("changed_on", { withTimezone: true, mode: "date" }).notNull(),
+    reason: text("reason").notNull(),
+    notes: text("notes"),
+  },
+  baseIndexes("ownership_changes"),
 );
 
 /**
@@ -1365,6 +1404,8 @@ export const contacts = pgTable(
     name: text("name").notNull(),
     firstName: text("first_name"),
     lastName: text("last_name"),
+    /** Not taking their cattle (0054). */
+    doNotBook: boolean("do_not_book"),
     company: text("company"),
     tags: text("tags").array().notNull().default([]),
     phones: jsonb("phones").$type<{ label: string; number: string }[]>().notNull().default([]),
@@ -1945,6 +1986,8 @@ export const allTables = {
   zones,
   pastureCareLogs,
   animals,
+  animalNotes,
+  ownershipChanges,
   cattleProfiles,
   externalAnimals,
   breedingRecords,

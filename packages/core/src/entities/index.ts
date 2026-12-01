@@ -5,6 +5,8 @@ export * from "./zone.js";
 export * from "./water-source.js";
 export * from "./pasture-care-log.js";
 export * from "./animal.js";
+export * from "./animal-note.js";
+export * from "./ownership-change.js";
 export * from "./zone-assignment.js";
 export * from "./care-instruction.js";
 export * from "./feeding-plan.js";
