@@ -78,6 +78,16 @@ describe("what is saved", () => {
     expect(html).toContain("ok");
   });
 
+  it("renames the picture's main and surface so there is only ever one of each", () => {
+    const html = cleanSnapshotHtml(
+      '<div data-surface="admin" data-theme="flying-day"><main class="x">Today</main></div>',
+    );
+    expect(html).not.toMatch(/<main/);
+    expect(html).not.toContain(' data-surface="');
+    expect(html).toContain('data-snapshot-surface="admin"');
+    expect(html).toContain('<div class="x">Today</div>');
+  });
+
   it("keeps the last few screens, so the start page keeps its copy", () => {
     let index: readonly string[] = [];
     const evicted: string[] = [];

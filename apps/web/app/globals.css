@@ -136,7 +136,8 @@ body {
  * *contents* out from under the notch and the home indicator. Every inset is
  * zero on a screen that has none, so this costs nothing elsewhere.
  */
-[data-surface] {
+[data-surface],
+[data-snapshot-surface] {
   /* `vh` where the dynamic unit is missing (older Android); `dvh` below. */
   min-height: 100vh;
   padding-left: var(--safe-left);
@@ -166,7 +167,8 @@ body {
 }
 
 @supports (height: 100dvh) {
-  [data-surface] {
+  [data-surface],
+  [data-snapshot-surface] {
     min-height: 100dvh;
   }
 }
@@ -406,6 +408,8 @@ thead[data-print-part="running"] {
  * Not on the kiosk, where the screens are flat by design (radius 0).
  */
 [data-surface="admin"] .bg-panel.border-rule.rounded-density,
-[data-surface="account"] .bg-panel.border-rule.rounded-density {
+[data-surface="account"] .bg-panel.border-rule.rounded-density,
+[data-snapshot-surface="admin"] .bg-panel.border-rule.rounded-density,
+[data-snapshot-surface="account"] .bg-panel.border-rule.rounded-density {
   box-shadow: var(--gf-shadow-card);
 }

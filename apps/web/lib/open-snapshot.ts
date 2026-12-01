@@ -148,9 +148,18 @@ export function maySnapshot(surface: SnapshotSource): boolean {
  * real one is the kind of bug nobody would find.
  */
 export function cleanSnapshotHtml(html: string): string {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/\s(id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/gi, "");
+  return (
+    html
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+      // One `main` and one surface on the page, ever: the picture's copies are
+      // renamed so nothing that looks for "the main element" or "the admin
+      // surface" (a test, a skip link, the keeper below) can land on the picture.
+      // `globals.css` styles `data-snapshot-surface` the same as the real one.
+      .replace(/<main\b/gi, "<div")
+      .replace(/<\/main>/gi, "</div>")
+      .replace(/\sdata-surface="/gi, ' data-snapshot-surface="')
+      .replace(/\s(id|for|aria-labelledby|aria-describedby|aria-controls)="[^"]*"/gi, "")
+  );
 }
 
 /** Build the record to store, or undefined when this screen should not be saved. */
