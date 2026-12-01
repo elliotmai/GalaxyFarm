@@ -493,6 +493,71 @@ export const groupDropOffs = pgTable(
   baseIndexes("group_drop_offs"),
 );
 
+/**
+ * GLXY's show string (spec §5.7; Eli, 2026-12-01): each calf on the halter
+ * breaking and show prep programme, ours and customers' alike. The owner is a
+ * contact, the same customer list the breeding side keeps.
+ */
+export const programEnrollments = pgTable(
+  "program_enrollments",
+  {
+    ...baseColumns,
+    animalId: text("animal_id").notNull(),
+    customerId: text("customer_id"),
+    agreementId: text("agreement_id"),
+    halterColor: text("halter_color").notNull().default("#000000"),
+    startDate: timestamp("start_date", { withTimezone: true, mode: "date" }).notNull(),
+    targetEndDate: timestamp("target_end_date", { withTimezone: true, mode: "date" }),
+    insideZoneId: text("inside_zone_id"),
+    outsideZoneId: text("outside_zone_id"),
+    feedingPlanId: text("feeding_plan_id"),
+    packages: text("packages").array().notNull().default([]),
+    dropOffDate: timestamp("drop_off_date", { withTimezone: true, mode: "date" }),
+    estPickupDate: timestamp("est_pickup_date", { withTimezone: true, mode: "date" }),
+    ownerNotes: text("owner_notes"),
+    dailyFeedRate: jsonb("daily_feed_rate").$type<{ cents: number }>(),
+    dailyServiceRate: jsonb("daily_service_rate").$type<{ cents: number }>(),
+    walks: boolean("walks"),
+    endedOn: timestamp("ended_on", { withTimezone: true, mode: "date" }),
+    active: boolean("active").notNull(),
+  },
+  baseIndexes("program_enrollments"),
+);
+
+/** What was worked on with a calf, and each barn day step ticked off. */
+export const trainingLogs = pgTable(
+  "training_logs",
+  {
+    ...baseColumns,
+    enrollmentId: text("enrollment_id").notNull(),
+    loggedOn: timestamp("logged_on", { withTimezone: true, mode: "date" }).notNull(),
+    activity: text("activity").notNull(),
+    minutes: integer("minutes"),
+    milestonesAchieved: text("milestones_achieved").array().notNull().default([]),
+    notes: text("notes"),
+    visibleToOwner: boolean("visible_to_owner").notNull(),
+    routineStep: text("routine_step"),
+  },
+  baseIndexes("training_logs"),
+);
+
+/** A show a calf is going to, or went to, and how it did. */
+export const showEntries = pgTable(
+  "show_entries",
+  {
+    ...baseColumns,
+    enrollmentId: text("enrollment_id").notNull(),
+    showName: text("show_name").notNull(),
+    showDate: timestamp("show_date", { withTimezone: true, mode: "date" }).notNull(),
+    location: text("location"),
+    requestUsToShow: boolean("request_us_to_show").notNull(),
+    approved: boolean("approved"),
+    notes: text("notes"),
+    result: text("result"),
+  },
+  baseIndexes("show_entries"),
+);
+
 export const protocolStepLogs = pgTable(
   "protocol_step_logs",
   {
@@ -1888,6 +1953,9 @@ export const allTables = {
   breedingGroups,
   groupDropOffs,
   protocolStepLogs,
+  programEnrollments,
+  trainingLogs,
+  showEntries,
   medInventory,
   semenInventory,
   syncProtocols,

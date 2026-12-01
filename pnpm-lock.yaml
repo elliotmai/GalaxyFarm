@@ -98,6 +98,9 @@ importers:
       '@galaxy-farm/infra-weather':
         specifier: workspace:*
         version: link:../../packages/infrastructure/weather
+      '@galaxy-farm/module-business':
+        specifier: workspace:*
+        version: link:../../packages/modules/business
       '@galaxy-farm/module-cattle':
         specifier: workspace:*
         version: link:../../packages/modules/cattle
@@ -240,6 +243,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.5.4
         version: 0.5.4
+      '@galaxy-farm/module-business':
+        specifier: workspace:*
+        version: link:../../modules/business
       '@galaxy-farm/module-cattle':
         specifier: workspace:*
         version: link:../../modules/cattle

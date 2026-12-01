@@ -520,7 +520,12 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/horses/candidates        horses under consideration (active)
 /admin/business                 the Business room: ZNT in one place (the group, requests, the
                                 tank, people, the whiteboard, Dad's link, how to pair the office
-                                tablet); GLXY show prep joins as its own block (§8 v1.8)
+                                tablet), and GLXY's show string as its own block (§8 v1.8)
+/admin/glxy                     GLXY's show string: a card a calf (halter, owner, packages, day,
+                                today's barn day, milestones, the running bill); put a calf on
+/admin/glxy/[id]                one calf on the programme: today's barn day, the bill, milestones,
+                                notes (each marked for the owner or not), shows and results,
+                                photos; edit what was agreed; she went home
 /admin/requests                 customers' asks (the people are in /admin/contacts): who to
                                 get in touch with (logged by call, text, email or in
                                 person), then who is ready for a group: service, cows, sires,
@@ -544,7 +549,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /account/profile                their name and phone, sign-in email, change password, sign out
 /account/invoices               scaffold, out of the portal's tabs until Phase 5
 /account/forms                  scaffold, out of the portal's tabs until Phase 5
-/account/shows                  scaffold, out of the portal's tabs until Phase 5
+/account/shows                  their show calves with GLXY: notes marked for them, milestones,
+                                days worked, shows and results, photos, the bill so far
 /sitter                         housesitter view
 /breeder                        breeder's view: mark bred, needs bred, log a heat, feed
 /breeder/link                   opens the breeder's link and signs him in
@@ -552,6 +558,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
                                 the tank, and who is coming and going this fortnight
 /kiosk                          pen board · feed room (/kiosk/feed-room: scoop totals, pen by pen, ticked as fed) ·
                                 calendar · chores · egg entry · housesitter mode ·
+                                barn day (/kiosk/program-day: step × calf, ticked as done) ·
                                 ZNT office (/kiosk/office: the group, whiteboard and tank)
 ```
 
@@ -780,4 +787,6 @@ The point of expressing §4.1 and §4.5 as *executable* checks rather than prose
 62. **The way up, not the way back** (§8, replaces 41). The link above a page names the page it sits under — a cow under Cattle, Cattle under Animals, Trash under Settings — rather than the last page visited, which put "‹ Weights" on the ZNT page. It reads the same however the page was reached, every admin page but a room's own landing has one (a test walks every route), and a page the nav does not know falls back to the nearest address above it that it does. The browser's own back still walks history.
 63. **Nothing floats over the page** (§8). The floating add buttons covered the last row of a list and the Log button rose over the tab bar. Every page's Add is in its title row on every screen size, and Log sits beside search, so the bottom of a phone is the four tabs and nothing else.
 64. **A feed room board and the herd by pen** (§4.4, §5.1). The farm runs cattle in groups, one group to a pen, with the show calves among the heifers and bulls on their own mixes. Cattle › Herd › Pens shows each pen with who is in it (Name Tag), how many of what, and every ration fed there. The barn's Feed Room board shows, for each part of the day, how much of each feed to scoop altogether and then pen by pen what goes where; ticking a pen ticks that feeding chore everywhere, because it is the same chore.
-65. **Our cattle read Name Tag** ("Andromeda 6001A") wherever a cow is listed by name or tag alone. The customer portal and the breeder's office keep their own wording.
+65. **Our cattle read Name Tag** ("Andromeda 6001A") wherever a cow is listed by name or tag alone, the customer portal and the breeder's page included. An ear tag drawn as a tag still shows only what is on the tag, with her name under it.
+66. **The GLXY barn day is the barn's own routine, coded** (§5.7, §4.4, narrows 14). The routine is one barn's, written once: in to the barn for breakfast under the fans; a washrack rinse at midday (a calf that cannot lead yet is rinsed tied in the chute); in the evening tied in the barn, Revive brushed in, and walked to the outside pen. Summer (May to September) adds the spray on the way in, misters, and tying wet under the fans, with dinner inside; winter skips the spray, dries them completely, and feeds dinner outside. Weekends add the full wash, setting up with the show stick and halter, trailer loading and ring walking. A calf's first three days start with the halter going on and dragging. The Barn Day board (`/kiosk/program-day`, kept so locked screens keep working) is a step × calf grid ticked as each is done; a tick is a training log carrying the step's key, so the calf's page reads the same ticks.
+67. **GLXY is billed by the day, and owners see the work** (§5.7, §7). Each calf on the programme carries a daily feed rate and a daily service rate set by the package agreed; the bill counts every day she is here, the day she came and the day she went included, and stops when she goes home. Owners are contacts, shared with ZNT. On `/account/shows` an owner sees their calves' notes marked for them, the milestones (haltered, leads, sets up, washed and blown, loads) with the day each was reached, how many days she has been worked, her shows and results, photos, and the bill so far. Notes kept for the farm and the barn day's own ticks stay with the farm; our own calves run the same programme with no bill.

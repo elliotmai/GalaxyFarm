@@ -34,12 +34,9 @@ export const KIOSK_BOARDS: readonly KioskBoard[] = [
   { slug: "calendar", label: "Calendar", short: "Calendar", route: "/kiosk/calendar" },
   { slug: "chores", label: "Today's Chores", short: "Chores", route: "/kiosk/chores" },
   { slug: "eggs", label: "Egg Quick-Entry", short: "Eggs", route: "/kiosk/eggs" },
-  {
-    slug: "program-day",
-    label: "Program Day Sheet",
-    short: "Program",
-    route: "/kiosk/program-day",
-  },
+  // GLXY's barn day: each show calf's routine, ticked as it is done. The
+  // slug stays "program-day" so a screen already locked to it keeps working.
+  { slug: "program-day", label: "Barn Day", short: "Barn day", route: "/kiosk/program-day" },
   { slug: "housesitter", label: "Housesitter Mode", short: "Sitter", route: "/kiosk/housesitter" },
   // Dad's tablet in the ZNT office: lock it to this board in Settings, Devices.
   { slug: "office", label: "ZNT Office", short: "Office", route: "/kiosk/office" },

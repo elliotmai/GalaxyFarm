@@ -4,6 +4,7 @@ import {
   encodeUlid,
   moveToZone,
   openAssignments,
+  softDelete,
   systemClock,
   type Actor,
   type Animal,
@@ -18,6 +19,12 @@ import {
   type CalvingRecord,
   type CattleProfile,
 } from "@galaxy-farm/module-cattle";
+import {
+  barnDayKey,
+  barnStepsFor,
+  type ProgramEnrollment,
+  type TrainingLog,
+} from "@galaxy-farm/module-business";
 import type { EggBreakdown, EggLog } from "@galaxy-farm/module-poultry";
 
 import { database } from "@/lib/credential-store";
@@ -278,14 +285,109 @@ export async function moveAnimalForKiosk(
     : refused(result.rejected[0]?.reason ?? "The farm refused that move.");
 }
 
-/** One create, through the same door `tickChore` and `applyPush` share. */
+export interface BarnStepInput {
+  readonly enrollmentId: Ulid;
+  readonly step: string;
+  /** Noon on the day in the screen's own timezone. */
+  readonly day: Date;
+  readonly done: boolean;
+}
+
+/**
+ * A tick on the barn day board (Eli, 2026-12-01): one step of one calf's day.
+ *
+ * Stored as a `TrainingLog` carrying the step's key, so the admin's calf page
+ * and the owner's count of days worked read the same rows. The step has to be
+ * one this calf has on that day, worked out again here from the enrollment
+ * rather than trusted from the screen. Ticking twice is a no-op, and untick
+ * is a tombstone, never a DELETE.
+ */
+export async function setBarnStepForKiosk(
+  actor: Actor,
+  input: BarnStepInput,
+  at: Date,
+  db: Database = database(),
+): Promise<KioskActionOutcome> {
+  if (!can(actor, "chores.complete", at)) return refused("This screen cannot tick the barn day.");
+  if (!(await assertLiveDevice(actor, db))) return refused("This screen has been unpaired.");
+  const deviceId = actor.deviceId ?? `kiosk-surface:${actor.id}`;
+
+  const enrollment = await repositoryFor<ProgramEnrollment>(db, "programEnrollments").findById(
+    input.enrollmentId,
+  );
+  if (
+    enrollment === undefined ||
+    enrollment.propertyId !== actor.propertyId ||
+    enrollment.deletedAt !== undefined ||
+    enrollment.endedOn !== undefined
+  ) {
+    return refused("That calf is not on the programme any more.");
+  }
+  const step = barnStepsFor(enrollment, input.day).find(
+    (candidate) => candidate.key === input.step,
+  );
+  if (step === undefined) return refused("That is not on her day today.");
+
+  const key = barnDayKey(input.day);
+  const logs = await repositoryFor<TrainingLog>(db, "trainingLogs").list({
+    propertyId: actor.propertyId,
+  });
+  const existing = logs.find(
+    (log) =>
+      log.enrollmentId === enrollment.id &&
+      log.routineStep === step.key &&
+      log.deletedAt === undefined &&
+      barnDayKey(log.loggedOn) === key,
+  );
+
+  if (input.done) {
+    if (existing !== undefined) return { ok: true };
+    const id = encodeUlid(at.getTime()) as Ulid;
+    const fields: TrainingLog = {
+      id,
+      propertyId: actor.propertyId,
+      createdAt: at,
+      updatedAt: at,
+      enrollmentId: enrollment.id,
+      loggedOn: input.day,
+      activity: step.label,
+      milestonesAchieved: [],
+      visibleToOwner: false,
+      routineStep: step.key,
+    };
+    return push(
+      db,
+      actor.propertyId,
+      deviceId,
+      "trainingLogs",
+      id,
+      "create",
+      {},
+      fields as unknown as Record<string, FieldValue>,
+    );
+  }
+
+  if (existing === undefined) return { ok: true };
+  return push(
+    db,
+    actor.propertyId,
+    deviceId,
+    "trainingLogs",
+    existing.id,
+    "delete",
+    existing as unknown as Record<string, FieldValue>,
+    softDelete(existing, at, actor.id, "Unticked") as unknown as Record<string, FieldValue>,
+  );
+}
+
+/** One change, through the same door `tickChore` and `applyPush` share. */
 async function push(
   db: Database,
   propertyId: Ulid,
   deviceId: string,
   entity: string,
   recordId: Ulid,
-  operation: "create" | "update",
+  operation: "create" | "update" | "delete",
   before: Record<string, FieldValue>,
   after: Record<string, FieldValue>,
 ): Promise<KioskActionOutcome> {

@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 
 import {
   diff,
+  displayNameOr,
   encodeUlid,
   systemClock,
   type Animal,
@@ -178,7 +179,10 @@ export async function breederLinkLive(
 
 export interface BreederCow {
   readonly id: Ulid;
+  /** What is on her ear tag (her name when she has no tag). */
   readonly tag: string;
+  /** Name and tag, for words: "Andromeda 6001A". */
+  readonly label: string;
   readonly tagColor?: TagColor | undefined;
   readonly secondTag?: string | undefined;
   readonly secondTagColor?: TagColor | undefined;
@@ -234,6 +238,7 @@ export interface BreederView {
   readonly needsBred: readonly {
     readonly id: Ulid;
     readonly tag: string;
+    readonly label: string;
     readonly standing: boolean;
     readonly firstSeen: Date;
     readonly breedBy: Date;
@@ -254,6 +259,8 @@ export interface BreederView {
 }
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
+/** "Andromeda 6001A": name and tag, the way every list of cattle reads (Eli, 2026-12-01). */
+const labelOf = (cow: Pick<Animal, "tagNumber" | "name">) => displayNameOr(cow, "No tag");
 
 /**
  * The farm's clock. The group's days, a heat's twelve hours and today's
@@ -364,6 +371,7 @@ export async function breederView(
     return {
       id: cow.id,
       tag: tagOf(cow),
+      label: labelOf(cow),
       tagColor: cow.tagColor,
       secondTag: cow.secondTag,
       secondTagColor: cow.secondTagColor,
@@ -402,6 +410,7 @@ export async function breederView(
       .map((cow) => ({
         id: cow.id,
         tag: tagOf(cow),
+        label: labelOf(cow),
         ours: false,
         done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
         sire: sireOf(facts, group, cow.id),
@@ -419,6 +428,7 @@ export async function breederView(
       batch.cows.map(({ cow, heat, breedBy }) => ({
         id: cow.id,
         tag: tagOf(cow),
+        label: labelOf(cow),
         standing: heat.standing,
         firstSeen: clock.off(heat.first),
         breedBy: clock.off(breedBy),

@@ -22,7 +22,9 @@ export function BullPicker({
   onSubmit,
   onCancel,
 }: {
-  readonly cow: Pick<BreederCow, "id" | "tag" | "ownerId" | "strawId" | "sire">;
+  readonly cow: Pick<BreederCow, "id" | "tag" | "ownerId" | "strawId" | "sire"> & {
+    readonly label?: string | undefined;
+  };
   readonly tank: readonly BreederStraw[];
   readonly mode: "breed" | "plan";
   readonly pending: boolean;
@@ -68,7 +70,7 @@ export function BullPicker({
       aria-labelledby={`${id}-title`}
     >
       <p id={`${id}-title`} className="font-heading text-3xl font-semibold text-ink">
-        {mode === "plan" ? `Bull for ${cow.tag}` : `Breed ${cow.tag}`}
+        {mode === "plan" ? `Bull for ${cow.label ?? cow.tag}` : `Breed ${cow.label ?? cow.tag}`}
       </p>
       {hers.length === 0 ? (
         <p className="text-density text-muted">

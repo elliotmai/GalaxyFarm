@@ -202,9 +202,19 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     untagged: number,
     ownerName?: string,
     tagColor?: TagColor,
+    returning: readonly Ulid[] = [],
   ): Promise<number> {
     const made: Ulid[] = [];
     const boarding = new Set<Ulid>();
+    // Picked from this owner's cattle on file: the same animal again, so her
+    // heats, breedings and calvings stay one history across the years.
+    for (const id of returning) {
+      const known = animals.records.find((animal) => animal.id === id);
+      if (known === undefined || known.ownerId !== drop.ownerId) continue;
+      if (known.status !== "boarding") await animalApi.update(known.id, { status: "boarding" });
+      boarding.add(known.id);
+      if (!drop.animalIds.includes(known.id) && !made.includes(known.id)) made.push(known.id);
+    }
     const fresh = {
       species: "cattle",
       sex: "female",
@@ -311,6 +321,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       head?: number | undefined;
       /** The colour of the tags typed in, when they are all one colour. */
       tagColor?: TagColor | undefined;
+      /** Their cows on file from earlier years, back again. */
+      returning?: readonly Ulid[] | undefined;
     }) {
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
@@ -333,9 +345,10 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       });
       if (!made.ok) return made;
       const tags = (input.tags ?? []).map((tag) => tag.trim()).filter((tag) => tag !== "");
-      const untagged = Math.max(0, (input.head ?? 0) - tags.length);
-      if (tags.length > 0 || untagged > 0) {
-        await admit(made.value, tags, untagged, input.ownerName, input.tagColor);
+      const returning = input.returning ?? [];
+      const untagged = Math.max(0, (input.head ?? 0) - tags.length - returning.length);
+      if (tags.length > 0 || untagged > 0 || returning.length > 0) {
+        await admit(made.value, tags, untagged, input.ownerName, input.tagColor, returning);
       }
       return made;
     },
@@ -347,6 +360,28 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     /** Their cows, by tag: each one a client animal of theirs, boarding here. */
     async addCattle(drop: GroupDropOff, tags: readonly string[], tagColor?: TagColor) {
       return admit(drop, tags, 0, undefined, tagColor);
+    },
+
+    /** Their cows on file from earlier years, back for this group. */
+    async addReturning(drop: GroupDropOff, ids: readonly Ulid[]) {
+      return admit(drop, [], 0, undefined, undefined, ids);
+    },
+
+    /**
+     * This owner's cattle on file that could come back: theirs, alive and not
+     * sold, and not already in this group.
+     */
+    returningFor(ownerId: Ulid | undefined) {
+      if (ownerId === undefined) return [];
+      const inGroup = new Set(groupDrops.flatMap((drop) => drop.animalIds));
+      return animals.records.filter(
+        (animal) =>
+          animal.species === "cattle" &&
+          animal.ownership === "client" &&
+          animal.ownerId === ownerId &&
+          !inGroup.has(animal.id) &&
+          !["sold", "deceased", "processed"].includes(animal.status),
+      );
     },
 
     /**
@@ -362,6 +397,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     async tagCow(
       id: Ulid,
       tags: {
+        name?: string | undefined;
         tagNumber: string;
         tagColor?: TagColor | undefined;
         secondTag?: string | undefined;
@@ -370,6 +406,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     ) {
       const second = tags.secondTag?.trim() || undefined;
       return animalApi.update(id, {
+        // Said even when empty, so clearing a name clears it.
+        name: tags.name?.trim() || undefined,
         tagNumber: tags.tagNumber.trim(),
         // Said even when empty, so taking a colour or second tag off clears it.
         tagColor: tags.tagColor,

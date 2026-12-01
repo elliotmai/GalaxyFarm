@@ -41,6 +41,11 @@ export const SEARCHABLE_FIELDS = {
   groupDropOffs: ["notes"],
   // A step is found through its cow and its group, never by typing.
   protocolStepLogs: [],
+  // A calf on the programme is found through her animal; notes and shows by
+  // what was written.
+  programEnrollments: ["ownerNotes"],
+  trainingLogs: ["activity", "notes"],
+  showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
   syncProtocols: ["name", "detail"],

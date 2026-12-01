@@ -3,10 +3,12 @@
 import Link from "next/link";
 
 import { PageHeader, buttonClass } from "@galaxy-farm/ui";
+import { formatMoney } from "@galaxy-farm/core";
 
 import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
 import { OfficeBoard } from "@/app/_components/office-board";
 import type { BreederView } from "@/lib/breeder-store";
+import type { ShowStringSummary } from "@/lib/glxy-portal-store";
 import type { OfficeNote, OfficeView } from "@/lib/office-store";
 
 /**
@@ -84,6 +86,8 @@ export function BusinessScreen({
   officeUnavailable,
   notes,
   notesUnavailable,
+  showString,
+  showStringUnavailable,
 }: {
   readonly group: BreederView;
   readonly groupUnavailable: boolean;
@@ -94,6 +98,8 @@ export function BusinessScreen({
   readonly officeUnavailable: boolean;
   readonly notes: readonly OfficeNote[];
   readonly notesUnavailable: boolean;
+  readonly showString: ShowStringSummary;
+  readonly showStringUnavailable: boolean;
 }) {
   const ours = group.cows.filter((cow) => cow.ours).length;
   const theirs = group.cows.length - ours;
@@ -103,7 +109,7 @@ export function BusinessScreen({
     <>
       <PageHeader
         title="Business"
-        subtitle="ZNT breeding: the group, requests, the tank and the office. Dad is the contact."
+        subtitle="ZNT breeding (Dad is the contact) and GLXY show prep (Eli is the contact)."
         actions={
           <Link href="/breeder/office" className={buttonClass("secondary")}>
             Open the office screen
@@ -143,7 +149,38 @@ export function BusinessScreen({
                 <p className="text-density text-ink">
                   Breed now:{" "}
                   <span className="font-semibold">
-                    {group.needsBred.map((cow) => cow.tag).join(", ")}
+                    {group.needsBred.map((cow) => cow.label).join(", ")}
+                  </span>
+                </p>
+              )}
+            </>
+          )}
+        </Block>
+
+        <Block title="GLXY show string" href="/admin/glxy" action="Open the show string">
+          {showStringUnavailable ? (
+            <p className="text-density text-danger">
+              The show string could not be loaded just now.
+            </p>
+          ) : showString.onProgramme === 0 ? (
+            <p className="text-density text-muted">
+              No calves on the programme. Put one on from the show string.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-x-8 gap-y-3">
+                <Figure value={showString.onProgramme} label="On the programme" />
+                <Figure value={showString.customers} label="Customers'" />
+                <Figure
+                  value={showString.stepsToday - showString.doneToday}
+                  label="Barn day steps left"
+                />
+              </div>
+              {showString.running === 0 ? null : (
+                <p className="text-density text-ink">
+                  Customers&apos; bills so far:{" "}
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney({ cents: showString.running })}
                   </span>
                 </p>
               )}

@@ -49,6 +49,9 @@ export const LOCAL_STORES = [
   "breedingGroups",
   "groupDropOffs",
   "protocolStepLogs",
+  "programEnrollments",
+  "trainingLogs",
+  "showEntries",
   "medInventory",
   "semenInventory",
   "syncProtocols",
@@ -133,8 +136,10 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  *      housesitter board leads with (§5.10).
  * 18 — breeding groups: the round, the owners' drop-offs and each protocol
  *      step done for a cow (§5.2).
+ * 19 — GLXY's show string: each calf on the programme, what was worked on and
+ *      each barn day step ticked, and the shows (§5.7).
  */
-export const LOCAL_SCHEMA_VERSION = 18;
+export const LOCAL_SCHEMA_VERSION = 19;
 
 /**
  * Which fields each entity's search box looks at.
@@ -161,6 +166,9 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   breedingGroups: ["name", "notes"],
   groupDropOffs: ["notes"],
   protocolStepLogs: [],
+  programEnrollments: ["ownerNotes"],
+  trainingLogs: ["activity", "notes"],
+  showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
   syncProtocols: ["name", "detail"],

@@ -1,25 +1,18 @@
-import { KioskBackLink } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { redirect } from "next/navigation";
 
-import { PagePlaceholder } from "../../../_components/page-placeholder";
+import { BarnDayScreen } from "@/app/(kiosk)/kiosk/program-day/barn-day-screen";
+import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Program Day Sheet" };
+export const metadata = { title: "Barn day" };
 
 /**
- * The show program's daily routine as a calf × activity grid (spec §4.4,
- * §5.7 "ProgramSchedule"). Genuinely not built anywhere yet — `ProgramSchedule`
- * itself is business-module scope the roadmap places in Phase 5, and that
- * module's application layer is still an empty scaffold. The other five
- * boards are real because their domain layers already exist; this one stays
- * an honest placeholder rather than inventing a schedule model ahead of the
- * business module that is supposed to define it.
+ * GLXY's barn day board (spec §4.4, §5.7; Eli, 2026-12-01): every show calf's
+ * routine as a step × calf grid, ticked as it is done. The route keeps its
+ * old name so a screen locked to it keeps working.
  */
-export default function KioskProgramDayPage() {
-  // The way back still matters on a board with nothing on it: a screen that
-  // lands here has no other route to the picker.
-  return (
-    <div className="flex flex-col gap-density">
-      <KioskBackLink />
-      <PagePlaceholder title={"Program Day Sheet"} route={"/kiosk/program-day"} phase={"Phase 5"} />
-    </div>
-  );
+export default async function KioskBarnDayPage() {
+  const actor = await currentActor();
+  if (actor === undefined) redirect("/kiosk/pair?next=/kiosk/program-day");
+
+  return <BarnDayScreen propertyId={actor.propertyId} />;
 }

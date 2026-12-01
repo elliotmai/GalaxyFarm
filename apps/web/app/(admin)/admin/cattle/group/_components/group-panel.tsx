@@ -14,7 +14,13 @@ import {
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { TIMES_OF_DAY, type TagColor, type TimeOfDay, type Ulid } from "@galaxy-farm/core";
+import {
+  TIMES_OF_DAY,
+  type Animal,
+  type TagColor,
+  type TimeOfDay,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   bredInGroup,
   byTag,
@@ -227,6 +233,17 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   );
   const untagged = cows.filter((cow) => cow.tagNumber === undefined);
   const taggingCow = cows.find((cow) => cow.id === tagging);
+  const onFile = api.returningFor(drop.ownerId).sort(byTag);
+  const [backAgain, setBackAgain] = useState<ReadonlySet<Ulid>>(() => new Set());
+
+  async function addBack() {
+    if (backAgain.size === 0) return;
+    setBusy(true);
+    const made = await api.addReturning(drop, [...backAgain]);
+    setBusy(false);
+    setBackAgain(new Set());
+    show({ message: `${made} back for ${owner?.name ?? "this owner"}`, tone: "success" });
+  }
 
   async function add() {
     const fresh = tags.map((tag) => tag.trim()).filter((tag) => tag !== "" && !known.has(tag));
@@ -329,7 +346,18 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   key={cow.id}
                   className="flex overflow-hidden rounded-density border border-rule bg-canvas"
                 >
-                  <EarTag animal={cow} />
+                  {drop.pickedUpOn === undefined ? (
+                    <button
+                      type="button"
+                      onClick={() => setTagging(cow.id)}
+                      aria-label={`Edit ${cowLabel(cow)}`}
+                      className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                    >
+                      <EarTag animal={cow} />
+                    </button>
+                  ) : (
+                    <EarTag animal={cow} />
+                  )}
                 </li>
               ),
             )}
@@ -420,6 +448,21 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       ) : drop.pickedUpOn === undefined && !onSite ? (
         <fieldset className="flex flex-col gap-3 border-t border-rule pt-3">
           <legend className="sr-only">More of their cattle</legend>
+          {onFile.length === 0 ? null : (
+            <div className="flex flex-col gap-2">
+              <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
+              <div>
+                <Button
+                  variant="secondary"
+                  busy={busy}
+                  disabled={backAgain.size === 0}
+                  onClick={() => void addBack()}
+                >
+                  Add {backAgain.size === 0 ? "them" : backAgain.size} back
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
@@ -472,11 +515,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onSave={async (tags) => {
             const result = await api.tagCow(taggingCow.id, tags);
             if (!result.ok) {
-              show({ message: "Could not save the tag", tone: "danger" });
+              show({ message: "Could not save her details", tone: "danger" });
               return;
             }
             show({
-              message: `${cowLabel(taggingCow)} is tag ${tags.tagNumber}${tags.secondTag ? ` and ${tags.secondTag}` : ""}`,
+              message: `Saved ${cowLabel({ name: tags.name, tagNumber: tags.tagNumber })}${tags.secondTag ? `, second tag ${tags.secondTag}` : ""}`,
               tone: "success",
             });
             setTagging(undefined);
@@ -488,16 +531,72 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   );
 }
 
-/** The tags read off a cow that came in without one, put in later. */
+/**
+ * This owner's cows on file from earlier groups, ticked as they come off the
+ * trailer. The same animal again, never a new one each year.
+ */
+function ReturningPicker({
+  cows,
+  chosen,
+  onChange,
+}: {
+  cows: readonly Animal[];
+  chosen: ReadonlySet<Ulid>;
+  onChange: (next: ReadonlySet<Ulid>) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const shown = cows.filter((cow) => matchesTag(cow, query));
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-density border border-rule p-3">
+      <legend className="px-1 text-sm font-semibold text-ink">
+        Back again: their cows from before
+      </legend>
+      {cows.length < SEARCH_FROM ? null : (
+        <TagSearch value={query} onChange={setQuery} count={cows.length} shown={shown.length} />
+      )}
+      <div className="grid grid-cols-2 gap-x-density sm:grid-cols-3">
+        {shown.map((cow) => (
+          <Checkbox
+            key={cow.id}
+            label={cowLabel(cow)}
+            checked={chosen.has(cow.id)}
+            onChange={(event) => {
+              const next = new Set(chosen);
+              if (event.target.checked) next.add(cow.id);
+              // crud-guard: allow-unconfirmed — a Set of ticks on screen, nothing saved.
+              else next.delete(cow.id);
+              onChange(next);
+            }}
+          />
+        ))}
+      </div>
+      <p className="text-sm text-muted">
+        Tap a cow on their card after to fix her tag or name if it changed.
+      </p>
+    </fieldset>
+  );
+}
+
+/**
+ * A cow's name and tags, put in or fixed at the trailer: the tag read off a
+ * cow that came in without one, or a returning cow's new tag this year.
+ */
 function TagCow({
   cow,
   taken,
   onSave,
   onClose,
 }: {
-  cow: { name?: string | undefined; tagNumber?: string | undefined };
+  cow: {
+    name?: string | undefined;
+    tagNumber?: string | undefined;
+    tagColor?: TagColor | undefined;
+    secondTag?: string | undefined;
+    secondTagColor?: TagColor | undefined;
+  };
   taken: ReadonlySet<string>;
   onSave: (tags: {
+    name?: string | undefined;
     tagNumber: string;
     tagColor?: TagColor | undefined;
     secondTag?: string | undefined;
@@ -506,12 +605,14 @@ function TagCow({
   onClose: () => void;
 }) {
   const formId = useId();
-  const [tag, setTag] = useState("");
-  const [color, setColor] = useState<TagColor | undefined>(undefined);
-  const [second, setSecond] = useState("");
-  const [secondColor, setSecondColor] = useState<TagColor | undefined>(undefined);
+  const [name, setName] = useState(cow.name ?? "");
+  const [tag, setTag] = useState(cow.tagNumber ?? "");
+  const [color, setColor] = useState<TagColor | undefined>(cow.tagColor);
+  const [second, setSecond] = useState(cow.secondTag ?? "");
+  const [secondColor, setSecondColor] = useState<TagColor | undefined>(cow.secondTagColor);
   const [busy, setBusy] = useState(false);
-  const clash = taken.has(tag.trim());
+  // Her own tag is not a clash with herself.
+  const clash = tag.trim() !== cow.tagNumber && taken.has(tag.trim());
   const error =
     tag.trim() === ""
       ? undefined
@@ -524,6 +625,7 @@ function TagCow({
     if (tag.trim() === "" || clash) return;
     setBusy(true);
     await onSave({
+      name: name.trim() === "" ? undefined : name.trim(),
       tagNumber: tag.trim(),
       tagColor: color,
       secondTag: second.trim() === "" ? undefined : second.trim(),
@@ -534,13 +636,13 @@ function TagCow({
 
   return (
     <Modal
-      title={`Tags for ${cowLabel(cow)}`}
-      description="What is in her ears. Her breeding and heats carry over."
+      title={cowLabel(cow)}
+      description="Her name and what is in her ears this year. Her breeding, heats and calvings carry over."
       onClose={onClose}
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy} disabled={clash}>
-            Save tags
+            Save
           </Button>
           <Button onClick={onClose}>Cancel</Button>
         </>
@@ -552,11 +654,17 @@ function TagCow({
         className="flex flex-col gap-density"
       >
         <TextInput
+          label="Name"
+          hint="If the owner calls her something."
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <TextInput
           label="Tag"
           value={tag}
           onChange={(event) => setTag(event.target.value)}
           required
-          autoFocus
+          autoFocus={cow.tagNumber === undefined}
           {...(error === undefined ? {} : { error })}
         />
         <TagColorPicker label="Tag colour" value={color} onChange={setColor} />
@@ -595,6 +703,11 @@ function AddOwner({
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const existing = api.contacts.find((contact) => contact.id === owner);
+  // Their cows from earlier years, so a returning cow is the same animal
+  // again rather than a new one every group.
+  const onFile = api.returningFor(existing?.id as Ulid | undefined).sort(byTag);
+  const [backAgain, setBackAgain] = useState<ReadonlySet<Ulid>>(() => new Set());
+  const returning = onFile.filter((cow) => backAgain.has(cow.id)).map((cow) => cow.id);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -610,14 +723,15 @@ function AddOwner({
       pickUpOn: fromDateInput(pickUpOn),
       tags,
       tagColor,
-      head: Math.max(tags.length, Number.parseInt(head, 10) || 0),
+      returning,
+      head: Math.max(tags.length + returning.length, Number.parseInt(head, 10) || 0),
     });
     setBusy(false);
     if (!result.ok) {
       show({ message: "Could not add the owner", tone: "danger" });
       return;
     }
-    const count = Math.max(tags.length, Number.parseInt(head, 10) || 0);
+    const count = Math.max(tags.length + returning.length, Number.parseInt(head, 10) || 0);
     show({
       message:
         count === 0
@@ -664,6 +778,9 @@ function AddOwner({
             onChange={(event) => setPhone(event.target.value)}
           />
         ) : null}
+        {onFile.length === 0 ? null : (
+          <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
+        )}
         <TextInput
           label="How many head came off"
           type="number"
@@ -672,11 +789,11 @@ function AddOwner({
           max={200}
           value={head}
           onChange={(event) => setHead(event.target.value)}
-          hint="Leave it blank if you are adding them by tag below."
+          hint="Leave it blank if you are adding them by tag or picking them above."
         />
         <TagInput
-          label="Tags, if you can read them"
-          hint="Type a tag and press Enter. Any you miss are counted in without one."
+          label={onFile.length === 0 ? "Tags, if you can read them" : "New cows' tags"}
+          hint="Type a tag and press Enter. A tag they have had here before is the same cow again."
           value={tags}
           onChange={setTags}
         />

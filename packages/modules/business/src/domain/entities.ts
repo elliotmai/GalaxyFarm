@@ -134,7 +134,12 @@ export const boardingAgreementSchema = baseRecordSchema
 
 export interface ProgramEnrollment extends BaseRecord {
   readonly animalId: Ulid;
-  /** Absent for your own calves, which is the whole point of §12 decision 11. */
+  /**
+   * The owner, as a contact. Absent for your own calves, which is the whole
+   * point of §12 decision 11. A contact rather than a `Customer` row because
+   * the breeding side already keeps its customers as contacts tagged
+   * "customer", and GLXY shares them (Eli, 2026-12-01).
+   */
   readonly customerId?: Ulid | undefined;
   readonly agreementId?: Ulid | undefined;
   readonly halterColor: string;
@@ -147,6 +152,14 @@ export interface ProgramEnrollment extends BaseRecord {
   readonly dropOffDate?: Date | undefined;
   readonly estPickupDate?: Date | undefined;
   readonly ownerNotes?: string | undefined;
+  /** Feed, per day on the programme: billed daily (Eli, 2026-12-01). */
+  readonly dailyFeedRate?: Money | undefined;
+  /** The service, per day, by the package agreed. */
+  readonly dailyServiceRate?: Money | undefined;
+  /** Can lead from the barn to the washrack; one that cannot is tied in the chute. */
+  readonly walks?: boolean | undefined;
+  /** Set when the calf leaves the programme; the bill stops counting here. */
+  readonly endedOn?: Date | undefined;
   readonly active: boolean;
 }
 
@@ -168,6 +181,10 @@ export const programEnrollmentSchema = baseRecordSchema
     dropOffDate: z.coerce.date().optional(),
     estPickupDate: z.coerce.date().optional(),
     ownerNotes: z.string().max(5000).optional(),
+    dailyFeedRate: moneySchema.optional(),
+    dailyServiceRate: moneySchema.optional(),
+    walks: z.boolean().optional(),
+    endedOn: z.coerce.date().optional(),
     active: z.boolean(),
   })
   .refine(
@@ -192,6 +209,12 @@ export interface TrainingLog extends BaseRecord {
   readonly notes?: string | undefined;
   /** Own-calf progress stays internal (§5.7). */
   readonly visibleToOwner: boolean;
+  /**
+   * Set when this is a tick on the barn day board (`BARN_STEPS`) rather than
+   * a note somebody wrote: the day's routine, done. Kept apart so the owner's
+   * progress page reads as notes, with the routine as a count of days.
+   */
+  readonly routineStep?: string | undefined;
 }
 
 export const trainingLogSchema = baseRecordSchema.extend({
@@ -202,6 +225,7 @@ export const trainingLogSchema = baseRecordSchema.extend({
   milestonesAchieved: z.array(z.enum(MILESTONES)),
   notes: z.string().max(5000).optional(),
   visibleToOwner: z.boolean(),
+  routineStep: z.string().max(60).optional(),
 }) as unknown as z.ZodType<TrainingLog>;
 
 /** When each milestone was first reached, which is what the customer view shows. */
@@ -232,6 +256,8 @@ export interface ShowEntry extends BaseRecord {
   readonly requestUsToShow: boolean;
   readonly approved?: boolean | undefined;
   readonly notes?: string | undefined;
+  /** How it went: "Reserve champion heifer", "3rd of 11". Owners see it. */
+  readonly result?: string | undefined;
 }
 
 export const showEntrySchema = baseRecordSchema.extend({
@@ -242,6 +268,7 @@ export const showEntrySchema = baseRecordSchema.extend({
   requestUsToShow: z.boolean(),
   approved: z.boolean().optional(),
   notes: z.string().max(2000).optional(),
+  result: z.string().max(200).optional(),
 }) as unknown as z.ZodType<ShowEntry>;
 
 export interface LiabilityForm extends BaseRecord {
