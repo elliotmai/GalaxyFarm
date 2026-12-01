@@ -25,6 +25,7 @@ import {
   type CalendarEvent,
   type CalendarModule,
   type ChoreTemplate,
+  type Contact,
   type FeedingPlan,
   type PurchaseCandidate,
   type Task,
@@ -32,8 +33,10 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import type {
+  BreedingGroup,
   BreedingRecord,
   CalvingRecord,
+  GroupDropOff,
   HealthRecord,
   MedInventory,
   SyncProtocol,
@@ -142,6 +145,9 @@ export function CalendarScreen({
   const { records: plantings } = useRecords<Planting>("plantings", query);
   const { records: varieties } = useRecords<Variety>("varieties", query);
   const { records: crops } = useRecords<Crop>("crops", query);
+  const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
 
   const calendarEvents = useMutations<CalendarEvent>(
     "calendarEvents",
@@ -199,6 +205,9 @@ export function CalendarScreen({
           plantings,
           varieties,
           crops,
+          groups,
+          dropOffs,
+          contacts,
         },
         { from: period.from, days: period.days, now },
       ),
@@ -226,6 +235,9 @@ export function CalendarScreen({
       plantings,
       varieties,
       crops,
+      groups,
+      dropOffs,
+      contacts,
       period,
       now,
     ],

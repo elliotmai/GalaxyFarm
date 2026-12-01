@@ -7,14 +7,13 @@ import type { ReactNode } from "react";
 import { Logomark } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 
-import { LOG_HREF, NAV, destinationFor } from "@/app/(admin)/_components/nav-groups";
+import { BAR, LOG_HREF, barDestinationFor } from "@/app/(admin)/_components/nav-groups";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { markMove } from "@/app/(admin)/_components/back-link";
 import { SyncStatus } from "@/app/(admin)/_components/sync-status";
 import { useSearchPalette } from "@/app/(admin)/_components/search-palette";
 import { ShareButton } from "@/app/(admin)/_components/share-button";
 import { useFarmName } from "@/lib/branding";
-import { useAnimalHome } from "@/lib/use-animal-home";
 
 export { NAV, isCurrent } from "@/app/(admin)/_components/nav-groups";
 
@@ -52,6 +51,19 @@ const ICONS: Readonly<Record<string, ReactNode>> = {
     </>
   ),
   "/admin/feed": <path d="M3 18l6-9 4 6 3-4 5 7z" />,
+  "/admin/home": (
+    <>
+      <path d="M3 11l9-7 9 7" />
+      <path d="M5 10v10h14V10" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  "/admin/znt": (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" />
+    </>
+  ),
   "/admin/more": (
     <>
       <circle cx="5" cy="12" r="1.5" />
@@ -124,14 +136,12 @@ export function AdminNav({
   readonly farmName: string;
 }) {
   const pathname = usePathname();
-  const current = destinationFor(pathname);
+  const current = barDestinationFor(pathname);
   // Read here rather than passed down from the layout: the layout is a server
   // component and cannot see the device, so a name saved in Settings would sit
   // there unread until a deploy.
   const name = useFarmName(propertyId, farmName);
   const search = useSearchPalette();
-  // Animals reopens the species last looked at (decision 45).
-  const animalHome = useAnimalHome();
 
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
@@ -183,13 +193,13 @@ export function AdminNav({
         </div>
 
         <div className="mt-2 flex flex-col gap-1">
-          {NAV.map((destination) => {
+          {BAR.map((destination) => {
             const here = current?.href === destination.href;
 
             return (
               <Link
                 key={destination.href}
-                href={destination.href === "/admin/animals" ? animalHome : destination.href}
+                href={destination.href}
                 // A tab change is a fresh start: no Back into the place left.
                 onClick={() => markMove("tab")}
                 // See `next.config.ts`. Next's default stops a dynamic route's
@@ -226,14 +236,13 @@ export function AdminNav({
  */
 export function BottomTabs() {
   const pathname = usePathname();
-  const animalHome = useAnimalHome();
-  const current = destinationFor(pathname);
-  const tab = (destination: (typeof NAV)[number]) => {
+  const current = barDestinationFor(pathname);
+  const tab = (destination: (typeof BAR)[number]) => {
     const here = current?.href === destination.href;
     return (
       <Link
         key={destination.href}
-        href={destination.href === "/admin/animals" ? animalHome : destination.href}
+        href={destination.href}
         // A tab change is a fresh start: no Back into the place left.
         onClick={() => markMove("tab")}
         prefetch
@@ -253,7 +262,7 @@ export function BottomTabs() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 flex items-end border-t border-rule bg-panel px-1 pb-[var(--safe-bottom)] md:hidden"
     >
-      {NAV.slice(0, 2).map(tab)}
+      {BAR.slice(0, 2).map(tab)}
       <Link
         href={logHref({ from: pathname })}
         prefetch
@@ -266,7 +275,7 @@ export function BottomTabs() {
         </span>
         Log
       </Link>
-      {NAV.slice(2).map(tab)}
+      {BAR.slice(2).map(tab)}
     </nav>
   );
 }

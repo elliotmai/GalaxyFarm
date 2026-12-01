@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
+  breedingBatches,
   catchList,
   phaseOf,
   protocolTimeline,
@@ -17,7 +18,7 @@ import {
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
-import { formatDay, formatTime, tagOf } from "./format";
+import { batchLabel, formatDay, formatTime, tagOf } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -185,39 +186,43 @@ function BreedJob({
     });
   }
 
+  const now = new Date();
   return (
-    <Section
-      title="Breed"
-      description="In heat now. Breed about twelve hours after she was first seen."
-    >
-      <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-        {job.cows.map(({ cow, heat, breedBy }) => (
-          <li
-            key={cow.id}
-            className="flex items-center justify-between gap-density px-density py-2"
-          >
-            <span className="flex flex-col">
-              <span className="flex items-center gap-3">
-                <span className="flex overflow-hidden rounded-density border border-rule">
-                  <EarTag animal={cow} />
+    <>
+      {breedingBatches(job.cows, now).map((batch) => (
+        <Section
+          key={batch.at.getTime()}
+          title={`${batchLabel(batch.at, batch.late, now)}: ${batch.cows.length}`}
+          description="Cows whose heats line up, bred in one go. Every cow is inside her window."
+        >
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+            {batch.cows.map(({ cow, heat }) => (
+              <li
+                key={cow.id}
+                className="flex items-center justify-between gap-density px-density py-2"
+              >
+                <span className="flex flex-col">
+                  <span className="flex items-center gap-3">
+                    <span className="flex overflow-hidden rounded-density border border-rule">
+                      <EarTag animal={cow} />
+                    </span>
+                    {heat.standing ? (
+                      <Pill tone="danger">Standing</Pill>
+                    ) : (
+                      <Pill tone="action">Patch</Pill>
+                    )}
+                  </span>
+                  <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
-                {heat.standing ? (
-                  <Pill tone="danger">Standing</Pill>
-                ) : (
-                  <Pill tone="action">Patch</Pill>
-                )}
-              </span>
-              <span className="text-sm text-muted">
-                First seen {formatTime(heat.first)} · breed by {formatTime(breedBy)}
-              </span>
-            </span>
-            <Button variant="primary" onClick={() => void bred(cow)}>
-              Bred
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Section>
+                <Button variant="primary" onClick={() => void bred(cow)}>
+                  Bred
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ))}
+    </>
   );
 }
 

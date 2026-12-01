@@ -43,6 +43,9 @@ import {
   type PeopleNames,
 } from "@/app/(admin)/admin/_components/chores-card";
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
+import { BreedingGroupCard } from "@/app/(admin)/admin/_components/breeding-group-card";
+import { TodayOffice, type OfficeNotes } from "@/app/(admin)/admin/_components/today-office";
+import { useTodayFocus } from "@/lib/today-focus";
 import {
   WeaningPanel,
   useWeaningWatch,
@@ -77,11 +80,14 @@ export function Dashboard({
   propertyId,
   actorId,
   names,
+  office,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   /** Who ticked what, resolved on the server; never rejects. */
   readonly names?: Promise<PeopleNames> | undefined;
+  /** The office whiteboard, read on the server; never rejects. */
+  readonly office?: Promise<OfficeNotes> | undefined;
 }) {
   const query = { propertyId };
   const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
@@ -123,6 +129,7 @@ export function Dashboard({
       propertyId={propertyId}
       actorId={actorId}
       names={names}
+      office={office}
       zones={zones}
       animals={animals}
       assignments={assignments}
@@ -298,6 +305,7 @@ function Today({
   propertyId,
   actorId,
   names,
+  office,
   zones,
   animals,
   assignments,
@@ -305,6 +313,7 @@ function Today({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
+  readonly office: Promise<OfficeNotes> | undefined;
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly assignments: readonly ZoneAssignment[];
@@ -312,6 +321,8 @@ function Today({
   const calving = useCalvingWatch(propertyId);
   const weaning = useWeaningWatch(propertyId);
   const chores = useChoreSheet(propertyId, actorId);
+  // Whose phone this is decides what leads (lib/today-focus.ts).
+  const [focus] = useTodayFocus();
 
   // Pens hold stock, not pets (§5.8). A dog with a placement behind him — a
   // mis-drag on the property map writes one — must not put a pen "in use" or
@@ -382,6 +393,9 @@ function Today({
 
       {needs.length === 0 ? null : <NeedsYou needs={needs} />}
 
+      {focus === "farm" ? null : <BreedingGroupCard propertyId={propertyId} actorId={actorId} />}
+      {focus === "business" && office !== undefined ? <TodayOffice notes={office} open /> : null}
+
       {chores.progress.total === 0 ? (
         <p className="rounded-density border border-rule bg-panel px-4 py-3 text-sm text-muted">
           Nothing on today&apos;s list.{" "}
@@ -429,6 +443,11 @@ function Today({
           )}
         </div>
       )}
+
+      {focus === "farm" ? <BreedingGroupCard propertyId={propertyId} actorId={actorId} /> : null}
+      {focus !== "business" && office !== undefined ? (
+        <TodayOffice notes={office} open={false} />
+      ) : null}
 
       {allClear === undefined ? null : <AllClear>{allClear}</AllClear>}
 

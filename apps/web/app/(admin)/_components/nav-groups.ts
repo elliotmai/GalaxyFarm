@@ -46,6 +46,12 @@ export interface NavDestination extends NavItem {
    * still draw their strip below.
    */
   readonly titleSwitches?: boolean;
+  /**
+   * Not a tab of its own: Animals and Farm are both reached through Home
+   * (Eli, 2026-12-01: "today, home (which includes our animals and farm),
+   * business, more"). They keep their strips; the bar lights Home for them.
+   */
+  readonly underHome?: boolean;
 }
 
 /**
@@ -75,6 +81,7 @@ export const NAV: readonly NavDestination[] = [
     href: "/admin/animals",
     label: "Animals",
     glyph: "✦",
+    underHome: true,
     quietLanding: true,
     titleSwitches: true,
     sections: [
@@ -96,6 +103,7 @@ export const NAV: readonly NavDestination[] = [
     href: "/admin/feed",
     label: "Farm",
     glyph: "▢",
+    underHome: true,
     sections: [
       { href: "/admin/feed", label: "Feed" },
       { href: "/admin/pastures", label: "Pastures and water" },
@@ -103,6 +111,29 @@ export const NAV: readonly NavDestination[] = [
       { href: "/admin/supplies", label: "Supplies" },
       { href: "/admin/equipment", label: "Equipment", owns: ["/admin/equipment/"] },
       { href: "/admin/garden/plantings", label: "Garden" },
+    ],
+  },
+  {
+    // Our own place: every animal of ours and what the farm runs on.
+    href: "/admin/home",
+    label: "Home",
+    glyph: "⌂",
+    sections: [{ href: "/admin/home", label: "Home" }],
+  },
+  {
+    // The work done for other people: ZNT now, halter breaking later. The
+    // breeding group, the tank and the customers live here rather than as tabs
+    // of our own herd, because that is whose work they are.
+    href: "/admin/znt",
+    label: "Business",
+    glyph: "◆",
+    sections: [
+      { href: "/admin/znt", label: "ZNT" },
+      { href: "/admin/cattle/group", label: "Breeding group" },
+      { href: "/admin/customers", label: "Customers" },
+      { href: "/admin/cattle/supplies", label: "Tank" },
+      { href: "/admin/breeding", label: "Breeding plans", owns: ["/admin/breeding/"] },
+      { href: "/admin/contacts", label: "People" },
     ],
   },
   {
@@ -130,37 +161,20 @@ export interface MoreGroup {
 
 export const MORE: readonly MoreGroup[] = [
   {
-    label: "ZNT",
-    items: [
-      {
-        href: "/admin/znt",
-        label: "ZNT",
-        hint: "The breeding business: group, customers, tank and the office",
-      },
-    ],
-  },
-  {
     label: "Seasonal · best at a desk",
     items: [
-      {
-        href: "/admin/breeding",
-        label: "Breeding",
-        hint: "Pairings, catalog, ancestors and the semen tank",
-      },
       { href: "/admin/reports", label: "Reports", hint: "Costs, sales and the year in numbers" },
       { href: "/admin/calendar", label: "Calendar", hint: "Every dated thing on the place" },
     ],
   },
   {
-    label: "People",
+    label: "People and boarding",
     items: [
-      { href: "/admin/contacts", label: "Contacts", hint: "Vet, AI tech, feed store, hauler" },
       {
         href: "/admin/housesitter",
         label: "Housesitter",
         hint: "The guide, trips and the sitter link",
       },
-      { href: "/admin/customers", label: "Customers", hint: "Sign-ups and service requests" },
       { href: "/admin/business/clients", label: "Clients", hint: "Boarding customers" },
       { href: "/admin/business/program", label: "Program roster", hint: "Who is in the program" },
       { href: "/admin/business/schedule", label: "Day schedule", hint: "The boarding day" },
@@ -199,13 +213,11 @@ export const UTILITY: readonly NavItem[] = MORE.flatMap((group) => group.items);
 export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/cattle": [
     { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
-    { href: "/admin/cattle/group", label: "Breeding group" },
     { href: "/admin/cattle/breeding", label: "Breeding" },
     { href: "/admin/cattle/calving", label: "Calving" },
     { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/weights", label: "Weights" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
-    { href: "/admin/cattle/supplies", label: "Tank and fridge" },
     { href: "/admin/cattle/sales", label: "Sales" },
     { href: "/admin/cattle/ancestors", label: "Ancestors" },
     { href: "/admin/cattle/catalog", label: "Catalog" },
@@ -315,6 +327,16 @@ export function destinationFor(pathname: string): NavDestination | undefined {
   return fromMore ? NAV.find((destination) => destination.href === "/admin/more") : undefined;
 }
 
+/** The tabs on the bar and the rail: Today, Home, Business, More. */
+export const BAR: readonly NavDestination[] = NAV.filter((destination) => !destination.underHome);
+
+/** Which bar tab to light: Home stands in for Animals and Farm. */
+export function barDestinationFor(pathname: string): NavDestination | undefined {
+  const found = destinationFor(pathname);
+  if (found?.underHome === true) return BAR.find((tab) => tab.href === "/admin/home");
+  return found;
+}
+
 /** The section within that destination, which owns the second strip. */
 export function sectionFor(pathname: string): NavItem | undefined {
   const destination = destinationFor(pathname);
@@ -361,10 +383,8 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     {
       label: "Breeding",
       views: [
-        "/admin/cattle/group",
         "/admin/cattle/breeding",
         "/admin/cattle/calving",
-        "/admin/cattle/supplies",
         "/admin/cattle/ancestors",
         "/admin/cattle/catalog",
         "/admin/cattle/candidates",

@@ -219,7 +219,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
           <p className="text-muted">Nobody in heat right now.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-            {inHeat.map(({ cow: hot, heat, breedBy }) => (
+            {inHeat.map(({ cow: hot, heat }) => (
               <li
                 key={hot.id}
                 className="flex items-center justify-between gap-density px-density py-2"
@@ -235,9 +235,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       <Pill tone="action">Patch</Pill>
                     )}
                   </span>
-                  <span className="text-sm text-muted">
-                    First seen {formatTime(heat.first)} · breed by {formatTime(breedBy)}
-                  </span>
+                  <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
                 <Button onClick={() => setPicked(hot.id)}>Choose</Button>
               </li>

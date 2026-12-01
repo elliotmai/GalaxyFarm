@@ -480,6 +480,70 @@ export function needsBred<A extends GroupCow>(
 }
 
 /* ------------------------------------------------------------------------
+ * Breeding batches
+ * ---------------------------------------------------------------------- */
+
+/**
+ * When a cow can be bred, from when her heat was first seen: 6 to 18 hours
+ * after, best at 12 (the AM/PM rule's middle). A breeding time inside every
+ * cow's window catches them all.
+ */
+export const BREED_WINDOW_MS = { from: 6 * 60 * 60 * 1000, to: 18 * 60 * 60 * 1000 } as const;
+
+export interface BreedingBatch<A> {
+  /** When to breed this batch: as near each cow's best time as the batch allows. */
+  readonly at: Date;
+  /** Past the end of at least one cow's window: breed now. */
+  readonly late: boolean;
+  readonly cows: readonly InHeat<A>[];
+}
+
+/**
+ * The fewest breeding times that still catch every cow in heat (Eli: "grouped
+ * by when they came into heat, trying to minimize breeding batches while not
+ * missing any cows").
+ *
+ * Each cow's window runs from 6 to 18 hours after her heat was first seen,
+ * never earlier than now. Taking the cow whose window closes first and putting
+ * every cow whose window is already open by then in her batch gives the fewest
+ * batches (the classic earliest-deadline cover). Within a batch the time is
+ * the cows' best time (12 hours after heat) on average, pulled inside the
+ * batch's shared window. A cow whose window has already closed is bred now.
+ */
+export function breedingBatches<A>(inHeat: readonly InHeat<A>[], now: Date): BreedingBatch<A>[] {
+  const windows = inHeat
+    .map((hot) => {
+      const first = hot.heat.first.getTime();
+      const end = first + BREED_WINDOW_MS.to;
+      return {
+        hot,
+        start: Math.max(first + BREED_WINDOW_MS.from, now.getTime()),
+        end: Math.max(end, now.getTime()),
+        late: end < now.getTime(),
+        best: first + BREED_AFTER_HEAT_MS,
+      };
+    })
+    .sort((a, b) => a.end - b.end || a.start - b.start);
+
+  const batches: BreedingBatch<A>[] = [];
+  let left = windows;
+  while (left.length > 0) {
+    const closesFirst = left[0]!.end;
+    const batch = left.filter((cow) => cow.start <= closesFirst);
+    left = left.filter((cow) => cow.start > closesFirst);
+    const from = Math.max(...batch.map((cow) => cow.start));
+    const to = Math.min(...batch.map((cow) => cow.end));
+    const best = batch.reduce((sum, cow) => sum + cow.best, 0) / batch.length;
+    batches.push({
+      at: new Date(Math.min(to, Math.max(from, best))),
+      late: batch.some((cow) => cow.late),
+      cows: batch.map((cow) => cow.hot),
+    });
+  }
+  return batches.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/* ------------------------------------------------------------------------
  * The catch list
  * ---------------------------------------------------------------------- */
 

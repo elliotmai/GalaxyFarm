@@ -49,7 +49,7 @@ function at(route: string) {
 }
 
 describe("AdminNav", () => {
-  it("shows four places and Log, not fifty-five links", () => {
+  it("shows four tabs and Log, not fifty-five links", () => {
     at("/admin");
     render(
       <ToastProvider>
@@ -58,7 +58,7 @@ describe("AdminNav", () => {
     );
 
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    for (const label of ["Today", "Animals", "Farm", "More", "Log"]) {
+    for (const label of ["Today", "Home", "Business", "More", "Log"]) {
       expect(within(nav).getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
     }
 
@@ -71,7 +71,7 @@ describe("AdminNav", () => {
   it("puts what used to be the utility rail on the More page", () => {
     render(<MorePage />);
 
-    for (const label of ["Contacts", "Reports", "Housesitter", "Settings", "Invoices"]) {
+    for (const label of ["Reports", "Housesitter", "Settings", "Invoices"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
     }
   });
@@ -90,7 +90,8 @@ describe("AdminNav", () => {
       .filter((link) => link.getAttribute("aria-current") === "page");
 
     expect(current).toHaveLength(1);
-    expect(current[0]).toHaveAccessibleName(/Animals/);
+    // Our herd's pages sit under Home (Animals and Farm both do).
+    expect(current[0]).toHaveAccessibleName(/Home/);
   });
 
   it("lights More for a page reached from it", () => {
@@ -112,7 +113,7 @@ describe("AdminNav", () => {
     const names = within(screen.getByRole("navigation", { name: "Main" }))
       .getAllByRole("link")
       .map((link) => link.getAttribute("aria-label") ?? link.textContent);
-    expect(names).toEqual(["Today", "Animals", "Log something", "Farm", "More"]);
+    expect(names).toEqual(["Today", "Home", "Log something", "Business", "More"]);
   });
 
   it("opens Log knowing the page to close back to", () => {
@@ -137,7 +138,7 @@ describe("SectionStrip", () => {
 
     // The chosen group's own views, and only those.
     const views = screen.getByRole("navigation", { name: "Breeding views" });
-    for (const label of ["Breeding", "Calving", "Tank and fridge", "Ancestors", "Catalog"]) {
+    for (const label of ["Breeding", "Calving", "Ancestors", "Catalog"]) {
       expect(within(views).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(views).queryByRole("link", { name: "Weights" })).not.toBeInTheDocument();
@@ -234,7 +235,7 @@ describe("SectionStrip", () => {
   it("shows nothing where there is no choice to make", () => {
     // A destination with one section and no sub-views has no strip to draw;
     // a single tab is chrome pretending to be navigation.
-    at("/admin/contacts");
+    at("/admin/calendar");
     const { container } = render(<SectionStrip />);
     expect(container).toBeEmptyDOMElement();
   });

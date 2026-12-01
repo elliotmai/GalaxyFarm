@@ -177,6 +177,8 @@ async function signature(who: { actor: Actor; deviceId: string }): Promise<strin
 function refreshOffice() {
   revalidatePath("/breeder/office");
   revalidatePath("/admin/znt");
+  // The board shows on Today too.
+  revalidatePath("/admin");
 }
 
 export async function addOfficeNote(input: { body: string }): Promise<BreederActionResult> {
