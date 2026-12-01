@@ -32,7 +32,7 @@ export const SEARCHABLE_FIELDS = {
   animalNotes: ["body"],
   // A move between herds is found through the animal.
   ownershipChanges: ["notes"],
-  cattleProfiles: ["colour", "markings"],
+  cattleProfiles: ["color", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["sireName", "notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
@@ -44,7 +44,7 @@ export const SEARCHABLE_FIELDS = {
   groupDropOffs: ["notes"],
   // A step is found through its cow and its group, never by typing.
   protocolStepLogs: [],
-  // A calf on the programme is found through her animal; notes and shows by
+  // A calf on the program is found through her animal; notes and shows by
   // what was written.
   programEnrollments: ["ownerNotes"],
   trainingLogs: ["activity", "notes"],

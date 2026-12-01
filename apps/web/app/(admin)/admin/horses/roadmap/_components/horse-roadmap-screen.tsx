@@ -362,10 +362,10 @@ export function HorseRoadmapScreen({
                     title={item.title}
                     onOpen={() => setLooked(item.id)}
                     line={[
-                      // Only the planned steps are labelled; everything else
+                      // Only the planned steps are labeled; everything else
                       // here is a want, and "Want" beside "want" says nothing.
                       item.type === "wishlist" ? undefined : TYPE_LABEL[item.type],
-                      capitalise(item.priority),
+                      capitalize(item.priority),
                       item.budgetEstimate === undefined
                         ? "no budget"
                         : `${formatMoney(item.budgetEstimate)} budget`,
@@ -420,13 +420,13 @@ export function HorseRoadmapScreen({
                   onOpen={() => setLooked(item.id)}
                   line={[
                     TYPE_LABEL[item.type],
-                    capitalise(item.priority),
+                    capitalize(item.priority),
                     whenOf(item, isOverdue(item)),
                   ]}
                   chip={
                     item.status === "open" ? undefined : (
                       <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                        {capitalise(item.status.replace(/_/g, " "))}
+                        {capitalize(item.status.replace(/_/g, " "))}
                       </Pill>
                     )
                   }
@@ -455,7 +455,7 @@ export function HorseRoadmapScreen({
                   line={[TYPE_LABEL[item.type], item.detail]}
                   chip={
                     <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                      {capitalise(item.status)}
+                      {capitalize(item.status)}
                     </Pill>
                   }
                 />
@@ -470,7 +470,7 @@ export function HorseRoadmapScreen({
           key={looking.id}
           placement="side"
           title={looking.title}
-          description={[TYPE_LABEL[looking.type], capitalise(looking.priority)].join(" · ")}
+          description={[TYPE_LABEL[looking.type], capitalize(looking.priority)].join(" · ")}
           onClose={() => setLooked(undefined)}
           footer={
             <>
@@ -504,7 +504,7 @@ export function HorseRoadmapScreen({
           )}
           <DetailList
             items={[
-              { label: "Status", value: capitalise(looking.status.replace(/_/g, " ")) },
+              { label: "Status", value: capitalize(looking.status.replace(/_/g, " ")) },
               {
                 label: "Budget",
                 value:
@@ -703,7 +703,7 @@ function RoadmapSection({
   );
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 

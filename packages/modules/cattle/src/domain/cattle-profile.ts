@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { baseRecordSchema, ulidSchema, type BaseRecord, type Ulid } from "@galaxy-farm/core";
 
-import { coatGenotypeSchema, type CoatGenotype } from "./coat-colour.js";
+import { coatGenotypeSchema, type CoatGenotype } from "./coat-color.js";
 import { geneticTestSchema, type GeneticTest } from "./genetics.js";
 import { registryCode } from "./registries.js";
 
@@ -92,10 +92,10 @@ export interface CattleProfile extends BaseRecord {
    * kernel has no business knowing what tibial hemimelia is (§4.1).
    */
   readonly geneticTests: readonly GeneticTest[];
-  /** What the coat-colour test came back as, for predicting a calf's colour. */
+  /** What the coat-color test came back as, for predicting a calf's color. */
   readonly coatGenotype?: CoatGenotype | undefined;
   readonly hornStatus?: HornStatus | undefined;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly markings?: string | undefined;
   readonly registrations: readonly Registration[];
   /**
@@ -104,7 +104,7 @@ export interface CattleProfile extends BaseRecord {
    * A date rather than a flag, because "when" is the question asked afterwards
    * — a weaning weight is only interpretable against it, and the weaning watch
    * needs somewhere to record that the job is done. Recorded here rather than
-   * inferred from a weight labelled "weaning": a calf weighed the week before
+   * inferred from a weight labeled "weaning": a calf weighed the week before
    * it is separated would read as weaned, and a calf weaned without being
    * weighed would never clear the alert. An alert that doing the work cannot
    * dismiss is one people learn to ignore.
@@ -201,7 +201,7 @@ export const cattleProfileSchema = baseRecordSchema
     geneticTests: z.array(geneticTestSchema).default([]),
     coatGenotype: coatGenotypeSchema.optional(),
     hornStatus: z.enum(HORN_STATUSES).optional(),
-    colour: z.string().max(120).optional(),
+    color: z.string().max(120).optional(),
     markings: z.string().max(500).optional(),
     registrations: z.array(registrationSchema),
     weanedOn: z.coerce.date().optional(),

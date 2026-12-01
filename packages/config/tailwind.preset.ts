@@ -3,17 +3,17 @@
  *
  * Light by default, on every surface. The farm's mark is a brand iron, and the
  * world it comes from is paperwork: registration certificates, sale
- * catalogues, herd ledgers. That is a daylight world, and it is also the right
+ * catalogs, herd ledgers. That is a daylight world, and it is also the right
  * one for the jobs — printing a pedigree, showing a buyer a screen, a kiosk in
  * a sunlit barn. `flying-night` exists for the barn after dark and is a mode,
  * not the default look of a surface.
  *
  * The palette is deliberately narrow. A neutral ground, one accent that is both
- * the brand and every primary action, and two more colours that mean exactly
+ * the brand and every primary action, and two more colors that mean exactly
  * one thing each — confirm and alert. When every surface is tinted, tint stops
  * carrying information; that is what the previous language got wrong.
  *
- * Components never name a theme. They use the semantic colours below, which
+ * Components never name a theme. They use the semantic colors below, which
  * resolve through CSS custom properties set by `data-theme` on the route-group
  * layout (`packages/ui/src/tokens/theme.css`). A component that branched on the
  * theme would need to be revisited every time a surface moved.
@@ -32,9 +32,9 @@ export const palette = {
 } as const;
 
 /**
- * Ink colours for a coloured chip.
+ * Ink colors for a colored chip.
  *
- * Fixed rather than theme-derived: a safety chip is the same colour on both
+ * Fixed rather than theme-derived: a safety chip is the same color on both
  * surfaces, so its text has to be legible against the chip and not against the
  * page behind it.
  */
@@ -79,10 +79,10 @@ export const safetyScale = {
  */
 export const themes = {
   "flying-day": {
-    // Ranch-ledger paper rather than office grey (2026-12 redesign). The
-    // ground is warm hay-coloured stock, the cards a cream a step lighter, and
+    // Ranch-ledger paper rather than office gray (2026-12 redesign). The
+    // ground is warm hay-colored stock, the cards a cream a step lighter, and
     // the ink an espresso near-black, so the navy of the brand iron reads as
-    // the one deliberate colour on the page instead of one more cool grey.
+    // the one deliberate color on the page instead of one more cool gray.
     canvas: "#F4EEE3",
     panel: "#FFFCF6",
     // A step above panel, for anything sitting *on* a panel — a table head, a
@@ -118,7 +118,7 @@ export const themes = {
    * The brand iron as a band: the navy rail on a laptop, the bars along the
    * top and bottom of a phone, the kiosk masthead. Set with
    * `data-theme="flying-iron"` on the band itself, so everything inside —
-   * links, the sync pill, the search box — takes these colours without a
+   * links, the sync pill, the search box — takes these colors without a
    * component knowing it is on navy. A pale sky blue is the band's action, which is
    * what makes Log the one bright spot on the screen.
    */
@@ -175,7 +175,7 @@ export const densityFonts = {
   mobile: {
     // The serif on a phone too (2026-12 redesign): the headings are where the
     // ledger character lives, and a grotesque heading over grotesque body made
-    // every phone screen read as one flat grey voice.
+    // every phone screen read as one flat gray voice.
     display: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
     ui: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
     numeric: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
@@ -208,7 +208,7 @@ export const density = {
   kiosk: { control: "64px", touchTarget: "64px", textSize: "20px", gap: "20px", radius: "0px" },
 } as const;
 
-/** Semantic colours, resolved at runtime from the surface's `data-theme`. */
+/** Semantic colors, resolved at runtime from the surface's `data-theme`. */
 const semanticColors = {
   canvas: "var(--gf-canvas)",
   panel: "var(--gf-panel)",
@@ -231,13 +231,13 @@ const preset = {
       colors: {
         ...semanticColors,
         // The raw values stay available for the few places that legitimately
-        // need one specific colour rather than a semantic role.
+        // need one specific color rather than a semantic role.
         navy: palette.navy,
         safety: Object.fromEntries(Object.entries(safetyScale).map(([k, v]) => [k, v.color])),
       },
       fontFamily,
       fontSize: {
-        // `--gf-text` is the text *colour*; the size is its own variable.
+        // `--gf-text` is the text *color*; the size is its own variable.
         density: "var(--gf-text-size)",
       },
       spacing: {

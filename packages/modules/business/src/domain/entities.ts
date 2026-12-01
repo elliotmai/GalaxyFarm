@@ -14,7 +14,7 @@ import {
  *
  * Schemas land years before the screens because the entities they describe are
  * referenced by things that are not Phase 5. A ProgramEnrollment is the clearest
- * case — §5.7 decouples the training programme from ownership, so your own show
+ * case — §5.7 decouples the training program from ownership, so your own show
  * calves run through the identical pipeline, and the roster is your real
  * capacity picture whether or not a customer ever books.
  */
@@ -31,7 +31,7 @@ export const PROGRAM_PACKAGES = [
 ] as const;
 export type ProgramPackage = (typeof PROGRAM_PACKAGES)[number];
 
-/** §12 decision 15: every enrolled calf has a halter colour, and it is black. */
+/** §12 decision 15: every enrolled calf has a halter color, and it is black. */
 export const DEFAULT_HALTER_COLOR = "#000000";
 
 export interface Customer extends BaseRecord {
@@ -127,7 +127,7 @@ export const boardingAgreementSchema = baseRecordSchema
   })
   .refine(
     (agreement) => agreement.status !== "terminated" || agreement.terminationReason !== undefined,
-    // §5.7's behaviour clause is "a manual action with documented incident
+    // §5.7's behavior clause is "a manual action with documented incident
     // log". An undocumented termination is the one nobody can stand behind.
     { message: "A termination has to be documented", path: ["terminationReason"] },
   ) as unknown as z.ZodType<BoardingAgreement>;
@@ -152,13 +152,13 @@ export interface ProgramEnrollment extends BaseRecord {
   readonly dropOffDate?: Date | undefined;
   readonly estPickupDate?: Date | undefined;
   readonly ownerNotes?: string | undefined;
-  /** Feed, per day on the programme: billed daily (Eli, 2026-12-01). */
+  /** Feed, per day on the program: billed daily (Eli, 2026-12-01). */
   readonly dailyFeedRate?: Money | undefined;
   /** The service, per day, by the package agreed. */
   readonly dailyServiceRate?: Money | undefined;
   /** Can lead from the barn to the washrack; one that cannot is tied in the chute. */
   readonly walks?: boolean | undefined;
-  /** Set when the calf leaves the programme; the bill stops counting here. */
+  /** Set when the calf leaves the program; the bill stops counting here. */
   readonly endedOn?: Date | undefined;
   readonly active: boolean;
 }
@@ -170,7 +170,7 @@ export const programEnrollmentSchema = baseRecordSchema
     agreementId: ulidSchema.optional(),
     halterColor: z
       .string()
-      .regex(/^#[0-9a-f]{6}$/i, "A halter colour is a hex colour")
+      .regex(/^#[0-9a-f]{6}$/i, "A halter color is a hex color")
       .default(DEFAULT_HALTER_COLOR),
     startDate: z.coerce.date(),
     targetEndDate: z.coerce.date().optional(),

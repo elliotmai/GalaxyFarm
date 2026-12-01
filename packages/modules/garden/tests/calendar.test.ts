@@ -58,7 +58,7 @@ describe("gardenCalendarEntries", () => {
   it("drops a plan already in the ground or given up on", () => {
     const entries = gardenCalendarEntries({
       planned: [
-        planned({ id: id(4), planStatus: "realised", realisedAs: id(9) }),
+        planned({ id: id(4), planStatus: "realized", realizedAs: id(9) }),
         planned({ id: id(5), planStatus: "abandoned", abandonedReason: "Seed never arrived" }),
       ],
     });

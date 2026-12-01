@@ -94,7 +94,7 @@ const BLANK: Draft = {
   pros: [],
   cons: [],
   // The three that turn up on nearly every purchase, offered rather than
-  // typed. §5.1 wants them itemised; blank rows cost nothing and are dropped.
+  // typed. §5.1 wants them itemized; blank rows cost nothing and are dropped.
   additionalCosts: [
     { label: "Hauling", amount: "" },
     { label: "Inspection", amount: "" },
@@ -453,7 +453,7 @@ export function CandidateForm({
             onChange={(event) => setDraft({ ...draft, knownFaults: event.target.value })}
           />
           <TextInput
-            label="Tyres, tracks or wear"
+            label="Tires, tracks or wear"
             value={draft.wearCondition}
             onChange={(event) => setDraft({ ...draft, wearCondition: event.target.value })}
           />

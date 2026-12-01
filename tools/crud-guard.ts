@@ -36,7 +36,7 @@ export interface SourceFile {
  * a function — it is a JavaScript operator, so `void (async () => {...})()`,
  * the ordinary way to start a promise you are deliberately not awaiting, read
  * as a call to something named `void` and got flagged. There is no way to
- * write a bare call to `void`, so requiring a capitalised suffix loses
+ * write a bare call to `void`, so requiring a capitalized suffix loses
  * nothing: `voidInvoice()` is still caught, and the operator no longer is.
  *
  * Worth doing here rather than annotating each site. A guard that cries wolf
@@ -240,7 +240,7 @@ export function discoverEntities(files: readonly SourceFile[]): EntityDeclaratio
       // Schemas are values, so they are idiomatically camelCase
       // (`purchaseCandidateSchema`). The entity they describe is PascalCase,
       // and that is what belongs in a failure message.
-      const name = capitalise(match[1] ?? "");
+      const name = capitalize(match[1] ?? "");
       if (name === "") continue;
       const exemptMatch = new RegExp(`crud-guard:\\s*exempt\\s*[—-]\\s*(.+)`, "i").exec(source);
       entities.set(name, {
@@ -265,7 +265,7 @@ export function discoverEntities(files: readonly SourceFile[]): EntityDeclaratio
 }
 
 /** `purchaseCandidate` → `PurchaseCandidate`. */
-export function capitalise(name: string): string {
+export function capitalize(name: string): string {
   return name === "" ? "" : name[0]!.toUpperCase() + name.slice(1);
 }
 

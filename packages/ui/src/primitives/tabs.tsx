@@ -8,7 +8,7 @@ import { SEGMENT_TRACK_CLASS, segmentClass } from "./button-styles.js";
 /**
  * Tabs (spec §8).
  *
- * Keyboard behaviour follows the WAI-ARIA tabs pattern: one stop in the tab
+ * Keyboard behavior follows the WAI-ARIA tabs pattern: one stop in the tab
  * order for the whole strip, arrows to move between tabs, Home and End to
  * jump. Tabs that are each individually tabbable turn an eleven-tab animal
  * profile into eleven presses to reach the panel.

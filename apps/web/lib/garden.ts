@@ -6,7 +6,7 @@ import {
   cropGrowing,
   cropFamily,
   inferFamily,
-  normaliseFamily,
+  normalizeFamily,
   type Crop,
   type GrowingFacts,
   type Lifecycle,
@@ -220,7 +220,7 @@ export function cropFields(draft: {
 }): Pick<Crop, "name" | "family" | "scientificName" | "notes" | keyof GrowingFacts> {
   const name = draft.name.trim();
   const scientificName = text(draft.scientificName);
-  const typed = normaliseFamily(draft.family);
+  const typed = normalizeFamily(draft.family);
   const inferred = inferFamily(name, scientificName);
   return {
     name,

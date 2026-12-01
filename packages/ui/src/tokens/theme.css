@@ -7,7 +7,7 @@
  * surface moved.
  *
  * Light on every surface. The farm's mark is a brand iron and the world it
- * comes from is paperwork — registration certificates, sale catalogues, herd
+ * comes from is paperwork — registration certificates, sale catalogs, herd
  * ledgers — which is a daylight world, and also the right one for printing a
  * pedigree, showing a buyer a screen, or reading a kiosk in a sunlit barn.
  * `flying-night` is for the barn after dark: a mode, not the look of a surface.
@@ -96,13 +96,13 @@
  * A media query rather than `light-dark()`. That function would state both
  * values on one line and never drift, but it is a 2024 feature, and on a
  * browser that does not know it the whole declaration is invalid — which does
- * not fall back to the day colour, it leaves the token unset and paints the
+ * not fall back to the day color, it leaves the token unset and paints the
  * surface transparent. A barn kiosk is exactly the machine still running an
  * old browser, so the boring construction wins.
  *
  * The values below are the `flying-night` block again, and duplicated values
  * drift. `theme-tokens.test.ts` compares the two character for character, so
- * a colour changed in one and not the other fails rather than shipping a barn
+ * a color changed in one and not the other fails rather than shipping a barn
  * screen that is half one theme.
  */
 @media (prefers-color-scheme: dark) {
@@ -124,7 +124,7 @@
   }
 }
 
-/* Surfaces paint their own ground; nothing inherits a colour from the host. */
+/* Surfaces paint their own ground; nothing inherits a color from the host. */
 [data-theme] {
   background-color: var(--gf-canvas);
   color: var(--gf-text);
@@ -321,7 +321,7 @@
  * they live in their own blocks and the night values follow below.
  */
 [data-theme] {
-  /* Tinted toward the espresso ink rather than a cold grey, so a card sits on
+  /* Tinted toward the espresso ink rather than a cold gray, so a card sits on
      the paper ground instead of floating over it. */
   --gf-shadow-card:
     0 1px 1px rgb(60 42 24 / 6%), 0 2px 4px rgb(60 42 24 / 5%), 0 8px 18px -12px rgb(60 42 24 / 22%);
@@ -353,7 +353,7 @@
  * label in capitals reads as template chrome and is slower to read, so it is
  * sentence case everywhere except the barn screen, decided here once.
  */
-/* In `components`, so a utility beside it — a colour, a size — still wins. */
+/* In `components`, so a utility beside it — a color, a size — still wins. */
 @layer components {
   /* A ledger column head: small capitals with air between them. */
   .gf-label {
@@ -449,7 +449,7 @@
 }
 
 @media (min-width: 40rem) {
-  /* Centred: an editor that is not about one visible row. */
+  /* Centered: an editor that is not about one visible row. */
   .gf-modal--center {
     inset: 0;
     display: grid;

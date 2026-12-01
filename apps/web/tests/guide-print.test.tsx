@@ -33,7 +33,7 @@ import { GuidePreview } from "../app/(admin)/admin/housesitter/_components/guide
  *   screen and silently stops repeating on the page it spills onto.
  * - **The stylesheet** is asserted as text, for the two rules that were
  *   measured defects rather than preferences: the document must not be lifted
- *   out of the flow, and it must ask for its colours exactly. Both are the
+ *   out of the flow, and it must ask for its colors exactly. Both are the
  *   kind of thing a later tidy-up removes for looking redundant.
  *
  * What no test here can see is the paper. That was checked by printing the
@@ -179,8 +179,8 @@ describe("the printed document's shape", () => {
     expect(pen!.querySelector("tbody")).toHaveTextContent("Buster");
   });
 
-  it("prints the safety level as a number as well as a colour", () => {
-    // §8. A level that reaches paper as a coloured square and nothing else is
+  it("prints the safety level as a number as well as a color", () => {
+    // §8. A level that reaches paper as a colored square and nothing else is
     // no level at all — to a photocopier, to a monochrome printer, and to the
     // reader who does not distinguish red from green.
     const { container } = paint();
@@ -257,11 +257,11 @@ function printBlock(): string {
 describe("the print stylesheet", () => {
   const block = printBlock();
 
-  it("asks for the guide's colours exactly, in both spellings", () => {
+  it("asks for the guide's colors exactly, in both spellings", () => {
     // Browsers print backgrounds only when the reader ticks "Background
     // graphics", and the safety chip's fill is a background. Measured in
     // Chromium: without this, the red is not painted at all and the white
-    // numeral on it comes out as #ababab — a level 5 badge reading as a grey
+    // numeral on it comes out as #ababab — a level 5 badge reading as a gray
     // smudge. The prefixed spelling is what WebKit answers to.
     expect(block).toMatch(/[^-]print-color-adjust:\s*exact/);
     expect(block).toMatch(/-webkit-print-color-adjust:\s*exact/);

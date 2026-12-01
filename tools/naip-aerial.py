@@ -57,9 +57,9 @@ COLLECTION_ROOT = "LCD/collection"
 # builds are not compiled with — quarter-quads are JPEG 2000 and open anywhere.
 DEFAULT_COLLECTION = "naip-2022-nccir-60cm"
 
-# NAIP quarter-quads are 4-band (natural colour + near infrared). Bands 1-3 are
-# the natural colour image; band 4 is the NIR that makes the CIR view and is not
-# wanted for a background somebody has to recognise their own pasture in.
+# NAIP quarter-quads are 4-band (natural color + near infrared). Bands 1-3 are
+# the natural color image; band 4 is the NIR that makes the CIR view and is not
+# wanted for a background somebody has to recognize their own pasture in.
 RGB_BANDS = (1, 2, 3)
 
 EARTH_RADIUS_M = 6378137.0
@@ -92,11 +92,11 @@ def mercator_stretch(lat: float) -> float:
     """
     How much Web Mercator inflates distance at this latitude.
 
-    A metre of Web Mercator is not a metre of ground anywhere but the equator,
+    A meter of Web Mercator is not a meter of ground anywhere but the equator,
     and at 33°N it is about 84 cm of it. Everything the caller asks for is in
-    ground metres — a 3 km window means 3 km of Texas — so both the window and
+    ground meters — a 3 km window means 3 km of Texas — so both the window and
     the pixel size are multiplied through this on the way into GDAL. Skip it and
-    a "3 km" window comes out a kilometre short and the pixels are finer than
+    a "3 km" window comes out a kilometer short and the pixels are finer than
     the source, which looks like detail and is interpolation.
     """
     return 1 / math.cos(math.radians(lat))
@@ -179,18 +179,18 @@ def build(args: argparse.Namespace) -> tuple[Path, dict[str, float]]:
     out.mkdir(parents=True, exist_ok=True)
 
     stretch = mercator_stretch(args.lat)
-    centre_x, centre_y = to_mercator(args.lon, args.lat)
+    center_x, center_y = to_mercator(args.lon, args.lat)
     resolution = args.resolution * stretch
 
     # Snap the window to a whole number of pixels, so its edges land on pixel
     # seams and the extent printed at the end is the extent of the image rather
     # than of a rectangle GDAL had to round.
-    half = args.metres / 2 * stretch
+    half = args.meters / 2 * stretch
     pixels = round(2 * half / resolution)
     half = pixels * resolution / 2
-    window = (centre_x - half, centre_y - half, centre_x + half, centre_y + half)
+    window = (center_x - half, center_y - half, center_x + half, center_y + half)
 
-    print(f"Window: {args.metres} m across at {args.lat}, {args.lon} — {pixels}x{pixels} px")
+    print(f"Window: {args.meters} m across at {args.lat}, {args.lon} — {pixels}x{pixels} px")
 
     tiles = tiles_covering(args.collection, window)
     if not tiles:
@@ -298,8 +298,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lat", type=float, required=True, help="Property latitude (Settings → Property has it)")
     parser.add_argument("--lon", type=float, required=True, help="Property longitude")
-    parser.add_argument("--metres", type=float, default=3000, help="Window across, in ground metres (default 3000)")
-    parser.add_argument("--resolution", type=float, default=0.6, help="Ground metres per pixel (default 0.6, NAIP native)")
+    parser.add_argument("--meters", type=float, default=3000, help="Window across, in ground meters (default 3000)")
+    parser.add_argument("--resolution", type=float, default=0.6, help="Ground meters per pixel (default 0.6, NAIP native)")
     parser.add_argument("--collection", default=DEFAULT_COLLECTION, help=f"TNRIS collection (default {DEFAULT_COLLECTION})")
     parser.add_argument("--quality", type=int, default=85, help="JPEG quality (default 85)")
     parser.add_argument("--out", default="build/naip", help="Working directory (default build/naip)")

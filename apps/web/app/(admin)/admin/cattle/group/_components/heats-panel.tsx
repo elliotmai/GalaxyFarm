@@ -29,7 +29,7 @@ import type { GroupApi, HeatKind } from "./use-group";
 /**
  * Heat checks: every cow in the group by tag. Tap her tag, then say what was
  * seen, or that she was bred. Cows bred this round, or carrying a calf from
- * before, are greyed out.
+ * before, are grayed out.
  */
 export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
   const { show } = useToast();
@@ -130,7 +130,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                     bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
                   const hot = liveHeat(facts, candidate.id, now);
                   const chosen = candidate.id === picked;
-                  // Said in words as well as colour, so it reads in sun glare
+                  // Said in words as well as color, so it reads in sun glare
                   // and to anybody who can't tell the red from the blue.
                   const state =
                     hot?.standing === true

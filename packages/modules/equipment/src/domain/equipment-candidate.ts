@@ -41,7 +41,7 @@ export interface EquipmentCandidateDetail {
   readonly serviceHistoryAvailable: boolean;
   readonly warrantyRemaining?: string | undefined;
   readonly knownFaults?: string | undefined;
-  /** Tyres, tracks, or the implement's wear surfaces, where it matters. */
+  /** Tires, tracks, or the implement's wear surfaces, where it matters. */
   readonly wearCondition?: string | undefined;
 }
 

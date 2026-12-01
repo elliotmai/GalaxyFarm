@@ -40,7 +40,7 @@ beforeEach(() => {
   } as DOMRect);
 });
 
-const VIEW = { centre: FARM, zoom: 18 };
+const VIEW = { center: FARM, zoom: 18 };
 const viewport: Viewport = { ...VIEW, ...PANEL };
 
 /** A square of ground around a point, big enough to drop a chip into. */
@@ -159,7 +159,7 @@ describe("drawing a boundary", () => {
 
   it("puts a corner on the grid when snapping is on", () => {
     const onDraftChange = vi.fn();
-    const grid = { metres: 5, anchor: FARM };
+    const grid = { meters: 5, anchor: FARM };
 
     render(
       <SpatialEditor
@@ -393,13 +393,13 @@ describe("tapping for instructions", () => {
       <SpatialEditor palette={propertyPalette} shapes={[NORTH_TRAP]} chips={[DOLLY]} view={VIEW} />,
     );
 
-    // The halter colour is named as well as drawn: two calves in navy and
+    // The halter color is named as well as drawn: two calves in navy and
     // black are the same chip in a dark barn.
     await userEvent.click(screen.getByRole("button", { name: /Dolly, Red halter/ }));
     expect(screen.getByText(/She will crowd a gate/)).toBeInTheDocument();
   });
 
-  it("names the safety level in the label, not only in the colour", () => {
+  it("names the safety level in the label, not only in the color", () => {
     render(<SpatialEditor palette={propertyPalette} shapes={[NORTH_TRAP]} view={VIEW} />);
 
     expect(
@@ -427,9 +427,9 @@ describe("tapping for instructions", () => {
     }
   });
 
-  it("reads the level out as a number beside its colour, and says what made it that", async () => {
-    // §5.1: the colour is the fast path, never the only one. A swatch on its
-    // own is nothing to a colour-blind reader and nothing to anybody at dusk.
+  it("reads the level out as a number beside its color, and says what made it that", async () => {
+    // §5.1: the color is the fast path, never the only one. A swatch on its
+    // own is nothing to a color-blind reader and nothing to anybody at dusk.
     render(
       <SpatialEditor palette={propertyPalette} shapes={[NORTH_TRAP]} chips={[DOLLY]} view={VIEW} />,
     );
@@ -484,17 +484,17 @@ describe("the view", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(onViewChange).toHaveBeenLastCalledWith({ centre: FARM, zoom: 19 });
+    expect(onViewChange).toHaveBeenLastCalledWith({ center: FARM, zoom: 19 });
 
     await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(onViewChange).toHaveBeenLastCalledWith({ centre: FARM, zoom: 17 });
+    expect(onViewChange).toHaveBeenLastCalledWith({ center: FARM, zoom: 17 });
 
     const canvas = screen.getByRole("application");
     fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 400, clientY: 300 });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 460, clientY: 300 });
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 460, clientY: 300 });
 
-    expect(onViewChange.mock.calls.at(-1)?.[0]?.centre.lng).toBeLessThan(FARM.lng);
+    expect(onViewChange.mock.calls.at(-1)?.[0]?.center.lng).toBeLessThan(FARM.lng);
   });
 
   it("keeps the ground under the pointer still while the wheel zooms", () => {
@@ -511,7 +511,7 @@ describe("the view", () => {
 
     fireEvent.wheel(screen.getByRole("application"), { deltaY: -100, clientX: 600, clientY: 200 });
 
-    const next = onViewChange.mock.calls.at(-1)?.[0] as { centre: GeoPoint; zoom: number };
+    const next = onViewChange.mock.calls.at(-1)?.[0] as { center: GeoPoint; zoom: number };
     expect(next.zoom).toBe(19);
     expect(project(unproject({ x: 600, y: 200 }, viewport), { ...next, ...PANEL }).x).toBeCloseTo(
       600,
@@ -541,7 +541,7 @@ describe("the garden palette", () => {
         shapes={[bed, { ...PASTURE, id: "bed-2", label: "Bed 2" }]}
         chips={[{ id: "okra", label: "Okra", shapeId: "bed-1" }]}
         view={VIEW}
-        grid={{ metres: 0.5, anchor: FARM }}
+        grid={{ meters: 0.5, anchor: FARM }}
       />,
     );
 
@@ -560,7 +560,7 @@ describe("the garden palette", () => {
     expect(screen.getByRole("button", { name: "Turn grid snap off" })).toBeInTheDocument();
   });
 
-  it("calls the drawing a plan and a chip's colour a family", () => {
+  it("calls the drawing a plan and a chip's color a family", () => {
     // The two words the garden needed that the palette could not yet say, and
     // the reason it now can. "Not on the map" over a bed plan, and a botanical
     // family read out as a halter, are the same kind of wrong as calling a bed
@@ -608,7 +608,7 @@ describe("a property with a pin and nothing traced", () => {
       <SpatialEditor
         palette={propertyPalette}
         shapes={[{ id: "pen", label: "North Trap" }]}
-        fallbackCentre={FARM}
+        fallbackCenter={FARM}
         onViewChange={onViewChange}
       />,
     );
@@ -617,7 +617,7 @@ describe("a property with a pin and nothing traced", () => {
 
     // And a corner clicked in the middle of the panel lands on the pin.
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(onViewChange).toHaveBeenLastCalledWith({ centre: FARM, zoom: 19 });
+    expect(onViewChange).toHaveBeenLastCalledWith({ center: FARM, zoom: 19 });
   });
 });
 

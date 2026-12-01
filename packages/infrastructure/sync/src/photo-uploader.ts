@@ -13,7 +13,7 @@ import type { Clock, PhotoQueue, PhotoUploadTransport, QueuedPhoto, Ulid } from 
  * signal to empty it into.
  *
  * It owns no transport, for the reason the engine does not either: the whole
- * point is behaviour under a connection that fails halfway, and a fake
+ * point is behavior under a connection that fails halfway, and a fake
  * transport is the only way to reproduce that on purpose.
  */
 

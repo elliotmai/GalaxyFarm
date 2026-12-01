@@ -28,7 +28,7 @@ import {
  *
  * Mounted by each surface layout rather than by the root, and that is
  * deliberate. Everything visible here has to sit inside a `[data-theme]` to
- * have any colours at all — the tokens are declared on the surface element, not
+ * have any colors at all — the tokens are declared on the surface element, not
  * on `:root` (see `globals.css`) — and inside a `[data-density]` to be the
  * right size for the screen it is on. A bar mounted at the root would be
  * transparent text at laptop scale on a barn kiosk. `route-map.test.ts` checks
@@ -41,7 +41,7 @@ import {
  * worker caching a build that changes on every keystroke would be its own kind
  * of ghost. Written as "not development" rather than "production" so the test
  * environment is on the same side of the line as the browser — a component
- * whose whole behaviour is switched off under test is one nothing can check.
+ * whose whole behavior is switched off under test is one nothing can check.
  */
 const ENABLED = process.env.NODE_ENV !== "development";
 

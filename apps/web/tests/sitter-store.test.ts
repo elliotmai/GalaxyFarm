@@ -221,7 +221,7 @@ describe("what reaches a sitter's browser", () => {
     await saveContact(id(20), { name: "Their vet", tags: ["vet"] });
     await repositoryFor<Contact>(db, "contacts").save({
       ...base(id(23), OTHER_PROPERTY),
-      name: "Their neighbour",
+      name: "Their neighbor",
       tags: ["emergency"],
       phones: [],
       emails: [],

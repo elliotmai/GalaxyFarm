@@ -259,7 +259,7 @@ export const repositoryConformanceCases: readonly ConformanceCase[] = [
  * Cases for a repository configured with **no** searchable fields.
  *
  * A separate list because it needs a differently-built repository, and the
- * behaviour is worth pinning: a zone assignment is found through its animal,
+ * behavior is worth pinning: a zone assignment is found through its animal,
  * never by typing. The in-memory and IndexedDB stores return nothing for free —
  * `[].some(...)` is false — while a SQL store that simply omits the clause
  * returns *everything*. Opposite answers to the same question is exactly the

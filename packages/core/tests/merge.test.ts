@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   changesToState,
   initialState,
-  materialise,
+  materialize,
   mergePatch,
   winner,
 } from "../src/sync/merge.js";
@@ -71,7 +71,7 @@ describe("mergePatch", () => {
     const first = mergePatch(current, fromBarn, resolvedAt);
     const second = mergePatch(first.state, fromHouse, resolvedAt);
 
-    expect(materialise(second.state)).toEqual({
+    expect(materialize(second.state)).toEqual({
       name: "Dolly II",
       notes: "protective with calf",
     });
@@ -93,7 +93,7 @@ describe("mergePatch", () => {
 
     const result = mergePatch(current, incoming, resolvedAt);
 
-    expect(materialise(result.state)["safetyLevel"]).toBe(4);
+    expect(materialize(result.state)["safetyLevel"]).toBe(4);
     expect(result.audit).toHaveLength(1);
     expect(result.audit[0]?.loser.value).toBe(2);
     expect(result.audit[0]?.winner.value).toBe(4);
@@ -112,7 +112,7 @@ describe("mergePatch", () => {
 
     const result = mergePatch(current, stale, resolvedAt);
 
-    expect(materialise(result.state)["safetyLevel"]).toBe(4);
+    expect(materialize(result.state)["safetyLevel"]).toBe(4);
     expect(result.audit).toHaveLength(1);
     expect(result.audit[0]?.loser.value).toBe(1);
   });
@@ -136,7 +136,7 @@ describe("mergePatch", () => {
       resolvedAt,
     );
 
-    expect(materialise(result.state)).toEqual({ notes: "new" });
+    expect(materialize(result.state)).toEqual({ notes: "new" });
     expect(result.audit).toEqual([]);
   });
 
@@ -156,7 +156,7 @@ describe("mergePatch", () => {
     const forwards = mergePatch(mergePatch(base, a, resolvedAt).state, b, resolvedAt);
     const backwards = mergePatch(mergePatch(base, b, resolvedAt).state, a, resolvedAt);
 
-    expect(materialise(forwards.state)).toEqual(materialise(backwards.state));
+    expect(materialize(forwards.state)).toEqual(materialize(backwards.state));
   });
 
   it("survives clock skew without corrupting the record", () => {
@@ -176,7 +176,7 @@ describe("mergePatch", () => {
 
     const result = mergePatch(current, skewed, resolvedAt);
 
-    expect(materialise(result.state)["notes"]).toBe("from a fast clock");
+    expect(materialize(result.state)["notes"]).toBe("from a fast clock");
     expect(result.audit[0]?.loser.value).toBe("correct");
   });
 
@@ -192,7 +192,7 @@ describe("mergePatch", () => {
       resolvedAt,
     );
 
-    expect(materialise(current)["notes"]).toBe("original");
+    expect(materialize(current)["notes"]).toBe("original");
   });
 
   it("applies every change in a multi-field patch", () => {
@@ -205,6 +205,6 @@ describe("mergePatch", () => {
       resolvedAt,
     );
 
-    expect(materialise(result.state)).toEqual({ name: "Dolly", notes: "quiet" });
+    expect(materialize(result.state)).toEqual({ name: "Dolly", notes: "quiet" });
   });
 });

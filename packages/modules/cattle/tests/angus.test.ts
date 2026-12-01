@@ -27,7 +27,7 @@ describe("the animal's own panel", () => {
     expect(read().name).toBe("Northern Improvement 4480 GF");
   });
 
-  it("reads the sex off the unlabelled line under the number", () => {
+  it("reads the sex off the unlabeled line under the number", () => {
     expect(read().sex).toBe("Bull");
   });
 
@@ -84,7 +84,7 @@ describe("the condition strip", () => {
     ]);
   });
 
-  it("does not round an unrecognised suffix down to free", () => {
+  it("does not round an unrecognized suffix down to free", () => {
     expect(parseConditionStrip("AMZ")[0]?.status).toBe("suspect");
   });
 });

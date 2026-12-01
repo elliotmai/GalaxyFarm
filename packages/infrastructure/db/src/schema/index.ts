@@ -182,7 +182,7 @@ export const animals = pgTable(
     /** Brands, build, markings: the physical identifier of the herd key. */
     marks: text("marks"),
     breed: text("breed"),
-    /** GLXY's halter colour for her. */
+    /** GLXY's halter color for her. */
     halterColor: text("halter_color"),
     sex: text("sex").notNull(),
     dob: timestamp("dob", { withTimezone: true, mode: "date" }),
@@ -253,7 +253,7 @@ export const cattleProfiles = pgTable(
       .notNull()
       .default([]),
     hornStatus: text("horn_status"),
-    colour: text("colour"),
+    color: text("color"),
     markings: text("markings"),
     /** Hair-card results — TH, PHA, DS and the rest (§5.2). */
     geneticTests: jsonb("genetic_tests")
@@ -268,7 +268,7 @@ export const cattleProfiles = pgTable(
       >()
       .notNull()
       .default([]),
-    /** Extension and roan alleles, for predicting a calf's colour. */
+    /** Extension and roan alleles, for predicting a calf's color. */
     coatGenotype: jsonb("coat_genotype").$type<{
       extension?: [string, string];
       roan?: [string, string];
@@ -324,7 +324,7 @@ export const externalAnimals = pgTable(
     tattoo: text("tattoo"),
     sex: text("sex"),
     dob: timestamp("dob", { withTimezone: true }),
-    colour: text("colour"),
+    color: text("color"),
     hornStatus: text("horn_status"),
     /** The class the papers state — `PB`, `FB`, `3/4`. Kept as printed. */
     classification: text("classification"),
@@ -403,7 +403,7 @@ export const calvingRecords = pgTable(
     /** Natural, pulled, or a C-section — the plain fact under the 1–5 score. */
     birthType: text("birth_type").notNull().default("natural"),
     premature: boolean("premature"),
-    vigour: text("vigour").notNull(),
+    vigor: text("vigor").notNull(),
     calfSex: text("calf_sex"),
     birthWeightLb: doublePrecision("birth_weight_lb"),
     assisted: boolean("assisted").notNull(),
@@ -534,7 +534,7 @@ export const groupDropOffs = pgTable(
 
 /**
  * GLXY's show string (spec §5.7; Eli, 2026-12-01): each calf on the halter
- * breaking and show prep programme, ours and customers' alike. The owner is a
+ * breaking and show prep program, ours and customers' alike. The owner is a
  * contact, the same customer list the breeding side keeps.
  */
 export const programEnrollments = pgTable(
@@ -652,7 +652,7 @@ export const semenInventory = pgTable(
   baseIndexes("semen_inventory"),
 );
 
-/** Oestrus synchronisation protocols, as a template of dated steps (§5.2). */
+/** Estrus synchronization protocols, as a template of dated steps (§5.2). */
 export const syncProtocols = pgTable(
   "sync_protocols",
   {
@@ -748,7 +748,7 @@ export const geneticGoals = pgTable(
 /**
  * A mating before it happens (§5.2).
  *
- * `realisedAs` is the BreedingRecord it became — the planned-to-actual pattern
+ * `realizedAs` is the BreedingRecord it became — the planned-to-actual pattern
  * §5.9 uses everywhere: the plan becomes the fact in one tap and nothing is
  * typed twice.
  */
@@ -766,8 +766,8 @@ export const plannedMatings = pgTable(
     targetDate: timestamp("target_date", { withTimezone: true, mode: "date" }),
     rationale: text("rationale"),
     planStatus: text("plan_status").notNull(),
-    realisedAs: text("realised_as"),
-    realisedAt: timestamp("realised_at", { withTimezone: true, mode: "date" }),
+    realizedAs: text("realized_as"),
+    realizedAt: timestamp("realized_at", { withTimezone: true, mode: "date" }),
     abandonedReason: text("abandoned_reason"),
   },
   baseIndexes("planned_matings"),
@@ -799,7 +799,7 @@ export const zoneAssignments = pgTable(
  * sync engine patches fields, and a plan's lines change as a unit.
  */
 /**
- * The feed catalogue (§5.3).
+ * The feed catalog (§5.3).
  *
  * Cross-species on purpose: the same round bale feeds cattle and the same
  * scratch feeds chickens, so this is one list rather than one per animal type.
@@ -1133,7 +1133,7 @@ export const flockAdjustments = pgTable(
  *
  * The total is the required field and the breakdown is optional, because the
  * kiosk entry for this is a row of +1 buttons at the coop (§4.4) and a log that
- * demanded a colour and a size per egg is a log nobody fills in. The breakdown
+ * demanded a color and a size per egg is a log nobody fills in. The breakdown
  * is one jsonb column rather than a child table for the reason §4.2 gives:
  * sync patches *fields*, and a morning's rows change as a unit.
  */
@@ -1146,7 +1146,7 @@ export const eggLogs = pgTable(
     collectedOn: timestamp("collected_on", { withTimezone: true, mode: "date" }).notNull(),
     total: integer("total").notNull(),
     breakdown: jsonb("breakdown")
-      .$type<{ colour: string; size: string; count: number }[]>()
+      .$type<{ color: string; size: string; count: number }[]>()
       .notNull()
       .default([]),
     notes: text("notes"),
@@ -1334,7 +1334,7 @@ export const harvestLogs = pgTable(
  * The pantry (§5.5).
  *
  * `harvestLogId` is nullable, and that is not an oversight. Half of what gets
- * put by never went through a harvest row — apples from a neighbour, a case of
+ * put by never went through a harvest row — apples from a neighbor, a case of
  * tomatoes off a truck — and a jar on a shelf is a fact about the pantry
  * whether or not this farm grew what is in it.
  */
@@ -1370,12 +1370,12 @@ export const seasonPlans = pgTable(
  * One line of the plan, and the only thing that raises a notification (§5.5).
  *
  * §5.5 is explicit that alerts fire for what is *in the plan* and not for the
- * whole seed catalogue, which is why the window lives on this row rather than
+ * whole seed catalog, which is why the window lives on this row rather than
  * on the variety: a variety says when okra can go in, and this says that this
  * farm means to put okra in this year.
  *
- * `realisedAs` points at the Planting it became — the same planned→actual
- * shape as `planned_matings.realisedAs` (§5.2).
+ * `realizedAs` points at the Planting it became — the same planned→actual
+ * shape as `planned_matings.realizedAs` (§5.2).
  */
 export const plannedPlantings = pgTable(
   "planned_plantings",
@@ -1389,8 +1389,8 @@ export const plannedPlantings = pgTable(
     windowTo: timestamp("window_to", { withTimezone: true, mode: "date" }).notNull(),
     quantity: doublePrecision("quantity"),
     planStatus: text("plan_status").notNull(),
-    realisedAs: text("realised_as"),
-    realisedAt: timestamp("realised_at", { withTimezone: true, mode: "date" }),
+    realizedAs: text("realized_as"),
+    realizedAt: timestamp("realized_at", { withTimezone: true, mode: "date" }),
     abandonedReason: text("abandoned_reason"),
     notes: text("notes"),
   },
@@ -1617,8 +1617,8 @@ export const purchaseCandidates = pgTable(
     cons: text("cons").array().notNull().default([]),
     notes: text("notes"),
     planStatus: text("plan_status").notNull(),
-    realisedAs: text("realised_as"),
-    realisedAt: timestamp("realised_at", { withTimezone: true, mode: "date" }),
+    realizedAs: text("realized_as"),
+    realizedAt: timestamp("realized_at", { withTimezone: true, mode: "date" }),
     abandonedReason: text("abandoned_reason"),
     /**
      * The domain-specific half — §5.2's `CattleCandidateDetail`, and whatever
@@ -1874,7 +1874,7 @@ export const pushSubscriptions = pgTable(
     /** The browser's public key and auth secret, base64url, exactly as it gave them. */
     p256dh: text("p256dh").notNull(),
     authSecret: text("auth_secret").notNull(),
-    /** A human's word for which device this is — an endpoint is unrecognisable. */
+    /** A human's word for which device this is — an endpoint is unrecognizable. */
     deviceLabel: text("device_label").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),

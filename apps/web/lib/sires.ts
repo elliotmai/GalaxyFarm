@@ -68,7 +68,7 @@ export const sireValue = (kind: "straw" | "bull" | "external", id: Ulid): string
  * The bulls worth offering: ours, and the ones on the papers.
  *
  * A cow in this list is how a cow gets recorded as somebody's sire, and every
- * relatedness figure and colour prediction drawn afterwards is then wrong in a
+ * relatedness figure and color prediction drawn afterwards is then wrong in a
  * way that looks perfectly ordinary. The sexes come from where each ancestor
  * sits in the pedigrees on file, because a certificate has a sire column and a
  * dam column rather than a sex field.

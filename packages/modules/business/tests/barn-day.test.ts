@@ -4,7 +4,7 @@ import {
   BARN_STEP_KEYS,
   barnDayKey,
   barnStepsFor,
-  daysOnProgramme,
+  daysOnProgram,
   runningBill,
   seasonOn,
 } from "../src/index.js";
@@ -112,7 +112,7 @@ describe("runningBill", () => {
 
   it("stops counting the day the calf left", () => {
     expect(
-      daysOnProgramme(
+      daysOnProgram(
         { startDate: new Date("2026-11-01T09:00:00"), endedOn: new Date("2026-11-10T09:00:00") },
         new Date("2026-12-01T09:00:00"),
       ),

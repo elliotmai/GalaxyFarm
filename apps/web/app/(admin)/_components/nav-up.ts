@@ -17,7 +17,7 @@ import {
  * It used to be a trail of where you had been, which put "‹ Weights" on the
  * ZNT page because Weights was the last thing opened. A parent never changes
  * with how you arrived, so the link always reads the same and always leads
- * somewhere you can recognise:
+ * somewhere you can recognize:
  *
  *   a record (a cow, a machine)     → its section       ‹ Cattle
  *   a section or one of its tabs    → its room          ‹ Animals

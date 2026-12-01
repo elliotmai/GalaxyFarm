@@ -311,7 +311,7 @@ export function HerdScreen({
    */
   const asOf = useMemo(() => new Date(), []);
 
-  // A heifer becomes a cow by calving, not by ageing — so the calvings decide
+  // A heifer becomes a cow by calving, not by aging — so the calvings decide
   // which of the two a female is. Built from the records rather than a flag, so
   // a calving entered or corrected moves her without anything else to remember.
   const calved = useMemo(() => damsThatHaveCalved(calvings, breedings), [calvings, breedings]);
@@ -536,7 +536,7 @@ export function HerdScreen({
       return;
     }
 
-    // Colour is required on every add and edit (Eli, 2026-12-01): with no
+    // Color is required on every add and edit (Eli, 2026-12-01): with no
     // tag it is how she is told apart.
     if (draft.identity.color.trim() === "") {
       setErrors({ color: "Give her color" });
@@ -557,7 +557,7 @@ export function HerdScreen({
     const identity = identityFields(draft.identity);
     const tagNumber = draft.tagNumber.trim() === "" ? undefined : draft.tagNumber.trim();
 
-    // No two in one herd share tag colour, number, colour and marks.
+    // No two in one herd share tag color, number, color and marks.
     const clash = herdClash(
       { ownership, ownerId, tagColor: draft.tagColor, tagNumber, ...identity },
       everyone,
@@ -581,7 +581,7 @@ export function HerdScreen({
       photoKeys: editing?.photoKeys ?? [],
       ...(draft.name.trim() === "" ? {} : { name: draft.name.trim() }),
       ...(draft.tagNumber.trim() === "" ? {} : { tagNumber: draft.tagNumber.trim() }),
-      // Always said, even when empty, so clearing a colour or the second tag
+      // Always said, even when empty, so clearing a color or the second tag
       // on an edit actually clears it rather than leaving the old one.
       tagColor: draft.tagColor,
       secondTag: draft.secondTag.trim() === "" ? undefined : draft.secondTag.trim(),
@@ -613,7 +613,7 @@ export function HerdScreen({
     //
     // Her unweaned calves go where she goes (§6), worked out against where
     // everybody stood *before* this save, so a calf still beside her old pen
-    // is recognised as hers to bring.
+    // is recognized as hers to bring.
     const animalId = editing?.id ?? (result.value as Animal).id;
     const party = withCalvesAtFoot([animalId], {
       animals: everyone,

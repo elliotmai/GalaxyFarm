@@ -233,7 +233,7 @@ describe("pastureCareLogSchema", () => {
   });
 
   it("refuses a rate in a unit nothing is spread in", () => {
-    // Millilitres per acre is a typo, not a rate. Catching it here is what
+    // Milliliters per acre is a typo, not a rate. Catching it here is what
     // keeps it out of next fall's comparison against this one.
     expect(
       pastureCareLogSchema.safeParse({ ...log(), ratePerAcre: quantity(50, "ml") }).success,

@@ -102,7 +102,7 @@ export const NO_LINK_SOURCES: ContactLinkSources = {
  * Everything this contact appears in, newest first.
  *
  * A processing record can produce two entries — the kill fee we paid the
- * processor, and cuts a neighbour bought — and they are deliberately separate
+ * processor, and cuts a neighbor bought — and they are deliberately separate
  * links rather than one netted line, because they are two different
  * relationships that happen to share a record.
  */
@@ -172,7 +172,7 @@ export function linkedHistory(contactId: Ulid, sources: ContactLinkSources): Con
 
     // Cuts are lines inside the record rather than records of their own, so a
     // buyer is found by looking through them. Summed per record: four packages
-    // to the same neighbour off one steer is one transaction to a person, not
+    // to the same neighbor off one steer is one transaction to a person, not
     // four entries that make the history look busier than it was.
     const bought = record.cutLines.filter((line) => line.buyerId === contactId);
     if (bought.length > 0) {

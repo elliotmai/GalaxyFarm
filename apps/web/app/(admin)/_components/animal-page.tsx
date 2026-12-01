@@ -192,7 +192,7 @@ const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   edit: PencilSimple,
 };
 
-/** Phosphor icons, one weight, in the action colour. */
+/** Phosphor icons, one weight, in the action color. */
 export function ActionIcon({ name }: { readonly name: ActionIconName }) {
   const Glyph = ICONS[name];
   return <Glyph aria-hidden size={24} weight="duotone" className="text-action" />;
@@ -380,13 +380,13 @@ export function AnimalHeader({
 }: {
   /**
    * A trail drawn above the name. Optional and left off the pet and horse
-   * pages: the admin layout draws one Back link above every page, labelled
+   * pages: the admin layout draws one Back link above every page, labeled
    * with the previous page's h1, so the name must stay the page's h1.
    */
   readonly back?: { readonly href: string; readonly label: string } | undefined;
   /** What sits in the round badge: the tag, or a stand-in where there is none. */
   readonly badge: string | undefined;
-  /** Drawn in place of the round badge: a cow's own ear tag, in its colour. */
+  /** Drawn in place of the round badge: a cow's own ear tag, in its color. */
   readonly mark?: ReactNode;
   readonly title: string;
   readonly chip?: ReactNode;

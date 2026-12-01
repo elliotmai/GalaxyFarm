@@ -120,7 +120,7 @@ function fromStored(row: StoredPhoto): QueuedPhoto {
     filename: row.filename,
     contentType: row.contentType,
     // Structured clone hands back a plain view; the length is what every
-    // caller uses, so it is normalised here rather than at each of them.
+    // caller uses, so it is normalized here rather than at each of them.
     body: new Uint8Array(row.body),
     queuedAt: row.queuedAt,
     attempts: row.attempts,

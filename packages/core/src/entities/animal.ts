@@ -77,9 +77,9 @@ export function kindsOf(species: Species): readonly string[] {
 }
 
 /**
- * Ear tag colours, as they come from the tag makers. A tag is read by its
- * colour first across a pen and its number second, and two owners' cows can
- * share a number but rarely a number and a colour.
+ * Ear tag colors, as they come from the tag makers. A tag is read by its
+ * color first across a pen and its number second, and two owners' cows can
+ * share a number but rarely a number and a color.
  */
 export const TAG_COLORS = [
   "yellow",
@@ -111,7 +111,7 @@ export type Sex = (typeof SEXES)[number];
 
 export const ANIMAL_STATUSES = [
   "active",
-  // Still here and still fed, but out of the breeding or show programme. A
+  // Still here and still fed, but out of the breeding or show program. A
   // retired cow is not a sold one and not a dead one, and rolling her into
   // "active" hides her from every question about who is actually working.
   "retired",
@@ -155,7 +155,7 @@ export interface Animal extends BaseRecord {
    */
   readonly marks?: string | undefined;
   readonly breed?: string | undefined;
-  /** The halter she wears on GLXY's programme. Only GLXY pages show it. */
+  /** The halter she wears on GLXY's program. Only GLXY pages show it. */
   readonly halterColor?: string | undefined;
   readonly sex: Sex;
   readonly dob?: Date | undefined;
@@ -301,7 +301,7 @@ function lookName(
  * How a customer's animal is named in a list: the owner's last name, then
  * what she goes by (Eli, 2026-12-01). "Waller 52", "Haney blue tag",
  * "Morrison horned heifer". Not every cow is tagged, so an untagged one goes
- * by her tag colour, or by how she looks (her name, set from her colour and
+ * by her tag color, or by how she looks (her name, set from her color and
  * markings when she was added without a tag).
  *
  * Our own animals, and a customer's whose owner is not known here, read as

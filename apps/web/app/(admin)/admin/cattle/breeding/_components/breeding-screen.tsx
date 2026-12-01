@@ -28,7 +28,7 @@ import {
 import { asDate, displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
-  predictCalfColour,
+  predictCalfColor,
   breedingRecordSchema,
   DEFAULT_GESTATION_DAYS,
   inferAncestorSexes,
@@ -474,7 +474,7 @@ export function BreedingScreen({
             active === "plan" ? (
               /*
                 A view of its own rather than a panel above the form. The
-                questions it answers — what the calf will be, what colour, how
+                questions it answers — what the calf will be, what color, how
                 close these two are, what the pairing could carry — are asked
                 before the straw is pulled, not every time the log is opened.
               */
@@ -665,7 +665,7 @@ function AddBreeding({
       : undefined;
 
   /**
-   * What colour the calf can be, before the breeding is even recorded.
+   * What color the calf can be, before the breeding is even recorded.
    *
    * The moment to know is while the bull is still a choice. Worked out from
    * the parents' inferred genotypes rather than from hair cards — this farm
@@ -677,7 +677,7 @@ function AddBreeding({
    * in the list. A name matching nothing simply yields nothing, which is the
    * honest answer for semen bought from a stranger.
    */
-  const calfColour = useMemo(() => {
+  const calfColor = useMemo(() => {
     if (damId === "" || choice === undefined) return undefined;
 
     const resolve = coatResolver({ profiles, outsiders: lookup.outsiders });
@@ -714,15 +714,15 @@ function AddBreeding({
       blocked.push(
         animalId === undefined && externalId === undefined
           ? `${named} is not on file, so there is no pedigree to work from.`
-          : `Nothing settles ${named}'s colour yet.`,
+          : `Nothing settles ${named}'s color yet.`,
       );
     }
     if (damCoat === undefined) {
-      blocked.push("Nothing settles the cow's colour yet.");
+      blocked.push("Nothing settles the cow's color yet.");
     }
     if (sireCoat === undefined || damCoat === undefined) return { blocked };
 
-    return { prediction: predictCalfColour(sireCoat, damCoat), blocked };
+    return { prediction: predictCalfColor(sireCoat, damCoat), blocked };
   }, [damId, choice, chosenStraw, lookup, profiles]);
 
   /**
@@ -832,9 +832,7 @@ function AddBreeding({
 
   const previousSire = rebreedFrom === undefined ? undefined : sireDisplay(rebreedFrom, lookup);
   const caveats =
-    calfColour === undefined
-      ? []
-      : [...calfColour.blocked, ...(calfColour.prediction?.missing ?? [])];
+    calfColor === undefined ? [] : [...calfColor.blocked, ...(calfColor.prediction?.missing ?? [])];
 
   return (
     <Modal
@@ -905,7 +903,7 @@ function AddBreeding({
           label={method === "natural" ? "Bull" : method === "ET" ? "Sire of the embryo" : "Sire"}
           hint={
             method === "natural"
-              ? "A leased or neighbour's bull can be typed in."
+              ? "A leased or neighbor's bull can be typed in."
               : method === "ET"
                 ? "Off the embryo's papers. Can be left out."
                 : "A straw, a bull on file, or a name typed in."
@@ -961,12 +959,12 @@ function AddBreeding({
           {...(error === undefined ? {} : { error })}
         />
 
-        {calfColour === undefined ? null : (
+        {calfColor === undefined ? null : (
           <div className="flex flex-col gap-2 border-t border-rule pt-density">
-            <p className="text-sm font-semibold text-ink">What colour the calf can be</p>
-            {calfColour.prediction === undefined ? null : (
+            <p className="text-sm font-semibold text-ink">What color the calf can be</p>
+            {calfColor.prediction === undefined ? null : (
               <ul className="flex flex-wrap gap-2">
-                {calfColour.prediction.outcomes.map((outcome) => (
+                {calfColor.prediction.outcomes.map((outcome) => (
                   <li key={outcome.name}>
                     <Pill tone={outcome.chance === 1 ? "identity" : "neutral"}>
                       {outcome.name} · {Math.round(outcome.chance * 100)}%

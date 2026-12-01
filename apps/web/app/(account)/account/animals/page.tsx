@@ -55,12 +55,12 @@ function AnimalList({
 }
 
 function listedLine(cow: OwnerCow): string {
-  const look = [cow.colour, cow.breed].filter(Boolean).join(" ");
+  const look = [cow.color, cow.breed].filter(Boolean).join(" ");
   const born = cow.born === undefined ? undefined : `born ${new Date(cow.born).getUTCFullYear()}`;
   const calf =
     cow.calf === undefined
       ? undefined
-      : `calf ${cow.calf.tag === "No tag" ? (cow.calf.colour ?? "at side") : cow.calf.tag}`;
+      : `calf ${cow.calf.tag === "No tag" ? (cow.calf.color ?? "at side") : cow.calf.tag}`;
   return [look || undefined, cow.identification, born, calf].filter(Boolean).join(" · ");
 }
 
@@ -134,7 +134,7 @@ export default async function AccountAnimalsPage() {
             ) : listed.length === 0 ? (
               <EmptyState
                 title="No cows listed"
-                detail="Add each cow you plan to bring. Colour is enough to start."
+                detail="Add each cow you plan to bring. Color is enough to start."
                 action={
                   <Link href="/account/animals/new" className={buttonClass("secondary")}>
                     Add a cow

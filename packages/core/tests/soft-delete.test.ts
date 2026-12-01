@@ -95,7 +95,7 @@ describe("soft delete — spec §4.5 clause 4", () => {
       expect(isPurgeable(deleted, atWindow)).toBe(true);
     });
 
-    it("honours a configured window", () => {
+    it("honors a configured window", () => {
       const deleted = softDelete(record(), deletedAt, userId);
       const day8 = new Date(deletedAt.getTime() + 8 * 86_400_000);
 

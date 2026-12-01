@@ -3,10 +3,10 @@ import { z } from "zod";
 /**
  * The farm-wide handling scale (spec §5.1).
  *
- * The number is not decoration — it is carried alongside the colour everywhere
+ * The number is not decoration — it is carried alongside the color everywhere
  * the scale is rendered, so the information survives being photographed,
  * printed in the housesitter guide, or read by someone who does not distinguish
- * red from green. Treat the colour as the redundant channel, not the primary
+ * red from green. Treat the color as the redundant channel, not the primary
  * one.
  */
 

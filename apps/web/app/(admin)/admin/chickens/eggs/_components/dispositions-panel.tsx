@@ -161,7 +161,7 @@ export function DispositionsPanel({
         message: `${KIND_LABEL[draft.kind]} — ${result.value.quantity} eggs`,
         tone: "success",
       });
-      // The kind and the date stay: a dozen to the neighbour is usually
+      // The kind and the date stay: a dozen to the neighbor is usually
       // followed by a dozen to somebody else.
       setDraft({ ...blank(), kind: draft.kind, disposedOn: draft.disposedOn });
     } finally {
@@ -290,7 +290,7 @@ export function DispositionsPanel({
       {/*
         Optional, and deliberately small: a date, a count, and one of three
         things that happened to them. It stays open after each entry — a
-        dozen to the neighbour is usually followed by a dozen to somebody else.
+        dozen to the neighbor is usually followed by a dozen to somebody else.
       */}
       {!logging ? null : (
         <Modal

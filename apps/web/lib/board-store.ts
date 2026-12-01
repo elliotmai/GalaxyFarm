@@ -130,7 +130,7 @@ export async function authorizeBoardRequest(
 /**
  * Hive's household screen: the farm of the first of the household's people
  * (owners first, as Hive sends them) who is an owner here and could sign in.
- * Acts as that owner, labelled as the screen, exactly as a person's pass
+ * Acts as that owner, labeled as the screen, exactly as a person's pass
  * would; members, sitters and unknown emails don't make a farm the
  * household's.
  */

@@ -384,7 +384,7 @@ export function CalendarScreen({
             {selectedDay === undefined ? (
               <p className="text-sm text-muted">Pick a day to read it in full.</p>
             ) : (
-              // Labelled, so the panel is a landmark that names the day it is
+              // Labeled, so the panel is a landmark that names the day it is
               // about — it changes under the grid as days are picked, and a
               // reader arriving by keyboard needs to know which one it landed on.
               <section aria-label={longDay(selectedDay)} className="flex flex-col gap-2">

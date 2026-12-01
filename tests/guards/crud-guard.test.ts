@@ -131,7 +131,7 @@ describe("clause 3 — confirmation before destructive actions", () => {
     expect(findings).toEqual([]);
   });
 
-  it("honours an opt-out that states a reason", () => {
+  it("honors an opt-out that states a reason", () => {
     const findings = findUnconfirmedDestructiveCalls([
       file(
         "apps/web/app/(admin)/admin/form.tsx",
@@ -285,7 +285,7 @@ describe("entity discovery", () => {
     expect(entities.map((e) => e.name)).toEqual(["CattleProfile"]);
   });
 
-  it("normalises a camelCase schema name to the entity it describes", () => {
+  it("normalizes a camelCase schema name to the entity it describes", () => {
     // Schemas are values and are written `purchaseCandidateSchema`; the entity
     // is `PurchaseCandidate`, and that is what a failure message should say.
     const entities = discoverEntities([
@@ -298,7 +298,7 @@ describe("entity discovery", () => {
     expect(entities.map((e) => e.name)).toEqual(["PurchaseCandidate"]);
   });
 
-  it("still pairs use cases after normalising the name", () => {
+  it("still pairs use cases after normalizing the name", () => {
     const entities = discoverEntities([
       file(
         "packages/core/src/entities/purchase-candidate.ts",

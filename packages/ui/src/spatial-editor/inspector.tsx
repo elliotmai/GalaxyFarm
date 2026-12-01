@@ -105,12 +105,12 @@ export function Inspector({
 }
 
 /**
- * Where this sits on the scale, as a number and a word beside the colour.
+ * Where this sits on the scale, as a number and a word beside the color.
  *
- * The colour is on the map and the map is glanced at; this is the panel
+ * The color is on the map and the map is glanced at; this is the panel
  * somebody reads when they have stopped to ask. §5.1 is firm that the number
- * travels with the colour everywhere, and this is one of the everywheres: a
- * swatch on its own is nothing to a colour-blind reader and nothing to anybody
+ * travels with the color everywhere, and this is one of the everywheres: a
+ * swatch on its own is nothing to a color-blind reader and nothing to anybody
  * at dusk.
  */
 function RankLine({

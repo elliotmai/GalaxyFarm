@@ -60,15 +60,15 @@ export interface GeoBounds {
 }
 
 /**
- * What is on screen: where the panel is centred, how far in, and how big it is.
+ * What is on screen: where the panel is centered, how far in, and how big it is.
  *
  * One object rather than three props because every function here needs all
  * four numbers together, and because it is the single thing a background layer
  * has to be told in order to line up — the Google map is handed this and sets
- * its own centre and zoom from it.
+ * its own center and zoom from it.
  */
 export interface Viewport {
-  readonly centre: GeoPoint;
+  readonly center: GeoPoint;
   readonly zoom: number;
   readonly width: number;
   readonly height: number;
@@ -108,11 +108,11 @@ export function fromWorld(at: ScreenPoint): GeoPoint {
 export function project(point: GeoPoint, view: Viewport): ScreenPoint {
   const scale = worldSize(view.zoom);
   const here = toWorld(point);
-  const centre = toWorld(view.centre);
+  const center = toWorld(view.center);
 
   return {
-    x: (here.x - centre.x) * scale + view.width / 2,
-    y: (here.y - centre.y) * scale + view.height / 2,
+    x: (here.x - center.x) * scale + view.width / 2,
+    y: (here.y - center.y) * scale + view.height / 2,
   };
 }
 
@@ -125,11 +125,11 @@ export function project(point: GeoPoint, view: Viewport): ScreenPoint {
  */
 export function unproject(at: ScreenPoint, view: Viewport): GeoPoint {
   const scale = worldSize(view.zoom);
-  const centre = toWorld(view.centre);
+  const center = toWorld(view.center);
 
   return fromWorld({
-    x: (at.x - view.width / 2) / scale + centre.x,
-    y: (at.y - view.height / 2) / scale + centre.y,
+    x: (at.x - view.width / 2) / scale + center.x,
+    y: (at.y - view.height / 2) / scale + center.y,
   });
 }
 
@@ -190,7 +190,7 @@ export function cornersOf(bounds: GeoBounds): GeoPoint[] {
  *
  * A single point has no extent and cannot be fitted to anything — asking for a
  * zoom that makes a zero-width thing fill a panel is a division by zero, and
- * the honest answer is the default farm zoom centred on it.
+ * the honest answer is the default farm zoom centered on it.
  */
 export function fitViewport(
   bounds: GeoBounds,
@@ -206,20 +206,20 @@ export function fitViewport(
   const usableWidth = Math.max(1, size.width - padding * 2);
   const usableHeight = Math.max(1, size.height - padding * 2);
 
-  const centre = fromWorld({
+  const center = fromWorld({
     x: (northWest.x + southEast.x) / 2,
     y: (northWest.y + southEast.y) / 2,
   });
 
   if (spanX === 0 && spanY === 0) {
-    return { centre, zoom: DEFAULT_ZOOM, width: size.width, height: size.height };
+    return { center, zoom: DEFAULT_ZOOM, width: size.width, height: size.height };
   }
 
   const zoomX = spanX === 0 ? MAX_ZOOM : Math.log2(usableWidth / (spanX * TILE_SIZE));
   const zoomY = spanY === 0 ? MAX_ZOOM : Math.log2(usableHeight / (spanY * TILE_SIZE));
 
   return {
-    centre,
+    center,
     zoom: clampZoom(Math.min(zoomX, zoomY)),
     width: size.width,
     height: size.height,
@@ -233,11 +233,11 @@ export function clampZoom(zoom: number): number {
 /** Drag the world under the panel. Positive `dx` moves the map right. */
 export function panBy(view: Viewport, dx: number, dy: number): Viewport {
   const scale = worldSize(view.zoom);
-  const centre = toWorld(view.centre);
+  const center = toWorld(view.center);
 
   return {
     ...view,
-    centre: fromWorld({ x: centre.x - dx / scale, y: centre.y - dy / scale }),
+    center: fromWorld({ x: center.x - dx / scale, y: center.y - dy / scale }),
   };
 }
 
@@ -332,19 +332,19 @@ export function containsPoint(ring: readonly GeoPoint[], point: GeoPoint): boole
   return inside;
 }
 
-/** Metres of ground per degree of latitude. Constant enough at any farm's size. */
-export const METRES_PER_DEGREE_LATITUDE = 111_320;
+/** Meters of ground per degree of latitude. Constant enough at any farm's size. */
+export const METERS_PER_DEGREE_LATITUDE = 111_320;
 
-/** Metres per degree of longitude, which shrinks towards the poles. */
-export function metresPerDegreeLongitude(latitude: number): number {
-  return METRES_PER_DEGREE_LATITUDE * Math.cos((clampLatitude(latitude) * Math.PI) / 180);
+/** Meters per degree of longitude, which shrinks towards the poles. */
+export function metersPerDegreeLongitude(latitude: number): number {
+  return METERS_PER_DEGREE_LATITUDE * Math.cos((clampLatitude(latitude) * Math.PI) / 180);
 }
 
 /**
- * A grid to snap to, in metres of ground.
+ * A grid to snap to, in meters of ground.
  *
- * Metres rather than pixels because the grid is a property of the place, not
- * of the zoom: a garden bed laid out on a half-metre grid is on that grid
+ * Meters rather than pixels because the grid is a property of the place, not
+ * of the zoom: a garden bed laid out on a half-meter grid is on that grid
  * whether it is being looked at closely or from across the property. Pixels
  * would mean the same bed snapped to different ground at different zooms,
  * which is the bug that makes a snapping editor untrustworthy.
@@ -355,32 +355,32 @@ export function metresPerDegreeLongitude(latitude: number): number {
  * first corner of the first bed.
  */
 export interface SpatialGrid {
-  readonly metres: number;
+  readonly meters: number;
   readonly anchor: GeoPoint;
 }
 
 /**
  * The nearest grid intersection to a point.
  *
- * Worked in ground metres from the anchor and converted back, rather than in
+ * Worked in ground meters from the anchor and converted back, rather than in
  * projected pixels: Mercator stretches by 1/cos(latitude), so a grid snapped
  * in projected units would be 18% coarser north-to-south than east-to-west at
  * this farm's latitude, and the beds would come out oblong.
  */
 export function snapToGrid(point: GeoPoint, grid: SpatialGrid): GeoPoint {
-  if (grid.metres <= 0) return point;
+  if (grid.meters <= 0) return point;
 
-  const perLng = metresPerDegreeLongitude(grid.anchor.lat);
+  const perLng = metersPerDegreeLongitude(grid.anchor.lat);
   if (perLng === 0) return point;
 
-  const eastMetres = (point.lng - grid.anchor.lng) * perLng;
-  const northMetres = (point.lat - grid.anchor.lat) * METRES_PER_DEGREE_LATITUDE;
+  const eastMeters = (point.lng - grid.anchor.lng) * perLng;
+  const northMeters = (point.lat - grid.anchor.lat) * METERS_PER_DEGREE_LATITUDE;
 
-  const east = Math.round(eastMetres / grid.metres) * grid.metres;
-  const north = Math.round(northMetres / grid.metres) * grid.metres;
+  const east = Math.round(eastMeters / grid.meters) * grid.meters;
+  const north = Math.round(northMeters / grid.meters) * grid.meters;
 
   return {
-    lat: grid.anchor.lat + north / METRES_PER_DEGREE_LATITUDE,
+    lat: grid.anchor.lat + north / METERS_PER_DEGREE_LATITUDE,
     lng: grid.anchor.lng + east / perLng,
   };
 }
@@ -391,7 +391,7 @@ export function snapToGrid(point: GeoPoint, grid: SpatialGrid): GeoPoint {
  * Constant longitude is a vertical line in Mercator and constant latitude a
  * horizontal one, so this is two lists of numbers rather than a list of paths.
  *
- * Capped, because a grid drawn at half a metre while the panel is showing a
+ * Capped, because a grid drawn at half a meter while the panel is showing a
  * county is tens of thousands of lines that render as a solid block and lock
  * the tab up drawing it. Past the cap it returns nothing: a grid too fine to
  * see is better absent than smeared.
@@ -402,16 +402,16 @@ export function gridLines(
   limit = 200,
 ): { readonly vertical: number[]; readonly horizontal: number[] } {
   const none = { vertical: [], horizontal: [] };
-  if (grid.metres <= 0) return none;
+  if (grid.meters <= 0) return none;
 
-  const perLng = metresPerDegreeLongitude(grid.anchor.lat);
+  const perLng = metersPerDegreeLongitude(grid.anchor.lat);
   if (perLng === 0) return none;
 
   const northWest = unproject({ x: 0, y: 0 }, view);
   const southEast = unproject({ x: view.width, y: view.height }, view);
 
-  const lngStep = grid.metres / perLng;
-  const latStep = grid.metres / METRES_PER_DEGREE_LATITUDE;
+  const lngStep = grid.meters / perLng;
+  const latStep = grid.meters / METERS_PER_DEGREE_LATITUDE;
 
   const first = (value: number, origin: number, step: number) =>
     Math.ceil((value - origin) / step) * step + origin;
@@ -426,7 +426,7 @@ export function gridLines(
     lng <= southEast.lng;
     lng += lngStep
   ) {
-    vertical.push(project({ lat: view.centre.lat, lng }, view).x);
+    vertical.push(project({ lat: view.center.lat, lng }, view).x);
   }
 
   const horizontal: number[] = [];
@@ -435,7 +435,7 @@ export function gridLines(
     lat <= northWest.lat;
     lat += latStep
   ) {
-    horizontal.push(project({ lat, lng: view.centre.lng }, view).y);
+    horizontal.push(project({ lat, lng: view.center.lng }, view).y);
   }
 
   return { vertical, horizontal };
@@ -451,6 +451,6 @@ export function gridLines(
  * shapes end up half a panel away from the ground under them.
  */
 export interface SpatialView {
-  readonly centre: GeoPoint;
+  readonly center: GeoPoint;
   readonly zoom: number;
 }

@@ -267,7 +267,7 @@ describe("applyWhenIdle", () => {
   });
 
   it("starts the wait over every time somebody touches the screen", () => {
-    // The behaviour that keeps a kiosk from reloading under a gloved hand
+    // The behavior that keeps a kiosk from reloading under a gloved hand
     // halfway through logging eggs.
     const apply = vi.fn();
     applyWhenIdle(apply);

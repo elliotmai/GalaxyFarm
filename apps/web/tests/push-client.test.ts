@@ -76,7 +76,7 @@ describe("deviceLabelFor", () => {
     expect(deviceLabelFor("Mozilla/5.0 (X11; Linux x86_64)")).toBe("Linux PC");
   });
 
-  it("says something rather than nothing for a browser it does not recognise", () => {
+  it("says something rather than nothing for a browser it does not recognize", () => {
     // The label is what a person picks a device to revoke by, so a blank is
     // worse than a guess.
     expect(deviceLabelFor("")).toBe("This device");

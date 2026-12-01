@@ -103,7 +103,7 @@ export function uploadKeyFor(request: PresignUploadRequest, propertyId: string):
  * The check is on the whole first segment, not a prefix match: `01ABC/…` and
  * `01ABCDEF/…` share a prefix and are different properties, and `startsWith`
  * alone would hand the first one the second one's photographs. Traversal is
- * refused outright rather than normalised, because there is no legitimate key
+ * refused outright rather than normalized, because there is no legitimate key
  * containing `..` and quietly accepting one is how a bucket-wide read appears.
  */
 export function keyBelongsToProperty(key: string, propertyId: string): boolean {

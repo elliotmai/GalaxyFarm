@@ -10,7 +10,7 @@ import type { BreedShare } from "./cattle-profile.js";
  * A Fullblood bull on a 3/8 cow produces a calf that is 11/16 Maine by
  * halving — 68.75%, which is under 3/4. The chart says the calf registers as
  * **3/4**. The registry is deliberately more generous than the genetics in
- * places, because an upgrading programme exists to pull a herd up rather than
+ * places, because an upgrading program exists to pull a herd up rather than
  * to describe it precisely. Anywhere the two disagree, the chart is what the
  * association will actually issue papers for, and the chart is what a breeder
  * plans around.
@@ -23,7 +23,7 @@ import type { BreedShare } from "./cattle-profile.js";
  * The classes the chart deals in, weakest first.
  *
  * `commercial` is anything not registered with the AMAA — the association's
- * own definition, not a judgement about the animal. `outside_bull` is a
+ * own definition, not a judgment about the animal. `outside_bull` is a
  * registered bull of another breed, which is a sire-only class: it appears in
  * the bull column and never in the female one.
  */
@@ -175,7 +175,7 @@ export interface UpgradeResult {
   /** Undefined when the pairing produces nothing the AMAA will register. */
   readonly progeny?: MaineClass | undefined;
   readonly label: string;
-  /** The colour of paper it would be issued on. */
+  /** The color of paper it would be issued on. */
   readonly paper?: MainePaper | undefined;
   /** Conditions the chart attaches to this row. */
   readonly conditions: readonly string[];
@@ -247,7 +247,7 @@ export function mainePaper(maineClass: MaineClass): MainePaper | undefined {
 
 export const MAINE_ANGUS_NOTE =
   "3/8, 1/2 and 5/8 animals may also qualify for Maine Angus (blue) papers, which the AMAA " +
-  "judges on more than the fraction. Those papers read MaineTainer in the centre with a Maine " +
+  "judges on more than the fraction. Those papers read MaineTainer in the center with a Maine " +
   "Angus logo, and may show in MaineTainer classes where no Maine-Angus class is offered.";
 
 /**

@@ -35,10 +35,10 @@ describe("folding a page's proposals in", () => {
     const found: Finding[] = [];
     const ticked = new Set<string>();
 
-    recordInto(found, ticked, animal("a", "TYSON"), paper, [change("colour")]);
+    recordInto(found, ticked, animal("a", "TYSON"), paper, [change("color")]);
 
     expect(found).toHaveLength(1);
-    expect(found[0]?.changes.map((entry) => entry.field)).toEqual(["colour"]);
+    expect(found[0]?.changes.map((entry) => entry.field)).toEqual(["color"]);
   });
 
   it("keeps the first page's answer when a second page has the same field", () => {
@@ -48,14 +48,14 @@ describe("folding a page's proposals in", () => {
     const ticked = new Set<string>();
     const tyson = animal("a", "TYSON");
 
-    recordInto(found, ticked, tyson, paper, [{ ...change("colour"), after: "Black" }]);
+    recordInto(found, ticked, tyson, paper, [{ ...change("color"), after: "Black" }]);
     recordInto(found, ticked, tyson, { association: "Chianina", regNumber: "359968" }, [
-      { ...change("colour"), after: "Blk" },
+      { ...change("color"), after: "Blk" },
       change("dob"),
     ]);
 
     expect(found).toHaveLength(1);
-    expect(found[0]?.changes.map((entry) => entry.field)).toEqual(["colour", "dob"]);
+    expect(found[0]?.changes.map((entry) => entry.field)).toEqual(["color", "dob"]);
     expect(found[0]?.changes[0]?.after).toBe("Black");
   });
 
@@ -66,11 +66,11 @@ describe("folding a page's proposals in", () => {
     const ticked = new Set<string>();
 
     recordInto(found, ticked, animal("a", "TYSON"), paper, [
-      change("colour", "fill"),
+      change("color", "fill"),
       change("dob", "change"),
     ]);
 
-    expect([...ticked]).toEqual(["a:colour"]);
+    expect([...ticked]).toEqual(["a:color"]);
   });
 
   it("does nothing at all for a page with nothing to say", () => {
@@ -87,10 +87,10 @@ describe("folding a page's proposals in", () => {
     const found: Finding[] = [];
     const ticked = new Set<string>();
 
-    recordInto(found, ticked, animal("a", "TYSON"), paper, [change("colour")]);
-    recordInto(found, ticked, animal("b", "JENNA"), paper, [change("colour")]);
+    recordInto(found, ticked, animal("a", "TYSON"), paper, [change("color")]);
+    recordInto(found, ticked, animal("b", "JENNA"), paper, [change("color")]);
 
     expect(found.map((entry) => entry.animal.name)).toEqual(["TYSON", "JENNA"]);
-    expect([...ticked].sort()).toEqual(["a:colour", "b:colour"]);
+    expect([...ticked].sort()).toEqual(["a:color", "b:color"]);
   });
 });

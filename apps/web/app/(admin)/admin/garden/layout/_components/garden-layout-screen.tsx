@@ -70,7 +70,7 @@ import { useRecords } from "@/lib/local/use-records";
  * ## Where the rotation guard shows
  *
  * §5.5 wants the warning where you plant, and there are two moments here.
- * Choosing what to plant colours **every bed** by the rotation guard for that
+ * Choosing what to plant colors **every bed** by the rotation guard for that
  * botanical family before a bed has been picked at all — which is early enough
  * to change the answer rather than to regret it. And dragging a planting into a
  * bed that grew its family recently raises the same warning as a challenge.
@@ -132,7 +132,7 @@ export function GardenLayoutScreen({
   const [challenge, setChallenge] = useState<{ planting: Planting; bed: Bed } | undefined>();
 
   // Read once per mount. "Is this bed clear" is a question about now, and a
-  // fresh Date every render would recolour the plan on every keystroke.
+  // fresh Date every render would recolor the plan on every keystroke.
   const now = useMemo(() => new Date(), []);
 
   /**
@@ -457,7 +457,7 @@ export function GardenLayoutScreen({
                   ? { tone: "neutral", label: "Not drawn" }
                   : varietyId !== "" &&
                       bedReport(bed, plantings, varieties, crops, varietyId as Ulid).foes.length > 0
-                    ? { tone: "danger", label: "Bad neighbours" }
+                    ? { tone: "danger", label: "Bad neighbors" }
                     : undefined
               }
               quiet={!bed.active}
@@ -555,7 +555,7 @@ export function GardenLayoutScreen({
                 shapes={shapes}
                 chips={chips}
                 grid={gardenGrid(origin)}
-                fallbackCentre={origin}
+                fallbackCenter={origin}
                 {...(draft === undefined ? {} : { draft })}
                 onDraftChange={setDraft}
                 onSelectShape={(id) => setSelectedBedId(id as Ulid | undefined)}
@@ -568,14 +568,14 @@ export function GardenLayoutScreen({
             </Card>
           </Section>
 
-          {/* Choosing what goes in colours every bed by the rotation guard
+          {/* Choosing what goes in colors every bed by the rotation guard
               before one is picked — the only moment the warning can still
               change the answer rather than be regretted. */}
           <Section title="Plant">
             {varietyOptions.length === 0 ? (
               <EmptyState
                 title="No plants yet"
-                detail="Jot down what you would like to grow under Garden → What to grow, and the plan colours itself by rotation."
+                detail="Jot down what you would like to grow under Garden → What to grow, and the plan colors itself by rotation."
               />
             ) : (
               <div className="flex flex-col gap-density">
@@ -597,7 +597,7 @@ export function GardenLayoutScreen({
                 {family === undefined ? (
                   <p className="m-0 text-sm text-muted">
                     {varietyId === ""
-                      ? "Choose a plant to colour the beds by rotation."
+                      ? "Choose a plant to color the beds by rotation."
                       : "Nothing is known about what that plant grows like, so there is no family to check."}
                   </p>
                 ) : (

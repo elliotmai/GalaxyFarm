@@ -10,7 +10,7 @@ import { PedigreeChart, type Ancestor } from "../src/charts/pedigree.js";
  * What is worth testing is what a reader trusts without checking: that the
  * bracket keeps its shape when a branch is missing, that a gap says it is a
  * gap, that the depth control bounds the drawing, and that a repeated ancestor
- * is marked by something other than a colour.
+ * is marked by something other than a color.
  *
  * The last two are here because the chart this replaced failed both — it drew
  * an unknown ancestor as blank space and marked a repeat with a hue that the
@@ -65,7 +65,7 @@ describe("PedigreeChart", () => {
     render(<PedigreeChart root={TREE} generations={2} />);
 
     /**
-     * A cell occupies a band and centres inside it, so where it *reads* is the
+     * A cell occupies a band and centers inside it, so where it *reads* is the
      * middle of its span, not its first row. The subject and its sire share a
      * top edge — comparing start rows would call them level when the reader
      * plainly sees one above the other.
@@ -83,9 +83,9 @@ describe("PedigreeChart", () => {
     expect(middleOf("dam")).toBeGreaterThan(middleOf("subject"));
   });
 
-  it("marks a repeat with a word, not only a colour", () => {
+  it("marks a repeat with a word, not only a color", () => {
     // `identity` and `action` are the same navy in this palette, so a hue
-    // carries nothing here — and would carry nothing to a colour-blind reader
+    // carries nothing here — and would carry nothing to a color-blind reader
     // even where the two differed.
     render(
       <PedigreeChart

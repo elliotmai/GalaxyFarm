@@ -18,7 +18,7 @@ import { ruleDeadlines, type RuleSubject } from "./rules.js";
  */
 
 const ANIMALS = "animals";
-const ENROLLMENTS = "programEnrollments";
+const ENROLLLMENTS = "programEnrollments";
 
 export interface BusinessCalendarInput {
   /**
@@ -90,26 +90,26 @@ function enrollmentEntries(
   for (const enrollment of enrollments) {
     if (enrollment.dropOffDate !== undefined) {
       entries.push({
-        id: projectedId("drop_off", ENROLLMENTS, enrollment.id),
+        id: projectedId("drop_off", ENROLLLMENTS, enrollment.id),
         kind: "drop_off",
         module: "business",
         title: `${name(enrollment.animalId)} — drop-off`,
         at: enrollment.dropOffDate,
         allDay: true,
-        source: { entity: ENROLLMENTS, id: enrollment.id },
+        source: { entity: ENROLLLMENTS, id: enrollment.id },
       });
     }
 
     const pickup = enrollment.estPickupDate ?? enrollment.targetEndDate;
     if (pickup !== undefined) {
       entries.push({
-        id: projectedId("pickup_estimate", ENROLLMENTS, enrollment.id),
+        id: projectedId("pickup_estimate", ENROLLLMENTS, enrollment.id),
         kind: "pickup_estimate",
         module: "business",
         title: `${name(enrollment.animalId)} — pickup (estimated)`,
         at: pickup,
         allDay: true,
-        source: { entity: ENROLLMENTS, id: enrollment.id },
+        source: { entity: ENROLLLMENTS, id: enrollment.id },
       });
     }
   }

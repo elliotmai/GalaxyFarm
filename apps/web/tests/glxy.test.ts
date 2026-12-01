@@ -7,7 +7,7 @@ import { daysWorked, progressNotes, showCalves } from "../lib/glxy.js";
 
 /**
  * GLXY's show string as the screens say it (Eli, 2026-12-01): whose she is,
- * her day on the programme, today's ticks, and the notes an owner may read,
+ * her day on the program, today's ticks, and the notes an owner may read,
  * kept apart from the barn day's own ticks.
  */
 

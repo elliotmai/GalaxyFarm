@@ -4,7 +4,11 @@ import { addMoney, money, moneySchema, sumMoney, type Money } from "../value-obj
 import { daysBetween } from "../value-objects/date-range.js";
 import { ulidSchema, type Ulid } from "../types/ids.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
-import type { PlanStatus, PlannedRecord } from "../crud/planned-actual.js";
+import {
+  fromLegacyPlanStatus,
+  type PlanStatus,
+  type PlannedRecord,
+} from "../crud/planned-actual.js";
 
 /**
  * The specific thing you are actually looking at (spec §5.1, added v1.1).
@@ -57,7 +61,7 @@ export interface PurchaseCandidate extends BaseRecord, PlannedRecord {
    * What the seller wants, once they have said.
    *
    * Optional because a candidate is often written down before there is a
-   * number — "price on request", a sale-barn lot, a neighbour who has not
+   * number — "price on request", a sale-barn lot, a neighbor who has not
    * decided. Absent is not zero: an unpriced candidate is not the cheapest
    * one, and every screen says "no price yet" rather than "$0".
    */
@@ -104,9 +108,12 @@ export const purchaseCandidateSchema = baseRecordSchema.extend({
   pros: z.array(z.string().max(200)),
   cons: z.array(z.string().max(200)),
   notes: z.string().max(5000).optional(),
-  planStatus: z.enum(["open", "realised", "abandoned"]) as z.ZodType<PlanStatus>,
-  realisedAs: ulidSchema.optional(),
-  realisedAt: z.coerce.date().optional(),
+  planStatus: z.preprocess(
+    fromLegacyPlanStatus,
+    z.enum(["open", "realized", "abandoned"]),
+  ) as z.ZodType<PlanStatus>,
+  realizedAs: ulidSchema.optional(),
+  realizedAt: z.coerce.date().optional(),
   abandonedReason: z.string().max(1000).optional(),
 }) as unknown as z.ZodType<PurchaseCandidate>;
 
@@ -114,7 +121,7 @@ export const purchaseCandidateSchema = baseRecordSchema.extend({
  * The number that decides things.
  *
  * The sticker price is the one figure that never settles a purchase — hauling a
- * tractor 300 miles and replacing its tyres is real money. Derived, never
+ * tractor 300 miles and replacing its tires is real money. Derived, never
  * stored, so editing a line item moves it (§2).
  */
 export function totalAcquisitionCost(

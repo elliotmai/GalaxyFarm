@@ -51,7 +51,7 @@ export function angusUrl(registration: string): string {
   return `https://${ANGUS_HOST}/find-an-animal?aid=${encodeURIComponent(registration.trim())}`;
 }
 
-/** Recognise an angus.org animal address and pull the number off it. */
+/** Recognize an angus.org animal address and pull the number off it. */
 export function parseAngusUrl(
   input: string,
 ): { ok: true; ref: AngusRef } | { ok: false; reason: string } {
@@ -146,7 +146,7 @@ export function parseConditionStrip(value: string): GeneticTest[] {
   const tests: GeneticTest[] = [];
   for (const code of value.split(/[-,\s]+/)) {
     // `certain`: everything inside the bracket is a condition code, so an
-    // unrecognised suffix is suspect rather than thrown away.
+    // unrecognized suffix is suspect rather than thrown away.
     const test = parseDefectCode(code, true);
     if (test !== undefined) tests.push(test);
   }
@@ -410,7 +410,7 @@ export function parseAngusPage(
       : undefined;
   if (name === undefined) missing.push("Registered name");
 
-  // Sex is on its own line under the number, unlabelled.
+  // Sex is on its own line under the number, unlabeled.
   const sex =
     regLine < 0
       ? undefined

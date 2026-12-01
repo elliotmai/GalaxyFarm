@@ -2,7 +2,7 @@
  * Getting an installed app off a stale build (spec §3, §4.2).
  *
  * A service worker is a small deployment system living on somebody's device,
- * and its default behaviour has two failure modes that sit on opposite sides
+ * and its default behavior has two failure modes that sit on opposite sides
  * of the same switch. Take over immediately, and the page that is open loses
  * the chunks it was about to ask for. Wait politely for every tab to close,
  * and a screen screwed to a barn wall — which nobody reloads, ever, because

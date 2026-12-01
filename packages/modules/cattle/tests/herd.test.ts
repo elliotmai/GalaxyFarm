@@ -197,7 +197,7 @@ describe("describeComposition", () => {
 });
 
 describe("profile helpers", () => {
-  it("recognises a purebred", () => {
+  it("recognizes a purebred", () => {
     expect(isPurebred([{ breed: "Shorthorn", percent: 100 }])).toBe(true);
     expect(isPurebred(profile().breedComposition)).toBe(false);
   });
@@ -716,8 +716,8 @@ describe("matingToBreeding", () => {
     if (result.ok) expect(result.draft.damId).toBe(id(7));
   });
 
-  it("refuses to realise a plan twice", () => {
-    expect(matingToBreeding(mating({ planStatus: "realised" }), AT).ok).toBe(false);
+  it("refuses to realize a plan twice", () => {
+    expect(matingToBreeding(mating({ planStatus: "realized" }), AT).ok).toBe(false);
   });
 
   it("refuses a plan naming neither a dam nor criteria", () => {

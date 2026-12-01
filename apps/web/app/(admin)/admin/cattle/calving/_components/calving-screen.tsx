@@ -30,7 +30,7 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 import {
-  CALF_VIGOUR,
+  CALF_VIGOR,
   CALVING_EASE,
   calvingInterval,
   calvingRecordSchema,
@@ -43,7 +43,7 @@ import {
   serviceFor,
   suggestedCalfTag,
   type BreedingRecord,
-  type CalfVigour,
+  type CalfVigor,
   type CalvingEase,
   type CalvingRecord,
 } from "@galaxy-farm/module-cattle";
@@ -85,7 +85,7 @@ const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
   2: "2 — easy pull",
   3: "3 — hard pull",
   4: "4 — malpresentation",
-  5: "5 — caesarean",
+  5: "5 — cesarean",
 };
 
 export function CalvingScreen({
@@ -222,17 +222,17 @@ export function CalvingScreen({
     },
     { key: "ease", header: "Ease", numeric: true, render: (record) => record.calvingEase },
     {
-      key: "vigour",
-      header: "Vigour",
+      key: "vigor",
+      header: "Vigor",
       // A chip only when it is news. A vigorous calf is the ordinary case, and
       // a column of green chips is a column nobody reads.
       render: (record) =>
-        record.vigour === "stillborn" ? (
+        record.vigor === "stillborn" ? (
           <Pill tone="danger">Stillborn</Pill>
-        ) : record.vigour === "vigorous" ? (
+        ) : record.vigor === "vigorous" ? (
           <span className="text-muted">vigorous</span>
         ) : (
-          <Pill tone="action">{record.vigour}</Pill>
+          <Pill tone="action">{record.vigor}</Pill>
         ),
     },
     {
@@ -443,7 +443,7 @@ function RecordCalving({
   const [damId, setDamId] = useState(defaultDamId);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [ease, setEase] = useState<CalvingEase>(1);
-  const [vigour, setVigour] = useState<CalfVigour>("vigorous");
+  const [vigor, setVigor] = useState<CalfVigor>("vigorous");
   const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");
   const [birthWeight, setBirthWeight] = useState("");
   const [assisted, setAssisted] = useState(false);
@@ -476,7 +476,7 @@ function RecordCalving({
       setError("Choose the cow that calved");
       return;
     }
-    const liveCalf = vigour !== "stillborn";
+    const liveCalf = vigor !== "stillborn";
     if (liveCalf && calfTag.trim() === "") {
       setError("Give the calf a tag — an animal with no tag and no name cannot be found later");
       return;
@@ -493,7 +493,7 @@ function RecordCalving({
           damId: damId as Ulid,
           date: new Date(`${date}T12:00:00`),
           calvingEase: ease,
-          vigour,
+          vigor,
           ...(liveCalf ? { calfSex } : {}),
           ...(birthWeight === "" ? {} : { birthWeightLb: Number(birthWeight) }),
           assisted,
@@ -602,12 +602,12 @@ function RecordCalving({
             }))}
           />
           <Select
-            label="Vigour"
-            value={vigour}
-            onChange={(event) => setVigour(event.target.value as CalfVigour)}
-            options={toOptions(CALF_VIGOUR)}
+            label="Vigor"
+            value={vigor}
+            onChange={(event) => setVigor(event.target.value as CalfVigor)}
+            options={toOptions(CALF_VIGOR)}
           />
-          {vigour === "stillborn" ? null : (
+          {vigor === "stillborn" ? null : (
             <>
               <Select
                 label="Calf sex"

@@ -9,9 +9,9 @@ import {
 import { layerOf, moduleOf } from "../../tools/workspace.js";
 
 /**
- * The boundary tests are only as trustworthy as the analyser underneath them.
+ * The boundary tests are only as trustworthy as the analyzer underneath them.
  * A parser that silently misses `export ... from` would turn every
- * architecture assertion into a false pass, so the analyser gets its own tests.
+ * architecture assertion into a false pass, so the analyzer gets its own tests.
  */
 
 describe("importsOf", () => {

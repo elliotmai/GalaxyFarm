@@ -417,7 +417,7 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
     return "Give their cows' tags or how many head.";
   }
   if (input.tagColor !== undefined && !(TAG_COLORS as readonly string[]).includes(input.tagColor)) {
-    return `Tag colour is one of ${TAG_COLORS.join(", ")}.`;
+    return `Tag color is one of ${TAG_COLORS.join(", ")}.`;
   }
   if (
     input.service !== undefined &&

@@ -72,7 +72,7 @@ async function seed(page: Page) {
           registrations: [
             { association: "Maine-Anjou", regNumber: "MA364424", status: "registered" },
           ],
-          colour: "red roan",
+          color: "red roan",
         },
       ],
       breedingRecords: [
@@ -145,7 +145,7 @@ async function seed(page: Page) {
           date: new Date("2026-01-18"),
           calvingEase: 2,
           birthType: "pulled",
-          vigour: "vigorous",
+          vigor: "vigorous",
           calfSex: "female",
           birthWeightLb: 82,
           assisted: true,

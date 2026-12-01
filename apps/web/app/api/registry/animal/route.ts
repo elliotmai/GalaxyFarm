@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { MAX_CATALOGUE_GENERATIONS } from "@galaxy-farm/module-cattle";
+import { MAX_CATALOG_GENERATIONS } from "@galaxy-farm/module-cattle";
 
 import { currentActor } from "@/lib/auth";
 import { registryGraph, registryNotConfigured } from "@/lib/registry";
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const [animal, pedigree] = await Promise.all([
       graph.get(association, regNumber),
       generations > 0
-        ? graph.pedigree(association, regNumber, Math.min(generations, MAX_CATALOGUE_GENERATIONS))
+        ? graph.pedigree(association, regNumber, Math.min(generations, MAX_CATALOG_GENERATIONS))
         : Promise.resolve([]),
     ]);
 

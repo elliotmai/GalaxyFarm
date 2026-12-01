@@ -293,7 +293,7 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
 }
 
 /**
- * A select's options from a list of stored values, labelled for people.
+ * A select's options from a list of stored values, labeled for people.
  *
  * The domain spells its choices the way the database stores them —
  * `subcutaneous`, `off_site`, `stillborn` — and a select that showed those as

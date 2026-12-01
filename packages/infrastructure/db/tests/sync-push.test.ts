@@ -116,7 +116,7 @@ interface AnimalRecord extends BaseRecord {
 const repository = () => new PostgresRepository<AnimalRecord>(db, animals, ["name"]);
 
 describe("applyPush — creating", () => {
-  it("materialises a record from a patch of fields", async () => {
+  it("materializes a record from a patch of fields", async () => {
     const result = await applyPush(
       db,
       [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))],
@@ -453,7 +453,7 @@ describe("applyPush — refusing", () => {
       [
         entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", {
           ...patch,
-          changes: [...patch.changes, change("favouriteColour", "blue", MONDAY, "phone")],
+          changes: [...patch.changes, change("favoriteColor", "blue", MONDAY, "phone")],
         }),
       ],
       context(TUESDAY),

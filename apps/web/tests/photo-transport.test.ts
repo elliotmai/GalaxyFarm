@@ -7,7 +7,7 @@ import { httpPhotoTransport } from "../lib/photos/transport.js";
 /**
  * Carrying the bytes, and classifying what came back (spec §4.2).
  *
- * The classification is the whole of this file's judgement, and getting it
+ * The classification is the whole of this file's judgment, and getting it
  * wrong is expensive in both directions: treat a 422 as an outage and the photo
  * is retried until the sun burns out; treat a 503 as a refusal and a morning's
  * work is retired because somebody had a variable unset.

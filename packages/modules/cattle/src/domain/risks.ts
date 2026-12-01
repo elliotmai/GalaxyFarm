@@ -1,6 +1,6 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
-import { predictColour, readExtension, readRoan, type CoatGenotype } from "./coat-colour.js";
+import { predictColor, readExtension, readRoan, type CoatGenotype } from "./coat-color.js";
 import type { BreedingRecord } from "./breeding-record.js";
 import type { CalvingRecord } from "./calving-record.js";
 import type { CattleProfile } from "./cattle-profile.js";
@@ -27,7 +27,7 @@ export const RISK_KINDS = [
   "rebreeds",
   "premature",
   "calf_deaths",
-  "impossible_colour",
+  "impossible_color",
   "frequent_treatment",
   "assisted_births",
   "missing_vaccination",
@@ -198,7 +198,7 @@ export function earlyCalfDeaths(input: RiskInput): Risk[] {
   const note = (damId: Ulid) => counts.set(damId, (counts.get(damId) ?? 0) + 1);
 
   for (const record of input.calvings) {
-    if (record.vigour === "stillborn") {
+    if (record.vigor === "stillborn") {
       note(record.damId);
       continue;
     }
@@ -222,19 +222,19 @@ export function earlyCalfDeaths(input: RiskInput): Risk[] {
 }
 
 /**
- * A calf whose colour its parents could not have produced.
+ * A calf whose color its parents could not have produced.
  *
  * Which means one of three things, in descending order of likelihood: the
- * colour was typed wrong, the sire on the record is not the sire, or a genotype
+ * color was typed wrong, the sire on the record is not the sire, or a genotype
  * is wrong. All three are worth knowing, and the second is worth knowing a
  * great deal.
  *
  * Only runs where both parents have a genotype on file *and* the calf has one
- * — a colour typed as free text cannot be checked against a Punnett square
+ * — a color typed as free text cannot be checked against a Punnett square
  * without guessing what "roan" meant, and guessing here would accuse somebody
  * of a mis-sired calf on the strength of a spelling.
  */
-export function impossibleColours(input: RiskInput): Risk[] {
+export function impossibleColors(input: RiskInput): Risk[] {
   const profileByAnimal = new Map(input.profiles.map((profile) => [profile.animalId, profile]));
   const risks: Risk[] = [];
 
@@ -255,7 +255,7 @@ export function impossibleColours(input: RiskInput): Risk[] {
     if (sire?.coatGenotype === undefined) continue;
 
     const possible = new Set(
-      predictColour(sire.coatGenotype, dam.coatGenotype).outcomes.flatMap(
+      predictColor(sire.coatGenotype, dam.coatGenotype).outcomes.flatMap(
         (outcome) => outcome.genotypes,
       ),
     );
@@ -264,18 +264,18 @@ export function impossibleColours(input: RiskInput): Risk[] {
     if (possible.has(actual)) continue;
 
     risks.push({
-      kind: "impossible_colour",
+      kind: "impossible_color",
       animalId: record.calfAnimalId,
       severity: "serious",
       detail: `Her genotype is ${actual}, which this sire and dam cannot produce.`,
-      measure: "Either a colour is typed wrong, or the sire on the record is not the sire.",
+      measure: "Either a color is typed wrong, or the sire on the record is not the sire.",
     });
   }
 
   return risks;
 }
 
-/** The joint genotype string, in the same spelling `predictColour` returns. */
+/** The joint genotype string, in the same spelling `predictColor` returns. */
 function writeGenotype(genotype: CoatGenotype): string | undefined {
   if (genotype.extension === undefined || genotype.roan === undefined) return undefined;
   const extension = readExtension(genotype.extension.join("/"));
@@ -397,7 +397,7 @@ const CHECKS: readonly ((input: RiskInput) => Risk[])[] = [
   highRebreeds,
   prematureCalves,
   earlyCalfDeaths,
-  impossibleColours,
+  impossibleColors,
   frequentTreatment,
   assistedBirths,
   missingVaccinations,
@@ -429,7 +429,7 @@ export const RISK_LABELS: Record<RiskKind, string> = {
   rebreeds: "Takes more than two services",
   premature: "Two or more premature calves",
   calf_deaths: "Calves lost inside a month",
-  impossible_colour: "Colour the parents cannot produce",
+  impossible_color: "Color the parents cannot produce",
   frequent_treatment: "Treated more than most",
   assisted_births: "Births that needed help",
   missing_vaccination: "Booster overdue",

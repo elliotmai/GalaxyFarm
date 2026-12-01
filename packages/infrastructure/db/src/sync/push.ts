@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import {
   RESERVED_FIELDS,
-  materialise,
+  materialize,
   mergePatch,
   type AuditEntry,
   type BaseRecord,
@@ -119,7 +119,7 @@ async function applyEntry(
     const merged = mergePatch(current, { entity, recordId, changes }, now);
 
     const record = {
-      ...materialise(merged.state),
+      ...materialize(merged.state),
       id: recordId,
       propertyId: context.propertyId,
       createdAt: (existing?.["createdAt"] as Date | undefined) ?? now,

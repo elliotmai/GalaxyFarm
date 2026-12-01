@@ -22,7 +22,7 @@ import { tombstoned, writeRecords, type WriteOutcome } from "@/lib/server-write"
 
 /**
  * The cattle a customer lists themselves (Eli, 2026-11-30): each cow with her
- * colour (required), tag and other identification such as a brand (both
+ * color (required), tag and other identification such as a brand (both
  * optional), breed and birth month and year or age, and the calf at her side
  * with the same.
  *
@@ -38,8 +38,8 @@ import { tombstoned, writeRecords, type WriteOutcome } from "@/lib/server-write"
 export interface OwnerCattleInput {
   readonly tag: string;
   readonly name?: string | undefined;
-  /** Required (Eli): with no tag, colour is how she's told apart. */
-  readonly colour: string;
+  /** Required (Eli): with no tag, color is how she's told apart. */
+  readonly color: string;
   /** Brands, unique markings, anything else that tells her apart. */
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
@@ -57,7 +57,7 @@ export interface OwnerCow {
   readonly id: Ulid;
   readonly tag: string;
   readonly name?: string | undefined;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
   readonly born?: Date | undefined;
@@ -72,7 +72,7 @@ export interface OwnerCalf {
   readonly id: Ulid;
   readonly tag: string;
   readonly sex: Sex;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
   readonly born?: Date | undefined;
@@ -109,10 +109,10 @@ export function birthDate(
 
 /** What is wrong with a cow or calf as typed, if anything. */
 export function cattleProblem(input: OwnerCattleInput, now: Date): string | undefined {
-  if (input.colour.trim() === "") return "Give her color.";
+  if (input.color.trim() === "") return "Give her color.";
   if (input.tag.length > 40) return "Keep the tag under 40 characters.";
   if ((input.name?.length ?? 0) > 80) return "Keep the name under 80 characters.";
-  if (input.colour.length > 120) return "Keep the color short.";
+  if (input.color.length > 120) return "Keep the color short.";
   if ((input.identification?.length ?? 0) > 500)
     return "Keep the identification under 500 characters.";
   if ((input.breed?.length ?? 0) > 60) return "Keep the breed short.";
@@ -151,11 +151,11 @@ function animalFrom(
     updatedAt: now,
     sex,
     tagNumber: optional(input.tag),
-    // With no tag she is known by how she looks: her colour and marks are on
+    // With no tag she is known by how she looks: her color and marks are on
     // her record, and with the owner's last name she reads as said, the
     // Morrison black horned cow (Eli, 2026-12-01).
     name: optional(input.name) ?? (base?.name === undefined ? undefined : base.name),
-    color: optional(input.colour),
+    color: optional(input.color),
     marks: optional(input.identification),
     breed: optional(input.breed),
     dob: born?.dob,
@@ -183,7 +183,7 @@ function profileFrom(
       registrations: [],
     }),
     updatedAt: now,
-    colour: optional(input.colour),
+    color: optional(input.color),
     markings: optional(input.identification),
     breed: breed === undefined ? undefined : [breed],
     ...(dam === undefined ? {} : { dam: { kind: "animal" as const, id: dam } }),
@@ -205,10 +205,10 @@ async function owned(propertyId: Ulid, ownerId: Ulid, db: Database) {
 /** Her tag as the owner typed it; "No tag" when she has none. */
 const tagOf = (animal: Animal) => animal.tagNumber ?? "No tag";
 
-/** How a cow is named on a list: her tag, or her colour when she has none. */
-export function cowLabel(cow: Pick<OwnerCow, "tag" | "colour" | "identification">): string {
+/** How a cow is named on a list: her tag, or her color when she has none. */
+export function cowLabel(cow: Pick<OwnerCow, "tag" | "color" | "identification">): string {
   if (cow.tag !== "No tag") return cow.tag;
-  return [cow.colour, cow.identification].filter(Boolean).join(", ") || "No tag";
+  return [cow.color, cow.identification].filter(Boolean).join(", ") || "No tag";
 }
 
 /** An owner's cows, each with her calf at side, by tag. */
@@ -249,7 +249,7 @@ export async function ownerCows(
         id: cow.id,
         tag: tagOf(cow),
         name: cow.name,
-        colour: cow.color ?? profile?.colour,
+        color: cow.color ?? profile?.color,
         identification: cow.marks ?? profile?.markings,
         breed: cow.breed ?? profile?.breed?.join(", "),
         born: cow.dob,
@@ -263,7 +263,7 @@ export async function ownerCows(
                 id: calf.id,
                 tag: tagOf(calf),
                 sex: calf.sex,
-                colour: calf.color ?? calfProfile?.colour,
+                color: calf.color ?? calfProfile?.color,
                 identification: calf.marks ?? calfProfile?.markings,
                 breed: calf.breed ?? calfProfile?.breed?.join(", "),
                 born: calf.dob,
@@ -278,7 +278,7 @@ export async function ownerCows(
 /** The cattle form's fields as the browser sent them: every one a string. */
 export interface CattleForm {
   readonly tag: string;
-  readonly colour: string;
+  readonly color: string;
   readonly identification: string;
   readonly breed: string;
   readonly bornMonth: string;
@@ -291,7 +291,7 @@ export function cattleFromForm(form: CattleForm): OwnerCattleInput {
   const age = text(form?.ageYears).trim();
   return {
     tag: text(form?.tag),
-    colour: text(form?.colour),
+    color: text(form?.color),
     identification: text(form?.identification),
     breed: text(form?.breed),
     bornMonth: text(form?.bornMonth),
@@ -373,7 +373,7 @@ export async function saveOwnerCow(
   if (!animalSchema.safeParse(cow).success || !cattleProfileSchema.safeParse(cowProfile).success) {
     return { ok: false, error: "Those details could not be saved." };
   }
-  // One herd, no look-alikes: tag colour, tag, colour and marks tell them apart.
+  // One herd, no look-alikes: tag color, tag, color and marks tell them apart.
   if (herdClash(cow, theirs, cowId) !== undefined) {
     return {
       ok: false,

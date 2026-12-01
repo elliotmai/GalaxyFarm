@@ -22,12 +22,12 @@ import {
 import { PACKAGE_LABELS } from "@/lib/glxy";
 
 /**
- * Putting a calf on the programme, or changing what was agreed (Eli,
+ * Putting a calf on the program, or changing what was agreed (Eli,
  * 2026-12-01): whose she is, the halter she wears, what she is here for, the
  * days, whether she leads yet, and the two daily rates the bill is built from.
  */
 
-export type EnrolValues = Pick<
+export type EnrollValues = Pick<
   ProgramEnrollment,
   | "animalId"
   | "customerId"
@@ -71,7 +71,7 @@ function fromDollars(value: string): Money | undefined | "bad" {
   return { cents: Math.round(dollars * 100) };
 }
 
-export function EnrolForm({
+export function EnrollForm({
   title,
   animals,
   contacts,
@@ -83,10 +83,10 @@ export function EnrolForm({
   readonly title: string;
   readonly animals: readonly Animal[];
   readonly contacts: readonly Contact[];
-  /** Calves already on the programme, so the same one is not put on twice. */
+  /** Calves already on the program, so the same one is not put on twice. */
   readonly enrolledAnimalIds: ReadonlySet<Ulid>;
   readonly initial?: ProgramEnrollment | undefined;
-  readonly onSave: (values: EnrolValues) => Promise<string | undefined>;
+  readonly onSave: (values: EnrollValues) => Promise<string | undefined>;
   readonly onClose: () => void;
 }) {
   const editing = initial !== undefined;
@@ -136,7 +136,7 @@ export function EnrolForm({
 
   function pickAnimal(id: string) {
     setAnimalId(id);
-    // A customer's calf is usually on the programme for that customer.
+    // A customer's calf is usually on the program for that customer.
     const animal = animals.find((candidate) => candidate.id === id);
     // The halter she wore last time is the one she wears again.
     if (!editing && animal?.halterColor !== undefined) setHalter(animal.halterColor);
@@ -196,7 +196,7 @@ export function EnrolForm({
             Cancel
           </Button>
           <Button variant="primary" onClick={() => void save()} busy={busy}>
-            {editing ? "Save" : "Put her on the programme"}
+            {editing ? "Save" : "Put her on the program"}
           </Button>
         </div>
       }

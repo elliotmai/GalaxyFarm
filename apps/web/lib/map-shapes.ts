@@ -30,8 +30,8 @@ import { isPet, penAssignments } from "@galaxy-farm/module-pets";
  * The farm, flattened into the shapes the spatial editor draws (spec §2).
  *
  * The editor may only depend on the kernel (§4.1), so it knows nothing about
- * zones, animals, or assignments — a caller hands it labelled rings and
- * labelled chips. This is that caller's half, kept out of the screen because
+ * zones, animals, or assignments — a caller hands it labeled rings and
+ * labeled chips. This is that caller's half, kept out of the screen because
  * it is where the decisions are: which zone a cow is drawn in when she is in
  * two, whose safety level a pen's border carries, which ground can be dropped
  * on at all, and which instructions a helper is shown when they tap her. All
@@ -72,13 +72,13 @@ export interface HalterEnrollment {
   readonly active: boolean;
 }
 
-/** What a show string calls that colour, for the reader who cannot see it. */
+/** What a show string calls that color, for the reader who cannot see it. */
 function halterName(color: string): string {
   const known = HALTER_COLORS.find(
     (halter) => halter.color.toLowerCase() === color.toLowerCase(),
   )?.name;
-  // Unnamed is the hex, which is at least true. A calf in a colour nobody
-  // stocks is a real thing and it should not read as an unlabelled one.
+  // Unnamed is the hex, which is at least true. A calf in a color nobody
+  // stocks is a real thing and it should not read as an unlabeled one.
   return known ?? color;
 }
 

@@ -172,7 +172,7 @@ export interface PetBriefing {
   readonly safetyLevel: SafetyLevel;
   readonly safetyLabel: string;
   readonly safetyNotes?: string | undefined;
-  /** Levels 4 and 5: somebody feeding a dog as a favour must not be surprised. */
+  /** Levels 4 and 5: somebody feeding a dog as a favor must not be surprised. */
   readonly handleWithCare: boolean;
   readonly instructions?: string | undefined;
   readonly feeding: readonly string[];
@@ -184,7 +184,7 @@ export interface PetBriefing {
  * What the guide says about one pet.
  *
  * The safety label leads, in words rather than a number: "level 4" means
- * nothing to somebody letting a dog out as a favour, and it is the one line
+ * nothing to somebody letting a dog out as a favor, and it is the one line
  * on the page that has to land the first time it is read.
  */
 export function petBriefing(input: PetBriefingInput, labels?: SafetyLabelOverrides): PetBriefing {

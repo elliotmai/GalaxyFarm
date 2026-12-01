@@ -22,8 +22,8 @@ import { escape, textOf, type ImportedAncestor, type ImportedAnimal } from "./pa
  * guessed at — every ancestor is kept as unplaced, because a wrong guess puts an
  * animal on the wrong side of the pedigree.
  *
- * **Colour codes are not decoded.** The chart's `BB` and `B` are the ASA's own
- * colour codes, not colour names, and a code guessed into a word would be
+ * **Color codes are not decoded.** The chart's `BB` and `B` are the ASA's own
+ * color codes, not color names, and a code guessed into a word would be
  * wrong on the page that matters. They are left off rather than mistranslated.
  */
 
@@ -175,12 +175,12 @@ export function parseSimmentalPage(
   const name = /<big>([^<]+)<\/big>/.exec(html)?.[1]?.trim();
   if (name === undefined) missing.push("Registered name");
 
-  // The colour and the horn status sit in the first column, one span each.
+  // The color and the horn status sit in the first column, one span each.
   const firstColumn = /class="ca g-2"([\s\S]*?)class="ra g-3"/.exec(html)?.[1] ?? "";
-  const [colour, horn] = [...firstColumn.matchAll(/<span>([^<]*?)\s*<span class="xsm/g)].map(
+  const [color, horn] = [...firstColumn.matchAll(/<span>([^<]*?)\s*<span class="xsm/g)].map(
     (match) => match[1]?.trim() || undefined,
   );
-  if (colour === undefined) missing.push("Colour");
+  if (color === undefined) missing.push("Color");
   if (horn === undefined) missing.push("Horn status");
 
   const tattoo = fieldValue(text, ["Tattoo"]);
@@ -229,7 +229,7 @@ export function parseSimmentalPage(
     ...(tattoo === undefined ? {} : { tattoo }),
     ...(sex === undefined ? {} : { sex }),
     ...(dob === undefined ? {} : { dob }),
-    ...(colour === undefined ? {} : { colour }),
+    ...(color === undefined ? {} : { color }),
     ...(horn === undefined ? {} : { hornStatus: horn }),
     ...(status === undefined || status === "" ? {} : { status }),
     ...(breeder === undefined ? {} : { breeder }),

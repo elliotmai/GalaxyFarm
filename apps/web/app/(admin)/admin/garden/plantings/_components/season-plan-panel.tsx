@@ -61,7 +61,7 @@ import { useMutations } from "@/lib/local/mutations";
  * The season plan, and the one tap that makes it real (spec §5.5).
  *
  * This is the same planned→actual pattern as `PlannedMating → BreedingRecord`
- * and `PurchaseCandidate → Equipment`, and it is worth recognising as a pattern
+ * and `PurchaseCandidate → Equipment`, and it is worth recognizing as a pattern
  * rather than reinventing it: the plan carries the variety, the method, the
  * bed and the quantity across, and the plan itself survives as the record of
  * what was decided in January. `plantingToActual` in the domain owns the
@@ -69,7 +69,7 @@ import { useMutations } from "@/lib/local/mutations";
  *
  * The plan is also the only thing that raises a notification. §5.5 is explicit
  * that alerts fire for what is in the plan and not for the whole seed
- * catalogue — a seed box with forty varieties in it would otherwise produce
+ * catalog — a seed box with forty varieties in it would otherwise produce
  * eighty emails a year about work nobody had decided to do.
  */
 
@@ -267,7 +267,7 @@ export function SeasonPlanPanel({
    * Both writes or neither, in that order: the planting is created first, and
    * only a planting that actually saved gets recorded on the plan as what it
    * became. The other order would leave a plan pointing at an id nothing
-   * answers to — and `realisedAs` is the thread that lets somebody ask, in
+   * answers to — and `realizedAs` is the thread that lets somebody ask, in
    * October, what the January plan actually turned into.
    *
    * The bed can be supplied here when the plan did not name one, which is the
@@ -288,9 +288,9 @@ export function SeasonPlanPanel({
     }
 
     const closed = await entryApi.update(entry.id, {
-      planStatus: "realised",
-      realisedAs: created.value.id,
-      realisedAt: created.value.plantedOn ?? created.value.indoorStartedOn ?? new Date(),
+      planStatus: "realized",
+      realizedAs: created.value.id,
+      realizedAt: created.value.plantedOn ?? created.value.indoorStartedOn ?? new Date(),
     } as Partial<PlannedPlanting>);
 
     if (!closed.ok) {
@@ -349,7 +349,7 @@ export function SeasonPlanPanel({
    */
   async function removePlan(plan: SeasonPlan) {
     const entries = linesOf.get(plan.id) ?? [];
-    const realised = entries.filter((entry) => entry.planStatus === "realised").length;
+    const realized = entries.filter((entry) => entry.planStatus === "realized").length;
 
     const confirmed = await confirmDelete({
       tier: "typed",
@@ -361,9 +361,9 @@ export function SeasonPlanPanel({
         effect: "deleted" as const,
       })),
       consequence:
-        realised === 0
+        realized === 0
           ? "The plan and every line of it go. Nothing that is in the ground is touched."
-          : `The plan and every line of it go. The ${realised} planting${realised === 1 ? "" : "s"} already made from it stay exactly as they are.`,
+          : `The plan and every line of it go. The ${realized} planting${realized === 1 ? "" : "s"} already made from it stay exactly as they are.`,
       action: "Delete",
     });
     if (!confirmed) return;
@@ -401,7 +401,7 @@ export function SeasonPlanPanel({
       entity: "plan entry",
       dependents: [],
       consequence:
-        entry.planStatus === "realised"
+        entry.planStatus === "realized"
           ? "The planting it became stays where it is; only the plan line goes."
           : "Nothing else points at it.",
       action: "Delete",
@@ -500,7 +500,7 @@ export function SeasonPlanPanel({
   }
 
   /** The whole year for the variety in the form: what it needs, when, and who with. */
-  function scheduleFor(draft: EntryDraft): { line?: string; neighbours?: string } {
+  function scheduleFor(draft: EntryDraft): { line?: string; neighbors?: string } {
     if (draft.varietyId === "") return {};
     const facts = varietyFacts(draft.varietyId as Ulid, varieties, crops);
     const frost = frostFor?.(entryYear(draft.seasonPlanId));
@@ -514,7 +514,7 @@ export function SeasonPlanPanel({
     const variety = byId(varieties).get(draft.varietyId as Ulid);
     const crop = variety === undefined ? undefined : byId(crops).get(variety.cropId);
     const pairs = crop === undefined ? undefined : companionsOf(crop.name);
-    const neighbours =
+    const neighbors =
       pairs === undefined || pairs.good.length + pairs.bad.length === 0
         ? undefined
         : [
@@ -535,10 +535,10 @@ export function SeasonPlanPanel({
         : `${count} at ${facts.spacingInches}" apart need about ${Math.ceil(areaNeeded(count, facts.spacingInches))} sq ft.`;
     return {
       ...(steps.length === 0 ? {} : { line: steps.join(" · ") }),
-      ...(neighbours === undefined && space === undefined
+      ...(neighbors === undefined && space === undefined
         ? {}
         : {
-            neighbours: [neighbours === undefined ? undefined : `${neighbours}.`, space]
+            neighbors: [neighbors === undefined ? undefined : `${neighbors}.`, space]
               .filter(Boolean)
               .join(" "),
           }),
@@ -601,7 +601,7 @@ export function SeasonPlanPanel({
       ) : null}
       {/*
         What the plan says is due inside the lead time. These are the only
-        things the garden emails about — the seed catalogue stays quiet — so
+        things the garden emails about — the seed catalog stays quiet — so
         they lead, as rows with the one tap that closes them.
       */}
       {windows.length === 0 ? null : (
@@ -710,7 +710,7 @@ export function SeasonPlanPanel({
                               .filter((part) => part !== undefined)
                               .join(" · ")}
                             chip={
-                              row.planStatus === "realised"
+                              row.planStatus === "realized"
                                 ? { tone: "calm", label: "Planted" }
                                 : row.planStatus === "abandoned"
                                   ? { tone: "neutral", label: "Not planted" }
@@ -897,12 +897,12 @@ export function SeasonPlanPanel({
         >
           <div className="flex flex-col gap-density">
             {(() => {
-              const { line, neighbours } = scheduleFor(entryDraft);
-              if (line === undefined && neighbours === undefined) return null;
+              const { line, neighbors } = scheduleFor(entryDraft);
+              if (line === undefined && neighbors === undefined) return null;
               return (
                 <div className="flex flex-col gap-1 rounded-density bg-raised px-3 py-2 text-sm">
                   {line === undefined ? null : <p className="text-ink">{line}</p>}
-                  {neighbours === undefined ? null : <p className="text-muted">{neighbours}</p>}
+                  {neighbors === undefined ? null : <p className="text-muted">{neighbors}</p>}
                 </div>
               );
             })()}

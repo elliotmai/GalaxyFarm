@@ -24,7 +24,7 @@ import { findUserByEmail } from "@/lib/user-store";
  * new device would leave a list nobody could read.
  *
  * Nothing here hands the keys to a screen. `listDevices` returns what a person
- * needs to recognise and revoke a device; only `subscriptionsFor`, which the
+ * needs to recognize and revoke a device; only `subscriptionsFor`, which the
  * notifier calls on the server, returns anything that could decrypt a message.
  */
 

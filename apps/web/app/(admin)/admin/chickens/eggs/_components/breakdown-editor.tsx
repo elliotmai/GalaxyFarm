@@ -4,10 +4,10 @@ import { useState } from "react";
 
 import { Button, Select, TextInput } from "@galaxy-farm/ui";
 import {
-  EGG_COLOURS,
+  EGG_COLORS,
   EGG_SIZES,
   type EggBreakdown,
-  type EggColour,
+  type EggColor,
   type EggSize,
 } from "@galaxy-farm/module-poultry";
 
@@ -24,7 +24,7 @@ import {
  * never meets that error is to stop making them enter both numbers.
  */
 
-const COLOUR_LABEL: Readonly<Record<EggColour, string>> = {
+const COLOR_LABEL: Readonly<Record<EggColor, string>> = {
   brown: "Brown",
   white: "White",
   blue: "Blue",
@@ -44,7 +44,7 @@ const SIZE_LABEL: Readonly<Record<EggSize, string>> = {
 
 export function describeBreakdown(rows: readonly EggBreakdown[]): string {
   return rows
-    .map((row) => `${row.count} ${COLOUR_LABEL[row.colour].toLowerCase()} ${SIZE_LABEL[row.size]}`)
+    .map((row) => `${row.count} ${COLOR_LABEL[row.color].toLowerCase()} ${SIZE_LABEL[row.size]}`)
     .join(", ");
 }
 
@@ -61,7 +61,7 @@ export function BreakdownEditor({
   readonly onChange: (rows: readonly EggBreakdown[]) => void;
   readonly error?: string | undefined;
 }) {
-  const [colour, setColour] = useState<EggColour>("brown");
+  const [color, setColor] = useState<EggColor>("brown");
   const [size, setSize] = useState<EggSize>("large");
   const [count, setCount] = useState("1");
 
@@ -69,12 +69,12 @@ export function BreakdownEditor({
     const quantity = Math.trunc(Number(count));
     if (!Number.isFinite(quantity) || quantity <= 0) return;
 
-    // Same colour and size twice is one line, not two. Two lines is what
+    // Same color and size twice is one line, not two. Two lines is what
     // happens when somebody adds the browns, then finds three more browns.
-    const existing = rows.findIndex((row) => row.colour === colour && row.size === size);
+    const existing = rows.findIndex((row) => row.color === color && row.size === size);
     onChange(
       existing === -1
-        ? [...rows, { colour, size, count: quantity }]
+        ? [...rows, { color, size, count: quantity }]
         : rows.map((row, index) =>
             index === existing ? { ...row, count: row.count + quantity } : row,
           ),
@@ -86,10 +86,10 @@ export function BreakdownEditor({
     <div className="flex flex-col gap-density">
       <div className="grid grid-cols-1 gap-density sm:grid-cols-4">
         <Select
-          label="Colour"
-          value={colour}
-          options={EGG_COLOURS.map((value) => ({ value, label: COLOUR_LABEL[value] }))}
-          onChange={(event) => setColour(event.target.value as EggColour)}
+          label="Color"
+          value={color}
+          options={EGG_COLORS.map((value) => ({ value, label: COLOR_LABEL[value] }))}
+          onChange={(event) => setColor(event.target.value as EggColor)}
         />
         <Select
           label="Size"
@@ -120,14 +120,14 @@ export function BreakdownEditor({
       ) : (
         <ul className="flex flex-wrap items-center gap-2" aria-label="The breakdown so far">
           {rows.map((row, index) => (
-            <li key={`${row.colour}-${row.size}`}>
+            <li key={`${row.color}-${row.size}`}>
               {/* The same chip the tag input uses — the × belongs inside the
                   thing it takes out, or a row of them reads as its own list. */}
               <span className="inline-flex items-center gap-1 rounded-full border border-edge bg-raised px-3 py-1 text-sm text-ink">
-                {row.count} {COLOUR_LABEL[row.colour].toLowerCase()} {SIZE_LABEL[row.size]}
+                {row.count} {COLOR_LABEL[row.color].toLowerCase()} {SIZE_LABEL[row.size]}
                 <button
                   type="button"
-                  aria-label={`Take out ${COLOUR_LABEL[row.colour].toLowerCase()} ${SIZE_LABEL[row.size]}`}
+                  aria-label={`Take out ${COLOR_LABEL[row.color].toLowerCase()} ${SIZE_LABEL[row.size]}`}
                   onClick={() => onChange(rows.filter((_, at) => at !== index))}
                   className="-my-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-full text-muted hover:text-danger"
                 >

@@ -1,5 +1,5 @@
 import {
-  MAX_CATALOGUE_GENERATIONS,
+  MAX_CATALOG_GENERATIONS,
   registryCode,
   type RegistryAnimal,
   type RegistryGraph,
@@ -57,7 +57,7 @@ const TO_GRAPH: Record<string, string> = Object.fromEntries(
 );
 
 /**
- * Ours → the graph's. Anything unrecognised is passed through untranslated.
+ * Ours → the graph's. Anything unrecognized is passed through untranslated.
  *
  * Through `registryCode` first, so a filter carrying a registration's stored
  * spelling still translates when that record predates the rename.
@@ -144,7 +144,7 @@ const asSex = (value: unknown): "male" | "female" | undefined => {
  *
  * Anything else lands as `suspect` rather than being dropped or rounded down —
  * the same rule the page parsers follow, and for the same reason: on a place
- * whose house rule is that no carrier comes onto it, a code nobody recognised
+ * whose house rule is that no carrier comes onto it, a code nobody recognized
  * must never read as "fine".
  */
 const asDefectStatus = (value: unknown): "free" | "carrier" | "suspect" => {
@@ -230,7 +230,7 @@ function toAnimal(row: Row): RegistryAnimal | undefined {
     ...(asString(animal["tattoo"]) === undefined ? {} : { tattoo: asString(animal["tattoo"]) }),
     ...(asSex(animal["sex"]) === undefined ? {} : { sex: asSex(animal["sex"]) }),
     ...(dob === undefined || Number.isNaN(new Date(dob).getTime()) ? {} : { dob: new Date(dob) }),
-    ...(asString(animal["color"]) === undefined ? {} : { colour: asString(animal["color"]) }),
+    ...(asString(animal["color"]) === undefined ? {} : { color: asString(animal["color"]) }),
     ...(asString(animal["horn_status"]) === undefined
       ? {}
       : { hornStatus: asString(animal["horn_status"]) }),
@@ -363,7 +363,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
    * when the crawl reaches him.
    *
    * Those animals cannot be opened or brought across, because everything
-   * downstream identifies a catalogue animal by association and number. What
+   * downstream identifies a catalog animal by association and number. What
    * they can be is *counted*, so the screen says "two more match but have no
    * papers yet" instead of "nothing matched" — which is false, and sends
    * somebody who has just seen the animal in the database looking for a fault
@@ -374,7 +374,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
   /**
    * The words alone, with the registry and sex filters taken off.
    *
-   * So the screen can tell "the catalogue does not hold this" from "your
+   * So the screen can tell "the catalog does not hold this" from "your
    * filters removed it", which look identical — an empty table — and are fixed
    * in completely different places.
    */
@@ -419,7 +419,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
 
       // Counted separately rather than by collecting everything and measuring
       // it: a match on a common name is tens of thousands of animals, and
-      // materialising them to learn how many there were is how a search box
+      // materializing them to learn how many there were is how a search box
       // takes a database down.
       // Only worth asking when something could have excluded a row. With no
       // filters set it is the same query as the count, and a round trip to
@@ -490,7 +490,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
     },
 
     async pedigree(association, regNumber, generations) {
-      const depth = Math.max(1, Math.min(generations, MAX_CATALOGUE_GENERATIONS));
+      const depth = Math.max(1, Math.min(generations, MAX_CATALOG_GENERATIONS));
 
       // The one query a graph is genuinely better at. `SIRE_OF|DAM_OF` walked
       // backwards from the subject, bounded — bounded because a mistyped

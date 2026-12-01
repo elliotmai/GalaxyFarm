@@ -28,7 +28,7 @@ export interface GardenCalendarInput {
   /**
    * Plantings, for the dates that follow from what has actually happened: a
    * tray started indoors is due out on a date, and something in the ground
-   * has a harvest window. Real dates, not the catalogue's — the same
+   * has a harvest window. Real dates, not the catalog's — the same
    * restraint as the plan.
    */
   readonly plantings?: readonly Planting[];
@@ -45,7 +45,7 @@ const METHOD_LABELS: Readonly<Record<string, string>> = {
 /**
  * Every garden row, unordered — `projectEvents` sorts and windows them.
  *
- * Realised and abandoned plans drop out. A window for something already in the
+ * Realized and abandoned plans drop out. A window for something already in the
  * ground is not work, and one abandoned in April is not work either; both
  * would still be sitting on the calendar in June asking to be done.
  */

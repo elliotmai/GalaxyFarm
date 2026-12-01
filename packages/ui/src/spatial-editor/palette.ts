@@ -6,12 +6,12 @@ import { SAFETY_LEVELS } from "@galaxy-farm/core";
  *
  * §2 is unusually specific about this: "the property map and the garden layout
  * designer are the same SVG editor with different palettes." A palette is
- * therefore everything that differs between the two — the words, the colour
+ * therefore everything that differs between the two — the words, the color
  * scale, whether the ground is a photograph or a blank plan, whether corners
  * snap — and nothing else. If a difference cannot be expressed here it is a
  * sign the editor has learned something about a domain it should not know.
  *
- * The words matter as much as the colours. An editor that says "shape" and
+ * The words matter as much as the colors. An editor that says "shape" and
  * "chip" to somebody tracing a pasture is an editor nobody trusts; the same
  * one saying "bed" and "planting" in the garden is the same component reading
  * as if it had been written for the job.
@@ -39,7 +39,7 @@ export interface SpatialPalette {
    * The scale a `rank` is read off, and what to call it.
    *
    * Keyed by number rather than listed, so a caller passing a rank the palette
-   * does not define gets the plain outline instead of an off-by-one colour.
+   * does not define gets the plain outline instead of an off-by-one color.
    */
   readonly ranks: Readonly<Record<number, SpatialRank>>;
   readonly rankTitle: string;
@@ -56,7 +56,7 @@ export interface SpatialPalette {
   /**
    * What a chip's `accent` identifies, said out loud.
    *
-   * The colour is drawn for everyone; the word is what a screen reader gets,
+   * The color is drawn for everyone; the word is what a screen reader gets,
    * and it is the only place a chip's accent is legible in a dark barn. It is
    * a halter on a calf and a botanical family on a planting — the same dot,
    * two different facts, which is a palette's business rather than the
@@ -68,7 +68,7 @@ export interface SpatialPalette {
    *
    * `aerial` means a photograph, and the photograph is the point: a pen filled
    * solid is a pen whose ground nobody can see, so fills stay faint and the
-   * outline carries the colour. `plan` means blank paper, where the shapes are
+   * outline carries the color. `plan` means blank paper, where the shapes are
    * all there is and a faint fill would leave the drawing unreadable.
    */
   readonly ground: "aerial" | "plan";
@@ -76,7 +76,7 @@ export interface SpatialPalette {
    * Snap corners to the grid unless told otherwise.
    *
    * Off for a property: a fence line is where somebody put the posts, and
-   * rounding a traced corner to the nearest half metre moves the boundary off
+   * rounding a traced corner to the nearest half meter moves the boundary off
    * the fence in the photograph it was traced from. On for a garden, where
    * beds are built to a tape measure and a bed that is 2.98 m is a mistake.
    */
@@ -100,10 +100,10 @@ const SAFETY_RANKS = Object.fromEntries(
 /**
  * Pens and pastures over aerial imagery.
  *
- * The scale is the farm-wide safety scale rather than a second set of colours
+ * The scale is the farm-wide safety scale rather than a second set of colors
  * chosen for the map, so a pen that reads level 4 here is the same orange as
- * the badge on the animal that made it one. The number travels with the colour
- * in every label for the reason it always does (§5.1): the colour is the fast
+ * the badge on the animal that made it one. The number travels with the color
+ * in every label for the reason it always does (§5.1): the color is the fast
  * path, never the only one.
  */
 export const propertyPalette: SpatialPalette = {

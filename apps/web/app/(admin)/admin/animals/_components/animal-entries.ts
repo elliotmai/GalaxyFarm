@@ -225,7 +225,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
     const what =
       group === "cattle"
         ? kind === undefined
-          ? capitalise(animal.sex)
+          ? capitalize(animal.sex)
           : CATTLE_CLASS_SINGULAR[kind]
         : group === "horses"
           ? animal.sex === "female"
@@ -233,8 +233,8 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
             : "Horse"
           : // A reptile is called by its kind: "Gecko" is what it is.
             animal.kind !== undefined
-            ? (KIND_LABELS[animal.kind] ?? capitalise(animal.kind))
-            : (SPECIES_WORD[animal.species] ?? capitalise(animal.species));
+            ? (KIND_LABELS[animal.kind] ?? capitalize(animal.kind))
+            : (SPECIES_WORD[animal.species] ?? capitalize(animal.species));
     // What each species' row adds after where it stands (decision 45): a pet's
     // next shot or medicine, a horse that needs care to handle.
     const need = nextNeed.get(animal.id);
@@ -336,7 +336,7 @@ function shortDay(date: Date): string {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -392,8 +392,8 @@ export function viewFacts(view: EntryView, zones: readonly Pick<Zone, "id" | "na
       : view.where === "none"
         ? "Not placed"
         : (zones.find((zone) => zone.id === view.where)?.name ?? "A pen"),
-    view.sex === "" ? undefined : capitalise(view.sex),
-    view.status === "" ? undefined : capitalise(view.status),
+    view.sex === "" ? undefined : capitalize(view.sex),
+    view.status === "" ? undefined : capitalize(view.status),
     view.kind === "" ? undefined : view.kind,
   ].filter((part): part is string => part !== undefined);
 }
@@ -440,9 +440,9 @@ export function groupEntries(entries: readonly AnimalEntry[], by: GroupBy): Entr
       case "kind":
         return entry.kind;
       case "sex":
-        return entry.sex === undefined ? `${LAST}Not recorded` : capitalise(entry.sex);
+        return entry.sex === undefined ? `${LAST}Not recorded` : capitalize(entry.sex);
       case "status":
-        return capitalise(entry.status);
+        return capitalize(entry.status);
     }
   };
 

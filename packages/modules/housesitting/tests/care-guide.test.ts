@@ -60,7 +60,7 @@ describe("composeGuide", () => {
   });
 
   it("names the animals a helper must not approach, with the reason", () => {
-    // "Level 5" means nothing to somebody feeding chickens as a favour.
+    // "Level 5" means nothing to somebody feeding chickens as a favor.
     const composed = composeGuide(guide, [bullPen], [], AT);
     expect(doNotHandleList(composed)).toEqual(["Atlas — Bull. Do not enter the pen."]);
   });
@@ -81,7 +81,7 @@ describe("composeGuide", () => {
     expect(lines.map((line) => line.sourceName)).toEqual(["Pasture", "Andromeda"]);
   });
 
-  it("honours a renamed safety level", () => {
+  it("honors a renamed safety level", () => {
     const composed = composeGuide(guide, [bullPen], [], AT, { 5: "Dad only, always" });
     expect(composed.pens[0]?.effectiveLabel).toBe("Dad only, always");
   });

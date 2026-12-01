@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
  * exactly how the ancestors editor was reported.
  *
  * Same shell as the confirmation on purpose — bottom-anchored on a phone,
- * centred on a laptop, its own scroll, above everything. A dialog centred in a
+ * centered on a laptop, its own scroll, above everything. A dialog centered in a
  * tall phone screen puts its buttons where a thumb has to stretch.
  *
  * Built on the platform `<dialog>` and `showModal()`. That is where the top
@@ -23,7 +23,7 @@ import type { ReactNode } from "react";
  * of those five and deliberately went without the focus trap, which meant Tab
  * walked straight out of an open editor and into the list behind it.
  *
- * `placement="side"` is for a form over a list it is about. Centring an editor
+ * `placement="side"` is for a form over a list it is about. Centering an editor
  * covers the rows somebody is copying a tag number off; arriving from the right
  * keeps them in view. On a phone both placements are the same bottom sheet,
  * because there is no room beside anything.
@@ -38,9 +38,9 @@ export interface ModalProps {
   /** Wider, for a form with two columns in it. Ignored when placed to the side. */
   readonly size?: "regular" | "wide";
   /**
-   * Centred over the page, or arriving from the right beside it.
+   * Centered over the page, or arriving from the right beside it.
    *
-   * Side for anything editing a row of a list still worth seeing; centred for
+   * Side for anything editing a row of a list still worth seeing; centered for
    * everything else. On a phone both are a bottom sheet.
    */
   readonly placement?: "center" | "side";

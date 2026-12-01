@@ -21,7 +21,7 @@ import { acceptInvitation } from "@/lib/user-store";
 export type AcceptResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
 
 export async function acceptInvite(token: string, password: string): Promise<AcceptResult> {
-  // Normalised the same way the hashing does, so a length checked here is the
+  // Normalized the same way the hashing does, so a length checked here is the
   // length that gets hashed.
   const chosen = password.normalize("NFKC");
 

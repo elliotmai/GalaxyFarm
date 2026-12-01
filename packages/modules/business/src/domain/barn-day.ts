@@ -56,7 +56,7 @@ export function seasonOn(date: Date): BarnSeason {
 const startOfDay = (date: Date): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-function dayOnProgramme(calf: BarnCalf, date: Date): number {
+function dayOnProgram(calf: BarnCalf, date: Date): number {
   const ms = startOfDay(date).getTime() - startOfDay(calf.startDate).getTime();
   return Math.round(ms / 86_400_000);
 }
@@ -71,7 +71,7 @@ export function barnStepsFor(calf: BarnCalf, date: Date): BarnStep[] {
   const season = seasonOn(date);
   const summer = season === "summer";
   const walks = calf.walks !== false;
-  const day = dayOnProgramme(calf, date);
+  const day = dayOnProgram(calf, date);
   const steps: BarnStep[] = [];
 
   if (day >= 0 && day < HALTER_DRAG_DAYS) {

@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
  * *find* the row by the hash. Only the hash is ever stored; the token is shown
  * to the owner once, when it is minted, and never again.
  *
- * A recognisable prefix so a token pasted into the wrong place — a log line, a
+ * A recognizable prefix so a token pasted into the wrong place — a log line, a
  * chat, a commit — is obviously a GalaxyFarm credential rather than noise. It
  * carries no information beyond that.
  */

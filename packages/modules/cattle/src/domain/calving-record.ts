@@ -20,12 +20,12 @@ import {
  * knows.
  */
 
-/** The industry 1–5 scale: 1 unassisted, 5 caesarean. */
+/** The industry 1–5 scale: 1 unassisted, 5 cesarean. */
 export const CALVING_EASE = [1, 2, 3, 4, 5] as const;
 export type CalvingEase = (typeof CALVING_EASE)[number];
 
-export const CALF_VIGOUR = ["vigorous", "slow", "weak", "stillborn"] as const;
-export type CalfVigour = (typeof CALF_VIGOUR)[number];
+export const CALF_VIGOR = ["vigorous", "slow", "weak", "stillborn"] as const;
+export type CalfVigor = (typeof CALF_VIGOR)[number];
 
 /**
  * How the calf came, as a category rather than as a score.
@@ -46,7 +46,7 @@ export interface CalvingRecord extends BaseRecord {
   readonly date: Date;
   readonly calvingEase: CalvingEase;
   readonly birthType: BirthType;
-  readonly vigour: CalfVigour;
+  readonly vigor: CalfVigor;
   /** Born early enough to be worth noticing — a risk signal on the dam. */
   readonly premature?: boolean | undefined;
   readonly calfSex?: Sex | undefined;
@@ -67,7 +67,7 @@ export const calvingRecordSchema = baseRecordSchema
     calvingEase: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
     birthType: z.enum(BIRTH_TYPES).default("natural"),
     premature: z.boolean().optional(),
-    vigour: z.enum(CALF_VIGOUR),
+    vigor: z.enum(CALF_VIGOR),
     calfSex: z.enum(["male", "female", "steer", "unknown"]).optional(),
     birthWeightLb: z.number().positive().max(200, "That is not a birth weight").optional(),
     assisted: z.boolean(),
@@ -88,8 +88,8 @@ export const calvingRecordSchema = baseRecordSchema
  * Stillbirths are recorded — they matter to the dam's history and to any
  * decision about keeping her — but they do not create an Animal.
  */
-export function producedLiveCalf(record: Pick<CalvingRecord, "vigour">): boolean {
-  return record.vigour !== "stillborn";
+export function producedLiveCalf(record: Pick<CalvingRecord, "vigor">): boolean {
+  return record.vigor !== "stillborn";
 }
 
 /**
@@ -180,7 +180,7 @@ export function suggestedCalfTag(
  *
  * Every association wants a registered name, and every registered name on this
  * place starts the same way — a herd prefix is how a buyer three states away
- * knows two animals came from the same programme. `GLXY` is short enough to
+ * knows two animals came from the same program. `GLXY` is short enough to
  * survive the character limits the associations impose on a registered name,
  * which longer prefixes do not.
  */
@@ -246,7 +246,7 @@ export interface CalfDraft {
 export function calfFromCalving(
   record: Pick<
     CalvingRecord,
-    "damId" | "date" | "calfSex" | "birthWeightLb" | "vigour" | "calfAnimalId"
+    "damId" | "date" | "calfSex" | "birthWeightLb" | "vigor" | "calfAnimalId"
   >,
   sire: { readonly animalId?: Ulid; readonly externalId?: Ulid },
   context: {

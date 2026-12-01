@@ -92,7 +92,7 @@ export function RefreshFromAssociation({
     setChartMissing(read.ancestors.length === 0);
     setStrangers(unknownOnChart(read, everyone));
 
-    // The chart on this page carries the defect results, colours and birth
+    // The chart on this page carries the defect results, colors and birth
     // dates of the *ancestors* — Digital Beef never prints an animal's own
     // genetic tests on its own page, only beside it on its descendants'.
     const chart = pedigreeChanges(read, everyone).filter((entry) => entry.animal.id !== animal.id);
@@ -309,7 +309,7 @@ export function RefreshFromAssociation({
       {!chartMissing ? null : (
         <Callout tone="action" title="That page came back without its pedigree chart">
           {/* Digital Beef loads the pedigree tab separately, so a fetch can
-              come back with the name and colour and no ancestors — and defect
+              come back with the name and color and no ancestors — and defect
               results are only ever printed on the chart. */}
           <p>
             Defect results are only on the chart. Open the page, let the pedigree load, and paste it

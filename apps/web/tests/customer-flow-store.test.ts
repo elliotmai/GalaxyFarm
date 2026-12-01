@@ -142,7 +142,7 @@ describe("signing up", () => {
 });
 
 describe("the owner's cattle", () => {
-  it("lists a cow with no tag by colour and brand, with her calf, as expected", async () => {
+  it("lists a cow with no tag by color and brand, with her calf, as expected", async () => {
     const { userId, ownerId } = await signUp();
     const saved = await saveOwnerCow(
       {
@@ -151,12 +151,12 @@ describe("the owner's cattle", () => {
         userId,
         cow: {
           tag: "",
-          colour: "Black baldy",
+          color: "Black baldy",
           identification: "Lazy M, left hip",
           breed: "Angus",
           bornMonth: "2020-03",
         },
-        calf: { tag: "", colour: "Black", sex: "male", ageYears: 0 },
+        calf: { tag: "", color: "Black", sex: "male", ageYears: 0 },
       },
       NOW,
       db,
@@ -165,22 +165,22 @@ describe("the owner's cattle", () => {
     const [cow] = await ownerCows(PROPERTY, ownerId, db);
     expect(cow).toMatchObject({
       tag: "No tag",
-      colour: "Black baldy",
+      color: "Black baldy",
       identification: "Lazy M, left hip",
       breed: "Angus",
       status: "expected",
       editable: true,
     });
-    expect(cow?.calf).toMatchObject({ colour: "Black", sex: "male" });
+    expect(cow?.calf).toMatchObject({ color: "Black", sex: "male" });
     // Not on the place, so nowhere in the herd's own counts.
     const animals = await repositoryFor<Animal>(db, "animals").list({ propertyId: PROPERTY });
     expect(animals.every((animal) => animal.status === "expected")).toBe(true);
   });
 
-  it("refuses a cow with no colour", async () => {
+  it("refuses a cow with no color", async () => {
     const { userId, ownerId } = await signUp();
     const saved = await saveOwnerCow(
-      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "12", colour: " " } },
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "12", color: " " } },
       NOW,
       db,
     );
@@ -196,8 +196,8 @@ describe("getting in touch, then the group", () => {
         propertyId: PROPERTY,
         ownerId,
         userId,
-        cow: { tag: "E1", colour: "Red" },
-        calf: { tag: "E1c", colour: "Red", sex: "female" },
+        cow: { tag: "E1", color: "Red" },
+        calf: { tag: "E1c", color: "Red", sex: "female" },
       },
       NOW,
       db,
@@ -367,7 +367,7 @@ describe("turning away and merging", () => {
     } as Contact);
     const { userId, ownerId } = await signUp();
     await saveOwnerCow(
-      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "E1", colour: "Red" } },
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "E1", color: "Red" } },
       NOW,
       db,
     );
@@ -414,7 +414,7 @@ describe("customers the farm adds by hand", () => {
         ownerId,
         userId: FARMER,
         by: "farm",
-        cow: { tag: "W12", colour: "Red" },
+        cow: { tag: "W12", color: "Red" },
       },
       NOW,
       db,

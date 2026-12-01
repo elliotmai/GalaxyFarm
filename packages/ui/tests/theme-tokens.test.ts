@@ -163,12 +163,12 @@ describe("what the tokens promise", () => {
     }
   });
 
-  it("paints its own ground, so a surface never borrows a colour", () => {
+  it("paints its own ground, so a surface never borrows a color", () => {
     expect(CSS).toMatch(/\[data-theme\]\s*\{[^}]*background-color:\s*var\(--gf-canvas\)/);
     expect(CSS).toMatch(/\[data-theme\]\s*\{[^}]*color:\s*var\(--gf-text\)/);
   });
 
-  it("honours a reduced-motion preference", () => {
+  it("honors a reduced-motion preference", () => {
     expect(CSS).toContain("prefers-reduced-motion: reduce");
   });
 });

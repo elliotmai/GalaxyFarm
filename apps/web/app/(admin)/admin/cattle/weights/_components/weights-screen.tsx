@@ -47,7 +47,7 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * "Birth weights are the reliable ones" — everything after that is a scale in
  * a chute and an animal that would rather not be on it. So every derived
- * figure here states what it assumes, and the 205-day weight is labelled
+ * figure here states what it assumes, and the 205-day weight is labeled
  * **unadjusted** wherever it appears: quoting an unadjusted weight to a buyer
  * as an adjusted one is a real problem, not a rounding difference.
  */

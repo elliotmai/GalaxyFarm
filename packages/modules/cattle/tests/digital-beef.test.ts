@@ -77,7 +77,7 @@ describe("the detail panel", () => {
     expect(animal.sex).toBe("Bull");
     expect(animal.name).toBe("ZNT MONTEGO BAY 901W");
     expect(animal.dob).toBe("06/19/2009");
-    expect(animal.colour).toBe("Black");
+    expect(animal.color).toBe("Black");
   });
 
   it("finds the horn status on all three, which spell it the same way", () => {
@@ -145,9 +145,9 @@ describe("the defect flags", () => {
     expect(parseDefectCode("PHAFP")).toMatchObject({ status: "free_by_parentage" });
   });
 
-  it("calls a suffix it does not recognise suspect, never free", () => {
+  it("calls a suffix it does not recognize suspect, never free", () => {
     // On a place whose house rule is that no carrier comes onto it, rounding
-    // an unrecognised code down to "fine" is the one failure that matters.
+    // an unrecognized code down to "fine" is the one failure that matters.
     expect(parseDefectCode("AMS")).toMatchObject({ defect: "AM", status: "suspect" });
   });
 
@@ -177,11 +177,11 @@ describe("the odds and ends", () => {
 
   it("reads a detail line whether or not it has every part", () => {
     expect(parseAncestorDetail("Red & White, 03/04/2000, NICK STEINKE")).toEqual({
-      colour: "Red & White",
+      color: "Red & White",
       dob: "03/04/2000",
       breeder: "NICK STEINKE",
     });
-    expect(parseAncestorDetail("Red")).toEqual({ colour: "Red" });
+    expect(parseAncestorDetail("Red")).toEqual({ color: "Red" });
   });
 
   it("reads a composition written as fractions", () => {

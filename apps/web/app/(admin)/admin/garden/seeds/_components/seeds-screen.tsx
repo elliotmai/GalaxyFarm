@@ -29,7 +29,7 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * Every read happens once here and goes down as props. Two panels each opening
  * their own live query over `varieties` would redraw out of step, and the crop
- * named on a seed card would disagree with the catalogue that produced it.
+ * named on a seed card would disagree with the catalog that produced it.
  */
 
 export function SeedsScreen({
@@ -43,7 +43,7 @@ export function SeedsScreen({
   const { records: crops, loading: cropsLoading } = useRecords<Crop>("crops", query);
   const { records: varieties, loading: varietiesLoading } = useRecords<Variety>("varieties", query);
   const { records: seed, loading: seedLoading } = useRecords<SeedInventory>("seedInventory", query);
-  // Only so the catalogue can say what a variety's deletion would run into
+  // Only so the catalog can say what a variety's deletion would run into
   // (§4.5 clause 3) — a variety in the ground is not one you can quietly drop.
   const { records: plantings } = useRecords<Planting>("plantings", query);
   const { records: planned } = useRecords<PlannedPlanting>("plannedPlantings", query);

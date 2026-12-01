@@ -6,13 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Checkbox, Select, TextInput, useToast, toOptions } from "@galaxy-farm/ui";
 import { animalSchema, displayName, type Animal, type SafetyLevel } from "@galaxy-farm/core";
 import {
-  CALF_VIGOUR,
+  CALF_VIGOR,
   CALVING_EASE,
   describeGestation,
   serviceFor,
   suggestedCalfTag,
   type BreedingRecord,
-  type CalfVigour,
+  type CalfVigor,
   type CalvingEase,
   type CalvingRecord,
 } from "@galaxy-farm/module-cattle";
@@ -41,7 +41,7 @@ const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
   2: "2 — easy pull",
   3: "3 — hard pull",
   4: "4 — malpresentation",
-  5: "5 — caesarean",
+  5: "5 — cesarean",
 };
 
 function formatDate(value: Date | undefined): string {
@@ -66,7 +66,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
 
   const [date, setDate] = useState(todayValue);
   const [ease, setEase] = useState<CalvingEase>(1);
-  const [vigour, setVigour] = useState<CalfVigour>("vigorous");
+  const [vigor, setVigor] = useState<CalfVigor>("vigorous");
   const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");
   const [birthWeight, setBirthWeight] = useState("");
   const [assisted, setAssisted] = useState(false);
@@ -93,7 +93,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
       setError("Choose the cow that calved");
       return;
     }
-    const liveCalf = vigour !== "stillborn";
+    const liveCalf = vigor !== "stillborn";
     if (liveCalf && calfTag.trim() === "") {
       setError("Give the calf a tag — an animal with no tag and no name cannot be found later");
       return;
@@ -110,7 +110,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
           damId: dam.id,
           date: atNoon(date),
           calvingEase: ease,
-          vigour,
+          vigor,
           ...(liveCalf ? { calfSex } : {}),
           ...(birthWeight === "" ? {} : { birthWeightLb: Number(birthWeight) }),
           assisted,
@@ -184,12 +184,12 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
           }))}
         />
         <Select
-          label="Vigour"
-          value={vigour}
-          onChange={(event) => setVigour(event.target.value as CalfVigour)}
-          options={toOptions(CALF_VIGOUR)}
+          label="Vigor"
+          value={vigor}
+          onChange={(event) => setVigor(event.target.value as CalfVigor)}
+          options={toOptions(CALF_VIGOR)}
         />
-        {vigour === "stillborn" ? null : (
+        {vigor === "stillborn" ? null : (
           <>
             <Select
               label="Calf sex"

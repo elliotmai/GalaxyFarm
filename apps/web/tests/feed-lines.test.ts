@@ -16,7 +16,7 @@ import {
  *
  * Cubes are bought by the bag and fed by the scoop, and a form that made
  * somebody write "0.15 bags" twice a day would be a form nobody used. So the
- * unit is per line rather than taken off the catalogue — which puts two ways
+ * unit is per line rather than taken off the catalog — which puts two ways
  * to get it wrong within reach, and both are checked here.
  */
 
@@ -68,7 +68,7 @@ describe("saying a line back while it is typed", () => {
     );
   });
 
-  it("uses the feed's own weight for the unit it is catalogued in", () => {
+  it("uses the feed's own weight for the unit it is cataloged in", () => {
     expect(
       describeLine(line({ unit: "bag", amount: "1", frequency: "once_daily" }), {
         unit: "bag",
@@ -138,7 +138,7 @@ describe("describePlanLine", () => {
     );
   });
 
-  it("pluralises the vessel", () => {
+  it("pluralizes the vessel", () => {
     expect(describePlanLine(planLine({ amount: { amount: 2, unit: "scoop" } }), feeds)).toContain(
       "2 scoops",
     );
@@ -150,7 +150,7 @@ describe("describePlanLine", () => {
     );
   });
 
-  it("says 'feed' rather than nothing when the catalogue entry is gone", () => {
+  it("says 'feed' rather than nothing when the catalog entry is gone", () => {
     // A deleted feed must not make the whole line vanish off the guide.
     expect(describePlanLine(planLine({}), [])).toContain("of feed");
   });

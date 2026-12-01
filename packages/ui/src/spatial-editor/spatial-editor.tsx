@@ -114,7 +114,7 @@ export interface SpatialEditorProps {
    * fit. Without it the editor has nowhere to open and says so, which is
    * correct and unhelpful when a coordinate is sitting right there.
    */
-  readonly fallbackCentre?: GeoPoint | undefined;
+  readonly fallbackCenter?: GeoPoint | undefined;
   readonly onViewChange?: ((view: SpatialView) => void) | undefined;
   /** The boundary being traced or adjusted, owned by the caller. */
   readonly draft?: SpatialDraft | undefined;
@@ -151,7 +151,7 @@ export function SpatialEditor({
   grid,
   view,
   onViewChange,
-  fallbackCentre,
+  fallbackCenter,
   draft,
   onDraftChange,
   onSelectShape,
@@ -214,14 +214,14 @@ export function SpatialEditor({
 
     const bounds = boundsOf(drawn) ?? imagery?.bounds;
     if (bounds === undefined) {
-      return fallbackCentre === undefined
+      return fallbackCenter === undefined
         ? undefined
-        : { centre: fallbackCentre, zoom: DEFAULT_ZOOM };
+        : { center: fallbackCenter, zoom: DEFAULT_ZOOM };
     }
 
     const fitted = fitViewport(bounds, size);
-    return { centre: fitted.centre, zoom: fitted.zoom };
-  }, [drawn, fallbackCentre, imagery, size]);
+    return { center: fitted.center, zoom: fitted.zoom };
+  }, [drawn, fallbackCenter, imagery, size]);
 
   // Only until somebody moves it. Where the view goes afterwards is theirs.
   useEffect(() => {
@@ -232,20 +232,20 @@ export function SpatialEditor({
   const viewport: Viewport | undefined =
     current === undefined || size.width === 0
       ? undefined
-      : { centre: current.centre, zoom: current.zoom, width: size.width, height: size.height };
+      : { center: current.center, zoom: current.zoom, width: size.width, height: size.height };
 
   /**
    * Move the view.
    *
    * Takes a whole viewport because that is what the geometry returns, and
-   * hands back only the centre and the zoom — the width and the height belong
+   * hands back only the center and the zoom — the width and the height belong
    * to the panel, which measures itself, and a caller keeping a copy of them
    * in sync with a box it does not lay out is how the shapes end up half a
    * panel from the ground under them.
    */
   const setView = useCallback(
     (next: SpatialView) => {
-      const trimmed: SpatialView = { centre: next.centre, zoom: next.zoom };
+      const trimmed: SpatialView = { center: next.center, zoom: next.zoom };
       if (view === undefined) setInternalView(trimmed);
       onViewChange?.(trimmed);
     },
@@ -404,9 +404,9 @@ export function SpatialEditor({
       if (active.pointerId !== event.pointerId) return;
 
       const at = pointAt(event);
-      const travelled =
+      const traveled =
         Math.abs(at.x - active.origin.x) + Math.abs(at.y - active.origin.y) > DRAG_THRESHOLD;
-      if (travelled) active.moved = true;
+      if (traveled) active.moved = true;
 
       if (active.kind === "pan") {
         if (!active.moved) return;
@@ -436,7 +436,7 @@ export function SpatialEditor({
 
       if (active.kind === "chip") {
         // A tap is left to the click handler, so the keyboard reaches the same
-        // behaviour: a button activated by Enter fires a click and no pointer
+        // behavior: a button activated by Enter fires a click and no pointer
         // events at all.
         if (!active.moved) return;
         suppressClick.current = true;

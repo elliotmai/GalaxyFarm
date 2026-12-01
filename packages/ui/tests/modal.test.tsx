@@ -106,7 +106,7 @@ describe("the dialog", () => {
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Off the certificate.");
   });
   it("can arrive from the side, for a form about a row still worth seeing", () => {
-    // Centring an editor covers the rows somebody is copying a tag number off.
+    // Centering an editor covers the rows somebody is copying a tag number off.
     // The placement is a class rather than inline geometry because a `<dialog>`
     // in the top layer is positioned against the viewport, and that belongs in
     // one stylesheet rather than in every caller.

@@ -1,12 +1,12 @@
 /**
- * The halter colour (spec §8).
+ * The halter color (spec §8).
  *
  * A show calf's halter is how it is identified across a barn without reading a
  * tag — "the one in the red halter" is the sentence people actually say. It
  * appears on Pen Board chips, roster rows, stall cards, and profile headers, so
- * the swatch has to be recognisable at chip size and still say what it is.
+ * the swatch has to be recognizable at chip size and still say what it is.
  *
- * The name always travels with the colour. Two calves in navy and black are
+ * The name always travels with the color. Two calves in navy and black are
  * indistinguishable in a dark barn at chip size, and the default is black,
  * which on the admin theme is nearly the panel behind it — hence the ring.
  */
@@ -14,7 +14,7 @@
 export type HalterSwatchSize = "chip" | "default" | "kiosk";
 
 export interface HalterSwatchProps {
-  /** Any CSS colour. Defaults to black, which is what an unlabelled calf wears. */
+  /** Any CSS color. Defaults to black, which is what an unlabeled calf wears. */
   readonly color?: string;
   /** What to call it — "Red", "Navy", "Hot pink". Shown to screen readers always. */
   readonly name?: string;
@@ -26,7 +26,7 @@ export interface HalterSwatchProps {
 export const DEFAULT_HALTER_COLOR = "#101010";
 export const DEFAULT_HALTER_NAME = "Black";
 
-/** The colours a show string is usually bought in, for pickers and seeds. */
+/** The colors a show string is usually bought in, for pickers and seeds. */
 export const HALTER_COLORS = [
   { name: "Black", color: "#101010" },
   { name: "Red", color: "#C62828" },

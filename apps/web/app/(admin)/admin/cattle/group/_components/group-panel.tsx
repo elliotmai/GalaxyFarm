@@ -482,7 +482,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             </p>
           </div>
           {tags.length === 0 ? null : (
-            <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
+            <TagColorPicker label="Color of these tags" value={tagColor} onChange={setTagColor} />
           )}
           <div className="flex items-end gap-2">
             <div className="w-44">
@@ -667,7 +667,7 @@ function TagCow({
           autoFocus={cow.tagNumber === undefined}
           {...(error === undefined ? {} : { error })}
         />
-        <TagColorPicker label="Tag colour" value={color} onChange={setColor} />
+        <TagColorPicker label="Tag color" value={color} onChange={setColor} />
         <SecondTag
           value={second}
           color={secondColor}
@@ -798,7 +798,7 @@ function AddOwner({
           onChange={setTags}
         />
         {tags.length === 0 ? null : (
-          <TagColorPicker label="Colour of these tags" value={tagColor} onChange={setTagColor} />
+          <TagColorPicker label="Color of these tags" value={tagColor} onChange={setTagColor} />
         )}
         <div className="grid grid-cols-2 gap-density">
           <TextInput

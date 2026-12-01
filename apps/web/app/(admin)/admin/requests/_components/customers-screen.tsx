@@ -78,7 +78,7 @@ function daysAgo(date: Date, now: Date): string {
 }
 
 function cowLine(cow: OwnerCow): string {
-  const bits = [cow.colour, cow.breed].filter(Boolean).join(" ");
+  const bits = [cow.color, cow.breed].filter(Boolean).join(" ");
   const born = cow.born === undefined ? undefined : `born ${new Date(cow.born).getFullYear()}`;
   const tag = cow.tag === "No tag" ? "No tag" : `Tag ${cow.tag}`;
   return [tag, bits || undefined, cow.identification, born].filter(Boolean).join(", ");
@@ -652,7 +652,7 @@ function CowSheet({
   return (
     <Modal
       title={cow === undefined ? `Add a cow for ${owner.name}` : `Change ${cowLabelOf(cow)}`}
-      description="Only colour is needed. She stays off pens and feed counts until you mark her arrived."
+      description="Only color is needed. She stays off pens and feed counts until you mark her arrived."
       onClose={onClose}
       size="wide"
     >
@@ -668,7 +668,7 @@ function CowSheet({
 }
 
 function cowLabelOf(cow: OwnerCow): string {
-  return cow.tag === "No tag" ? (cow.colour ?? "her") : cow.tag;
+  return cow.tag === "No tag" ? (cow.color ?? "her") : cow.tag;
 }
 
 /* ------------------------------------------------------------------------

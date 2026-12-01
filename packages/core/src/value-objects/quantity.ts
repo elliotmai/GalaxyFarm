@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * A number is not a quantity. Feed is measured in round bales, bags, and bulk
- * pounds; medicine in millilitres; weight in pounds. Pairing the amount with
+ * pounds; medicine in milliliters; weight in pounds. Pairing the amount with
  * its unit at the type level is what stops a bale being added to a bag.
  */
 

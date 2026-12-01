@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * What colour the calf will be (spec §5.2).
+ * What color the calf will be (spec §5.2).
  *
  * Two loci, and only two, because those two account for nearly everything this
  * herd will throw and because a model that pretended to cover the rest would
@@ -19,7 +19,7 @@ import { z } from "zod";
  * of each — a fact anybody who has bred Shorthorns already knows, which makes
  * it a good check on whether this screen is telling the truth.
  *
- * **Not modelled**, and said plainly on the screen rather than left to be
+ * **Not modeled**, and said plainly on the screen rather than left to be
  * discovered: dilution (the Charolais and Simmental genes), the spotting locus
  * that puts a white face on a calf, and the Chianina white, which is its own
  * business. A calf out of two black animals can still come out with a white
@@ -101,25 +101,23 @@ export function punnett<A extends string>(
 }
 
 /**
- * The base colour this pair of Extension alleles makes.
+ * The base color this pair of Extension alleles makes.
  *
  * `ED` beats everything; one copy makes a black animal whatever is opposite
  * it. `E/e` is the interesting one — it is dark-coated but carries red, which
  * is exactly the animal that surprises people by throwing red calves out of a
  * black cow.
  */
-export function extensionColour(
-  pair: readonly [ExtensionAllele, ExtensionAllele],
-): "black" | "red" {
+export function extensionColor(pair: readonly [ExtensionAllele, ExtensionAllele]): "black" | "red" {
   return pair.includes("ED") || pair.includes("E") ? "black" : "red";
 }
 
 /** True when the animal is dark but carries a red allele it can pass on. */
 export function carriesRed(pair: readonly [ExtensionAllele, ExtensionAllele]): boolean {
-  return extensionColour(pair) === "black" && pair.includes("e");
+  return extensionColor(pair) === "black" && pair.includes("e");
 }
 
-export function roanColour(pair: readonly [RoanAllele, RoanAllele]): "solid" | "roan" | "white" {
+export function roanColor(pair: readonly [RoanAllele, RoanAllele]): "solid" | "roan" | "white" {
   const solids = pair.filter((allele) => allele === "R").length;
   return solids === 2 ? "solid" : solids === 1 ? "roan" : "white";
 }
@@ -128,7 +126,7 @@ export function roanColour(pair: readonly [RoanAllele, RoanAllele]): "solid" | "
  * The two loci together, which is the only form worth showing.
  *
  * Roan is white hairs mixed through the base coat, so it does not have a
- * colour of its own — it takes the one Extension gave it. Black through roan
+ * color of its own — it takes the one Extension gave it. Black through roan
  * is **blue roan**; red through roan is **red roan**. Reporting the loci
  * separately would say "half black, half roan" about a mating where every
  * calf is a blue roan, which is not the same claim at all.
@@ -141,8 +139,8 @@ export function coatName(
   extension: readonly [ExtensionAllele, ExtensionAllele],
   roan: readonly [RoanAllele, RoanAllele],
 ): string {
-  const base = extensionColour(extension);
-  const pattern = roanColour(roan);
+  const base = extensionColor(extension);
+  const pattern = roanColor(roan);
 
   if (pattern === "roan") return base === "black" ? "blue roan" : "red roan";
   if (pattern === "white") return base === "black" ? "white, dark points" : "white, red points";
@@ -160,7 +158,7 @@ export interface Outcome {
 }
 
 /** Collapse a list of weighted genotypes into named outcomes, commonest first. */
-function summarise(
+function summarize(
   entries: readonly { label: string; genotype: string; carriesRed?: boolean }[],
 ): Outcome[] {
   const byLabel = new Map<string, { count: number; genotypes: Set<string>; carriesRed: boolean }>();
@@ -189,8 +187,8 @@ function summarise(
     .sort((left, right) => right.chance - left.chance);
 }
 
-export interface ColourPrediction {
-  /** Every calf colour this pairing can throw, with its chance. */
+export interface ColorPrediction {
+  /** Every calf color this pairing can throw, with its chance. */
   readonly outcomes: readonly Outcome[];
   readonly extensionSquare?: PunnettCell<ExtensionAllele>[][] | undefined;
   readonly roanSquare?: PunnettCell<RoanAllele>[][] | undefined;
@@ -204,8 +202,8 @@ export interface ColourPrediction {
 }
 
 const CAVEATS = [
-  "Dilution is not modelled — a Charolais or Simmental dilution gene turns black into grey and red into yellow, and nothing here knows about it.",
-  "The spotting locus is not modelled. A calf out of two solid animals can still come out with a white face.",
+  "Dilution is not modeled — a Charolais or Simmental dilution gene turns black into gray and red into yellow, and nothing here knows about it.",
+  "The spotting locus is not modeled. A calf out of two solid animals can still come out with a white face.",
   "The Chianina white is its own gene and is not the Shorthorn white above.",
 ];
 
@@ -213,13 +211,13 @@ const CAVEATS = [
  * What this pairing can throw.
  *
  * Both loci at once when both are known — sixteen cells, collapsed by the
- * colour they produce. A locus with either genotype missing is reported as
+ * color they produce. A locus with either genotype missing is reported as
  * missing rather than guessed from the animal's own coat: a black cow can be
  * `ED/ED` or `ED/e`, and out of a red bull those two produce entirely
  * different calf crops. Guessing gives an answer that is right half the time
  * and stated as confidently as one that is right always.
  */
-export function predictColour(sire: CoatGenotype, dam: CoatGenotype): ColourPrediction {
+export function predictColor(sire: CoatGenotype, dam: CoatGenotype): ColorPrediction {
   const missing: string[] = [];
 
   const extensionSquare =
@@ -235,17 +233,17 @@ export function predictColour(sire: CoatGenotype, dam: CoatGenotype): ColourPred
   const extensionCells = extensionSquare?.flat() ?? [];
   const roanCells = roanSquare?.flat() ?? [];
 
-  const extensionOutcomes = summarise(
+  const extensionOutcomes = summarize(
     extensionCells.map((cell) => ({
-      label: extensionColour(cell.genotype),
+      label: extensionColor(cell.genotype),
       genotype: writeExtension(cell.genotype),
       carriesRed: carriesRed(cell.genotype),
     })),
   );
 
-  const roanOutcomes = summarise(
+  const roanOutcomes = summarize(
     roanCells.map((cell) => ({
-      label: roanColour(cell.genotype),
+      label: roanColor(cell.genotype),
       genotype: writeRoan(cell.genotype),
     })),
   );
@@ -258,7 +256,7 @@ export function predictColour(sire: CoatGenotype, dam: CoatGenotype): ColourPred
    */
   const outcomes =
     extensionSquare !== undefined && roanSquare !== undefined
-      ? summarise(
+      ? summarize(
           extensionCells.flatMap((extension) =>
             roanCells.map((roan) => ({
               label: coatName(extension.genotype, roan.genotype),

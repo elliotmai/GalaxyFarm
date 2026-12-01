@@ -51,7 +51,7 @@ describe("what a fresh read would change", () => {
     const changes = refreshChanges(thin, page());
 
     expect(changes.map((change) => change.field)).toEqual(
-      expect.arrayContaining(["tattoo", "sex", "dob", "colour", "hornStatus", "status"]),
+      expect.arrayContaining(["tattoo", "sex", "dob", "color", "hornStatus", "status"]),
     );
     expect(changes.every((change) => change.kind === "fill")).toBe(true);
   });
@@ -61,12 +61,12 @@ describe("what a fresh read would change", () => {
       name: "ZNT MONTEGO BAY 901W",
       regNumber: "402303",
       association: "Maine-Anjou",
-      colour: "Black with a white foot",
+      color: "Black with a white foot",
     });
 
-    const colour = refreshChanges(corrected, page()).find((change) => change.field === "colour");
+    const color = refreshChanges(corrected, page()).find((change) => change.field === "color");
 
-    expect(colour).toMatchObject({
+    expect(color).toMatchObject({
       kind: "change",
       before: "Black with a white foot",
       after: "Black",
@@ -78,10 +78,10 @@ describe("what a fresh read would change", () => {
       name: "ZNT MONTEGO BAY 901W",
       regNumber: "402303",
       association: "Maine-Anjou",
-      colour: "Black",
+      color: "Black",
     });
 
-    expect(refreshChanges(current, page()).some((change) => change.field === "colour")).toBe(false);
+    expect(refreshChanges(current, page()).some((change) => change.field === "color")).toBe(false);
   });
 
   it("does not propose emptying a field the page does not carry", () => {
@@ -146,7 +146,7 @@ describe("what a fresh read would change", () => {
 
 describe("what gets ticked", () => {
   const changes = [
-    { field: "colour", label: "Colour", kind: "fill" as const, after: "Black", value: "Black" },
+    { field: "color", label: "Color", kind: "fill" as const, after: "Black", value: "Black" },
     {
       field: "status",
       label: "Status",
@@ -160,13 +160,13 @@ describe("what gets ticked", () => {
   it("ticks blanks and leaves replacements alone", () => {
     // The asymmetry is the point. Filling a blank cannot lose anything;
     // replacing a value can lose a hand correction.
-    expect([...defaultAccepted(changes)]).toEqual(["colour"]);
+    expect([...defaultAccepted(changes)]).toEqual(["color"]);
   });
 
   it("writes only what was ticked", () => {
-    expect(applyChanges(changes, new Set(["colour"]))).toEqual({ colour: "Black" });
-    expect(applyChanges(changes, new Set(["colour", "status"]))).toEqual({
-      colour: "Black",
+    expect(applyChanges(changes, new Set(["color"]))).toEqual({ color: "Black" });
+    expect(applyChanges(changes, new Set(["color", "status"]))).toEqual({
+      color: "Black",
       status: "Culled",
     });
   });
@@ -259,7 +259,7 @@ describe("what a page says about the other animals on it", () => {
     expect(finding?.changes.find((change) => change.field === "sex")?.after).toBe("male");
   });
 
-  it("reads colour and birth date off a Shorthorn chart", () => {
+  it("reads color and birth date off a Shorthorn chart", () => {
     // Shorthorn prints both under every entry, going back to a roan bull born
     // in 1955 — the only record of either that exists anywhere.
     const shorthorn = parseDigitalBeefPage(SHORTHORN_PAGE, {
@@ -274,7 +274,7 @@ describe("what a page says about the other animals on it", () => {
 
     const [finding] = pedigreeChanges(shorthorn, [leader]);
 
-    expect(finding?.changes.find((change) => change.field === "colour")?.after).toBe("Roan");
+    expect(finding?.changes.find((change) => change.field === "color")?.after).toBe("Roan");
     expect(finding?.changes.find((change) => change.field === "dob")).toBeDefined();
   });
 
@@ -283,7 +283,7 @@ describe("what a page says about the other animals on it", () => {
       name: "CORONET MAX LEADER",
       regNumber: "x2887446",
       association: "Shorthorn",
-      colour: "Roan with a white face",
+      color: "Roan with a white face",
     });
     const shorthorn = parseDigitalBeefPage(SHORTHORN_PAGE, {
       association: "Shorthorn",
@@ -292,7 +292,7 @@ describe("what a page says about the other animals on it", () => {
 
     const [finding] = pedigreeChanges(shorthorn, [corrected]);
 
-    expect(finding?.changes.some((change) => change.field === "colour")).toBe(false);
+    expect(finding?.changes.some((change) => change.field === "color")).toBe(false);
   });
 });
 
@@ -488,7 +488,7 @@ describe("the farm's own animals", () => {
         { breed: "AN", percent: 14.41 },
         { breed: "XX", percent: 2.3 },
       ],
-      colour: "Black",
+      color: "Black",
       hornStatus: "polled",
     });
 

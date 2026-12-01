@@ -31,7 +31,7 @@ export const TAG_LABELS: Readonly<Record<ContactTag, string>> = {
   friend_family: "Friend / family",
 };
 
-export interface LabelledValue {
+export interface LabeledValue {
   readonly label: string;
   readonly value: string;
 }
@@ -41,8 +41,8 @@ export interface ContactDraft {
   readonly lastName: string;
   readonly company: string;
   readonly tags: readonly ContactTag[];
-  readonly phones: readonly LabelledValue[];
-  readonly emails: readonly LabelledValue[];
+  readonly phones: readonly LabeledValue[];
+  readonly emails: readonly LabeledValue[];
   readonly address: string;
   readonly notes: string;
   readonly doNotBook: boolean;
@@ -240,7 +240,7 @@ export function ContactForm({
 }
 
 /**
- * A list of labelled values, added to and taken away from in place.
+ * A list of labeled values, added to and taken away from in place.
  *
  * Removing a row asks nothing. §4.5 clause 3 covers deletions somebody cannot
  * walk back, and this one is not saved until the form is — making it ask twice
@@ -261,11 +261,11 @@ function RowEditor({
   readonly valueLabel: string;
   readonly valueType: "tel" | "email";
   readonly defaultRowLabel: string;
-  readonly rows: readonly LabelledValue[];
+  readonly rows: readonly LabeledValue[];
   readonly error?: string | undefined;
-  readonly onChange: (next: LabelledValue[]) => void;
+  readonly onChange: (next: LabeledValue[]) => void;
 }) {
-  const update = (index: number, patch: Partial<LabelledValue>) =>
+  const update = (index: number, patch: Partial<LabeledValue>) =>
     onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
 
   return (

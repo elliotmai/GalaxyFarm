@@ -30,7 +30,7 @@ import {
  * behind it, on a page the editor had made inert. Two modal dialogs stack in
  * the order they were opened, so this one now lands on top of whatever asked.
  *
- * The panel is bottom-anchored on a phone and centred on a laptop. A dialog in
+ * The panel is bottom-anchored on a phone and centered on a laptop. A dialog in
  * the middle of a tall phone screen puts its buttons where a thumb has to
  * stretch, and the buttons here are the whole point of it.
  */

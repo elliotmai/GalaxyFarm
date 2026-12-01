@@ -7,7 +7,7 @@ import type { Ulid } from "../types/ids.js";
  * replay. Photograph bytes are neither, so they queue separately: a 300 KB
  * blob does not belong in a structure the engine reads end to end on every
  * heartbeat, and an upload that fails must not count a rejection against the
- * record patch that travelled with it.
+ * record patch that traveled with it.
  *
  * The port lives here, in the kernel, for the same reason `OutboxStore` does
  * (§4.1): it has two implementers — an IndexedDB one on device and an

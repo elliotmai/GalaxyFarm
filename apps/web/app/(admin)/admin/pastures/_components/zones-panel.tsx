@@ -300,7 +300,7 @@ export function ZonesPanel({
    * Rest, in one tap.
    *
    * Resting is a status that changes with the season and back again, and
-   * §5.1 hangs real behaviour off it — resting ground renders dimmed on the
+   * §5.1 hangs real behavior off it — resting ground renders dimmed on the
    * Pen Board and challenges a move into it. Something toggled that often
    * does not belong three clicks deep inside an edit dialog.
    */
@@ -369,7 +369,7 @@ export function ZonesPanel({
       .map((id) => waterById.get(id)?.name ?? "Unknown")
       .join(", ");
     return [
-      capitalise(typeLabel(zone)),
+      capitalize(typeLabel(zone)),
       /*
         Inside or outside, on every row.
         An animal holds one of each at once — a stall in the barn and a
@@ -598,7 +598,7 @@ export function ZonesPanel({
 
             {/*
               Inside or outside, asked outright rather than as a tickbox
-              labelled "Indoor". It decides which of an animal's two places
+              labeled "Indoor". It decides which of an animal's two places
               this fills — one inside, one outside — so a stall marked outside
               silently takes the pasture's slot, and the horse reads as having
               no turnout.
@@ -693,6 +693,6 @@ export function ZonesPanel({
   );
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

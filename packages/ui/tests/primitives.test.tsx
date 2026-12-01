@@ -11,9 +11,9 @@ import { Pill } from "../src/primitives/widgets.js";
 /**
  * What the primitives promise.
  *
- * Not how they look — the token tests cover colour and size, and asserting
+ * Not how they look — the token tests cover color and size, and asserting
  * class names here would only restate the implementation. These are the
- * behaviours that break silently: a label that reaches no screen reader, an
+ * behaviors that break silently: a label that reaches no screen reader, an
  * error nobody is told about, a button that submits a form it was never meant
  * to touch, a tab strip that takes eleven presses to walk past.
  */
@@ -207,7 +207,7 @@ describe("DataTable", () => {
 
     const cards = screen.getByRole("list");
     expect(within(cards).getAllByRole("listitem")).toHaveLength(rows.length);
-    // The identity column heads the row; the rest arrive as labelled pairs.
+    // The identity column heads the row; the rest arrive as labeled pairs.
     expect(within(cards).getByText("Andromeda")).toBeInTheDocument();
     expect(within(cards).getAllByRole("term").length).toBeGreaterThan(0);
   });
@@ -244,7 +244,7 @@ describe("Card and Pill", () => {
   });
 
   it("shows a pill's text, which is what carries its meaning", () => {
-    // A pale tint rather than a block of colour: a page of saturated chips
+    // A pale tint rather than a block of color: a page of saturated chips
     // would compete with the safety chips, where a full fill means something.
     render(<Pill tone="danger">Overdue</Pill>);
 

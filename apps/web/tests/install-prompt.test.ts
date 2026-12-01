@@ -130,11 +130,11 @@ describe("isRunningInstalled", () => {
     } as unknown as Window;
   }
 
-  it("recognises a standalone display mode", () => {
+  it("recognizes a standalone display mode", () => {
     expect(isRunningInstalled(windowWith({ displayMode: true }))).toBe(true);
   });
 
-  it("recognises an iOS home-screen launch", () => {
+  it("recognizes an iOS home-screen launch", () => {
     // Where `beforeinstallprompt` never fires and `display-mode` is not
     // reported, this flag is the whole signal.
     expect(isRunningInstalled(windowWith({ standalone: true }))).toBe(true);

@@ -27,7 +27,7 @@ import { SHORTHORN } from "./shorthorn.js";
  *
  * Three sites, one application, three *templates* — and the differences are not
  * cosmetic: AMAA prints `reg [tattoo] name`, ACA prints `reg name [tattoo]`,
- * ASA prints `reg [tattoo] name` and then a second line with colour and date of
+ * ASA prints `reg [tattoo] name` and then a second line with color and date of
  * birth. What each of them does differently lives in its own file —
  * `chianina.ts`, `maine-anjou.ts`, `shorthorn.ts` — and what they share lives
  * here. Adding a fourth association is a new file, not a fourth branch in six
@@ -42,7 +42,7 @@ import { SHORTHORN } from "./shorthorn.js";
  * therefore also a *terminator*.
  *
  * **The pedigree is an in-order traversal.** The chart is a tree lying on its
- * side with each animal centred between its parents' subtrees, and flattened to
+ * side with each animal centered between its parents' subtrees, and flattened to
  * text that is in-order — which is what makes the chart recoverable, because
  * the position of every ancestor follows from its index.
  */
@@ -300,7 +300,7 @@ export function parsePedigreeEntry(line: string, branch: string): ImportedAncest
  * A seven-slot subtree, in the order the chart prints it.
  *
  * Digital Beef draws the pedigree as a tree lying on its side with each animal
- * vertically centred between its two parents' subtrees. Flattened to text, that
+ * vertically centered between its two parents' subtrees. Flattened to text, that
  * is an **in-order traversal** — and in-order is what makes the chart
  * recoverable, because the position of every ancestor follows from its index
  * without knowing anything about the table it was drawn in.
@@ -493,7 +493,7 @@ const PEDIGREE_END = /(defect color code|digitalbeef,\s*llc|postnuke|a commercia
  *
  * Anchored on the words "5-Generation Pedigree" rather than on the first
  * mention of "pedigree" anywhere — the page has a row of navigation tabs above
- * the chart, one of which is labelled Pedigree, and starting there reads the
+ * the chart, one of which is labeled Pedigree, and starting there reads the
  * tab strip as an animal's ancestors. That is exactly what the first version
  * of this did, and it filed "tab left" as a grandsire.
  */
@@ -538,7 +538,7 @@ export function parsePedigreeBlock(text: string): {
     // An ancestor always arrives with a tattoo bracket or a registration
     // number — all three templates print both, empty brackets included.
     // Anything else on a chart line is Shorthorn's second line, which carries
-    // colour, date of birth and breeder. Requiring one of those two marks is
+    // color, date of birth and breeder. Requiring one of those two marks is
     // what stops `Roan, 09/22/1955, LEWIS W. THIEMAN` being filed as a bull.
     const bracketed = /\[/.test(line);
     const numbered = line.split(/\t|\s{2,}/).some((part) => looksLikeRegistration(part.trim()));
@@ -674,7 +674,7 @@ export function parseDigitalBeefPage(
   const name = take("Registered name", ["Animal Name", "Name"]);
   const sex = take("Sex", ["Sex", "Gender"]);
   const dob = take("Date of birth", ["DOB", "Birth Date", "Date of Birth"]);
-  const colour = take("Colour", ["Color", "Colour"]);
+  const color = take("Colour", ["Color", "Colour"]);
   const hornStatus = take("Horn status", [HORN_LABEL]);
 
   // No two templates record a tattoo the same way, so each breed reads its
@@ -717,7 +717,7 @@ export function parseDigitalBeefPage(
     ...(tattoo === undefined ? {} : { tattoo }),
     ...(sex === undefined ? {} : { sex }),
     ...(dob === undefined ? {} : { dob }),
-    ...(colour === undefined ? {} : { colour }),
+    ...(color === undefined ? {} : { color }),
     ...(hornStatus === undefined ? {} : { hornStatus }),
     ...(status === undefined ? {} : { status }),
     ...(disposedOn === undefined ? {} : { disposedOn }),

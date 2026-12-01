@@ -141,7 +141,7 @@ function isOpen(candidate: PurchaseCandidate): boolean {
 /** The status chips: the views of the comparison that get asked for. */
 type View = "all" | "open" | "ask" | "passed";
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -362,7 +362,7 @@ export function HorseCandidatesScreen({
       ...(draft.roadmapItemId === "" ? {} : { roadmapItemId: draft.roadmapItemId as Ulid }),
       status: draft.status,
       askingPrice: fromDollars(Number(draft.asking || "0")),
-      // Itemised rather than folded into the price, so the comparison can show
+      // Itemized rather than folded into the price, so the comparison can show
       // why one horse is dearer than his sticker suggests (§5.1).
       additionalCosts: [
         ...others,
@@ -475,7 +475,7 @@ export function HorseCandidatesScreen({
   function lineFor(candidate: PurchaseCandidate) {
     const detail = detailOf(candidate);
     return [
-      capitalise(candidate.status.replace(/_/g, " ")),
+      capitalize(candidate.status.replace(/_/g, " ")),
       detail === undefined ? "details not recorded" : describeHorse(detail),
       `${formatMoney(totalAcquisitionCost(candidate))} all in`,
       candidate.distanceMiles === undefined ? undefined : `${candidate.distanceMiles} mi`,

@@ -120,7 +120,7 @@ describe("reviveOutboxEntries", () => {
     ).toThrow(/changes\[0\]\.at/);
   });
 
-  it("rejects an operation it does not recognise", () => {
+  it("rejects an operation it does not recognize", () => {
     expect(() => reviveOutboxEntries({ entries: [{ ...ENTRY, operation: "drop" }] })).toThrow(
       /operation/,
     );

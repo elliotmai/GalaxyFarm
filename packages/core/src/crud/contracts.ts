@@ -25,7 +25,7 @@ export interface EntityDefinition<T extends BaseRecord> {
   readonly name: string;
   /** The single schema shared by forms, sync payloads, and API handlers. */
   readonly schema: z.ZodType<T>;
-  /** Every outbound reference, with its declared delete behaviour. */
+  /** Every outbound reference, with its declared delete behavior. */
   readonly relationships: readonly RelationshipDeclaration[];
   /** Aggregate roots always demand a Typed-tier confirmation to delete. */
   readonly isAggregateRoot: boolean;

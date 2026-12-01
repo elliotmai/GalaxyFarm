@@ -118,7 +118,7 @@ describe("r2Storage", () => {
   });
 
   it("sends the content type without signing it", () => {
-    // A browser that normalises the header differently would otherwise get a
+    // A browser that normalizes the header differently would otherwise get a
     // 403 it cannot explain.
     return r2Storage(OPTIONS)
       .presignUpload({ key: "a.jpg", contentType: "image/jpeg" })
@@ -128,7 +128,7 @@ describe("r2Storage", () => {
       });
   });
 
-  it("honours a shorter expiry, since a signed URL is a bearer token", async () => {
+  it("honors a shorter expiry, since a signed URL is a bearer token", async () => {
     const upload = await r2Storage(OPTIONS).presignUpload({
       key: "a.jpg",
       contentType: "image/jpeg",

@@ -8,7 +8,7 @@ import type { Animal, Ulid, Zone } from "@galaxy-farm/core";
  *
  * One Animal model serves cattle, the flock, the pets and the horses, so a
  * count taken off the unfiltered list is a count of the whole menagerie. On a
- * tile labelled "Cattle" that is wrong in the quietest possible way: it reads
+ * tile labeled "Cattle" that is wrong in the quietest possible way: it reads
  * as a plausible number, nothing downstream disagrees with it, and it is the
  * figure somebody repeats out loud.
  *

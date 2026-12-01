@@ -19,7 +19,7 @@ describe("Pill", () => {
     expect(screen.getByText("Calving window")).toBeInTheDocument();
   });
 
-  it("takes its colour from the tone", () => {
+  it("takes its color from the tone", () => {
     render(<Pill tone="danger">Watch tonight</Pill>);
 
     expect(screen.getByText("Watch tonight").className).toContain("text-danger");
@@ -77,8 +77,8 @@ describe("Tile", () => {
     expect(screen.getByText("No heater fitted")).toBeInTheDocument();
   });
 
-  it("colours the number only when it is emphasised", () => {
-    // An accent on every tile is a row of coloured numbers and no hierarchy.
+  it("colors the number only when it is emphasized", () => {
+    // An accent on every tile is a row of colored numbers and no hierarchy.
     const plain = render(<Tile label="Cattle" value={9} tone="danger" />);
     expect(plain.getByText("9").className).toContain("text-ink");
 

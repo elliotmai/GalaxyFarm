@@ -62,7 +62,7 @@ export const STATUS_OPTIONS = PLANTING_STATUSES.map((status) => ({
 }));
 
 export const CARE_ACTION_LABEL: Readonly<Record<GardenCareAction, string>> = {
-  fertilize: "Fertilised",
+  fertilize: "Fertilized",
   water: "Watered",
   weed: "Weeded",
   pest_treatment: "Pest treatment",
@@ -109,7 +109,7 @@ export const PANTRY_UNITS: readonly PreservationLog["unit"][] = [
 export const PANTRY_UNIT_OPTIONS = PANTRY_UNITS.map((unit) => ({ value: unit, label: unit }));
 
 /**
- * "6 jars", "1 packet" — the unit pluralised only when it is a countable one.
+ * "6 jars", "1 packet" — the unit pluralized only when it is a countable one.
  *
  * Amounts are optional (a picking nobody weighed, a packet nobody counted), so
  * an absent one reads as `missing` rather than as "undefined lb".

@@ -85,7 +85,7 @@ describe("a filter panel with filters on", () => {
 
   it("can be cleared without opening it first", () => {
     // The state that needs clearing most is the one where somebody has not
-    // realised a filter is on, so it must not be behind the toggle.
+    // realized a filter is on, so it must not be behind the toggle.
     const clear = vi.fn();
     render(
       <FilterPanel active={2} onClear={clear}>

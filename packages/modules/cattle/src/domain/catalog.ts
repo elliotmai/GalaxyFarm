@@ -1,13 +1,13 @@
 import type { Ulid } from "@galaxy-farm/core";
 
 import { matchCandidate, type ImportMatch } from "./import-identity.js";
-import { allRegistrations, normaliseRegistration, type ExternalAnimal } from "./pedigree.js";
+import { allRegistrations, normalizeRegistration, type ExternalAnimal } from "./pedigree.js";
 import type { RegistryAnimal } from "../ports/registry-graph.js";
 
 /**
- * Bringing an animal across from the catalogue (spec §5.2).
+ * Bringing an animal across from the catalog (spec §5.2).
  *
- * The catalogue is a hundred thousand animals the crawler found in the
+ * The catalog is a hundred thousand animals the crawler found in the
  * associations' herdbooks. None of them are ours, and the only reason to look
  * at one is to pull him across: the bull whose straw is being considered, and
  * the four generations behind him that decide whether the mating is any good.
@@ -40,7 +40,7 @@ import type { RegistryAnimal } from "../ports/registry-graph.js";
  * unusual afterwards.
  */
 
-export interface CatalogueRow {
+export interface CatalogRow {
   /** `Shorthorn:4219133` — stable within a plan, and how parents are resolved. */
   readonly key: string;
   readonly animal: RegistryAnimal;
@@ -52,15 +52,15 @@ export interface CatalogueRow {
   readonly match?: ImportMatch | undefined;
 }
 
-export interface CataloguePlan {
-  readonly rows: readonly CatalogueRow[];
+export interface CatalogPlan {
+  readonly rows: readonly CatalogRow[];
   /** How many rows are already on file, certain matches included. */
   readonly known: number;
 }
 
 /** How a row is keyed, and how a parent reference finds the row it points at. */
-export function catalogueKey(association: string, regNumber: string): string {
-  return `${association}:${normaliseRegistration(regNumber)}`;
+export function catalogKey(association: string, regNumber: string): string {
+  return `${association}:${normalizeRegistration(regNumber)}`;
 }
 
 /**
@@ -81,28 +81,28 @@ const asIsoDay = (value: Date | string | undefined): string | undefined => {
 /**
  * What bringing this animal across would do, with nothing decided.
  *
- * `pedigree` is the walk the catalogue returned — the subject's ancestors, each
+ * `pedigree` is the walk the catalog returned — the subject's ancestors, each
  * carrying the slot it sits in. It is deduplicated on the way in: a line that
  * doubles back on itself, which a linebred pedigree does routinely, would
  * otherwise offer the same bull four times and create him four times over.
  */
-export function planCatalogueImport(
+export function planCatalogImport(
   subject: RegistryAnimal,
   pedigree: readonly (RegistryAnimal & { position: string; generation: number })[],
   existing: readonly ExternalAnimal[],
-): CataloguePlan {
+): CatalogPlan {
   const index = new Map<string, ExternalAnimal>();
   for (const animal of existing) {
     for (const registration of allRegistrations(animal)) {
-      index.set(catalogueKey(registration.association, registration.regNumber), animal);
+      index.set(catalogKey(registration.association, registration.regNumber), animal);
     }
   }
 
   const seen = new Set<string>();
-  const rows: CatalogueRow[] = [];
+  const rows: CatalogRow[] = [];
 
   const add = (animal: RegistryAnimal, generation: number, position?: string): void => {
-    const key = catalogueKey(animal.association, animal.regNumber);
+    const key = catalogKey(animal.association, animal.regNumber);
     // The nearest appearance wins. A bull who is both the sire and the dam's
     // sire is one animal, and the row that names him "sire" is the more useful
     // of the two to look at.
@@ -140,14 +140,14 @@ export function planCatalogueImport(
 }
 
 /**
- * One catalogue animal as a record of ours.
+ * One catalog animal as a record of ours.
  *
- * Everything the catalogue holds and nothing it does not. The parents are left
+ * Everything the catalog holds and nothing it does not. The parents are left
  * off deliberately — they are references to ids that do not exist until the
- * rest of the plan has been written, and `catalogueParentPatch` fills them in
+ * rest of the plan has been written, and `catalogParentPatch` fills them in
  * once they do.
  */
-export function catalogueRecord(row: CatalogueRow): Partial<ExternalAnimal> {
+export function catalogRecord(row: CatalogRow): Partial<ExternalAnimal> {
   const animal = row.animal;
 
   return {
@@ -161,7 +161,7 @@ export function catalogueRecord(row: CatalogueRow): Partial<ExternalAnimal> {
     ...(animal.tattoo === undefined ? {} : { tattoo: animal.tattoo }),
     ...(animal.sex === undefined ? {} : { sex: animal.sex }),
     ...(animal.dob === undefined ? {} : { dob: animal.dob }),
-    ...(animal.colour === undefined ? {} : { colour: animal.colour }),
+    ...(animal.color === undefined ? {} : { color: animal.color }),
     ...(animal.hornStatus === undefined ? {} : { hornStatus: animal.hornStatus }),
     ...(animal.classification === undefined ? {} : { classification: animal.classification }),
     ...(animal.breed === undefined || animal.breed.length === 0
@@ -175,7 +175,7 @@ export function catalogueRecord(row: CatalogueRow): Partial<ExternalAnimal> {
       ? {}
       : { geneticTests: [...animal.geneticTests] }),
     ...(animal.sourceUrl === undefined ? {} : { sourceUrl: animal.sourceUrl }),
-    notes: `From the ${animal.association} catalogue${row.position === undefined ? "" : ` · ${row.position}`}`,
+    notes: `From the ${animal.association} catalog${row.position === undefined ? "" : ` · ${row.position}`}`,
   };
 }
 
@@ -185,20 +185,20 @@ export function catalogueRecord(row: CatalogueRow): Partial<ExternalAnimal> {
  * Returns undefined when there is nothing to set, so a caller can skip the
  * write instead of bumping `updatedAt` on a record it did not change.
  *
- * A parent the catalogue names but this import did not bring across is left
+ * A parent the catalog names but this import did not bring across is left
  * out. Half a link is worse than none: a reference to an id that was never
  * created breaks the pedigree walk everywhere it is followed, and "no sire on
  * file" is at least true.
  */
-export function catalogueParentPatch(
-  row: CatalogueRow,
+export function catalogParentPatch(
+  row: CatalogRow,
   ids: ReadonlyMap<string, Ulid>,
   existingRecord?: Pick<ExternalAnimal, "sire" | "dam"> | undefined,
 ): Partial<ExternalAnimal> | undefined {
   const resolve = (
     parent: { association: string; regNumber: string } | undefined,
   ): Ulid | undefined =>
-    parent === undefined ? undefined : ids.get(catalogueKey(parent.association, parent.regNumber));
+    parent === undefined ? undefined : ids.get(catalogKey(parent.association, parent.regNumber));
 
   const sire = resolve(row.animal.sire);
   const dam = resolve(row.animal.dam);

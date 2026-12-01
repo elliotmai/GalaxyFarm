@@ -26,7 +26,7 @@ export interface GeocodeResult {
    *
    * Shown back before anything is saved, because a rural route matched to the
    * wrong side of a county line is a wrong forecast that looks entirely
-   * plausible, and the normalised string is the only thing that gives it away.
+   * plausible, and the normalized string is the only thing that gives it away.
    */
   readonly matchedAddress: string;
   readonly postalCode?: string | undefined;

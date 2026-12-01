@@ -16,7 +16,7 @@ import type { GeocodeRequest, GeocodeResult, Geocoder } from "@galaxy-farm/core"
 const ENDPOINT = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress";
 
 export interface CensusOptions {
-  /** Injected so tests do not reach the network and the proxy is honoured. */
+  /** Injected so tests do not reach the network and the proxy is honored. */
   readonly fetch?: typeof globalThis.fetch;
   readonly endpoint?: string;
 }

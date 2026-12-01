@@ -9,7 +9,7 @@ import type { EggReturn } from "../lib/chores.js";
 /**
  * Egg Quick-Entry (spec §4.4, §5.4): how many, and nothing else.
  *
- * Counted up on the big buttons and logged once as one row, with no colour or
+ * Counted up on the big buttons and logged once as one row, with no color or
  * size asked for — and, when it was opened by ticking off the egg round,
  * handed straight back to the board it came from.
  */
@@ -67,7 +67,7 @@ describe("Egg Quick-Entry", () => {
   it("asks how many and nothing else", () => {
     view();
 
-    expect(screen.queryByText(/brown|large|medium|colour|size/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/brown|large|medium|color|size/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Count the eggs first" })).toBeDisabled();
   });
 

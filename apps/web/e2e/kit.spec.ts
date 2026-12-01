@@ -32,7 +32,7 @@ test.describe("kit", () => {
   // on all three projects.
   test.skip(
     ({ isMobile }) => isMobile === true,
-    "behaviour, not layout — the phone renders cards where these assertions read a table",
+    "behavior, not layout — the phone renders cards where these assertions read a table",
   );
 
   test("a rule comes due against the meter, and the work clears it", async ({ page }) => {
@@ -135,7 +135,7 @@ test.describe("kit", () => {
     await candidate.getByLabel("What it is").fill("2018 F-250");
     await candidate.getByLabel("Asking ($)").fill("34500");
     await candidate.getByLabel("Mileage").fill("96000");
-    // Hauling, itemised — the whole reason the comparison does not sort on the
+    // Hauling, itemized — the whole reason the comparison does not sort on the
     // asking price.
     await candidate.getByPlaceholder("$").first().fill("900");
     await candidate.getByRole("button", { name: "Add candidate" }).click();

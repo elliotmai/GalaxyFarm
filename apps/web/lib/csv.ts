@@ -23,7 +23,7 @@ export type CsvValue = string | number | Money | Date | undefined | null;
  * One cell, escaped.
  *
  * RFC 4180: double the quotes, then wrap anything holding a comma, a quote or
- * a newline. A cattle note reading `Sold to Bill, "the neighbour"` is exactly
+ * a newline. A cattle note reading `Sold to Bill, "the neighbor"` is exactly
  * the value that breaks a naive join, and notes are the field most likely to
  * carry one.
  */
@@ -63,7 +63,7 @@ export function toCsv<T>(columns: readonly CsvColumn<T>[], rows: readonly T[]): 
 }
 
 /**
- * A filename somebody will still recognise in their downloads folder.
+ * A filename somebody will still recognize in their downloads folder.
  *
  * Dated, because a report is a snapshot and two of them a month apart are the
  * whole point of exporting.

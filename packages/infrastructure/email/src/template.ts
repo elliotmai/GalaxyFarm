@@ -12,11 +12,11 @@
  * the codebase, and an email that hardcoded it is exactly the sort of thing
  * that would be missed.
  *
- * **Colours are literals here, and that is not the app's rule being broken.**
+ * **Colors are literals here, and that is not the app's rule being broken.**
  * §8's palette is CSS custom properties resolved by the browser against a
  * theme; an email is rendered by a mail client that has no stylesheet, no
  * variables, and — in Gmail's case — no `<style>` block by the time it is
- * shown. So every rule is inline and every colour is written out, chosen to
+ * shown. So every rule is inline and every color is written out, chosen to
  * stay legible on the white and near-white grounds mail clients supply.
  */
 
@@ -120,7 +120,7 @@ export function renderEmail(blocks: EmailBlocks): EmailContent {
       ? ""
       : `<p style="margin:12px 0 0;font-size:13px;line-height:1.5;color:${MUTED};">${escapeHtml(blocks.footer)}</p>`;
 
-  // A single centred column with a max width. No table layout: the clients
+  // A single centered column with a max width. No table layout: the clients
   // that genuinely needed one are the ones this farm does not use, and a table
   // scaffold is a lot of markup to carry for a message that is a heading and
   // three lines.

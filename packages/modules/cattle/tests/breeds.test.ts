@@ -25,8 +25,8 @@ describe("naming a breed", () => {
   });
 
   it("gives back a code it does not know, rather than guessing", () => {
-    // Inventing a breed for a code nobody recognised is putting words in a
-    // registry's mouth, on a field that ends up in a sale catalogue.
+    // Inventing a breed for a code nobody recognized is putting words in a
+    // registry's mouth, on a field that ends up in a sale catalog.
     expect(breedName("ZQ")).toBe("ZQ");
     expect(breedName("Black Baldy")).toBe("Black Baldy");
   });

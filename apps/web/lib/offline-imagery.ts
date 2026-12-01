@@ -7,7 +7,7 @@ import type { SpatialImagery } from "@galaxy-farm/ui";
  * Online, the editor traces over Google's satellite layer. Google's terms do
  * not permit storing those tiles, and that single sentence is the whole reason
  * this file exists: the background a barn kiosk uses is an owned one — a USDA
- * NAIP aerial of the property, public domain, 60 cm, cut to a few kilometres
+ * NAIP aerial of the property, public domain, 60 cm, cut to a few kilometers
  * of ground, reprojected to Web Mercator, and put in R2 by
  * `tools/naip-aerial.py`. The pens over it are the same lat/lng rings drawn
  * over Google, because they were never stored in pixels.

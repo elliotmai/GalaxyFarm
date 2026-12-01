@@ -18,13 +18,13 @@ import {
  *
  * Two things failed the first time this ran, and neither was visible by
  * looking. The light theme's sage came out at 3.99 as body text — under AA, and
- * it is the colour used for calm states, which is most of the page. And no
+ * it is the color used for calm states, which is most of the page. And no
  * single ink passes on all five safety chips: white fails on the yellow-greens
  * at 1.97, near-black fails on the dark green and the red. Both are fixed in
  * `@galaxy-farm/config/tailwind`; these tests are what keep them fixed.
  */
 
-describe("the contrast maths itself", () => {
+describe("the contrast math itself", () => {
   it("agrees with the WCAG reference values", () => {
     expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
     expect(contrastRatio("#FFFFFF", "#FFFFFF")).toBeCloseTo(1, 5);
@@ -41,10 +41,10 @@ describe("the contrast maths itself", () => {
     );
   });
 
-  it("reads shorthand and rejects what is not a colour", () => {
+  it("reads shorthand and rejects what is not a color", () => {
     expect(parseHex("#fff")).toEqual({ r: 255, g: 255, b: 255 });
     expect(parseHex("24243A")).toEqual({ r: 36, g: 36, b: 58 });
-    expect(() => parseHex("#hotpink")).toThrow(/hex colour/);
+    expect(() => parseHex("#hotpink")).toThrow(/hex color/);
   });
 });
 
@@ -102,7 +102,7 @@ describe("the safety scale", () => {
   const levels = [1, 2, 3, 4, 5] as const;
 
   it("puts a readable number on every chip", () => {
-    // The number is the part that has to survive. Colour is the fast path for
+    // The number is the part that has to survive. Color is the fast path for
     // people who can use it; the number is what everyone else reads.
     for (const level of levels) {
       const step = safetyScale[level];
@@ -134,7 +134,7 @@ describe("the safety scale", () => {
     // §1.4.11 asks 3:1 of a meaningful non-text mark. Level 2's yellow-green
     // manages 2.30 against the linen canvas, and darkening it enough to pass
     // would take level 3's amber to brown — costing the scale the
-    // traffic-light read that is the whole point of the colour. The boundary
+    // traffic-light read that is the whole point of the color. The boundary
     // carries the requirement instead: SafetyBadge rings every chip in the
     // theme's border token, which is a measured 3:1 on both grounds.
     const weak = levels.filter(
@@ -163,8 +163,8 @@ describe("the safety scale", () => {
   });
 });
 
-describe("halter colours", () => {
-  it("gives every stock colour a name, because two dark ones look alike", () => {
+describe("halter colors", () => {
+  it("gives every stock color a name, because two dark ones look alike", () => {
     for (const halter of HALTER_COLORS) {
       expect(halter.name.length).toBeGreaterThan(0);
       expect(() => parseHex(halter.color)).not.toThrow();

@@ -21,7 +21,7 @@ export * from "./hardiness.js";
  * heard of — a new subdivision, anything outside the country — is one OSM may
  * well know. What keeps that from being sloppy is that each adapter reports
  * its own `precision` honestly, and the screen shows it: a fall-through match
- * to the middle of a town arrives labelled as one.
+ * to the middle of a town arrives labeled as one.
  *
  * The distinction that survives to the caller is a different one. If every
  * service *errored*, they get the error rather than a silent "not found",

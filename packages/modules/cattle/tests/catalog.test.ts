@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import type { Ulid } from "@galaxy-farm/core";
 
 import {
-  catalogueKey,
-  catalogueParentPatch,
-  catalogueRecord,
-  planCatalogueImport,
-} from "../src/domain/catalogue.js";
+  catalogKey,
+  catalogParentPatch,
+  catalogRecord,
+  planCatalogImport,
+} from "../src/domain/catalog.js";
 import type { ExternalAnimal } from "../src/domain/pedigree.js";
 import { reviveRegistryAnimal, type RegistryAnimal } from "../src/ports/registry-graph.js";
 
 /**
- * Bringing an animal across from the catalogue (spec §5.2).
+ * Bringing an animal across from the catalog (spec §5.2).
  *
- * The catalogue is read-only and enormous; the ancestors on file are a few
+ * The catalog is read-only and enormous; the ancestors on file are a few
  * dozen records somebody maintains by hand. What matters here is the seam: a
  * copy that duplicates a bull already on file forks his descendants across two
  * records, and a copy that overwrites a hand-corrected pedigree loses the
@@ -31,20 +31,20 @@ const external = (over: Partial<ExternalAnimal> & { name: string }): ExternalAni
     ...over,
   }) as ExternalAnimal;
 
-const catalogued = (over: Partial<RegistryAnimal> & { name: string }): RegistryAnimal =>
+const cataloged = (over: Partial<RegistryAnimal> & { name: string }): RegistryAnimal =>
   ({
     association: "Maine-Anjou",
     regNumber: "402303",
     ...over,
   }) as RegistryAnimal;
 
-const montego = catalogued({
+const montego = cataloged({
   name: "ZNT MONTEGO BAY 901W",
   regNumber: "402303",
   sex: "male",
   dob: new Date("2009-06-19T00:00:00Z"),
   tattoo: "ZNT901W",
-  colour: "Black",
+  color: "Black",
   registrations: [
     { association: "Maine-Anjou", regNumber: "402303" },
     { association: "Chianina", regNumber: "359968" },
@@ -55,17 +55,17 @@ const montego = catalogued({
 
 const above = [
   {
-    ...catalogued({ name: "MONOPOLY", regNumber: "364424", association: "Chianina" }),
+    ...cataloged({ name: "MONOPOLY", regNumber: "364424", association: "Chianina" }),
     position: "sire",
     generation: 1,
   },
   {
-    ...catalogued({ name: "ZNT JENNA 707T", regNumber: "378987" }),
+    ...cataloged({ name: "ZNT JENNA 707T", regNumber: "378987" }),
     position: "dam",
     generation: 1,
   },
   {
-    ...catalogued({ name: "OLD GRANDSIRE", regNumber: "111111" }),
+    ...cataloged({ name: "OLD GRANDSIRE", regNumber: "111111" }),
     position: "sire's sire",
     generation: 2,
   },
@@ -76,7 +76,7 @@ describe("planning a copy", () => {
     // Not cosmetic: a record cannot point at a parent that has not been
     // written, and pedigree order means every parent exists by the time its
     // calf is created.
-    const plan = planCatalogueImport(montego, above, []);
+    const plan = planCatalogImport(montego, above, []);
 
     expect(plan.rows.map((row) => row.animal.name)).toEqual([
       "ZNT MONTEGO BAY 901W",
@@ -93,27 +93,27 @@ describe("planning a copy", () => {
     const twice = [
       ...above,
       {
-        ...catalogued({ name: "MONOPOLY", regNumber: "364424", association: "Chianina" }),
+        ...cataloged({ name: "MONOPOLY", regNumber: "364424", association: "Chianina" }),
         position: "dam's sire",
         generation: 2,
       },
     ];
 
-    const plan = planCatalogueImport(montego, twice, []);
+    const plan = planCatalogImport(montego, twice, []);
 
     const monopoly = plan.rows.filter((row) => row.animal.regNumber === "364424");
     expect(monopoly).toHaveLength(1);
     expect(monopoly[0]?.position).toBe("sire");
   });
 
-  it("recognises an animal already on file by registry and number", () => {
+  it("recognizes an animal already on file by registry and number", () => {
     const onFile = external({
       name: "ZNT JENNA 707T",
       regNumber: "378987",
       association: "Maine-Anjou",
     });
 
-    const plan = planCatalogueImport(montego, above, [onFile]);
+    const plan = planCatalogImport(montego, above, [onFile]);
     const jenna = plan.rows.find((row) => row.animal.regNumber === "378987");
 
     expect(jenna?.match?.confidence).toBe("certain");
@@ -121,7 +121,7 @@ describe("planning a copy", () => {
     expect(plan.known).toBe(1);
   });
 
-  it("recognises one filed under a registry's old initials", () => {
+  it("recognizes one filed under a registry's old initials", () => {
     // Records written before registries were named by breed are still on file
     // on any device that has not synced, and a bull matched as new because of
     // it is a bull created twice.
@@ -131,7 +131,7 @@ describe("planning a copy", () => {
       association: "AMAA",
     });
 
-    const plan = planCatalogueImport(montego, above, [onFile]);
+    const plan = planCatalogImport(montego, above, [onFile]);
 
     expect(plan.rows.find((row) => row.animal.regNumber === "378987")?.match?.confidence).toBe(
       "certain",
@@ -148,7 +148,7 @@ describe("planning a copy", () => {
       dob: new Date("2009-06-19T00:00:00Z"),
     });
 
-    const plan = planCatalogueImport(montego, [], [onFile]);
+    const plan = planCatalogImport(montego, [], [onFile]);
 
     expect(plan.rows[0]?.match?.confidence).toBe("strong");
     expect(plan.rows[0]?.match?.addsRegistration).toEqual({
@@ -158,7 +158,7 @@ describe("planning a copy", () => {
   });
 
   it("does not match on a shared name alone", () => {
-    const plan = planCatalogueImport(montego, [], [external({ name: "ZNT MONTEGO BAY 901W" })]);
+    const plan = planCatalogImport(montego, [], [external({ name: "ZNT MONTEGO BAY 901W" })]);
 
     expect(plan.rows[0]?.match).toBeUndefined();
   });
@@ -166,8 +166,8 @@ describe("planning a copy", () => {
 
 describe("the record it would write", () => {
   it("carries every registry the animal is papered in", () => {
-    const plan = planCatalogueImport(montego, [], []);
-    const record = catalogueRecord(plan.rows[0] as never);
+    const plan = planCatalogImport(montego, [], []);
+    const record = catalogRecord(plan.rows[0] as never);
 
     expect(record.registrations).toEqual([
       { association: "Maine-Anjou", regNumber: "402303" },
@@ -176,29 +176,29 @@ describe("the record it would write", () => {
   });
 
   it("falls back to the number it was found under", () => {
-    const plan = planCatalogueImport(catalogued({ name: "PLAIN", regNumber: "1" }), [], []);
-    const record = catalogueRecord(plan.rows[0] as never);
+    const plan = planCatalogImport(cataloged({ name: "PLAIN", regNumber: "1" }), [], []);
+    const record = catalogRecord(plan.rows[0] as never);
 
     expect(record.registrations).toEqual([{ association: "Maine-Anjou", regNumber: "1" }]);
   });
 
   it("says where it came from and which slot it filled", () => {
-    const plan = planCatalogueImport(montego, above, []);
+    const plan = planCatalogImport(montego, above, []);
     const sire = plan.rows.find((row) => row.position === "sire");
 
-    expect(catalogueRecord(sire as never).notes).toBe("From the Chianina catalogue · sire");
+    expect(catalogRecord(sire as never).notes).toBe("From the Chianina catalog · sire");
   });
 });
 
 describe("joining the copies up", () => {
   it("points at the records this import created", () => {
-    const plan = planCatalogueImport(montego, above, []);
+    const plan = planCatalogImport(montego, above, []);
     const ids = new Map<string, Ulid>([
-      [catalogueKey("Chianina", "364424"), "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid],
-      [catalogueKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
+      [catalogKey("Chianina", "364424"), "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid],
+      [catalogKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
     ]);
 
-    expect(catalogueParentPatch(plan.rows[0] as never, ids)).toEqual({
+    expect(catalogParentPatch(plan.rows[0] as never, ids)).toEqual({
       sire: { kind: "external", id: "01ARZ3NDEKTSV4RRFFQ69G5FB1" },
       dam: { kind: "external", id: "01ARZ3NDEKTSV4RRFFQ69G5FB2" },
     });
@@ -207,12 +207,12 @@ describe("joining the copies up", () => {
   it("leaves out a parent that was not brought across", () => {
     // A reference to an id that was never created breaks the pedigree walk
     // everywhere it is followed. "No sire on file" is at least true.
-    const plan = planCatalogueImport(montego, above, []);
+    const plan = planCatalogImport(montego, above, []);
     const ids = new Map<string, Ulid>([
-      [catalogueKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
+      [catalogKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
     ]);
 
-    expect(catalogueParentPatch(plan.rows[0] as never, ids)).toEqual({
+    expect(catalogParentPatch(plan.rows[0] as never, ids)).toEqual({
       dam: { kind: "external", id: "01ARZ3NDEKTSV4RRFFQ69G5FB2" },
     });
   });
@@ -220,13 +220,13 @@ describe("joining the copies up", () => {
   it("never overwrites a parent somebody already put there", () => {
     // The pedigree corrected by hand is worth more than the crawl, and this is
     // the field somebody corrects.
-    const plan = planCatalogueImport(montego, above, []);
+    const plan = planCatalogImport(montego, above, []);
     const ids = new Map<string, Ulid>([
-      [catalogueKey("Chianina", "364424"), "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid],
-      [catalogueKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
+      [catalogKey("Chianina", "364424"), "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid],
+      [catalogKey("Maine-Anjou", "378987"), "01ARZ3NDEKTSV4RRFFQ69G5FB2" as Ulid],
     ]);
 
-    const patch = catalogueParentPatch(plan.rows[0] as never, ids, {
+    const patch = catalogParentPatch(plan.rows[0] as never, ids, {
       sire: { kind: "external", id: "01ARZ3NDEKTSV4RRFFQ69G5FZZ" as Ulid },
     });
 
@@ -234,16 +234,16 @@ describe("joining the copies up", () => {
   });
 
   it("asks for no write at all when there is nothing to join", () => {
-    const plan = planCatalogueImport(catalogued({ name: "PLAIN", regNumber: "1" }), [], []);
+    const plan = planCatalogImport(cataloged({ name: "PLAIN", regNumber: "1" }), [], []);
 
-    expect(catalogueParentPatch(plan.rows[0] as never, new Map())).toBeUndefined();
+    expect(catalogParentPatch(plan.rows[0] as never, new Map())).toBeUndefined();
   });
 });
 
 /**
  * The trip over the wire (spec §5.2).
  *
- * The catalogue is the one screen that reads from a server rather than from
+ * The catalog is the one screen that reads from a server rather than from
  * the copy on the device, so its records go through JSON — and JSON has no
  * date. What comes out the far side is a string wearing the type of a `Date`:
  * it type-checks everywhere, and the first thing to call a date method on it
@@ -279,7 +279,7 @@ describe("an animal that has been through JSON", () => {
     // The bug this is here for: planning reads the birthday to tell one animal
     // from another, and a string cannot answer that. The whole screen failed
     // to open, on every animal with a date on it.
-    const plan = planCatalogueImport(overTheWire(montego), overTheWire(above), []);
+    const plan = planCatalogImport(overTheWire(montego), overTheWire(above), []);
 
     expect(plan.rows).toHaveLength(1 + above.length);
     expect(plan.rows[0]?.animal.name).toBe("ZNT MONTEGO BAY 901W");
@@ -295,7 +295,7 @@ describe("an animal that has been through JSON", () => {
       dob: new Date("2009-06-19T00:00:00Z"),
     });
 
-    const plan = planCatalogueImport(overTheWire(montego), [], [onFile]);
+    const plan = planCatalogImport(overTheWire(montego), [], [onFile]);
 
     expect(plan.rows[0]?.match?.existingId).toBe(onFile.id);
   });

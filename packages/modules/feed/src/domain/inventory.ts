@@ -28,14 +28,14 @@ export interface FeedPurchase extends BaseRecord {
   /**
    * What one unit cost, when somebody knows.
    *
-   * Optional on purpose. The bales came off a neighbour's wagon and the bill
+   * Optional on purpose. The bales came off a neighbor's wagon and the bill
    * comes at the end of the month; refusing the purchase until then means the
    * shed count is wrong for a month, which is worse than a missing price. A
    * purchase without one still counts toward on-hand, and the cost a head says
    * it is incomplete (`costComplete`) rather than valuing the feed at $0.
    */
   readonly unitCost?: Money | undefined;
-  /** Contact — the feed store or the neighbour with hay. */
+  /** Contact — the feed store or the neighbor with hay. */
   readonly vendorContactId?: Ulid | undefined;
   readonly purchasedOn: Date;
   readonly notes?: string | undefined;

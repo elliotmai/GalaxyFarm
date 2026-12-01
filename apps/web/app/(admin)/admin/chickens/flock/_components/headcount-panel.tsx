@@ -418,7 +418,7 @@ export function HeadcountPanel({
           {history.map((entry) => (
             <ListRow
               key={entry.id}
-              // The sign is the point of the row, so it leads, in the colour
+              // The sign is the point of the row, so it leads, in the color
               // that says which way the count went.
               title={
                 <>

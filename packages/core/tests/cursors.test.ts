@@ -80,7 +80,7 @@ describe("cursors", () => {
 });
 
 describe("tombstones — a deletion travels as a record, never as an absence", () => {
-  it("recognises a tombstone", () => {
+  it("recognizes a tombstone", () => {
     // If a delete were expressed by the record simply not appearing, a device
     // that missed the pull would keep its copy and push it back from the dead.
     expect(isTombstone({ deletedAt: new Date("2026-05-01T10:00:00Z") })).toBe(true);

@@ -79,7 +79,7 @@ describe("creepPlanSuggestion", () => {
     expect(creepPlanSuggestion({ bornOn: now, liveCalf: true }, [feed()])).toBeUndefined();
   });
 
-  it("suggests nothing when there is no creep feed in the catalogue", () => {
+  it("suggests nothing when there is no creep feed in the catalog", () => {
     // Offering an empty prompt anyway trains people to dismiss it, and then
     // the one that mattered gets dismissed too.
     expect(creepPlanSuggestion(birth, [feed({ category: "hay" })])).toBeUndefined();

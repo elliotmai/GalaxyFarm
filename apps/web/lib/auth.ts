@@ -90,7 +90,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
      * password, no decoy-hash timing (the token is 256 bits of CSPRNG, so the
      * database lookup by its hash *is* the check; see `pairing.ts`), and no
      * access window. Every failure still returns `null` and nothing more, the
-     * same contract the pair form already has to honour.
+     * same contract the pair form already has to honor.
      */
     Credentials({
       id: "kiosk-device",

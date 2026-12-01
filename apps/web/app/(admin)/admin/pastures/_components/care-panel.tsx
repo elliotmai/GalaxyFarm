@@ -64,7 +64,7 @@ function formatMonth(value: Date): string {
 const ACTION_LABEL: Readonly<Record<PastureCareAction, string>> = {
   seed: "Seed",
   overseed: "Overseed",
-  fertilize: "Fertilise",
+  fertilize: "Fertilize",
   spray: "Spray",
   mow: "Mow",
   drag: "Drag",
@@ -449,7 +449,7 @@ export function CarePanel({
         ) : history.length === 0 ? (
           <EmptyState
             title="Nothing logged yet"
-            detail="Seeding, fertiliser, spray, mowing and soil tests all land here, with what they cost."
+            detail="Seeding, fertilizer, spray, mowing and soil tests all land here, with what they cost."
             action={
               <Button variant="primary" onClick={() => startLog()}>
                 Log the first job
@@ -501,7 +501,7 @@ export function CarePanel({
                     spend.withoutCost === 0 ? undefined : `${spend.withoutCost} with no cost`,
                     `worked ${worked === undefined ? "never" : formatDate(worked.performedOn)}`,
                     `overseeded ${formatDate(lastPerformed(logs, zone.id, "overseed"))}`,
-                    `fertilised ${formatDate(lastPerformed(logs, zone.id, "fertilize"))}`,
+                    `fertilized ${formatDate(lastPerformed(logs, zone.id, "fertilize"))}`,
                   ]
                     .filter((part) => part !== undefined)
                     .join(" · ")}

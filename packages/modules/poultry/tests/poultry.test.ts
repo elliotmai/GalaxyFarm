@@ -141,8 +141,8 @@ describe("eggLogSchema", () => {
   it("accepts a breakdown that adds up", () => {
     const detailed = log({
       breakdown: [
-        { colour: "brown", size: "large", count: 8 },
-        { colour: "blue", size: "medium", count: 4 },
+        { color: "brown", size: "large", count: 8 },
+        { color: "blue", size: "medium", count: 4 },
       ],
     });
 
@@ -152,7 +152,7 @@ describe("eggLogSchema", () => {
   it("refuses a breakdown that does not add up to the total", () => {
     // One of the two is wrong, and the trends report would quietly use
     // whichever it read first.
-    const wrong = log({ breakdown: [{ colour: "brown", size: "large", count: 5 }] });
+    const wrong = log({ breakdown: [{ color: "brown", size: "large", count: 5 }] });
     expect(eggLogSchema.safeParse(wrong).success).toBe(false);
   });
 
@@ -218,21 +218,21 @@ describe("layRate", () => {
 });
 
 describe("breakdownTotals", () => {
-  it("adds up by colour and by size", () => {
+  it("adds up by color and by size", () => {
     const logs = [
       log({
         id: id(26),
         breakdown: [
-          { colour: "brown", size: "large", count: 8 },
-          { colour: "blue", size: "medium", count: 4 },
+          { color: "brown", size: "large", count: 8 },
+          { color: "blue", size: "medium", count: 4 },
         ],
       }),
-      log({ id: id(27), total: 6, breakdown: [{ colour: "brown", size: "medium", count: 6 }] }),
+      log({ id: id(27), total: 6, breakdown: [{ color: "brown", size: "medium", count: 6 }] }),
     ];
 
-    const { byColour, bySize } = breakdownTotals(logs);
+    const { byColor, bySize } = breakdownTotals(logs);
 
-    expect(byColour.get("brown")).toBe(14);
+    expect(byColor.get("brown")).toBe(14);
     expect(bySize.get("medium")).toBe(10);
   });
 });

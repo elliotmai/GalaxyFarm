@@ -52,9 +52,9 @@ export function mapsApiKey(env: Record<string, string | undefined> = INLINED): s
  * Whether the aerial view can load at all.
  *
  * Not being configured is a real state rather than a fault, exactly as with the
- * association catalogue: the map is one screen, and a farm with no key still
+ * association catalog: the map is one screen, and a farm with no key still
  * has every record it ever had. What it must not do is fail silently — a blank
- * grey rectangle reads as a broken app rather than as an unset variable.
+ * gray rectangle reads as a broken app rather than as an unset variable.
  */
 export function mapsNotConfigured(): string {
   return (

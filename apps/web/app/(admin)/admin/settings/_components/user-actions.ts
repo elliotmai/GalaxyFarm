@@ -57,7 +57,7 @@ export type ActionResult =
        * with its own success: an invitation whose email bounced still created
        * the account and still produced a working link, so "added" and "not
        * emailed" are both true and the screen has to say both. `ok` is data
-       * rather than a colour — the screen decides how alarmed to look.
+       * rather than a color — the screen decides how alarmed to look.
        */
       readonly email?: { readonly ok: boolean; readonly detail: string };
     }

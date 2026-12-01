@@ -1,7 +1,7 @@
 import type { Ulid } from "@galaxy-farm/core";
 
 import type { ImportedAncestor, ImportedAnimal } from "./parsers/page.js";
-import { allRegistrations, normaliseRegistration, type ExternalAnimal } from "./pedigree.js";
+import { allRegistrations, normalizeRegistration, type ExternalAnimal } from "./pedigree.js";
 import { splitRegistration } from "./registries.js";
 
 /**
@@ -18,7 +18,7 @@ import { splitRegistration } from "./registries.js";
  * the whole line, and every relatedness figure computed off whichever half the
  * screen happened to walk.
  *
- * Three ways one animal is recognised, in descending order of how much they
+ * Three ways one animal is recognized, in descending order of how much they
  * can be trusted, and the order is the whole design:
  *
  * 1. **Same registry, same number.** Certain. Merged without asking.
@@ -101,7 +101,7 @@ function registrationIndex(existing: readonly ExternalAnimal[]): Map<string, Ext
   for (const animal of existing) {
     for (const registration of allRegistrations(animal)) {
       index.set(
-        `${registration.association}:${normaliseRegistration(registration.regNumber)}`,
+        `${registration.association}:${normalizeRegistration(registration.regNumber)}`,
         animal,
       );
     }
@@ -132,7 +132,7 @@ export function matchCandidate(
 ): ImportMatch | undefined {
   // 1. Same registry, same number.
   if (candidate.regNumber !== undefined) {
-    const exact = index.get(`${association}:${normaliseRegistration(candidate.regNumber)}`);
+    const exact = index.get(`${association}:${normalizeRegistration(candidate.regNumber)}`);
     if (exact !== undefined) {
       return {
         existingId: exact.id,
@@ -306,7 +306,7 @@ export function mergeRegistration(
   const already = known.some(
     (entry) =>
       entry.association === registration.association &&
-      normaliseRegistration(entry.regNumber) === normaliseRegistration(registration.regNumber),
+      normalizeRegistration(entry.regNumber) === normalizeRegistration(registration.regNumber),
   );
   if (already) return undefined;
 

@@ -11,12 +11,12 @@ import {
   EXTENSION_ALLELES,
   ROAN_ALLELES,
   coatName,
-  extensionColour,
-  roanColour,
+  extensionColor,
+  roanColor,
   type CoatGenotype,
   type ExtensionAllele,
   type RoanAllele,
-} from "./coat-colour.js";
+} from "./coat-color.js";
 
 /**
  * What an unregistered animal inherits from registered parents (spec §5.2).
@@ -129,7 +129,7 @@ export function inheritedDefects(
 
 /* ------------------------------------------------------- what it can carry */
 
-export interface CarriedColour {
+export interface CarriedColor {
   /** The coat as it is seen. */
   readonly coat: string;
   /**
@@ -167,13 +167,13 @@ const key = <A extends string>(pair: readonly [A, A], order: readonly A[]): stri
  * The observed coat is used to *narrow* the possibilities where it can. A calf
  * that came out red is `e/e` and nothing else, whatever the odds said — so
  * where the coat is known, every genotype that disagrees with it is dropped
- * and the rest are renormalised. That turns a prediction into a deduction.
+ * and the rest are renormalized. That turns a prediction into a deduction.
  */
-export function carriedColour(
+export function carriedColor(
   sire: CoatGenotype | undefined,
   dam: CoatGenotype | undefined,
   observed?: { readonly extension?: string | undefined; readonly pattern?: string | undefined },
-): CarriedColour | undefined {
+): CarriedColor | undefined {
   if (sire?.extension === undefined || dam?.extension === undefined) return undefined;
 
   const extensionPairs = cross(sire.extension, dam.extension);
@@ -184,7 +184,7 @@ export function carriedColour(
   for (const pair of extensionPairs) {
     // A coat that was actually seen rules out everything that disagrees with
     // it. A red calf is e/e however unlikely that was beforehand.
-    if (observed?.extension !== undefined && extensionColour(pair) !== observed.extension) continue;
+    if (observed?.extension !== undefined && extensionColor(pair) !== observed.extension) continue;
     const name = key(pair, EXTENSION_ALLELES);
     const held = counted.get(name);
     counted.set(name, { pair, count: (held?.count ?? 0) + 1 });
@@ -200,14 +200,14 @@ export function carriedColour(
   // Carrying red means black to look at with an `e` behind it. A red animal
   // does not "carry" red — it is red.
   const hidden = [...counted.values()]
-    .filter((entry) => extensionColour(entry.pair) === "black" && entry.pair.includes("e"))
+    .filter((entry) => extensionColor(entry.pair) === "black" && entry.pair.includes("e"))
     .reduce((sum, entry) => sum + entry.count, 0);
 
   const roan =
     roanPairs === undefined
       ? undefined
       : roanPairs.filter(
-          (pair) => observed?.pattern === undefined || roanColour(pair) === observed.pattern,
+          (pair) => observed?.pattern === undefined || roanColor(pair) === observed.pattern,
         );
 
   const first = [...counted.values()][0]?.pair;
@@ -227,7 +227,7 @@ export function carriedColour(
 }
 
 /** How to say it on a screen, in the words a breeder would use. */
-export function describeCarried(carried: CarriedColour): string | undefined {
+export function describeCarried(carried: CarriedColor): string | undefined {
   if (carried.carriesRed === 0) return undefined;
   if (carried.carriesRed === 1) return "Carries red — every calf out of a red mate can be red.";
   return `${Math.round(carried.carriesRed * 100)}% chance it carries red, which nothing about its own coat will show.`;

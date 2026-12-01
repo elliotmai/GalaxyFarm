@@ -29,7 +29,7 @@ export interface Need {
   readonly detail?: ReactNode;
 }
 
-// Amber is not in the palette, which keeps colour to three meanings. It is
+// Amber is not in the palette, which keeps color to three meanings. It is
 // here only as a dot beside words that already say "soon", and the dot is
 // named for screen readers, so it never carries the meaning on its own.
 const DOT = {

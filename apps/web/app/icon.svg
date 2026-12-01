@@ -3,12 +3,12 @@
   <!--
     Flying Double M Connected, on its own ground (spec §8).
 
-    The component version takes its colour from the surface's theme tokens.
+    The component version takes its color from the surface's theme tokens.
     A favicon cannot: it is painted by the browser chrome, where no theme is
     set, so the values are literal here and must be kept in step with
     `packages/ui/src/tokens/theme.css` by hand.
 
-    Ink Navy on the day canvas — the app's own ground, and the colour the mark
+    Ink Navy on the day canvas — the app's own ground, and the color the mark
     is drawn in on every screen inside it. The brand rule is that identity
     carries the whole mark, so this is not inverted for the tile: an icon that
     reversed the mark would be the one place the mark appears backwards.

@@ -51,7 +51,7 @@ import type { FeedingPlan } from "@galaxy-farm/core";
  * is missing.
  *
  * **Missing is not zero, and every report says which it is.** A herd whose
- * feed has never been catalogued shows a flattering profit, and a report that
+ * feed has never been cataloged shows a flattering profit, and a report that
  * did not say so would be arithmetically right and practically misleading.
  */
 
@@ -233,7 +233,7 @@ export interface YieldRow {
   readonly poundsKept: number;
   readonly poundsSold: number;
   readonly revenue: Money;
-  /** Realised dollars per pound sold — §6's "$/lb realized". */
+  /** Realized dollars per pound sold — §6's "$/lb realized". */
   readonly pricePerLbSold?: Money | undefined;
 }
 
@@ -349,7 +349,7 @@ export interface CapitalRow {
  * Open wants, their budgets, and what is being looked at against them (§6).
  *
  * Compared on **total acquisition cost**, never on the asking price — §5.1 is
- * explicit, and hauling a tractor 300 miles and replacing its tyres is real
+ * explicit, and hauling a tractor 300 miles and replacing its tires is real
  * money that decides between two listings.
  */
 export function capitalPlan(

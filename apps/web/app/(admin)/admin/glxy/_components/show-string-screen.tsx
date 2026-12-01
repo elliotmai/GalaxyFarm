@@ -21,16 +21,16 @@ import {
 } from "@galaxy-farm/module-business";
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
-import { EnrolForm, type EnrolValues } from "@/app/(admin)/admin/glxy/_components/enrol-form";
+import { EnrollForm, type EnrollValues } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
- * Business › Show string: GLXY's calves on the programme (spec §5.7; Eli,
+ * Business › Show string: GLXY's calves on the program (spec §5.7; Eli,
  * 2026-12-01). A card a calf: the halter she wears, whose she is, what she is
  * here for, how far through today's barn day she is, and what the bill stands
- * at. Our own calves run the same programme, so they are here too, marked
+ * at. Our own calves run the same program, so they are here too, marked
  * Ours, with no bill.
  */
 
@@ -88,7 +88,7 @@ export function ShowStringScreen({
   const theirs = current.filter((calf) => !calf.ours);
   const owed = theirs.reduce((sum, calf) => sum + calf.bill.total.cents, 0);
 
-  async function enrol(values: EnrolValues): Promise<string | undefined> {
+  async function enroll(values: EnrollValues): Promise<string | undefined> {
     const result = await mutations.create({
       ...values,
       dropOffDate: values.startDate,
@@ -98,7 +98,7 @@ export function ShowStringScreen({
     // Her halter is hers (Eli, 2026-12-01): kept on her record for next time.
     await animalMutations.update(values.animalId, { halterColor: values.halterColor });
     setEnrolling(false);
-    show({ message: "On the programme.", tone: "success" });
+    show({ message: "On the program.", tone: "success" });
     return undefined;
   }
 
@@ -108,7 +108,7 @@ export function ShowStringScreen({
         <ScreenHeader
           title="Show string"
           facts={facts(
-            `${current.length} on the programme`,
+            `${current.length} on the program`,
             theirs.length > 0 && `${theirs.length} customers'`,
             owed > 0 && `${formatMoney({ cents: owed })} running`,
           )}
@@ -129,7 +129,7 @@ export function ShowStringScreen({
           <p className="text-muted">Loading…</p>
         ) : current.length === 0 ? (
           <EmptyState
-            title="No calves on the programme"
+            title="No calves on the program"
             detail="Put a calf on to start her barn day, her notes and her bill."
             action={
               <Button variant="primary" onClick={() => setEnrolling(true)}>
@@ -168,12 +168,12 @@ export function ShowStringScreen({
       </div>
 
       {enrolling ? (
-        <EnrolForm
-          title="Put a calf on the programme"
+        <EnrollForm
+          title="Put a calf on the program"
           animals={animals}
           contacts={contacts}
           enrolledAnimalIds={enrolledAnimalIds}
-          onSave={enrol}
+          onSave={enroll}
           onClose={() => setEnrolling(false)}
         />
       ) : null}

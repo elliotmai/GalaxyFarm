@@ -6,7 +6,7 @@
  * in `vapid.ts` — split because only the first of the three has anything to do
  * with notifications. The other two are cryptography that happens to be
  * specified by the push standards, and they are tested against those standards'
- * own vectors rather than against this app's behaviour.
+ * own vectors rather than against this app's behavior.
  */
 
 export * from "./web-push.js";

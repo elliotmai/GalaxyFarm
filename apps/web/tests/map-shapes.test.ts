@@ -104,7 +104,7 @@ describe("zoneShapes", () => {
     expect(zoneShapes([TRAP], [BULL], [closed], new Date("2026-02-01T00:00:00Z"))[0]?.rank).toBe(5);
   });
 
-  it("does not let a pet dragged into a pen colour the pen", () => {
+  it("does not let a pet dragged into a pen color the pen", () => {
     // The slip this is written for: a dog was dragged onto a pen on the map,
     // and the row that wrote is still there. A pen is not somewhere a pet is
     // (§5.8), so it must not inherit his handling level — a green trap gone
@@ -443,15 +443,15 @@ describe("merged care instructions", () => {
 /**
  * The halter (spec §5.7, §8).
  *
- * "Every calf in the program has one, rendered as a colour swatch on the Pen
+ * "Every calf in the program has one, rendered as a color swatch on the Pen
  * Board chip … so anyone in the barn can match calf to halter at a glance."
- * The name travels with the colour everywhere the colour goes: navy and black
+ * The name travels with the color everywhere the color goes: navy and black
  * are the same swatch in a dark barn.
  */
-describe("halter colours", () => {
+describe("halter colors", () => {
   const CALF = animal({ id: id(40), name: "Comet" });
 
-  it("puts the halter on the chip, named as well as coloured", () => {
+  it("puts the halter on the chip, named as well as colored", () => {
     const [chip] = animalChips([TRAP], [CALF], [], NOW, [
       { animalId: CALF.id, halterColor: "#C62828", active: true },
     ]);
@@ -460,7 +460,7 @@ describe("halter colours", () => {
     expect(chip?.accentLabel).toBe("Red");
   });
 
-  it("names a colour no show string stocks by what it is, rather than not at all", () => {
+  it("names a color no show string stocks by what it is, rather than not at all", () => {
     const [chip] = animalChips([TRAP], [CALF], [], NOW, [
       { animalId: CALF.id, halterColor: "#7F5A2E", active: true },
     ]);

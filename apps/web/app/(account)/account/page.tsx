@@ -33,7 +33,7 @@ export default async function AccountHomePage() {
   return (
     <>
       {/* Continues the iron band of the header above, so a customer lands on
-          the farm's own colours with their name on them. */}
+          the farm's own colors with their name on them. */}
       <header
         data-theme="flying-iron"
         className="-mx-4 -mt-8 flex flex-col gap-1 bg-panel px-4 pb-7 pt-6 sm:-mx-6 sm:px-6"
@@ -78,7 +78,7 @@ export default async function AccountHomePage() {
         <Section title="Your cows">
           <EmptyState
             title="No cows listed yet"
-            detail="Add each cow you plan to bring, with the calf at her side. Colour is enough to start."
+            detail="Add each cow you plan to bring, with the calf at her side. Color is enough to start."
             action={
               <Link href="/account/animals/new" className={buttonClass("primary")}>
                 Add a cow

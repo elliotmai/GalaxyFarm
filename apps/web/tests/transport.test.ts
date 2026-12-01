@@ -38,7 +38,7 @@ describe("reviveRecord", () => {
     }
   });
 
-  it("recognises a timestamp by its name, not by a per-entity list", () => {
+  it("recognizes a timestamp by its name, not by a per-entity list", () => {
     // A list would be exact and would also be a list somebody forgets the day
     // they add `weanedAt`. Every timestamp column in the schema is `*At` or
     // `*Date`, so the naming is the contract.

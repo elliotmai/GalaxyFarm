@@ -24,7 +24,7 @@ import { fileStorage } from "@/lib/storage";
 import { findUser } from "@/lib/user-store";
 
 /**
- * What an owner sees of their calves on the GLXY programme (spec §5.7; Eli,
+ * What an owner sees of their calves on the GLXY program (spec §5.7; Eli,
  * 2026-12-01): the notes marked for them, the milestones, how many days she
  * has been worked, her shows and how they went, photos, and the bill so far.
  *
@@ -182,7 +182,7 @@ export async function ownerShowCalves(
 }
 
 export interface ShowStringSummary {
-  readonly onProgramme: number;
+  readonly onProgram: number;
   readonly customers: number;
   /** Customers' running bills together, in cents. */
   readonly running: number;
@@ -191,7 +191,7 @@ export interface ShowStringSummary {
 }
 
 export const EMPTY_SHOW_STRING: ShowStringSummary = {
-  onProgramme: 0,
+  onProgram: 0,
   customers: 0,
   running: 0,
   stepsToday: 0,
@@ -211,7 +211,7 @@ export async function showStringSummary(
   const calves = showCalves({ enrollments, animals: [], contacts: [], logs, date: now });
   const theirs = calves.filter((calf) => !calf.ours);
   return {
-    onProgramme: calves.length,
+    onProgram: calves.length,
     customers: theirs.length,
     running: theirs.reduce((sum, calf) => sum + calf.bill.total.cents, 0),
     stepsToday: calves.reduce((sum, calf) => sum + calf.steps.length, 0),

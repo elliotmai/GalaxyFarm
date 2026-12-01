@@ -121,7 +121,7 @@ describe("POST /api/board/v1/chores/{id}", () => {
     expect(state.ticks).toEqual([{ id, done: true }]);
   });
 
-  it("refuses an unauthorised caller before reading anything", async () => {
+  it("refuses an unauthorized caller before reading anything", async () => {
     state.authorized = false;
     const response = await post(id, { done: true });
     expect(response.status).toBe(401);
@@ -176,7 +176,7 @@ describe("/api/board/v1/eggs", () => {
     expect(await response.json()).toEqual(EGGS);
   });
 
-  it("refuses an unauthorised caller, reading or logging", async () => {
+  it("refuses an unauthorized caller, reading or logging", async () => {
     state.authorized = false;
     expect((await eggsRoute.GET(new Request(url))).status).toBe(401);
     expect((await logEggs({ count: 3 }, {})).status).toBe(401);

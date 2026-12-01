@@ -54,7 +54,7 @@ const calving = (over: Partial<CalvingRecord> = {}): CalvingRecord => ({
   date: new Date("2026-03-01T00:00:00Z"),
   calvingEase: 1,
   birthType: "natural",
-  vigour: "vigorous",
+  vigor: "vigorous",
   assisted: false,
   ...over,
 });
@@ -171,7 +171,7 @@ describe("premature calves", () => {
 
 describe("calves lost early", () => {
   it("counts a stillbirth", () => {
-    const risks = earlyCalfDeaths(input({ calvings: [calving({ vigour: "stillborn" })] }));
+    const risks = earlyCalfDeaths(input({ calvings: [calving({ vigor: "stillborn" })] }));
 
     expect(risks).toHaveLength(1);
   });

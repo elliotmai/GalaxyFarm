@@ -489,7 +489,7 @@ export function PropertyMapScreen({
   function lineFor(zone: Zone): string {
     const standing = standingDividers(zone);
     return [
-      capitalise(zone.type.replace(/_/g, " ")),
+      capitalize(zone.type.replace(/_/g, " ")),
       isDrawn(zone) ? `${zone.boundary?.length ?? 0} corners` : undefined,
       (zone.dividers ?? []).length === 0
         ? undefined
@@ -530,8 +530,8 @@ export function PropertyMapScreen({
       {noKey || unplaced || error !== undefined || (imagery === undefined && gap !== undefined) ? (
         <div className="flex flex-col gap-1">
           {/*
-            Nothing drawn and nowhere to centre on is a map with no ground to
-            tap — Draw would open an empty grey box and every tap in it would
+            Nothing drawn and nowhere to center on is a map with no ground to
+            tap — Draw would open an empty gray box and every tap in it would
             be ignored. Said first, with the way out, because nothing else on
             this screen works until it is done.
           */}
@@ -633,7 +633,7 @@ export function PropertyMapScreen({
             {...(imagery === undefined ? {} : { imagery })}
             {...(property?.latitude === undefined || property.longitude === undefined
               ? {}
-              : { fallbackCentre: { lat: property.latitude, lng: property.longitude } })}
+              : { fallbackCenter: { lat: property.latitude, lng: property.longitude } })}
             {...(draft === undefined ? {} : { draft })}
             onDraftChange={setDraft}
             onReassign={onReassign}
@@ -768,6 +768,6 @@ export function PropertyMapScreen({
   );
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

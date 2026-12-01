@@ -24,7 +24,7 @@ import { registryCode } from "./registries.js";
  * animal from `CA240047` under Maine-Anjou. Stripping every letter would merge
  * those two, which is the opposite mistake and a worse one.
  */
-export function normaliseRegistration(value: string): string {
+export function normalizeRegistration(value: string): string {
   return value
     .replace(/[^0-9A-Za-z]/g, "")
     .replace(/^[a-z]+/, "")
@@ -73,7 +73,7 @@ export interface ExternalAnimal extends BaseRecord {
    */
   readonly sex?: "male" | "female" | undefined;
   readonly dob?: Date | undefined;
-  readonly colour?: string | undefined;
+  readonly color?: string | undefined;
   readonly hornStatus?: string | undefined;
   /**
    * The class the papers state — `PB`, `FB`, `3/4`.
@@ -123,7 +123,7 @@ export const externalAnimalSchema = baseRecordSchema.extend({
   tattoo: z.string().max(40).optional(),
   sex: z.enum(["male", "female"]).optional(),
   dob: z.coerce.date().optional(),
-  colour: z.string().max(120).optional(),
+  color: z.string().max(120).optional(),
   hornStatus: z.string().max(40).optional(),
   classification: z.string().max(40).optional(),
   breed: z.array(z.string().min(1).max(60)).max(12).optional(),
@@ -151,7 +151,7 @@ export const externalAnimalSchema = baseRecordSchema.extend({
  * initials to their breeds, but a device that has been offline since still
  * holds the old spelling — and until it syncs, `ASA 4219133` and
  * `Shorthorn 4219133` would be two registrations on one cow rather than one
- * seen twice. Normalising before the deduplication is what collapses them, so
+ * seen twice. Normalizing before the deduplication is what collapses them, so
  * every screen reading this shows one row and one name for one paper.
  */
 export function allRegistrations(
@@ -161,7 +161,7 @@ export function allRegistrations(
 
   const remember = (association: string, regNumber: string): void => {
     const named = registryCode(association);
-    found.set(`${named}:${normaliseRegistration(regNumber)}`, {
+    found.set(`${named}:${normalizeRegistration(regNumber)}`, {
       association: named,
       regNumber,
     });

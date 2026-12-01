@@ -14,7 +14,7 @@ import {
 /**
  * The CRM's linked history (spec §5.1).
  *
- * The behaviour worth pinning is the one a screen cannot show wrong twice: a
+ * The behavior worth pinning is the one a screen cannot show wrong twice: a
  * contact who is the vet on Tuesday and the buyer on Friday has to appear in
  * both places, and money the farm paid must never be added to money the farm
  * received.

@@ -166,7 +166,7 @@ describe("the plan", () => {
 });
 
 describe("what a failed migration says", () => {
-  it("recognises a duplicate table and names the command that fixes it", () => {
+  it("recognizes a duplicate table and names the command that fixes it", () => {
     // The default is a Postgres stack trace ending in
     // `heap_create_with_catalog`, which tells nobody what to do next.
     const message = describeMigrationFailure("0000_initial_schema.sql", {
@@ -178,7 +178,7 @@ describe("what a failed migration says", () => {
     expect(message).toMatch(/nothing needs deleting/i);
   });
 
-  it("recognises a duplicate column too", () => {
+  it("recognizes a duplicate column too", () => {
     expect(describeMigrationFailure("0013.sql", { code: "42701", message: "x" })).toMatch(
       /db:baseline/,
     );

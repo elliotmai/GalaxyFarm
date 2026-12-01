@@ -24,9 +24,9 @@ export interface DurableAssignment extends BaseRecord {
   readonly condition: DurableCondition;
   /**
    * Named the way `ZoneAssignment` names its period, and for a reason beyond
-   * symmetry: a bare `from` is not recognisable as a timestamp by name, and
+   * symmetry: a bare `from` is not recognizable as a timestamp by name, and
    * the sync client has to go by name — it runs in the browser and cannot ask
-   * the schema. An unrecognised timestamp arrives as a string and every
+   * the schema. An unrecognized timestamp arrives as a string and every
    * comparison against it is NaN, which here would mean a halter quietly
    * never being out with anybody.
    */

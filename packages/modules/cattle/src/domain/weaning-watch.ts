@@ -26,7 +26,7 @@ import type { CattleProfile } from "./cattle-profile.js";
  *
  * Weaning is not a thing that happens on one correct day. Here a calf **may**
  * come off from 120 days and **must** be off by 150, and everything between is
- * a judgement about what else is going on that week. So the watch carries two
+ * a judgment about what else is going on that week. So the watch carries two
  * dates rather than one: the day a calf becomes eligible, and the day it runs
  * out of road.
  *

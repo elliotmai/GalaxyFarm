@@ -12,7 +12,7 @@ import type { ExternalAnimal, SemenInventory } from "@galaxy-farm/module-cattle"
  * `SemenInventory` has carried `sireExternalId` and `sireAnimalId` since it was
  * written and nothing ever set either: the tank took a name typed off the cane
  * and stopped there. So the ancestors brought across from the catalog — the
- * pedigree, the colour, the four generations behind him — were unreachable
+ * pedigree, the color, the four generations behind him — were unreachable
  * from the straw, and a breeding drawn from it inherited a string.
  *
  * These are about the join, at both ends: made when the cane is entered, and

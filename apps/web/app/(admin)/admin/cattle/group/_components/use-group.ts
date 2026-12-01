@@ -319,7 +319,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       tags?: readonly string[] | undefined;
       /** How many head came off, tagged or not. Untagged ones are counted in. */
       head?: number | undefined;
-      /** The colour of the tags typed in, when they are all one colour. */
+      /** The color of the tags typed in, when they are all one color. */
       tagColor?: TagColor | undefined;
       /** Their cows on file from earlier years, back again. */
       returning?: readonly Ulid[] | undefined;
@@ -414,7 +414,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         // Said even when empty, so clearing a name clears it.
         name: tags.name?.trim() || undefined,
         tagNumber: tags.tagNumber.trim(),
-        // Said even when empty, so taking a colour or second tag off clears it.
+        // Said even when empty, so taking a color or second tag off clears it.
         tagColor: tags.tagColor,
         secondTag: second,
         secondTagColor: second === undefined ? undefined : tags.secondTagColor,

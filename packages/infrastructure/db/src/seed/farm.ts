@@ -105,7 +105,7 @@ export const SEED_WATER_SOURCES: readonly SeedWaterSource[] = [
  * Nine zones, not the six the sketch first suggested.
  *
  * The tub holds cattle during drop-offs and staging, the hay area turned out
- * to be a field cattle can graze, and the neighbour's pasture is in regular
+ * to be a field cattle can graze, and the neighbor's pasture is in regular
  * use. Baseline safety levels are a first guess and expected to be corrected —
  * they are the one field here nobody has confirmed.
  */
@@ -221,7 +221,7 @@ export const SEED_ZONES: readonly SeedZone[] = [
     baselineSafetyLevel: 2,
     waterSourceKeys: ["tank-pens-12"],
     resting: false,
-    customInstructions: "The neighbour's land, used on and off. Not ours — no boundary drawn.",
+    customInstructions: "The neighbor's land, used on and off. Not ours — no boundary drawn.",
   },
 ];
 

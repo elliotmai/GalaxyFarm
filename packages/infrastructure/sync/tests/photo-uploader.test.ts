@@ -19,7 +19,7 @@ import { PhotoUploader } from "../src/photo-uploader.js";
  *
  * This is the acceptance criterion the whole issue turns on — "photos taken in
  * the barn with no signal upload later, without the user doing anything" — and
- * it is behaviour that only ever misbehaves on a connection that fails halfway
+ * it is behavior that only ever misbehaves on a connection that fails halfway
  * through. So the transport here is a fake that can be told to refuse, to drop
  * the connection, or to come back, which is the only way to reproduce a metal
  * barn on purpose.
@@ -94,7 +94,7 @@ interface FakeTransport extends PhotoUploadTransport {
   readonly presigned: PresignUploadRequest[];
   readonly put: PhotoUploadTransport["put"];
   readonly uploaded: string[];
-  behaviour: "online" | "offline" | "refuse" | "refuse-on-put";
+  behavior: "online" | "offline" | "refuse" | "refuse-on-put";
 }
 
 function fakeTransport(): FakeTransport {
@@ -102,12 +102,12 @@ function fakeTransport(): FakeTransport {
   const uploaded: string[] = [];
 
   const transport: FakeTransport = {
-    behaviour: "online",
+    behavior: "online",
     presigned,
     uploaded,
     async presign(request) {
-      if (transport.behaviour === "offline") throw new Error("Failed to fetch");
-      if (transport.behaviour === "refuse") throw new PhotoUploadRefused(422, "Too large");
+      if (transport.behavior === "offline") throw new Error("Failed to fetch");
+      if (transport.behavior === "refuse") throw new PhotoUploadRefused(422, "Too large");
 
       presigned.push(request);
       return {
@@ -119,8 +119,8 @@ function fakeTransport(): FakeTransport {
       } satisfies PresignedUpload;
     },
     async put(upload) {
-      if (transport.behaviour === "offline") throw new Error("Failed to fetch");
-      if (transport.behaviour === "refuse-on-put") throw new PhotoUploadRefused(403, "Forbidden");
+      if (transport.behavior === "offline") throw new Error("Failed to fetch");
+      if (transport.behavior === "refuse-on-put") throw new PhotoUploadRefused(403, "Forbidden");
       uploaded.push(upload.key);
     },
   };
@@ -223,7 +223,7 @@ describe("with no signal", () => {
   it("leaves the photograph queued", async () => {
     const queue = memoryQueue([photo(ids[0]!)]);
     const transport = fakeTransport();
-    transport.behaviour = "offline";
+    transport.behavior = "offline";
 
     const outcome = await uploader(queue, transport).drain();
 
@@ -236,7 +236,7 @@ describe("with no signal", () => {
     // the failure this rule exists to prevent.
     const queue = memoryQueue([photo(ids[0]!)]);
     const transport = fakeTransport();
-    transport.behaviour = "offline";
+    transport.behavior = "offline";
 
     await uploader(queue, transport).drain();
     await uploader(queue, transport).drain();
@@ -248,7 +248,7 @@ describe("with no signal", () => {
   it("abandons the rest of the batch rather than waking the radio for each", async () => {
     const queue = memoryQueue(ids.map((id) => photo(id)));
     const transport = fakeTransport();
-    transport.behaviour = "offline";
+    transport.behavior = "offline";
 
     await uploader(queue, transport, 3).drain();
 
@@ -261,12 +261,12 @@ describe("with no signal", () => {
     // next heartbeat after the signal comes back.
     const queue = memoryQueue([photo(ids[0]!)]);
     const transport = fakeTransport();
-    transport.behaviour = "offline";
+    transport.behavior = "offline";
 
     await uploader(queue, transport).drain();
     expect(await queue.size()).toBe(1);
 
-    transport.behaviour = "online";
+    transport.behavior = "online";
     const later = await uploader(queue, transport).drain();
 
     expect(later).toMatchObject({ uploaded: 1, offline: false });
@@ -319,7 +319,7 @@ describe("when the server refuses", () => {
   it("counts a refusal from the bucket itself the same way", async () => {
     const queue = memoryQueue([photo(ids[0]!)]);
     const transport = fakeTransport();
-    transport.behaviour = "refuse-on-put";
+    transport.behavior = "refuse-on-put";
 
     const outcome = await uploader(queue, transport).drain();
 
@@ -330,7 +330,7 @@ describe("when the server refuses", () => {
   it("retires a photo that will never be accepted rather than retrying forever", async () => {
     const queue = memoryQueue([photo(ids[0]!, { attempts: MAX_ATTEMPTS - 1 })]);
     const transport = fakeTransport();
-    transport.behaviour = "refuse";
+    transport.behavior = "refuse";
 
     await uploader(queue, transport).drain();
 

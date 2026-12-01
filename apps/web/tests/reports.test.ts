@@ -259,7 +259,7 @@ describe("feedSpend", () => {
 });
 
 describe("processingYields", () => {
-  it("reports dressing percentage and what a pound actually realised", () => {
+  it("reports dressing percentage and what a pound actually realized", () => {
     const rows = processingYields(
       [
         processing({
@@ -404,7 +404,7 @@ describe("capitalPlan", () => {
     }) as PurchaseCandidate;
 
   it("compares on total acquisition cost, never on the sticker price", () => {
-    // Hauling a tractor 300 miles and replacing its tyres is real money, and
+    // Hauling a tractor 300 miles and replacing its tires is real money, and
     // it is what decides between two listings.
     const rows = capitalPlan(
       [want({ id: id(60), title: "Truck", budgetEstimate: { cents: 3_200_000 } })],

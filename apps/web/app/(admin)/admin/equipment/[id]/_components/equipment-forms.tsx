@@ -30,7 +30,7 @@ import { atNoon, errorMessage, num, today } from "./equipment-format";
  * Each is a side panel — a bottom sheet on a phone — rather than a form at the
  * top of its tab, so reading the meter never pushes the readings down the page
  * and editing one never scrolls you away from the row you tapped. Each mounts
- * fresh when it opens, which is what lets its initialisers read the record
+ * fresh when it opens, which is what lets its initializers read the record
  * being edited, or the rule being recorded, exactly once.
  */
 

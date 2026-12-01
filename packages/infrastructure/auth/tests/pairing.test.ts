@@ -4,7 +4,7 @@ import {
   hashDeviceToken,
   mintDeviceToken,
   mintPairingCode,
-  normalisePairingCode,
+  normalizePairingCode,
   PAIRING_TTL_MINUTES,
   pairingExpiry,
 } from "../src/pairing.js";
@@ -34,9 +34,9 @@ describe("pairing codes", () => {
     expect(codes.size).toBe(500);
   });
 
-  it("normalises case and stray whitespace, since a code is read aloud as often as typed", () => {
-    expect(normalisePairingCode("a1b2c3")).toBe("A1B2C3");
-    expect(normalisePairingCode(" a1 b2c3 ")).toBe("A1B2C3");
+  it("normalizes case and stray whitespace, since a code is read aloud as often as typed", () => {
+    expect(normalizePairingCode("a1b2c3")).toBe("A1B2C3");
+    expect(normalizePairingCode(" a1 b2c3 ")).toBe("A1B2C3");
   });
 
   it("expires PAIRING_TTL_MINUTES after it is minted", () => {

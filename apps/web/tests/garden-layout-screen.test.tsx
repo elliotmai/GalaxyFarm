@@ -17,7 +17,7 @@ import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
  * stored rectangle and writes that rectangle back, rather than the pixels it
  * happened to be drawn at.
  *
- * **The rotation guard shows where you plant.** Twice over: the plan colours
+ * **The rotation guard shows where you plant.** Twice over: the plan colors
  * itself for the family in the picker before a bed has been chosen at all, and
  * dropping a row into a bed that grew its family recently is challenged. Both
  * are warnings — the last assertion is that "Move it anyway" moves it.
@@ -275,7 +275,7 @@ describe("bed geometry", () => {
 });
 
 describe("the rotation guard, in the designer", () => {
-  it("colours the plan the moment somebody says what is going in", async () => {
+  it("colors the plan the moment somebody says what is going in", async () => {
     // §5.5 wants the warning where you plant. This is the earliest it can
     // possibly arrive: before a bed has been chosen, while changing the answer
     // still costs nothing.
@@ -335,7 +335,7 @@ describe("the rotation guard, in the designer", () => {
     // The keyboard and single-tap path through the same reassignment a drag
     // performs: choose the chip, then choose the bed.
     // `fireEvent` rather than `userEvent`, and only here: a tap is decided by
-    // where the pointer was, and jsdom lays nothing out, so every synthesised
+    // where the pointer was, and jsdom lays nothing out, so every synthesized
     // pointer event carries the origin as its coordinates. The pointer path is
     // driven properly in `packages/ui/tests/spatial-editor.test.tsx`, where the
     // panel's pixels can be worked out; what this drives is the screen's half.

@@ -370,7 +370,7 @@ export function RefreshAllAncestors({
             });
           }
 
-          // The animal's own breed makeup, colour and horn status. This is the
+          // The animal's own breed makeup, color and horn status. This is the
           // one place the farm's own cattle get a composition off the papers —
           // and they are the animals whose composition matters most, being the
           // ones bred, shown and sold.
@@ -799,7 +799,7 @@ export function RefreshAllAncestors({
  * finished — and with hosts that refuse a datacenter IP, that is the ordinary
  * path rather than the exception.
  *
- * A row with no address still appears, greyed. "We could not build a page for
+ * A row with no address still appears, grayed. "We could not build a page for
  * this one" is a different problem from "the site would not answer", and
  * hiding the first would leave somebody counting names that do not add up.
  */

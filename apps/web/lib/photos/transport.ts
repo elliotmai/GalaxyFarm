@@ -11,7 +11,7 @@ import {
  * The uploader's transport, over HTTP (spec §4.2).
  *
  * Small on purpose, like `local/transport.ts` beside it. The uploader owns the
- * judgement — what to retry, in what order, how long to wait — and this only
+ * judgment — what to retry, in what order, how long to wait — and this only
  * carries bytes and classifies what came back.
  *
  * That classification is the one thing here worth arguing about, and the rule

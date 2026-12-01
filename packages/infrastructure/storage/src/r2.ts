@@ -171,7 +171,7 @@ export function r2Storage(options: R2Options): FileStorage {
         url,
         method: "PUT",
         // Content-Type is sent but not signed: signing it would mean a browser
-        // that normalises the header differently gets a 403 it cannot explain.
+        // that normalizes the header differently gets a 403 it cannot explain.
         headers: { "Content-Type": request.contentType },
         expiresAt,
         key: request.key,

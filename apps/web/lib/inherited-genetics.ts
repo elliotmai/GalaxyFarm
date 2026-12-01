@@ -1,9 +1,9 @@
 import type { Ulid } from "@galaxy-farm/core";
 import {
-  carriedColour,
+  carriedColor,
   inheritedDefects,
   type AncestorTests,
-  type CarriedColour,
+  type CarriedColor,
   type CattleProfile,
   type CoatGenotype,
   type ExternalAnimal,
@@ -124,23 +124,23 @@ export function defectsFor(
 }
 
 /**
- * What colour it can be hiding, given its parents' typed coats.
+ * What color it can be hiding, given its parents' typed coats.
  *
  * Only the parents, not the whole tree: an animal's own genotype is decided
  * entirely by the two alleles it got, and a grandparent adds nothing once the
  * parents are typed. Where a parent is untyped this returns nothing rather
  * than a guess.
  */
-export function carriedColourFor(
+export function carriedColorFor(
   parents: { readonly sire?: ParentRef | undefined; readonly dam?: ParentRef | undefined },
   records: Records,
   observed?: { readonly extension?: string | undefined; readonly pattern?: string | undefined },
-): CarriedColour | undefined {
+): CarriedColor | undefined {
   const resolve = lookup(records);
   const sire = parents.sire === undefined ? undefined : resolve(parents.sire, "sire")?.coat;
   const dam = parents.dam === undefined ? undefined : resolve(parents.dam, "dam")?.coat;
 
-  return carriedColour(sire, dam, observed);
+  return carriedColor(sire, dam, observed);
 }
 
 /** Which of ours the profile belongs to, for a caller holding only an id. */

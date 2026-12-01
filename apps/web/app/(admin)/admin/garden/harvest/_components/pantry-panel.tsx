@@ -61,7 +61,7 @@ import { useMutations } from "@/lib/local/mutations";
  * a shelf cannot answer.
  *
  * `harvestLogId` is optional on purpose. Half of what gets put by never came
- * off these beds — apples from a neighbour, a case of tomatoes off a truck —
+ * off these beds — apples from a neighbor, a case of tomatoes off a truck —
  * and a jar on a shelf is a fact about the pantry either way.
  */
 
@@ -123,7 +123,7 @@ export function PantryPanel({
   const harvestLabel = (log: HarvestLog) =>
     `${varietyLabel(varietyOfHarvest(log), crops)} — ${quantityLabel(log.quantity, log.unit, "not weighed")}, ${formatDate(log.harvestedOn)}`;
 
-  // Arriving from a picking: the form opens on it, labelled with what it was.
+  // Arriving from a picking: the form opens on it, labeled with what it was.
   useEffect(() => {
     if (startFrom === undefined) return;
     setEditing(undefined);

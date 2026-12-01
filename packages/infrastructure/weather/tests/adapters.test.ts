@@ -206,7 +206,7 @@ describe("parseNwsAlerts", () => {
     expect(alerts[0]?.from).toEqual(new Date("2026-12-01T00:00:00Z"));
   });
 
-  it("calls an unrecognised severity unknown rather than guessing", () => {
+  it("calls an unrecognized severity unknown rather than guessing", () => {
     const alerts = parseNwsAlerts({
       features: [
         { properties: { event: "Test", severity: "Whatever", onset: "2026-12-01T00:00:00Z" } },

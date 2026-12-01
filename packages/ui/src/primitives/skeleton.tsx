@@ -10,7 +10,7 @@
  *
  * The second is between the screen mounting and IndexedDB answering. Every
  * read here comes from the device, so it is short, but it is not zero and it
- * used to be a line of grey text saying "Loading the farm…".
+ * used to be a line of gray text saying "Loading the farm…".
  *
  * Both are covered the same way: draw the shape of what is coming. The layout
  * is known long before the data is, so there is no reason to show nothing —
@@ -55,7 +55,7 @@ export function Skeleton({ className, circle = false }: SkeletonProps) {
  *
  * The title is passed through rather than blocked out, because it is the one
  * thing already known at this point — the route says so. Replacing it with a
- * grey bar throws away information the reader could have had, and makes every
+ * gray bar throws away information the reader could have had, and makes every
  * loading screen in the app look identical.
  *
  * `role="status"` with a polite live region: a screen reader is told the page

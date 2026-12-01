@@ -11,11 +11,11 @@ const id = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G5F${String(n).padStart(2, "0")}
 const NOW = new Date("2026-11-30T18:00:00Z");
 
 describe("a cow as the owner types her", () => {
-  it("needs only her colour: tag and identification are optional", () => {
-    expect(cattleProblem({ tag: "", colour: "Black baldy" }, NOW)).toBeUndefined();
-    expect(cattleProblem({ tag: "A12", colour: "" }, NOW)).toBe("Give her color.");
+  it("needs only her color: tag and identification are optional", () => {
+    expect(cattleProblem({ tag: "", color: "Black baldy" }, NOW)).toBeUndefined();
+    expect(cattleProblem({ tag: "A12", color: "" }, NOW)).toBe("Give her color.");
     expect(
-      cattleProblem({ tag: "", colour: "Red", identification: "Lazy M brand, left hip" }, NOW),
+      cattleProblem({ tag: "", color: "Red", identification: "Lazy M brand, left hip" }, NOW),
     ).toBeUndefined();
   });
 
@@ -23,7 +23,7 @@ describe("a cow as the owner types her", () => {
     expect(birthDate({ bornMonth: "2021-04" }, NOW)?.dob.getUTCFullYear()).toBe(2021);
     expect(birthDate({ ageYears: 6 }, NOW)?.dob.getUTCFullYear()).toBe(2020);
     expect(birthDate({ bornMonth: "2027-01" }, NOW)).toBeUndefined();
-    expect(cattleProblem({ tag: "", colour: "Grey", bornMonth: "April" }, NOW)).toMatch(/birth/);
+    expect(cattleProblem({ tag: "", color: "Gray", bornMonth: "April" }, NOW)).toMatch(/birth/);
   });
 });
 

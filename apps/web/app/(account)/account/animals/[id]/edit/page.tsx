@@ -31,7 +31,7 @@ export default async function EditCowPage({ params }: { params: Promise<{ id: st
         Back to my cattle
       </Link>
       <h1 className="text-ink">
-        {cow.tag === "No tag" ? `${cow.colour ?? "Cow"}, no tag` : cow.tag}
+        {cow.tag === "No tag" ? `${cow.color ?? "Cow"}, no tag` : cow.tag}
       </h1>
       {cow.editable ? (
         <CowForm save={saveCow} remove={removeCow} doneHref="/account/animals" cow={cow} />

@@ -6,7 +6,7 @@ import { baseRecordSchema, type BaseRecord } from "./record.js";
  * One CRM for everyone the farm touches (spec §5.1).
  *
  * Deliberately a single entity with tags rather than separate Vet, Buyer, and
- * Vendor tables — the hauler is often also the neighbour who buys a steer, and
+ * Vendor tables — the hauler is often also the neighbor who buys a steer, and
  * splitting that person into three records loses the connection.
  */
 

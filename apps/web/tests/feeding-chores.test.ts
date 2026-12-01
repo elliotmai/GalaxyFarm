@@ -269,7 +269,7 @@ describe("ticking one", () => {
   });
 
   it("refuses a template occurrence whose template it was not given", () => {
-    // Unchanged behaviour, asserted so the new branch cannot swallow it: a
+    // Unchanged behavior, asserted so the new branch cannot swallow it: a
     // template occurrence with no template is a bug, not a feeding chore.
     const { api } = recorder();
     const orphan = {

@@ -1,8 +1,8 @@
 import type { GeoPoint, Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
-  METRES_PER_DEGREE_LATITUDE,
+  METERS_PER_DEGREE_LATITUDE,
   boundsOf,
-  metresPerDegreeLongitude,
+  metersPerDegreeLongitude,
   type SpatialChip,
   type SpatialGrid,
   type SpatialShape,
@@ -28,13 +28,13 @@ import { byId, familyHistory, familyOf, varietyFacts, varietyLabel } from "@/lib
  *
  * `map-shapes.ts` is the property's half of this job; this is the garden's.
  * The editor may only depend on the kernel (§4.1), so it knows nothing about
- * beds, varieties or crop families — a caller hands it labelled rings and
- * labelled chips, and everything below is that caller's side of the seam.
+ * beds, varieties or crop families — a caller hands it labeled rings and
+ * labeled chips, and everything below is that caller's side of the seam.
  *
  * ## Feet on a plan, coordinates on the wire
  *
  * A `Bed` keeps `x`, `y`, `lengthFt` and `widthFt` — plan coordinates in feet,
- * which is how a garden is actually measured and how #36 modelled it. The
+ * which is how a garden is actually measured and how #36 modeled it. The
  * editor speaks lat/lng and only lat/lng, deliberately: that is what lets the
  * same component draw a pasture over a photograph. So the two are converted
  * here and nowhere else, in both directions, and the round trip is what the
@@ -49,8 +49,8 @@ import { byId, familyHistory, familyOf, varietyFacts, varietyLabel } from "@/lib
  * survey.
  */
 
-/** Feet, in the metres the editor's geometry speaks. */
-export const METRES_PER_FOOT = 0.3048;
+/** Feet, in the meters the editor's geometry speaks. */
+export const METERS_PER_FOOT = 0.3048;
 
 /**
  * The grid a garden snaps to: one foot.
@@ -93,20 +93,20 @@ export function gardenOrigin(
 }
 
 export function gardenGrid(origin: GeoPoint): SpatialGrid {
-  return { metres: GARDEN_GRID_FEET * METRES_PER_FOOT, anchor: origin };
+  return { meters: GARDEN_GRID_FEET * METERS_PER_FOOT, anchor: origin };
 }
 
 /** A point on the plan — feet east and feet south of the origin — as ground. */
 function groundAt(origin: GeoPoint, eastFt: number, southFt: number): GeoPoint {
-  const perLng = metresPerDegreeLongitude(origin.lat);
+  const perLng = metersPerDegreeLongitude(origin.lat);
 
   return {
-    lat: origin.lat - (southFt * METRES_PER_FOOT) / METRES_PER_DEGREE_LATITUDE,
-    lng: perLng === 0 ? origin.lng : origin.lng + (eastFt * METRES_PER_FOOT) / perLng,
+    lat: origin.lat - (southFt * METERS_PER_FOOT) / METERS_PER_DEGREE_LATITUDE,
+    lng: perLng === 0 ? origin.lng : origin.lng + (eastFt * METERS_PER_FOOT) / perLng,
   };
 }
 
-/** Rounded to the nearest hundredth of a foot — under two millimetres. */
+/** Rounded to the nearest hundredth of a foot — under two millimeters. */
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -162,12 +162,12 @@ export function bedGeometry(ring: readonly GeoPoint[], origin: GeoPoint): BedGeo
   const bounds = boundsOf(ring);
   if (bounds === undefined) return undefined;
 
-  const perLng = metresPerDegreeLongitude(origin.lat);
+  const perLng = metersPerDegreeLongitude(origin.lat);
   if (perLng === 0) return undefined;
 
-  const eastFt = (lng: number) => ((lng - origin.lng) * perLng) / METRES_PER_FOOT;
+  const eastFt = (lng: number) => ((lng - origin.lng) * perLng) / METERS_PER_FOOT;
   const southFt = (lat: number) =>
-    ((origin.lat - lat) * METRES_PER_DEGREE_LATITUDE) / METRES_PER_FOOT;
+    ((origin.lat - lat) * METERS_PER_DEGREE_LATITUDE) / METERS_PER_FOOT;
 
   const geometry = {
     x: round(eastFt(bounds.west)),
@@ -193,14 +193,14 @@ export function rotationRank(warning: RotationWarning | undefined): number {
 }
 
 /**
- * Colours that identify a botanical family rather than grading it.
+ * Colors that identify a botanical family rather than grading it.
  *
  * Chosen to be told apart, not to mean anything — nothing here says a
  * nightshade is worse than a brassica. They are only ever drawn beside
- * `accentLabel`, which carries the family's name, so the colour is the fast
+ * `accentLabel`, which carries the family's name, so the color is the fast
  * path and never the only one (§5.1). Picked by a stable hash so the same
- * family is the same colour on every screen and after every reload, without a
- * colour column on `Crop` for somebody to keep in sync.
+ * family is the same color on every screen and after every reload, without a
+ * color column on `Crop` for somebody to keep in sync.
  */
 const FAMILY_ACCENTS: readonly string[] = [
   "#1B3A5C",
@@ -225,7 +225,7 @@ export function familyAccent(family: string | undefined): string | undefined {
 }
 
 /**
- * Beds as rings, coloured by the rotation guard.
+ * Beds as rings, colored by the rotation guard.
  *
  * `family` is what somebody is about to plant, and it is what turns the whole
  * plan into an answer: with it, every bed reads clear, amber or red for *that*
@@ -301,7 +301,7 @@ export function bedShapes(
  * out the sold and the dead.
  *
  * The accent is the botanical family, which is the fact the whole screen turns
- * on: two beds of nightshades read as the same colour whatever the two
+ * on: two beds of nightshades read as the same color whatever the two
  * varieties are called.
  */
 export function plantingChips(
@@ -351,7 +351,7 @@ export function bedRotationWarning(
 
 /**
  * What a bed holds and how it is getting on (spec §5.5): how full it is, the
- * bad neighbours already in it, and — for a variety somebody is about to
+ * bad neighbors already in it, and — for a variety somebody is about to
  * plant — whether it would get on with them and how many would fit.
  *
  * One answer for the beds list, the layout's bed rows and the planting form,

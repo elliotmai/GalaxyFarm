@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
  * anywhere, nothing is replaced, and every read is `undefined` on the client
  * however carefully the deploy was configured.
  *
- * So the failure is invisible to a behavioural test by construction: the thing
+ * So the failure is invisible to a behavioral test by construction: the thing
  * that breaks is what the bundler can see in the source, and the only honest
  * way to check it without building the app is to look at the source. The
  * assertions are deliberately about spelling, because spelling is the bug.

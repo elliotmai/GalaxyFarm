@@ -18,7 +18,7 @@ import { useRecords } from "@/lib/local/use-records";
  * Egg Quick-Entry (spec §4.4, §5.4).
  *
  * How many, and nothing else. Count the basket up with the big buttons, log
- * it once — one row for the whole collection, no colour and no size, because
+ * it once — one row for the whole collection, no color and no size, because
  * a log that asks for either at the coop is a log nobody keeps up.
  *
  * Opened on its own from the boards, or straight from ticking off the egg

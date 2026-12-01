@@ -130,7 +130,7 @@ describe("logEggsForKiosk", () => {
   it("writes a fresh log, attributed to the device", async () => {
     const outcome = await logEggsForKiosk(
       kioskActor(),
-      { breakdown: [{ colour: "brown", size: "large", count: 1 }] },
+      { breakdown: [{ color: "brown", size: "large", count: 1 }] },
       NOW,
       db,
     );
@@ -140,7 +140,7 @@ describe("logEggsForKiosk", () => {
     const logs = await repositoryFor<EggLog>(db, "eggLogs").list({ propertyId: PROPERTY });
     expect(logs).toHaveLength(1);
     expect(logs[0]?.total).toBe(1);
-    expect(logs[0]?.breakdown).toEqual([{ colour: "brown", size: "large", count: 1 }]);
+    expect(logs[0]?.breakdown).toEqual([{ color: "brown", size: "large", count: 1 }]);
   });
 
   it("logs a bare count of one when no breakdown is given — the 'Other' button", async () => {

@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
  * in a pen exists on the device long before it exists in the bucket, so a tile
  * says so plainly — and still shows the picture, read back out of the upload
  * queue, because "your photo is safe, it just has not gone yet" is a much
- * better thing to see than a grey box where the calf should be.
+ * better thing to see than a gray box where the calf should be.
  */
 
 export interface PhotoTile {
@@ -60,9 +60,9 @@ export function PhotoGrid({ photos, onDelete, onCaption, empty, busyId }: PhotoG
                 </span>
               ) : (
                 /*
-                 * A plain <img>. Next's image component optimises through a
+                 * A plain <img>. Next's image component optimizes through a
                  * server route, and these are private objects behind
-                 * short-lived signed URLs — routing them through an optimiser
+                 * short-lived signed URLs — routing them through an optimizer
                  * would either fail or cache a URL that expires in fifteen
                  * minutes.
                  */

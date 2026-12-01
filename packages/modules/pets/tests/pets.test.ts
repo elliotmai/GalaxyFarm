@@ -197,7 +197,7 @@ describe("petBriefing", () => {
     expect(briefing.vet).toBe("Dr. Reyes");
   });
 
-  it("honours the farm's own words for a level", () => {
+  it("honors the farm's own words for a level", () => {
     const briefing = petBriefing(
       { pet: animal({ id: id(1), name: "Rusty", safetyLevel: 3 }), feeding: [], medicines: [] },
       { 3: "Ask first" },

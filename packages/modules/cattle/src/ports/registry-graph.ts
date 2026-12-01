@@ -18,14 +18,14 @@ import type { ExternalAnimal } from "../domain/pedigree.js";
  * edited by hand, corrected when a page is misread, and available offline
  * because a phone in a barn has no signal. They are *ours*.
  *
- * The **catalogue** is everything the crawler found: a hundred thousand
+ * The **catalog** is everything the crawler found: a hundred thousand
  * animals nobody here has ever owned, read-only, and useful for exactly one
  * thing — finding the bull whose straw is being considered, and pulling him
  * across. Mixing the two would bury the thirty records that matter under the
  * rest, and would mean a mistyped crawl silently rewriting a pedigree somebody
  * built by hand.
  *
- * So the flow is one-way and deliberate: **search the catalogue, then bring an
+ * So the flow is one-way and deliberate: **search the catalog, then bring an
  * animal across into the ancestors.** Nothing is copied until somebody asks for
  * it, and once copied it is ours to correct.
  */
@@ -40,16 +40,16 @@ export interface RegistryQuery {
    *
    * Worth having at the source rather than filtering after: picking a sire out
    * of a list that includes cows is how a cow ends up in a sire slot, and
-   * every relatedness figure and colour prediction drawn afterwards looks
+   * every relatedness figure and color prediction drawn afterwards looks
    * perfectly ordinary and is nonsense.
    */
   readonly sex?: "male" | "female" | undefined;
-  /** A page's worth. The catalogue is far too large to hand over whole. */
+  /** A page's worth. The catalog is far too large to hand over whole. */
   readonly limit?: number | undefined;
 }
 
 /**
- * One animal as the catalogue holds it.
+ * One animal as the catalog holds it.
  *
  * Deliberately the same shape as an `ExternalAnimal` minus the bookkeeping
  * every record of ours carries — no id of ours, no property, no timestamps —
@@ -68,11 +68,11 @@ export type RegistryAnimal = Omit<
   readonly dam?: { association: string; regNumber: string } | undefined;
 };
 
-/** The fields on a catalogue animal that are `Date`s and survive JSON as strings. */
+/** The fields on a catalog animal that are `Date`s and survive JSON as strings. */
 const DATE_FIELDS = ["dob", "disposedOn"] as const;
 
 /**
- * A catalogue animal, after it has been through JSON.
+ * A catalog animal, after it has been through JSON.
  *
  * This shape crosses the wire — the graph is searched on the server and read
  * in a browser — and JSON has no date. A `Date` put through `stringify` and
@@ -110,7 +110,7 @@ export interface RegistrySearchResult {
    * created as a node the moment it is referenced, and its own papers are only
    * filled in when the crawl reaches them.
    *
-   * Everything here identifies a catalogue animal by association and number —
+   * Everything here identifies a catalog animal by association and number —
    * `get`, `pedigree`, and bringing one across all key on the pair — so one
    * without either cannot be opened or copied, and is not in `found`.
    *
@@ -127,7 +127,7 @@ export interface RegistrySearchResult {
    * nothing to exclude and the extra query is not worth making.
    *
    * A filter that removes everything is indistinguishable, on screen, from a
-   * catalogue that does not hold the animal — and the two send somebody to
+   * catalog that does not hold the animal — and the two send somebody to
    * completely different places. Two ways it happens here and neither is
    * obvious from the outside: a registry filter matches the *registration*, so
    * an animal papered in two associations is invisible under the one whose
@@ -166,5 +166,5 @@ export interface RegistryGraph {
   ): Promise<readonly (RegistryAnimal & { position: string; generation: number })[]>;
 }
 
-/** As far back as the catalogue is ever asked to walk. */
-export const MAX_CATALOGUE_GENERATIONS = 5;
+/** As far back as the catalog is ever asked to walk. */
+export const MAX_CATALOG_GENERATIONS = 5;

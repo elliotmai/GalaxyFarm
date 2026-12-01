@@ -10,8 +10,8 @@ import type { ReactNode } from "react";
  * unknown ancestors as unnamed stars was never true — the layout reserved the
  * slot and drew nothing in it, so an incomplete pedigree was a large blank
  * area rather than a set of stated gaps. And a repeated ancestor was marked by
- * switching to the identity colour, which in this palette is the same navy as
- * the action colour, so line breeding — the one thing the chart existed to
+ * switching to the identity color, which in this palette is the same navy as
+ * the action color, so line breeding — the one thing the chart existed to
  * make visible — became undetectable.
  *
  * So: a bracket, in the shape breeders already read on an association
@@ -44,7 +44,7 @@ export interface Ancestor {
  *
  * `row` and `span` are grid lines, not pixels: generation g holds 2^g cells,
  * and each spans 2^(generations - g) rows of the same fixed grid. That is what
- * makes a sire's cell sit centred against the pair above it without any
+ * makes a sire's cell sit centered against the pair above it without any
  * measurement, at any depth, and what keeps the columns aligned when a whole
  * branch is missing.
  */
@@ -177,7 +177,7 @@ function Cell({
         className={`w-full rounded-density px-2 py-1 text-left ${
           // Ours sit on a raised ground with a full-strength left edge; an
           // outside animal gets the same shape, unfilled. The difference is a
-          // border, not a colour, so it reads in print and in monochrome.
+          // border, not a color, so it reads in print and in monochrome.
           ancestor.outside === true
             ? "border border-dashed border-edge"
             : "border-l-2 border-action bg-raised"
@@ -190,7 +190,7 @@ function Cell({
           )}
           {ancestor.repeated === true ? (
             // A word, not a hue: `identity` and `action` are the same navy in
-            // this palette, and colour alone would not carry it anyway.
+            // this palette, and color alone would not carry it anyway.
             <span className="shrink-0 gf-label text-identity">Repeat</span>
           ) : null}
         </span>

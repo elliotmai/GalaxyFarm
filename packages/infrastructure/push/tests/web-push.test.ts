@@ -9,7 +9,7 @@ import { decrypt, receiver } from "./receiver.js";
 /**
  * The adapter (spec §6).
  *
- * The two behaviours worth the most here are the ones an issue would be filed
+ * The two behaviors worth the most here are the ones an issue would be filed
  * about a year from now: a revoked subscription being pruned rather than
  * retried forever, and one dead device not silencing the others.
  */

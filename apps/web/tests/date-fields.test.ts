@@ -6,7 +6,7 @@ import type { RecordTable } from "@galaxy-farm/infra-db";
 import { isDateField } from "../lib/local/transport.js";
 
 /**
- * Every timestamp column is recognised as one on the way back down (§4.2).
+ * Every timestamp column is recognized as one on the way back down (§4.2).
  *
  * A `Date` crosses the wire as a string in both directions, and each end has
  * to turn it back. The **push** side asks the schema, which cannot be wrong.

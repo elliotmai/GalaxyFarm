@@ -77,7 +77,7 @@ Three things compound it.
 and `Card` carries a single `box-shadow` string, so nothing on any screen is
 ever nearer or further than anything else. No elevation, no depth.
 
-**The brand colours barely appear.** Brass `#C9A24B` is declared and, in §8's
+**The brand colors barely appear.** Brass `#C9A24B` is declared and, in §8's
 own words, "currently unused". Nebula purple survives as one `Tile` tone. The
 star logomark renders once, in the nav; the constellation pedigree — the most
 distinctive thing in the design language — renders on one chart.
@@ -101,7 +101,7 @@ sessionStorage, the group holding the current route opens itself. That is good
 engineering applied to the wrong shape.
 
 Breeding, Calving, Health, Weights, Feed plans, Sales, Roadmap, Candidates,
-Ancestors, Catalogue and Worth a look are not siblings of the herd. They are
+Ancestors, Catalog and Worth a look are not siblings of the herd. They are
 views *of* the herd. Moved into the Cattle screen as a tab strip they collapse
 to about nine tabs, the sidebar drops from 55 items to roughly 18, each domain
 gains an in-page navigation that shows where you are inside it, and the same
@@ -126,7 +126,7 @@ free rather than expensive.
 
 `supplies-screen.tsx` is 1,535 lines and renders, in one column: a page header
 with an explanatory paragraph, four stat tiles, a reorder callout, and four
-tabs — each tab containing a catalogue, an inline create-and-edit form, and a
+tabs — each tab containing a catalog, an inline create-and-edit form, and a
 complete history table. The form sits in the page flow, so the layout grows and
 collapses underneath you while you work.
 
@@ -141,7 +141,7 @@ A header should carry facts — `38 items · $2,410 this year`.
 **Chip soup.** `Badge` is outlined, `Pill` is filled, `SafetyBadge` is
 saturated, and all three routinely land in the same row. The distinction is
 principled and the comments defending it are correct; at a glance it is still
-six small coloured things.
+six small colored things.
 
 **Doubled primitives.** `Tile` and `Stat` are near-identical, as are `CardGrid`
 and `StatRow`. Two ways to say one thing means two looks across two screens.
@@ -176,7 +176,7 @@ The number that matters most: **68 page routes, and none of them has a
 link is clicked, for free — but only if the file exists. Without it, clicking a
 nav item does nothing visible until the server responds, which reads as a broken
 click rather than as a load. Then the screen arrives and prints
-`Loading the farm…` as plain grey text while IndexedDB opens.
+`Loading the farm…` as plain gray text while IndexedDB opens.
 
 In order of payoff per hour:
 

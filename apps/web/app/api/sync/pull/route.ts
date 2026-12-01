@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       pullSince(database(), {
         propertyId: actor.propertyId,
         cursors: body.cursors,
-        // An unrecognised entity is skipped rather than refused, so a device on
+        // An unrecognized entity is skipped rather than refused, so a device on
         // an older build still syncs everything else it knows about.
         entities: body.entities ?? syncedEntities(),
       }),

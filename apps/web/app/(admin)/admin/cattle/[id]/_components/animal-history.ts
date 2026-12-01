@@ -58,7 +58,7 @@ export function formatDate(value: Date): string {
   return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-function capitalise(value: string): string {
+function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -128,7 +128,7 @@ export function comingUp(input: TimelineInputs): TimelineRow[] {
     rows.push({
       key: `booster:${booster.record.id}`,
       date: booster.dueOn,
-      title: `${booster.record.product ?? capitalise(booster.record.type)} booster`,
+      title: `${booster.record.product ?? capitalize(booster.record.type)} booster`,
       line: facts(
         `${booster.overdue ? "was due" : "due"} ${formatDate(booster.dueOn)}`,
         `first dose ${formatDate(booster.record.date)}`,
@@ -171,7 +171,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
     rows.push({
       key: `health:${record.id}`,
       date: record.date,
-      title: record.product ?? capitalise(record.type),
+      title: record.product ?? capitalize(record.type),
       line: facts(
         formatDate(record.date),
         record.product === undefined ? undefined : record.type,
@@ -209,7 +209,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
             ? undefined
             : {
                 tone: result === "bred" ? "calm" : result === "open" ? "danger" : "action",
-                label: result === "bred" ? "Confirmed" : capitalise(result),
+                label: result === "bred" ? "Confirmed" : capitalize(result),
               },
       });
     } else if (record.bullId === animal.id) {

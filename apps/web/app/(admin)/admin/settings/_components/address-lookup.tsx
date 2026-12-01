@@ -48,7 +48,7 @@ const PRECISION_NOTE: Readonly<Record<NonNullable<Match["precision"]>, string>> 
  *
  * The match is shown before it is saved, deliberately. A rural route matched
  * to the wrong side of a county line produces a forecast that is wrong and
- * entirely plausible, and the geocoder's own normalised address is the only
+ * entirely plausible, and the geocoder's own normalized address is the only
  * thing that gives it away.
  */
 export function AddressLookup({
@@ -158,7 +158,7 @@ export function AddressLookup({
         </Card>
       )}
 
-      {/* One line of fact rather than two labelled pairs. */}
+      {/* One line of fact rather than two labeled pairs. */}
       <p className="gf-numeric text-sm text-muted">
         {property.latitude === undefined || property.longitude === undefined
           ? "No coordinates yet"

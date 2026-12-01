@@ -1,15 +1,15 @@
 import type { Animal, TagColor } from "@galaxy-farm/core";
 
 /**
- * An ear tag as it looks on the cow: its number on its colour.
+ * An ear tag as it looks on the cow: its number on its color.
  *
- * Read across a pen by colour first and number second, so the colour is the
+ * Read across a pen by color first and number second, so the color is the
  * tag's background, not a dot beside it. A cow with two tags shows as one
- * tag split across the middle: the first tag's colour and number on top, the
+ * tag split across the middle: the first tag's color and number on top, the
  * second's underneath, so both read at a glance and she is still one button.
  */
 
-/** Background and ink per colour, each pair at least 4.5:1. */
+/** Background and ink per color, each pair at least 4.5:1. */
 export const TAG_SWATCH: Readonly<Record<TagColor, { readonly bg: string; readonly ink: string }>> =
   {
     yellow: { bg: "#F2C230", ink: "#1E1A0E" },
@@ -107,8 +107,8 @@ export function EarTag({
 
 /**
  * A cow's tag as it hangs in her ear, small enough for a list row: the tag's
- * own colour, the number in the farm's numerals, and the punched hole at the
- * top that makes it read as a tag at a glance rather than one more grey dot.
+ * own color, the number in the farm's numerals, and the punched hole at the
+ * top that makes it read as a tag at a glance rather than one more gray dot.
  * Untagged animals get a plain outline with a dash.
  */
 export function RowTag({

@@ -133,7 +133,7 @@ export interface ComposedGuide {
  * for exactly that and because the person reading this has no way to ask a
  * follow-up question. The "do not handle" list is named animals rather than a
  * level, since "level 4" means nothing to somebody feeding chickens as a
- * favour.
+ * favor.
  */
 export function composeGuide(
   guide: Pick<CareGuide, "title" | "intro">,

@@ -13,7 +13,7 @@ somebody has to go and find is a fact this app cannot use.
 ## Zones
 
 Nine, not the six the sketch first suggested. The tub holds cattle during
-drop-offs and staging, the hay area turned out to be a field, and the neighbour's
+drop-offs and staging, the hay area turned out to be a field, and the neighbor's
 pasture is in regular use.
 
 | Zone | Type | Water | Notes |
@@ -26,7 +26,7 @@ pasture is in regular use.
 | Pen A | `pen` | Auto-refill tank, **shared with Pen B** | |
 | Pen B | `pen` | Same auto tank as Pen A | |
 | Tub / chute | `working_facility` | None | Holds cattle during drop-offs, pickups, and staging |
-| Randy's pasture | `pasture` | Same auto tank as Pen 1 / 2nd Pen | Neighbour's land, used on and off |
+| Randy's pasture | `pasture` | Same auto tank as Pen 1 / 2nd Pen | Neighbor's land, used on and off |
 
 Also on the property, not animal zones: barn, alley way, lean-to creep, well
 house, chicken coop, garden, house and carport.
@@ -104,7 +104,7 @@ It matters to three things:
   cattle keep the end the tank is on — but that is a fact about where this fence
   goes, not a guarantee about the next one, so it is checked rather than assumed.
 
-Modelled as `Zone.dividers` — see the decision below.
+Modeled as `Zone.dividers` — see the decision below.
 
 ## What the sketch confirms
 
@@ -115,8 +115,8 @@ Modelled as `Zone.dividers` — see the decision below.
 - **The buildings and the drive** are as recorded: barn, alley way, tub/chute,
   chicken coop, lean-to creep and well house at the top corner, garden, and the
   house and carport off the drive.
-- **Randy's pasture is not on it**, because it is the neighbour's. That settles
-  the open question below in favour of not giving it a boundary here.
+- **Randy's pasture is not on it**, because it is the neighbor's. That settles
+  the open question below in favor of not giving it a boundary here.
 
 Two things to check when the boundaries are actually drawn:
 
@@ -136,7 +136,7 @@ At the spec's flat 283-day gestation (§12, decision 2) that projects to
 **24 November 2026**, with the calving window opening **10 November**. Roughly
 fifteen weeks out from mid-August, and thirteen to the window.
 
-## Modelling decisions taken
+## Modeling decisions taken
 
 ### Water is its own record — resolved
 
@@ -163,7 +163,7 @@ something did.
 
 ### Randy's pasture — still open
 
-Modelled as a `Zone` for now. It is the neighbour's land, so the honest options
+Modeled as a `Zone` for now. It is the neighbor's land, so the honest options
 are a not-owned flag or a second `Property`. Nothing depends on the answer until
 the map is drawn, since it has no boundary polygon on this property anyway.
 

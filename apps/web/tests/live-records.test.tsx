@@ -140,7 +140,7 @@ describe("one live query per question", () => {
      *
      * A reader that unmounts without being taken off the list is invisible
      * from the outside — React quietly ignores a store notification for a
-     * fibre that has gone, so nothing looks wrong. What actually happens is
+     * fiber that has gone, so nothing looks wrong. What actually happens is
      * that the query never goes idle, because the list it is waiting to empty
      * never empties: every screen ever opened stays subscribed, and re-reads
      * its table on every write, for as long as the tab is open.

@@ -59,7 +59,7 @@ describe("the Maine-Anjou chart", () => {
   });
 
   it("places by in-order position, which is how the chart is drawn", () => {
-    // Digital Beef draws each animal vertically centred between its two
+    // Digital Beef draws each animal vertically centered between its two
     // parents' subtrees, so the flattened chart is an in-order traversal.
     // These are the check: JAZX MS 720G is the dam's dam's dam, out of JAZX MS
     // DESIGN 012D by DESIGNED BY SHOWTIME, and the names corroborate the

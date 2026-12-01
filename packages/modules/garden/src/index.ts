@@ -4,7 +4,7 @@
  * Beds under a garden Zone, crops keyed by botanical family so the rotation
  * guard runs on the thing that matters, and a season plan whose windows are the
  * only things that raise a notification — §5.5 is explicit that alerts fire for
- * what is planned, not for the whole seed catalogue.
+ * what is planned, not for the whole seed catalog.
  */
 
 export * from "./domain/beds.js";

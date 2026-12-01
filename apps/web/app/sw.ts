@@ -217,7 +217,7 @@ serwist.addEventListeners();
  * freeze.
  */
 
-/** The app's own icon, so a notification is recognisable on a lock screen. */
+/** The app's own icon, so a notification is recognizable on a lock screen. */
 const NOTIFICATION_ICON = "/icons/icon-192.png";
 
 self.addEventListener("push", (event) => {
@@ -249,7 +249,7 @@ self.addEventListener("push", (event) => {
 /**
  * A tap on a notification.
  *
- * The behaviour worth naming is the focus: a farm phone that already has the
+ * The behavior worth naming is the focus: a farm phone that already has the
  * app open should come back to *that* window rather than get a second copy of
  * an app whose whole state is a local database — two windows means two sync
  * loops and a person wondering which one is real. So an existing window on

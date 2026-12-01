@@ -120,7 +120,7 @@ export function companionship(left: string, right: string): Pairing | undefined 
   return undefined;
 }
 
-/** Everything known about one crop's neighbours, friends first. */
+/** Everything known about one crop's neighbors, friends first. */
 export function companionsOf(name: string): { good: Pairing[]; bad: Pairing[] } {
   const a = canonical(name);
   const good: Pairing[] = [];

@@ -7,23 +7,23 @@ import type { SafetyLevel } from "@galaxy-farm/core";
  * **The number is never optional.** This badge is read off a photograph texted
  * to a housesitter, off a sheet printed and taped inside the barn door, and by
  * people who do not distinguish red from green — and it is the thing standing
- * between someone and an animal that will hurt them. Colour alone carries none
- * of that. The number always renders; the colour is the fast path for people
+ * between someone and an animal that will hurt them. Color alone carries none
+ * of that. The number always renders; the color is the fast path for people
  * who can use it.
  *
- * The ink colour comes from the scale rather than the theme, because the chip
- * is the same colour on both surfaces and its text has to be legible against
+ * The ink color comes from the scale rather than the theme, because the chip
+ * is the same color on both surfaces and its text has to be legible against
  * the chip, not against the page behind it. No single ink works on all five —
  * see `tests/contrast.test.ts`.
  */
 
 /**
- * The five colours, for anything that draws a safety level without a badge.
+ * The five colors, for anything that draws a safety level without a badge.
  *
  * Re-exported rather than imported from the preset directly, so a consumer
  * needs only this package: the property map paints a pen's border on the
  * safety scale (§8) and is drawn on a canvas, where a Tailwind class cannot
- * reach. One source keeps the map and the badges the same five colours, which
+ * reach. One source keeps the map and the badges the same five colors, which
  * is the whole point of a scale.
  */
 export { safetyScale };
