@@ -5,6 +5,7 @@ import { ConfirmProvider, Logomark, ToastProvider } from "@galaxy-farm/ui";
 
 import { AccountNav } from "@/app/(account)/_components/account-nav";
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { SignOutButton } from "@/app/_components/sign-out-button";
 
 /**
  * account surface. Daylight, fixed — not `flying-auto` (spec §8 v0.9).
@@ -31,10 +32,15 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     >
       <header className="border-b border-rule bg-panel">
         <div className="mx-auto flex w-full max-w-5xl flex-col px-4 sm:px-6">
-          <Link href="/account" className="flex min-h-target min-w-0 items-center gap-2.5 pt-2">
-            <Logomark size="small" decorative />
-            <span className="truncate font-heading text-lg font-semibold text-ink">{farmName}</span>
-          </Link>
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <Link href="/account" className="flex min-h-target min-w-0 items-center gap-2.5">
+              <Logomark size="small" decorative />
+              <span className="truncate font-heading text-lg font-semibold text-ink">
+                {farmName}
+              </span>
+            </Link>
+            <SignOutButton />
+          </div>
           <AccountNav />
         </div>
       </header>
