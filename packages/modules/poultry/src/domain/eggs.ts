@@ -42,7 +42,7 @@ export interface EggLog extends BaseRecord {
 
 /**
  * A breakdown line saved before the switch to American spelling carries
- * `colour`. Migration 0055 rewrote the database, but a device that has not
+ * `colour`. Migration 0056 rewrote the database, but a device that has not
  * synced since can still hold the old key, so read it as `color`.
  */
 const fromLegacyBreakdown = (value: unknown): unknown => {

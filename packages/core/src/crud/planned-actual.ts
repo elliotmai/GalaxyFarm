@@ -16,7 +16,7 @@ export type PlanStatus = "open" | "realized" | "abandoned";
 
 /**
  * Plans saved before the switch to American spelling say "realised". The
- * database was rewritten by migration 0055, but a device that has not synced
+ * database was rewritten by migration 0056, but a device that has not synced
  * since, or a change still waiting in its outbox, can still carry the old
  * word. Read it as "realized" so nothing is rejected over a spelling.
  */
