@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BAR,
   NAV,
   SUB_SECTIONS,
   LOG_HREF,
@@ -57,11 +58,12 @@ describe("admin nav reachability", () => {
   });
 
   it("keeps the sidebar short, which was the point", () => {
-    // Four places and Log. The wall it replaced was fifty-five links across
-    // nine collapsing groups; everything else lives on the More page, which
-    // says what each thing is for. If the rail creeps back up, the
-    // restructure has been undone one convenient addition at a time.
-    expect(NAV.length).toBe(4);
+    // Four tabs and Log: Today, Home, Business, More (Eli, 2026-12-01). The
+    // wall it replaced was fifty-five links across nine collapsing groups;
+    // Animals and Farm are reached through Home, everything else from More.
+    // If the bar creeps back up, the restructure has been undone one
+    // convenient addition at a time.
+    expect(BAR.map((tab) => tab.label)).toEqual(["Today", "Home", "Business", "More"]);
   });
 
   it("puts every route under exactly one destination", () => {

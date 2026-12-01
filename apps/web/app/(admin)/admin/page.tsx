@@ -8,6 +8,8 @@ import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
 import { listDevices } from "@/lib/device-store";
 import { listUsers } from "@/lib/user-store";
+import { listNotes } from "@/lib/office-store";
+import type { OfficeNotes } from "@/app/(admin)/admin/_components/today-office";
 
 export const metadata = { title: "Today" };
 
@@ -53,6 +55,17 @@ async function peopleNames(propertyId: Ulid): Promise<PeopleNames> {
  * server. They are handed over as a promise, not awaited: the page streams
  * without them and each "Done by" fills in when they land.
  */
+/** The office whiteboard, for Today. Never rejects: a failed read says so on the board. */
+async function officeNotes(propertyId: Ulid): Promise<OfficeNotes> {
+  try {
+    const notes = await withDeadline(listNotes(propertyId), "the office board");
+    return { notes, unavailable: false };
+  } catch (error) {
+    console.error("[today:office]", error);
+    return { notes: [], unavailable: true };
+  }
+}
+
 export default async function AdminHomePage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
@@ -62,6 +75,7 @@ export default async function AdminHomePage() {
       propertyId={actor.propertyId}
       actorId={actor.id}
       names={peopleNames(actor.propertyId)}
+      office={officeNotes(actor.propertyId)}
     />
   );
 }

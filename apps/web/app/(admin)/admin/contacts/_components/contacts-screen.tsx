@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import {
   Button,
@@ -21,6 +21,7 @@ import {
   contactSchema,
   emergencyContacts,
   primaryPhone,
+  type Animal,
   type Contact,
   type ContactTag,
   type CrudError,
@@ -30,11 +31,16 @@ import {
 import type {
   AcquisitionRecord,
   BreedingRecord,
+  GroupDropOff,
   HealthRecord,
   ProcessingRecord,
   SaleRecord,
+  SemenInventory,
 } from "@galaxy-farm/module-cattle";
 import type { FeedPurchase } from "@galaxy-farm/module-feed";
+
+import { useSyncEngine } from "@/app/_components/sync-provider";
+import { mergeOwner } from "@/app/(admin)/admin/customers/_components/customer-actions";
 
 import { ContactDetail } from "@/app/(admin)/admin/contacts/_components/contact-detail";
 import {
@@ -73,6 +79,27 @@ const CHIP_TAGS: readonly ContactTag[] = ["vet", "emergency", "ai_tech", "hauler
 /** The filter value for "nobody has tagged them yet". */
 const UNTAGGED = "untagged";
 
+/** The filter value for ZNT's customers: anyone with cows in a group or straws in a tank. */
+const ZNT = "znt";
+
+/**
+ * Who is a ZNT customer, read from what the farm holds for them rather than a
+ * tag somebody has to remember to set: a group drop-off, straws stored in a
+ * tank, or cows of theirs on the books.
+ */
+export function zntCustomerIds(input: {
+  readonly dropOffs: readonly Pick<GroupDropOff, "ownerId">[];
+  readonly semen: readonly Pick<SemenInventory, "ownerContactId">[];
+  readonly animals: readonly Pick<Animal, "ownerId">[];
+}): ReadonlySet<Ulid> {
+  const ids = new Set<Ulid>();
+  for (const drop of input.dropOffs) ids.add(drop.ownerId);
+  for (const line of input.semen)
+    if (line.ownerContactId !== undefined) ids.add(line.ownerContactId);
+  for (const animal of input.animals) if (animal.ownerId !== undefined) ids.add(animal.ownerId);
+  return ids;
+}
+
 /** Everything that points at a contact, for the delete dialog. */
 function useReferences(propertyId: Ulid) {
   const query = { propertyId };
@@ -96,6 +123,15 @@ export function ContactsScreen({
 }) {
   const { records: contacts, loading } = useRecords<Contact>("contacts", { propertyId });
   const references = useReferences(propertyId);
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
+  const { records: semen } = useRecords<SemenInventory>("semenInventory", { propertyId });
+  const { records: animals } = useRecords<Animal>("animals", { propertyId });
+  const customers = zntCustomerIds({ dropOffs, semen, animals });
+  const { syncNow } = useSyncEngine();
+  const [merging, setMerging] = useState<Contact | undefined>();
+  const [mergeInto, setMergeInto] = useState("");
+  const [mergeError, setMergeError] = useState<string | undefined>();
+  const [mergePending, startMerge] = useTransition();
 
   const mutations = useMutations<Contact>(
     "contacts",
@@ -123,7 +159,9 @@ export function ContactsScreen({
         ? true
         : tagFilter === UNTAGGED
           ? contact.tags.length === 0
-          : contact.tags.includes(tagFilter as ContactTag),
+          : tagFilter === ZNT
+            ? customers.has(contact.id)
+            : contact.tags.includes(tagFilter as ContactTag),
     )
     .filter(
       (contact) =>
@@ -248,7 +286,9 @@ export function ContactsScreen({
       ? undefined
       : tagFilter === UNTAGGED
         ? "Untagged"
-        : TAG_LABELS[tagFilter as ContactTag];
+        : tagFilter === ZNT
+          ? "ZNT customers"
+          : TAG_LABELS[tagFilter as ContactTag];
   const narrowed = filterLabel !== undefined || needle !== "";
 
   function clearFilters() {
@@ -260,6 +300,7 @@ export function ContactsScreen({
   function lineFor(contact: Contact): string {
     return [
       contact.company,
+      customers.has(contact.id) ? "ZNT customer" : undefined,
       // Emergency is the row's chip, so it is not said twice.
       contact.tags
         .filter((tag) => tag !== "emergency")
@@ -273,6 +314,7 @@ export function ContactsScreen({
 
   const chips = [
     { key: "", label: "All" },
+    ...(customers.size === 0 ? [] : [{ key: ZNT, label: "ZNT customers" }]),
     ...CHIP_TAGS.map((tag) => ({ key: tag as string, label: TAG_LABELS[tag] })),
     // Only offered while somebody is untagged: a chip that always finds no one
     // is a control that teaches people to ignore the row.
@@ -285,8 +327,8 @@ export function ContactsScreen({
     <div className="pb-20 sm:pb-0">
       <PageBody>
         <PageHeader
-          title="Contacts"
-          subtitle={`${contacts.length} ${contacts.length === 1 ? "person" : "people"} · ${vets.length} ${vets.length === 1 ? "vet" : "vets"} · ${emergency.length} emergency`}
+          title="People"
+          subtitle={`${contacts.length} ${contacts.length === 1 ? "person" : "people"} · ${customers.size} ZNT ${customers.size === 1 ? "customer" : "customers"} · ${vets.length} ${vets.length === 1 ? "vet" : "vets"} · ${emergency.length} emergency`}
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
@@ -428,7 +470,7 @@ export function ContactsScreen({
                     </span>
                     {contact.tags.includes("emergency") ? (
                       <Pill tone="danger">Emergency</Pill>
-                    ) : contact.tags.length === 0 ? (
+                    ) : contact.tags.length === 0 && !customers.has(contact.id) ? (
                       <Pill tone="action">Untagged</Pill>
                     ) : null}
                   </button>
@@ -492,6 +534,7 @@ export function ContactsScreen({
             value={tagFilter}
             options={[
               { value: "", label: "Every tag" },
+              { value: ZNT, label: "ZNT customers" },
               ...CONTACT_TAGS.map((tag) => ({ value: tag, label: TAG_LABELS[tag] })),
               { value: UNTAGGED, label: "Untagged" },
             ]}
@@ -553,6 +596,17 @@ export function ContactsScreen({
               </Button>
               <Button onClick={() => setOpened(undefined)}>Close</Button>
               <Button
+                variant="ghost"
+                onClick={() => {
+                  setOpened(undefined);
+                  setMergeInto("");
+                  setMergeError(undefined);
+                  setMerging(current);
+                }}
+              >
+                Merge
+              </Button>
+              <Button
                 variant="danger"
                 className="ml-auto"
                 onClick={() => {
@@ -567,6 +621,78 @@ export function ContactsScreen({
           }
         >
           <ContactDetail contact={current} propertyId={propertyId} />
+        </Modal>
+      )}
+      {merging === undefined ? null : (
+        <Modal
+          placement="side"
+          title={`Merge ${merging.name}`}
+          description="For when one person is on the list twice."
+          onClose={() => setMerging(undefined)}
+          footer={
+            <>
+              <Button
+                variant="primary"
+                busy={mergePending}
+                disabled={mergeInto === ""}
+                onClick={() => {
+                  const from = merging;
+                  const into = contacts.find((held) => held.id === mergeInto);
+                  if (into === undefined) {
+                    setMergeError("Choose who to keep.");
+                    return;
+                  }
+                  startMerge(async () => {
+                    const result = await mergeOwner(from.id, into.id);
+                    if (!result.ok) {
+                      setMergeError(result.error);
+                      return;
+                    }
+                    setMerging(undefined);
+                    void syncNow();
+                    show({ message: `${from.name} merged into ${into.name}`, tone: "success" });
+                  });
+                }}
+              >
+                {mergeInto === ""
+                  ? "Merge"
+                  : `Merge into ${contacts.find((held) => held.id === mergeInto)?.name ?? ""}`}
+              </Button>
+              <Button onClick={() => setMerging(undefined)}>Cancel</Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-density">
+            <Select
+              label="Keep this one"
+              value={mergeInto}
+              options={[
+                { value: "", label: "Choose a person" },
+                ...contacts
+                  .filter((held) => held.id !== merging.id)
+                  .sort((left, right) => left.name.localeCompare(right.name))
+                  .map((held) => ({
+                    value: held.id,
+                    label:
+                      held.company === undefined ? held.name : `${held.name} (${held.company})`,
+                  })),
+              ]}
+              onChange={(event) => {
+                setMergeInto(event.target.value);
+                setMergeError(undefined);
+              }}
+            />
+            <p className="max-w-[65ch] text-density text-muted">
+              Their cows, groups, straws, purchases, records and login move to the person you keep,
+              along with any phone, email or tag that person did not have. {merging.name} then goes
+              to Trash.
+            </p>
+            {mergeError === undefined ? null : (
+              <p role="alert" className="text-density text-danger">
+                {mergeError}
+              </p>
+            )}
+          </div>
         </Modal>
       )}
     </div>

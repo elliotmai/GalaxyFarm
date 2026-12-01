@@ -229,11 +229,30 @@ export function ZntScreen({
 
       <div className="mt-8">
         <BreederLinkSection
-          title="Links for Dad and the office"
-          description="Neither needs an account. A link for his phone opens his breeding page; a link for the office tablet opens the office screen. Stop a link and it stops working on the next tap."
-          offerOffice
+          title="A link for Dad's phone"
+          description="No account needed. The link opens his breeding page. Stop it and it stops working on the next tap."
         />
       </div>
+
+      <section
+        aria-labelledby="znt-office-tablet"
+        className="mt-8 flex flex-col gap-2 rounded-density border border-rule bg-panel p-density"
+      >
+        <h2 id="znt-office-tablet" className="text-ink">
+          The office tablet
+        </h2>
+        <p className="max-w-[65ch] text-density text-muted">
+          Pair it like a barn screen: in Settings, Devices, add a screen and type its code on the
+          tablet. Then lock it to the ZNT Office board. It stays signed in, shows the group, the
+          board and the tank, and you can stop it from Settings if it goes missing.
+        </p>
+        <Link
+          href="/admin/settings"
+          className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+        >
+          Open Settings
+        </Link>
+      </section>
     </>
   );
 }

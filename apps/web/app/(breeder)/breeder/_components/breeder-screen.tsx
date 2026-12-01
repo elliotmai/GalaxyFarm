@@ -11,6 +11,7 @@ import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breede
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
 
 import { BullPicker } from "./bull-picker";
+import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 
 /**
  * The breeder's page, in the order he works it: who to breed now, then
@@ -40,20 +41,6 @@ function time(date: Date): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-/** "This evening", "Tomorrow morning": how he would say when to breed her. */
-function slot(breedBy: Date, when: "AM" | "PM", now: Date): string {
-  const at = new Date(breedBy);
-  const days = Math.round(
-    (new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() -
-      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
-      86_400_000,
-  );
-  const part = when === "AM" ? "morning" : "evening";
-  if (days <= 0) return `This ${part}`;
-  if (days === 1) return `Tomorrow ${part}`;
-  return `${at.toLocaleDateString(undefined, { weekday: "long" })} ${part}`;
 }
 
 const TAG =
@@ -185,52 +172,50 @@ export function BreederScreen({ view, unavailable }: { view: BreederView; unavai
           <p className="text-density text-muted">Nobody in heat right now.</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {[...new Set(view.needsBred.map((hot) => slot(hot.breedBy, hot.when, new Date())))].map(
-              (heading) => (
-                <div key={heading} className="flex flex-col gap-2">
-                  <h3 className="text-density font-semibold text-ink" suppressHydrationWarning>
-                    {heading}
-                  </h3>
-                  <ul className="flex flex-col gap-3">
-                    {view.needsBred
-                      .filter((hot) => slot(hot.breedBy, hot.when, new Date()) === heading)
-                      .map((hot) => (
-                        <li key={hot.id} className="flex flex-col gap-2">
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
-                            <span className="flex flex-col">
-                              <span className="font-heading text-3xl font-semibold tabular-nums">
-                                {hot.tag}
-                              </span>
-                              <span className="text-density text-ink">
-                                {hot.standing ? "Seen standing" : "Heat patch"}{" "}
-                                {time(hot.firstSeen)}
-                              </span>
-                              <span className="text-density font-semibold text-ink">
-                                Breed by {time(hot.breedBy)}
-                              </span>
-                              {sireFor(hot.id) === undefined ? null : (
-                                <span className="text-density text-ink">To {sireFor(hot.id)}</span>
-                              )}
-                            </span>
-                            {choosing?.id === hot.id && choosing.from === "heat" ? null : (
-                              <Button
-                                variant="primary"
-                                disabled={pending}
-                                onClick={() =>
-                                  setChoosing({ id: hot.id, mode: "breed", from: "heat" })
-                                }
-                              >
-                                Mark bred
-                              </Button>
-                            )}
-                          </div>
-                          {picker(hot.id, hot.tag, "heat")}
-                        </li>
-                      ))}
-                  </ul>
-                </div>
+            {[
+              ...new Set(
+                view.needsBred.map((hot) => batchLabel(hot.batchAt, hot.late, new Date())),
               ),
-            )}
+            ].map((heading) => (
+              <div key={heading} className="flex flex-col gap-2">
+                <h3 className="text-density font-semibold text-ink" suppressHydrationWarning>
+                  {heading}
+                </h3>
+                <ul className="flex flex-col gap-3">
+                  {view.needsBred
+                    .filter((hot) => batchLabel(hot.batchAt, hot.late, new Date()) === heading)
+                    .map((hot) => (
+                      <li key={hot.id} className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
+                          <span className="flex flex-col">
+                            <span className="font-heading text-3xl font-semibold tabular-nums">
+                              {hot.tag}
+                            </span>
+                            <span className="text-density text-ink">
+                              {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
+                            </span>
+                            {sireFor(hot.id) === undefined ? null : (
+                              <span className="text-density text-ink">To {sireFor(hot.id)}</span>
+                            )}
+                          </span>
+                          {choosing?.id === hot.id && choosing.from === "heat" ? null : (
+                            <Button
+                              variant="primary"
+                              disabled={pending}
+                              onClick={() =>
+                                setChoosing({ id: hot.id, mode: "breed", from: "heat" })
+                              }
+                            >
+                              Mark bred
+                            </Button>
+                          )}
+                        </div>
+                        {picker(hot.id, hot.tag, "heat")}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
           </div>
         )}
         {view.watch.length === 0 ? null : (

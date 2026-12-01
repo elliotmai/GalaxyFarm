@@ -783,4 +783,5 @@ export const KIOSK_BOARD_COVERAGE: Readonly<Record<string, string>> = {
   "Egg Quick-Entry": "/kiosk/eggs",
   "Program Day Sheet": "/kiosk/program-day",
   "Housesitter Mode": "/kiosk/housesitter",
+  "ZNT Office": "/kiosk/office",
 };

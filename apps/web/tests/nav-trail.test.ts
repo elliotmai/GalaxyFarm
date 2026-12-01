@@ -103,7 +103,7 @@ describe("a page opened cold", () => {
   });
 
   it("goes back to More from a page listed there", () => {
-    expect(parentOf("/admin/breeding")?.href).toBe("/admin/more");
+    expect(parentOf("/admin/calendar")?.href).toBe("/admin/more");
   });
 
   it("needs nothing on a tab's landing or a section the strip already shows", () => {

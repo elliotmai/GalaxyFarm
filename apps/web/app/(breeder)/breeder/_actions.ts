@@ -20,6 +20,7 @@ import {
   unwipeNote,
   wipeNote,
 } from "@/lib/office-store";
+import { isDeviceLive } from "@/lib/device-store";
 import { findUser } from "@/lib/user-store";
 
 /**
@@ -36,6 +37,13 @@ const REFUSED = "This link no longer works. Ask for a new one.";
 async function breeder(): Promise<{ actor: Actor; deviceId: string } | undefined> {
   const actor = await currentActor();
   if (actor === undefined || !can(actor, "breeding.log", new Date())) return undefined;
+  // The office tablet, paired like a barn screen: only while it is not revoked.
+  if (actor.role === "kiosk") {
+    const device = actor.deviceId;
+    if (device === undefined || !isUlid(device)) return undefined;
+    if (!(await isDeviceLive(device, actor.propertyId))) return undefined;
+    return { actor, deviceId: `kiosk:${device}` };
+  }
   // An owner or member trying the page out writes as themselves.
   if (actor.role !== "breeder") return { actor, deviceId: `person:${actor.id}` };
   const linkId = actor.breederLinkId;
@@ -71,6 +79,7 @@ export async function logHeat(input: {
     standing: input.standing === true,
   });
   revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
 
@@ -95,6 +104,7 @@ export async function markBred(input: {
     ...(typeof input.note === "string" ? { note: input.note } : {}),
   });
   revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
   refreshOffice();
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
@@ -117,6 +127,7 @@ export async function planBull(input: {
     ...(input.strawId === undefined ? {} : { strawId: input.strawId as Ulid }),
   });
   revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
   refreshOffice();
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
@@ -138,6 +149,7 @@ export async function tickFeeding(input: {
     done: input.done === true,
   });
   revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
 
@@ -170,13 +182,17 @@ async function signature(who: { actor: Actor; deviceId: string }): Promise<strin
   if (who.actor.role === "breeder" && who.actor.breederLinkId !== undefined) {
     return breederLinkName(who.actor.propertyId, who.actor.breederLinkId as Ulid);
   }
+  if (who.actor.role === "kiosk") return "Office";
   const found = await findUser(who.actor.id, new Date()).catch(() => undefined);
   return found?.user.name;
 }
 
 function refreshOffice() {
   revalidatePath("/breeder/office");
+  revalidatePath("/kiosk/office");
   revalidatePath("/admin/znt");
+  // The board shows on Today too.
+  revalidatePath("/admin");
 }
 
 export async function addOfficeNote(input: { body: string }): Promise<BreederActionResult> {

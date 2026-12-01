@@ -166,6 +166,8 @@ const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, ReactNode>> = {
     </>
   ),
   housesitter: <path d="m3 14 13-10 13 10M7 12v16h18V12M13 28v-9h6v9" />,
+  // A whiteboard on an easel.
+  office: <path d="M4 5h24v15H4zM10 20l-3 8m15-8 3 8M16 20v4M9 10h9m-9 5h14" />,
 };
 
 function BoardGlyph({ slug }: { readonly slug: KioskBoardSlug }) {

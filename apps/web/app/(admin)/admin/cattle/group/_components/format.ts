@@ -44,3 +44,27 @@ export const TAG_BUTTON =
  */
 export const TAG_TILE =
   "flex min-w-16 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+
+/**
+ * A breeding batch's time as Dad would read it: "Breed at 6:15 PM today",
+ * "Breed at 5:30 AM tomorrow", or "Breed now" for a cow whose window has
+ * closed. Rounded to the quarter hour: nobody breeds at 6:07.
+ */
+export function batchLabel(at: Date, late: boolean, now: Date): string {
+  if (late || at.getTime() <= now.getTime()) return "Breed now";
+  const quarter = 15 * 60 * 1000;
+  const rounded = new Date(Math.round(at.getTime() / quarter) * quarter);
+  const days = Math.round(
+    (new Date(rounded.getFullYear(), rounded.getMonth(), rounded.getDate()).getTime() -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
+      86_400_000,
+  );
+  const time = rounded.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const day =
+    days <= 0
+      ? "today"
+      : days === 1
+        ? "tomorrow"
+        : rounded.toLocaleDateString(undefined, { weekday: "long" });
+  return `Breed at ${time} ${day}`;
+}

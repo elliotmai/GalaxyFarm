@@ -28,7 +28,7 @@ vi.mock("@/lib/change-stamp", async () => {
   };
 });
 
-const { signUpCustomer, mergeOwners } = await import("../lib/portal-store.js");
+const { signUpCustomer, mergeOwners, repointed, combined } = await import("../lib/portal-store.js");
 const { ownerCows, saveOwnerCow, removeOwnerCow, setOwnerSire } =
   await import("../lib/owner-cattle-store.js");
 const { logContact, requestsFor, createRequest, turnAwayRequest } =
@@ -471,5 +471,52 @@ describe("customers the farm adds by hand", () => {
       db,
     );
     expect(result).toEqual({ ok: false, error: "Give their name." });
+  });
+});
+
+describe("merging two entries for one person", () => {
+  const A = "01ARZ3NDEKTSV4RRFFQ69G5FA1" as Ulid;
+  const B = "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid;
+
+  it("repoints plain and nested fields, and leaves others alone", () => {
+    expect(repointed({ ownerId: A, other: A }, ["ownerId"], A, B)).toEqual({
+      ownerId: B,
+      other: A,
+    });
+    expect(
+      repointed({ cutLines: [{ buyerId: A }, { buyerId: B }] }, ["cutLines.buyerId"], A, B),
+    ).toEqual({ cutLines: [{ buyerId: B }, { buyerId: B }] });
+    expect(repointed({ ownerId: B }, ["ownerId"], A, B)).toBeUndefined();
+  });
+
+  it("keeps the phones, emails and tags only the duplicate had", () => {
+    const base = {
+      id: B,
+      propertyId: PROPERTY,
+      createdAt: MADE,
+      updatedAt: MADE,
+      name: "Edwin Waller",
+      phones: [{ label: "", number: "555-0100" }],
+      emails: [{ label: "", address: "E@x.com" }],
+      tags: ["buyer"],
+    } as unknown as Contact;
+    const dupe = {
+      ...base,
+      id: A,
+      name: "Edwin",
+      phones: [
+        { label: "", number: "555-0100" },
+        { label: "cell", number: "555-0199" },
+      ],
+      emails: [{ label: "", address: "e@x.com" }],
+      tags: ["hauler"],
+      notes: "Brings his own trailer",
+    } as unknown as Contact;
+    const kept = combined(base, dupe);
+    expect(kept.name).toBe("Edwin Waller");
+    expect(kept.phones.map((phone) => phone.number)).toEqual(["555-0100", "555-0199"]);
+    expect(kept.emails).toHaveLength(1);
+    expect(kept.tags).toEqual(["buyer", "hauler"]);
+    expect(kept.notes).toBe("Brings his own trailer");
   });
 });

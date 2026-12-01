@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Ulid } from "@galaxy-farm/core";
 
 import {
+  breedingBatches,
   breedingGroupSchema,
   breedingRecordSchema,
   catchList,
@@ -219,5 +220,51 @@ describe("the records", () => {
     };
     expect(breedingGroupSchema.safeParse({ ...base, name: " " }).success).toBe(false);
     expect(breedingGroupSchema.safeParse({ ...base, name: "December group" }).success).toBe(true);
+  });
+});
+
+describe("breeding batches", () => {
+  const hot = (n: number, firstSeen: Date) => ({
+    cow: { id: id(n) },
+    heat: { first: firstSeen, last: firstSeen, standing: true, count: 1 },
+    breedBy: new Date(firstSeen.getTime() + 12 * 3600_000),
+  });
+
+  it("puts cows seen a few hours apart in one batch", () => {
+    const now = at(10, 7);
+    const batches = breedingBatches(
+      [hot(1, at(10, 6)), hot(2, at(10, 9)), hot(3, at(10, 11))],
+      now,
+    );
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.cows).toHaveLength(3);
+    // Inside every window: after 11 + 6 = 17:00, before 6 + 18 = 24:00.
+    expect(batches[0]!.at.getTime()).toBeGreaterThanOrEqual(at(10, 17).getTime());
+    expect(batches[0]!.at.getTime()).toBeLessThanOrEqual(at(11, 0).getTime());
+  });
+
+  it("splits cows whose windows do not overlap, and misses none", () => {
+    const now = at(10, 5);
+    const batches = breedingBatches(
+      [hot(1, at(10, 4)), hot(2, at(10, 6)), hot(3, at(10, 20)), hot(4, at(11, 1))],
+      now,
+    );
+    expect(batches).toHaveLength(2);
+    expect(batches.flatMap((batch) => batch.cows.map((c) => c.cow.id)).sort()).toEqual(
+      [id(1), id(2), id(3), id(4)].sort(),
+    );
+    for (const batch of batches) {
+      for (const { heat } of batch.cows) {
+        expect(batch.at.getTime()).toBeGreaterThanOrEqual(heat.first.getTime() + 6 * 3600_000);
+        expect(batch.at.getTime()).toBeLessThanOrEqual(heat.first.getTime() + 18 * 3600_000);
+      }
+    }
+  });
+
+  it("breeds a cow whose window has closed straight away", () => {
+    const now = at(11, 9);
+    const [batch] = breedingBatches([hot(1, at(10, 6))], now);
+    expect(batch!.late).toBe(true);
+    expect(batch!.at.getTime()).toBe(now.getTime());
   });
 });

@@ -23,6 +23,7 @@ import {
   heatRecordSchema,
   liveHeat,
   needsBred,
+  breedingBatches,
   phaseOf,
   type BreedingGroup,
   type BreedingRecord,
@@ -237,10 +238,12 @@ export interface BreederView {
     readonly firstSeen: Date;
     readonly breedBy: Date;
     /**
-     * The AM/PM rule, as he reads it: seen in the morning, bred that
-     * evening; seen in the evening, bred next morning.
+     * Her breeding batch: the fewest breeding times that catch every cow in
+     * heat (`breedingBatches`). Cows with the same `batchAt` are bred together.
      */
-    readonly when: "AM" | "PM";
+    readonly batchAt: Date;
+    /** Her window has already closed: breed her now. */
+    readonly late: boolean;
   }[];
   readonly watch: readonly string[];
   readonly cows: readonly BreederCow[];
@@ -412,16 +415,17 @@ export async function breederView(
   return {
     group: { name: group.name, startsOn: clock.off(group.startsOn), phase, day },
     // Back to real instants for the browser, which shows them in its own zone.
-    needsBred: inHeat.map(({ cow, heat, breedBy }) => ({
-      id: cow.id,
-      tag: tagOf(cow),
-      standing: heat.standing,
-      firstSeen: clock.off(heat.first),
-      breedBy: clock.off(breedBy),
-      // breedBy is on the farm's wall clock here (built in local time), so
-      // its hours are the farm's.
-      when: breedBy.getHours() < 12 ? ("AM" as const) : ("PM" as const),
-    })),
+    needsBred: breedingBatches(inHeat, wallNow).flatMap((batch) =>
+      batch.cows.map(({ cow, heat, breedBy }) => ({
+        id: cow.id,
+        tag: tagOf(cow),
+        standing: heat.standing,
+        firstSeen: clock.off(heat.first),
+        breedBy: clock.off(breedBy),
+        batchAt: clock.off(batch.at),
+        late: batch.late,
+      })),
+    ),
     watch: watch.map(tagOf),
     cows,
     visits,

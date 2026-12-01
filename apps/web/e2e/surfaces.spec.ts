@@ -116,7 +116,7 @@ test.describe("kiosk surface", () => {
       "flying-auto",
     );
     await expect(page.locator(".gf-kiosk-masthead")).toBeVisible();
-    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(6);
+    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(7);
 
     const penBoard = page.getByRole("link", { name: "Pen Board" });
     await expect(penBoard).toBeVisible();

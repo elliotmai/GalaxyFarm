@@ -24,6 +24,14 @@ const stored = vi.hoisted(() => ({
   current: {} as Record<string, readonly unknown[]>,
 }));
 
+// The office whiteboard on Today writes through the breeder's server actions,
+// which load next-auth; nothing here presses them.
+vi.mock("@/app/(breeder)/breeder/_actions", () => ({
+  addOfficeNote: vi.fn(),
+  wipeOfficeNote: vi.fn(),
+  pinOfficeNote: vi.fn(),
+}));
+
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
   useRecord: () => ({ record: undefined, loading: false }),

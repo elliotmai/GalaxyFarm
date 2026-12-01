@@ -1,8 +1,11 @@
 import {
   choreCalendarEntries,
+  EVENT_KIND_MODULE,
   openAssignments,
+  projectedId,
   type Animal,
   type CalendarEntry,
+  type Contact,
   type CalendarModule,
   type ChoreTemplate,
   type FeedingPlan,
@@ -12,9 +15,14 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import {
+  BREEDING_DAYS,
   cattleCalendarEntries,
+  groupDay,
   ourBreedings,
+  STEP_DAYS,
+  type BreedingGroup,
   type BreedingRecord,
+  type GroupDropOff,
   type CalvingRecord,
   type HealthRecord,
   type MedInventory,
@@ -91,6 +99,10 @@ export interface CalendarSources {
   readonly plantings?: readonly Planting[];
   readonly varieties?: readonly Variety[];
   readonly crops?: readonly Crop[];
+  /** ZNT's breeding groups, drop-offs and owners; optional like the garden's. */
+  readonly groups?: readonly BreedingGroup[];
+  readonly dropOffs?: readonly GroupDropOff[];
+  readonly contacts?: readonly Contact[];
 }
 
 export interface CalendarHorizon {
@@ -144,7 +156,70 @@ export function projectedCalendarEntries(
       horizon.now,
     ),
     ...gardenEntries(sources),
+    ...groupEntries(sources),
   ];
+}
+
+/**
+ * The breeding groups' dates (spec §5.2): CIDR in, CIDR out and Lutalyse, the
+ * breeding days as a window, and each owner's drop-off and pick-up. The dates
+ * Dad writes on the whiteboard's group table, worked out from the CIDR-in day
+ * so they cannot be copied wrong.
+ */
+export function groupEntries(
+  sources: Pick<CalendarSources, "groups" | "dropOffs" | "contacts">,
+): CalendarEntry[] {
+  const names = new Map((sources.contacts ?? []).map((contact) => [contact.id, contact.name]));
+  const entries: CalendarEntry[] = [];
+  for (const group of sources.groups ?? []) {
+    const step = (key: string, title: string, at: Date, endAt?: Date): CalendarEntry => ({
+      id: `${projectedId("breeding_protocol_step", "breedingGroups", group.id)}:${key}`,
+      kind: "breeding_protocol_step",
+      module: EVENT_KIND_MODULE.breeding_protocol_step,
+      title: `${group.name}: ${title}`,
+      at,
+      ...(endAt === undefined ? {} : { endAt }),
+      allDay: true,
+      source: { entity: "breedingGroups", id: group.id },
+    });
+    entries.push(
+      step("cidr_in", "CIDR in", groupDay(group, STEP_DAYS.cidr_in)),
+      step("cidr_out", "CIDR out and Lutalyse", groupDay(group, STEP_DAYS.cidr_out)),
+      step(
+        "breed",
+        "breeding days",
+        groupDay(group, BREEDING_DAYS.from),
+        groupDay(group, BREEDING_DAYS.to + 1),
+      ),
+    );
+  }
+  for (const drop of sources.dropOffs ?? []) {
+    const owner = names.get(drop.ownerId) ?? "A customer";
+    if (drop.droppedOffOn !== undefined) {
+      entries.push({
+        id: projectedId("drop_off", "groupDropOffs", drop.id),
+        kind: "drop_off",
+        module: EVENT_KIND_MODULE.drop_off,
+        title: `${owner} drops off`,
+        at: drop.droppedOffOn,
+        allDay: true,
+        source: { entity: "groupDropOffs", id: drop.id },
+      });
+    }
+    const pickUp = drop.pickedUpOn ?? drop.pickUpOn;
+    if (pickUp !== undefined) {
+      entries.push({
+        id: projectedId("pickup_estimate", "groupDropOffs", drop.id),
+        kind: "pickup_estimate",
+        module: EVENT_KIND_MODULE.pickup_estimate,
+        title: `${owner} picks up`,
+        at: pickUp,
+        allDay: true,
+        source: { entity: "groupDropOffs", id: drop.id },
+      });
+    }
+  }
+  return entries;
 }
 
 function gardenEntries(sources: CalendarSources) {

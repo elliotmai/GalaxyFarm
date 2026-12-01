@@ -111,8 +111,17 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
 
   // §4.4: read plus a whitelist. A barn screen is unattended and unlocked, so
   // it can log what it is for and nothing else. Anything further wants a PIN,
-  // which elevates the actor rather than widening the device.
-  kiosk: ["records.read", "care.read", "chores.complete", "eggs.log", "animals.move"],
+  // which elevates the actor rather than widening the device. Breeding is on
+  // the list for the ZNT office tablet: heats, breedings and the whiteboard,
+  // the same narrow writes the breeder's link has.
+  kiosk: [
+    "records.read",
+    "care.read",
+    "chores.complete",
+    "eggs.log",
+    "animals.move",
+    "breeding.log",
+  ],
 
   // The man who breeds the group, on a link rather than an account: he is not
   // part of the household. Heats, breedings and the group's feeding, all

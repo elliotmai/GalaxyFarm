@@ -6,6 +6,7 @@ import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import type { NotificationSetting, Ulid } from "@galaxy-farm/core";
 
 import { AppearanceSetting } from "@/app/(admin)/admin/settings/_components/appearance-setting";
+import { TodayFocusSetting } from "@/app/(admin)/admin/settings/_components/today-focus-setting";
 import { BrandingScreen } from "@/app/(admin)/admin/settings/_components/branding-screen";
 import { ConnectedAppsScreen } from "@/app/(admin)/admin/settings/_components/connected-apps-screen";
 import { DevicesScreen } from "@/app/(admin)/admin/settings/_components/devices-screen";
@@ -159,6 +160,7 @@ export function SettingsScreen({
       {/* Above the tabs because it is the one setting every person changes
           for themselves, and it should not hide behind a farm-level tab. */}
       <AppearanceSetting />
+      <TodayFocusSetting />
 
       <Tabs tabs={tabs} label="Settings">
         {(active) => (
