@@ -58,8 +58,7 @@ const LINKS: readonly { href: string; label: string }[] = [
   { href: "/admin/cattle/ancestors", label: "Ancestors" },
   { href: "/admin/cattle/supplies", label: "Semen tank" },
   { href: "/admin/cattle/catalog", label: "Catalog" },
-  { href: "/admin/cattle/breeding", label: "Breeding log" },
-  { href: "/admin/cattle/roadmap", label: "Roadmap" },
+  { href: "/admin/cattle/roadmap", label: "Long-term roadmap" },
 ];
 
 /** The picker value a plan's sire reads back as — the straw, if it named one. */
