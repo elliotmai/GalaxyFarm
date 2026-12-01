@@ -22,6 +22,7 @@ import type { Flock } from "@galaxy-farm/module-poultry";
 import { NAV, SUB_SECTIONS, UTILITY } from "@/app/(admin)/_components/nav-groups";
 import { animalHref, horseHref, petHref } from "@/lib/animal-slug";
 import { flockHref } from "@/lib/flock-slug";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import type { LocalStoreName } from "@/lib/local/store";
 import { appPathFromLink } from "@/lib/share";
@@ -174,10 +175,11 @@ function SearchPalette({
   // before typing would be one tap too many.
   useEffect(() => input.current?.focus(), []);
 
+  const label = useAnimalLabel(propertyId);
   const animals = useHits<Animal>("animals", propertyId, words, (animal) => ({
     key: animal.id,
     href: animalPage(animal),
-    title: displayNameOr(animal, "Untagged"),
+    title: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
     line: [
       animal.tagNumber === undefined ? undefined : `Tag ${animal.tagNumber}`,
       animal.species,

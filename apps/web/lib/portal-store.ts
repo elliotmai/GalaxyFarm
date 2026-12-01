@@ -6,6 +6,7 @@ import {
   type BaseRecord,
   type Contact,
   type Ulid,
+  splitFullName,
 } from "@galaxy-farm/core";
 import {
   properties,
@@ -114,6 +115,8 @@ export async function signUpCustomer(
     createdAt: now,
     updatedAt: now,
     name,
+    // Their cattle go by the last name: the Waller 52 cow (Eli, 2026-12-01).
+    ...splitFullName(name),
     tags: ["customer"],
     phones: phone === undefined ? [] : [{ label: "Mobile", number: phone }],
     emails: [{ label: "Email", address: email }],

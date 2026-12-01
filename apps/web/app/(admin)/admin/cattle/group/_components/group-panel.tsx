@@ -38,7 +38,7 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { BreederLinkSection } from "./breeder-link-section";
-import { formatDay, cowLabel } from "./format";
+import { cowLabel, formatDay, ownerCowLabel } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -142,7 +142,7 @@ function SemenToOrder({ api }: { api: GroupApi }) {
         continue;
       }
       const sire = plan.sireName ?? "Sire not picked";
-      bySire.set(sire, [...(bySire.get(sire) ?? []), cowLabel(cow)]);
+      bySire.set(sire, [...(bySire.get(sire) ?? []), ownerCowLabel(cow, api.contacts)]);
     }
   }
   if (bySire.size === 0) return null;
@@ -745,7 +745,7 @@ function AddOwner({
   return (
     <Modal
       title="Add owner and cattle"
-      description="Pick a customer or type a new name. How many head is enough; tags can be put in later from their card."
+      description="Pick a customer or type a new owner's first and last name. How many head is enough; tags can be put in later from their card."
       onClose={onDone}
       footer={
         <>
@@ -765,7 +765,7 @@ function AddOwner({
           label="Owner"
           value={owner}
           onChange={setOwner}
-          placeholder="Choose or type a name"
+          placeholder="Choose, or type first and last name"
           options={customers.map((contact) => ({ value: contact.id, label: contact.name }))}
           allowCustom={(typed) => `New owner: ${typed}`}
           required

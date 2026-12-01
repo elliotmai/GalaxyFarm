@@ -18,7 +18,7 @@ import {
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
-import { batchLabel, formatDay, formatTime, cowLabel } from "./format";
+import { batchLabel, cowLabel, formatDay, formatTime, ownerCowLabel, ownerSurname } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -96,7 +96,9 @@ function StepJob({
     for (const cow of cows) made.push(...(await api.markStep([cow.id], job.left(cow))));
     setBusy(false);
     const who =
-      cows.length === 1 && cows[0] !== undefined ? cowLabel(cows[0]) : `${cows.length} head`;
+      cows.length === 1 && cows[0] !== undefined
+        ? ownerCowLabel(cows[0], api.contacts)
+        : `${cows.length} head`;
     show({
       message: `${job.label}: ${who} done`,
       tone: "success",
@@ -144,8 +146,9 @@ function StepJob({
                 {cow.ownership === "own" ? (
                   <Pill tone="identity">Ours</Pill>
                 ) : (
-                  <span className="text-sm text-muted">
-                    {api.contacts.find((contact) => contact.id === cow.ownerId)?.name ?? ""}
+                  // The owner's last name beside the tag: "Waller", for the Waller 52 cow.
+                  <span className="text-sm font-semibold text-ink">
+                    {ownerSurname(cow.ownerId, api.contacts) ?? ""}
                   </span>
                 )}
                 {left.length < job.steps.length ? (
@@ -177,11 +180,11 @@ function BreedJob({
   async function bred(cow: Animal) {
     const result = await api.markBred(cow.id, new Date());
     if (!result.ok) {
-      show({ message: `Could not mark ${cowLabel(cow)} bred`, tone: "danger" });
+      show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
       return;
     }
     show({
-      message: `${cowLabel(cow)} marked bred`,
+      message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
     });

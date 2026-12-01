@@ -4,7 +4,6 @@ import { useMemo, useState, useTransition } from "react";
 
 import { Button, Card, Modal, PageBody, SafetyBadge, useToast } from "@galaxy-farm/ui";
 import {
-  displayNameOr,
   effectiveSafetyLevel,
   isOnFarm,
   occupantsOf,
@@ -19,6 +18,7 @@ import { penAssignments } from "@galaxy-farm/module-pets";
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { moveKioskAnimal } from "@/app/(kiosk)/kiosk/_actions";
 import { useSyncEngine } from "@/app/_components/sync-provider";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -43,6 +43,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
 
+  const label = useAnimalLabel(propertyId);
   const animalsById = useMemo(() => new Map(animals.map((a) => [a.id, a])), [animals]);
   const now = useMemo(() => new Date(), []);
 
@@ -79,7 +80,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       // the tap feel like it did something, rather than a card that only
       // catches up to itself a minute later.
       await syncNow();
-      show({ message: `${displayNameOr(moving, "Animal")} moved.`, tone: "success" });
+      show({ message: `${label(moving)} moved.`, tone: "success" });
     });
   }
 
@@ -126,7 +127,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                           onClick={() => setMoving(animal)}
                           className="min-h-target w-full rounded-density border border-edge px-3 text-left text-density text-ink hover:border-action"
                         >
-                          {displayNameOr(animal, "Unnamed")}
+                          {label(animal)}
                         </button>
                       </li>
                     ))}
@@ -139,10 +140,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       )}
 
       {moving === undefined ? null : (
-        <Modal
-          title={`Move ${displayNameOr(moving, "this animal")}`}
-          onClose={() => setMoving(undefined)}
-        >
+        <Modal title={`Move ${label(moving)}`} onClose={() => setMoving(undefined)}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {activeZones.map((zone) => (
               <Button key={zone.id} disabled={pending} onClick={() => move(zone.id)}>

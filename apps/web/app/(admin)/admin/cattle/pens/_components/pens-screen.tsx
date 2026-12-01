@@ -15,6 +15,7 @@ import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { cattlePens } from "@/lib/cattle-pens";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -36,6 +37,7 @@ export function PensScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
 
+  const label = useAnimalLabel(propertyId);
   const pens = useMemo(() => {
     const asOf = new Date();
     const calved = damsThatHaveCalved(calvings, breedings);
@@ -46,8 +48,9 @@ export function PensScreen({ propertyId }: { readonly propertyId: Ulid }) {
       plans,
       feeds,
       classOf: (animal) => cattleClass(animal, asOf, { hasCalved: calved.has(animal.id) }),
+      labelOf: label,
     });
-  }, [animals, zones, assignments, plans, feeds, calvings, breedings]);
+  }, [animals, zones, assignments, plans, feeds, calvings, breedings, label]);
 
   const penned = pens.filter((pen) => pen.zone !== undefined);
   const head = pens.reduce((sum, pen) => sum + pen.animals.length, 0);

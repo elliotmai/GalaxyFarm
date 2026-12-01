@@ -1,4 +1,11 @@
-import { contactSchema, encodeUlid, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  contactSchema,
+  encodeUlid,
+  type Animal,
+  type Contact,
+  type Ulid,
+  splitFullName,
+} from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   GROUP_SERVICES,
@@ -364,6 +371,8 @@ export async function addCustomerByHand(
       createdAt: now,
       updatedAt: now,
       name,
+      // Their cattle go by the last name: the Waller 52 cow (Eli, 2026-12-01).
+      ...splitFullName(name),
       tags: ["customer"],
       phones: phone === undefined ? [] : [{ label: "Mobile", number: phone }],
       emails: email === undefined ? [] : [{ label: "Email", address: email }],

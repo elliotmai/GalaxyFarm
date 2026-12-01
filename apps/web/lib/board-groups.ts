@@ -12,6 +12,7 @@ import {
   type Role,
   type TagColor,
   type Ulid,
+  splitFullName,
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
@@ -501,6 +502,8 @@ export async function addBoardOwner(
         createdAt: now,
         updatedAt: now,
         name,
+        // Their cattle go by the last name: the Waller 52 cow (Eli, 2026-12-01).
+        ...splitFullName(name),
         tags: ["customer"],
         phones: phone === "" ? [] : [{ label: "Mobile", number: phone }],
         emails: [],

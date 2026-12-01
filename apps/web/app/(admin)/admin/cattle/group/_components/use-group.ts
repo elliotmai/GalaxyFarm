@@ -327,8 +327,13 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
       if (ownerId === undefined) {
+        // "Bob Waller": first and last, because their cattle go by the last
+        // name (the Waller 52 cow). One word is a last name alone.
+        const words = input.ownerName.trim().split(/\s+/);
         const made = await contactApi.create({
           name: input.ownerName.trim(),
+          ...(words.length > 1 ? { firstName: words.slice(0, -1).join(" ") } : {}),
+          lastName: words[words.length - 1],
           tags: ["customer"],
           phones: input.phone ? [{ label: "Mobile", number: input.phone.trim() }] : [],
           emails: [],

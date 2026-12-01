@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Checkbox, TextArea, TextInput } from "@galaxy-farm/ui";
-import { CONTACT_TAGS, type Contact, type ContactTag } from "@galaxy-farm/core";
+import { CONTACT_TAGS, fullName, type Contact, type ContactTag } from "@galaxy-farm/core";
 
 /**
  * The one form, used to add and to correct (spec §4.5 clause 1).
@@ -37,7 +37,8 @@ export interface LabelledValue {
 }
 
 export interface ContactDraft {
-  readonly name: string;
+  readonly firstName: string;
+  readonly lastName: string;
   readonly company: string;
   readonly tags: readonly ContactTag[];
   readonly phones: readonly LabelledValue[];
@@ -47,7 +48,8 @@ export interface ContactDraft {
 }
 
 export const BLANK_CONTACT: ContactDraft = {
-  name: "",
+  firstName: "",
+  lastName: "",
   company: "",
   tags: [],
   phones: [{ label: "Cell", value: "" }],
@@ -56,9 +58,27 @@ export const BLANK_CONTACT: ContactDraft = {
   notes: "",
 };
 
+/**
+ * First and last name for a contact saved before they were asked for: the
+ * last word of the name is the last name. A business with no person's name
+ * (the name is its company) keeps both blank.
+ */
+function splitName(contact: Contact): { readonly first: string; readonly last: string } {
+  if (contact.firstName !== undefined || contact.lastName !== undefined) {
+    return { first: contact.firstName ?? "", last: contact.lastName ?? "" };
+  }
+  if (contact.company !== undefined && contact.company === contact.name)
+    return { first: "", last: "" };
+  const words = contact.name.trim().split(/\s+/);
+  if (words.length === 1) return { first: words[0] ?? "", last: "" };
+  return { first: words.slice(0, -1).join(" "), last: words[words.length - 1] ?? "" };
+}
+
 export function draftFrom(contact: Contact): ContactDraft {
+  const { first, last } = splitName(contact);
   return {
-    name: contact.name,
+    firstName: first,
+    lastName: last,
     company: contact.company ?? "",
     tags: contact.tags,
     phones: contact.phones.map((phone) => ({ label: phone.label, value: phone.number })),
@@ -82,8 +102,12 @@ export function draftFrom(contact: Contact): ContactDraft {
 export function contactFields(draft: ContactDraft) {
   const text = (value: string) => (value.trim() === "" ? undefined : value.trim());
 
+  // The whole name is the person's, or the company's when there is no person.
+  const person = fullName(draft.firstName, draft.lastName);
   return {
-    name: draft.name.trim(),
+    name: person === "" ? draft.company.trim() : person,
+    firstName: text(draft.firstName),
+    lastName: text(draft.lastName),
     company: text(draft.company),
     tags: [...draft.tags],
     phones: draft.phones
@@ -118,14 +142,23 @@ export function ContactForm({
     <div className="flex flex-col gap-density">
       <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
         <TextInput
-          label="Name"
-          required
-          value={draft.name}
-          error={errors["name"]}
-          onChange={(event) => onChange({ ...draft, name: event.target.value })}
+          label="First name"
+          autoComplete="off"
+          value={draft.firstName}
+          error={errors["name"] ?? errors["firstName"]}
+          onChange={(event) => onChange({ ...draft, firstName: event.target.value })}
+        />
+        <TextInput
+          label="Last name"
+          autoComplete="off"
+          hint="A customer's cattle go by it: the Waller 52 cow."
+          value={draft.lastName}
+          error={errors["lastName"]}
+          onChange={(event) => onChange({ ...draft, lastName: event.target.value })}
         />
         <TextInput
           label="Company"
+          hint="For a business with no one person's name, leave the names blank."
           value={draft.company}
           error={errors["company"]}
           onChange={(event) => onChange({ ...draft, company: event.target.value })}

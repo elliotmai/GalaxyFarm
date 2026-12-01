@@ -52,7 +52,7 @@ const calf = {
 } as unknown as Animal;
 
 describe("showCalves", () => {
-  it("names her Name Tag, says whose she is and what day it is", () => {
+  it("calls a customer's calf by the owner's last name, says whose and what day", () => {
     const [one] = showCalves({
       enrollments: [enrollment(E1, { customerId: OWNER })],
       animals: [calf],
@@ -61,7 +61,7 @@ describe("showCalves", () => {
       date: TODAY,
     });
     expect(one).toMatchObject({
-      label: "Andromeda 6001A",
+      label: "Smiths Andromeda 6001A",
       owner: "The Smiths",
       ours: false,
       day: 3,
