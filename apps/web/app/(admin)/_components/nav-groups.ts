@@ -129,10 +129,12 @@ export const NAV: readonly NavDestination[] = [
     glyph: "◆",
     sections: [
       { href: "/admin/znt", label: "ZNT" },
-      { href: "/admin/cattle/group", label: "Breeding group" },
-      { href: "/admin/customers", label: "Customers" },
+      // One Breeding page for every cow, ours and customers': the season's
+      // group, the bull plans, and the log (Eli, 2026-12-01). Its three tabs
+      // are the strip in `SUB_SECTIONS`.
+      { href: "/admin/cattle/group", label: "Breeding" },
+      { href: "/admin/requests", label: "Requests" },
       { href: "/admin/cattle/supplies", label: "Tank" },
-      { href: "/admin/breeding", label: "Breeding plans", owns: ["/admin/breeding/"] },
       { href: "/admin/contacts", label: "People" },
     ],
   },
@@ -168,22 +170,17 @@ export const MORE: readonly MoreGroup[] = [
     ],
   },
   {
-    label: "People and boarding",
+    // The boarding pages (clients, program, schedule, forms, invoices) were
+    // listed here before any of them existed, five placeholders posing as
+    // features beside the real People and Requests. They come back, under
+    // Business, when the halter-breaking business is built.
+    label: "People",
     items: [
       {
         href: "/admin/housesitter",
         label: "Housesitter",
         hint: "The guide, trips and the sitter link",
       },
-      {
-        href: "/admin/business/clients",
-        label: "Clients",
-        hint: "Show-calf boarding clients, not ZNT customers",
-      },
-      { href: "/admin/business/program", label: "Program roster", hint: "Who is in the program" },
-      { href: "/admin/business/schedule", label: "Day schedule", hint: "The boarding day" },
-      { href: "/admin/business/forms", label: "Forms", hint: "Agreements and releases" },
-      { href: "/admin/business/invoices", label: "Invoices", hint: "What customers owe" },
     ],
   },
   {
@@ -217,7 +214,6 @@ export const UTILITY: readonly NavItem[] = MORE.flatMap((group) => group.items);
 export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/cattle": [
     { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
-    { href: "/admin/cattle/breeding", label: "Breeding" },
     { href: "/admin/cattle/calving", label: "Calving" },
     { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/weights", label: "Weights" },
@@ -225,9 +221,16 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/cattle/sales", label: "Sales" },
     { href: "/admin/cattle/ancestors", label: "Ancestors" },
     { href: "/admin/cattle/catalog", label: "Catalog" },
-    { href: "/admin/cattle/roadmap", label: "Roadmap" },
     { href: "/admin/cattle/candidates", label: "Candidates" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
+  ],
+  // The Breeding page's tabs. Long term is the genetic roadmap: the same job
+  // as Plans (which bull for which cow) over more seasons.
+  "/admin/cattle/group": [
+    { href: "/admin/cattle/group", label: "Season" },
+    { href: "/admin/breeding", label: "Plans", owns: ["/admin/breeding/"] },
+    { href: "/admin/cattle/roadmap", label: "Long term" },
+    { href: "/admin/cattle/breeding", label: "Log" },
   ],
   // Each species' page leads its own strip, and its tools follow (decision 44).
   "/admin/horses": [
@@ -387,7 +390,6 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     {
       label: "Breeding",
       views: [
-        "/admin/cattle/breeding",
         "/admin/cattle/calving",
         "/admin/cattle/ancestors",
         "/admin/cattle/catalog",
@@ -400,7 +402,7 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     },
     {
       label: "Sales",
-      views: ["/admin/cattle/sales", "/admin/cattle/roadmap"].map(cattleView),
+      views: ["/admin/cattle/sales"].map(cattleView),
     },
   ],
 };

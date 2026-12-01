@@ -1,5 +1,7 @@
 "use client";
 
+import { DotsThree, Trash } from "@phosphor-icons/react/dist/ssr";
+
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import {
@@ -431,34 +433,11 @@ function Row({
 }
 
 function MoreIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-      <circle cx="5" cy="12" r="2" />
-      <circle cx="12" cy="12" r="2" />
-      <circle cx="19" cy="12" r="2" />
-    </svg>
-  );
+  return <DotsThree aria-hidden size={18} weight="bold" />;
 }
 
 function TrashIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 7h16" />
-      <path d="M10 11v6M14 11v6" />
-      <path d="M6 7l1 13h10l1-13" />
-      <path d="M9 7V4h6v3" />
-    </svg>
-  );
+  return <Trash aria-hidden size={18} weight="regular" />;
 }
 
 function AddGoal({

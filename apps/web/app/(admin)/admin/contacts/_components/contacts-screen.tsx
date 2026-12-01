@@ -1,5 +1,7 @@
 "use client";
 
+import { Phone } from "@phosphor-icons/react/dist/ssr";
+
 import { useState, useTransition } from "react";
 
 import {
@@ -40,7 +42,7 @@ import type {
 import type { FeedPurchase } from "@galaxy-farm/module-feed";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
-import { mergeOwner } from "@/app/(admin)/admin/customers/_components/customer-actions";
+import { mergeOwner } from "@/app/(admin)/admin/requests/_components/customer-actions";
 
 import { ContactDetail } from "@/app/(admin)/admin/contacts/_components/contact-detail";
 import {
@@ -487,19 +489,7 @@ export function ContactsScreen({
                       aria-label={`Call ${contact.name}`}
                       className="mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
                     >
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-                      </svg>
+                      <Phone aria-hidden size={18} weight="regular" />
                     </a>
                   )}
                 </li>

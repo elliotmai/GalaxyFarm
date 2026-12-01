@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import { useMemo, useState } from "react";
 
 import { Button, TextInput } from "@galaxy-farm/ui";
@@ -290,17 +292,7 @@ export function WhoStep({
                         on ? "border-action bg-action text-action-ink" : "border-edge bg-panel",
                       ].join(" ")}
                     >
-                      {on ? (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M5 12l5 5 9-10"
-                            stroke="currentColor"
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      ) : null}
+                      {on ? <Check aria-hidden size={14} weight="bold" /> : null}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
                       <span className="truncate font-semibold text-ink">{displayName(animal)}</span>

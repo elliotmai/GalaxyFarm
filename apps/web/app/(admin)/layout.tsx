@@ -16,6 +16,7 @@ import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
 import { currentActor } from "@/lib/auth";
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
+import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 
 /**
  * The browser chrome, matched to the surface (spec §8 v0.9).
@@ -56,6 +57,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div data-surface="admin" data-theme="flying-day" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       <ThemeSync />
+      <RefreshOnOpen />
       <SyncProvider>
         <ToastProvider>
           <ConfirmProvider>

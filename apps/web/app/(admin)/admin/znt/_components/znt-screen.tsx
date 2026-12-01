@@ -150,11 +150,9 @@ export function ZntScreen({
           )}
         </Block>
 
-        <Block title="Customers" href="/admin/customers" action="Open customers">
+        <Block title="Requests" href="/admin/requests" action="Open requests">
           {customersUnavailable ? (
-            <p className="text-density text-danger">
-              The customer list could not be loaded just now.
-            </p>
+            <p className="text-density text-danger">The requests could not be loaded just now.</p>
           ) : (
             <>
               <div className="flex flex-wrap gap-x-8 gap-y-3">

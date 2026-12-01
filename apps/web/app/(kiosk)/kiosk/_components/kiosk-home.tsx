@@ -1,7 +1,16 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import type { ReactNode } from "react";
+import {
+  CalendarDots,
+  Chalkboard,
+  Clock,
+  Egg,
+  HouseLine,
+  ListChecks,
+  SquaresFour,
+} from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 import Link from "next/link";
 
 import {
@@ -142,40 +151,19 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
     return status;
   }, [entries, loading, eggLogs, eggsLoading]);
 }
-const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, ReactNode>> = {
-  "pen-board": <path d="M4 8h24M7 8v17m9-17v17m9-17v17M4 25h24M4 15h24" />,
-  calendar: (
-    <>
-      <path d="M7 4v5m18-5v5M5 8h22v20H5zM5 14h22" />
-      <path d="M11 19h3m5 0h3m-11 5h3m5 0h3" />
-    </>
-  ),
-  chores: (
-    <>
-      <path d="M12 7h15M12 16h15M12 25h15" />
-      <path d="m4 7 2 2 4-4m-6 11 2 2 4-4m-6 11 2 2 4-4" />
-    </>
-  ),
-  eggs: <path d="M16 3c-6 0-10 9-10 16a10 10 0 0 0 20 0c0-7-4-16-10-16Z" />,
-  "program-day": (
-    <>
-      <path d="M6 5v22m10-22v22m10-22v22M3 10h6m4 6h6m4 6h6" />
-      <circle cx="6" cy="10" r="2" />
-      <circle cx="16" cy="16" r="2" />
-      <circle cx="26" cy="22" r="2" />
-    </>
-  ),
-  housesitter: <path d="m3 14 13-10 13 10M7 12v16h18V12M13 28v-9h6v9" />,
-  // A whiteboard on an easel.
-  office: <path d="M4 5h24v15H4zM10 20l-3 8m15-8 3 8M16 20v4M9 10h9m-9 5h14" />,
+const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, Icon>> = {
+  "pen-board": SquaresFour,
+  calendar: CalendarDots,
+  chores: ListChecks,
+  eggs: Egg,
+  "program-day": Clock,
+  housesitter: HouseLine,
+  office: Chalkboard,
 };
 
 function BoardGlyph({ slug }: { readonly slug: KioskBoardSlug }) {
-  return (
-    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      {BOARD_GLYPHS[slug]}
-    </svg>
-  );
+  const Glyph = BOARD_GLYPHS[slug];
+  return <Glyph aria-hidden size="100%" weight="duotone" />;
 }
 
 /**

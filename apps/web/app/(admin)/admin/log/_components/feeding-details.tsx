@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import { useState } from "react";
 
 import { Select, TextInput, tickBoxClass, toOptions, useToast } from "@galaxy-farm/ui";
@@ -248,15 +250,5 @@ export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {
 }
 
 function Tick() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 12l5 5 9-10"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Check aria-hidden size={14} weight="bold" />;
 }

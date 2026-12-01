@@ -17,7 +17,13 @@
  */
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
-import { ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist } from "serwist";
+import {
+  ExpirationPlugin,
+  NetworkFirst,
+  NetworkOnly,
+  Serwist,
+  StaleWhileRevalidate,
+} from "serwist";
 
 import { OFFLINE_ROUTE, mayCacheDocument, parsePushPayload } from "@/lib/sw-contract";
 
@@ -90,6 +96,33 @@ const runtimeCaching: RuntimeCaching[] = [
      */
     matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/api/"),
     handler: new NetworkOnly(),
+  },
+  {
+    /**
+     * The household and kiosk screens open from the copy already on the device.
+     *
+     * Both read everything they show from the local store (§4.2), so the
+     * document is only a shell, and waiting on the server for it was the whole
+     * of the pause Eli saw opening the app: a cold function start, every time.
+     * The cached shell paints at once, the network copy replaces it in the
+     * background, and `RefreshOnOpen` re-asks the server for the few
+     * server-rendered pieces (the office board, the names behind the ticks).
+     */
+    matcher: ({ request, sameOrigin, url }) =>
+      sameOrigin &&
+      request.mode === "navigate" &&
+      (url.pathname.startsWith("/admin") || url.pathname.startsWith("/kiosk")),
+    handler: new StaleWhileRevalidate({
+      cacheName: APP_SHELL_CACHE,
+      plugins: [
+        onlyPlainDocuments,
+        new ExpirationPlugin({
+          maxEntries: 64,
+          maxAgeSeconds: APP_SHELL_MAX_AGE_SECONDS,
+          maxAgeFrom: "last-used",
+        }),
+      ],
+    }),
   },
   {
     /**

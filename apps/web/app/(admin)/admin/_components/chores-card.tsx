@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 import { Suspense, use, useState } from "react";
 
@@ -313,17 +315,7 @@ export function TickList({
                   onChange={() => void tick(entry)}
                 />
                 <span aria-hidden className={tickBoxClass(done)}>
-                  {done ? (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                      <path
-                        d="M5 12l5 5 9-10"
-                        stroke="currentColor"
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  ) : null}
+                  {done ? <Check aria-hidden size={14} weight="bold" /> : null}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span

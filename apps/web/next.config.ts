@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/admin/pets", destination: "/admin/pets/dogs/care", permanent: false },
       { source: "/admin/horses/herd", destination: "/admin/horses", permanent: false },
+      // Customers became Requests: people live in People, their asks here.
+      { source: "/admin/customers", destination: "/admin/requests", permanent: false },
     ];
   },
 

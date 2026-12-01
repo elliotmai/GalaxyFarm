@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 
 import { Pill, SafetyBadge, TagMark, tickBoxClass } from "@galaxy-farm/ui";
@@ -85,20 +87,7 @@ export function AnimalListRow({
 function Tick({ on }: { readonly on: boolean }) {
   return (
     <span aria-hidden="true" className={tickBoxClass(on)}>
-      {on ? (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 12l5 5L20 7" />
-        </svg>
-      ) : null}
+      {on ? <Check aria-hidden size={16} weight="bold" /> : null}
     </span>
   );
 }

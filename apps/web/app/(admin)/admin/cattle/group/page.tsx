@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { GroupScreen } from "@/app/(admin)/admin/cattle/group/_components/group-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Breeding group" };
+export const metadata = { title: "Breeding" };
 
 export default async function AdminCattleGroupPage() {
   const actor = await currentActor();

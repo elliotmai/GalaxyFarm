@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight, Camera, Egg, Hash, NotePencil } from "@phosphor-icons/react/dist/ssr";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId } from "react";
@@ -59,33 +61,23 @@ export function FlockActions({
         href={logHref({ kind: "eggs", flock: flockId, from: pathname })}
         className={ACTION_TILE_CLASS}
       >
-        <Icon>
-          <path d="M12 3c-3.5 0-6 5-6 9a6 6 0 0 0 12 0c0-4-2.5-9-6-9z" />
-        </Icon>
+        <Egg aria-hidden size={24} weight="duotone" className="text-action" />
         Collect eggs
       </Link>
       {panel(
         "headcount",
         "Headcount",
-        <Icon>
-          <path d="M12 4v8M8 8h8M8 18h8" />
-        </Icon>,
+        <Hash aria-hidden size={24} weight="duotone" className="text-action" />,
       )}
       {panel(
         "move",
         "Move",
-        <Icon>
-          <path d="M5 12h14" />
-          <path d="M13 6l6 6-6 6" />
-        </Icon>,
+        <ArrowRight aria-hidden size={24} weight="duotone" className="text-action" />,
       )}
       {panel(
         "note",
         "Note",
-        <Icon>
-          <path d="M6 3h9l4 4v14H6z" />
-          <path d="M9 12h7M9 16h5" />
-        </Icon>,
+        <NotePencil aria-hidden size={24} weight="duotone" className="text-action" />,
       )}
       <PhotoTile flockId={flockId} propertyId={propertyId} actorId={actorId} />
     </nav>
@@ -142,31 +134,8 @@ function PhotoTile({
         onChange={pick}
         className="sr-only"
       />
-      <Icon>
-        <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-        <circle cx="12" cy="13" r="3.5" />
-      </Icon>
+      <Camera aria-hidden size={24} weight="duotone" className="text-action" />
       {intake.busy ? "Adding…" : "Photo"}
     </label>
-  );
-}
-
-/** Line icons, one stroke weight, in the action colour — the cow page's set. */
-function Icon({ children }: { readonly children: ReactNode }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-action"
-    >
-      {children}
-    </svg>
   );
 }

@@ -119,8 +119,8 @@ export const themes = {
    * top and bottom of a phone, the kiosk masthead. Set with
    * `data-theme="flying-iron"` on the band itself, so everything inside —
    * links, the sync pill, the search box — takes these colours without a
-   * component knowing it is on navy. Brass is the band's action, which is what
-   * makes Log the one warm spot on the screen.
+   * component knowing it is on navy. A pale sky blue is the band's action, which is
+   * what makes Log the one bright spot on the screen.
    */
   "flying-iron": {
     canvas: "#17324F",
@@ -130,9 +130,9 @@ export const themes = {
     muted: "#B8C5D4",
     border: "#7E96B0",
     rule: "#2E5175",
-    action: "#D9B45E",
-    actionInk: "#1F1A14",
-    identity: "#D9B45E",
+    action: "#9CC6EC",
+    actionInk: "#10233A",
+    identity: "#9CC6EC",
     calm: "#A9C2AE",
     danger: "#F0A090",
   },

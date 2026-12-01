@@ -1,5 +1,7 @@
 "use client";
 
+import { Trash } from "@phosphor-icons/react/dist/ssr";
+
 import { useId, useMemo, useState } from "react";
 
 import {
@@ -273,24 +275,7 @@ function Weight({ lb: value }: { readonly lb: number | undefined }) {
 }
 
 function TrashIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 7h16" />
-      <path d="M10 11v6M14 11v6" />
-      <path d="M6 7l1 13h10l1-13" />
-      <path d="M9 7V4h6v3" />
-    </svg>
-  );
+  return <Trash aria-hidden size={18} weight="regular" />;
 }
 
 /**

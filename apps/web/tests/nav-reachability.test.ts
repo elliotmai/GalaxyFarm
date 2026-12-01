@@ -92,9 +92,12 @@ describe("admin nav reachability", () => {
 
   it("resolves the strip for a route that used to be a sidebar row", () => {
     // The thirteen cattle views are the case the restructure exists for.
-    expect(destinationFor("/admin/cattle/breeding")?.label).toBe("Animals");
-    expect(sectionFor("/admin/cattle/breeding")?.label).toBe("Cattle");
-    expect(SUB_SECTIONS["/admin/cattle"]?.map((s) => s.href)).toContain("/admin/cattle/breeding");
+    expect(destinationFor("/admin/cattle/calving")?.label).toBe("Animals");
+    expect(sectionFor("/admin/cattle/calving")?.label).toBe("Cattle");
+    expect(SUB_SECTIONS["/admin/cattle"]?.map((s) => s.href)).toContain("/admin/cattle/calving");
+    // Breeding is one Business page for every cow (Eli, 2026-12-01).
+    expect(destinationFor("/admin/cattle/breeding")?.label).toBe("Business");
+    expect(sectionFor("/admin/cattle/breeding")?.label).toBe("Breeding");
   });
 
   it("keeps an animal's detail page inside the herd", () => {
@@ -129,9 +132,9 @@ describe("admin nav reachability", () => {
   it("does not let a prefix swallow a sibling", () => {
     // Every cattle route starts with /admin/cattle. Without the guard, the
     // herd tab would light up while somebody is on the breeding page.
-    expect(sectionFor("/admin/cattle/breeding")?.href).toBe("/admin/cattle");
+    expect(sectionFor("/admin/cattle/calving")?.href).toBe("/admin/cattle");
     const cattleViews = SUB_SECTIONS["/admin/cattle"] ?? [];
-    const lit = cattleViews.filter((view) => view.href === "/admin/cattle/breeding");
+    const lit = cattleViews.filter((view) => view.href === "/admin/cattle/calving");
     expect(lit).toHaveLength(1);
   });
 });

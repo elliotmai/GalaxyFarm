@@ -71,13 +71,13 @@ describe("AdminNav", () => {
   it("puts what used to be the utility rail on the More page", () => {
     render(<MorePage />);
 
-    for (const label of ["Reports", "Housesitter", "Settings", "Invoices"]) {
+    for (const label of ["Reports", "Housesitter", "Settings", "Calendar"]) {
       expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
     }
   });
 
   it("marks exactly one destination as current", () => {
-    at("/admin/cattle/breeding");
+    at("/admin/cattle/calving");
     render(
       <ToastProvider>
         <AdminNav propertyId={PROPERTY} farmName="Flying Double M" />
@@ -127,8 +127,8 @@ describe("AdminNav", () => {
 });
 
 describe("SectionStrip", () => {
-  it("puts the thirteen cattle views on the cattle screen, as four groups", () => {
-    at("/admin/cattle/breeding");
+  it("puts the cattle views on the cattle screen, as four groups", () => {
+    at("/admin/cattle/calving");
     render(<SectionStrip />);
 
     const groups = screen.getByRole("navigation", { name: "Cattle views" });
@@ -138,7 +138,7 @@ describe("SectionStrip", () => {
 
     // The chosen group's own views, and only those.
     const views = screen.getByRole("navigation", { name: "Breeding views" });
-    for (const label of ["Breeding", "Calving", "Ancestors", "Catalog"]) {
+    for (const label of ["Calving", "Ancestors", "Catalog"]) {
       expect(within(views).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(views).queryByRole("link", { name: "Weights" })).not.toBeInTheDocument();
@@ -158,7 +158,7 @@ describe("SectionStrip", () => {
   });
 
   it("drops the species strip inside cattle, whose groups say where you are", () => {
-    at("/admin/cattle/breeding");
+    at("/admin/cattle/calving");
     render(<SectionStrip />);
 
     expect(screen.queryByRole("navigation", { name: "Animals sections" })).not.toBeInTheDocument();
@@ -195,7 +195,7 @@ describe("SectionStrip", () => {
   });
 
   it("marks the view being looked at, not merely its prefix", () => {
-    at("/admin/cattle/breeding");
+    at("/admin/cattle/calving");
     render(<SectionStrip />);
 
     const views = screen.getByRole("navigation", { name: "Cattle views" });
@@ -217,7 +217,7 @@ describe("SectionStrip", () => {
     // Cattle's groups and Farm's sections are the same level — the parts of a
     // destination — so they wear the same underline. They used to differ, and
     // Cattle's top row looked like the in-page tabs further down the screen.
-    at("/admin/cattle/breeding");
+    at("/admin/cattle/calving");
     const cattle = render(<SectionStrip />);
     const groups = screen.getByRole("navigation", { name: "Cattle views" }).className;
     const views = screen.getByRole("navigation", { name: "Breeding views" }).className;
@@ -260,5 +260,21 @@ describe("SectionStrip on a phone", () => {
       expect(sheet.getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(sheet.getByRole("link", { name: "Garden" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("the Breeding page", () => {
+  it("is one Business section with Season, Plans, Long term and Log tabs", () => {
+    at("/admin/cattle/breeding");
+    render(<SectionStrip />);
+
+    const tabs = screen.getByRole("navigation", { name: /Breeding/ });
+    for (const label of ["Season", "Plans", "Long term", "Log"]) {
+      expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument();
+    }
+    const current = within(tabs)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual(["Log"]);
   });
 });

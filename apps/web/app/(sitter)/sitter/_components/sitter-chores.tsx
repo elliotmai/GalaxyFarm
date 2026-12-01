@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import { useRouter } from "next/navigation";
 
 import { Suspense, use, useState, useTransition } from "react";
@@ -81,17 +83,7 @@ function DoneLine({
 function Box({ done }: { readonly done: boolean }) {
   return (
     <span aria-hidden className={tickBoxClass(done)}>
-      {done ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M5 12l5 5 9-10"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      ) : null}
+      {done ? <Check aria-hidden size={16} weight="bold" /> : null}
     </span>
   );
 }
@@ -244,15 +236,7 @@ export function SitterChores({
         <>
           {progress.open === 0 ? (
             <p className="flex items-center gap-2.5 rounded-density bg-calm/15 px-4 py-3 text-calm">
-              <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M5 12l5 5 9-10"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <Check aria-hidden size={20} weight="bold" />
               <span className="font-semibold">All done for today. Thank you.</span>
             </p>
           ) : (
