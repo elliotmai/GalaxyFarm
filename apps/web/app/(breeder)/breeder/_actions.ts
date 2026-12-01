@@ -190,7 +190,7 @@ async function signature(who: { actor: Actor; deviceId: string }): Promise<strin
 function refreshOffice() {
   revalidatePath("/breeder/office");
   revalidatePath("/kiosk/office");
-  revalidatePath("/admin/znt");
+  revalidatePath("/admin/business");
   // The board shows on Today too.
   revalidatePath("/admin");
 }

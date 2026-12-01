@@ -1,20 +1,20 @@
 /**
- * The shape of the admin nav (spec §7, §8 v0.9).
+ * The shape of the admin nav (spec §7, §8).
  *
- * Five destinations and a utility rail, where there used to be nine collapsing
- * groups holding fifty-five links. The groups were not the problem — the
- * hierarchy was wrong. Breeding, Calving, Health, Weights, Sales and the rest
- * are not siblings of the herd; they are *views of* it, and putting them in the
- * sidebar made every one of them compete with Pastures and Invoices for the
- * same attention.
+ * Four rooms that never change: Today, Animals, Farm, Business (Eli,
+ * 2026-12-01). The farm will grow — a bigger herd, more flocks, pigs, a hay
+ * field, a second business — and every one of those arrives as a card inside
+ * a room, never as a new tab. Settings is the gear in the top bar, and Log is
+ * a button beside search, so neither costs a tab.
  *
- * So the sidebar answers "which part of the farm", and the screen answers
- * "which view of it". No route moved and none was merged — §7 is untouched.
- * Everything that was a sidebar row under Cattle is now a tab on the Cattle
- * screen, which is where it always belonged.
+ * Each room opens on a page of cards (`href`). A card opens a section, and a
+ * section draws at most one row of its own tabs (`SUB_SECTIONS`, or the
+ * groups in `VIEW_GROUPS` with their views as pills). There is no row of
+ * sibling sections above it: the room's page is how you go sideways, and the
+ * Up link (`parentOf` in `nav-up.ts`) is how you get back to it.
  *
- * Split from the component so it can be read as data, and so a test can assert
- * every route in §7 is still reachable from one place or the other.
+ * Split from the components so it can be read as data, and so a test can
+ * assert every route is still reachable from one place or another.
  */
 
 export interface NavItem {
@@ -30,199 +30,101 @@ export interface NavItem {
 }
 
 export interface NavDestination extends NavItem {
-  /**
-   * A glyph, not an icon set. One character each, so the rail costs no
-   * dependency and nothing to download — and at five entries a shape is enough
-   * to tell them apart before the word is read.
-   */
-  readonly glyph: string;
-  /** The in-page tab strip for this destination. */
+  /** The sections, each a card on the room's own page. */
   readonly sections: readonly NavItem[];
-  /** The landing page draws no strip; see `NAV`. */
-  readonly quietLanding?: boolean;
-  /**
-   * The sections are switched from the page title rather than a strip — the
-   * species switcher on every animal page (decision 45). Their own tools
-   * still draw their strip below.
-   */
-  readonly titleSwitches?: boolean;
-  /**
-   * Not a tab of its own: Animals and Farm are both reached through Home
-   * (Eli, 2026-12-01: "today, home (which includes our animals and farm),
-   * business, more"). They keep their strips; the bar lights Home for them.
-   */
-  readonly underHome?: boolean;
 }
 
-/**
- * The four places, plus Log (spec §7, §8 v1.7).
- *
- * Shaped by how the farm is actually run: two people doing everything, half
- * on a phone and half at a desk, with chores and feeding the only weekly job
- * and most of that ticked on the barn kiosks. So the phone opens on Today; an
- * animal is one tap away under Animals, every species in one list; the land,
- * the feed and the kit are Farm; and everything seasonal or set-up-once is
- * under More. Logging is not a place — it is the button between them, see
- * `LOG_HREF`.
- *
- * `href` is where the destination lands. `quietLanding` means the landing page
- * draws no section strip of its own: Animals has species chips on the page,
- * and a strip above them saying the same five words was the clutter this
- * restructure exists to remove.
- */
+/** The four rooms, in bar order. */
 export const NAV: readonly NavDestination[] = [
   {
     href: "/admin",
     label: "Today",
-    glyph: "◈",
     sections: [{ href: "/admin", label: "Today" }],
   },
   {
+    // A card per herd or flock. A new species is a new card, not a new tab.
     href: "/admin/animals",
     label: "Animals",
-    glyph: "✦",
-    underHome: true,
-    quietLanding: true,
-    titleSwitches: true,
     sections: [
-      { href: "/admin/animals", label: "All" },
       { href: "/admin/cattle", label: "Cattle", owns: ["/admin/cattle/"] },
       { href: "/admin/horses", label: "Horses", owns: ["/admin/horses/"] },
       // `owns`: a flock's own page (`/admin/chickens/flock/<name>`) sits in
       // Chickens, and as a record page draws no strips (see `SectionStrip`).
       { href: "/admin/chickens/flock", label: "Chickens", owns: ["/admin/chickens/flock/"] },
-      // Dogs owns the pets' own pages (`/admin/pets/<name>`), cats and reptiles included:
-      // they share one address space, and a record page draws no strip, so
-      // which of the two lights is the only difference it makes.
+      // Dogs owns the pets' own pages (`/admin/pets/<name>`), cats and
+      // reptiles included: they share one address space.
       { href: "/admin/pets/dogs", label: "Dogs", owns: ["/admin/pets/"] },
       { href: "/admin/pets/cats", label: "Cats" },
       { href: "/admin/pets/reptiles", label: "Reptiles" },
     ],
   },
   {
-    href: "/admin/feed",
+    // The land and what the place runs on. A hay field joins as a card.
+    href: "/admin/farm",
     label: "Farm",
-    glyph: "▢",
-    underHome: true,
     sections: [
-      { href: "/admin/feed", label: "Feed" },
-      { href: "/admin/pastures", label: "Pastures and water" },
-      { href: "/admin/map", label: "Map" },
-      { href: "/admin/supplies", label: "Supplies" },
+      { href: "/admin/pastures", label: "Pastures & pens" },
+      { href: "/admin/feed", label: "Feed & supplies" },
       { href: "/admin/equipment", label: "Equipment", owns: ["/admin/equipment/"] },
       { href: "/admin/garden/plantings", label: "Garden" },
+      { href: "/admin/reports", label: "Money" },
     ],
   },
   {
-    // Our own place: every animal of ours and what the farm runs on.
-    href: "/admin/home",
-    label: "Home",
-    glyph: "⌂",
-    sections: [{ href: "/admin/home", label: "Home" }],
-  },
-  {
-    // The work done for other people: ZNT now, halter breaking later. The
-    // breeding group, the tank and the customers live here rather than as tabs
-    // of our own herd, because that is whose work they are.
-    href: "/admin/znt",
+    // Work done for other people: ZNT breeding now (Dad's), GLXY show prep
+    // next (Eli's). One customer list between them.
+    href: "/admin/business",
     label: "Business",
-    glyph: "◆",
     sections: [
-      { href: "/admin/znt", label: "ZNT" },
       // One Breeding page for every cow, ours and customers': the season's
-      // group, the bull plans, and the log (Eli, 2026-12-01). Its three tabs
-      // are the strip in `SUB_SECTIONS`.
+      // group, the bull plans, and the log (Eli, 2026-12-01).
       { href: "/admin/cattle/group", label: "Breeding" },
       { href: "/admin/requests", label: "Requests" },
-      { href: "/admin/cattle/supplies", label: "Tank" },
+      { href: "/admin/cattle/supplies", label: "Semen tank" },
       { href: "/admin/contacts", label: "People" },
     ],
   },
-  {
-    href: "/admin/more",
-    label: "More",
-    glyph: "⋯",
-    sections: [{ href: "/admin/more", label: "More" }],
-  },
 ];
 
-/** The button between the places: log anything, for one animal or several. */
+/** The bar and the rail: the four rooms, nothing else. */
+export const BAR: readonly NavDestination[] = NAV;
+
+/** The button beside search: log anything, for one animal or several. */
 export const LOG_HREF = "/admin/log";
 
-/**
- * What More holds, in the groups the More page draws.
- *
- * Seasonal work done at a desk, the people the farm deals with, and the
- * things set up once. All of it reached deliberately, none of it daily —
- * which is the difference between these and the four above.
- */
-export interface MoreGroup {
-  readonly label: string;
-  readonly items: readonly (NavItem & { readonly hint: string })[];
-}
+/** The gear in the top bar. */
+export const SETTINGS_HREF = "/admin/settings";
 
-export const MORE: readonly MoreGroup[] = [
-  {
-    label: "Seasonal · best at a desk",
-    items: [
-      { href: "/admin/reports", label: "Reports", hint: "Costs, sales and the year in numbers" },
-      { href: "/admin/calendar", label: "Calendar", hint: "Every dated thing on the place" },
-    ],
-  },
-  {
-    // The boarding pages (clients, program, schedule, forms, invoices) were
-    // listed here before any of them existed, five placeholders posing as
-    // features beside the real People and Requests. They come back, under
-    // Business, when the halter-breaking business is built.
-    label: "People",
-    items: [
-      {
-        href: "/admin/housesitter",
-        label: "Housesitter",
-        hint: "The guide, trips and the sitter link",
-      },
-    ],
-  },
-  {
-    label: "Set-up",
-    items: [
-      {
-        href: "/admin/chores",
-        label: "Chores and feeding",
-        hint: "What appears on Today and the kiosk",
-      },
-      {
-        href: "/admin/settings",
-        label: "Settings",
-        hint: "Farm, people, kiosks, appearance",
-        owns: ["/admin/settings/"],
-      },
-    ],
-  },
+/**
+ * What the gear holds: set-up done once, and the people who stand in.
+ *
+ * Not a room, so it lights no tab. Its pages are a strip of their own.
+ */
+export const UTILITY: readonly NavItem[] = [
+  { href: SETTINGS_HREF, label: "Settings", owns: ["/admin/settings/"] },
 ];
 
-/** Every More item, flat — what used to be the utility rail, and the business pages. */
-export const UTILITY: readonly NavItem[] = MORE.flatMap((group) => group.items);
-
 /**
- * The second strip, for destinations whose sections have views of their own.
- *
- * This is where the thirteen cattle routes went. Thirteen tabs is a lot, but a
- * tab strip scrolls and a sidebar does not — and every one of them is a view of
- * the herd, so they belong beside each other rather than beside Invoices.
+ * A section's own tabs: one row, never a second row of its siblings.
  */
 export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
+  // Today's own tabs. The calendar was a page under More; it is the week and
+  // month of the same day.
+  "/admin": [
+    { href: "/admin", label: "Today" },
+    { href: "/admin/calendar", label: "Calendar" },
+  ],
   "/admin/cattle": [
     { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
-    { href: "/admin/cattle/calving", label: "Calving" },
-    { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/weights", label: "Weights" },
-    { href: "/admin/cattle/feed", label: "Feed plans" },
-    { href: "/admin/cattle/sales", label: "Sales" },
+    { href: "/admin/cattle/calving", label: "Calving" },
     { href: "/admin/cattle/ancestors", label: "Ancestors" },
     { href: "/admin/cattle/catalog", label: "Catalog" },
     { href: "/admin/cattle/candidates", label: "Candidates" },
+    { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
+    { href: "/admin/cattle/feed", label: "Feed plans" },
+    { href: "/admin/cattle/sales", label: "Sales" },
   ],
   // The Breeding page's tabs. Long term is the genetic roadmap: the same job
   // as Plans (which bull for which cow) over more seasons.
@@ -232,7 +134,6 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/cattle/roadmap", label: "Long term" },
     { href: "/admin/cattle/breeding", label: "Log" },
   ],
-  // Each species' page leads its own strip, and its tools follow (decision 44).
   "/admin/horses": [
     { href: "/admin/horses", label: "Horses" },
     { href: "/admin/horses/pens", label: "Pens" },
@@ -241,25 +142,14 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/horses/roadmap", label: "Roadmap" },
     { href: "/admin/horses/candidates", label: "Candidates" },
   ],
-  "/admin/equipment": [
-    { href: "/admin/equipment", label: "Fleet", owns: ["/admin/equipment/"] },
-    { href: "/admin/equipment/roadmap", label: "Roadmap" },
-    { href: "/admin/equipment/candidates", label: "Candidates" },
-  ],
-  "/admin/garden/plantings": [
-    { href: "/admin/garden/plantings", label: "Plantings" },
-    { href: "/admin/garden/seeds", label: "What to grow" },
-    { href: "/admin/garden/layout", label: "Layout" },
-    { href: "/admin/garden/harvest", label: "Harvest" },
-  ],
   "/admin/chickens/flock": [
     { href: "/admin/chickens/flock", label: "Chickens" },
     { href: "/admin/chickens/eggs", label: "Eggs" },
     { href: "/admin/chickens/headcount", label: "Headcount" },
     { href: "/admin/chickens/coop", label: "Coop" },
   ],
-  // Each species' own care — vet visits, medicine, rations — so the Cats
-  // strip never shows the dogs beside it (decision 46).
+  // Each species' own care, so the Cats strip never shows the dogs beside it
+  // (decision 46).
   "/admin/pets/dogs": [
     { href: "/admin/pets/dogs", label: "Dogs" },
     { href: "/admin/pets/dogs/care", label: "Dog care" },
@@ -272,8 +162,30 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/pets/reptiles", label: "Reptiles" },
     { href: "/admin/pets/reptiles/care", label: "Reptile care" },
   ],
-  "/admin/settings": [
-    { href: "/admin/settings", label: "Settings" },
+  "/admin/pastures": [
+    { href: "/admin/pastures", label: "Pastures & pens" },
+    { href: "/admin/map", label: "Map" },
+  ],
+  "/admin/feed": [
+    { href: "/admin/feed", label: "Feed" },
+    { href: "/admin/supplies", label: "Supplies" },
+  ],
+  "/admin/equipment": [
+    { href: "/admin/equipment", label: "Fleet", owns: ["/admin/equipment/"] },
+    { href: "/admin/equipment/roadmap", label: "Roadmap" },
+    { href: "/admin/equipment/candidates", label: "Candidates" },
+  ],
+  "/admin/garden/plantings": [
+    { href: "/admin/garden/plantings", label: "Plantings" },
+    { href: "/admin/garden/seeds", label: "What to grow" },
+    { href: "/admin/garden/layout", label: "Layout" },
+    { href: "/admin/garden/harvest", label: "Harvest" },
+  ],
+  // Behind the gear: the farm's set-up, the sitter, what Today shows.
+  [SETTINGS_HREF]: [
+    { href: SETTINGS_HREF, label: "Settings" },
+    { href: "/admin/housesitter", label: "Sitter" },
+    { href: "/admin/chores", label: "Chores and feeding" },
     { href: "/admin/settings/trash", label: "Trash" },
   ],
 };
@@ -281,6 +193,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
 /** Every route the nav can reach, wherever it lives. */
 export function allNavRoutes(): readonly string[] {
   return [
+    ...NAV.map((destination) => destination.href),
     ...NAV.flatMap((destination) => destination.sections.map((section) => section.href)),
     ...UTILITY.map((item) => item.href),
     LOG_HREF,
@@ -288,15 +201,7 @@ export function allNavRoutes(): readonly string[] {
   ];
 }
 
-/**
- * Is this the route we are on?
- *
- * Exact match, plus the prefixes an item declares it owns. A bare `startsWith`
- * would light "Herd" up while somebody is on the breeding page — every cattle
- * route starts with `/admin/cattle` — so ownership is opted into per item and
- * spelled with a trailing slash so `/admin/cattle/breeding` is not swallowed
- * by a prefix it merely happens to share.
- */
+/** Is this the route we are on? Exact match. */
 export function isCurrent(href: string, pathname: string): boolean {
   return href === pathname;
 }
@@ -304,6 +209,12 @@ export function isCurrent(href: string, pathname: string): boolean {
 /** Every href the nav knows, used to keep `owns` from swallowing a sibling. */
 const KNOWN = new Set(allNavRoutes());
 
+/**
+ * Is this route the item, or one of its declared children?
+ *
+ * Ownership is opted into per item and spelled with a trailing slash, so
+ * `/admin/cattle/breeding` is not swallowed by a prefix it merely shares.
+ */
 export function isWithin(item: NavItem, pathname: string): boolean {
   if (isCurrent(item.href, pathname)) return true;
   return (item.owns ?? []).some(
@@ -315,45 +226,41 @@ export function isWithin(item: NavItem, pathname: string): boolean {
   );
 }
 
-/** Which of the five holds this route, so the rail can mark it. */
-export function destinationFor(pathname: string): NavDestination | undefined {
-  const found = NAV.find((destination) =>
-    destination.sections.some(
-      (section) =>
-        isWithin(section, pathname) ||
-        (SUB_SECTIONS[section.href] ?? []).some((sub) => isWithin(sub, pathname)),
-    ),
+function holds(section: NavItem, pathname: string): boolean {
+  return (
+    isWithin(section, pathname) ||
+    (SUB_SECTIONS[section.href] ?? []).some((sub) => isWithin(sub, pathname))
   );
-  if (found !== undefined) return found;
-
-  // Anything listed on the More page lights More, so a page reached from it
-  // never leaves the nav with nothing marked.
-  const fromMore =
-    UTILITY.some((item) => isWithin(item, pathname)) ||
-    UTILITY.some((item) => (SUB_SECTIONS[item.href] ?? []).some((sub) => isWithin(sub, pathname)));
-  return fromMore ? NAV.find((destination) => destination.href === "/admin/more") : undefined;
 }
 
-/** The tabs on the bar and the rail: Today, Home, Business, More. */
-export const BAR: readonly NavDestination[] = NAV.filter((destination) => !destination.underHome);
+/** Which room holds this route, so the bar can mark it. */
+export function destinationFor(pathname: string): NavDestination | undefined {
+  return (
+    NAV.find((destination) => destination.href === pathname) ??
+    NAV.find((destination) => destination.sections.some((section) => holds(section, pathname)))
+  );
+}
 
-/** Which bar tab to light: Home stands in for Animals and Farm. */
+/** Which bar tab to light. The gear's pages light none. */
 export function barDestinationFor(pathname: string): NavDestination | undefined {
-  const found = destinationFor(pathname);
-  if (found?.underHome === true) return BAR.find((tab) => tab.href === "/admin/home");
-  return found;
+  return destinationFor(pathname);
 }
 
-/** The section within that destination, which owns the second strip. */
+/**
+ * The section this route sits in: a card in a room, or the gear's own page.
+ * A room's landing is a section only when it has tabs of its own (Today).
+ */
 export function sectionFor(pathname: string): NavItem | undefined {
   const destination = destinationFor(pathname);
-  if (destination === undefined) return undefined;
-
-  return destination.sections.find(
-    (section) =>
-      isWithin(section, pathname) ||
-      (SUB_SECTIONS[section.href] ?? []).some((sub) => isWithin(sub, pathname)),
-  );
+  if (destination !== undefined) {
+    if (destination.href === pathname) {
+      return SUB_SECTIONS[pathname] === undefined
+        ? undefined
+        : destination.sections.find((section) => section.href === pathname);
+    }
+    return destination.sections.find((section) => holds(section, pathname));
+  }
+  return UTILITY.find((item) => holds(item, pathname));
 }
 
 /** A handful of a section's views that belong together, under one name. */
@@ -369,24 +276,16 @@ const cattleView = (href: string): NavItem => {
 };
 
 /**
- * Thirteen views of one herd, as four questions (spec §8 v0.9).
- *
- * A strip of thirteen tabs scrolls, which kept the sidebar short, but the eye
- * still has to read all thirteen to find one. Grouped, the first strip is four
- * words — what the herd is, what it is making, how it is, what it is worth —
- * and the second holds only the views of the one chosen.
+ * Every herd opens on the same five tabs: Herd, Breeding, Health, Feed, Sales
+ * (Eli, 2026-12-01). The views behind each are pills under it, shown only when
+ * there is more than one.
  *
  * Every view here is one of `SUB_SECTIONS`, so reachability is unchanged and
- * the test that guards it still reads the flat list. A view in no group would
- * be reachable by URL and by search but missing from the strip, which
- * `nav-reachability.test.ts` checks for.
+ * `nav-reachability.test.ts` checks none is missing from a group.
  */
 export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
   "/admin/cattle": [
-    {
-      label: "Herd",
-      views: ["/admin/cattle", "/admin/cattle/weights", "/admin/cattle/feed"].map(cattleView),
-    },
+    { label: "Herd", views: ["/admin/cattle", "/admin/cattle/weights"].map(cattleView) },
     {
       label: "Breeding",
       views: [
@@ -396,13 +295,8 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
         "/admin/cattle/candidates",
       ].map(cattleView),
     },
-    {
-      label: "Health",
-      views: ["/admin/cattle/health", "/admin/cattle/risks"].map(cattleView),
-    },
-    {
-      label: "Sales",
-      views: ["/admin/cattle/sales"].map(cattleView),
-    },
+    { label: "Health", views: ["/admin/cattle/health", "/admin/cattle/risks"].map(cattleView) },
+    { label: "Feed", views: ["/admin/cattle/feed"].map(cattleView) },
+    { label: "Sales", views: ["/admin/cattle/sales"].map(cattleView) },
   ],
 };

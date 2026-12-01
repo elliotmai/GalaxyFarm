@@ -8,7 +8,6 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  Fab,
   Modal,
   PlusIcon,
   Select,
@@ -676,15 +675,13 @@ export function HerdScreen({
   if (loading) return <p className="text-muted">Loading the herd…</p>;
 
   return (
-    // Bottom clearance on a phone, so the floating add button and the tab bar
-    // under it never sit on top of the last row.
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       <header className="flex items-center justify-between gap-density">
         {/* The count is a fact, said beside the title rather than under it. */}
         <SpeciesSwitcher propertyId={propertyId} current="/admin/cattle" detail={`${head} head`} />
         {/* Hidden on a phone by a wrapper, not a class on the button: the
             button's own `inline-flex` wins over a `hidden` passed in. */}
-        <span className="hidden sm:block">
+        <span className="block">
           <Button variant="primary" onClick={startCreate}>
             <PlusIcon />
             Add animal
@@ -931,13 +928,6 @@ export function HerdScreen({
           ))}
         </div>
       )}
-
-      {/*
-        On a phone the add button floats bottom-right, where a thumb already
-        is, and clear of the tab bar below it. On anything wider it sits in the
-        header and this one is not drawn.
-      */}
-      <Fab onClick={startCreate}>Add animal</Fab>
 
       {filtersOpen ? (
         <Modal

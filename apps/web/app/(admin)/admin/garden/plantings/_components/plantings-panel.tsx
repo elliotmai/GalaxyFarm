@@ -553,7 +553,7 @@ export function PlantingsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {openBeds.length === 0 ? (
         <EmptyState
           title="No beds to plant in"

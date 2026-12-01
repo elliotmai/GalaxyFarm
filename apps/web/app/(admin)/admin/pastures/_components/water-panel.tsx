@@ -381,7 +381,7 @@ export function WaterPanel({
   if (loading) return <p className="text-muted">Loading tanks…</p>;
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {/*
         What the freeze asks of the tanks, as two lines rather than two boxes
         of prose. Covers first: that is the job that has to happen the evening

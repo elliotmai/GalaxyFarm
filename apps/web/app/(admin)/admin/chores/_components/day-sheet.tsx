@@ -7,7 +7,6 @@ import { useState } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   Pill,
   PlusIcon,
@@ -324,15 +323,12 @@ export function DaySheet({
   );
 
   return (
-    // Bottom clearance on a phone, for the floating add button.
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       <Section
         title="Still to do"
         description="Ticked off, a chore keeps the time and the name of whoever finished it."
         actions={
-          // Hidden on a phone by a wrapper: the button's own `inline-flex`
-          // wins over a `hidden` passed in. The floating one stands in.
-          <span className="hidden sm:block">
+          <span className="block">
             <Button variant="primary" onClick={startCreate}>
               <PlusIcon />
               Add chore
@@ -368,8 +364,6 @@ export function DaySheet({
           {list(done, `${dayName} — done`)}
         </Section>
       )}
-
-      <Fab onClick={startCreate}>Add chore</Fab>
 
       {draft === undefined ? null : (
         <Modal

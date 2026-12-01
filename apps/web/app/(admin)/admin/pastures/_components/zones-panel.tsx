@@ -31,7 +31,6 @@ import {
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
 
-import { noteAddress } from "@/app/(admin)/_components/back-link";
 import { useMutations } from "@/lib/local/mutations";
 
 import {
@@ -230,7 +229,6 @@ export function ZonesPanel({
       url.searchParams.delete("zone");
       const href = `${url.pathname}${url.search}`;
       window.history.replaceState(window.history.state, "", href);
-      noteAddress(href);
     }
   }
 
@@ -435,9 +433,7 @@ export function ZonesPanel({
   const totalCount = grouping.reduce((sum, entry) => sum + entry.members.length, 0);
 
   return (
-    // Bottom clearance on a phone, so the floating add button never sits on
-    // the last row.
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {zones.length === 0 ? null : (
         <div className="flex items-center justify-between gap-density">
           <div className="min-w-0 flex-1">

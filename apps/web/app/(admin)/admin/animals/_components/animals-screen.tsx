@@ -9,7 +9,6 @@ import {
   Button,
   buttonClass,
   EmptyState,
-  FAB_CLASS,
   Modal,
   optionLabel,
   PlusIcon,
@@ -25,7 +24,6 @@ import {
   filterEntries,
   GROUP_BY_LABELS,
   GROUP_BYS,
-  GROUP_HOMES,
   GROUP_LABELS,
   GROUPS,
   groupEntries,
@@ -33,7 +31,7 @@ import {
   viewFrom,
   type AnimalGroup,
 } from "@/app/(admin)/admin/animals/_components/animal-entries";
-import { noteAddress } from "@/app/(admin)/_components/back-link";
+import { HerdCards } from "@/app/(admin)/admin/animals/_components/herd-cards";
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
 import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
@@ -45,9 +43,8 @@ import { useRecords } from "@/lib/local/use-records";
  * Animals — every one on the place, in one list (V2 Animals).
  *
  * The species screens stay where they are; this is the way in that does not
- * make anybody remember which species a name belongs to. Search, one row of
- * species chips that are also the counts, and a Select mode for "these four
- * all got the same shot" — which hands the picked animals to the Log flow
+ * make anybody remember which species a name belongs to. A card per herd,
+ * search, and a Select mode for "these four all got the same shot" — which hands the picked animals to the Log flow
  * rather than growing a second way to write a record here.
  *
  * Filter and group sit behind one button — where it stands (outside or in),
@@ -75,10 +72,6 @@ export interface AddAction {
   /** Draws the species' existing add form; `close` hides it again. */
   readonly render?: (close: () => void) => ReactNode;
 }
-
-/** A species chip on the Animals list: the off chip's look, as a link onward. */
-const SPECIES_LINK =
-  "inline-flex min-h-target shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 const ACTION_LINK = buttonClass("primary");
 
@@ -137,8 +130,6 @@ export function AnimalsScreen({
     asking.current = query;
     const href = query === "" ? basePath : `${basePath}?${query}`;
     router.replace(href, { scroll: false });
-    // So Back from an animal returns to the list filtered as it was left.
-    noteAddress(href);
   }
 
   const [search, setSearch] = useState("");
@@ -175,10 +166,9 @@ export function AnimalsScreen({
   const pool = showGone || view.status !== "" ? mine : here;
   const viewed = filterEntries(pool, view);
 
-  // Counted before the search, so a chip's number is how many there are, not
-  // how many happen to match what is half-typed.
-  const counts = new Map<AnimalGroup, number>(
-    GROUPS.map((key) => [key, viewed.filter((entry) => entry.group === key).length]),
+  // A herd card counts what is on the place, whatever the list is filtered to.
+  const herdCounts = new Map<AnimalGroup, number>(
+    GROUPS.map((key) => [key, here.filter((entry) => entry.group === key).length]),
   );
 
   const needle = search.trim().toLowerCase();
@@ -228,9 +218,7 @@ export function AnimalsScreen({
     );
 
   return (
-    // Bottom clearance on a phone, so the floating button never sits on the
-    // last row.
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       <header className="flex items-center justify-between gap-density">
         <SpeciesSwitcher
           propertyId={propertyId}
@@ -245,8 +233,7 @@ export function AnimalsScreen({
           >
             {selecting ? "Done" : "Select"}
           </Button>
-          {/* Hidden on a phone by a wrapper: there the add button floats. */}
-          <span className="hidden sm:block">
+          <span className="block">
             {addButton(
               ACTION_LINK,
               <>
@@ -276,6 +263,13 @@ export function AnimalsScreen({
 
       {glance}
 
+      {group === "" ? (
+        <>
+          <HerdCards counts={herdCounts} />
+          <h2 className="mt-2 text-ink">Every animal</h2>
+        </>
+      ) : null}
+
       <TextInput
         label="Find an animal"
         hideLabel
@@ -295,22 +289,7 @@ export function AnimalsScreen({
         )}
       </div>
 
-      {group === "" ? (
-        // Each species chip opens that species' own page, with its own tools;
-        // this list stays every animal on the place.
-        <ChipRow label="Species">
-          <Chip on onClick={() => {}}>
-            All <span className="gf-numeric text-xs opacity-80">{pool.length}</span>
-          </Chip>
-          {GROUPS.filter((key) => (counts.get(key) ?? 0) > 0).map((key) => (
-            <Link key={key} href={GROUP_HOMES[key]} className={SPECIES_LINK}>
-              {GROUP_LABELS[key]}{" "}
-              <span className="gf-numeric text-xs opacity-80">{counts.get(key)}</span>
-              <span aria-hidden="true">›</span>
-            </Link>
-          ))}
-        </ChipRow>
-      ) : kinds.length < 2 ? null : (
+      {group !== "" && kinds.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>
           <Chip on={view.kind === ""} onClick={() => setView({ class: "" })}>
             All{" "}
@@ -329,7 +308,7 @@ export function AnimalsScreen({
             </Chip>
           ))}
         </ChipRow>
-      )}
+      ) : null}
 
       {narrowed ? (
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted" aria-live="polite">
@@ -508,15 +487,7 @@ export function AnimalsScreen({
             </Link>
           )}
         </div>
-      ) : (
-        addButton(
-          FAB_CLASS,
-          <>
-            <PlusIcon size={20} />
-            {add.label}
-          </>,
-        )
-      )}
+      ) : null}
 
       {adding && add.render !== undefined ? add.render(() => setAdding(false)) : null}
     </div>

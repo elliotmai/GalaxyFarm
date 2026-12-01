@@ -262,7 +262,7 @@ export function PantryPanel({
   ];
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {pantry.length === 0 ? (
         <EmptyState
           title="Nothing put by yet"

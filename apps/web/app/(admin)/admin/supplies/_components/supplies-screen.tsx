@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Button, Fab, PageBody, PlusIcon, Tabs } from "@galaxy-farm/ui";
+import { Button, PageBody, PlusIcon, Tabs } from "@galaxy-farm/ui";
 import { formatMoney, type Animal, type Contact, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   currentlyAssigned,
@@ -125,8 +125,7 @@ export function SuppliesScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating add button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
           title="Supplies"
@@ -226,8 +225,6 @@ export function SuppliesScreen({
             )
           }
         </Tabs>
-
-        <Fab onClick={recordUse}>Record use</Fab>
       </div>
 
       {panel?.kind === "item" ? (

@@ -6,7 +6,6 @@ import { useId, useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   Pill,
@@ -151,15 +150,14 @@ export function CattleFeedScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, so the floating button never covers a row. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <ScreenHeader
           title="Feed plans"
           facts={facts(
             `${active.length} feeding`,
             plans.length > active.length && `${plans.length - active.length} off`,
           )}
-          action={<span className="hidden sm:block">{addButton}</span>}
+          action={<span className="block">{addButton}</span>}
         />
 
         {/*
@@ -335,12 +333,6 @@ export function CattleFeedScreen({
               </Rows>
             )}
           </Section>
-        )}
-
-        {view === "catalog" ? (
-          <Fab onClick={() => setEditingFeed("new")}>Add feed</Fab>
-        ) : (
-          <Fab onClick={() => setEditing("new")}>Add plan</Fab>
         )}
 
         {editingFeedId === undefined ? null : (

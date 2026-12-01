@@ -8,7 +8,6 @@ import {
   type Column,
   DataTable,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   Pill,
@@ -425,8 +424,7 @@ export function EquipmentCandidatesScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating add button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
           title="Equipment candidates"
@@ -540,8 +538,6 @@ export function EquipmentCandidatesScreen({
             />
           </div>
         )}
-
-        <Fab onClick={startCreate}>Add candidate</Fab>
       </div>
 
       {viewing === undefined ? null : (

@@ -305,7 +305,7 @@ export function BedsPanel({
   }
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {places.length === 0 ? (
         <StatusLine tone="action">
           A bed sits inside a zone. Add a garden area under Settings → Farm first.

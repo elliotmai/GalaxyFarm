@@ -356,7 +356,7 @@ export function CarePanel({
     filter === "all" ? [] : [zones.find((zone) => zone.id === filter)?.name ?? "A zone"];
 
   return (
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {/*
         What the season is asking for, by exception. The windows that are open
         are rows, because each is a job; the ones ahead or already done are a

@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import {
   Button,
   Checkbox,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -286,8 +285,7 @@ export function CalendarScreen({
   const dayEntries = selectedDay === undefined ? [] : (byGridDay.get(selectedDay) ?? []);
 
   return (
-    // Bottom clearance on a phone, for the floating add button.
-    <div className="pb-20 sm:pb-0">
+    <div>
       <PageBody>
         <PageHeader
           title="Calendar"
@@ -295,7 +293,7 @@ export function CalendarScreen({
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => setDraft(blankDraft(period.from, now))}>
                 <PlusIcon />
                 Add event
@@ -400,9 +398,6 @@ export function CalendarScreen({
             )}
           </div>
         )}
-
-        {/* On a phone the add button floats where a thumb already is. */}
-        <Fab onClick={() => setDraft(blankDraft(period.from, now))}>Add event</Fab>
 
         {draft === undefined ? null : (
           <Modal

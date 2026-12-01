@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Fab, PageBody, Tabs, useToast } from "@galaxy-farm/ui";
+import { PageBody, Tabs, useToast } from "@galaxy-farm/ui";
 import {
   choreDaySheet,
   startOfDay,
@@ -298,8 +298,7 @@ export function FeedScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone for the floating add button. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <KitHeader title="Feed" facts={loading ? undefined : facts} />
 
         {/* The shared Tabs, not a hand-built copy: same segmented look, same
@@ -428,12 +427,6 @@ export function FeedScreen({
             </div>
           )}
         </Tabs>
-
-        {view === "plan" ? (
-          <Fab onClick={addPlan}>Add plan</Fab>
-        ) : view === "shed" ? (
-          <Fab onClick={() => restock()}>Record purchase</Fab>
-        ) : null}
       </div>
 
       {panel?.kind === "purchase" ? (

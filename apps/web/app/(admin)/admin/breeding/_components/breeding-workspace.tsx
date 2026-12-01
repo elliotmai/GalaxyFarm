@@ -281,7 +281,7 @@ export function BreedingWorkspace({
     <PageBody>
       <div className="flex flex-col gap-density">
         <PageHeader
-          eyebrow="More"
+          eyebrow="Business"
           title={`Breeding · ${season}`}
           subtitle={`${planned} of ${cows.length} cows planned · ${strawCount} straw${strawCount === 1 ? "" : "s"} in the tank`}
           meta={

@@ -7,7 +7,6 @@ import { useState, useTransition } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -326,9 +325,7 @@ export function ContactsScreen({
   ];
 
   return (
-    // Bottom clearance on a phone, so the floating add button never sits on
-    // the last row.
-    <div className="pb-20 sm:pb-0">
+    <div>
       <PageBody>
         <PageHeader
           title="People"
@@ -336,7 +333,7 @@ export function ContactsScreen({
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={startAdd}>
                 <PlusIcon />
                 Add contact
@@ -498,10 +495,6 @@ export function ContactsScreen({
           </ul>
         )}
       </PageBody>
-
-      {/* On a phone the add button floats where a thumb already is, clear of
-          the tab bar. */}
-      <Fab onClick={startAdd}>Add contact</Fab>
 
       {filtersOpen ? (
         <Modal

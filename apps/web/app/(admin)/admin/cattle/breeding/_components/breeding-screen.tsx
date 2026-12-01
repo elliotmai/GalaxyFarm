@@ -8,7 +8,6 @@ import {
   type Column,
   DataTable,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -446,10 +445,8 @@ export function BreedingScreen({
   ];
 
   return (
-    // Bottom clearance on a phone, so the floating button and the tab bar
-    // under it never sit on top of the last row of the log.
     <PageBody>
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Breeding"
@@ -457,7 +454,7 @@ export function BreedingScreen({
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={() => startRecording()}>
                 <PlusIcon />
                 Record a breeding
@@ -562,12 +559,6 @@ export function BreedingScreen({
             )
           }
         </Tabs>
-
-        {/*
-          On a phone the button floats bottom-right, where a thumb already is,
-          and clear of the tab bar. On anything wider it is in the header.
-        */}
-        <Fab onClick={() => startRecording()}>Record a breeding</Fab>
       </div>
 
       {recording ? (

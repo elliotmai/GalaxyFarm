@@ -7,7 +7,6 @@ import { useId, useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   Pill,
@@ -170,9 +169,8 @@ export function HealthScreen({
   );
 
   return (
-    // Bottom clearance on a phone, so the floating button never covers a row.
     <PageBody>
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <ScreenHeader
           title="Health"
           facts={facts(
@@ -181,7 +179,7 @@ export function HealthScreen({
             boosters.length > 0 &&
               `${boosters.length} booster${boosters.length === 1 ? "" : "s"} due`,
           )}
-          action={<span className="hidden sm:block">{add}</span>}
+          action={<span className="block">{add}</span>}
         />
 
         {/*
@@ -318,8 +316,6 @@ export function HealthScreen({
             </Rows>
           )}
         </Section>
-
-        <Fab onClick={() => setPanel("new")}>Record treatment</Fab>
 
         {panel === "closed" ? null : (
           <AddHealth

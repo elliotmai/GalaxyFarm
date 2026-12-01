@@ -5,7 +5,6 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   Button,
   EmptyState,
-  Fab,
   Modal,
   PageBody,
   PageHeader,
@@ -662,8 +661,7 @@ export function AncestorsScreen({
 
   return (
     <PageBody>
-      {/* Bottom clearance on a phone, for the floating button and the tab bar. */}
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
           title="Ancestors"
@@ -673,7 +671,7 @@ export function AncestorsScreen({
               <Button onClick={() => setImporting(true)}>Import</Button>
               {/* A wrapper hides it on a phone: the button's own `inline-flex`
                   would win over a `hidden` passed to it. */}
-              <span className="hidden sm:block">
+              <span className="block">
                 <Button variant="primary" onClick={startCreate}>
                   <PlusIcon />
                   Add ancestor
@@ -844,8 +842,6 @@ export function AncestorsScreen({
             </Button>
           </div>
         )}
-
-        <Fab onClick={startCreate}>Add ancestor</Fab>
       </div>
 
       {filtersOpen ? (

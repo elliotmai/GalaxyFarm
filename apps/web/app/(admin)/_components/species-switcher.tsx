@@ -6,7 +6,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
-import { markMove } from "@/app/(admin)/_components/back-link";
 import { useRecords } from "@/lib/local/use-records";
 import { isOnFarm } from "@galaxy-farm/core";
 import { rememberAnimalHome, type AnimalHome } from "@/lib/last-species";
@@ -140,9 +139,6 @@ export function SpeciesSwitcher({
                   aria-current={isHere ? "page" : undefined}
                   onClick={() => {
                     rememberAnimalHome(choice.home);
-                    // Another species is a fresh start, as a tab change is: no
-                    // Back from Horses into the Cattle page left behind.
-                    markMove("tab");
                     setOpen(false);
                   }}
                   className={`flex min-h-target items-center justify-between gap-3 px-4 text-density hover:bg-raised ${

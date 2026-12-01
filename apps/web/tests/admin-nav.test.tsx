@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Ulid } from "@galaxy-farm/core";
@@ -30,16 +29,16 @@ vi.mock("@/app/_components/sync-provider", () => ({
 }));
 
 const { AdminNav, BottomTabs } = await import("../app/(admin)/_components/admin-nav.js");
-const { default: MorePage } = await import("../app/(admin)/admin/more/page.js");
 const { SectionStrip } = await import("../app/(admin)/_components/section-strip.js");
+const { BackLink } = await import("../app/(admin)/_components/back-link.js");
 
 /**
- * The restructure, as rendered (spec §7, §8 v0.9).
+ * The four rooms, as rendered (spec §7, §8; Eli, 2026-12-01).
  *
  * `nav-reachability.test.ts` proves the data still reaches every route. This
- * proves the two components actually put it on screen — that the rail is short,
- * that the views which used to be sidebar rows appear as tabs on the screen
- * they belong to, and that exactly one thing is marked current.
+ * proves the components put it on screen: four tabs that never change, Log
+ * and Settings in the bars rather than floating, one row of a section's own
+ * tabs, and an Up link to the page above.
  */
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -48,95 +47,96 @@ function at(route: string) {
   pathname.current = route;
 }
 
+const lit = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("aria-current") === "page");
+
+function renderNav() {
+  return render(
+    <ToastProvider>
+      <AdminNav propertyId={PROPERTY} farmName="Flying Double M" />
+    </ToastProvider>,
+  );
+}
+
 describe("AdminNav", () => {
-  it("shows four tabs and Log, not fifty-five links", () => {
+  it("shows the four rooms, Log and Settings, and nothing else", () => {
     at("/admin");
-    render(
-      <ToastProvider>
-        <AdminNav propertyId={PROPERTY} farmName="Flying Double M" />
-      </ToastProvider>,
-    );
+    renderNav();
 
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    for (const label of ["Today", "Home", "Business", "More", "Log"]) {
-      expect(within(nav).getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
+    for (const label of ["Today", "Animals", "Farm", "Business", "Settings"]) {
+      expect(within(nav).getAllByRole("link", { name: new RegExp(label) }).length).toBeGreaterThan(
+        0,
+      );
     }
+    expect(within(nav).getAllByRole("link", { name: /Log/ }).length).toBeGreaterThan(0);
 
-    // The views that used to sit in the sidebar are not in it any more.
-    expect(within(nav).queryByRole("link", { name: "Breeding" })).not.toBeInTheDocument();
+    // The views of a section are not in the rail.
     expect(within(nav).queryByRole("link", { name: "Calving" })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Contacts" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "More" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
   });
 
-  it("puts what used to be the utility rail on the More page", () => {
-    render(<MorePage />);
-
-    for (const label of ["Reports", "Housesitter", "Settings", "Calendar"]) {
-      expect(screen.getByRole("link", { name: new RegExp(label) })).toBeInTheDocument();
-    }
-  });
-
-  it("marks exactly one destination as current", () => {
+  it("marks the room a page sits in", () => {
     at("/admin/cattle/calving");
-    render(
-      <ToastProvider>
-        <AdminNav propertyId={PROPERTY} farmName="Flying Double M" />
-      </ToastProvider>,
-    );
-
-    const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    const current = within(nav)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-
+    renderNav();
+    const current = lit(screen.getByRole("navigation", { name: "Admin sections" }));
     expect(current).toHaveLength(1);
-    // Our herd's pages sit under Home (Animals and Farm both do).
-    expect(current[0]).toHaveAccessibleName(/Home/);
+    expect(current[0]).toHaveAccessibleName(/Animals/);
   });
 
-  it("lights More for a page reached from it", () => {
+  it("marks Settings, and no room, on the gear's pages", () => {
     at("/admin/settings/trash");
-    render(<BottomTabs />);
-
-    const tabs = screen.getByRole("navigation", { name: "Main" });
-    const current = within(tabs)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(current).toHaveLength(1);
-    expect(current[0]).toHaveAccessibleName(/More/);
-  });
-
-  it("puts Log in the middle of the phone's tab bar", () => {
-    at("/admin");
-    render(<BottomTabs />);
-
-    const names = within(screen.getByRole("navigation", { name: "Main" }))
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("aria-label") ?? link.textContent);
-    expect(names).toEqual(["Today", "Home", "Log something", "Business", "More"]);
+    renderNav();
+    const current = lit(screen.getByRole("navigation", { name: "Admin sections" }));
+    expect(current.length).toBeGreaterThan(0);
+    for (const link of current) expect(link).toHaveAccessibleName(/Settings/);
   });
 
   it("opens Log knowing the page to close back to", () => {
     at("/admin/feed");
-    render(<BottomTabs />);
+    renderNav();
+    const log = within(screen.getByRole("navigation", { name: "Admin sections" })).getAllByRole(
+      "link",
+      { name: /Log/ },
+    )[0];
+    expect(log?.getAttribute("href")).toBe("/admin/log?from=%2Fadmin%2Ffeed");
+  });
+});
 
-    expect(screen.getByRole("link", { name: "Log something" }).getAttribute("href")).toBe(
-      "/admin/log?from=%2Fadmin%2Ffeed",
-    );
+describe("BottomTabs", () => {
+  it("is the four rooms, with nothing raised over the page", () => {
+    at("/admin");
+    render(<BottomTabs />);
+    const names = within(screen.getByRole("navigation", { name: "Main" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(names).toEqual(["Today", "Animals", "Farm", "Business"]);
+  });
+
+  it("lights Farm inside a farm section", () => {
+    at("/admin/garden/harvest");
+    render(<BottomTabs />);
+    const current = lit(screen.getByRole("navigation", { name: "Main" }));
+    expect(current.map((link) => link.textContent)).toEqual(["Farm"]);
   });
 });
 
 describe("SectionStrip", () => {
-  it("puts the cattle views on the cattle screen, as four groups", () => {
+  it("gives cattle the five herd tabs, and the chosen tab's views as pills", () => {
     at("/admin/cattle/calving");
     render(<SectionStrip />);
 
-    const groups = screen.getByRole("navigation", { name: "Cattle views" });
-    for (const label of ["Herd", "Breeding", "Health", "Sales"]) {
-      expect(within(groups).getByRole("link", { name: label })).toBeInTheDocument();
-    }
+    const tabs = screen.getByRole("navigation", { name: "Cattle tabs" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Herd", "Breeding", "Health", "Feed", "Sales"]);
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding"]);
 
-    // The chosen group's own views, and only those.
     const views = screen.getByRole("navigation", { name: "Breeding views" });
     for (const label of ["Calving", "Ancestors", "Catalog"]) {
       expect(within(views).getByRole("link", { name: label })).toBeInTheDocument();
@@ -144,137 +144,85 @@ describe("SectionStrip", () => {
     expect(within(views).queryByRole("link", { name: "Weights" })).not.toBeInTheDocument();
   });
 
-  it("leaves the species to the page title, and shows the species' own tools", () => {
-    // Every animal page switches species from its title (decision 45), so the
-    // strip above it is that species' tools alone.
-    at("/admin/horses");
+  it("never draws a row of sibling sections above a section's own tabs", () => {
+    at("/admin/garden/plantings");
     render(<SectionStrip />);
+    const strips = screen.getAllByRole("navigation");
+    expect(strips).toHaveLength(1);
+    expect(
+      within(strips[0]!)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Plantings", "What to grow", "Layout", "Harvest"]);
+  });
 
-    expect(screen.queryByRole("navigation", { name: "Animals sections" })).not.toBeInTheDocument();
-    const tools = screen.getByRole("navigation", { name: "Horses views" });
-    for (const label of ["Horses", "Pens", "Feeding", "Breeding"]) {
-      expect(within(tools).getByRole("link", { name: label })).toBeInTheDocument();
+  it("lights the tab that is open, and only that one", () => {
+    at("/admin/horses/pens");
+    render(<SectionStrip />);
+    const current = lit(screen.getByRole("navigation", { name: "Horses tabs" }));
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAccessibleName("Pens");
+  });
+
+  it("draws no strip on a record's own page, or on a room of cards", () => {
+    for (const route of [
+      "/admin/cattle/01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      "/admin/animals",
+      "/admin/farm",
+    ]) {
+      at(route);
+      const { container, unmount } = render(<SectionStrip />);
+      expect(container, route).toBeEmptyDOMElement();
+      unmount();
     }
   });
 
-  it("drops the species strip inside cattle, whose groups say where you are", () => {
-    at("/admin/cattle/calving");
+  it("gives Today its calendar as a tab", () => {
+    at("/admin/calendar");
     render(<SectionStrip />);
-
-    expect(screen.queryByRole("navigation", { name: "Animals sections" })).not.toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Cattle views" })).toBeInTheDocument();
-  });
-  it("lights the tool that is open, and only that one", () => {
-    at("/admin/horses/pens");
-    render(<SectionStrip />);
-
-    const tools = screen.getByRole("navigation", { name: "Horses views" });
-    const lit = within(tools)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-
-    expect(lit).toHaveLength(1);
-    expect(lit[0]).toHaveAccessibleName("Pens");
-  });
-  it("draws no strips on an animal's own page, which has its own way back", () => {
-    at("/admin/cattle/01ARZ3NDEKTSV4RRFFQ69G5FAV");
-    const { container } = render(<SectionStrip />);
-    expect(container).toBeEmptyDOMElement();
-  });
-  it("lights a single-level section with no views under it", () => {
-    at("/admin/supplies");
-    render(<SectionStrip />);
-
-    const sections = screen.getByRole("navigation", { name: "Farm sections" });
-    const lit = within(sections)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-
-    expect(lit).toHaveLength(1);
-    expect(lit[0]).toHaveAccessibleName("Supplies");
+    const tabs = screen.getByRole("navigation", { name: "Today tabs" });
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Calendar"]);
   });
 
-  it("marks the view being looked at, not merely its prefix", () => {
-    at("/admin/cattle/calving");
-    render(<SectionStrip />);
-
-    const views = screen.getByRole("navigation", { name: "Cattle views" });
-    const current = within(views)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-
-    expect(current).toHaveLength(1);
-    expect(current[0]).toHaveAccessibleName("Breeding");
-  });
-
-  it("draws no strip on the Animals landing, which has its own chips", () => {
-    at("/admin/animals");
-    const { container } = render(<SectionStrip />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("draws one level of navigation one way, wherever it appears", () => {
-    // Cattle's groups and Farm's sections are the same level — the parts of a
-    // destination — so they wear the same underline. They used to differ, and
-    // Cattle's top row looked like the in-page tabs further down the screen.
+  it("draws one level one way: tabs underlined, views as pills", () => {
     at("/admin/cattle/calving");
     const cattle = render(<SectionStrip />);
-    const groups = screen.getByRole("navigation", { name: "Cattle views" }).className;
+    const groups = screen.getByRole("navigation", { name: "Cattle tabs" }).className;
     const views = screen.getByRole("navigation", { name: "Breeding views" }).className;
     cattle.unmount();
 
     at("/admin/feed");
     render(<SectionStrip />);
-    const sections = screen.getByRole("navigation", { name: "Farm sections" }).className;
+    const feed = screen.getByRole("navigation", { name: "Feed & supplies tabs" }).className;
 
-    expect(groups).toBe(sections);
-    // The level below is pills, never a second underline.
-    expect(views).not.toBe(sections);
+    expect(groups).toBe(feed);
+    expect(views).not.toBe(feed);
   });
 
-  it("shows nothing where there is no choice to make", () => {
-    // A destination with one section and no sub-views has no strip to draw;
-    // a single tab is chrome pretending to be navigation.
-    at("/admin/calendar");
-    const { container } = render(<SectionStrip />);
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("SectionStrip on a phone", () => {
-  it("is one row: where you are, as a switch, and that place's own views", async () => {
-    at("/admin/garden/plantings");
-    render(<SectionStrip />);
-
-    const row = screen.getByRole("navigation", { name: "Where you are" });
-    // Garden, not whichever sections happened to fit on screen.
-    const here = within(row).getByRole("button", { name: /Garden — switch within Farm/ });
-    for (const label of ["Plantings", "What to grow", "Layout", "Harvest"]) {
-      expect(within(row).getByRole("link", { name: label })).toBeInTheDocument();
-    }
-
-    // Every sibling at once, in a sheet, the current one marked.
-    await userEvent.click(here);
-    const sheet = within(screen.getByRole("navigation", { name: "Switch within Farm" }));
-    for (const label of ["Feed", "Pastures and water", "Map", "Supplies", "Equipment", "Garden"]) {
-      expect(sheet.getByRole("link", { name: label })).toBeInTheDocument();
-    }
-    expect(sheet.getByRole("link", { name: "Garden" })).toHaveAttribute("aria-current", "page");
-  });
-});
-
-describe("the Breeding page", () => {
-  it("is one Business section with Season, Plans, Long term and Log tabs", () => {
+  it("gives the Breeding page its Season, Plans, Long term and Log tabs", () => {
     at("/admin/cattle/breeding");
     render(<SectionStrip />);
+    const tabs = screen.getByRole("navigation", { name: "Breeding tabs" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Season", "Plans", "Long term", "Log"]);
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Log"]);
+  });
+});
 
-    const tabs = screen.getByRole("navigation", { name: /Breeding/ });
-    for (const label of ["Season", "Plans", "Long term", "Log"]) {
-      expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument();
-    }
-    const current = within(tabs)
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(current.map((link) => link.textContent)).toEqual(["Log"]);
+describe("BackLink", () => {
+  it("names the page above, however you got here", () => {
+    at("/admin/cattle/health");
+    render(<BackLink />);
+    const up = screen.getByRole("link", { name: /Animals/ });
+    expect(up).toHaveAttribute("href", "/admin/animals");
+  });
+
+  it("is absent on a room's own page", () => {
+    at("/admin/business");
+    const { container } = render(<BackLink />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

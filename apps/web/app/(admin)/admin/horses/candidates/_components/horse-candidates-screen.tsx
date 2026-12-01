@@ -8,7 +8,6 @@ import {
   Checkbox,
   DetailList,
   EmptyState,
-  Fab,
   Modal,
   optionLabel,
   PageBody,
@@ -510,9 +509,8 @@ export function HorseCandidatesScreen({
     looking === undefined ? undefined : wants.find((item) => item.id === looking.roadmapItemId);
 
   return (
-    // Bottom clearance on a phone for the floating add button.
     <PageBody>
-      <div className="flex flex-col gap-density pb-20 sm:pb-0">
+      <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Horses"
           title="Candidates"
@@ -526,7 +524,7 @@ export function HorseCandidatesScreen({
           actions={
             // Hidden on a phone by a wrapper: the button's own `inline-flex`
             // wins over a `hidden` passed in.
-            <span className="hidden sm:block">
+            <span className="block">
               <Button variant="primary" onClick={startCreate}>
                 <PlusIcon />
                 Add horse
@@ -604,8 +602,6 @@ export function HorseCandidatesScreen({
           </Link>
           .
         </p>
-
-        <Fab onClick={startCreate}>Add horse</Fab>
       </div>
 
       {looking === undefined ? null : (

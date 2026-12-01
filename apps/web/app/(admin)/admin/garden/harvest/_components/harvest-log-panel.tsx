@@ -318,7 +318,7 @@ export function HarvestLogPanel({
   return (
     // One entry per picking — a log rather than a total, because the dates
     // are what tell you how long a variety kept giving.
-    <div className="flex flex-col gap-density pb-20 sm:pb-0">
+    <div className="flex flex-col gap-density">
       {pickable.length === 0 ? (
         <EmptyState
           title="Nothing to harvest from"

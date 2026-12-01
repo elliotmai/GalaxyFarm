@@ -2,24 +2,26 @@ import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
 
-import { ZntScreen } from "@/app/(admin)/admin/znt/_components/znt-screen";
+import { BusinessScreen } from "@/app/(admin)/admin/business/_components/business-screen";
 import { currentActor } from "@/lib/auth";
 import { breederView, EMPTY_BREEDER_VIEW } from "@/lib/breeder-store";
 import { customersBoard } from "@/lib/customer-flow-store";
 import { withDeadline } from "@/lib/deadline";
 import { EMPTY_OFFICE_VIEW, listNotes, officeView, type OfficeNote } from "@/lib/office-store";
 
-export const metadata = { title: "ZNT" };
+export const metadata = { title: "Business" };
 export const dynamic = "force-dynamic";
 
 /**
- * ZNT in one place (spec §5.2, §5.7): the running group, who to get in touch
- * with, the tank, who is coming and going, the office board, and the links
- * for Dad and the office tablet. Each block links to its full screen.
+ * Business (spec §5.2, §5.7): the work done for other people, in one place.
+ * ZNT breeding now — the running group, who to get in touch with, the tank,
+ * who is coming and going, the office board, and the links for Dad and the
+ * office tablet. GLXY show prep joins here as its own block. Each block links
+ * to its full screen.
  */
-export default async function ZntPage() {
+export default async function BusinessPage() {
   const actor = await currentActor();
-  if (actor === undefined) redirect("/login?next=/admin/znt");
+  if (actor === undefined) redirect("/login?next=/admin/business");
   const now = new Date();
   if (!can(actor, "records.write", now)) redirect("/admin");
 
@@ -27,7 +29,7 @@ export default async function ZntPage() {
     withDeadline(promise, label).then(
       (value) => ({ value, unavailable: false }),
       (error: unknown) => {
-        console.error(`[znt:${label}]`, error);
+        console.error(`[business:${label}]`, error);
         return { value: empty, unavailable: true };
       },
     );
@@ -45,7 +47,7 @@ export default async function ZntPage() {
 
   const asks = board.value.owners.flatMap((owner) => owner.asks);
   return (
-    <ZntScreen
+    <BusinessScreen
       group={group.value}
       groupUnavailable={group.unavailable}
       toContact={asks.filter((ask) => ask.status === "requested").length}
