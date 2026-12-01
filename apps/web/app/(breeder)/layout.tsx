@@ -3,7 +3,11 @@ import type { Viewport } from "next";
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { Wordmark } from "@galaxy-farm/ui";
 
+import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { currentActor } from "@/lib/auth";
+import { snapshotScope } from "@/lib/open-snapshot";
 
 /** The same browser chrome as the other phone surfaces, following the device. */
 export const viewport: Viewport = {
@@ -20,9 +24,13 @@ export const viewport: Viewport = {
  */
 const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
 
-export default function BreederLayout({ children }: { children: React.ReactNode }) {
+export default async function BreederLayout({ children }: { children: React.ReactNode }) {
+  const actor = await currentActor();
+  const snapshot =
+    actor === undefined ? undefined : snapshotScope("breeder", actor.breederLinkId ?? actor.id);
   return (
     <div data-surface="breeder" data-theme="flying-auto" data-density="kiosk">
+      {snapshot === undefined ? null : <OpenSnapshotBoot scope={snapshot} />}
       {/* The same iron band as the barn screens, so Dad's page is plainly the
           farm's and not a bare web form. */}
       <header data-theme="flying-iron" data-density="kiosk" className="border-b border-rule">
@@ -31,6 +39,10 @@ export default function BreederLayout({ children }: { children: React.ReactNode 
         </div>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">{children}</main>
+      {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
+          parts are asked for again on open and on coming back. */}
+      <RefreshOnOpen />
+      {snapshot === undefined ? null : <OpenSnapshotKeeper surface="breeder" scope={snapshot} />}
       <PwaShell />
     </div>
   );

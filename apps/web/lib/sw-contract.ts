@@ -130,3 +130,27 @@ export function mayCacheDocument(response: {
     response.status === 200 && response.redirected !== true && response.type !== "opaqueredirect"
   );
 }
+
+/**
+ * The surfaces whose pages open from the copy cached on the device
+ * (stale-while-revalidate in `app/sw.ts`) instead of waiting on the server.
+ *
+ * Every signed-in surface. Each one asks the server again as soon as it is up
+ * (`RefreshOnOpen`), and the household and barn screens read everything else
+ * from the local store, so the cached copy only ever stands in for a moment.
+ * The public pages are left on network-first: the landing page and sign-in
+ * have nothing on the device worth showing first.
+ */
+export const DEVICE_FIRST_SURFACES = [
+  "/admin",
+  "/kiosk",
+  "/account",
+  "/sitter",
+  "/breeder",
+] as const;
+
+export function opensFromDevice(pathname: string): boolean {
+  return DEVICE_FIRST_SURFACES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

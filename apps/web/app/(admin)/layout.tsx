@@ -17,6 +17,8 @@ import { SyncProvider } from "@/app/_components/sync-provider";
 import { currentActor } from "@/lib/auth";
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
+import { snapshotScope } from "@/lib/open-snapshot";
 
 /**
  * The browser chrome, matched to the surface (spec §8 v0.9).
@@ -48,6 +50,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // trip in front of every admin page, which is the one thing §4.2 spends the
   // whole local-first design avoiding.
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
+  const snapshot = snapshotScope("admin", actor.id);
 
   return (
     // Light unless this device chose otherwise in Settings › Appearance. The
@@ -56,8 +59,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     // the server's on a device set to dark, hence the suppressed warning.
     <div data-surface="admin" data-theme="flying-day" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
+      {/* Paints the last copy of this screen before the app has booted, so an
+          open shows the farm rather than a skeleton (lib/open-snapshot.ts). */}
+      <OpenSnapshotBoot scope={snapshot} />
       <ThemeSync />
       <RefreshOnOpen />
+      <OpenSnapshotKeeper surface="admin" scope={snapshot} />
       <SyncProvider>
         <ToastProvider>
           <ConfirmProvider>

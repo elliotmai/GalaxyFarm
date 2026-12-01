@@ -309,14 +309,22 @@ export function SyncProvider({
       if (document.visibilityState === "visible") void syncNow();
     };
 
+    // A page restored from the back-forward cache comes back with no
+    // visibility change at all, and with whatever it held when it was put away.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void syncNow();
+    };
+
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onPageShow);
 
     return () => {
       stopped = true;
       clearTimeout(timer);
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [store, syncNow, quietOvernight]);
 

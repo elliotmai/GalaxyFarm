@@ -25,7 +25,12 @@ import {
   StaleWhileRevalidate,
 } from "serwist";
 
-import { OFFLINE_ROUTE, mayCacheDocument, parsePushPayload } from "@/lib/sw-contract";
+import {
+  OFFLINE_ROUTE,
+  mayCacheDocument,
+  opensFromDevice,
+  parsePushPayload,
+} from "@/lib/sw-contract";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -99,7 +104,7 @@ const runtimeCaching: RuntimeCaching[] = [
   },
   {
     /**
-     * The household and kiosk screens open from the copy already on the device.
+     * The signed-in surfaces open from the copy already on the device.
      *
      * Both read everything they show from the local store (§4.2), so the
      * document is only a shell, and waiting on the server for it was the whole
@@ -107,11 +112,14 @@ const runtimeCaching: RuntimeCaching[] = [
      * The cached shell paints at once, the network copy replaces it in the
      * background, and `RefreshOnOpen` re-asks the server for the few
      * server-rendered pieces (the office board, the names behind the ticks).
+     *
+     * The customer portal, the sitter's page and Dad's breeder page draw more
+     * of themselves on the server, so their cached copy can be a visit old for
+     * the second it takes `RefreshOnOpen` to come back. That second of last
+     * visit's page beats several seconds of a blank one on a cold start.
      */
     matcher: ({ request, sameOrigin, url }) =>
-      sameOrigin &&
-      request.mode === "navigate" &&
-      (url.pathname.startsWith("/admin") || url.pathname.startsWith("/kiosk")),
+      sameOrigin && request.mode === "navigate" && opensFromDevice(url.pathname),
     handler: new StaleWhileRevalidate({
       cacheName: APP_SHELL_CACHE,
       plugins: [

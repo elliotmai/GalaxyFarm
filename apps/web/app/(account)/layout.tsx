@@ -4,7 +4,11 @@ import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { ConfirmProvider, Logomark, ToastProvider } from "@galaxy-farm/ui";
 
 import { AccountNav } from "@/app/(account)/_components/account-nav";
+import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { currentActor } from "@/lib/auth";
+import { snapshotScope } from "@/lib/open-snapshot";
 import { SignOutButton } from "@/app/_components/sign-out-button";
 
 /**
@@ -20,9 +24,11 @@ import { SignOutButton } from "@/app/_components/sign-out-button";
  * still at the same farm — with the portal's own pages as tabs under it, and
  * one `main` for the page.
  */
-export default function AccountLayout({ children }: { children: React.ReactNode }) {
+export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   // A BrandingConfig value (§5.1), never a literal.
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
+  const actor = await currentActor();
+  const snapshot = actor === undefined ? undefined : snapshotScope("account", actor.id);
 
   return (
     <div
@@ -30,6 +36,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       data-theme="flying-day"
       className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col"
     >
+      {snapshot === undefined ? null : <OpenSnapshotBoot scope={snapshot} />}
       <header data-theme="flying-iron" className="border-b border-rule bg-panel">
         <div className="mx-auto flex w-full max-w-5xl flex-col px-4 sm:px-6">
           <div className="flex items-center justify-between gap-3 pt-2">
@@ -52,6 +59,10 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
           </main>
         </ConfirmProvider>
       </ToastProvider>
+      {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
+          parts are asked for again on open and on coming back. */}
+      <RefreshOnOpen />
+      {snapshot === undefined ? null : <OpenSnapshotKeeper surface="account" scope={snapshot} />}
       <PwaShell />
     </div>
   );
