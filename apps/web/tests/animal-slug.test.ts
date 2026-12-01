@@ -195,3 +195,30 @@ describe("pet and horse addresses", () => {
     expect([...PET_SECTION_SEGMENTS].sort()).toEqual(views("pets"));
   });
 });
+
+describe("customers' cattle share tag numbers", () => {
+  it("gives each customer's cow her own address, so 52 opens the right 52", () => {
+    const ours = {
+      id: "01HQ0000000000000000000A01" as Ulid,
+      tagNumber: "52",
+      ownership: "own" as const,
+    };
+    const haney = {
+      id: "01HQ0000000000000000000B02" as Ulid,
+      tagNumber: "52",
+      ownership: "client" as const,
+    };
+    const waller = {
+      id: "01HQ0000000000000000000C03" as Ulid,
+      tagNumber: "52",
+      ownership: "client" as const,
+    };
+    expect(animalSlug(ours)).toBe("52");
+    expect(animalSlug(haney)).toBe("52-0b02");
+    expect(animalSlug(waller)).toBe("52-0c03");
+    const all = [ours, haney, waller];
+    expect(resolveAnimalSlug("52-0c03", all)?.animal).toBe(waller);
+    expect(resolveAnimalSlug("52-0b02", all)?.animal).toBe(haney);
+    expect(resolveAnimalSlug("52", all)?.animal).toBe(ours);
+  });
+});

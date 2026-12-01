@@ -376,6 +376,7 @@ export function AnimalHeader({
   title,
   chip,
   facts,
+  action,
   children,
 }: {
   /**
@@ -391,6 +392,8 @@ export function AnimalHeader({
   readonly title: string;
   readonly chip?: ReactNode;
   readonly facts: string;
+  /** One control at the end of the name row, such as Edit. */
+  readonly action?: ReactNode;
   /** Anything that must be said before anybody opens the gate. */
   readonly children?: ReactNode;
 }) {
@@ -431,6 +434,7 @@ export function AnimalHeader({
             </p>
           )}
         </div>
+        {action === undefined ? null : <div className="ml-auto shrink-0">{action}</div>}
       </div>
       {children}
     </header>

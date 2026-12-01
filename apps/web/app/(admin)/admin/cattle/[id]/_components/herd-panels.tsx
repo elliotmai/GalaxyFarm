@@ -32,6 +32,7 @@ import {
 } from "@galaxy-farm/core";
 
 import { dateValue, fromDateValue } from "@/app/(admin)/admin/glxy/_components/enroll-form";
+import { moveToOwner } from "@/app/_components/herd-move";
 import { labelerFor } from "@/lib/cattle-names";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -277,31 +278,18 @@ function MoveOwner({
     const changedOn = fromDateValue(on);
     if (changedOn === undefined) return setError("Say the day she changed hands.");
     const toOwnerId = to === OURS ? undefined : (to as Ulid);
-    const moved = {
-      ownership: toOwnerId === undefined ? ("own" as const) : ("client" as const),
-      ownerId: toOwnerId,
-    };
-    const clash = herdClash({ ...animal, ...moved }, animals, animal.id);
-    if (clash !== undefined) {
-      return setError(
-        `${label(clash)} is already in that herd with the same tag, color and marks. Give one of them marks that tell them apart first.`,
-      );
-    }
-
     setBusy(true);
     setError(undefined);
     try {
-      const move = await moveMutations.create({
-        animalId: animal.id,
-        fromOwnerId: current,
-        toOwnerId,
-        changedOn,
-        reason,
-        notes: notes.trim() === "" ? undefined : notes.trim(),
+      const outcome = await moveToOwner(animal, { toOwnerId, changedOn, reason, notes }, animals, {
+        animals: animalMutations,
+        moves: moveMutations,
       });
-      if (!move.ok) return setError("That move could not be saved.");
-      const result = await animalMutations.update(animal.id, moved);
-      if (!result.ok) return setError("Her owner could not be changed.");
+      if (!outcome.ok) {
+        return setError(
+          outcome.clash === undefined ? outcome.error : `${label(outcome.clash)} ${outcome.error}`,
+        );
+      }
       show({ message: "Moved to the new herd.", tone: "success" });
       onClose();
     } finally {

@@ -531,7 +531,13 @@ export function HerdScreen({
     // Checked before anything is written. The rule is about the assignment
     // rather than a column on the animal, so no schema can state it — which
     // is exactly why it has to be said here rather than left to the save.
-    if (draft.outsideZoneId === "") {
+    //
+    // Only for a new animal on the place. A customer's cow at home, one still
+    // coming or one sold stands in no pen of ours, and an animal already on
+    // file with no pen must still be editable: refusing every edit until a pen
+    // was picked is what made cattle look uneditable (Eli, 2026-12-01). The
+    // herd screen flags those with no pen separately.
+    if (editing === undefined && isOnFarm(draft) && draft.outsideZoneId === "") {
       setErrors({ outsideZoneId: "Every animal on the place stands somewhere outdoors" });
       return;
     }
@@ -624,7 +630,7 @@ export function HerdScreen({
       asOf: new Date(),
     });
     for (const member of party) {
-      await placeIn(member.animalId, draft.outsideZoneId as Ulid);
+      if (draft.outsideZoneId !== "") await placeIn(member.animalId, draft.outsideZoneId as Ulid);
       if (draft.insideZoneId !== "") await placeIn(member.animalId, draft.insideZoneId as Ulid);
     }
 
@@ -1170,7 +1176,7 @@ export function HerdScreen({
             <Select
               label="Pen or pasture"
               hint="Everything on the place stands somewhere outdoors. Use Off site while an animal is away."
-              required
+              required={editing === undefined && isOnFarm(draft)}
               value={draft.outsideZoneId}
               placeholder="Pick one"
               options={outsideZoneOptions}

@@ -14,7 +14,6 @@ import {
 import {
   displayName,
   formatMoney,
-  surnameOf,
   ownedName,
   type Animal,
   type Contact,
@@ -22,6 +21,8 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 import Link from "next/link";
+
+import { OwnerHerd } from "./owner-herd";
 
 import type {
   AcquisitionRecord,
@@ -77,17 +78,6 @@ const KIND_TONES: Readonly<Record<ContactLinkKind, "neutral" | "action" | "calm"
   candidate: "neutral",
 };
 
-const STATUS_WORDS: Readonly<Record<Animal["status"], string>> = {
-  active: "Here",
-  retired: "Retired",
-  sold: "Sold",
-  deceased: "Died",
-  processed: "Processed",
-  boarding: "Here",
-  departed: "At home",
-  expected: "Coming",
-};
-
 function formatDate(value: Date): string {
   return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
@@ -95,11 +85,14 @@ function formatDate(value: Date): string {
 export function ContactDetail({
   contact,
   propertyId,
+  actorId,
 }: {
   readonly contact: Contact;
   readonly propertyId: Ulid;
+  readonly actorId: Ulid;
 }) {
   const query = { propertyId };
+  const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: acquisitions } = useRecords<AcquisitionRecord>("acquisitionRecords", query);
   const { records: sales } = useRecords<SaleRecord>("saleRecords", query);
@@ -271,45 +264,14 @@ export function ContactDetail({
       />
 
       {contact.tags.includes("customer") || herd.length > 0 ? (
-        <Section
-          title="Herd"
-          description="Every animal of theirs we have on file, here or at home."
-        >
-          {herd.length === 0 ? (
-            <p className="text-density text-muted">No animals on file yet.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
-              {herd.map((animal) => (
-                <li key={animal.id}>
-                  <Link
-                    href={`/admin/cattle/${animal.id}`}
-                    className="flex flex-col gap-0.5 px-4 py-2 hover:bg-canvas"
-                  >
-                    <span className="text-density font-semibold text-ink">
-                      {ownedName(animal, surnameOf(contact))}
-                    </span>
-                    <span className="text-sm text-muted">
-                      {[
-                        animal.color ?? "Color not recorded",
-                        animal.marks,
-                        animal.breed,
-                        STATUS_WORDS[animal.status],
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link
-            href={`/admin/cattle?add=1&owner=${contact.id}`}
-            className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
-          >
-            Add an animal to their herd
-          </Link>
-        </Section>
+        <OwnerHerd
+          contact={contact}
+          herd={herd}
+          animals={animals}
+          contacts={contacts}
+          propertyId={propertyId}
+          actorId={actorId}
+        />
       ) : null}
 
       {!withZnt ? null : (
