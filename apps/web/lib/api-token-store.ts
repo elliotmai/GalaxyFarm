@@ -30,6 +30,12 @@ export interface ApiToken {
    * person's user id, and there is no \`api_tokens\` row behind it.
    */
   readonly via?: "hive" | undefined;
+  /**
+   * The person's role here, for a Hive pass that names a person (never the
+   * household screen, never a minted token): what the breeding-group routes
+   * check before a chat may read or change customers and their cows.
+   */
+  readonly role?: string | undefined;
 }
 
 function tokenFromRow(row: typeof apiTokens.$inferSelect): ApiToken {

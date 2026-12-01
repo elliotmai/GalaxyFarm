@@ -1,6 +1,7 @@
 import { retryOnDroppedConnection } from "@galaxy-farm/infra-db";
 
 import type { ApiToken } from "@/lib/api-token-store";
+import { groupAccess } from "@/lib/board-groups";
 import { authorizeBoardRequest } from "@/lib/board-store";
 
 /**
@@ -40,4 +41,49 @@ export async function boardCaller(
     console.error("[board:auth]", error);
     return { response: UNAVAILABLE() };
   }
+}
+
+export const FORBIDDEN = () =>
+  boardJson(
+    {
+      error: "forbidden",
+      detail: "Only an owner or member of the farm, signed in through Hive, may do that.",
+    },
+    403,
+  );
+
+/**
+ * The caller of a breeding-group route (`lib/board-groups.ts`): a person
+ * signed in to Hive whose role here grants `capability`, or the response to
+ * send instead.
+ */
+export async function groupCaller(
+  request: Request,
+  now: Date,
+  capability: "records.read" | "records.write" | "breeding.log",
+): Promise<{ readonly token: ApiToken } | { readonly response: Response }> {
+  const caller = await boardCaller(request, now);
+  if ("response" in caller) return caller;
+  return groupAccess(caller.token, capability, now) ? caller : { response: FORBIDDEN() };
+}
+
+/** The JSON body as an object, or undefined when it is not one. */
+export async function jsonBody(request: Request): Promise<Record<string, unknown> | undefined> {
+  try {
+    const body = (await request.json()) as unknown;
+    return body !== null && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A breeding-group write's outcome as HTTP. */
+export function groupWriteResponse(
+  outcome: { readonly ok: true } | { readonly ok: false; readonly error: string },
+): Response {
+  return outcome.ok
+    ? boardJson(outcome)
+    : boardJson({ error: "refused", detail: outcome.error }, 409);
 }

@@ -119,6 +119,7 @@ export async function authorizeBoardRequest(
       createdAt: now,
       createdBy: user.id as Ulid,
       via: "hive",
+      role: user.role,
     };
   }
   const token = bearerToken(header);
