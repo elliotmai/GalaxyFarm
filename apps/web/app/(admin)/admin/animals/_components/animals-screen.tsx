@@ -220,11 +220,22 @@ export function AnimalsScreen({
   return (
     <div className="flex flex-col gap-density">
       <header className="flex items-center justify-between gap-density">
-        <SpeciesSwitcher
-          propertyId={propertyId}
-          current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
-          detail={`${here.length} here`}
-        />
+        {group === "" ? (
+          // The room's own page: a plain title. The herd cards below are the
+          // way to each species, so it needs no switcher of its own.
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+            <h1 className="text-ink">Animals</h1>
+            <span data-share-detail className="text-sm text-muted">
+              {here.length} here
+            </span>
+          </div>
+        ) : (
+          <SpeciesSwitcher
+            propertyId={propertyId}
+            current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
+            detail={`${here.length} here`}
+          />
+        )}
         <div className="flex shrink-0 items-center gap-2">
           <Button
             variant={selecting ? "primary" : "secondary"}
