@@ -49,7 +49,13 @@ export interface Contact extends BaseRecord {
   readonly phones: readonly PhoneNumber[];
   readonly emails: readonly EmailAddress[];
   readonly address?: string | undefined;
+  /** The farm's own notes on them. Never shown to them. */
   readonly notes?: string | undefined;
+  /**
+   * Not taking their cattle (Eli, 2026-12-01: it has happened once). Said
+   * wherever they could be picked as an owner, so nobody books them by habit.
+   */
+  readonly doNotBook?: boolean | undefined;
 }
 
 export const contactSchema = baseRecordSchema.extend({
@@ -62,6 +68,7 @@ export const contactSchema = baseRecordSchema.extend({
   emails: z.array(z.object({ label: z.string().max(40), address: z.string().email() })),
   address: z.string().max(300).optional(),
   notes: z.string().max(5000).optional(),
+  doNotBook: z.boolean().optional(),
 }) as unknown as z.ZodType<Contact>;
 
 /**

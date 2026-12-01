@@ -140,6 +140,23 @@ export interface Animal extends BaseRecord {
   /** A second ear tag, when she carries two (one in each ear, often). */
   readonly secondTag?: string | undefined;
   readonly secondTagColor?: TagColor | undefined;
+  /**
+   * Her color, in the farm's words: "red", "black baldie", "light red".
+   *
+   * Required when an animal is added or edited (Eli, 2026-12-01): with no tag
+   * it is how she is told apart, and with a tag it is half of reading one
+   * across a pen. Optional on the record only because animals entered before
+   * the rule have none; `needsColor` finds them.
+   */
+  readonly color?: string | undefined;
+  /**
+   * What else tells her apart: brands, build, markings. "H122 brand",
+   * "taller", "white sock". The physical identifier of the herd key.
+   */
+  readonly marks?: string | undefined;
+  readonly breed?: string | undefined;
+  /** The halter she wears on GLXY's programme. Only GLXY pages show it. */
+  readonly halterColor?: string | undefined;
   readonly sex: Sex;
   readonly dob?: Date | undefined;
   /** True when `dob` is a best guess — affects every age-based rule (§5.7). */
@@ -173,6 +190,10 @@ export const animalSchema = baseRecordSchema
     tagColor: z.enum(TAG_COLORS).optional(),
     secondTag: z.string().max(40).optional(),
     secondTagColor: z.enum(TAG_COLORS).optional(),
+    color: z.string().trim().min(1).max(80).optional(),
+    marks: z.string().max(300).optional(),
+    breed: z.string().max(80).optional(),
+    halterColor: z.string().max(40).optional(),
     sex: z.enum(SEXES),
     dob: z.coerce.date().optional(),
     dobIsEstimate: z.boolean(),
@@ -205,10 +226,16 @@ export const animalSchema = baseRecordSchema
     message: "A client animal must name its owner",
     path: ["ownerId"],
   })
-  .refine((animal) => animal.name !== undefined || animal.tagNumber !== undefined, {
-    message: "An animal needs a name or a tag number to be findable",
-    path: ["tagNumber"],
-  })
+  .refine(
+    // Not every cow is tagged (Eli, 2026-12-01): her color is enough to find
+    // her by in her owner's herd, with marks to tell look-alikes apart.
+    (animal) =>
+      animal.name !== undefined || animal.tagNumber !== undefined || animal.color !== undefined,
+    {
+      message: "An animal needs a name, a tag number or her color to be findable",
+      path: ["tagNumber"],
+    },
+  )
   .refine(
     // A date of death on a living animal is a status somebody forgot to
     // change, and it is the sort of mistake that quietly keeps a dead cow in
@@ -257,6 +284,20 @@ export function displayNameOr(
 }
 
 /**
+ * An untagged, unnamed animal by how she looks: "blue tag" when she has a tag
+ * with no number on file, otherwise her color and marks ("red horned").
+ */
+function lookName(
+  animal: Pick<Animal, "tagColor"> & Partial<Pick<Animal, "color" | "marks">>,
+): string {
+  if (animal.tagColor !== undefined) return `${animal.tagColor} tag`;
+  return [animal.color, animal.marks]
+    .map((part) => part?.trim().toLowerCase() ?? "")
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
+/**
  * How a customer's animal is named in a list: the owner's last name, then
  * what she goes by (Eli, 2026-12-01). "Waller 52", "Haney blue tag",
  * "Morrison horned heifer". Not every cow is tagged, so an untagged one goes
@@ -267,12 +308,74 @@ export function displayNameOr(
  * `displayName` does.
  */
 export function ownedName(
-  animal: Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership">,
+  animal: Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership"> &
+    Partial<Pick<Animal, "color" | "marks">>,
   ownerSurname: string | undefined,
 ): string {
-  const own = displayNameOr(animal, animal.tagColor === undefined ? "" : `${animal.tagColor} tag`);
+  const own = displayNameOr(animal, lookName(animal));
   if (animal.ownership !== "client" || ownerSurname === undefined || ownerSurname === "") {
     return own === "" ? "Unnamed" : own;
   }
   return own === "" ? `${ownerSurname} cow` : `${ownerSurname} ${own}`;
+}
+
+/**
+ * An owner's herd, and the rule that keeps it readable (Eli, 2026-12-01).
+ *
+ * A herd is every animal one owner has, whatever her status: a cow who went
+ * home is still in it when she comes back. Within a herd no two animals share
+ * tag color, tag number, color and marks, because that is how the farm tells
+ * them apart in a pen. Blank counts as a value; case and spacing do not.
+ */
+export type HerdKeyFields = Pick<
+  Animal,
+  "ownership" | "ownerId" | "tagColor" | "tagNumber" | "color" | "marks"
+>;
+
+function keyPart(value: string | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** Whose herd she is in: an owner's id, or "own" for ours. */
+export function herdOf(animal: Pick<Animal, "ownership" | "ownerId">): string {
+  return animal.ownership === "client" && animal.ownerId !== undefined ? animal.ownerId : "own";
+}
+
+/** The identity within a herd, as one comparable string. */
+export function herdKey(animal: HerdKeyFields): string {
+  return [
+    herdOf(animal),
+    keyPart(animal.tagColor),
+    keyPart(animal.tagNumber),
+    keyPart(animal.color),
+    keyPart(animal.marks),
+  ].join("|");
+}
+
+/**
+ * The live animal in the same herd already known by these four, if any.
+ *
+ * `selfId` is the animal being edited, so she does not clash with herself.
+ * Animals with no color yet predate the rule and are not compared, the same
+ * as the database's index.
+ */
+export function herdClash<T extends HerdKeyFields & Pick<Animal, "id" | "deletedAt">>(
+  candidate: HerdKeyFields,
+  animals: readonly T[],
+  selfId?: Ulid,
+): T | undefined {
+  if (keyPart(candidate.color) === "") return undefined;
+  const key = herdKey(candidate);
+  return animals.find(
+    (animal) =>
+      animal.id !== selfId &&
+      animal.deletedAt === undefined &&
+      keyPart(animal.color) !== "" &&
+      herdKey(animal) === key,
+  );
+}
+
+/** Entered before color was required, and still waiting for one. */
+export function needsColor(animal: Pick<Animal, "color">): boolean {
+  return keyPart(animal.color) === "";
 }

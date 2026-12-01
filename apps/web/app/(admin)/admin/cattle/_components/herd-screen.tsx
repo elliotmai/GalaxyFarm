@@ -24,6 +24,7 @@ import {
   SEXES,
   animalSchema,
   animalsWithoutOutside,
+  herdClash,
   assignmentInSlot,
   encodeUlid,
   isOnFarm,
@@ -61,6 +62,11 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
+import {
+  HerdIdentityFields,
+  identityFields,
+  type HerdIdentity,
+} from "@/app/_components/herd-identity-fields";
 import { SecondTag } from "@/app/_components/second-tag";
 import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import {
@@ -159,6 +165,9 @@ interface Draft {
   readonly tagColor: TagColor | undefined;
   readonly secondTag: string;
   readonly secondTagColor: TagColor | undefined;
+  /** Whose herd: "" is ours, otherwise the owner's contact id. */
+  readonly ownerId: string;
+  readonly identity: HerdIdentity;
   readonly sex: Sex;
   readonly dob: string;
   readonly dobIsEstimate: boolean;
@@ -176,6 +185,8 @@ const BLANK: Draft = {
   tagColor: undefined,
   secondTag: "",
   secondTagColor: undefined,
+  ownerId: "",
+  identity: { color: "", marks: "", breed: "" },
   sex: "female",
   dob: "",
   dobIsEstimate: false,
@@ -243,6 +254,20 @@ export function HerdScreen({
   );
   /** A customer's cow by her owner's last name: "Waller 52" (Eli, 2026-12-01). */
   const label = useMemo(() => labelerFor(contacts), [contacts]);
+  const customerOptions = useMemo(
+    () =>
+      contacts
+        .filter((contact) => contact.deletedAt === undefined && contact.tags.includes("customer"))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((contact) => ({
+          value: contact.id,
+          label:
+            contact.doNotBook === true
+              ? `${contact.name} (we don't take their cattle)`
+              : contact.name,
+        })),
+    [contacts],
+  );
   const ownerOf = (animal: Animal) =>
     isTheirs(animal)
       ? ((animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId)) ??
@@ -442,9 +467,11 @@ export function HerdScreen({
     .filter((zone) => zone.active)
     .map((zone) => ({ value: zone.id, label: zone.name }));
 
-  function startCreate() {
+  function startCreate(ownerId = "") {
     setEditing(undefined);
-    setDraft(BLANK);
+    // Whose is picked on the form. It starts on ours, or on the owner whose
+    // page sent us here ("Add an animal to their herd").
+    setDraft({ ...BLANK, ownerId });
     setErrors({});
   }
 
@@ -455,8 +482,9 @@ export function HerdScreen({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("add") !== "1") return;
-    startCreate();
+    startCreate(params.get("owner") ?? "");
     params.delete("add");
+    params.delete("owner");
     const rest = params.toString();
     window.history.replaceState(
       null,
@@ -474,6 +502,12 @@ export function HerdScreen({
       tagColor: animal.tagColor,
       secondTag: animal.secondTag ?? "",
       secondTagColor: animal.secondTagColor,
+      ownerId: animal.ownership === "client" ? (animal.ownerId ?? "") : "",
+      identity: {
+        color: animal.color ?? "",
+        marks: animal.marks ?? "",
+        breed: animal.breed ?? "",
+      },
       sex: animal.sex,
       // The input wants yyyy-mm-dd; slicing the ISO string is exact for a date
       // that was stored at UTC midnight, which is how a date-only field lands.
@@ -502,14 +536,47 @@ export function HerdScreen({
       return;
     }
 
+    // Colour is required on every add and edit (Eli, 2026-12-01): with no
+    // tag it is how she is told apart.
+    if (draft.identity.color.trim() === "") {
+      setErrors({ color: "Give her color" });
+      return;
+    }
+
+    // Whose herd she is in. An edit keeps her owner: moving her to another
+    // herd is its own action on her page, so it leaves a record of the move.
+    const ownerId =
+      editing === undefined
+        ? draft.ownerId === ""
+          ? undefined
+          : (draft.ownerId as Ulid)
+        : editing.ownership === "client"
+          ? editing.ownerId
+          : undefined;
+    const ownership = ownerId === undefined ? ("own" as const) : ("client" as const);
+    const identity = identityFields(draft.identity);
+    const tagNumber = draft.tagNumber.trim() === "" ? undefined : draft.tagNumber.trim();
+
+    // No two in one herd share tag colour, number, colour and marks.
+    const clash = herdClash(
+      { ownership, ownerId, tagColor: draft.tagColor, tagNumber, ...identity },
+      everyone,
+      editing?.id,
+    );
+    if (clash !== undefined) {
+      const message = `${label(clash)} is already in this herd with the same tag, color and marks. Add marks that tell them apart.`;
+      setErrors({ tagNumber: message, marks: message });
+      return;
+    }
+
     const fields = {
       species: "cattle" as const,
       sex: draft.sex,
       dobIsEstimate: draft.dobIsEstimate,
       status: draft.status,
-      // A customer's cow edited here stays theirs.
-      ownership: editing?.ownership ?? ("own" as const),
-      ...(editing?.ownerId === undefined ? {} : { ownerId: editing.ownerId }),
+      ownership,
+      ...(ownerId === undefined ? {} : { ownerId }),
+      ...identity,
       safetyLevel: draft.safetyLevel,
       photoKeys: editing?.photoKeys ?? [],
       ...(draft.name.trim() === "" ? {} : { name: draft.name.trim() }),
@@ -686,7 +753,7 @@ export function HerdScreen({
         {/* Hidden on a phone by a wrapper, not a class on the button: the
             button's own `inline-flex` wins over a `hidden` passed in. */}
         <span className="block">
-          <Button variant="primary" onClick={startCreate}>
+          <Button variant="primary" onClick={() => startCreate()}>
             <PlusIcon />
             Add animal
           </Button>
@@ -883,7 +950,7 @@ export function HerdScreen({
             : herd.length === 0
               ? {
                   action: (
-                    <Button variant="primary" onClick={startCreate}>
+                    <Button variant="primary" onClick={() => startCreate()}>
                       Add the first animal
                     </Button>
                   ),
@@ -1051,7 +1118,7 @@ export function HerdScreen({
               onChange={(event) => setDraft({ ...draft, tagNumber: event.target.value })}
             />
             <TagColorPicker
-              label="Tag colour"
+              label="Tag color"
               value={draft.tagColor}
               onChange={(tagColor) => setDraft({ ...draft, tagColor })}
             />
@@ -1064,6 +1131,21 @@ export function HerdScreen({
                 setDraft({ ...draft, secondTag, secondTagColor })
               }
             />
+            <HerdIdentityFields
+              idPrefix="herd-form"
+              value={draft.identity}
+              errors={errors}
+              onChange={(identity) => setDraft({ ...draft, identity })}
+            />
+            {editing === undefined ? (
+              <Select
+                label="Whose"
+                value={draft.ownerId}
+                options={[{ value: "", label: "Ours" }, ...customerOptions]}
+                hint="A customer's cow goes in their herd. Owners are the customers in People."
+                onChange={(event) => setDraft({ ...draft, ownerId: event.target.value })}
+              />
+            ) : null}
             <TextInput
               label="Name"
               value={draft.name}

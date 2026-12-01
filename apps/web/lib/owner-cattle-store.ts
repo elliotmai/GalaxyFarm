@@ -1,6 +1,7 @@
 import {
   animalSchema,
   encodeUlid,
+  herdClash,
   type Animal,
   type SafetyLevel,
   type Sex,
@@ -108,10 +109,10 @@ export function birthDate(
 
 /** What is wrong with a cow or calf as typed, if anything. */
 export function cattleProblem(input: OwnerCattleInput, now: Date): string | undefined {
-  if (input.colour.trim() === "") return "Give her colour.";
+  if (input.colour.trim() === "") return "Give her color.";
   if (input.tag.length > 40) return "Keep the tag under 40 characters.";
   if ((input.name?.length ?? 0) > 80) return "Keep the name under 80 characters.";
-  if (input.colour.length > 120) return "Keep the colour short.";
+  if (input.colour.length > 120) return "Keep the color short.";
   if ((input.identification?.length ?? 0) > 500)
     return "Keep the identification under 500 characters.";
   if ((input.breed?.length ?? 0) > 60) return "Keep the breed short.";
@@ -150,18 +151,13 @@ function animalFrom(
     updatedAt: now,
     sex,
     tagNumber: optional(input.tag),
-    // An animal has to be findable by a name or a tag. With no tag, she is
-    // known by how she looks until the farm tags her.
-    name:
-      optional(input.name) ??
-      (optional(input.tag) === undefined
-        ? [optional(input.colour), optional(input.identification)]
-            .filter(Boolean)
-            // "black horned": with the owner's last name it reads as said,
-            // the Morrison black horned cow (Eli, 2026-12-01).
-            .join(" ")
-            .slice(0, 80)
-        : undefined),
+    // With no tag she is known by how she looks: her colour and marks are on
+    // her record, and with the owner's last name she reads as said, the
+    // Morrison black horned cow (Eli, 2026-12-01).
+    name: optional(input.name) ?? (base?.name === undefined ? undefined : base.name),
+    color: optional(input.colour),
+    marks: optional(input.identification),
+    breed: optional(input.breed),
     dob: born?.dob,
     dobIsEstimate: born?.estimate ?? true,
   } as Animal;
@@ -253,9 +249,9 @@ export async function ownerCows(
         id: cow.id,
         tag: tagOf(cow),
         name: cow.name,
-        colour: profile?.colour,
-        identification: profile?.markings,
-        breed: profile?.breed?.join(", "),
+        colour: cow.color ?? profile?.colour,
+        identification: cow.marks ?? profile?.markings,
+        breed: cow.breed ?? profile?.breed?.join(", "),
         born: cow.dob,
         bornIsEstimate: cow.dobIsEstimate,
         status: cow.status,
@@ -267,9 +263,9 @@ export async function ownerCows(
                 id: calf.id,
                 tag: tagOf(calf),
                 sex: calf.sex,
-                colour: calfProfile?.colour,
-                identification: calfProfile?.markings,
-                breed: calfProfile?.breed?.join(", "),
+                colour: calf.color ?? calfProfile?.colour,
+                identification: calf.marks ?? calfProfile?.markings,
+                breed: calf.breed ?? calfProfile?.breed?.join(", "),
                 born: calf.dob,
                 bornIsEstimate: calf.dobIsEstimate,
                 editable: calf.status === "expected",
@@ -376,6 +372,14 @@ export async function saveOwnerCow(
   );
   if (!animalSchema.safeParse(cow).success || !cattleProfileSchema.safeParse(cowProfile).success) {
     return { ok: false, error: "Those details could not be saved." };
+  }
+  // One herd, no look-alikes: tag colour, tag, colour and marks tell them apart.
+  if (herdClash(cow, theirs, cowId) !== undefined) {
+    return {
+      ok: false,
+      error:
+        "There is already a cow in this herd with that tag and color. Add marks that tell them apart, like a brand or how she is built.",
+    };
   }
   writes.push(
     {

@@ -13,7 +13,7 @@ const NOW = new Date("2026-11-30T18:00:00Z");
 describe("a cow as the owner types her", () => {
   it("needs only her colour: tag and identification are optional", () => {
     expect(cattleProblem({ tag: "", colour: "Black baldy" }, NOW)).toBeUndefined();
-    expect(cattleProblem({ tag: "A12", colour: "" }, NOW)).toBe("Give her colour.");
+    expect(cattleProblem({ tag: "A12", colour: "" }, NOW)).toBe("Give her color.");
     expect(
       cattleProblem({ tag: "", colour: "Red", identification: "Lazy M brand, left hip" }, NOW),
     ).toBeUndefined();

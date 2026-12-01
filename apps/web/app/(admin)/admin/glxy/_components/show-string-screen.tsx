@@ -13,7 +13,7 @@ import {
   buttonClass,
   useToast,
 } from "@galaxy-farm/ui";
-import { formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   programEnrollmentSchema,
   type ProgramEnrollment,
@@ -56,6 +56,13 @@ export function ShowStringScreen({
     propertyId,
     actorId,
   );
+  const animalMutations = useMutations<Animal>(
+    "animals",
+    "animals",
+    animalSchema,
+    propertyId,
+    actorId,
+  );
   const { show } = useToast();
   const [enrolling, setEnrolling] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
@@ -88,6 +95,8 @@ export function ShowStringScreen({
       active: true,
     });
     if (!result.ok) return "That could not be saved. Check the dates and rates.";
+    // Her halter is hers (Eli, 2026-12-01): kept on her record for next time.
+    await animalMutations.update(values.animalId, { halterColor: values.halterColor });
     setEnrolling(false);
     show({ message: "On the programme.", tone: "success" });
     return undefined;

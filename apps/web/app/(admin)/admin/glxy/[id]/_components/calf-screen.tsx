@@ -16,7 +16,8 @@ import {
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import type { CattleProfile } from "@galaxy-farm/module-cattle";
 import {
   BARN_PARTS,
   BARN_PART_LABELS,
@@ -83,6 +84,14 @@ export function CalfScreen({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: logs } = useRecords<TrainingLog>("trainingLogs", query);
   const { records: shows } = useRecords<ShowEntry>("showEntries", query);
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const animalMutations = useMutations<Animal>(
+    "animals",
+    "animals",
+    animalSchema,
+    propertyId,
+    actorId,
+  );
   const enrolMutations = useMutations<ProgramEnrollment>(
     "programEnrollments",
     "programEnrollments",
@@ -150,6 +159,14 @@ export function CalfScreen({
 
   const { enrollment, bill } = calf;
   const gone = enrollment.endedOn !== undefined;
+  // Her papers, which matter here and hardly anywhere else (Eli, 2026-12-01).
+  const registrations = (
+    profiles.find(
+      (profile) => profile.deletedAt === undefined && profile.animalId === enrollment.animalId,
+    )?.registrations ?? []
+  )
+    .map((entry) => `${entry.association} ${entry.regNumber}`)
+    .join(", ");
   const notes = progressNotes(logs, enrollment.id);
   const theirShows = shows
     .filter((entry) => entry.enrollmentId === enrollment.id && entry.deletedAt === undefined)
@@ -177,6 +194,7 @@ export function CalfScreen({
     const { animalId: _same, ...rest } = values;
     const result = await enrolMutations.update(enrollment.id, rest);
     if (!result.ok) return "That could not be saved. Check the dates and rates.";
+    await animalMutations.update(enrollment.animalId, { halterColor: values.halterColor });
     setEditing(false);
     return undefined;
   }
@@ -210,6 +228,7 @@ export function CalfScreen({
           facts={facts(
             calf.owner,
             calf.packages,
+            registrations,
             gone ? `Went home ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
           )}
           action={

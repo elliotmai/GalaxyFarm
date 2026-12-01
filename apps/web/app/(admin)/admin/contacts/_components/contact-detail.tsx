@@ -14,6 +14,8 @@ import {
 import {
   displayName,
   formatMoney,
+  surnameOf,
+  ownedName,
   type Animal,
   type Contact,
   type PurchaseCandidate,
@@ -74,6 +76,17 @@ const KIND_TONES: Readonly<Record<ContactLinkKind, "neutral" | "action" | "calm"
   candidate: "neutral",
 };
 
+const STATUS_WORDS: Readonly<Record<Animal["status"], string>> = {
+  active: "Here",
+  retired: "Retired",
+  sold: "Sold",
+  deceased: "Died",
+  processed: "Processed",
+  boarding: "Here",
+  departed: "At home",
+  expected: "Coming",
+};
+
 function formatDate(value: Date): string {
   return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
@@ -106,7 +119,14 @@ export function ContactDetail({
   const theirStraws = semen.filter(
     (line) => line.ownerContactId === contact.id && line.strawsOnHand > 0,
   );
-  const withZnt = theirCows.length + theirDrops.length + theirStraws.length > 0;
+  const withZnt = theirDrops.length + theirStraws.length > 0;
+  // Their herd (Eli, 2026-12-01): every animal they own, whatever her status,
+  // so a cow who went home is still here when she comes back.
+  const herd = theirCows
+    .filter((animal) => animal.deletedAt === undefined && animal.ownership === "client")
+    .sort((a, b) =>
+      ownedName(a, undefined).localeCompare(ownedName(b, undefined), undefined, { numeric: true }),
+    );
 
   const links = linkedHistory(contact.id, {
     acquisitions,
@@ -174,6 +194,14 @@ export function ContactDetail({
 
   return (
     <div className="flex flex-col gap-density">
+      {contact.doNotBook === true ? (
+        <p
+          role="note"
+          className="rounded-density border border-danger bg-panel p-density text-density font-semibold text-danger"
+        >
+          We don&rsquo;t take their cattle.
+        </p>
+      ) : null}
       {/* One column: this is read in a side panel, narrower than the page. */}
       <DetailList
         columns={1}
@@ -237,9 +265,51 @@ export function ContactDetail({
           },
           ...(contact.notes === undefined
             ? []
-            : [{ label: "Notes", value: contact.notes, wide: true }]),
+            : [{ label: "Farm notes", value: contact.notes, wide: true }]),
         ]}
       />
+
+      {contact.tags.includes("customer") || herd.length > 0 ? (
+        <Section
+          title="Herd"
+          description="Every animal of theirs we have on file, here or at home."
+        >
+          {herd.length === 0 ? (
+            <p className="text-density text-muted">No animals on file yet.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+              {herd.map((animal) => (
+                <li key={animal.id}>
+                  <Link
+                    href={`/admin/cattle/${animal.id}`}
+                    className="flex flex-col gap-0.5 px-4 py-2 hover:bg-canvas"
+                  >
+                    <span className="text-density font-semibold text-ink">
+                      {ownedName(animal, surnameOf(contact))}
+                    </span>
+                    <span className="text-sm text-muted">
+                      {[
+                        animal.color ?? "Color not recorded",
+                        animal.marks,
+                        animal.breed,
+                        STATUS_WORDS[animal.status],
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link
+            href={`/admin/cattle?add=1&owner=${contact.id}`}
+            className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+          >
+            Add an animal to their herd
+          </Link>
+        </Section>
+      ) : null}
 
       {!withZnt ? null : (
         <Section title="With ZNT" description="Their cows, groups and straws in our tanks.">
@@ -259,20 +329,6 @@ export function ContactDetail({
                 </span>
               </li>
             ))}
-            {theirCows.length === 0 ? null : (
-              <li className="flex flex-col gap-0.5 px-4 py-2">
-                <span className="text-density font-semibold text-ink">
-                  {theirCows.length} {theirCows.length === 1 ? "cow" : "cows"} on the books
-                </span>
-                <span className="text-sm text-muted tabular-nums">
-                  {theirCows
-                    .slice(0, 12)
-                    .map((cow) => displayName(cow))
-                    .join(", ")}
-                  {theirCows.length > 12 ? ` and ${theirCows.length - 12} more` : ""}
-                </span>
-              </li>
-            )}
             {theirStraws.map((line) => (
               <li key={line.id} className="flex flex-col gap-0.5 px-4 py-2">
                 <span className="text-density font-semibold text-ink">

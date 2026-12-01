@@ -23,8 +23,10 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  animalSchema,
   animalsWithoutOutside,
   effectiveSlot,
+  herdClash,
   openAssignments,
   type Animal,
   type Ulid,
@@ -80,6 +82,7 @@ import {
   WeightsTab,
 } from "@/app/(admin)/admin/cattle/[id]/_components/animal-tabs";
 import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { HerdPanels } from "@/app/(admin)/admin/cattle/[id]/_components/herd-panels";
 import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genetics-panel";
 import { ageLabel, flagFor } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { PhotoPanel } from "@/app/_components/photo-panel";
@@ -238,7 +241,8 @@ export function AnimalScreen({
     kind === undefined ? animal.sex : CATTLE_CLASS_SINGULAR[kind],
     ageLabel(animal, asOf),
     where,
-    animal.ownership === "client" ? "Client calf" : undefined,
+    animal.color,
+    animal.ownership === "client" ? "Customer's" : undefined,
   ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
@@ -289,6 +293,8 @@ export function AnimalScreen({
       </AnimalHeader>
 
       <AnimalActions animalId={animal.id} propertyId={propertyId} actorId={actorId} />
+
+      <HerdPanels animal={animal} animals={animals} propertyId={propertyId} actorId={actorId} />
 
       <ComingUpSection rows={ahead} />
 
@@ -480,7 +486,9 @@ function Overview({
     {
       label: "Breed",
       value:
-        breeding.composition.length === 0 ? undefined : (
+        breeding.composition.length === 0 ? (
+          animal.breed
+        ) : (
           <span className="flex flex-col gap-0.5">
             <span>{describeComposition(breeding.composition)}</span>
             {/* Said out loud, because "79.57% Maine, off the AMAA papers" and
@@ -492,9 +500,8 @@ function Overview({
     },
     { label: "Papers", value: profile !== undefined && isPapered(profile) ? "Papered" : "None" },
     { label: "Horns", value: profile?.hornStatus },
-    { label: "Color", value: profile?.colour },
-    { label: "Markings", value: profile?.markings, wide: true },
-    { label: "Notes", value: animal.notes, wide: true },
+    { label: "Color", value: animal.color ?? profile?.colour },
+    { label: "Marks", value: animal.marks ?? profile?.markings, wide: true },
   ].filter((item) => item.value !== undefined && item.value !== "");
 
   return (
@@ -852,11 +859,22 @@ function Description({
     propertyId,
     actorId,
   );
+  const animalMutations = useMutations<Animal>(
+    "animals",
+    "animals",
+    animalSchema,
+    propertyId,
+    actorId,
+  );
+  const { records: herd } = useRecords<Animal>("animals", { propertyId });
   const { show } = useToast();
 
   const [hornStatus, setHornStatus] = useState(profile?.hornStatus ?? "");
-  const [colour, setColour] = useState(profile?.colour ?? "");
-  const [markings, setMarkings] = useState(profile?.markings ?? "");
+  // Colour, marks and breed live on the animal now (0054); the papers' own
+  // colour is the fallback for a cow described before then.
+  const [colour, setColour] = useState(animal.color ?? profile?.colour ?? "");
+  const [markings, setMarkings] = useState(animal.marks ?? profile?.markings ?? "");
+  const [breed, setBreed] = useState(animal.breed ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   // The save button sits in the panel's footer, outside the form, and names
@@ -873,11 +891,31 @@ function Description({
     // differently everywhere else.
     const patch = {
       hornStatus: hornStatus === "" ? undefined : (hornStatus as HornStatus),
-      colour: colour.trim() === "" ? undefined : colour.trim(),
-      markings: markings.trim() === "" ? undefined : markings.trim(),
     };
+    const identity = {
+      color: colour.trim() === "" ? undefined : colour.trim(),
+      marks: markings.trim() === "" ? undefined : markings.trim(),
+      breed: breed.trim() === "" ? undefined : breed.trim(),
+    };
+    if (identity.color === undefined) {
+      setBusy(false);
+      setError("Give her color.");
+      return;
+    }
+    if (herdClash({ ...animal, ...identity }, herd, animal.id) !== undefined) {
+      setBusy(false);
+      setError(
+        "Another in this herd has the same tag, color and marks. Add marks that tell them apart.",
+      );
+      return;
+    }
 
     try {
+      const saved = await animalMutations.update(animal.id, identity);
+      if (!saved.ok) {
+        setError("Could not save that");
+        return;
+      }
       const result =
         profile === undefined
           ? await profiles.create({
@@ -931,16 +969,23 @@ function Description({
         />
         <TextInput
           label="Color"
-          hint="Black, red, roan, black baldy."
+          required
+          hint="Black, red, roan, black baldie."
           value={colour}
           onChange={(event) => setColour(event.target.value)}
         />
         <TextArea
-          label="Markings"
+          label="Marks"
           rows={3}
-          hint="White face, four socks, the scar over the left hip."
+          hint="Brands, build, markings. H122 brand, white face, the scar over the left hip."
           value={markings}
           onChange={(event) => setMarkings(event.target.value)}
+        />
+        <TextInput
+          label="Breed"
+          hint="As the owner tells it. The papers' breed makeup is under Papers."
+          value={breed}
+          onChange={(event) => setBreed(event.target.value)}
         />
 
         {error === undefined ? null : (

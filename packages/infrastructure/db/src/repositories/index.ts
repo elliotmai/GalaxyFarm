@@ -28,7 +28,10 @@ export const SEARCHABLE_FIELDS = {
   waterSources: ["name", "notes"],
   zones: ["name", "customInstructions"],
   pastureCareLogs: ["product", "notes"],
-  animals: ["name", "tagNumber", "secondTag", "notes"],
+  animals: ["name", "tagNumber", "secondTag", "color", "marks", "breed", "notes"],
+  animalNotes: ["body"],
+  // A move between herds is found through the animal.
+  ownershipChanges: ["notes"],
   cattleProfiles: ["colour", "markings"],
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["sireName", "notes", "embryoCode"],
