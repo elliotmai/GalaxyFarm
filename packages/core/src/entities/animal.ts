@@ -255,3 +255,24 @@ export function displayNameOr(
   }
   return animal.name ?? animal.tagNumber ?? fallback;
 }
+
+/**
+ * How a customer's animal is named in a list: the owner's last name, then
+ * what she goes by (Eli, 2026-12-01). "Waller 52", "Haney blue tag",
+ * "Morrison horned heifer". Not every cow is tagged, so an untagged one goes
+ * by her tag colour, or by how she looks (her name, set from her colour and
+ * markings when she was added without a tag).
+ *
+ * Our own animals, and a customer's whose owner is not known here, read as
+ * `displayName` does.
+ */
+export function ownedName(
+  animal: Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership">,
+  ownerSurname: string | undefined,
+): string {
+  const own = displayNameOr(animal, animal.tagColor === undefined ? "" : `${animal.tagColor} tag`);
+  if (animal.ownership !== "client" || ownerSurname === undefined || ownerSurname === "") {
+    return own === "" ? "Unnamed" : own;
+  }
+  return own === "" ? `${ownerSurname} cow` : `${ownerSurname} ${own}`;
+}

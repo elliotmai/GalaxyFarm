@@ -69,6 +69,7 @@ import {
 } from "@/app/(admin)/admin/animals/_components/species-glance";
 import { useMutations } from "@/lib/local/mutations";
 import { animalHref, animalTitle } from "@/lib/animal-slug";
+import { labelerFor } from "@/lib/cattle-names";
 import { useRecords } from "@/lib/local/use-records";
 
 import { ageLabel, flagFor, HerdRow } from "./herd-row";
@@ -240,6 +241,8 @@ export function HerdScreen({
     () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
     [contacts],
   );
+  /** A customer's cow by her owner's last name: "Waller 52" (Eli, 2026-12-01). */
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
   const ownerOf = (animal: Animal) =>
     isTheirs(animal)
       ? ((animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId)) ??
@@ -912,7 +915,7 @@ export function HerdScreen({
                     key={animal.id}
                     animal={animal}
                     href={animalHref(animal)}
-                    title={animalTitle(animal)}
+                    title={isTheirs(animal) ? label(animal) : animalTitle(animal)}
                     line={lineFor(animal)}
                     flag={flagFor({
                       animal,

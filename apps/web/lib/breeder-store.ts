@@ -2,8 +2,9 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 
 import {
   diff,
-  displayNameOr,
   encodeUlid,
+  ownedName,
+  surnameOf,
   systemClock,
   type Animal,
   type Contact,
@@ -259,8 +260,20 @@ export interface BreederView {
 }
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
-/** "Andromeda 6001A": name and tag, the way every list of cattle reads (Eli, 2026-12-01). */
-const labelOf = (cow: Pick<Animal, "tagNumber" | "name">) => displayNameOr(cow, "No tag");
+/**
+ * How a cow is said (Eli, 2026-12-01): ours "Andromeda 6001A", a customer's by
+ * her owner's last name, "Waller 52".
+ */
+const labelOf = (cow: Animal, contacts: readonly Contact[]) =>
+  ownedName(
+    cow,
+    cow.ownerId === undefined
+      ? undefined
+      : (() => {
+          const owner = contacts.find((contact) => contact.id === cow.ownerId);
+          return owner === undefined ? undefined : surnameOf(owner);
+        })(),
+  );
 
 /**
  * The farm's clock. The group's days, a heat's twelve hours and today's
@@ -371,7 +384,7 @@ export async function breederView(
     return {
       id: cow.id,
       tag: tagOf(cow),
-      label: labelOf(cow),
+      label: labelOf(cow, contacts),
       tagColor: cow.tagColor,
       secondTag: cow.secondTag,
       secondTagColor: cow.secondTagColor,
@@ -410,7 +423,7 @@ export async function breederView(
       .map((cow) => ({
         id: cow.id,
         tag: tagOf(cow),
-        label: labelOf(cow),
+        label: labelOf(cow, contacts),
         ours: false,
         done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
         sire: sireOf(facts, group, cow.id),
@@ -428,7 +441,7 @@ export async function breederView(
       batch.cows.map(({ cow, heat, breedBy }) => ({
         id: cow.id,
         tag: tagOf(cow),
-        label: labelOf(cow),
+        label: labelOf(cow, contacts),
         standing: heat.standing,
         firstSeen: clock.off(heat.first),
         breedBy: clock.off(breedBy),

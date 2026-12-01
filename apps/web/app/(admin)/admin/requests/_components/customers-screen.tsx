@@ -551,7 +551,8 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
       <form onSubmit={save} className="flex flex-col gap-density">
         <div className="grid gap-density sm:grid-cols-2">
           <TextInput
-            label="Name"
+            label="First and last name"
+            hint="Their cattle go by the last name: the Waller 52 cow."
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="off"

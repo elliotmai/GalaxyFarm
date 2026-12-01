@@ -76,6 +76,7 @@ export function cattlePens({
   plans,
   feeds,
   classOf,
+  labelOf = (animal) => displayNameOr(animal, "No tag"),
 }: {
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
@@ -83,6 +84,8 @@ export function cattlePens({
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly Pick<FeedType, "id" | "name">[];
   readonly classOf: (animal: Animal) => CattleClass | undefined;
+  /** How a cow is named: a customer's by the owner's last name ("Waller 52"). */
+  readonly labelOf?: (animal: Animal) => string;
 }): CattlePen[] {
   const cattle = animals.filter((animal) => animal.species === "cattle" && isOnFarm(animal));
   const herd = new Set(cattle.map((animal) => animal.id));
@@ -107,7 +110,7 @@ export function cattlePens({
     const penAnimals = members
       .map((animal) => ({
         id: animal.id,
-        label: displayNameOr(animal, "No tag"),
+        label: labelOf(animal),
         cattleClass: classOf(animal),
       }))
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { numeric: true }));

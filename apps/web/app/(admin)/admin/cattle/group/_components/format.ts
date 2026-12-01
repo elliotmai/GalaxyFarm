@@ -1,3 +1,4 @@
+import { surnameOf, type Animal, type Contact } from "@galaxy-farm/core";
 import type { GroupCow } from "@galaxy-farm/module-cattle";
 
 /**
@@ -16,6 +17,37 @@ export function cowLabel(
         : `${cow.tagNumber} / ${cow.secondTag}`;
   if (cow.name !== undefined && tag !== undefined) return `${cow.name} ${tag}`;
   return tag ?? cow.name ?? "No tag";
+}
+
+/**
+ * `cowLabel`, with a customer's cow called by her owner's last name first:
+ * "Waller 52", "Haney blue tag" (Eli, 2026-12-01). For lists where owners'
+ * cows are mixed together, like a catch list or a toast.
+ */
+export function ownerCowLabel(
+  cow: Pick<Animal, "tagNumber" | "name" | "tagColor" | "ownership" | "ownerId"> & {
+    readonly secondTag?: string | undefined;
+  },
+  contacts: readonly Pick<Contact, "id" | "name" | "lastName">[],
+): string {
+  const own = cow.tagNumber === undefined && cow.name === undefined ? undefined : cowLabel(cow);
+  const owner =
+    cow.ownership === "client" && cow.ownerId !== undefined
+      ? contacts.find((contact) => contact.id === cow.ownerId)
+      : undefined;
+  if (owner === undefined) return own ?? "No tag";
+  const surname = surnameOf(owner);
+  if (own !== undefined) return `${surname} ${own}`;
+  return cow.tagColor === undefined ? `${surname} cow` : `${surname} ${cow.tagColor} tag`;
+}
+
+/** An owner's last name, for a list of their cows: "Waller". */
+export function ownerSurname(
+  ownerId: string | undefined,
+  contacts: readonly Pick<Contact, "id" | "name" | "lastName">[],
+): string | undefined {
+  const owner = contacts.find((contact) => contact.id === ownerId);
+  return owner === undefined ? undefined : surnameOf(owner);
 }
 
 export function formatDay(date: Date): string {

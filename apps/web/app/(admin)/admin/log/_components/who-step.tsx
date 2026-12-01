@@ -5,13 +5,7 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 import { useMemo, useState } from "react";
 
 import { Button, TextInput } from "@galaxy-farm/ui";
-import {
-  displayName,
-  type Animal,
-  type Ulid,
-  type Zone,
-  type ZoneAssignment,
-} from "@galaxy-farm/core";
+import { type Animal, type Ulid, type Zone, type ZoneAssignment } from "@galaxy-farm/core";
 import {
   CATTLE_CLASS_LABELS,
   CATTLE_CLASS_SINGULAR,
@@ -22,6 +16,7 @@ import {
   type CattleClass,
 } from "@galaxy-farm/module-cattle";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 import { eligible, KIND_LABELS, singleAnimal, type LogKind } from "./log-kinds";
@@ -76,13 +71,15 @@ export function WhoStep({
 
   const [search, setSearch] = useState("");
   const single = singleAnimal(kind);
+  // A customer's cow by her owner's last name: "Waller 52" (Eli, 2026-12-01).
+  const label = useAnimalLabel(propertyId);
 
   const candidates = useMemo(
     () =>
       animals
         .filter((animal) => eligible(kind, animal))
-        .sort((left, right) => displayName(left).localeCompare(displayName(right))),
-    [animals, kind],
+        .sort((left, right) => label(left).localeCompare(label(right))),
+    [animals, kind, label],
   );
 
   // Fixed for the render, so a calf a day short of a year cannot change class
@@ -292,7 +289,7 @@ export function WhoStep({
                       {on ? <Check aria-hidden size={14} weight="bold" /> : null}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
-                      <span className="truncate font-semibold text-ink">{displayName(animal)}</span>
+                      <span className="truncate font-semibold text-ink">{label(animal)}</span>
                       {line === "" ? null : (
                         <span className="truncate text-sm text-muted">{line}</span>
                       )}

@@ -16,7 +16,11 @@ const ASK_KINDS: readonly ServiceKind[] = ["breeding", "boarding"];
  * typo guard; the server only ever receives one copy.
  */
 export function SignUpForm() {
-  const [name, setName] = useState("");
+  // First and last, because their cattle go by the last name here: the
+  // Waller 52 cow (Eli, 2026-12-01).
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const name = `${firstName.trim()} ${lastName.trim()}`.trim();
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -80,13 +84,22 @@ export function SignUpForm() {
           touch to set up a breeding group.
         </p>
 
-        <TextInput
-          label="Your name"
-          autoComplete="name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          required
-        />
+        <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+          <TextInput
+            label="First name"
+            autoComplete="given-name"
+            value={firstName}
+            onChange={(event) => setFirstName(event.target.value)}
+            required
+          />
+          <TextInput
+            label="Last name"
+            autoComplete="family-name"
+            value={lastName}
+            onChange={(event) => setLastName(event.target.value)}
+            required
+          />
+        </div>
         <TextInput
           label="Email"
           type="email"

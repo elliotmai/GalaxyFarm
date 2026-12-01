@@ -1,4 +1,11 @@
-import { displayNameOr, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  displayNameOr,
+  ownedName,
+  surnameOf,
+  type Animal,
+  type Contact,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   MILESTONES,
   barnDayKey,
@@ -49,7 +56,7 @@ export function halterName(color: string): string | undefined {
 export interface ShowCalf {
   readonly enrollment: ProgramEnrollment;
   readonly animal?: Animal | undefined;
-  /** "Andromeda 6001A", or "A calf" until the animal syncs. */
+  /** "Andromeda 6001A", a customer's "Waller 52", or "A calf" until it syncs. */
   readonly label: string;
   /** The owner's name, or "Ours". */
   readonly owner: string;
@@ -90,13 +97,14 @@ export function showCalves({
 }: {
   readonly enrollments: readonly ProgramEnrollment[];
   readonly animals: readonly Animal[];
-  readonly contacts: readonly Pick<Contact, "id" | "name">[];
+  readonly contacts: readonly Pick<Contact, "id" | "name" | "lastName">[];
   readonly logs: readonly TrainingLog[];
   readonly date: Date;
   readonly includeEnded?: boolean;
 }): ShowCalf[] {
   const animalById = new Map(animals.map((animal) => [animal.id, animal]));
   const ownerById = new Map(contacts.map((contact) => [contact.id, contact.name]));
+  const surnameById = new Map(contacts.map((contact) => [contact.id, surnameOf(contact)]));
   const startOf = (value: Date) =>
     new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
 
@@ -109,7 +117,16 @@ export function showCalves({
       return {
         enrollment,
         animal,
-        label: animal === undefined ? "A calf" : displayNameOr(animal, "A calf"),
+        // A customer's calf by her owner's last name: "Waller 52" (Eli, 2026-12-01).
+        label:
+          animal === undefined
+            ? "A calf"
+            : ours
+              ? displayNameOr(animal, "A calf")
+              : ownedName(
+                  { ...animal, ownership: "client" },
+                  surnameById.get(enrollment.customerId as Ulid),
+                ),
         owner: ours ? "Ours" : (ownerById.get(enrollment.customerId as Ulid) ?? "Their owner"),
         ours,
         day: Math.round((startOf(date) - startOf(enrollment.startDate)) / 86_400_000) + 1,

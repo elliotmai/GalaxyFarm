@@ -1363,6 +1363,8 @@ export const contacts = pgTable(
   {
     ...baseColumns,
     name: text("name").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     company: text("company"),
     tags: text("tags").array().notNull().default([]),
     phones: jsonb("phones").$type<{ label: string; number: string }[]>().notNull().default([]),

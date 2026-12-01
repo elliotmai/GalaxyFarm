@@ -157,7 +157,9 @@ function animalFrom(
       (optional(input.tag) === undefined
         ? [optional(input.colour), optional(input.identification)]
             .filter(Boolean)
-            .join(", ")
+            // "black horned": with the owner's last name it reads as said,
+            // the Morrison black horned cow (Eli, 2026-12-01).
+            .join(" ")
             .slice(0, 80)
         : undefined),
     dob: born?.dob,

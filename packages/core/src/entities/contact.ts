@@ -36,7 +36,14 @@ export interface EmailAddress {
 }
 
 export interface Contact extends BaseRecord {
+  /** The whole name as it is said: "Bob Waller", or "Waller Farms". */
   readonly name: string;
+  readonly firstName?: string | undefined;
+  /**
+   * What a customer's cattle are called by: "the Waller 52 cow" (Eli,
+   * 2026-12-01). See `surnameOf` for a contact who has none yet.
+   */
+  readonly lastName?: string | undefined;
   readonly company?: string | undefined;
   readonly tags: readonly ContactTag[];
   readonly phones: readonly PhoneNumber[];
@@ -47,6 +54,8 @@ export interface Contact extends BaseRecord {
 
 export const contactSchema = baseRecordSchema.extend({
   name: z.string().min(1, "A contact needs a name").max(120),
+  firstName: z.string().max(60).optional(),
+  lastName: z.string().max(60).optional(),
   company: z.string().max(120).optional(),
   tags: z.array(z.enum(CONTACT_TAGS)),
   phones: z.array(z.object({ label: z.string().max(40), number: z.string().min(3).max(40) })),
@@ -65,6 +74,41 @@ export function emergencyContacts(contacts: readonly Contact[]): Contact[] {
 
 export function hasTag(contact: Pick<Contact, "tags">, tag: ContactTag): boolean {
   return contact.tags.includes(tag);
+}
+
+/** "Bob Waller" from a first and a last name, either alone when that is all. */
+export function fullName(first: string | undefined, last: string | undefined): string {
+  return [first?.trim(), last?.trim()]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" ");
+}
+
+/**
+ * "Bob Waller" as first and last name, for a person typed in one box: the
+ * last word is the last name, and one word is a last name alone.
+ */
+export function splitFullName(name: string): {
+  readonly firstName?: string;
+  readonly lastName?: string;
+} {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  if (words.length === 0) return {};
+  const lastName = words[words.length - 1] as string;
+  return words.length === 1 ? { lastName } : { firstName: words.slice(0, -1).join(" "), lastName };
+}
+
+/**
+ * The name a customer's cattle go by: their last name, or the last word of
+ * their name for anyone entered before first and last names were asked for.
+ */
+export function surnameOf(contact: Pick<Contact, "name" | "lastName">): string {
+  const last = contact.lastName?.trim();
+  if (last !== undefined && last !== "") return last;
+  const words = contact.name.trim().split(/\s+/);
+  return words[words.length - 1] ?? contact.name;
 }
 
 export function primaryPhone(contact: Pick<Contact, "phones">): string | undefined {
