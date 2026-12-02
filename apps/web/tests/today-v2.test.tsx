@@ -244,7 +244,13 @@ describe("the Today lists", () => {
         }),
       ],
     };
-    view(Promise.resolve({ [PARTNER]: "Sam", [KIOSK]: "Barn kiosk" }));
+    // Already settled, and tagged the way React's `use` reads a settled
+    // promise, so the names render on the first pass. A bare
+    // `Promise.resolve` leaves the row on its fallback until React's retry
+    // is flushed, which under act only sometimes happens within the wait —
+    // this test failed on its own (`-t`) on main as well.
+    const known = { [PARTNER]: "Sam", [KIOSK]: "Barn kiosk" };
+    view(Object.assign(Promise.resolve(known), { status: "fulfilled", value: known }));
 
     expect(await screen.findByText(`Done by Barn kiosk · ${clock(at(6, 40))}`)).toBeInTheDocument();
     expect(screen.getByText(`Done by Sam · ${clock(at(8, 15))}`)).toBeInTheDocument();
