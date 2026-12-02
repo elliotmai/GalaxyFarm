@@ -2,7 +2,7 @@
 
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import {
   Button,
@@ -149,6 +149,25 @@ export function ContactsScreen({
   const [draft, setDraft] = useState<ContactDraft | undefined>();
   const [editing, setEditing] = useState<Contact | undefined>();
   const [opened, setOpened] = useState<Contact | undefined>();
+
+  // `?open=<id>` opens that person's card: the Cattle list sends a customer's
+  // cow here, because their herd is edited on their page (Eli, 2026-12-02).
+  // Read once the people have loaded, then dropped from the address.
+  useEffect(() => {
+    if (loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("open");
+    if (id === null) return;
+    const found = contacts.find((contact) => contact.id === id);
+    if (found !== undefined) setOpened(found);
+    params.delete("open");
+    const rest = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${rest === "" ? "" : `?${rest}`}`,
+    );
+  }, [loading, contacts]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 

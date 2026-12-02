@@ -187,3 +187,50 @@ describe("the herd list", () => {
     expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("the customers' side", () => {
+  it("lists only their cattle that are here, edited on the owner's page", async () => {
+    const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5K01" as Ulid;
+    const here = {
+      ...animal("Boarder"),
+      ownership: "client",
+      ownerId: OWNER,
+      status: "boarding",
+    } as Animal;
+    const home = {
+      ...animal("Homebody"),
+      ownership: "client",
+      ownerId: OWNER,
+      status: "departed",
+    } as Animal;
+    stored.current = {
+      ...stored.current,
+      animals: [ANDROMEDA, here, home],
+      contacts: [
+        {
+          id: OWNER,
+          propertyId: PROPERTY,
+          createdAt: new Date("2026-01-01"),
+          updatedAt: new Date("2026-01-01"),
+          name: "Butch Haney",
+          lastName: "Haney",
+          tags: ["customer"],
+          phones: [],
+          emails: [],
+        },
+      ],
+    };
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Customers'/ }));
+
+    expect(screen.getByRole("link", { name: /Boarder/ })).toBeInTheDocument();
+    // At home is on Haney's page, not here.
+    expect(screen.queryByRole("link", { name: /Homebody/ })).toBeNull();
+    // Her pencil goes to her owner's page rather than opening an editor here.
+    expect(screen.getByRole("link", { name: /Edit in Butch Haney's herd/ })).toHaveAttribute(
+      "href",
+      `/admin/contacts?open=${OWNER}`,
+    );
+  });
+});

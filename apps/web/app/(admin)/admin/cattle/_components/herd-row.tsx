@@ -36,10 +36,27 @@ export interface HerdRowProps {
   /** "Cow · 7 yr · Pasture 3" — already joined, so the row stays dumb. */
   readonly line: string;
   readonly flag?: HerdFlag | undefined;
-  readonly onEdit: () => void;
+  /**
+   * Opens the editor. A customer's cow passes `editHref` instead: her herd is
+   * edited on her owner's page, not from this list (Eli, 2026-12-02).
+   */
+  readonly onEdit?: (() => void) | undefined;
+  readonly editHref?: string | undefined;
+  readonly editLabel?: string | undefined;
 }
 
-export function HerdRow({ animal, href, title, line, flag, onEdit }: HerdRowProps) {
+export function HerdRow({
+  animal,
+  href,
+  title,
+  line,
+  flag,
+  onEdit,
+  editHref,
+  editLabel,
+}: HerdRowProps) {
+  const editClass =
+    "mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-action";
   return (
     <li className="flex items-center bg-panel">
       {/*
@@ -65,14 +82,20 @@ export function HerdRow({ animal, href, title, line, flag, onEdit }: HerdRowProp
         two targets the browser has to guess between. The editor is where pen,
         barn and delete now live, so this is the one way to all three.
       */}
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`Edit ${title}`}
-        className="mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
-      >
-        <PencilSimple aria-hidden size={18} weight="regular" />
-      </button>
+      {editHref !== undefined ? (
+        <Link href={editHref} aria-label={editLabel ?? `Edit ${title}`} className={editClass}>
+          <PencilSimple aria-hidden size={18} weight="regular" />
+        </Link>
+      ) : onEdit !== undefined ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={editLabel ?? `Edit ${title}`}
+          className={editClass}
+        >
+          <PencilSimple aria-hidden size={18} weight="regular" />
+        </button>
+      ) : null}
     </li>
   );
 }
