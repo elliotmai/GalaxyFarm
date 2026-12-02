@@ -247,10 +247,7 @@ export function HerdScreen({
     penView || (whose === "customers" ? isTheirs(animal) && isOnFarm(animal) : !isTheirs(animal));
   // The side being looked at, or all of them in a pen. Counts and the alert
   // read this, so "12 steers" means 12 of ours on the ours side.
-  const herd = useMemo(
-    () => allCattle.filter(onSide),
-    [allCattle, penView, whose],
-  );
+  const herd = useMemo(() => allCattle.filter(onSide), [allCattle, penView, whose]);
   const ownerName = useMemo(
     () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
     [contacts],
