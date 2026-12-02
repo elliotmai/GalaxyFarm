@@ -98,10 +98,15 @@ export function AdminNav({
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
       <div className="flex items-center justify-between gap-2 px-density pt-3 pb-2 md:pb-3">
-        <Link href="/admin" className="flex min-w-0 items-center gap-2 font-semibold text-ink">
-          <Logomark size="small" decorative />
-          <span className="truncate">{name}</span>
-        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Inside Hive: Hive's button goes here and Hive drops its own bar
+              (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise. */}
+          <span data-hive-slot className="empty:hidden" />
+          <Link href="/admin" className="flex min-w-0 items-center gap-2 font-semibold text-ink">
+            <Logomark size="small" decorative />
+            <span className="truncate">{name}</span>
+          </Link>
+        </div>
         {/* On a phone the sync state sits in the bar: a quiet dot when all is
             well, the pill when it has something to say. */}
         <div className="flex shrink-0 items-center gap-1 md:hidden">
