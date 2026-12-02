@@ -3,6 +3,7 @@
 import { signOut } from "next-auth/react";
 
 import { snapshotKeysIn } from "@/lib/open-snapshot";
+import { holdSignIn } from "@/lib/sign-out-hold";
 
 /**
  * The saved pictures of the last few screens (`lib/open-snapshot.ts`) go with
@@ -30,6 +31,8 @@ export function SignOutButton({ className }: { readonly className?: string }) {
       type="button"
       onClick={() => {
         forgetSnapshots();
+        // Or the login page signs straight back in with Hive (lib/sign-out-hold.ts).
+        holdSignIn();
         void signOut({ redirectTo: "/login" });
       }}
       className={
