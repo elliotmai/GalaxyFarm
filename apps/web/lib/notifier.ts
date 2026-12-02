@@ -3,6 +3,7 @@ import { resendNotifier, resolveEmailConfig, type EmailConfig } from "@galaxy-fa
 import { resolvePushConfig, webPushNotifier, type PushConfig } from "@galaxy-farm/infra-push";
 import type { Database } from "@galaxy-farm/infra-db";
 
+import { hiveConfig, phoneNotifier } from "@/lib/hive-notify";
 import { preferenceRouter } from "@/lib/notification-prefs";
 import { forgetEndpoint, subscriptionsForEmail } from "@/lib/push-store";
 
@@ -70,7 +71,9 @@ export function emailNotifier(
 }
 
 /**
- * The push notifier, or nothing when no VAPID pair is configured.
+ * The push notifier: Hive's phone notifications when HIVE_NOTIFY_KEY is set,
+ * this site's web push for anyone Hive does not reach, or nothing when
+ * neither is configured.
  *
  * The two functions injected here are the whole of what the adapter does not
  * know: which subscriptions belong to an address, and what to do with one a
@@ -83,9 +86,11 @@ export function pushNotifier(
   db?: Database,
 ): Notifier | undefined {
   const config = pushConfig(env);
-  if (!config.ok) return undefined;
+  // Hive first (one ntfy topic per person, shared by every household app),
+  // then this site's own web push for anyone Hive does not reach.
+  if (!config.ok) return phoneNotifier(hiveConfig(env), undefined);
 
-  return webPushNotifier({
+  return phoneNotifier(hiveConfig(env), webPushNotifier({
     config,
     subscriptions: (to) => subscriptionsForEmail(to, db),
     onGone: (subscription) => forgetEndpoint(subscription.endpoint, db),
@@ -93,7 +98,7 @@ export function pushNotifier(
     // from, until a notification carries its source: §6's triggers span nine
     // modules, and a wrong deep link is worse than a right shallow one.
     defaultUrl: "/admin",
-  });
+  }));
 }
 
 /**
@@ -131,7 +136,7 @@ export function noChannelReason(
 ): string | undefined {
   const email = emailConfig(env);
   const push = pushConfig(env);
-  if (email.ok || push.ok) return undefined;
+  if (email.ok || push.ok || hiveConfig(env) !== undefined) return undefined;
 
   return `${email.reason} ${push.reason}`;
 }

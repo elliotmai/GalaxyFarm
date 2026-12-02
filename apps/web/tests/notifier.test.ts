@@ -141,3 +141,16 @@ describe("noChannelReason", () => {
     expect(noChannelReason(VAPID)).toBeUndefined();
   });
 });
+
+describe("the Hive phone channel", () => {
+  const HIVE = { HIVE_NOTIFY_KEY: "k".repeat(32) };
+  it("makes push exist on its own, and counts as a channel", () => {
+    expect(pushNotifier(HIVE)).toBeDefined();
+    expect(alertNotifier(HIVE)).toBeDefined();
+    expect(noChannelReason(HIVE)).toBeUndefined();
+  });
+
+  it("ignores a key too short to be one", () => {
+    expect(pushNotifier({ HIVE_NOTIFY_KEY: "short" })).toBeUndefined();
+  });
+});
