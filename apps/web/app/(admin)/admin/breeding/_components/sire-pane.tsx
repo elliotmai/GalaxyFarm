@@ -2,75 +2,200 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { MagnifyingGlass, Prohibit, SealCheck, Warning } from "@phosphor-icons/react/dist/ssr";
 
 import { Button, Pill, TextInput } from "@galaxy-farm/ui";
 import {
+  breedChoices,
+  matchesBreed,
   reviveRegistryAnimal,
+  UNKNOWN_BREED,
   type ExternalAnimal,
+  type RankedSire,
   type RegistryAnimal,
 } from "@galaxy-farm/module-cattle";
 
-import {
-  CHIP,
-  chipState,
-  Pane,
-  PICK_LIST,
-  PickRow,
-} from "@/app/(admin)/admin/breeding/_components/pane";
+import { CHIP, chipState, Pane, PICK_LIST } from "@/app/(admin)/admin/breeding/_components/pane";
 import { onFileMatch, sireFlag } from "@/app/(admin)/admin/breeding/_components/workspace-logic";
 
 import { sireValue } from "@/lib/sires";
 
 /**
- * Step two: pick a sire.
+ * Step two: the bulls, already screened for this cow (Eli, 2026-12-02).
  *
- * The straws already in the tank lead, because a bull you own semen from is
- * the cheapest decision there is. The bulls on file — ours, and the ancestors
- * brought across from the papers — sit a chip away, and the catalog search is
- * the same `/api/registry/search` the catalog screen asks.
+ * One list, in the order worth trying: the owner's own straws for a
+ * customer's cow, then our tanks, then bulls on file we would have to buy
+ * semen from. Inside each, a bull tested clean comes before one with nothing
+ * on file. Carriers and close kin are not in the list at all — they sit
+ * folded at the bottom with the reason each one is out, so "where is Black
+ * Hawk?" always has an answer and can never be planned.
  *
- * A catalog bull is pickable only once he is on file. Relatedness and color
- * are walked off the pedigree, and a bull with no pedigree here would produce
- * a confident "no shared ancestors" that only means nobody looked — so a
- * result not yet brought across links to the catalog to do that, the one
- * write path for it, rather than growing a second one here.
+ * The catalog search stays for a bull not on file yet. A result has to be
+ * brought across first, because kinship and defects are read off the
+ * pedigree, and a bull with none here would look clean only because nobody
+ * looked.
  */
 
-export interface SireOption {
-  /** `straw:…`, `bull:…` or `external:…` — the shared sire-picker encoding. */
-  readonly key: string;
-  readonly name: string;
-  readonly line: string;
-  readonly chip?: ReturnType<typeof sireFlag>;
-}
-
-type View = "tank" | "file" | "catalog";
+/**
+ * Bulls on file start folded to the best few. Most ancestors on file are
+ * grandsires nobody can buy semen from, and a list of ninety of them would
+ * bury the handful worth considering.
+ */
+const ON_FILE_SHOWN = 5;
 
 interface Found {
   readonly found: readonly RegistryAnimal[];
   readonly total: number;
 }
 
+function strawText(sire: RankedSire): string {
+  const lines = sire.candidate.straws;
+  if (lines.length === 0) return sire.candidate.origin === "bull" ? "Bull here" : "On the papers";
+  const where = lines
+    .filter((line) => line.strawsOnHand > 0)
+    .map((line) => line.location)
+    .filter((location): location is string => location !== undefined);
+  if (sire.strawsOnHand === 0) return "None left in the tank";
+  return where.length === 0 ? "In the tank" : where.join("; ");
+}
+
+function StandingChip({ sire }: { readonly sire: RankedSire }) {
+  if (sire.standing === "blocked") {
+    return (
+      <Pill tone="danger">
+        <Prohibit aria-hidden weight="bold" className="h-3.5 w-3.5" />
+        Blocked
+      </Pill>
+    );
+  }
+  if (sire.standing === "pick") {
+    return (
+      <Pill tone="calm">
+        <SealCheck aria-hidden weight="bold" className="h-3.5 w-3.5" />
+        Tested clean
+      </Pill>
+    );
+  }
+  return (
+    <Pill tone="action">
+      <Warning aria-hidden weight="bold" className="h-3.5 w-3.5" />
+      Not proven
+    </Pill>
+  );
+}
+
+const STRIPE: Record<RankedSire["standing"], string> = {
+  pick: "before:bg-calm",
+  unproven: "before:bg-action",
+  blocked: "before:bg-danger",
+};
+
+function SireRow({
+  sire,
+  selected,
+  onPick,
+}: {
+  readonly sire: RankedSire;
+  readonly selected: boolean;
+  readonly onPick: () => void;
+}) {
+  const blocked = sire.standing === "blocked";
+  const notes = blocked ? sire.problems : sire.cautions;
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate text-base font-semibold text-ink">{sire.candidate.name}</span>
+          {sire.ownersOwn ? <Pill tone="identity">Their semen</Pill> : null}
+        </span>
+        <span className="truncate text-sm text-muted">
+          {[sire.candidate.breeds.join(", ") || "Breed unknown", strawText(sire)].join(", ")}
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          <StandingChip sire={sire} />
+          {notes.length === 0 ? null : (
+            <span className={`text-sm ${blocked ? "text-danger" : "text-muted"}`}>
+              {notes.join(". ")}
+            </span>
+          )}
+        </span>
+      </span>
+      {sire.inTank ? (
+        <span className="flex shrink-0 flex-col items-end leading-none">
+          <span className="text-2xl font-bold tabular-nums text-ink">{sire.strawsOnHand}</span>
+          <span className="pt-1 text-xs text-muted">
+            {sire.strawsOnHand === 1 ? "straw" : "straws"}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
+
+  const shell =
+    "relative flex w-full items-center gap-3 py-3 pl-5 pr-4 text-left " +
+    "before:absolute before:inset-y-2 before:left-0 before:w-1.5 before:rounded-r-full " +
+    STRIPE[sire.standing];
+
+  return (
+    <li className="border-t border-rule first:border-t-0">
+      {blocked ? (
+        <div className={`${shell} opacity-80`}>{body}</div>
+      ) : (
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={sire.candidate.name}
+          onClick={onPick}
+          className={
+            shell +
+            " focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action " +
+            (selected ? "bg-raised shadow-[inset_0_0_0_2px_var(--gf-action)]" : "hover:bg-canvas")
+          }
+        >
+          {body}
+        </button>
+      )}
+    </li>
+  );
+}
+
 export function SirePane({
   cowName,
-  tank,
-  onFile,
+  ranked,
+  gaps,
   outsiders,
   selected,
   onPick,
 }: {
   readonly cowName: string | undefined;
-  readonly tank: readonly SireOption[];
-  readonly onFile: readonly SireOption[];
+  readonly ranked: readonly RankedSire[];
+  /** What her own pedigree lacks, said once above the list. */
+  readonly gaps: readonly string[];
   readonly outsiders: readonly ExternalAnimal[];
   readonly selected: string | undefined;
   readonly onPick: (key: string) => void;
 }) {
-  const [view, setView] = useState<View>("tank");
+  const [breed, setBreed] = useState<string | undefined>();
+  const [find, setFind] = useState("");
+  const [catalog, setCatalog] = useState(false);
+  const [allOnFile, setAllOnFile] = useState(false);
   const [text, setText] = useState("");
   const [result, setResult] = useState<Found | undefined>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | undefined>();
+
+  const breeds = breedChoices(ranked);
+  const hasUnknown = ranked.some((sire) => sire.candidate.breeds.length === 0);
+  const needle = find.trim().toLowerCase();
+  const shown = ranked.filter(
+    (sire) =>
+      matchesBreed(sire, breed) &&
+      (needle === "" || sire.candidate.name.toLowerCase().includes(needle)),
+  );
+  const open = shown.filter((sire) => sire.standing !== "blocked");
+  const tank = open.filter((sire) => sire.inTank);
+  const elsewhere = open.filter((sire) => !sire.inTank);
+  const blocked = shown.filter((sire) => sire.standing === "blocked");
 
   async function search(event: React.FormEvent) {
     event.preventDefault();
@@ -83,7 +208,6 @@ export function SirePane({
       const query = new URLSearchParams({ text: text.trim(), sex: "male", limit: "25" });
       const response = await fetch(`/api/registry/search?${query.toString()}`);
       const body = (await response.json()) as Found & { error?: string };
-      // The route's own words: a 503 names which catalog settings are missing.
       if (!response.ok) throw new Error(body.error ?? "That search did not work.");
       setResult({ ...body, found: body.found.map(reviveRegistryAnimal) });
     } catch (caught) {
@@ -94,144 +218,191 @@ export function SirePane({
     }
   }
 
-  const views: readonly { id: View; label: string }[] = [
-    { id: "tank", label: "In the tank" },
-    { id: "file", label: "On file" },
-    { id: "catalog", label: "Catalog search" },
-  ];
-
-  const list = (options: readonly SireOption[], empty: string) =>
-    options.length === 0 ? (
-      <p className="px-4 py-3 text-sm text-muted">{empty}</p>
-    ) : (
-      <ul className={PICK_LIST}>
-        {options.map((option) => (
-          <PickRow
-            key={option.key}
-            title={option.name}
-            line={option.line}
-            chip={option.chip}
-            selected={selected === option.key}
-            onPick={() => onPick(option.key)}
-          />
-        ))}
-      </ul>
-    );
+  const section = (
+    title: string,
+    sires: readonly RankedSire[],
+    empty: string,
+    count: number = sires.length,
+  ) => (
+    <section aria-label={title} className="flex flex-col">
+      <h3 className="flex items-baseline justify-between border-t border-rule bg-canvas px-4 py-2 text-sm font-semibold text-ink">
+        {title}
+        <span className="font-normal text-muted">{count}</span>
+      </h3>
+      {sires.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted">{empty}</p>
+      ) : (
+        <ul className="flex flex-col">
+          {sires.map((sire) => (
+            <SireRow
+              key={sire.candidate.key}
+              sire={sire}
+              selected={selected === sire.candidate.key}
+              onPick={() => onPick(sire.candidate.key)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
     <Pane
       label="Pick a sire"
       title={cowName === undefined ? "2 · Pick a sire" : `2 · Pick a sire for ${cowName}`}
-      line="Straws you own first; search the catalog for more"
+      line="Screened for defects and kinship. Our tanks first."
     >
-      <div role="group" aria-label="Where to look" className="flex flex-wrap gap-2 px-4 py-3">
-        {views.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            aria-pressed={view === entry.id}
-            onClick={() => setView(entry.id)}
-            className={`${CHIP} ${chipState(view === entry.id)}`}
-          >
-            {entry.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div role="group" aria-label="Breed" className="flex flex-wrap gap-2">
+          {[undefined, ...breeds, ...(hasUnknown ? [UNKNOWN_BREED] : [])].map((entry) => (
+            <button
+              key={entry ?? "all"}
+              type="button"
+              aria-pressed={breed === entry}
+              onClick={() => setBreed(entry)}
+              className={`${CHIP} ${chipState(breed === entry)}`}
+            >
+              {entry ?? "All breeds"}
+            </button>
+          ))}
+        </div>
+        <TextInput
+          label="Find a bull"
+          hideLabel
+          placeholder="Find a bull by name"
+          value={find}
+          onChange={(event) => setFind(event.target.value)}
+        />
       </div>
 
-      {view === "tank" ? (
-        <>
-          {list(tank, "No straws in the tank yet.")}
-          <p className="border-t border-rule px-4 py-3 text-sm">
-            <Link href="/admin/cattle/supplies" className="text-action underline">
-              Semen tank
-            </Link>
-          </p>
-        </>
-      ) : view === "file" ? (
-        list(onFile, "No bulls here or on the papers yet.")
-      ) : (
-        <div className="flex flex-col">
-          <form
-            role="search"
-            onSubmit={(event) => void search(event)}
-            className="flex items-end gap-2 px-4 pb-3"
+      {gaps.length === 0 ? null : (
+        <p className="border-t border-rule bg-action/10 px-4 py-2 text-sm text-ink">
+          {gaps.join(" ")}
+        </p>
+      )}
+
+      <div className={PICK_LIST}>
+        {section("In our tanks", tank, "No straws in the tanks match.")}
+        {section(
+          "Bulls on file",
+          allOnFile || needle !== "" ? elsewhere : elsewhere.slice(0, ON_FILE_SHOWN),
+          "No other bulls on file match.",
+          elsewhere.length,
+        )}
+        {allOnFile || needle !== "" || elsewhere.length <= ON_FILE_SHOWN ? null : (
+          <button
+            type="button"
+            onClick={() => setAllOnFile(true)}
+            className="flex min-h-target w-full items-center px-4 text-sm font-medium text-action hover:bg-canvas"
           >
-            <span className="min-w-0 flex-1">
-              <TextInput
-                label="Name or registration"
-                hideLabel
-                placeholder="Name or registration"
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-              />
-            </span>
-            <Button type="submit" busy={searching}>
-              Search
-            </Button>
-          </form>
-
-          {error === undefined ? null : (
-            <p role="alert" className="px-4 pb-3 text-sm text-danger">
-              {error}
-            </p>
-          )}
-
-          {result === undefined ? null : result.found.length === 0 ? (
-            <p className="border-t border-rule px-4 py-3 text-sm text-muted">No bulls match.</p>
-          ) : (
-            <ul aria-label="Catalog results" className={`border-t border-rule ${PICK_LIST}`}>
-              {result.found.map((animal) => {
-                const match = onFileMatch(animal, outsiders);
-                const line = [`${animal.association} ${animal.regNumber}`, animal.color]
-                  .filter(Boolean)
-                  .join(" · ");
-                if (match !== undefined) {
-                  const key = sireValue("external", match.id);
-                  return (
-                    <PickRow
-                      key={`${animal.association}:${animal.regNumber}`}
-                      title={match.name}
-                      line={line}
-                      chip={
-                        sireFlag(match.geneticTests ?? []) ?? { label: "On file", tone: "neutral" }
-                      }
-                      selected={selected === key}
-                      onPick={() => onPick(key)}
-                    />
-                  );
-                }
-                return (
-                  <li
-                    key={`${animal.association}:${animal.regNumber}`}
-                    className="flex min-h-[58px] items-center gap-3 border-t border-rule py-2 pl-4 pr-4 first:border-t-0"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate font-semibold text-ink">{animal.name}</span>
-                      <span className="truncate text-sm text-muted">{line}</span>
-                    </span>
-                    {/* Brought across in the catalog, where the pedigree comes with him. */}
-                    <Link
-                      href={`/admin/cattle/catalog?text=${encodeURIComponent(animal.regNumber)}`}
-                      className="inline-flex min-h-target shrink-0 items-center text-sm font-medium text-action underline"
-                    >
-                      Bring across
-                    </Link>
-                  </li>
-                );
-              })}
+            Show all {elsewhere.length} bulls on file
+          </button>
+        )}
+        {blocked.length === 0 ? null : (
+          <details className="border-t border-rule">
+            <summary className="flex min-h-target cursor-pointer items-center justify-between px-4 text-sm font-semibold text-danger">
+              Blocked for {cowName ?? "this cow"}
+              <span className="font-normal">{blocked.length}</span>
+            </summary>
+            <ul aria-label="Blocked bulls" className="flex flex-col">
+              {blocked.map((sire) => (
+                <SireRow key={sire.candidate.key} sire={sire} selected={false} onPick={() => {}} />
+              ))}
             </ul>
-          )}
+          </details>
+        )}
 
-          {result === undefined || result.total <= result.found.length ? null : (
-            <p className="border-t border-rule px-4 py-3 text-sm text-muted">
-              <Pill tone="neutral">
-                {result.found.length} of {result.total}
-              </Pill>{" "}
-              Narrow the search to see the rest.
-            </p>
+        <div className="border-t border-rule">
+          {catalog ? (
+            <div className="flex flex-col">
+              <form
+                role="search"
+                onSubmit={(event) => void search(event)}
+                className="flex items-end gap-2 px-4 py-3"
+              >
+                <span className="min-w-0 flex-1">
+                  <TextInput
+                    label="Name or registration"
+                    hideLabel
+                    placeholder="Name or registration"
+                    value={text}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                </span>
+                <Button type="submit" busy={searching}>
+                  Search
+                </Button>
+              </form>
+              {error === undefined ? null : (
+                <p role="alert" className="px-4 pb-3 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+              {result === undefined ? null : result.found.length === 0 ? (
+                <p className="border-t border-rule px-4 py-3 text-sm text-muted">No bulls match.</p>
+              ) : (
+                <ul aria-label="Catalog results" className="flex flex-col border-t border-rule">
+                  {result.found.map((animal) => {
+                    const match = onFileMatch(animal, outsiders);
+                    const line = [`${animal.association} ${animal.regNumber}`, animal.color]
+                      .filter(Boolean)
+                      .join(", ");
+                    const key = match === undefined ? undefined : sireValue("external", match.id);
+                    return (
+                      <li
+                        key={`${animal.association}:${animal.regNumber}`}
+                        className="flex min-h-[58px] items-center gap-3 border-t border-rule px-4 py-2 first:border-t-0"
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="truncate font-semibold text-ink">
+                            {match?.name ?? animal.name}
+                          </span>
+                          <span className="truncate text-sm text-muted">{line}</span>
+                        </span>
+                        {key === undefined ? (
+                          <Link
+                            href={`/admin/cattle/catalog?text=${encodeURIComponent(animal.regNumber)}`}
+                            className="inline-flex min-h-target shrink-0 items-center text-sm font-medium text-action underline"
+                          >
+                            Bring across
+                          </Link>
+                        ) : (
+                          <span className="flex shrink-0 items-center gap-2">
+                            {(() => {
+                              const flag = sireFlag(match?.geneticTests ?? []);
+                              return flag === undefined ? null : (
+                                <Pill tone={flag.tone}>{flag.label}</Pill>
+                              );
+                            })()}
+                            <Button aria-pressed={selected === key} onClick={() => onPick(key)}>
+                              {selected === key ? "Picked" : "Pick"}
+                            </Button>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {result === undefined || result.total <= result.found.length ? null : (
+                <p className="border-t border-rule px-4 py-3 text-sm text-muted">
+                  Showing {result.found.length} of {result.total}. Narrow the search to see the
+                  rest.
+                </p>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCatalog(true)}
+              className="flex min-h-target w-full items-center gap-2 px-4 text-sm font-medium text-action hover:bg-canvas"
+            >
+              <MagnifyingGlass aria-hidden weight="bold" className="h-4 w-4" />
+              Search the breed catalogs
+            </button>
           )}
         </div>
-      )}
+      </div>
     </Pane>
   );
 }

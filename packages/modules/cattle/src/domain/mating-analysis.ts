@@ -82,18 +82,25 @@ function pathsTo(
   from: ParentRef,
   source: PedigreeSource,
   generations: number,
-): Map<string, { ref: ParentRef; depths: number[] }> {
-  const found = new Map<string, { ref: ParentRef; depths: number[] }>();
+): Map<string, { ref: ParentRef; paths: string[][] }> {
+  const found = new Map<string, { ref: ParentRef; paths: string[][] }>();
 
-  const walk = (ref: ParentRef, depth: number, seen: ReadonlySet<string>): void => {
+  // `trail` is the root and every animal between it and this one (excluded),
+  // so its length is the number of generations up to this ancestor.
+  const walk = (
+    ref: ParentRef,
+    depth: number,
+    trail: readonly string[],
+    seen: ReadonlySet<string>,
+  ): void => {
     if (depth > generations) return;
     const key = `${ref.kind}:${ref.id}`;
     // A repeat on the path back to the root is a cycle, not line breeding.
     if (seen.has(key)) return;
 
     if (depth > 0) {
-      const entry = found.get(key) ?? { ref, depths: [] };
-      entry.depths.push(depth);
+      const entry = found.get(key) ?? { ref, paths: [] };
+      entry.paths.push([...trail]);
       found.set(key, entry);
     }
 
@@ -101,12 +108,23 @@ function pathsTo(
     if (parents === undefined) return;
 
     const next = new Set(seen).add(key);
-    if (parents.sire !== undefined) walk(parents.sire, depth + 1, next);
-    if (parents.dam !== undefined) walk(parents.dam, depth + 1, next);
+    const nextTrail = [...trail, key];
+    if (parents.sire !== undefined) walk(parents.sire, depth + 1, nextTrail, next);
+    if (parents.dam !== undefined) walk(parents.dam, depth + 1, nextTrail, next);
   };
 
-  walk(from, 0, new Set());
+  walk(from, 0, [], new Set());
   return found;
+}
+
+/**
+ * Two routes to one ancestor count in Wright's formula only when they share
+ * nobody but him. Without this, a cow and her half-brother "share" their
+ * common sire's parents too, and a 12.5% half-sib mating reads as 18.8%.
+ */
+function disjoint(left: readonly string[], right: readonly string[]): boolean {
+  const seen = new Set(left);
+  return right.every((key) => !seen.has(key));
 }
 
 export interface RelatednessReport {
@@ -157,11 +175,13 @@ export function relatedness(
     if (damEntry === undefined) continue;
 
     let contribution = 0;
-    for (const n1 of sireEntry.depths) {
-      for (const n2 of damEntry.depths) {
-        contribution += 0.5 ** (n1 + n2 + 1);
+    for (const p1 of sireEntry.paths) {
+      for (const p2 of damEntry.paths) {
+        if (!disjoint(p1, p2)) continue;
+        contribution += 0.5 ** (p1.length + p2.length + 1);
       }
     }
+    if (contribution === 0) continue;
     coefficient += contribution;
 
     const described = source.describe(sireEntry.ref);
@@ -169,8 +189,8 @@ export function relatedness(
       ref: sireEntry.ref,
       name: described?.name ?? "Unknown",
       regNumber: described?.regNumber,
-      viaSire: Math.min(...sireEntry.depths),
-      viaDam: Math.min(...damEntry.depths),
+      viaSire: Math.min(...sireEntry.paths.map((path) => path.length)),
+      viaDam: Math.min(...damEntry.paths.map((path) => path.length)),
       contribution,
     });
   }
@@ -196,7 +216,7 @@ export function relatedness(
     if (already) continue;
 
     // Path length from the descendant, and zero from the ancestor to itself.
-    const contribution = entry.depths.reduce((total, depth) => total + 0.5 ** (depth + 1), 0);
+    const contribution = entry.paths.reduce((total, path) => total + 0.5 ** (path.length + 1), 0);
     coefficient += contribution;
 
     const described = source.describe(other);
@@ -204,8 +224,14 @@ export function relatedness(
       ref: other,
       name: described?.name ?? "Unknown",
       regNumber: described?.regNumber,
-      viaSire: other.kind === sire.kind && other.id === sire.id ? 0 : Math.min(...entry.depths),
-      viaDam: other.kind === dam.kind && other.id === dam.id ? 0 : Math.min(...entry.depths),
+      viaSire:
+        other.kind === sire.kind && other.id === sire.id
+          ? 0
+          : Math.min(...entry.paths.map((path) => path.length)),
+      viaDam:
+        other.kind === dam.kind && other.id === dam.id
+          ? 0
+          : Math.min(...entry.paths.map((path) => path.length)),
       contribution,
     });
   }
