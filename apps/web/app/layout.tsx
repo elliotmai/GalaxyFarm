@@ -157,6 +157,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <script dangerouslySetInnerHTML={{ __html: FRAMED_NO_ZOOM_SCRIPT }} />
         <script src="https://hive.flyingdoublemranch.com/hive-track.js" defer />
+        {/* One header inside Hive: the Hive button in the admin nav's slot (data-hive-slot), and Hive drops its own bar. */}
+        <script src="https://hive.flyingdoublemranch.com/hive-chrome.js" defer />
         <script dangerouslySetInnerHTML={{ __html: HIVE_TRACK_START }} />
         {children}
         <DeviceTimeZone />
