@@ -31,8 +31,14 @@ export function hiveConfig(
 ): HiveConfig | undefined {
   const key = env["HIVE_NOTIFY_KEY"]?.trim();
   if (key === undefined || key.length < 24) return undefined;
-  const origin = (env["HIVE_ORIGIN"]?.trim() || "https://hive.flyingdoublemranch.com").replace(/\/$/, "");
-  const site = (env["GALAXYFARM_PUBLIC_URL"]?.trim() || "https://flyingdoublemranch.com").replace(/\/$/, "");
+  const origin = (env["HIVE_ORIGIN"]?.trim() || "https://hive.flyingdoublemranch.com").replace(
+    /\/$/,
+    "",
+  );
+  const site = (env["GALAXYFARM_PUBLIC_URL"]?.trim() || "https://flyingdoublemranch.com").replace(
+    /\/$/,
+    "",
+  );
   return { key, origin, click: `${site}/admin` };
 }
 
@@ -58,7 +64,11 @@ export async function sendToHive(
   // 404: no Hive person with that email. Not an error, just not Hive's to send.
   if (response.status === 404) return { reached: false };
   if (!response.ok) throw new Error(`Hive answered ${response.status}`);
-  const out = (await response.json().catch(() => ({}))) as { sent?: number; queued?: number; skipped?: number };
+  const out = (await response.json().catch(() => ({}))) as {
+    sent?: number;
+    queued?: number;
+    skipped?: number;
+  };
   return { reached: (out.sent ?? 0) + (out.queued ?? 0) + (out.skipped ?? 0) > 0 };
 }
 

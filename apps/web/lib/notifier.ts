@@ -90,15 +90,18 @@ export function pushNotifier(
   // then this site's own web push for anyone Hive does not reach.
   if (!config.ok) return phoneNotifier(hiveConfig(env), undefined);
 
-  return phoneNotifier(hiveConfig(env), webPushNotifier({
-    config,
-    subscriptions: (to) => subscriptionsForEmail(to, db),
-    onGone: (subscription) => forgetEndpoint(subscription.endpoint, db),
-    // Where a tap lands. The dashboard rather than the record the alert came
-    // from, until a notification carries its source: §6's triggers span nine
-    // modules, and a wrong deep link is worse than a right shallow one.
-    defaultUrl: "/admin",
-  }));
+  return phoneNotifier(
+    hiveConfig(env),
+    webPushNotifier({
+      config,
+      subscriptions: (to) => subscriptionsForEmail(to, db),
+      onGone: (subscription) => forgetEndpoint(subscription.endpoint, db),
+      // Where a tap lands. The dashboard rather than the record the alert came
+      // from, until a notification carries its source: §6's triggers span nine
+      // modules, and a wrong deep link is worse than a right shallow one.
+      defaultUrl: "/admin",
+    }),
+  );
 }
 
 /**
