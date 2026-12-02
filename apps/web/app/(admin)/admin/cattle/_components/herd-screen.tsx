@@ -241,33 +241,19 @@ export function HerdScreen({
     [everyone],
   );
   const penView = filters.zoneId !== "";
-  const onSide = (animal: Animal) => penView || isTheirs(animal) === (whose === "customers");
+  // The customers' side is the cows of theirs that are here now; the rest of
+  // a customer's herd lives on their own page (Eli, 2026-12-02).
+  const onSide = (animal: Animal) =>
+    penView || (whose === "customers" ? isTheirs(animal) && isOnFarm(animal) : !isTheirs(animal));
   // The side being looked at, or all of them in a pen. Counts and the alert
   // read this, so "12 steers" means 12 of ours on the ours side.
-  const herd = useMemo(
-    () => allCattle.filter((animal) => penView || isTheirs(animal) === (whose === "customers")),
-    [allCattle, penView, whose],
-  );
+  const herd = useMemo(() => allCattle.filter(onSide), [allCattle, penView, whose]);
   const ownerName = useMemo(
     () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
     [contacts],
   );
   /** A customer's cow by her owner's last name: "Waller 52" (Eli, 2026-12-01). */
   const label = useMemo(() => labelerFor(contacts), [contacts]);
-  const customerOptions = useMemo(
-    () =>
-      contacts
-        .filter((contact) => contact.deletedAt === undefined && contact.tags.includes("customer"))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((contact) => ({
-          value: contact.id,
-          label:
-            contact.doNotBook === true
-              ? `${contact.name} (we don't take their cattle)`
-              : contact.name,
-        })),
-    [contacts],
-  );
   const ownerOf = (animal: Animal) =>
     isTheirs(animal)
       ? ((animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId)) ??
@@ -469,8 +455,7 @@ export function HerdScreen({
 
   function startCreate(ownerId = "") {
     setEditing(undefined);
-    // Whose is picked on the form. It starts on ours, or on the owner whose
-    // page sent us here ("Add an animal to their herd").
+    // Only ours are added here; a customer's cow is added on their page.
     setDraft({ ...BLANK, ownerId });
     setErrors({});
   }
@@ -482,7 +467,14 @@ export function HerdScreen({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("add") !== "1") return;
-    startCreate(params.get("owner") ?? "");
+    // A customer's cow is added on their page, so an old link that names an
+    // owner goes there instead.
+    const owner = params.get("owner");
+    if (owner !== null && owner !== "") {
+      window.location.replace(`/admin/contacts?open=${encodeURIComponent(owner)}`);
+      return;
+    }
+    startCreate();
     params.delete("add");
     params.delete("owner");
     const rest = params.toString();
@@ -927,7 +919,7 @@ export function HerdScreen({
           title={
             herd.length === 0
               ? whose === "customers" && !penView
-                ? "No customer cattle"
+                ? "No customer cattle here"
                 : "No cattle yet"
               : search !== ""
                 ? `Nothing matches "${search}"`
@@ -936,7 +928,7 @@ export function HerdScreen({
           detail={
             herd.length === 0
               ? whose === "customers" && !penView
-                ? "Customers' cows come in when they are dropped off into a breeding group."
+                ? "None of their cattle are here now. Each customer's whole herd is on their page in People."
                 : "Add the herd here. Breeding, health, and feed all hang off these records."
               : search !== ""
                 ? "Search looks at name, tag number, and notes."
@@ -997,7 +989,14 @@ export function HerdScreen({
                       due: dueByAnimal.get(animal.id),
                       now: asOf,
                     })}
-                    onEdit={() => startEdit(animal)}
+                    {...(isTheirs(animal)
+                      ? animal.ownerId === undefined
+                        ? {}
+                        : {
+                            editHref: `/admin/contacts?open=${animal.ownerId}`,
+                            editLabel: `Edit in ${ownerOf(animal) ?? "their owner"}'s herd`,
+                          }
+                      : { onEdit: () => startEdit(animal) })}
                   />
                 ))}
               </ul>
@@ -1143,15 +1142,6 @@ export function HerdScreen({
               errors={errors}
               onChange={(identity) => setDraft({ ...draft, identity })}
             />
-            {editing === undefined ? (
-              <Select
-                label="Whose"
-                value={draft.ownerId}
-                options={[{ value: "", label: "Ours" }, ...customerOptions]}
-                hint="A customer's cow goes in their herd. Owners are the customers in People."
-                onChange={(event) => setDraft({ ...draft, ownerId: event.target.value })}
-              />
-            ) : null}
             <TextInput
               label="Name"
               value={draft.name}

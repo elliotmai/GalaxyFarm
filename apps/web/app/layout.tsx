@@ -140,6 +140,14 @@ export const viewport: Viewport = {
  */
 const FRAMED_NO_ZOOM_SCRIPT = `if(window.parent!==window){var s=document.createElement("style");s.textContent="html{touch-action:pan-x pan-y}html:root{--safe-top:0px;--safe-right:0px;--safe-bottom:0px;--safe-left:0px}";document.head.appendChild(s);document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false})}`;
 
+/**
+ * Hive usage tracking for Insights (Hive's public/hive-track.js): screens,
+ * taps and paths, never what anyone types. It only sends from inside Hive's
+ * frame, as whoever is signed in to Hive, so customers using the portal on
+ * their own are never tracked. Started once the script has loaded.
+ */
+const HIVE_TRACK_START = `(function s(n){if(window.hiveTrack)return window.hiveTrack.start({app:"galaxyfarm"});if(n<20)setTimeout(function(){s(n+1)},500)})(0)`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -148,6 +156,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body>
         <script dangerouslySetInnerHTML={{ __html: FRAMED_NO_ZOOM_SCRIPT }} />
+        <script src="https://hive.flyingdoublemranch.com/hive-track.js" defer />
+        <script dangerouslySetInnerHTML={{ __html: HIVE_TRACK_START }} />
         {children}
         <DeviceTimeZone />
       </body>
