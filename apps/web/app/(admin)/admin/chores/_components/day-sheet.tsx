@@ -2,6 +2,7 @@
 
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import {
@@ -31,6 +32,7 @@ import {
 } from "@galaxy-farm/core";
 
 import { toggleChore } from "@/lib/chores";
+import { roundTargets, type FeedingRound } from "@/lib/feeding-rounds";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
 import { useMutations } from "@/lib/local/mutations";
 
@@ -70,6 +72,7 @@ function dateLabel(date: Date): string {
 
 export function DaySheet({
   entries,
+  rounds,
   templates,
   zones,
   animals,
@@ -79,6 +82,8 @@ export function DaySheet({
   actorId,
 }: {
   readonly entries: readonly ChoreEntry[];
+  /** The trips behind each feeding round on the list, by the round's id. */
+  readonly rounds?: ReadonlyMap<string, FeedingRound> | undefined;
   readonly templates: readonly ChoreTemplate[];
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
@@ -115,6 +120,29 @@ export function DaySheet({
   };
 
   async function toggle(entry: ChoreEntry) {
+    const round = rounds?.get(entry.id);
+    if (round !== undefined) {
+      setBusy(entry.id);
+      try {
+        // The whole round: every pen still open, or all of them back to open.
+        let failed = false;
+        for (const stop of roundTargets(round).stops) {
+          const result = await toggleChore(tasks, {
+            entry: stop,
+            template: undefined,
+            date,
+            at: new Date(),
+            actorId,
+          });
+          if (!result.ok) failed = true;
+        }
+        if (failed) show({ message: "Could not change all of that feeding", tone: "danger" });
+      } finally {
+        setBusy(undefined);
+      }
+      return;
+    }
+
     setBusy(entry.id);
     try {
       const result = await toggleChore(tasks, {
@@ -257,7 +285,12 @@ export function DaySheet({
         : `By ${timeLabel(entry.dueAt)}`,
       zoneName(entry.zoneId),
       animalName(entry.animalId),
-      entry.templateId === undefined ? "One-off" : "Repeating",
+      // A feeding round comes from the plans, so it is neither.
+      rounds?.has(entry.id) === true
+        ? undefined
+        : entry.templateId === undefined
+          ? "One-off"
+          : "Repeating",
       entry.detail,
     ]
       .filter((part): part is string => part !== undefined && part !== "")
@@ -296,19 +329,41 @@ export function DaySheet({
             <Check aria-hidden size={18} weight="bold" />
           </span>
         </button>
-        <button
-          type="button"
-          onClick={() => startEdit(entry)}
-          className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
-        >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className={`truncate font-semibold ${finished ? "text-muted line-through" : ""}`}>
-              {entry.title}
+        {rounds?.has(entry.id) === true ? (
+          // A feeding round opens the Feed page: every pen, what goes out
+          // there, and a tick for each.
+          <Link
+            href="/admin/feed"
+            aria-label={`${entry.title}: pens and amounts`}
+            className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span
+                className={`truncate font-semibold ${finished ? "text-muted line-through" : ""}`}
+              >
+                {entry.title}
+              </span>
+              <span className="truncate text-sm text-muted">{lineFor(entry)}</span>
             </span>
-            <span className="truncate text-sm text-muted">{lineFor(entry)}</span>
-          </span>
-          {chipFor(entry)}
-        </button>
+            {chipFor(entry)}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => startEdit(entry)}
+            className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span
+                className={`truncate font-semibold ${finished ? "text-muted line-through" : ""}`}
+              >
+                {entry.title}
+              </span>
+              <span className="truncate text-sm text-muted">{lineFor(entry)}</span>
+            </span>
+            {chipFor(entry)}
+          </button>
+        )}
       </li>
     );
   };

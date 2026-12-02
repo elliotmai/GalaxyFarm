@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ChoreTemplate, Property, Task, Ulid } from "@galaxy-farm/core";
+import type { ChoreTemplate, FeedingPlan, Property, Task, Ulid } from "@galaxy-farm/core";
 import type { Flock } from "@galaxy-farm/module-poultry";
 import { hashApiToken } from "@galaxy-farm/infra-auth";
 import { apiTokens, repositoryFor, syncFieldMeta, type Database } from "@galaxy-farm/infra-db";
@@ -77,7 +77,7 @@ afterAll(async () => {
 beforeEach(async () => {
   marked.length = 0;
   await client.exec(
-    "truncate table api_tokens, properties, chore_templates, tasks, flocks, flock_adjustments, egg_logs, sync_field_meta, sync_audit",
+    "truncate table api_tokens, properties, chore_templates, feeding_plans, tasks, flocks, flock_adjustments, egg_logs, sync_field_meta, sync_audit",
   );
   await repositoryFor<Property>(db, "properties").save({
     id: PROPERTY,
@@ -222,6 +222,63 @@ describe("the board", () => {
       await tickBoardChore(apiToken, `occurrence:${TEMPLATE}:2026-11-16`, false, NOW, db),
     ).toEqual({ kind: "ticked", done: false });
     expect(marked).toEqual([]);
+  });
+
+  it("shows feeding as one round per part of the day, and ticks every pen in it", async () => {
+    const { apiToken } = await mint();
+    const plan = (n: number, name: string, place: string) =>
+      ({
+        id: `01ARZ3NDEKTSV4RRFFQ69G5FF${n}` as Ulid,
+        propertyId: PROPERTY,
+        createdAt: MADE,
+        updatedAt: MADE,
+        name,
+        species: "cattle",
+        animalIds: [],
+        flockIds: [],
+        portion: "each",
+        placeLabel: place,
+        lines: [
+          {
+            feedTypeId: "01ARZ3NDEKTSV4RRFFQ69G5FD1",
+            amount: { amount: 5, unit: "lb" },
+            frequency: "once_daily",
+            timeOfDay: "evening",
+          },
+        ],
+        active: true,
+      }) as unknown as FeedingPlan;
+    const plans = repositoryFor<FeedingPlan>(db, "feedingPlans");
+    await plans.save(plan(1, "Cows", "North trap"));
+    await plans.save(plan(2, "Show heifers", "Barn"));
+
+    const id = "feeding-round:evening:2026-11-16";
+    const before = (await boardSnapshot(apiToken, NOW, db)).chores;
+    expect(before.filter((chore) => chore.id.startsWith("feeding"))).toEqual([
+      expect.objectContaining({ id, title: "Evening feeding", slot: "evening", done: false }),
+    ]);
+
+    expect(await tickBoardChore(apiToken, id, true, NOW, db)).toEqual({
+      kind: "ticked",
+      done: true,
+    });
+    const rows = await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY });
+    expect(rows.map((row) => row.sourceKey).sort()).toEqual([
+      "feeding:place:barn:evening:2026-11-16",
+      "feeding:place:north-trap:evening:2026-11-16",
+    ]);
+    expect((await boardSnapshot(apiToken, NOW, db)).chores).toContainEqual(
+      expect.objectContaining({ id, done: true }),
+    );
+
+    const later = new Date(NOW.getTime() + 60_000);
+    expect(await tickBoardChore(apiToken, id, false, later, db)).toEqual({
+      kind: "ticked",
+      done: false,
+    });
+    expect((await boardSnapshot(apiToken, later, db)).chores).toContainEqual(
+      expect.objectContaining({ id, done: false }),
+    );
   });
 
   it("puts the egg round on the board while there are hens, and ticks it", async () => {

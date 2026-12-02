@@ -188,17 +188,19 @@ describe("the Today lists", () => {
   it("counts the whole day sheet, the same number the kiosk shows", () => {
     view();
 
-    // Two feedings, one template chore and three written-down chores; four ticked.
-    expect(screen.getByText("4 of 6 done")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
+    // One morning feeding round (half done), one template chore and three
+    // written-down chores; three ticked.
+    expect(screen.getByText("3 of 5 done")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
   });
 
-  it("splits feeding from chores, the ticked feeding row included", () => {
+  it("folds feeding into one round per part of the day, the ticked pen included", () => {
     view();
 
     const feeding = within(section("Feeding"));
-    expect(feeding.getByText("Senior ration")).toBeInTheDocument();
-    expect(feeding.getByText(/Show calf ration/)).toBeInTheDocument();
+    expect(feeding.getByText("Morning feeding")).toBeInTheDocument();
+    expect(feeding.getByText(/1 of 2 fed · Show calf ration left/)).toBeInTheDocument();
+    expect(feeding.queryByText("Senior ration")).toBeNull();
     expect(feeding.queryByText("Collect eggs")).toBeNull();
 
     const chores = within(section("Chores"));
@@ -207,7 +209,41 @@ describe("the Today lists", () => {
     expect(chores.queryByText("Senior ration")).toBeNull();
   });
 
+  it("opens a round to its pens and amounts without ticking it", async () => {
+    view();
+
+    const feeding = within(section("Feeding"));
+    await userEvent.click(
+      feeding.getByRole("button", { name: "Show Morning feeding pens and amounts" }),
+    );
+
+    expect(feeding.getByText("Senior ration")).toBeInTheDocument();
+    expect(feeding.getByText("Show calf ration")).toBeInTheDocument();
+    expect(feeding.getByLabelText("Fed")).toBeInTheDocument();
+    expect(feeding.getByLabelText("Not fed yet")).toBeInTheDocument();
+    expect(feeding.getByRole("link", { name: /Feed page/ })).toHaveAttribute("href", "/admin/feed");
+    expect(feeding.getByRole("checkbox", { name: /Morning feeding/ })).not.toBeChecked();
+  });
+
   it("says who ticked each row and when", async () => {
+    // The show calves fed at the kiosk too: the round is done, credited to
+    // the last pen's tick.
+    stored.current = {
+      ...stored.current,
+      tasks: [
+        ...(stored.current["tasks"] as Task[]),
+        task(34, {
+          title: "Show calf ration",
+          sourceKey: feedingChoreId(
+            { place: { kind: "plan", planId: SHOW.id }, timeOfDay: "morning" },
+            NOW,
+          ),
+          dueAt: at(11, 0),
+          completedAt: at(6, 40),
+          completedBy: KIOSK,
+        }),
+      ],
+    };
     view(Promise.resolve({ [PARTNER]: "Sam", [KIOSK]: "Barn kiosk" }));
 
     expect(await screen.findByText(`Done by Barn kiosk · ${clock(at(6, 40))}`)).toBeInTheDocument();

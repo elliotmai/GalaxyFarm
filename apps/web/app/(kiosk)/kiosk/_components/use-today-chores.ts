@@ -17,6 +17,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
+import { collapseFeedingRounds, type FeedingRound } from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
 
@@ -24,10 +25,12 @@ import { useWeatherChores } from "@/lib/use-weather-chores";
  * Today's chores as this device's own store sees them.
  *
  * One derivation for the chores board and the home screen's count, so the
- * number on the tile is the number on the board behind it.
+ * number on the tile is the number on the board behind it. Feeding comes as
+ * one round per part of the day; the pens are on the Feed Room board.
  */
 export function useTodayChores(propertyId: Ulid): {
   readonly entries: readonly ChoreEntry[];
+  readonly rounds: ReadonlyMap<string, FeedingRound>;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
   readonly today: Date;
@@ -50,14 +53,14 @@ export function useTodayChores(propertyId: Ulid): {
   // — read the way Today reads them, so the barn board asks on the same
   // evenings the phone does.
   const weather = useWeatherChores(propertyId, today, today);
-  const entries = useMemo(() => {
+  const { entries, rounds } = useMemo(() => {
     const derived = feedingChoresFor(
       plans,
       feedingChoreText({ zones, feeds, animals }),
       today,
       today,
     );
-    return choreDaySheet(
+    const sheet = choreDaySheet(
       {
         tasks,
         templates,
@@ -72,6 +75,7 @@ export function useTodayChores(propertyId: Ulid): {
       today,
       today,
     );
+    return collapseFeedingRounds(sheet);
   }, [
     tasks,
     templates,
@@ -87,5 +91,5 @@ export function useTodayChores(propertyId: Ulid): {
     weather.arrives,
   ]);
 
-  return { entries, animals, zones, today, loading };
+  return { entries, rounds, animals, zones, today, loading };
 }

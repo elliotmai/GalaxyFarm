@@ -28,6 +28,7 @@ import { guideIncludes } from "@/lib/care-guide-selection";
 import { groupChoresForBoard, isEggCollectionChore } from "@/lib/chores";
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
+import { collapseFeedingRounds } from "@/lib/feeding-rounds";
 import {
   guideChores,
   guideEmergencyContacts,
@@ -218,9 +219,16 @@ const SLOT_OF_SECTION: Readonly<Record<string, BoardSlot>> = {
   "Night & any time": "night",
 };
 
-/** The kiosk board's sections, in its order, as the contract's slots. */
+/**
+ * The kiosk board's sections, in its order, as the contract's slots.
+ *
+ * Feeding comes as one round per part of the day ("Morning feeding"), as on
+ * Today's Chores; ticking a round's id ticks every pen in it
+ * (`tickBoardChore`). A single trip's id still resolves, for a caller that
+ * kept one.
+ */
 export function boardChores(entries: readonly ChoreEntry[]): BoardChore[] {
-  return groupChoresForBoard(entries).flatMap((section) =>
+  return groupChoresForBoard(collapseFeedingRounds(entries).entries).flatMap((section) =>
     section.entries.map((entry) => ({
       id: entry.id,
       title: entry.title,

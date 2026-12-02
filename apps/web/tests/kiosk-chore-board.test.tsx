@@ -326,3 +326,74 @@ describe("ticking off the egg round", () => {
     expect(navigation.pushed).toEqual([]);
   });
 });
+
+describe("feeding on the board", () => {
+  const plan = (n: number, name: string, zoneId?: Ulid) =>
+    ({
+      ...base,
+      id: `01ARZ3NDEKTSV4RRFFQ69G5P0${n}` as Ulid,
+      name,
+      species: "cattle",
+      animalIds: [],
+      flockIds: [],
+      portion: "each",
+      ...(zoneId === undefined ? { placeLabel: "Barn" } : { placeZoneId: zoneId }),
+      lines: [
+        {
+          feedTypeId: "01ARZ3NDEKTSV4RRFFQ69G5F01",
+          amount: { amount: 5, unit: "lb" },
+          frequency: "once_daily",
+          timeOfDay: "morning",
+        },
+      ],
+      active: true,
+    }) as unknown;
+  const CUBES = { ...base, id: "01ARZ3NDEKTSV4RRFFQ69G5F01", name: "Range cubes", active: true };
+
+  beforeEach(() => {
+    stored.current = {
+      ...stored.current,
+      tasks: [],
+      feedingPlans: [plan(1, "Cows", NORTH.id), plan(2, "Show heifers")],
+      feedTypes: [CUBES],
+    };
+  });
+
+  it("shows one feeding per part of the day, and opens it to the pens and amounts", async () => {
+    view();
+
+    const morning = section("Morning");
+    expect(morning.getByRole("button", { name: /Morning feeding/ })).toBeInTheDocument();
+    expect(morning.queryByRole("button", { name: /Morning feed · Cows/ })).toBeNull();
+
+    await userEvent.click(morning.getByRole("button", { name: "Show the pens and amounts" }));
+    expect(morning.getByText("Cows")).toBeInTheDocument();
+    expect(morning.getByText("Show heifers")).toBeInTheDocument();
+    expect(morning.getAllByText(/5 lb Range cubes/, { selector: "span.block" })).toHaveLength(2);
+    expect(morning.getByRole("link", { name: /Feed room/ })).toHaveAttribute(
+      "href",
+      "/kiosk/feed-room",
+    );
+    // Looking is not feeding.
+    expect(action.calls).toEqual([]);
+  });
+
+  it("ticks every pen in the round, each under its own trip id", async () => {
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Morning feeding/ }));
+    await act(async () => action.resolve?.({ ok: true }));
+    await act(async () => action.resolve?.({ ok: true }));
+
+    expect(action.calls).toHaveLength(2);
+    expect(
+      (action.calls as { sourceKey?: string; done: boolean }[]).map((call) => [
+        call.sourceKey?.replace(/:\d{4}-\d{2}-\d{2}$/, ""),
+        call.done,
+      ]),
+    ).toEqual([
+      [`feeding:zone:${NORTH.id}:morning`, true],
+      ["feeding:place:barn:morning", true],
+    ]);
+  });
+});

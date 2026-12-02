@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, Check } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { Suspense, use, useState } from "react";
@@ -29,6 +29,13 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
+import {
+  collapseFeedingRounds,
+  feedingKeyOf,
+  roundTargets,
+  stopName,
+  type FeedingRound,
+} from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores, type WeatherChores } from "@/lib/use-weather-chores";
 
@@ -56,7 +63,10 @@ import { useWeatherChores, type WeatherChores } from "@/lib/use-weather-chores";
 export type PeopleNames = Readonly<Record<string, string>>;
 
 export interface ChoreSheet {
+  /** Feeding folded into one round per part of the day (`collapseFeedingRounds`). */
   readonly sheet: readonly ChoreEntry[];
+  /** The trips behind each round, by the round's id. */
+  readonly rounds: ReadonlyMap<string, FeedingRound>;
   readonly feeding: readonly ChoreEntry[];
   readonly chores: readonly ChoreEntry[];
   readonly progress: ReturnType<typeof choreProgress>;
@@ -119,18 +129,39 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
     now,
   );
 
-  // A feeding trip is either still the derived occurrence, or the row it
-  // became when somebody ticked it — which keeps the occurrence's id as its
-  // `sourceKey`. Weather chores keep theirs the same way, under their own
-  // prefix, so only `feeding:` keys count here.
-  const derivedIds = new Set(feeding.map((entry) => entry.id));
-  const fedRows = new Set(
-    tasks.filter((task) => task.sourceKey?.startsWith("feeding:")).map((task) => task.id),
-  );
+  // Feeding shows as one round per part of the day; the pens and amounts are
+  // on the Feed page. A ticked trip keeps its `feeding:` key as `sourceKey`,
+  // which is how a round finds it again.
+  const { entries: collapsed, rounds } = collapseFeedingRounds(sheet);
   const isFeeding = (entry: ChoreEntry) =>
-    derivedIds.has(entry.id) || (entry.taskId !== undefined && fedRows.has(entry.taskId));
+    rounds.has(entry.id) || feedingKeyOf(entry) !== undefined;
 
   async function tick(entry: ChoreEntry) {
+    const round = rounds.get(entry.id);
+    if (round !== undefined) {
+      setBusy(entry.id);
+      try {
+        // One tap feeds the whole round: every pen still open, or all of them
+        // back to open. Pens ticked one at a time on the Feed page keep theirs.
+        const { stops } = roundTargets(round);
+        let failed = false;
+        for (const stop of stops) {
+          const result = await toggleChore(api, {
+            entry: stop,
+            template: undefined,
+            date: today,
+            at: new Date(),
+            actorId,
+          });
+          if (!result.ok) failed = true;
+        }
+        if (failed) show({ message: "Could not tick all of that off", tone: "danger" });
+      } finally {
+        setBusy(undefined);
+      }
+      return;
+    }
+
     setBusy(entry.id);
     try {
       // A toggle: ticking a finished chore un-ticks it, and `toggleChore` owns
@@ -155,10 +186,11 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
   }
 
   return {
-    sheet,
-    feeding: sheet.filter(isFeeding),
-    chores: sheet.filter((entry) => !isFeeding(entry)),
-    progress: choreProgress(sheet),
+    sheet: collapsed,
+    rounds,
+    feeding: collapsed.filter(isFeeding),
+    chores: collapsed.filter((entry) => !isFeeding(entry)),
+    progress: choreProgress(collapsed),
     busy,
     tick,
     weather,
@@ -261,8 +293,22 @@ export function TickList({
   /** One link beside the heading, to the screen that owns the list. */
   readonly action?: { readonly href: string; readonly label: string } | undefined;
 }) {
-  const { busy, tick } = chores;
+  const { busy, tick, rounds } = chores;
+  /** Rounds somebody opened to see the pens. Opening one ticks nothing. */
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   if (entries.length === 0) return null;
+
+  const toggleOpen = (id: string) =>
+    setOpened((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        // crud-guard: allow-unconfirmed — closes an expander, nothing persisted
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
 
   const where = (entry: ChoreEntry): string | undefined => {
     if (entry.animalId !== undefined) {
@@ -299,54 +345,134 @@ export function TickList({
             (part): part is string => part !== undefined && part !== "",
           );
 
+          const round = rounds.get(entry.id);
+          const isOpen = opened.has(entry.id);
+
           return (
             <li key={entry.id}>
-              {/*
+              <div className="flex items-stretch">
+                {/*
                 The whole row is the label, so the target is the line and not
                 a 26px box. A real checkbox underneath: it is announced as one,
                 and Space toggles it.
               */}
-              <label className="flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas">
-                <input
-                  type="checkbox"
-                  className="peer sr-only"
-                  checked={done}
-                  disabled={busy === entry.id}
-                  onChange={() => void tick(entry)}
-                />
-                <span aria-hidden className={tickBoxClass(done)}>
-                  {done ? <Check aria-hidden size={14} weight="bold" /> : null}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span
-                    className={["text-density", done ? "text-muted line-through" : "text-ink"].join(
-                      " ",
-                    )}
-                  >
-                    {entry.title}
+                <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas">
+                  <input
+                    type="checkbox"
+                    className="peer sr-only"
+                    checked={done}
+                    disabled={busy === entry.id}
+                    onChange={() => void tick(entry)}
+                  />
+                  <span aria-hidden className={tickBoxClass(done)}>
+                    {done ? <Check aria-hidden size={14} weight="bold" /> : null}
                   </span>
-                  <span
-                    className={[
-                      "truncate text-xs [font-variant-numeric:tabular-nums]",
-                      late ? "font-medium text-danger" : "text-muted",
-                    ].join(" ")}
-                  >
-                    {done ? (
-                      <DoneLine entry={entry} actorId={actorId} names={names} />
-                    ) : (
-                      <>
-                        {late ? "Late · " : ""}
-                        {facts.join(" · ")}
-                      </>
-                    )}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span
+                      className={[
+                        "text-density",
+                        done ? "text-muted line-through" : "text-ink",
+                      ].join(" ")}
+                    >
+                      {entry.title}
+                    </span>
+                    <span
+                      className={[
+                        "truncate text-xs [font-variant-numeric:tabular-nums]",
+                        late ? "font-medium text-danger" : "text-muted",
+                      ].join(" ")}
+                    >
+                      {done ? (
+                        <DoneLine entry={entry} actorId={actorId} names={names} />
+                      ) : (
+                        <>
+                          {late ? "Late · " : ""}
+                          {facts.join(" · ")}
+                        </>
+                      )}
+                    </span>
                   </span>
-                </span>
-                {entry.carriedOver && !done ? <Pill tone="danger">Owed</Pill> : null}
-              </label>
+                  {entry.carriedOver && !done ? <Pill tone="danger">Owed</Pill> : null}
+                </label>
+                {round === undefined ? null : (
+                  // Its own target beside the tick: looking at the pens must
+                  // never count as feeding them.
+                  <button
+                    type="button"
+                    onClick={() => toggleOpen(entry.id)}
+                    aria-expanded={isOpen}
+                    aria-label={
+                      isOpen ? `Hide ${entry.title} pens` : `Show ${entry.title} pens and amounts`
+                    }
+                    className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-muted hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                  >
+                    <CaretRight
+                      aria-hidden
+                      size={18}
+                      weight="bold"
+                      className={`transition-transform ${isOpen ? "rotate-90" : ""}`}
+                    />
+                  </button>
+                )}
+              </div>
+              {round === undefined || !isOpen ? null : <RoundStops round={round} where={where} />}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/**
+ * A round opened up: each pen, what goes out there, and whether it is done.
+ * Read-only — the round ticks them all, and a single pen is ticked on the
+ * Feed page or the Feed Room board, which is where the amounts are scooped.
+ */
+function RoundStops({
+  round,
+  where,
+}: {
+  readonly round: FeedingRound;
+  readonly where: (entry: ChoreEntry) => string | undefined;
+}) {
+  return (
+    <div className="border-t border-rule bg-canvas px-4 py-3">
+      <ul className="flex flex-col gap-2.5">
+        {round.stops.map((stop) => {
+          const done = stop.completedAt !== undefined;
+          const place = where(stop);
+          return (
+            <li key={stop.id} className="flex items-start gap-2.5">
+              <span
+                aria-label={done ? "Fed" : "Not fed yet"}
+                className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                  done ? "bg-calm text-panel" : "border-2 border-edge"
+                }`}
+              >
+                {done ? <Check aria-hidden size={10} weight="bold" /> : null}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className={`text-sm font-semibold ${done ? "text-muted" : "text-ink"}`}>
+                  {stopName(stop)}
+                  {place === undefined ? null : (
+                    <span className="font-normal text-muted"> · {place}</span>
+                  )}
+                </span>
+                {stop.detail === undefined ? null : (
+                  <span className="text-sm text-muted">{stop.detail}</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <Link
+        href="/admin/feed"
+        className="mt-3 inline-block text-sm font-medium text-action underline-offset-2 hover:underline"
+      >
+        Tick one pen at a time on the Feed page
+      </Link>
+    </div>
   );
 }

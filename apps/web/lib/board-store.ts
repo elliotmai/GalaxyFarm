@@ -6,6 +6,7 @@ import { eggLogs, repositoryFor, users, type Database } from "@galaxy-farm/infra
 import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { apiTokenDeviceId, authenticateApiToken, type ApiToken } from "@/lib/api-token-store";
+import { collapseFeedingRounds, isFeedingRoundId } from "@/lib/feeding-rounds";
 import {
   boardChores,
   boardProperty,
@@ -201,6 +202,31 @@ export async function tickBoardChore(
   ]);
   const timeZone = resolveTimeZone(property?.timezone);
   const sheet = todaySheet({ propertyId: apiToken.propertyId, ...view }, now, timeZone);
+
+  // A feeding round: every pen in it that is not already where it is asked
+  // to be, each under its own trip id, as the kiosk's round tick does.
+  if (isFeedingRoundId(id)) {
+    const round = collapseFeedingRounds(sheet.entries).rounds.get(id);
+    if (round === undefined) return { kind: "not_found" };
+    for (const stop of round.stops) {
+      if ((stop.completedAt !== undefined) === done) continue;
+      if (!done && stop.taskId === undefined) continue;
+      const result = await tickChore(
+        {
+          propertyId: apiToken.propertyId,
+          actorId: apiToken.id,
+          ...tickKeys(stop),
+          date: zonedNoon(sheet.date, timeZone),
+          at: now,
+          done,
+          deviceId: apiTokenDeviceId(apiToken),
+        },
+        db,
+      );
+      if (!result.ok) return { kind: "refused", reason: result.reason };
+    }
+    return { kind: "ticked", done };
+  }
 
   const entry = resolveBoardChore(sheet, id);
   if (entry === undefined) return { kind: "not_found" };

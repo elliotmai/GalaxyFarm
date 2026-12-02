@@ -25,7 +25,7 @@ export function ChoresBoardScreen({
   readonly names?: Promise<PeopleNames> | undefined;
 }) {
   const { store } = useSyncEngine();
-  const { entries, animals, zones, today, loading } = useTodayChores(propertyId);
+  const { entries, rounds, animals, zones, today, loading } = useTodayChores(propertyId);
 
   return (
     <PageBody>
@@ -42,7 +42,14 @@ export function ChoresBoardScreen({
       {loading || store === undefined ? (
         <p className="text-muted">Loading…</p>
       ) : (
-        <ChoreBoard entries={entries} animals={animals} zones={zones} day={today} names={names} />
+        <ChoreBoard
+          entries={entries}
+          rounds={rounds}
+          animals={animals}
+          zones={zones}
+          day={today}
+          names={names}
+        />
       )}
     </PageBody>
   );

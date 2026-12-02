@@ -258,6 +258,12 @@ export interface ChoreEntry {
   readonly taskId?: Ulid | undefined;
   /** What generated it, if anything did. */
   readonly templateId?: Ulid | undefined;
+  /**
+   * The derived occurrence a stored row was ticked from (`Task.sourceKey`) —
+   * a feeding trip's `feeding:…` id, say — so a ticked trip can still be told
+   * apart from a chore somebody wrote down.
+   */
+  readonly sourceKey?: string | undefined;
   /** Written down on an earlier day and still not done. */
   readonly carriedOver: boolean;
   readonly overdue: boolean;
@@ -353,6 +359,7 @@ function entryFromTask(task: Task, dayStart: Date, now: Date): ChoreEntry {
     animalId: task.animalId,
     taskId: task.id,
     templateId: task.templateId,
+    ...(task.sourceKey === undefined ? {} : { sourceKey: task.sourceKey }),
     carriedOver: task.dueAt < dayStart,
     overdue: isOverdue(task, now),
   };
