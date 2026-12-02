@@ -4,19 +4,13 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { Button, EmptyState, PageBody, PageHeader, useToast } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   breedingGroupSchema,
-  canBe,
-  gatherTank,
   groupDropOffSchema,
-  inferAncestorSexes,
   pedigreeGaps,
   plannedMatingSchema,
   rankSires,
-  sireBreedsOf,
-  tankLocation,
-  withoutTankBulls,
   type BreedingGroup,
   type BreedingMethod,
   type BreedingRecord,
@@ -28,7 +22,6 @@ import {
   type PlannedMating,
   type PlannerCow,
   type SemenInventory,
-  type SireCandidate,
 } from "@galaxy-farm/module-cattle";
 
 import { Pane, PICK_LIST, PickRow } from "@/app/(admin)/admin/breeding/_components/pane";
@@ -43,6 +36,7 @@ import {
 } from "@/app/(admin)/admin/breeding/_components/workspace-logic";
 
 import { labelerFor } from "@/lib/cattle-names";
+import { notHerself, sireCandidates } from "@/lib/sire-candidates";
 
 import { coatResolver } from "@/lib/coat";
 import { useMutations } from "@/lib/local/mutations";
@@ -240,69 +234,10 @@ export function BreedingWorkspace({
   const coats = useMemo(() => coatResolver({ profiles, outsiders }), [profiles, outsiders]);
 
   // Every bull the farm could use, before any cow is considered.
-  const sexes = useMemo(
-    () => inferAncestorSexes(outsiders, [...profiles, ...outsiders]),
-    [outsiders, profiles],
+  const candidates = useMemo(
+    () => sireCandidates({ animals, profiles, outsiders, straws }),
+    [animals, profiles, outsiders, straws],
   );
-  const candidates: SireCandidate[] = useMemo(() => {
-    const info = (ref: ParentRef) => {
-      if (ref.kind === "animal") {
-        const bull = animals.find((animal) => animal.id === ref.id);
-        const profile = profileOf.get(ref.id);
-        return bull === undefined
-          ? undefined
-          : {
-              name: displayName(bull),
-              breeds: sireBreedsOf(profile ?? {}),
-              tests: profile?.geneticTests,
-            };
-      }
-      const outsider = outsiderOf.get(ref.id);
-      return outsider === undefined
-        ? undefined
-        : {
-            name: outsider.name,
-            breeds: sireBreedsOf(outsider),
-            tests: outsider.geneticTests ?? [],
-          };
-    };
-    const tank = gatherTank(
-      straws.map((straw) => ({
-        id: straw.id,
-        sireName: straw.sireName,
-        strawsOnHand: straw.strawsOnHand,
-        sireAnimalId: straw.sireAnimalId,
-        sireExternalId: straw.sireExternalId,
-        ownerContactId: straw.ownerContactId,
-        notes: straw.notes,
-        location: tankLocation(straw),
-      })),
-      info,
-    );
-    const bulls: SireCandidate[] = animals
-      .filter((a) => a.species === "cattle" && a.sex === "male" && a.status === "active")
-      .map((bull) => ({
-        key: sireValue("bull", bull.id),
-        name: displayName(bull),
-        ref: { kind: "animal", id: bull.id },
-        breeds: sireBreedsOf(profileOf.get(bull.id) ?? {}),
-        tests: profileOf.get(bull.id)?.geneticTests,
-        straws: [],
-        origin: "bull",
-      }));
-    const papers: SireCandidate[] = outsiders
-      .filter((entry) => canBe(sexes.get(entry.id), "male"))
-      .map((entry) => ({
-        key: sireValue("external", entry.id),
-        name: entry.name,
-        ref: { kind: "external", id: entry.id },
-        breeds: sireBreedsOf(entry),
-        tests: entry.geneticTests ?? [],
-        straws: [],
-        origin: "papers",
-      }));
-    return [...tank, ...withoutTankBulls([...bulls, ...papers], tank)];
-  }, [animals, outsiders, straws, sexes, profileOf, outsiderOf]);
 
   const plannerCow: PlannerCow | undefined =
     cow === undefined
@@ -317,12 +252,7 @@ export function BreedingWorkspace({
     () =>
       plannerCow === undefined
         ? []
-        : rankSires(
-            // A cow is never her own sire, and never offered to herself.
-            candidates.filter((c) => !(c.ref?.kind === "animal" && c.ref.id === plannerCow.ref.id)),
-            plannerCow,
-            source,
-          ),
+        : rankSires(notHerself(candidates, plannerCow.ref.id), plannerCow, source),
     // plannerCow is rebuilt every render; its parts are what matter.
     [candidates, cow?.animal.id, cow?.ownerContactId, profileOf, source],
   );
