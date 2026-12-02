@@ -5,6 +5,8 @@ import { signIn } from "next-auth/react";
 
 import { Button, Card, TextInput } from "@galaxy-farm/ui";
 
+import { releaseSignIn } from "@/lib/sign-out-hold";
+
 /**
  * The sign-in form.
  *
@@ -48,6 +50,7 @@ export function LoginForm({ next }: { readonly next: string }) {
       return;
     }
 
+    releaseSignIn();
     // A full navigation rather than a router push: the session cookie was just
     // set, and every server component past this point needs to see it. Via
     // `/login/continue`, which can read who signed in and picks the landing.
