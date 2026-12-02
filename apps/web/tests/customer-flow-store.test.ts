@@ -273,7 +273,8 @@ describe("getting in touch, then the group", () => {
       ownerId,
       service: "own_cidr",
       ownerPullsCidrs: true,
-      animalIds: [cowId, calfId],
+      // A pair is one head: the calf rides on her plan, not the head list.
+      animalIds: [cowId],
       cows: [
         { animalId: cowId, sireName: "Deer Valley Growth Fund", semenSource: "order", calfId },
       ],

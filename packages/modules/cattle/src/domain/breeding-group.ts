@@ -184,6 +184,48 @@ export function unidentifiedHead(drop: Pick<GroupDropOff, "animalIds" | "expecte
   return Math.max(0, (drop.expectedHead ?? 0) - drop.animalIds.length);
 }
 
+/**
+ * The calves at side on a drop-off, by their dam (Eli, 2026-12-02). A calf is
+ * not one of the drop-off's `animalIds`: a pair is one head, fed and counted
+ * as her, and the calf is never caught for a heat or a breeding. It comes and
+ * goes with her.
+ */
+export function calvesAtSide(drop: Pick<GroupDropOff, "cows">): ReadonlyMap<Ulid, Ulid> {
+  const calves = new Map<Ulid, Ulid>();
+  for (const plan of drop.cows ?? []) {
+    if (plan.calfId !== undefined) calves.set(plan.animalId, plan.calfId);
+  }
+  return calves;
+}
+
+/** These cows and their calves at side: what goes on and off the trailer together. */
+export function withCalves(drop: Pick<GroupDropOff, "cows">, cowIds: readonly Ulid[]): Ulid[] {
+  const calves = calvesAtSide(drop);
+  return cowIds.flatMap((id) => {
+    const calf = calves.get(id);
+    return calf === undefined ? [id] : [id, calf];
+  });
+}
+
+/**
+ * The drop-off's plans with this cow's calf set, or taken off with
+ * `undefined`. A cow identified at the trailer gets a plan of her own.
+ */
+export function planWithCalf(
+  drop: Pick<GroupDropOff, "cows">,
+  cowId: Ulid,
+  calfId: Ulid | undefined,
+): GroupCowPlan[] {
+  const plans = [...(drop.cows ?? [])];
+  const at = plans.findIndex((plan) => plan.animalId === cowId);
+  const before: GroupCowPlan = at === -1 ? { animalId: cowId } : plans[at]!;
+  const next: GroupCowPlan = { ...before, calfId };
+  if (calfId === undefined) delete (next as { calfId?: Ulid }).calfId;
+  if (at === -1) plans.push(next);
+  else plans[at] = next;
+  return plans;
+}
+
 export const groupDropOffSchema = baseRecordSchema
   .extend({
     groupId: ulidSchema,

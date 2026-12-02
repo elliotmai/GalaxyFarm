@@ -12,6 +12,7 @@ import {
   Select,
   PlusIcon,
   TextInput,
+  useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
 import {
@@ -25,6 +26,7 @@ import {
 import {
   bredInGroup,
   byTag,
+  calvesAtSide,
   dropHead,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
@@ -48,7 +50,7 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { BreederLinkSection } from "./breeder-link-section";
 import { cowLabel, formatDay, ownerCowLabel } from "./format";
-import type { GroupApi } from "./use-group";
+import type { CalfAtSide, GroupApi } from "./use-group";
 
 /**
  * Who is in the group: each owner's drop-off and their cattle by tag, the
@@ -191,6 +193,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
   const [tagging, setTagging] = useState<Ulid | undefined>(undefined);
   const [addingNew, setAddingNew] = useState(false);
+  // The calf sheet: a new calf for a cow (undefined dam: pick her), or one
+  // already recorded, to tag or fix.
+  const [calfSheet, setCalfSheet] = useState<
+    { readonly damId?: Ulid | undefined; readonly calfId?: Ulid | undefined } | undefined
+  >(undefined);
   // Folded away once they have cattle, so a card is the owner and their cows,
   // not two empty boxes under every name.
   const [addingMore, setAddingMore] = useState(false);
@@ -210,7 +217,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     const ids = expected.filter((animal) => !notComing.has(animal.id)).map((animal) => animal.id);
     if (ids.length === 0) return;
     setBusy(true);
-    const made = await api.arrive(ids);
+    const made = await api.arrive(drop, ids);
     setBusy(false);
     show({
       message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
@@ -254,6 +261,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   }
 
   const head = dropHead(drop);
+  // Calves at side by their dam: one head with her, never caught for a heat.
+  const calves = calvesAtSide(drop);
+  const calfOf = (cowId: Ulid) => {
+    const id = calves.get(cowId);
+    return id === undefined ? undefined : api.animals.find((animal) => animal.id === id);
+  };
+  const withoutCalf = cows.filter((cow) => calfOf(cow.id) === undefined);
   const toIdentify = unidentifiedHead(drop);
 
   async function setHead(next: number) {
@@ -373,6 +387,25 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               ),
             )}
           </ul>
+          <CalvesLine
+            cows={cows}
+            calfOf={calfOf}
+            canEdit={drop.pickedUpOn === undefined}
+            onOpen={(calfId) => setCalfSheet({ calfId })}
+          />
+          {drop.pickedUpOn === undefined && withoutCalf.length > 0 ? (
+            <div>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  setCalfSheet({ damId: withoutCalf.length === 1 ? withoutCalf[0]!.id : undefined })
+                }
+              >
+                <PlusIcon />
+                Calf at side
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -382,7 +415,6 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             .filter((animal) => planOf(animal.id) !== undefined)
             .map((animal) => {
               const plan = planOf(animal.id)!;
-              const calf = api.animals.find((candidate) => candidate.id === plan.calfId);
               return (
                 <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
@@ -393,7 +425,6 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                       {plan.semenSource === undefined
                         ? ""
                         : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
-                      {calf === undefined ? "" : ` · calf ${cowLabel(calf)}`}
                     </span>
                   </span>
                   {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
@@ -430,7 +461,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               .map((animal) => (
                 <Checkbox
                   key={animal.id}
-                  label={cowLabel(animal)}
+                  label={
+                    calfOf(animal.id) === undefined
+                      ? cowLabel(animal)
+                      : `${cowLabel(animal)} + calf`
+                  }
                   checked={!notComing.has(animal.id)}
                   onChange={(event) => {
                     const next = new Set(notComing);
@@ -503,6 +538,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             });
             setAddingNew(false);
             setAddingMore(false);
+            // Her calf next, while she is still at the trailer.
+            if (cow.hasCalf) setCalfSheet({ damId: result.value.id });
           }}
           onClose={() => setAddingNew(false)}
         />
@@ -525,6 +562,50 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             setTagging(undefined);
           }}
           onClose={() => setTagging(undefined)}
+        />
+      )}
+
+      {calfSheet === undefined ? null : (
+        <CalfSheet
+          owner={owner?.name ?? "this owner"}
+          dams={calfSheet.calfId === undefined ? withoutCalf : cows}
+          damId={
+            calfSheet.damId ??
+            (calfSheet.calfId === undefined
+              ? undefined
+              : cows.find((cow) => calves.get(cow.id) === calfSheet.calfId)?.id)
+          }
+          calf={
+            calfSheet.calfId === undefined
+              ? undefined
+              : api.animals.find((animal) => animal.id === calfSheet.calfId)
+          }
+          onSave={async (damId, calf) => {
+            const result =
+              calfSheet.calfId === undefined
+                ? await api.addCalf(drop, damId, calf)
+                : await api.updateCalf(calfSheet.calfId, calf);
+            if (!result.ok) {
+              show({ message: "Could not save the calf", tone: "danger" });
+              return;
+            }
+            const dam = cows.find((cow) => cow.id === damId);
+            show({
+              message: `Calf saved with ${dam === undefined ? "her" : cowLabel(dam)}`,
+              tone: "success",
+            });
+            setCalfSheet(undefined);
+          }}
+          onRemove={
+            calfSheet.calfId === undefined
+              ? undefined
+              : async (damId) => {
+                  await api.removeCalf(drop, damId);
+                  show({ message: "Calf taken off", tone: "success" });
+                  setCalfSheet(undefined);
+                }
+          }
+          onClose={() => setCalfSheet(undefined)}
         />
       )}
     </article>
@@ -809,10 +890,12 @@ function NewCow({
     marks?: string | undefined;
     breed?: string | undefined;
     name?: string | undefined;
+    hasCalf: boolean;
   }) => Promise<void>;
   onClose: () => void;
 }) {
   const formId = useId();
+  const [hasCalf, setHasCalf] = useState(false);
   const [tag, setTag] = useState("");
   const [tagColor, setTagColor] = useState<TagColor | undefined>(undefined);
   const [name, setName] = useState("");
@@ -852,6 +935,7 @@ function NewCow({
       marks: fields.marks,
       breed: fields.breed,
       name: name.trim() === "" ? undefined : name.trim(),
+      hasCalf,
     });
     setBusy(false);
   }
@@ -899,6 +983,230 @@ function NewCow({
           hint="If the owner calls her something."
           value={name}
           onChange={(event) => setName(event.target.value)}
+        />
+        <Checkbox
+          label="She has a calf at side"
+          hint="You'll put the calf in next."
+          checked={hasCalf}
+          onChange={(event) => setHasCalf(event.target.checked)}
+        />
+      </form>
+    </Modal>
+  );
+}
+
+/** Each cow's calf at side on the card, tapped to tag it or fix it. */
+function CalvesLine({
+  cows,
+  calfOf,
+  canEdit,
+  onOpen,
+}: {
+  cows: readonly Animal[];
+  calfOf: (cowId: Ulid) => Animal | undefined;
+  canEdit: boolean;
+  onOpen: (calfId: Ulid) => void;
+}) {
+  const pairs = cows.flatMap((cow) => {
+    const calf = calfOf(cow.id);
+    return calf === undefined ? [] : [{ cow, calf }];
+  });
+  if (pairs.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1" aria-label="Calves at side">
+      {pairs.map(({ cow, calf }) => {
+        const words = (
+          <>
+            <span className="font-semibold text-ink">{cowLabel(cow)}</span>
+            <span className="text-muted">
+              {" "}
+              with her {calf.sex === "male" ? "bull" : "heifer"} calf (
+              {calf.tagNumber === undefined
+                ? `${calf.color ?? "untagged"}, no tag yet`
+                : `tag ${calf.tagNumber}`}
+              )
+            </span>
+          </>
+        );
+        return (
+          <li key={calf.id} className="text-sm">
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => onOpen(calf.id)}
+                className="min-h-target rounded-density text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+              >
+                {words}
+                {calf.tagNumber === undefined ? (
+                  <>
+                    {" · "}
+                    <span className="text-action underline underline-offset-2">Put in its tag</span>
+                  </>
+                ) : null}
+              </button>
+            ) : (
+              words
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A calf at side, put in at the trailer (Eli, 2026-12-02): whose it is, bull
+ * or heifer and its color. A tag and birthday if they are known now, or later.
+ */
+function CalfSheet({
+  owner,
+  dams,
+  damId,
+  calf,
+  onSave,
+  onRemove,
+  onClose,
+}: {
+  owner: string;
+  dams: readonly Animal[];
+  damId: Ulid | undefined;
+  calf: Animal | undefined;
+  onSave: (damId: Ulid, calf: CalfAtSide) => Promise<void>;
+  onRemove: ((damId: Ulid) => Promise<void>) | undefined;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const confirm = useConfirmDelete();
+  const [dam, setDam] = useState<string>(damId ?? "");
+  const [sex, setSex] = useState<"male" | "female">(calf?.sex === "male" ? "male" : "female");
+  const [color, setColor] = useState(calf?.color ?? "");
+  const [tag, setTag] = useState(calf?.tagNumber ?? "");
+  const [tagColor, setTagColor] = useState<TagColor | undefined>(calf?.tagColor);
+  const [marks, setMarks] = useState(calf?.marks ?? "");
+  const [born, setBorn] = useState(calf?.dob === undefined ? "" : toDateInput(calf.dob));
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [busy, setBusy] = useState(false);
+  const mother = dams.find((cow) => cow.id === dam);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const problems: Record<string, string | undefined> = {};
+    if (dam === "") problems.dam = "Pick the cow it is with.";
+    if (color.trim() === "") problems.color = "Give its color.";
+    const bornOn = born === "" ? undefined : fromDateInput(born);
+    if (bornOn !== undefined && bornOn > new Date()) problems.born = "That day hasn't come yet.";
+    if (Object.values(problems).some((problem) => problem !== undefined)) {
+      setErrors(problems);
+      return;
+    }
+    setBusy(true);
+    await onSave(dam as Ulid, {
+      sex,
+      color: color.trim(),
+      tagNumber: tag.trim() === "" ? undefined : tag.trim(),
+      tagColor: tag.trim() === "" ? undefined : tagColor,
+      marks: marks.trim() === "" ? undefined : marks.trim(),
+      born: bornOn,
+    });
+    setBusy(false);
+  }
+
+  async function remove() {
+    if (onRemove === undefined || dam === "") return;
+    const ok = await confirm({
+      tier: "standard",
+      recordName: calf?.tagNumber ?? "This calf",
+      entity: "calf",
+      dependents: [],
+    });
+    if (!ok) return;
+    setBusy(true);
+    await onRemove(dam as Ulid);
+    setBusy(false);
+  }
+
+  return (
+    <Modal
+      title={calf === undefined ? "Calf at side" : "Her calf"}
+      description={`${owner}'s, with ${mother === undefined ? "its mother" : cowLabel(mother)}. It is here while she is, goes home with her, and counts as one head with her.`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            {calf === undefined ? "Add the calf" : "Save"}
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+          {onRemove === undefined ? null : (
+            <Button variant="ghost" disabled={busy} onClick={() => void remove()}>
+              Not her calf
+            </Button>
+          )}
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        {calf === undefined && (damId === undefined || dams.length > 1) ? (
+          <Select
+            label="With which cow"
+            value={dam}
+            onChange={(event) => {
+              setDam(event.target.value);
+              setErrors({});
+            }}
+            options={[
+              { value: "", label: "Pick her" },
+              ...dams.map((cow) => ({ value: cow.id, label: cowLabel(cow) })),
+            ]}
+            {...(errors.dam === undefined ? {} : { error: errors.dam })}
+          />
+        ) : null}
+        <Select
+          label="Bull or heifer calf"
+          value={sex}
+          onChange={(event) => setSex(event.target.value === "male" ? "male" : "female")}
+          options={[
+            { value: "female", label: "Heifer" },
+            { value: "male", label: "Bull" },
+          ]}
+        />
+        <TextInput
+          label="Color"
+          value={color}
+          onChange={(event) => {
+            setColor(event.target.value);
+            setErrors({});
+          }}
+          required
+          autoFocus={calf === undefined}
+          {...(errors.color === undefined ? {} : { error: errors.color })}
+        />
+        <TextInput
+          label="Tag"
+          hint="Leave it blank if it has none yet. Put it in later from their card."
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+          autoFocus={calf !== undefined && calf.tagNumber === undefined}
+        />
+        {tag.trim() === "" ? null : (
+          <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
+        )}
+        <TextInput
+          label="Born"
+          hint="If the owner knows."
+          type="date"
+          value={born}
+          onChange={(event) => setBorn(event.target.value)}
+          {...(errors.born === undefined ? {} : { error: errors.born })}
+        />
+        <TextInput
+          label="Marks"
+          hint="A brand, a white face, anything that tells it apart."
+          value={marks}
+          onChange={(event) => setMarks(event.target.value)}
         />
       </form>
     </Modal>

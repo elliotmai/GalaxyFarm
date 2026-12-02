@@ -97,6 +97,8 @@ export interface CustomerAnimal {
   /** Her latest breeding still standing: not calved, not checked open. */
   readonly bred?: { readonly at: Date; readonly checked?: PregResult | undefined } | undefined;
   readonly lastCalved?: Date | undefined;
+  /** The calf with her while she is here (Eli, 2026-12-02): its tag, or its color. */
+  readonly calfAtSide?: string | undefined;
   readonly history: readonly HistoryEntry[];
 }
 
@@ -253,8 +255,21 @@ export async function customerView(
   const theirIds = new Set(theirs.map((animal) => animal.id));
   const theirDrops = drops.filter((drop) => drop.ownerId === contactId);
 
+  // A calf at side is shown with its mother, not as an animal of its own.
+  const calfOfDam = new Map<Ulid, Ulid>();
+  for (const drop of theirDrops) {
+    for (const plan of drop.cows ?? []) {
+      if (plan.calfId !== undefined) calfOfDam.set(plan.animalId, plan.calfId);
+    }
+  }
+  const atSide = new Set(calfOfDam.values());
+  const nameOfCalf = (calf: Animal | undefined) =>
+    calf === undefined
+      ? undefined
+      : (calf.tagNumber ?? (calf.color === undefined ? "No tag" : `${calf.color}, no tag yet`));
+
   const customerAnimals = theirs
-    .filter((animal) => animal.status !== "expected")
+    .filter((animal) => animal.status !== "expected" && !atSide.has(animal.id))
     .map((animal): CustomerAnimal => {
       const hers = breedings.filter((record) => record.damId === animal.id);
       const herCalvings = calvings
@@ -290,6 +305,13 @@ export async function customerView(
         tag: tagOf(animal),
         face: faceOf(animal),
         here: animal.status === "boarding" || animal.status === "active",
+        calfAtSide: (() => {
+          const calfId = calfOfDam.get(animal.id);
+          const calf = calfId === undefined ? undefined : theirs.find((one) => one.id === calfId);
+          return calf !== undefined && (calf.status === "boarding" || calf.status === "active")
+            ? nameOfCalf(calf)
+            : undefined;
+        })(),
         notes: animal.notes,
         groups: [...new Set(herGroups.map((group) => group.name))],
         bred:
@@ -304,6 +326,8 @@ export async function customerView(
 
   const tagById = new Map(theirs.map((animal) => [animal.id, tagOf(animal)]));
   const animalById = new Map(theirs.map((animal) => [animal.id, animal]));
+  // A calf put in at the trailer may have no tag yet: its color names it.
+  const calfName = (calfId: Ulid) => nameOfCalf(animalById.get(calfId));
   // One card per group, however many trips the trailer made: cows dropped
   // off on Monday and Wednesday are still one group of theirs.
   const dropsByGroup = new Map<Ulid, GroupDropOff[]>();
@@ -329,7 +353,7 @@ export async function customerView(
           sireName: plan.sireName,
           semenSource: plan.semenSource,
           semen: plan.semenSource === undefined ? undefined : SEMEN_SOURCE_LABELS[plan.semenSource],
-          calfTag: plan.calfId === undefined ? undefined : tagById.get(plan.calfId),
+          calfTag: plan.calfId === undefined ? undefined : calfName(plan.calfId),
           bred: breedings.some(
             (record) => record.damId === plan.animalId && record.groupId === group.id,
           ),

@@ -17,6 +17,7 @@ import {
   type GroupDropOff,
   type GroupService,
   type SemenInventory,
+  withCalves,
 } from "@galaxy-farm/module-cattle";
 
 import { database } from "@/lib/credential-store";
@@ -244,9 +245,9 @@ export async function addToGroup(
     // Breeding at their farm: nothing is dropped off, so the day is the visit.
     droppedOffOn: onSite ? input.breedingOn! : input.droppedOffOn,
     ...(onSite || input.pickUpOn === undefined ? {} : { pickUpOn: input.pickUpOn }),
-    animalIds: input.cows.flatMap((cow) =>
-      cow.calfId === undefined ? [cow.animalId] : [cow.animalId, cow.calfId],
-    ),
+    // Cows only: a calf at side is on her plan below, one head with her, and
+    // comes and goes with her (Eli, 2026-12-02).
+    animalIds: input.cows.map((cow) => cow.animalId),
     service: input.service,
     ...(input.service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
     ...(onSite ? { breedingOn: input.breedingOn, site: input.site!.trim() } : {}),
@@ -265,7 +266,7 @@ export async function addToGroup(
   }
   // Cows home from an earlier round come back as the same animals, so their
   // history stays one; they are expected again until they arrive.
-  const coming = new Set(drop.animalIds);
+  const coming = new Set(withCalves(drop, drop.animalIds));
   const returning = (
     await repositoryFor<Animal>(db, "animals").list({ propertyId: input.propertyId })
   ).filter((animal) => coming.has(animal.id) && animal.status === "departed");
