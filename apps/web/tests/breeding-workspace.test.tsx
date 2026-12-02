@@ -221,19 +221,22 @@ describe("The breeding workspace", () => {
     expect(rows.join(" ")).not.toMatch(/Duchess/);
   });
 
-  it("puts the tank first and plans a mating through the roadmap's write", async () => {
+  it("screens the sires for her and plans a mating through the roadmap's write", async () => {
     const user = userEvent.setup();
     view();
 
     await user.click(screen.getByRole("button", { name: /^Marigold/ }));
     const sires = within(screen.getByRole("region", { name: "Pick a sire" }));
-    // Most stocked straw first.
-    const tank = sires.getAllByRole("button", { pressed: false }).map((b) => b.textContent);
-    expect(tank.findIndex((text) => text?.startsWith("ZNT Montego"))).toBeLessThan(
-      tank.findIndex((text) => text?.startsWith("Black Hawk")),
-    );
+    // Montego is offered from the tank; Black Hawk carries PHA, so he is
+    // folded under Blocked with the reason, and is not a button at all.
+    const tank = within(sires.getByRole("region", { name: "In our tanks" }));
+    expect(tank.getByRole("button", { name: "ZNT Montego Bay 14B" })).toBeTruthy();
+    expect(tank.queryByRole("button", { name: "Black Hawk 112P" })).toBeNull();
+    const blocked = within(sires.getByRole("list", { name: "Blocked bulls" }));
+    expect(blocked.getByText("Black Hawk 112P")).toBeTruthy();
+    expect(blocked.getByText(/Carries PHA/)).toBeTruthy();
 
-    await user.click(sires.getByRole("button", { name: /^ZNT Montego Bay 14B/ }));
+    await user.click(sires.getByRole("button", { name: "ZNT Montego Bay 14B" }));
 
     const pairing = within(screen.getByRole("region", { name: "This pairing" }));
     expect(pairing.getByText("None found")).toBeTruthy();
@@ -257,28 +260,22 @@ describe("The breeding workspace", () => {
     ]);
   });
 
-  it("refuses a carrier pairing out loud", async () => {
+  it("will not plan a carrier, even one already on her plan, and re-points the plan", async () => {
     const user = userEvent.setup();
     view();
 
-    await user.click(screen.getByRole("button", { name: /^Marigold/ }));
-    await user.click(screen.getByRole("button", { name: /^Black Hawk/ }));
-
+    // Rosie is first, so she is open already; her planned straw is Black
+    // Hawk's, and he carries PHA.
     const pairing = within(screen.getByRole("region", { name: "This pairing" }));
     expect(pairing.getByText("PHA carriers, none affected")).toBeTruthy();
-    expect(pairing.getByRole("alert").textContent).toMatch(/carries PHA/);
+    expect(pairing.getByRole("alert").textContent).toMatch(/Carries PHA/);
     expect(pairing.getByText("At least half polled")).toBeTruthy();
-  });
+    expect(pairing.getByRole("button", { name: "Can't plan this pairing" })).toHaveProperty(
+      "disabled",
+      true,
+    );
 
-  it("shows a planned cow's bull, and re-points her plan rather than doubling it", async () => {
-    const user = userEvent.setup();
-    view();
-
-    // Rosie is first, so she is open already; her planned straw is picked.
-    const pairing = within(screen.getByRole("region", { name: "This pairing" }));
-    expect(pairing.getByRole("button", { name: "Planned ✓" })).toHaveProperty("disabled", true);
-
-    await user.click(screen.getByRole("button", { name: /^ZNT Montego Bay 14B/ }));
+    await user.click(screen.getByRole("button", { name: "ZNT Montego Bay 14B" }));
     await user.click(pairing.getByRole("button", { name: "Change her plan" }));
 
     expect(saved.created).toEqual([]);
@@ -311,7 +308,7 @@ describe("The breeding workspace", () => {
     view();
 
     const sires = within(screen.getByRole("region", { name: "Pick a sire" }));
-    await user.click(sires.getByRole("button", { name: "Catalog search" }));
+    await user.click(sires.getByRole("button", { name: "Search the breed catalogs" }));
     await user.type(sires.getByRole("textbox", { name: "Name or registration" }), "montego");
     await user.click(sires.getByRole("button", { name: "Search" }));
 
@@ -319,10 +316,129 @@ describe("The breeding workspace", () => {
       /^\/api\/registry\/search\?text=montego&sex=male/,
     );
     const results = within(sires.getByRole("list", { name: "Catalog results" }));
-    expect(results.getByRole("button", { name: /^ZNT Montego Bay 14B/ })).toBeTruthy();
+    expect(results.getByText("ZNT Montego Bay 14B")).toBeTruthy();
+    expect(results.getByRole("button", { name: "Pick" })).toBeTruthy();
     expect(results.getByRole("link", { name: "Bring across" }).getAttribute("href")).toBe(
       "/admin/cattle/catalog?text=CA999",
     );
+  });
+});
+
+describe("Cows in an open breeding group", () => {
+  const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid;
+  const GROUP = "01ARZ3NDEKTSV4RRFFQ69G5G01" as Ulid;
+  const DROP = "01ARZ3NDEKTSV4RRFFQ69G5D01" as Ulid;
+  const CUSTOMER_COW = {
+    ...cow("01ARZ3NDEKTSV4RRFFQ69G5A09", ""),
+    name: undefined,
+    tagNumber: "52",
+    color: "black",
+    ownership: "client",
+    ownerId: OWNER,
+    status: "boarding",
+  } as unknown as Animal;
+  const THEIR_STRAW = {
+    ...base,
+    id: "01ARZ3NDEKTSV4RRFFQ69G5S09" as Ulid,
+    sireName: "Their Bull",
+    strawsOnHand: 2,
+    ownerContactId: OWNER,
+    notes: "Shorthorn",
+  } as SemenInventory;
+
+  beforeEach(() => {
+    stored.current = {
+      ...stored.current,
+      animals: [MARIGOLD, CUSTOMER_COW],
+      breedingRecords: [],
+      plannedMatings: [],
+      semenInventory: [MONTEGO_STRAW, THEIR_STRAW],
+      contacts: [
+        { ...base, id: OWNER, name: "Edwin Waller", lastName: "Waller", tags: ["customer"] },
+      ],
+      breedingGroups: [
+        { ...base, id: GROUP, name: "December group", startsOn: ago(1), animalIds: [MARIGOLD.id] },
+      ],
+      groupDropOffs: [
+        {
+          ...base,
+          id: DROP,
+          groupId: GROUP,
+          ownerId: OWNER,
+          droppedOffOn: ago(1),
+          animalIds: [CUSTOMER_COW.id],
+        },
+      ],
+    };
+  });
+
+  it("lists a customer's cow, offers their straws first and only to her, and plans onto her drop-off", async () => {
+    const user = userEvent.setup();
+    view();
+
+    const cows = within(screen.getByRole("region", { name: "Cows to breed" }));
+    within(cows.getByRole("region", { name: "December group" })).getByRole("button", {
+      name: /^Waller 52/,
+    });
+
+    // Marigold first: the customer's straws are not offered for our cow.
+    const sires = within(screen.getByRole("region", { name: "Pick a sire" }));
+    expect(sires.queryByRole("button", { name: "Their Bull" })).toBeNull();
+
+    await user.click(cows.getByRole("button", { name: /^Waller 52/ }));
+    const tank = within(sires.getByRole("region", { name: "In our tanks" }));
+    const names = tank.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Their Bull", "ZNT Montego Bay 14B"]);
+    expect(sires.getByRole("button", { name: "Shorthorn" })).toBeTruthy();
+
+    await user.click(tank.getByRole("button", { name: "Their Bull" }));
+    const pairing = within(screen.getByRole("region", { name: "This pairing" }));
+    await user.click(pairing.getByRole("button", { name: "Plan this mating" }));
+
+    expect(saved.created).toEqual([]);
+    expect(saved.updated).toEqual([
+      {
+        store: "groupDropOffs",
+        id: DROP,
+        patch: {
+          cows: [
+            {
+              animalId: CUSTOMER_COW.id,
+              sireName: "Their Bull",
+              semenSource: "owner",
+              semenInventoryId: THEIR_STRAW.id,
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("puts our cow's plan on the roadmap and on the group", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: "ZNT Montego Bay 14B" }));
+    const pairing = within(screen.getByRole("region", { name: "This pairing" }));
+    await user.click(pairing.getByRole("button", { name: "Plan this mating" }));
+
+    expect(saved.created.map((entry) => entry.store)).toEqual(["plannedMatings"]);
+    expect(saved.updated).toEqual([
+      {
+        store: "breedingGroups",
+        id: GROUP,
+        patch: {
+          cows: [
+            {
+              animalId: MARIGOLD.id,
+              sireName: "ZNT Montego Bay 14B",
+              semenSource: "stock",
+              semenInventoryId: MONTEGO_STRAW.id,
+            },
+          ],
+        },
+      },
+    ]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { addDays, ageInDays, displayName, type Animal } from "@galaxy-farm/core";
+import { addDays, ageInDays, displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
   carriedDefects,
@@ -16,8 +16,12 @@ import {
   serviceGroups,
   ourBreedings,
   statusOf,
+  type BreedingGroup,
   type BreedingRecord,
   type CalvingLike,
+  type GroupCowPlan,
+  type GroupDropOff,
+  type SemenInventory,
   type CattleProfile,
   type CoatInference,
   type ExternalAnimal,
@@ -313,15 +317,23 @@ export function analyzePairing(input: PairingInput): PairingResult {
         tone: "danger",
       };
       refusal = `This pairing can throw a ${worst.defect}-affected calf.`;
-    } else if (!allowed.allowed) {
-      // Carrier × free: no affected calves, half carriers — the mating a
-      // "manage the carriers" policy allows and this farm does not.
+    } else if (carriedDefects(input.sireTests).length > 0) {
+      // Any carrier bull is out, whatever the code (Eli, 2026-12-02).
+      const his = carriedDefects(input.sireTests);
       defect = {
         label: "Defect risk",
-        value: `${allowed.carried.join(", ")} carriers, none affected`,
+        value: `${his.join(", ")} carriers, none affected`,
         tone: "danger",
       };
-      refusal = `This pairing carries ${allowed.carried.join(" and ")}. No carrier belongs on this place.`;
+      refusal = `This bull carries ${his.join(" and ")}. No carrier bull is used here.`;
+    } else if (!allowed.allowed) {
+      // A carrier cow bred to a bull tested free: no affected calves. The
+      // planner only lets this through when he is proven free of it.
+      defect = {
+        label: "Defect risk",
+        value: `She carries ${allowed.carried.join(", ")}; no affected calves`,
+        tone: "action",
+      };
     } else if (allowed.untested.length > 0) {
       defect = {
         label: "Defect risk",
@@ -397,4 +409,92 @@ export function analyzePairing(input: PairingInput): PairingResult {
   };
 
   return { facts: [defect, kin, coat, polled, shared], refusal };
+}
+
+/* ------------------------------------------------------- group cows */
+
+export interface GroupCow {
+  readonly animal: Animal;
+  readonly group: BreedingGroup;
+  /** Her drop-off, for a customer's cow. Undefined for one of ours. */
+  readonly drop?: GroupDropOff | undefined;
+  /** Her plan for this group, if one is set. */
+  readonly plan?: GroupCowPlan | undefined;
+}
+
+/**
+ * Every cow in a breeding group that is still open, ours and customers'.
+ *
+ * Customers' cows are bred in their owner's group, never on the season list,
+ * so this is the only place they get a bull picked. A cow already gone home
+ * (departed) is left off; one still expected at the trailer is kept, since
+ * her bull is often decided before she arrives.
+ */
+export function groupCows({
+  groups,
+  drops,
+  animals,
+}: {
+  readonly groups: readonly BreedingGroup[];
+  readonly drops: readonly GroupDropOff[];
+  readonly animals: readonly Animal[];
+}): GroupCow[] {
+  const byId = new Map(animals.map((animal) => [animal.id, animal]));
+  const rows: GroupCow[] = [];
+  const seen = new Set<string>();
+  const open = [...groups]
+    .filter((group) => group.closedOn === undefined)
+    .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime());
+
+  for (const group of open) {
+    for (const id of group.animalIds) {
+      const animal = byId.get(id);
+      if (animal === undefined || seen.has(id)) continue;
+      seen.add(id);
+      rows.push({ animal, group, plan: group.cows?.find((plan) => plan.animalId === id) });
+    }
+    for (const drop of drops.filter((entry) => entry.groupId === group.id)) {
+      if (drop.pickedUpOn !== undefined) continue;
+      for (const id of drop.animalIds) {
+        const animal = byId.get(id);
+        if (animal === undefined || animal.status === "departed" || seen.has(id)) continue;
+        seen.add(id);
+        rows.push({ animal, group, drop, plan: drop.cows?.find((plan) => plan.animalId === id) });
+      }
+    }
+  }
+  return rows;
+}
+
+/** The group plan a saved choice becomes, keeping her calf. */
+export function groupPlanFor({
+  animalId,
+  sireName,
+  straw,
+  previous,
+}: {
+  readonly animalId: Ulid;
+  readonly sireName: string | undefined;
+  readonly straw: Pick<SemenInventory, "id" | "ownerContactId"> | undefined;
+  readonly previous: GroupCowPlan | undefined;
+}): GroupCowPlan {
+  return {
+    animalId,
+    ...(sireName === undefined ? {} : { sireName }),
+    ...(straw === undefined
+      ? { semenSource: "order" as const }
+      : {
+          semenSource: straw.ownerContactId === undefined ? ("stock" as const) : ("owner" as const),
+          semenInventoryId: straw.id,
+        }),
+    ...(previous?.calfId === undefined ? {} : { calfId: previous.calfId }),
+  };
+}
+
+/** Her plan swapped into a group's or drop-off's list of plans. */
+export function replacePlan(
+  plans: readonly GroupCowPlan[] | undefined,
+  next: GroupCowPlan,
+): GroupCowPlan[] {
+  return [...(plans ?? []).filter((plan) => plan.animalId !== next.animalId), next];
 }
