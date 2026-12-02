@@ -24,6 +24,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
+import { collapseFeedingRounds } from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
 
@@ -88,10 +89,13 @@ export function ChoresScreen({
     ...eggChoresFor({ flocks, adjustments: flockAdjustments, zones }, date, now),
     ...weather.derived,
   ];
-  const sheet = choreDaySheet(
-    { tasks, templates, derived, weather: weather.weather, weatherArrives: weather.arrives },
-    date,
-    now,
+  // Feeding as one round per part of the day; the pens are on the Feed page.
+  const { entries: sheet, rounds } = collapseFeedingRounds(
+    choreDaySheet(
+      { tasks, templates, derived, weather: weather.weather, weatherArrives: weather.arrives },
+      date,
+      now,
+    ),
   );
   const progress = choreProgress(sheet);
   const day = dayLabel(date, today);
@@ -148,6 +152,7 @@ export function ChoresScreen({
               ) : (
                 <DaySheet
                   entries={sheet}
+                  rounds={rounds}
                   templates={templates}
                   zones={zones}
                   animals={animals}

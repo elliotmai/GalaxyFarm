@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 
 import { useToast } from "@galaxy-farm/ui";
@@ -14,6 +15,7 @@ import {
 import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { groupChoresForBoard } from "@/lib/chores";
+import { roundTargets, stopName, type FeedingRound } from "@/lib/feeding-rounds";
 import type { PeopleNames } from "@/lib/people-names";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
 
@@ -77,12 +79,18 @@ function doneBy(entry: ChoreEntry, names: PeopleNames | undefined): string {
 
 export function ChoreBoard({
   entries,
+  rounds,
   animals,
   zones,
   day,
   names,
 }: {
   readonly entries: readonly ChoreEntry[];
+  /**
+   * Feeding folded into one row per part of the day (`collapseFeedingRounds`).
+   * Absent on the housesitter board, which lists every pen with its amounts.
+   */
+  readonly rounds?: ReadonlyMap<string, FeedingRound> | undefined;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
   readonly day: Date;
@@ -168,17 +176,25 @@ export function ChoreBoard({
     setOverrides((current) => new Map(current).set(entry.id, done ? new Date() : undefined));
 
     startTransition(async () => {
-      const result = await setKioskChoreDone({
-        ...(entry.taskId === undefined ? {} : { taskId: entry.taskId }),
-        ...(entry.templateId === undefined ? {} : { templateId: entry.templateId }),
-        // A derived feeding trip has neither a row nor a template — its own
-        // id is the key the server re-derives it by.
-        ...(entry.taskId === undefined && entry.templateId === undefined
-          ? { sourceKey: entry.id }
-          : {}),
-        day: dayString(day),
-        done,
-      });
+      // A feeding round is every pen in it still open (or all of them, to
+      // un-tick), each under its own trip id, so the feed room agrees.
+      const round = rounds?.get(entry.id);
+      const targets = round === undefined ? [entry] : roundTargets(round).stops;
+      let result: Awaited<ReturnType<typeof setKioskChoreDone>> = { ok: true };
+      for (const target of targets) {
+        const outcome = await setKioskChoreDone({
+          ...(target.taskId === undefined ? {} : { taskId: target.taskId }),
+          ...(target.templateId === undefined ? {} : { templateId: target.templateId }),
+          // A derived feeding trip has neither a row nor a template — its own
+          // id is the key the server re-derives it by.
+          ...(target.taskId === undefined && target.templateId === undefined
+            ? { sourceKey: target.id }
+            : {}),
+          day: dayString(day),
+          done,
+        });
+        if (!outcome.ok) result = outcome;
+      }
 
       setBusy((current) => {
         const next = new Set(current);
@@ -239,6 +255,9 @@ export function ChoreBoard({
     const finished = entry.completedAt !== undefined;
     const where = whereLabel(entry);
     const open = opened.has(entry.id);
+    const round = rounds?.get(entry.id);
+    // A round always opens — to its pens, done or not.
+    const expandable = round !== undefined || (entry.detail !== undefined && !finished);
 
     return (
       <li
@@ -282,14 +301,22 @@ export function ChoreBoard({
             ) : null}
           </button>
 
-          {entry.detail === undefined || finished ? null : (
+          {!expandable ? null : (
             // Its own target, beside the tick rather than inside it: reading
             // the full instruction must never count as doing the chore.
             <button
               type="button"
               onClick={() => toggleDetail(entry.id)}
               aria-expanded={open}
-              aria-label={open ? "Hide the detail" : "Show the whole detail"}
+              aria-label={
+                round === undefined
+                  ? open
+                    ? "Hide the detail"
+                    : "Show the whole detail"
+                  : open
+                    ? "Hide the pens"
+                    : "Show the pens and amounts"
+              }
               className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-lg text-muted hover:bg-raised"
             >
               <span aria-hidden className={`transition-transform ${open ? "rotate-90" : ""}`}>
@@ -299,7 +326,43 @@ export function ChoreBoard({
           )}
         </div>
 
-        {open && entry.detail !== undefined ? (
+        {open && round !== undefined ? (
+          <div className="border-t border-rule px-3 py-2">
+            <ul className="flex flex-col gap-1.5">
+              {round.stops.map((stop) => {
+                const fed = overrides.has(entry.id)
+                  ? overrides.get(entry.id) !== undefined
+                  : stop.completedAt !== undefined;
+                const pen = whereLabel(stop);
+                return (
+                  <li key={stop.id} className="flex items-baseline gap-2 text-sm">
+                    <span
+                      aria-label={fed ? "Fed" : "Not fed yet"}
+                      className={fed ? "font-bold text-calm" : "text-muted"}
+                    >
+                      {fed ? "✓" : "○"}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={fed ? "text-muted" : "font-semibold text-ink"}>
+                        {stopName(stop)}
+                      </span>
+                      {pen === undefined ? null : <span className="text-muted"> · {pen}</span>}
+                      {stop.detail === undefined ? null : (
+                        <span className="block text-muted">{stop.detail}</span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <Link
+              href="/kiosk/feed-room"
+              className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
+            >
+              Feed room: scoop and tick pen by pen
+            </Link>
+          </div>
+        ) : open && entry.detail !== undefined ? (
           <p className="whitespace-pre-wrap border-t border-rule px-3 py-2 text-sm text-muted">
             {entry.detail}
           </p>

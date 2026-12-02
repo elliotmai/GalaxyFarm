@@ -201,9 +201,9 @@ describe("today's chores", () => {
         eggs: false,
       },
       {
-        id: `feeding:zone:${NORTH}:morning:2026-11-16`,
-        title: "Morning feed · North ration",
-        detail: "40 lb Coastal hay",
+        id: "feeding-round:morning:2026-11-16",
+        title: "Morning feeding",
+        detail: "North ration",
         slot: "morning",
         done: false,
         eggs: false,
