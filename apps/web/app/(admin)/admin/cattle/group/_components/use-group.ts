@@ -18,23 +18,28 @@ import {
 import {
   breedingGroupSchema,
   breedingRecordSchema,
+  calvesAtSide,
+  cattleProfileSchema,
   currentGroup,
   drawStraw,
   groupDropOffSchema,
   heatRecordSchema,
   LBS_PER_HEAD,
   protocolStepLogSchema,
+  planWithCalf,
   returnStraw,
   semenInventorySchema,
   type BreedingGroup,
   type BreedingRecord,
   type CalvingRecord,
+  type CattleProfile,
   type GroupDropOff,
   type GroupFacts,
   type HeatRecord,
   type ProtocolStepKey,
   type ProtocolStepLog,
   type SemenInventory,
+  withCalves,
 } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 
@@ -119,6 +124,13 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     actorId,
   );
   const straws = useRecords<SemenInventory>("semenInventory", query);
+  const profileApi = useMutations<CattleProfile>(
+    "cattleProfiles",
+    "cattleProfiles",
+    cattleProfileSchema,
+    propertyId,
+    actorId,
+  );
   const planApi = useMutations<FeedingPlan>(
     "feedingPlans",
     "feedingPlans",
@@ -347,6 +359,71 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     /**
+     * A calf at side, recorded at the trailer (Eli, 2026-12-02): her owner's,
+     * with her as its dam, here when she is and home when she goes. A pair is
+     * one head, so the calf is not on the drop-off's head or the feed plan.
+     */
+    async addCalf(drop: GroupDropOff, cowId: Ulid, calf: CalfAtSide) {
+      const dam = animals.records.find((animal) => animal.id === cowId);
+      if (dam === undefined || !drop.animalIds.includes(cowId)) {
+        return { ok: false as const, error: "She is not on this drop-off." };
+      }
+      const made = await animalApi.create({
+        species: "cattle",
+        sex: calf.sex,
+        dobIsEstimate: calf.born === undefined,
+        status: dam.status === "boarding" ? "boarding" : "expected",
+        ownership: "client",
+        ownerId: drop.ownerId,
+        safetyLevel: 1 as SafetyLevel,
+        photoKeys: [],
+        color: calf.color,
+        ...calfTags(calf),
+        ...(calf.born === undefined ? {} : { dob: calf.born }),
+        ...(calf.marks === undefined ? {} : { marks: calf.marks }),
+      });
+      if (!made.ok) return { ok: false as const, error: "Could not add the calf." };
+      // Her calf by the record the portal and the calving screens read too.
+      await profileApi.create({
+        animalId: made.value.id,
+        breedComposition: [],
+        geneticTests: [],
+        registrations: [],
+        color: calf.color,
+        dam: { kind: "animal", id: cowId },
+      });
+      const saved = await dropApi.update(drop.id, {
+        cows: planWithCalf(drop, cowId, made.value.id),
+      });
+      if (!saved.ok) return { ok: false as const, error: "Could not put the calf with her." };
+      return { ok: true as const, value: made.value };
+    },
+
+    /** The calf's tag put in later, or its details fixed. */
+    async updateCalf(calfId: Ulid, calf: CalfAtSide) {
+      return animalApi.update(calfId, {
+        sex: calf.sex,
+        color: calf.color,
+        // Said even when empty, so clearing them clears them.
+        tagNumber: calf.tagNumber,
+        tagColor: calf.tagNumber === undefined ? undefined : calf.tagColor,
+        marks: calf.marks,
+        dob: calf.born,
+        dobIsEstimate: calf.born === undefined,
+      });
+    },
+
+    /** Not her calf after all: off the drop-off, and the record taken off. */
+    // crud-guard: allow-unconfirmed — the calf sheet confirms with useConfirmDelete first.
+    async removeCalf(drop: GroupDropOff, cowId: Ulid) {
+      const calfId = calvesAtSide(drop).get(cowId);
+      if (calfId === undefined) return;
+      await dropApi.update(drop.id, { cows: planWithCalf(drop, cowId, undefined) });
+      // crud-guard: allow-unconfirmed — the sheet's Remove asks first.
+      await animalApi.remove(calfId, "Not her calf at side");
+    },
+
+    /**
      * This owner's cattle on file that could come back: theirs, alive and not
      * sold, and not already in this group.
      */
@@ -391,9 +468,10 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
      * are penned, fed and counted. Only the ones ticked; a cow that did not
      * come stays expected on the drop-off.
      */
-    async arrive(animalIds: readonly Ulid[]) {
+    async arrive(drop: GroupDropOff, cowIds: readonly Ulid[]) {
       const arriving = new Set<Ulid>();
-      for (const id of animalIds) {
+      // Her calf at side comes off the trailer with her.
+      for (const id of withCalves(drop, cowIds)) {
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status !== "expected") continue;
         const result = await animalApi.update(id, { status: "boarding" });
@@ -415,7 +493,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
      * day, and their cows, never here, are recorded as at home.
      */
     async finishVisit(drop: GroupDropOff, on: Date) {
-      for (const id of drop.animalIds) {
+      for (const id of withCalves(drop, drop.animalIds)) {
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status === "expected") await animalApi.update(id, { status: "departed" });
       }
@@ -433,7 +511,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
     /** The owner came back for them. */
     async pickUp(drop: GroupDropOff, on: Date) {
-      for (const id of drop.animalIds) {
+      // A calf at side goes home with her.
+      for (const id of withCalves(drop, drop.animalIds)) {
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status === "boarding") await animalApi.update(id, { status: "departed" });
       }
@@ -444,7 +523,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
     async undoPickUp(drop: GroupDropOff) {
       const back = new Set<Ulid>();
-      for (const id of drop.animalIds) {
+      for (const id of withCalves(drop, drop.animalIds)) {
         const animal = animals.records.find((candidate) => candidate.id === id);
         if (animal?.status === "departed") {
           const result = await animalApi.update(id, { status: "boarding" });
@@ -578,3 +657,21 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 }
 
 export type GroupApi = ReturnType<typeof useGroup>;
+
+/** A calf at side as typed at the trailer: color and sex, the rest if known. */
+export interface CalfAtSide {
+  readonly sex: "male" | "female";
+  readonly color: string;
+  readonly tagNumber?: string | undefined;
+  readonly tagColor?: TagColor | undefined;
+  readonly marks?: string | undefined;
+  readonly born?: Date | undefined;
+}
+
+function calfTags(calf: CalfAtSide) {
+  if (calf.tagNumber === undefined) return {};
+  return {
+    tagNumber: calf.tagNumber,
+    ...(calf.tagColor === undefined ? {} : { tagColor: calf.tagColor }),
+  };
+}

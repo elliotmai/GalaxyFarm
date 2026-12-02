@@ -46,7 +46,12 @@ function AnimalList({
             <span className="flex shrink-0 overflow-hidden rounded-density border-2 border-edge">
               <EarTag animal={animal.face} />
             </span>
-            <span className="text-density text-ink">{summary(animal, timeZone)}</span>
+            <span className="flex flex-col">
+              <span className="text-density text-ink">{summary(animal, timeZone)}</span>
+              {animal.calfAtSide === undefined ? null : (
+                <span className="text-sm text-muted">Calf at side: {animal.calfAtSide}</span>
+              )}
+            </span>
           </Link>
         </li>
       ))}
