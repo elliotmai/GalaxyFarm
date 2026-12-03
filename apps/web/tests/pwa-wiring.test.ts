@@ -191,3 +191,21 @@ describe("the worker can receive a notification (§6, issue #41)", () => {
     expect(WORKER).toContain("mayCacheDocument");
   });
 });
+
+describe("signing in and out are not undone by the middleware", () => {
+  // `auth(...)` middleware re-issues the arriving session's cookie on every
+  // response it handles. On `/api/auth/*` that cookie beat the route's own on
+  // Netlify, so sign-out kept the session and signing in as someone else kept
+  // the previous person.
+  const matcher = /matcher:\s*\[\s*"([^"]+)"/.exec(readText("apps/web/middleware.ts"))?.[1];
+
+  it("keeps Auth.js's own routes out of the middleware", () => {
+    expect(matcher).toBe("/api/((?!auth/).*)");
+    const api = new RegExp(`^${matcher ?? ""}$`);
+    expect(api.test("/api/auth/signout")).toBe(false);
+    expect(api.test("/api/auth/callback/credentials")).toBe(false);
+    expect(api.test("/api/auth/session")).toBe(false);
+    expect(api.test("/api/sync/pull")).toBe(true);
+    expect(api.test("/api/board/today")).toBe(true);
+  });
+});

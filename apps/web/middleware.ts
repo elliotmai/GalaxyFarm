@@ -86,9 +86,22 @@ export default auth((request) => {
   return NextResponse.next();
 });
 
+/**
+ * `/api/auth/*` is left out on purpose, and signing in and out depend on it.
+ *
+ * Wrapped in `auth(...)`, this middleware re-issues the session cookie of
+ * whoever the request arrived as, on every response it touches. On Netlify
+ * that cookie lands *after* the route's own: so the sign-out response cleared
+ * the session and then put it straight back, and signing in as a second
+ * person was overwritten by the first person's cookie. Eli, signed out of the
+ * customer test account and signed in as himself, stayed the customer.
+ *
+ * Nothing in Auth.js's own routes needs this middleware anyway: the breeder
+ * check above already lets `/api/auth/*` through.
+ */
 export const config = {
   matcher: [
-    "/api/:path*",
+    "/api/((?!auth/).*)",
     "/admin/:path*",
     "/account/:path*",
     "/sitter/:path*",
