@@ -243,3 +243,23 @@ export function shouldReloadOnControllerChange(
 ): boolean {
   return wasControlled && !alreadyReloading;
 }
+
+/**
+ * Whether a failed promise is a save that hit a newer build than the page.
+ *
+ * A server action is called by an id that only the build that made it knows.
+ * A page opened before a deploy keeps the old ids until it reloads, and since
+ * the worker waits to be asked before swapping builds (see above), that page
+ * can sit there for hours. Its next save is refused by the new server with
+ * `UnrecognizedActionError` and, uncaught, vanishes without a word. Usage
+ * tracking caught three in one day on the business and breeding group screens.
+ */
+export function isStaleActionError(reason: unknown): boolean {
+  if (typeof reason !== "object" || reason === null) return false;
+  const { name, message } = reason as { name?: unknown; message?: unknown };
+  if (name === "UnrecognizedActionError") return true;
+  return (
+    typeof message === "string" &&
+    /server action .*(was )?not found|failed to find server action/i.test(message)
+  );
+}

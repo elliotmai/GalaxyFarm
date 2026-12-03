@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 
 import {
@@ -37,6 +38,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { animalHref } from "@/lib/animal-slug";
 import { HeadStepper } from "@/app/_components/head-stepper";
 import {
   HerdIdentityFields,
@@ -381,7 +383,14 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                       <EarTag animal={cow} />
                     </button>
                   ) : (
-                    <EarTag animal={cow} />
+                    // Picked up: nothing left to edit here, so the tag opens her page.
+                    <Link
+                      href={animalHref(cow)}
+                      aria-label={`Open ${cowLabel(cow)}`}
+                      className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                    >
+                      <EarTag animal={cow} />
+                    </Link>
                   )}
                 </li>
               ),
@@ -418,7 +427,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               return (
                 <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
-                    <span className="font-semibold tabular-nums">{cowLabel(animal)}</span>
+                    {/* Usage showed taps on these names doing nothing: they open her page. */}
+                    <Link
+                      href={animalHref(animal)}
+                      className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                    >
+                      {cowLabel(animal)}
+                    </Link>
                     <span className="text-muted">
                       {" "}
                       · {plan.sireName ?? "sire not picked"}

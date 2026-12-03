@@ -282,3 +282,46 @@ describe("offering to install the app", () => {
     expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
   });
 });
+
+describe("a save that hit a newer build", () => {
+  /** An uncaught promise rejection, the way the browser reports one. */
+  function reject(reason: unknown): Event {
+    const event = new Event("unhandledrejection", { cancelable: true });
+    Object.assign(event, { reason, promise: Promise.resolve() });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+    return event;
+  }
+
+  it("says the save didn't go through, and reloads into the waiting build on the tap", async () => {
+    const waiting = fakeWorker("installed");
+    const { container } = serviceWorkerContainer(waiting, true);
+    install(container);
+
+    await mount(<PwaShell />);
+    const stale = Object.assign(new Error('Server Action "abc" was not found on the server.'), {
+      name: "UnrecognizedActionError",
+    });
+    const event = reject(stale);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByRole("alert")).toHaveTextContent(/didn’t go through/);
+    // One bar at a time: the plain update offer steps aside for the louder one.
+    expect(screen.queryByText(/newer version of the app is ready/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(waiting.messages).toEqual([{ type: SKIP_WAITING }]);
+  });
+
+  it("leaves every other failure alone", async () => {
+    const { container } = serviceWorkerContainer(null, true);
+    install(container);
+
+    await mount(<PwaShell />);
+    const event = reject(new TypeError("Failed to fetch"));
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
