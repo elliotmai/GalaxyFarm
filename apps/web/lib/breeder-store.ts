@@ -327,6 +327,24 @@ async function groupFacts(
   };
 }
 
+/**
+ * The current group and its facts on the farm's wall clock, with the farm's
+ * zone and "now" on that clock: for server jobs that reason about the group,
+ * like the heat-check reminders.
+ */
+export async function currentGroupFacts(
+  propertyId: Ulid,
+  now: Date,
+  db: Database = database(),
+): Promise<
+  { group: BreedingGroup; facts: GroupFacts<Animal>; wallNow: Date; timeZone: string } | undefined
+> {
+  const clock = await farmClock(propertyId, db);
+  const wallNow = clock.now(now);
+  const found = await groupFacts(propertyId, wallNow, clock, db);
+  return found === undefined ? undefined : { ...found, wallNow, timeZone: clock.timeZone };
+}
+
 export const EMPTY_BREEDER_VIEW: BreederView = {
   needsBred: [],
   watch: [],

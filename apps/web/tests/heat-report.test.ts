@@ -67,7 +67,7 @@ describe("heat report", () => {
     expect(heatReport(facts(), contacts, now)).toBeUndefined();
   });
 
-  it("lists each cow in heat with tag, owner, hours, breed time and sightings", () => {
+  it("lists each cow as Cow, Owner, Hours in Heat, Breed at, Detection Log", () => {
     const text = heatReport(
       facts({
         heats: [
@@ -96,37 +96,25 @@ describe("heat report", () => {
     expect(text).toBeDefined();
     const lines = text!.split("\n");
     expect(lines[0]).toMatch(/^CATTLE IN HEAT - /);
-    expect(text).toContain(
-      "TAG: Yellow 52\nOWNER: Bob Waller\nDESCRIPTION: red baldie\nHOURS IN HEAT: 6\n",
+    expect(text).toMatch(
+      /Cow: Yellow 52\nOwner: Waller\nHours in Heat: 6\nBreed at: .+\nDetection Log:\n {2}.+ - Heat patch\n {2}.+ - Standing heat \(Riding the 7\)\n/,
     );
-    expect(text).toContain("TAG: Andromeda\nOWNER: ZNT\nHOURS IN HEAT: 3\n");
+    expect(text).toMatch(/Cow: Andromeda\nOwner: ZNT\nHours in Heat: 3\nBreed at: .+\n/);
     // Standing heat first.
     expect(text!.indexOf("Yellow 52")).toBeLessThan(text!.indexOf("Andromeda"));
-    expect(text).toMatch(/BREED: at .+/);
-    expect(text).toContain("     Method: Heat patch\n");
-    expect(text).toContain("     Method: Standing heat\n     Comments: Riding the 7\n");
-    expect(text).not.toContain("TAG: 7");
-    expect(text).not.toContain("TAG: 9");
+    expect(text).not.toContain("Cow: Yellow 7");
+    expect(text).not.toContain("Cow: 9");
   });
 
-  it("adds the name the farm picked for her under her tag (Eli, 2026-12-03)", () => {
+  it("calls her by the name the farm picked (Eli, 2026-12-03)", () => {
     const base = facts();
     const text = heatReport(
       facts({
         animals: base.animals.map((animal) =>
           animal.id === id(10)
-            ? {
-                ...animal,
-                name: "Paisley",
-                callName: "Philly",
-                nameParts: ["callName" as const],
-              }
+            ? { ...animal, name: "Paisley", callName: "Philly", nameParts: ["callName" as const] }
             : animal.id === id(11)
-              ? {
-                  ...animal,
-                  tagColor: "green" as const,
-                  nameParts: ["tagColor" as const, "tagNumber" as const],
-                }
+              ? { ...animal, tagColor: "green" as const }
               : animal,
         ),
         heats: [
@@ -137,10 +125,8 @@ describe("heat report", () => {
       contacts,
       now,
     );
-    expect(text).toContain("TAG: Yellow Paisley 52\nCALLED: Philly\nOWNER: Bob Waller\n");
-    // A picked name that is just her tag says nothing new, and no color twice.
-    expect(text).toContain("TAG: Green 7\nOWNER: Bob Waller\n");
-    expect(text).not.toContain("Green Green");
+    expect(text).toContain("Cow: Philly\nOwner: Waller\n");
+    expect(text).toContain("Cow: Green 7\nOwner: Waller\n");
   });
 
   it("leaves out a cow already bred in the group", () => {
@@ -158,6 +144,6 @@ describe("heat report", () => {
       now,
     );
     expect(text).not.toContain("52");
-    expect(text).toContain("TAG: 9\n");
+    expect(text).toContain("Cow: Waller 9\n");
   });
 });
