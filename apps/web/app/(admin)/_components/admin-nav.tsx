@@ -9,6 +9,7 @@ import {
   Cow,
   GearSix,
   MagnifyingGlass,
+  Monitor,
   Plus,
   SunHorizon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -19,6 +20,7 @@ import type { Ulid } from "@galaxy-farm/core";
 
 import {
   BAR,
+  KIOSK_HREF,
   LOG_HREF,
   SETTINGS_HREF,
   barDestinationFor,
@@ -191,10 +193,22 @@ export function AdminNav({
           })}
         </div>
 
+        {/* The wall boards, for a tablet or laptop only: this whole column is
+            hidden on a phone, whose bar stays the four rooms. They open in the
+            kiosk's own screen, which has its way back here. */}
+        <Link
+          href={KIOSK_HREF}
+          className="mt-auto flex min-h-target items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
+        >
+          <span className="text-muted">
+            <Monitor aria-hidden size={20} />
+          </span>
+          Kiosks
+        </Link>
         <Link
           href={SETTINGS_HREF}
           aria-current={settingsHere ? "page" : undefined}
-          className={`mt-auto flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
+          className={`flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
             settingsHere ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
           }`}
         >

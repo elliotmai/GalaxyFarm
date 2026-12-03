@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
 
 import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
 
@@ -12,7 +13,7 @@ import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
  * the eggs was two taps through a picker. Here every board is one tap from
  * every other, and the one you are on is marked. Home is the wordmark's job.
  */
-export function KioskNav() {
+export function KioskNav({ backToApp = false }: { readonly backToApp?: boolean } = {}) {
   const pathname = usePathname();
 
   return (
@@ -30,6 +31,14 @@ export function KioskNav() {
           {board.short}
         </Link>
       ))}
+      {/* Someone signed in who came here from the app's rail gets a way back
+          to it. A paired barn screen has no app to go back to. */}
+      {backToApp ? (
+        <Link href="/admin" prefetch className="gf-kiosk-nav__app">
+          <ArrowLeft aria-hidden size={18} weight="bold" />
+          Back to app
+        </Link>
+      ) : null}
     </nav>
   );
 }

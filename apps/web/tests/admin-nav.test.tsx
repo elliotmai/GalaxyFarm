@@ -95,6 +95,16 @@ describe("AdminNav", () => {
     for (const link of current) expect(link).toHaveAccessibleName(/Settings/);
   });
 
+  it("offers the kiosk boards in the rail, not in the phone's bar (Eli, 2026-12-03)", () => {
+    at("/admin");
+    renderNav();
+    const nav = screen.getByRole("navigation", { name: "Admin sections" });
+    const kiosks = within(nav).getByRole("link", { name: "Kiosks" });
+    expect(kiosks.getAttribute("href")).toBe("/kiosk");
+    // It sits in the rail's column, which a phone never shows.
+    expect(kiosks.closest(".hidden.md\\:flex")).not.toBeNull();
+  });
+
   it("opens Log knowing the page to close back to", () => {
     at("/admin/feed");
     renderNav();

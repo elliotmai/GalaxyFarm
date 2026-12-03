@@ -201,6 +201,11 @@
   text-decoration: none;
 }
 
+.gf-kiosk-nav a.gf-kiosk-nav__app {
+  gap: 6px;
+  color: var(--gf-text);
+}
+
 .gf-kiosk-nav a:hover {
   background: var(--gf-raised);
   color: var(--gf-text);
