@@ -24,14 +24,20 @@ import {
 export const QUIET_TO_LIFT_MS = 300;
 
 /**
- * Stiller still before a screen is saved on the way past: the copy is what the
- * next open paints, so a copy taken mid-load would paint a page without its
- * data. Also long enough that tapping through three pages saves none of them.
+ * How long a screen has to sit still before its copy is refreshed.
+ *
+ * The copy is kept up to date the whole time a screen is open, not only when
+ * the app is put away: inside Hive's frame on an iPhone, closing Hive does not
+ * reliably tell the framed page it is going away, and people open the farm for
+ * a few seconds at a time. Waiting for "put away" left those opens with no
+ * copy at all, so the next one drew from scratch. Short enough that a copy
+ * exists within a second of the page settling; the nonzero wait still keeps a
+ * page that is mid-redraw from being saved.
  */
-export const QUIET_TO_SAVE_MS = 1_200;
+export const QUIET_TO_SAVE_MS = 500;
 
-/** How long after arriving on a screen to keep waiting for it to go still. */
-const SAVE_WAIT_MS = 15_000;
+/** At most one copy per this long, however busy the page is. */
+export const SAVE_EVERY_MS = 2_000;
 
 /**
  * The inline script that paints the last copy of this screen (see
@@ -104,8 +110,8 @@ function save(surface: string, scope: string): void {
 
 /**
  * Lifts the picture once the real page has its data, and keeps the copies
- * up to date: when the app is put away, and on the way past any screen
- * somebody stayed on.
+ * up to date: every time the screen settles, and again when the app is put
+ * away.
  */
 export function OpenSnapshotKeeper({
   surface,
@@ -174,29 +180,51 @@ export function OpenSnapshotKeeper({
     };
   }, [surface, scope]);
 
-  // Passing through: a screen somebody stayed on for a moment keeps a copy, so
-  // the start page has one even when the phone is put down somewhere else.
-  // Only once it has finished drawing, so the copy is never a half-loaded page.
+  // Kept current: whenever the screen has settled after a change, its copy is
+  // refreshed, so the next open paints what was last on screen even if the app
+  // was closed a few seconds in and never heard it was being put away. Only a
+  // settled screen is saved, so the copy is never a half-loaded page.
   useEffect(() => {
-    const arrived = Date.now();
-    const quiet = watchQuiet(surface);
+    const live = liveSurface(surface);
+    const target = live?.querySelector("main") ?? live;
+    let lastChange = Date.now();
+    let lastSave = 0;
+    let dirty = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => {
-      if (!isBusy(surface) && quiet.quietFor() >= QUIET_TO_SAVE_MS) {
-        save(surface, scope);
-        quiet.stop();
-        return;
-      }
-      if (Date.now() - arrived > SAVE_WAIT_MS) {
-        quiet.stop();
-        return;
-      }
-      timer = setTimeout(check, 250);
+
+    const arm = (ms: number) => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(check, ms);
     };
-    timer = setTimeout(check, 250);
+    const check = () => {
+      timer = undefined;
+      if (!dirty) return;
+      const now = Date.now();
+      const quietFor = now - lastChange;
+      const sinceSave = now - lastSave;
+      if (quietFor < QUIET_TO_SAVE_MS) return arm(QUIET_TO_SAVE_MS - quietFor);
+      if (sinceSave < SAVE_EVERY_MS) return arm(SAVE_EVERY_MS - sinceSave);
+      // Still loading: look again shortly (the skeleton going away also re-arms).
+      if (isBusy(surface)) return arm(QUIET_TO_SAVE_MS);
+      save(surface, scope);
+      lastSave = now;
+      dirty = false;
+    };
+
+    let observer: MutationObserver | undefined;
+    if (target !== undefined && target !== null && typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver(() => {
+        lastChange = Date.now();
+        dirty = true;
+        arm(QUIET_TO_SAVE_MS);
+      });
+      observer.observe(target, { subtree: true, childList: true, characterData: true });
+    }
+    arm(QUIET_TO_SAVE_MS);
+
     return () => {
       if (timer !== undefined) clearTimeout(timer);
-      quiet.stop();
+      observer?.disconnect();
     };
   }, [surface, scope, pathname]);
 

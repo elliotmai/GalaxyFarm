@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin" }));
 
-import { OpenSnapshotKeeper } from "../app/_components/open-snapshot.js";
+import {
+  OpenSnapshotKeeper,
+  QUIET_TO_SAVE_MS,
+  SAVE_EVERY_MS,
+} from "../app/_components/open-snapshot.js";
 import {
   SNAPSHOT_MAX_AGE_MS,
   SNAPSHOT_MAX_HOLD_MS,
@@ -212,6 +216,28 @@ describe("when it is lifted, and when it is saved", () => {
     await act(() => vi.advanceTimersByTimeAsync(SNAPSHOT_MAX_HOLD_MS + 1_000));
     expect(document.getElementById(SNAPSHOT_OVERLAY_ID)).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the copy current without waiting to be put away", async () => {
+    // Inside Hive on an iPhone, closing Hive may never tell the framed page it
+    // is hidden, and opens last a few seconds: the copy has to exist already.
+    vi.useFakeTimers();
+    const live = surface('<main><div aria-busy="true">Loading…</div></main>');
+    render(<OpenSnapshotKeeper surface="admin" scope={scope} />);
+    const stored = () =>
+      (JSON.parse(localStorage.getItem(snapshotKey(scope, "/admin")) ?? "{}") as { html?: string })
+        .html;
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(stored()).toBeUndefined();
+
+    live.querySelector("main")!.innerHTML = "<p>3 chores left</p>";
+    await act(() => vi.advanceTimersByTimeAsync(QUIET_TO_SAVE_MS + 100));
+    expect(stored()).toContain("3 chores left");
+
+    live.querySelector("main")!.innerHTML = "<p>2 chores left</p>";
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_EVERY_MS + 100));
+    expect(stored()).toContain("2 chores left");
   });
 
   it("saves the screen when the app is put away, keyed to the person", () => {
