@@ -363,7 +363,7 @@ describe("feeding on the board", () => {
     view();
 
     const morning = section("Morning");
-    expect(morning.getByRole("button", { name: /Morning feeding/ })).toBeInTheDocument();
+    expect(morning.getByRole("button", { name: /Morning cattle feeding/ })).toBeInTheDocument();
     expect(morning.queryByRole("button", { name: /Morning feed · Cows/ })).toBeNull();
 
     await userEvent.click(morning.getByRole("button", { name: "Show the pens and amounts" }));
@@ -378,10 +378,29 @@ describe("feeding on the board", () => {
     expect(action.calls).toEqual([]);
   });
 
+  it("keeps the dog's feeding as a chore of its own, amounts on the row", () => {
+    const halsey = {
+      ...(plan(3, "Halsey") as Record<string, unknown>),
+      species: "dog",
+      placeLabel: "Back porch",
+    };
+    stored.current = {
+      ...stored.current,
+      feedingPlans: [...(stored.current["feedingPlans"] ?? []), halsey],
+    };
+    view();
+
+    const morning = section("Morning");
+    expect(morning.getByRole("button", { name: /Morning cattle feeding/ })).toBeInTheDocument();
+    expect(morning.getByRole("button", { name: /Morning feed · Halsey/ })).toHaveTextContent(
+      /5 lb Range cubes/,
+    );
+  });
+
   it("ticks every pen in the round, each under its own trip id", async () => {
     view();
 
-    await userEvent.click(screen.getByRole("button", { name: /Morning feeding/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Morning cattle feeding/ }));
     await act(async () => action.resolve?.({ ok: true }));
     await act(async () => action.resolve?.({ ok: true }));
 

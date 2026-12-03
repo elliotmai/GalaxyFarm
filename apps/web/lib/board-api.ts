@@ -28,7 +28,7 @@ import { guideIncludes } from "@/lib/care-guide-selection";
 import { groupChoresForBoard, isEggCollectionChore } from "@/lib/chores";
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
-import { collapseFeedingRounds } from "@/lib/feeding-rounds";
+import { cattleFeedingKeys, collapseFeedingRounds } from "@/lib/feeding-rounds";
 import {
   guideChores,
   guideEmergencyContacts,
@@ -167,6 +167,8 @@ export interface TodaySheet {
   readonly entries: readonly ChoreEntry[];
   /** The tasks, on the same wall clock, for resolving a stale id. */
   readonly tasks: readonly Task[];
+  /** Today's cattle-only feeding trips, which fold into rounds (`cattleFeedingKeys`). */
+  readonly cattleKeys: ReadonlySet<string>;
 }
 
 /**
@@ -208,6 +210,7 @@ export function todaySheet(sources: ChoreSources, now: Date, timeZone: string): 
     date: dayKey(today),
     entries: choreDaySheet({ tasks, templates, derived }, today, today),
     tasks,
+    cattleKeys: cattleFeedingKeys(plans, today),
   };
 }
 
@@ -222,21 +225,26 @@ const SLOT_OF_SECTION: Readonly<Record<string, BoardSlot>> = {
 /**
  * The kiosk board's sections, in its order, as the contract's slots.
  *
- * Feeding comes as one round per part of the day ("Morning feeding"), as on
+ * Cattle feeding comes as one round per part of the day ("Morning cattle
+ * feeding") while pets and other species keep a chore each, as on
  * Today's Chores; ticking a round's id ticks every pen in it
  * (`tickBoardChore`). A single trip's id still resolves, for a caller that
  * kept one.
  */
-export function boardChores(entries: readonly ChoreEntry[]): BoardChore[] {
-  return groupChoresForBoard(collapseFeedingRounds(entries).entries).flatMap((section) =>
-    section.entries.map((entry) => ({
-      id: entry.id,
-      title: entry.title,
-      detail: entry.detail ?? null,
-      slot: SLOT_OF_SECTION[section.label] ?? "night",
-      done: entry.completedAt !== undefined,
-      eggs: isEggCollectionChore(entry),
-    })),
+export function boardChores(
+  entries: readonly ChoreEntry[],
+  cattleKeys: ReadonlySet<string>,
+): BoardChore[] {
+  return groupChoresForBoard(collapseFeedingRounds(entries, cattleKeys).entries).flatMap(
+    (section) =>
+      section.entries.map((entry) => ({
+        id: entry.id,
+        title: entry.title,
+        detail: entry.detail ?? null,
+        slot: SLOT_OF_SECTION[section.label] ?? "night",
+        done: entry.completedAt !== undefined,
+        eggs: isEggCollectionChore(entry),
+      })),
   );
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { ChoreEntry, Ulid } from "@galaxy-farm/core";
+import type { ChoreEntry, FeedingPlan, Ulid } from "@galaxy-farm/core";
 
 import {
+  cattleFeedingKeys,
   collapseFeedingRounds,
   feedingRoundId,
   roundTargets,
@@ -11,7 +12,7 @@ import {
 
 /**
  * Feeding folded to one chore per part of the day (Eli, 2026-12-02): the
- * lists say "Morning feeding", and the pens behind it stay ticked under
+ * lists say "Morning cattle feeding", and the pens behind it stay ticked under
  * their own ids.
  */
 
@@ -42,9 +43,17 @@ const CHECK_WATER: ChoreEntry = {
   overdue: false,
 };
 
+/** Every trip foldable, for the tests about folding itself. */
+function fold(entries: readonly ChoreEntry[]) {
+  return collapseFeedingRounds(
+    entries,
+    new Set(entries.map((entry) => entry.sourceKey ?? entry.id)),
+  );
+}
+
 describe("collapseFeedingRounds", () => {
   it("folds each part of the day's trips into one round, in the first trip's place", () => {
-    const { entries, rounds } = collapseFeedingRounds([
+    const { entries, rounds } = fold([
       trip("A", "morning", "Morning feed · Cows"),
       CHECK_WATER,
       trip("B", "morning", "Morning feed · Show heifers"),
@@ -52,9 +61,9 @@ describe("collapseFeedingRounds", () => {
     ]);
 
     expect(entries.map((entry) => entry.title)).toEqual([
-      "Morning feeding",
+      "Morning cattle feeding",
       "Check water",
-      "Evening feeding",
+      "Evening cattle feeding",
     ]);
     expect(entries[0]?.id).toBe(feedingRoundId("morning", DAY));
     expect(entries[0]?.detail).toBe("Cows, Show heifers");
@@ -72,7 +81,7 @@ describe("collapseFeedingRounds", () => {
       carriedOver: false,
       overdue: false,
     };
-    const { entries } = collapseFeedingRounds([
+    const { entries } = fold([
       ticked,
       trip("B", "morning", "Morning feed · Show heifers", { overdue: true }),
     ]);
@@ -84,7 +93,7 @@ describe("collapseFeedingRounds", () => {
   });
 
   it("is done once every pen is, credited to the last tick", () => {
-    const { entries } = collapseFeedingRounds([
+    const { entries } = fold([
       trip("A", "morning", "Morning feed · Cows", {
         completedAt: due(6),
         completedBy: "x" as Ulid,
@@ -101,24 +110,81 @@ describe("collapseFeedingRounds", () => {
 
   it("leaves a trip owed from an earlier day as it is", () => {
     const owed = trip("A", "morning", "Morning feed · Cows", { carriedOver: true });
-    expect(collapseFeedingRounds([owed]).entries).toEqual([owed]);
+    expect(fold([owed]).entries).toEqual([owed]);
   });
 });
 
 describe("roundTargets", () => {
   it("ticks only the pens still open, and un-ticks them all once done", () => {
-    const open = collapseFeedingRounds([
+    const open = fold([
       trip("A", "morning", "Morning feed · Cows", { completedAt: due(6) }),
       trip("B", "morning", "Morning feed · Heifers"),
     ]).rounds.get(feedingRoundId("morning", DAY))!;
     expect(roundTargets(open).done).toBe(true);
     expect(roundTargets(open).stops.map(stopName)).toEqual(["Heifers"]);
 
-    const done = collapseFeedingRounds([
+    const done = fold([
       trip("A", "morning", "Morning feed · Cows", { completedAt: due(6) }),
       trip("B", "morning", "Morning feed · Heifers", { completedAt: due(7) }),
     ]).rounds.get(feedingRoundId("morning", DAY))!;
     expect(roundTargets(done).done).toBe(false);
     expect(roundTargets(done).stops).toHaveLength(2);
+  });
+});
+
+describe("only the cattle fold", () => {
+  const plan = (n: number, name: string, species: string, place: string) =>
+    ({
+      id: `01ARZ3NDEKTSV4RRFFQ69G5PL${n}` as Ulid,
+      propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid,
+      createdAt: new Date(2026, 0, 1),
+      updatedAt: new Date(2026, 0, 1),
+      name,
+      species,
+      animalIds: [],
+      flockIds: [],
+      portion: "each",
+      placeLabel: place,
+      lines: [
+        {
+          feedTypeId: "01ARZ3NDEKTSV4RRFFQ69G5FD1",
+          amount: { amount: 1, unit: "scoop" },
+          frequency: "once_daily",
+          timeOfDay: "morning",
+        },
+      ],
+      active: true,
+    }) as unknown as FeedingPlan;
+  const date = new Date(2026, 11, 2, 12);
+
+  it("leaves the dog, the cats and a pen shared with them as chores of their own", () => {
+    const keys = cattleFeedingKeys(
+      [
+        plan(1, "Cows", "cattle", "North trap"),
+        plan(2, "Show heifers", "cattle", "Barn"),
+        plan(3, "Halsey", "dog", "Back porch"),
+        plan(4, "Barn cats", "cat", "Barn"),
+      ],
+      date,
+    );
+    // The barn feeds heifers and cats together, so it is not cattle-only.
+    expect([...keys]).toEqual([`feeding:place:north-trap:morning:${DAY}`]);
+
+    const entries = [
+      trip("x", "morning", "Morning feed · Cows", {
+        id: `feeding:place:north-trap:morning:${DAY}`,
+      }),
+      trip("x", "morning", "Morning feed · Halsey", {
+        id: `feeding:place:back-porch:morning:${DAY}`,
+      }),
+      trip("x", "morning", "Morning feed · Show heifers · Barn cats", {
+        id: `feeding:place:barn:morning:${DAY}`,
+      }),
+    ];
+    expect(collapseFeedingRounds(entries, keys).entries.map((entry) => entry.title)).toEqual([
+      "Morning cattle feeding",
+      "Morning feed · Halsey",
+      "Morning feed · Show heifers · Barn cats",
+    ]);
   });
 });

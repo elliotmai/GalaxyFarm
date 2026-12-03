@@ -170,7 +170,7 @@ export async function boardSnapshot(
   return {
     property: boardProperty(property, process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME),
     date: sheet.date,
-    chores: boardChores(sheet.entries),
+    chores: boardChores(sheet.entries, sheet.cattleKeys),
     sitter: boardSitter({ ...view, health: view.petHealth }, now),
   };
 }
@@ -206,7 +206,7 @@ export async function tickBoardChore(
   // A feeding round: every pen in it that is not already where it is asked
   // to be, each under its own trip id, as the kiosk's round tick does.
   if (isFeedingRoundId(id)) {
-    const round = collapseFeedingRounds(sheet.entries).rounds.get(id);
+    const round = collapseFeedingRounds(sheet.entries, sheet.cattleKeys).rounds.get(id);
     if (round === undefined) return { kind: "not_found" };
     for (const stop of round.stops) {
       if ((stop.completedAt !== undefined) === done) continue;

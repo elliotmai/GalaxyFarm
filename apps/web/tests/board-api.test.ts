@@ -183,7 +183,7 @@ describe("today's chores", () => {
       TZ,
     );
 
-    expect(boardChores(sheet.entries)).toEqual([
+    expect(boardChores(sheet.entries, sheet.cattleKeys)).toEqual([
       {
         id: "01ARZ3NDEKTSV4RRFFQ69G5FK1",
         title: "Fix the gate",
@@ -202,7 +202,7 @@ describe("today's chores", () => {
       },
       {
         id: "feeding-round:morning:2026-11-16",
-        title: "Morning feeding",
+        title: "Morning cattle feeding",
         detail: "North ration",
         slot: "morning",
         done: false,
@@ -233,7 +233,9 @@ describe("today's chores", () => {
       NOW,
       TZ,
     );
-    expect(boardChores(sheet.entries).map((chore) => chore.slot)).toEqual(["night"]);
+    expect(boardChores(sheet.entries, sheet.cattleKeys).map((chore) => chore.slot)).toEqual([
+      "night",
+    ]);
   });
 
   it("marks the egg round, so a board opens the egg count by this site's rule", () => {
@@ -248,7 +250,9 @@ describe("today's chores", () => {
       TZ,
     );
 
-    expect(boardChores(sheet.entries).map((chore) => [chore.title, chore.eggs])).toEqual([
+    expect(
+      boardChores(sheet.entries, sheet.cattleKeys).map((chore) => [chore.title, chore.eggs]),
+    ).toEqual([
       ["Collect chicken eggs", true],
       ["Shut the coop", false],
     ]);

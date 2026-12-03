@@ -255,7 +255,12 @@ describe("the board", () => {
     const id = "feeding-round:evening:2026-11-16";
     const before = (await boardSnapshot(apiToken, NOW, db)).chores;
     expect(before.filter((chore) => chore.id.startsWith("feeding"))).toEqual([
-      expect.objectContaining({ id, title: "Evening feeding", slot: "evening", done: false }),
+      expect.objectContaining({
+        id,
+        title: "Evening cattle feeding",
+        slot: "evening",
+        done: false,
+      }),
     ]);
 
     expect(await tickBoardChore(apiToken, id, true, NOW, db)).toEqual({

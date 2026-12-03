@@ -30,6 +30,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
 import {
+  cattleFeedingKeys,
   collapseFeedingRounds,
   feedingKeyOf,
   roundTargets,
@@ -129,10 +130,13 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
     now,
   );
 
-  // Feeding shows as one round per part of the day; the pens and amounts are
-  // on the Feed page. A ticked trip keeps its `feeding:` key as `sourceKey`,
+  // Cattle feeding shows as one round per part of the day; the pens and
+  // amounts are on the Feed page. Pets and other species keep a row each. A ticked trip keeps its `feeding:` key as `sourceKey`,
   // which is how a round finds it again.
-  const { entries: collapsed, rounds } = collapseFeedingRounds(sheet);
+  const { entries: collapsed, rounds } = collapseFeedingRounds(
+    sheet,
+    cattleFeedingKeys(plans, today),
+  );
   const isFeeding = (entry: ChoreEntry) =>
     rounds.has(entry.id) || feedingKeyOf(entry) !== undefined;
 
