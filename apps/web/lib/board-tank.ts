@@ -359,12 +359,13 @@ export async function boardTankMatches(
         (q) => q !== "",
       );
       return Promise.all(
-        queries.map((text) => graph.search({ text, limit: 10, pageOnly: true })),
+        queries.map((text) =>
+          graph.lookup === undefined
+            ? graph.search({ text, limit: 10, pageOnly: true }).then((page) => page.found)
+            : graph.lookup(text, 10),
+        ),
       ).then((pages) => {
-        found.set(
-          bull.sire,
-          pages.flatMap((page) => page.found),
-        );
+        found.set(bull.sire, pages.flat());
       });
     });
     const outcome = await Promise.race([

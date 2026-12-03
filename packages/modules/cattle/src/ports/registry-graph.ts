@@ -156,6 +156,17 @@ export interface RegistryGraph {
    */
   search(query: RegistryQuery): Promise<RegistrySearchResult>;
 
+  /**
+   * A quick lookup by name or registration number, for matching many names at
+   * once (the tank's straws against the catalog).
+   *
+   * Cheaper than `search` by design: it reads the crawler's normalized name
+   * and the registration number, both indexed, narrows to a handful of
+   * animals before touching their papers, and counts nothing. No tattoos, no
+   * filters. Optional, so a catalog without it falls back to `search`.
+   */
+  lookup?(text: string, limit: number): Promise<readonly RegistryAnimal[]>;
+
   /** One animal by the number that identifies it. */
   get(association: string, regNumber: string): Promise<RegistryAnimal | undefined>;
 
