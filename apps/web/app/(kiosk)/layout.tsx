@@ -94,7 +94,10 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       {/* A screen that reloads (a new build, a power cut) comes back on the
           board it was showing rather than on a skeleton (lib/open-snapshot.ts). */}
       <OpenSnapshotBoot scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)} />
-      <KioskMasthead locked={locked} />
+      <KioskMasthead
+        locked={locked}
+        backToApp={actor.role === "owner" || actor.role === "member"}
+      />
       <RefreshOnOpen />
       <OpenSnapshotKeeper
         surface="kiosk"
@@ -121,7 +124,13 @@ export default async function KioskLayout({ children }: { children: React.ReactN
   );
 }
 
-function KioskMasthead({ locked }: { readonly locked: boolean }) {
+function KioskMasthead({
+  locked,
+  backToApp,
+}: {
+  readonly locked: boolean;
+  readonly backToApp: boolean;
+}) {
   return (
     // On the brand-iron band: the board below is the paper, the masthead is
     // the iron, the same split the household app uses.
@@ -130,7 +139,7 @@ function KioskMasthead({ locked }: { readonly locked: boolean }) {
         <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
           <Wordmark farmName={farmName} size="small" />
         </Link>
-        {locked ? null : <KioskNav />}
+        {locked ? null : <KioskNav backToApp={backToApp} />}
       </div>
     </header>
   );

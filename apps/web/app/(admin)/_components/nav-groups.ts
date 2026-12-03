@@ -98,6 +98,13 @@ export const LOG_HREF = "/admin/log";
 export const SETTINGS_HREF = "/admin/settings";
 
 /**
+ * The barn and office screens' boards, opened from the rail on a tablet or a
+ * laptop (Eli, 2026-12-03). Not on a phone: nobody runs a wall board from one,
+ * and the bar's four tabs stay four.
+ */
+export const KIOSK_HREF = "/kiosk";
+
+/**
  * What the gear holds: set-up done once, and the people who stand in.
  *
  * Not a room, so it lights no tab. Its pages are a strip of their own.
