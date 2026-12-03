@@ -269,7 +269,7 @@ export function EquipmentRoadmapScreen({
       <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
-          title="Equipment roadmap"
+          title="Equipment goals"
           facts={loading ? undefined : facts}
           action={
             <Button variant="primary" onClick={openEditor}>

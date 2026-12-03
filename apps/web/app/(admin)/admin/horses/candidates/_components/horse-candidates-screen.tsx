@@ -513,7 +513,7 @@ export function HorseCandidatesScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Horses"
-          title="Candidates"
+          title="Horses to buy"
           subtitle={[
             `${open.length} in play`,
             cheapest === undefined ? undefined : `cheapest ${formatMoney(cheapest)} all in`,

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { BreedingWorkspace } from "@/app/(admin)/admin/breeding/_components/breeding-workspace";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Breeding workspace" };
+export const metadata = { title: "Plan matings" };
 
 export default async function AdminBreedingPage() {
   const actor = await currentActor();

@@ -14,7 +14,7 @@ describe("the way up", () => {
     expect(parentOf("/admin/cattle/andromeda")).toEqual({ href: "/admin/cattle", label: "Cattle" });
     expect(parentOf("/admin/breeding/01ARZ3NDEKTSV4RRFFQ69G5FAV")).toEqual({
       href: "/admin/breeding",
-      label: "Plans",
+      label: "Plan matings",
     });
   });
 

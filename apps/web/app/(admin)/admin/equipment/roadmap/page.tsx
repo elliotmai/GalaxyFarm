@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { EquipmentRoadmapScreen } from "@/app/(admin)/admin/equipment/roadmap/_components/equipment-roadmap-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Equipment Roadmap" };
+export const metadata = { title: "Equipment goals" };
 
 export default async function AdminEquipmentRoadmapPage() {
   const actor = await currentActor();

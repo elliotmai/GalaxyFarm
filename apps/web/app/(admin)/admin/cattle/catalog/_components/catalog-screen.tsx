@@ -398,7 +398,7 @@ export function CatalogScreen({
     <PageBody>
       <PageHeader
         eyebrow="Cattle"
-        title="Association catalog"
+        title="Breed registry"
         actions={
           <button
             type="button"

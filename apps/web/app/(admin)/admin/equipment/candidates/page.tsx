@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { EquipmentCandidatesScreen } from "@/app/(admin)/admin/equipment/candidates/_components/equipment-candidates-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Equipment Candidates" };
+export const metadata = { title: "Equipment to buy" };
 
 export default async function AdminEquipmentCandidatesPage() {
   const actor = await currentActor();

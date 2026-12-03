@@ -221,7 +221,7 @@ export function CattleRoadmapScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
-          title="Genetic roadmap"
+          title="Genetic goals"
           subtitle={[
             `${open.length} planned`,
             `${realized.length} realized`,

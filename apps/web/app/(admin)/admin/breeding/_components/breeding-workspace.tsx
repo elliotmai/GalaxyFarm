@@ -63,10 +63,10 @@ import { breedingSire, parseSire, sireValue, type SireLookup } from "@/lib/sires
 const LINK = "text-sm font-medium text-action underline underline-offset-4";
 
 const LINKS: readonly { href: string; label: string }[] = [
-  { href: "/admin/cattle/ancestors", label: "Ancestors" },
+  { href: "/admin/cattle/ancestors", label: "Pedigrees" },
   { href: "/admin/cattle/supplies", label: "Semen tank" },
-  { href: "/admin/cattle/catalog", label: "Catalog" },
-  { href: "/admin/cattle/roadmap", label: "Long-term roadmap" },
+  { href: "/admin/cattle/catalog", label: "Breed registry" },
+  { href: "/admin/cattle/roadmap", label: "Genetic goals" },
 ];
 
 /** The picker value a plan's sire reads back as — the straw, if it named one. */
@@ -369,8 +369,8 @@ export function BreedingWorkspace({
     <PageBody>
       <div className="flex flex-col gap-density">
         <PageHeader
-          eyebrow="Business"
-          title={`Breeding · ${season}`}
+          eyebrow="Cattle"
+          title={`Plan matings · ${season}`}
           subtitle={`${planned} of ${rows.length} cows planned · ${strawCount} straw${strawCount === 1 ? "" : "s"} in the tank`}
           meta={
             <nav aria-label="Breeding records" className="flex flex-wrap gap-x-4 gap-y-1">

@@ -427,7 +427,7 @@ export function EquipmentCandidatesScreen({
       <div className="flex flex-col gap-density">
         <KitHeader
           eyebrow="Farm"
-          title="Equipment candidates"
+          title="Equipment to buy"
           facts={loading ? undefined : facts}
           action={
             <Button variant="primary" onClick={startCreate}>

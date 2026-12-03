@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AncestorsScreen } from "@/app/(admin)/admin/cattle/ancestors/_components/ancestors-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Ancestors" };
+export const metadata = { title: "Pedigrees" };
 
 export default async function AdminCattleAncestorsPage() {
   const actor = await currentActor();

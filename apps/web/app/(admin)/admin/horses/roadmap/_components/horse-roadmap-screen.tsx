@@ -303,7 +303,7 @@ export function HorseRoadmapScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Horses"
-          title="Roadmap"
+          title="Goals"
           subtitle={[
             `${steps.length} open`,
             `${formatMoney(outlook.total)} planned`,

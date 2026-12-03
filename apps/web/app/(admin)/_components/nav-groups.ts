@@ -76,8 +76,7 @@ export const NAV: readonly NavDestination[] = [
     href: "/admin/business",
     label: "Business",
     sections: [
-      // One Breeding page for every cow, ours and customers': the season's
-      // group, the bull plans, and the log (Eli, 2026-12-01).
+      // Customers' cows bred to the bull they name: the group and the log.
       { href: "/admin/cattle/group", label: "Breeding" },
       // GLXY: the calves on the program, each with her own page.
       { href: "/admin/glxy", label: "Show string", owns: ["/admin/glxy/"] },
@@ -128,29 +127,34 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/cattle/pens", label: "Pens" },
     { href: "/admin/cattle/weights", label: "Weights" },
     { href: "/admin/cattle/calving", label: "Calving" },
-    { href: "/admin/cattle/ancestors", label: "Ancestors" },
-    { href: "/admin/cattle/catalog", label: "Catalog" },
-    { href: "/admin/cattle/candidates", label: "Candidates" },
+    // Our own herd's matings: which bull for which cow, and over the years.
+    { href: "/admin/breeding", label: "Plan matings", owns: ["/admin/breeding/"] },
+    { href: "/admin/cattle/roadmap", label: "Genetic goals" },
+    { href: "/admin/cattle/ancestors", label: "Pedigrees" },
+    { href: "/admin/cattle/catalog", label: "Breed registry" },
+    // Cattle we might buy, kept beside Selling so it never reads as a mating
+    // candidate (Eli, 2026-12-03).
+    { href: "/admin/cattle/candidates", label: "Buying" },
     { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
-    { href: "/admin/cattle/sales", label: "Sales" },
+    { href: "/admin/cattle/sales", label: "Selling" },
   ],
-  // The Breeding page's tabs. Long term is the genetic roadmap: the same job
-  // as Plans (which bull for which cow) over more seasons.
+  // Business › Breeding is a service: customers' cows come in a group and are
+  // bred to the bull the customer names. Nobody here picks the bull, so the
+  // planner and the genetic goals live with our own herd under Cattle (Eli,
+  // 2026-12-03).
   "/admin/cattle/group": [
-    { href: "/admin/cattle/group", label: "Season" },
-    { href: "/admin/breeding", label: "Plans", owns: ["/admin/breeding/"] },
-    { href: "/admin/cattle/roadmap", label: "Long term" },
-    { href: "/admin/cattle/breeding", label: "Log" },
+    { href: "/admin/cattle/group", label: "Breeding groups" },
+    { href: "/admin/cattle/breeding", label: "Breeding log" },
   ],
   "/admin/horses": [
     { href: "/admin/horses", label: "Horses" },
     { href: "/admin/horses/pens", label: "Pens" },
     { href: "/admin/horses/feeding", label: "Feeding" },
     { href: "/admin/horses/breeding", label: "Breeding" },
-    { href: "/admin/horses/roadmap", label: "Roadmap" },
-    { href: "/admin/horses/candidates", label: "Candidates" },
+    { href: "/admin/horses/roadmap", label: "Goals" },
+    { href: "/admin/horses/candidates", label: "Buying" },
   ],
   "/admin/chickens/flock": [
     { href: "/admin/chickens/flock", label: "Chickens" },
@@ -182,8 +186,8 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   ],
   "/admin/equipment": [
     { href: "/admin/equipment", label: "Fleet", owns: ["/admin/equipment/"] },
-    { href: "/admin/equipment/roadmap", label: "Roadmap" },
-    { href: "/admin/equipment/candidates", label: "Candidates" },
+    { href: "/admin/equipment/roadmap", label: "Goals" },
+    { href: "/admin/equipment/candidates", label: "Buying" },
   ],
   "/admin/garden/plantings": [
     { href: "/admin/garden/plantings", label: "Plantings" },
@@ -286,8 +290,8 @@ const cattleView = (href: string): NavItem => {
 };
 
 /**
- * Every herd opens on the same five tabs: Herd, Breeding, Health, Feed, Sales
- * (Eli, 2026-12-01). The views behind each are pills under it, shown only when
+ * Every herd opens on the same five tabs: Herd, Breeding, Health, Feed, and
+ * Buy & sell (Eli, 2026-12-01; Sales became Buy & sell 2026-12-03). The views behind each are pills under it, shown only when
  * there is more than one.
  *
  * Every view here is one of `SUB_SECTIONS`, so reachability is unchanged and
@@ -302,14 +306,18 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     {
       label: "Breeding",
       views: [
+        "/admin/breeding",
         "/admin/cattle/calving",
+        "/admin/cattle/roadmap",
         "/admin/cattle/ancestors",
         "/admin/cattle/catalog",
-        "/admin/cattle/candidates",
       ].map(cattleView),
     },
     { label: "Health", views: ["/admin/cattle/health", "/admin/cattle/risks"].map(cattleView) },
     { label: "Feed", views: ["/admin/cattle/feed"].map(cattleView) },
-    { label: "Sales", views: ["/admin/cattle/sales"].map(cattleView) },
+    {
+      label: "Buy & sell",
+      views: ["/admin/cattle/sales", "/admin/cattle/candidates"].map(cattleView),
+    },
   ],
 };

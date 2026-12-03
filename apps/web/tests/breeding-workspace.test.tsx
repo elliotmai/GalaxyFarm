@@ -207,7 +207,7 @@ describe("The breeding workspace", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      `Breeding · ${seasonOf(new Date())}`,
+      `Plan matings · ${seasonOf(new Date())}`,
     );
     expect(screen.getByText(/1 of 3 cows planned · 7 straws in the tank/)).toBeTruthy();
 
