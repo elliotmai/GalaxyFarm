@@ -16,6 +16,7 @@ import {
   tankLocation,
   type CatalogRow,
   type CattleProfile,
+  type RegistryAnimal,
   type ExternalAnimal,
   type RegistryGraph,
   type SemenInventory,
@@ -59,8 +60,15 @@ export const nameKey = (value: string | undefined) =>
     .trim();
 
 /** How many bulls one matches call looks up, so the catalog is asked a bounded number of times. */
-const MATCH_BULLS = 12;
+const MATCH_BULLS = 8;
 const PER_BULL = 5;
+/** How long the catalog gets, all bulls together, before answering without it. */
+export const CATALOG_DEADLINE_MS = 6_000;
+
+const numbersOf = (bull: TankBull) => [
+  ...registrationsIn(bull.sire),
+  ...bull.lines.flatMap((line) => registrationsIn(line.note)),
+];
 
 /* ------------------------------------------------------------------------
  * The tank, by bull
@@ -236,11 +244,14 @@ export interface TankMatches {
   readonly matches: readonly TankMatch[];
   /** Candidates dropped for being a breed we don't have, by name. */
   readonly otherBreeds: readonly string[];
+  /** False when the catalog didn't answer for him in time: matches on file only. */
+  readonly catalogSearched: boolean;
 }
 
 export interface BoardTankMatchesResult {
   readonly bulls: readonly TankMatches[];
-  readonly catalog: "searched" | "not_connected" | "failed";
+  /** "partial": the catalog answered for some bulls before the deadline. */
+  readonly catalog: "searched" | "partial" | "not_connected" | "failed";
   /** Unlinked bulls not looked up this call; ask again naming them. */
   readonly notLookedUp: readonly string[];
 }
@@ -328,17 +339,52 @@ export async function boardTankMatches(
   // in the pedigrees on file, since a certificate has no sex field.
   const sexes = inferAncestorSexes(data.outsiders, [...data.profiles, ...data.outsiders]);
   const onFile = data.outsiders.filter((outsider) => canBe(sexes.get(outsider.id), "male"));
+  const onFileNumbers = new Set(
+    onFile.flatMap((record) =>
+      [record.regNumber, ...(record.registrations ?? []).map((r) => r.regNumber)]
+        .filter((value): value is string => value !== undefined && value !== "")
+        .map(normalizeRegistration),
+    ),
+  );
 
-  let catalog: BoardTankMatchesResult["catalog"] =
-    graph === undefined ? "not_connected" : "searched";
+  // The catalog first, every bull at once and against a deadline: each search
+  // is a scan of the whole crawl, and a board call that waits on a dozen in a
+  // row outlives the chat that asked. Bulls it didn't reach in time still get
+  // their matches on file, and are named so the chat can ask again for them.
+  const found = new Map<string, RegistryAnimal[]>();
+  let catalog: BoardTankMatchesResult["catalog"] = "not_connected";
+  if (graph !== undefined) {
+    const searches = todo.map((bull) => {
+      const queries = [...new Set([...numbersOf(bull), bareName(bull.sire)])].filter(
+        (q) => q !== "",
+      );
+      return Promise.all(
+        queries.map((text) => graph.search({ text, limit: 10, pageOnly: true })),
+      ).then((pages) => {
+        found.set(
+          bull.sire,
+          pages.flatMap((page) => page.found),
+        );
+      });
+    });
+    const outcome = await Promise.race([
+      Promise.allSettled(searches).then((settled) =>
+        settled.every((s) => s.status === "rejected") && settled.length > 0 ? "failed" : "done",
+      ),
+      new Promise<"late">((resolve) => setTimeout(() => resolve("late"), CATALOG_DEADLINE_MS)),
+    ]);
+    catalog =
+      outcome === "failed"
+        ? "failed"
+        : todo.every((bull) => found.has(bull.sire))
+          ? "searched"
+          : "partial";
+    if (outcome === "failed") console.error("[board:tank:matches] every catalog search failed");
+  }
 
-  const results: TankMatches[] = [];
-  for (const bull of todo) {
-    const numbers = [
-      ...registrationsIn(bull.sire),
-      ...bull.lines.flatMap((line) => registrationsIn(line.note)),
-    ];
-    const found: TankMatch[] = [];
+  const results: TankMatches[] = todo.map((bull) => {
+    const numbers = numbersOf(bull);
+    const matches: TankMatch[] = [];
     const otherBreeds: string[] = [];
     const consider = (
       record: Pick<
@@ -364,7 +410,7 @@ export async function boardTankMatches(
         otherBreeds.push(`${record.name} (${breeds.join(", ")})`);
         return;
       }
-      found.push({
+      matches.push({
         source,
         ...(id === undefined ? {} : { id }),
         association: record.association,
@@ -379,36 +425,21 @@ export async function boardTankMatches(
 
     for (const record of onFile) consider(record, "on_file", record.id);
 
-    if (graph !== undefined && catalog === "searched") {
-      try {
-        const queries = [...new Set([...numbers, bareName(bull.sire)])].filter((q) => q !== "");
-        const pages = await Promise.all(queries.map((text) => graph.search({ text, limit: 10 })));
-        const seen = new Set<string>();
-        for (const animal of pages.flatMap((page) => page.found)) {
-          const key = `${animal.association}:${normalizeRegistration(animal.regNumber)}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          // Already on file under this number: the on-file match covers him.
-          const here = onFile.some((record) =>
-            [record.regNumber, ...(record.registrations ?? []).map((r) => r.regNumber)]
-              .filter((value): value is string => value !== undefined)
-              .some(
-                (value) => normalizeRegistration(value) === normalizeRegistration(animal.regNumber),
-              ),
-          );
-          if (!here) consider(animal, "catalog");
-        }
-      } catch (error) {
-        console.error("[board:tank:matches]", error);
-        catalog = "failed";
-      }
+    const seen = new Set<string>();
+    for (const animal of found.get(bull.sire) ?? []) {
+      const key = `${animal.association}:${normalizeRegistration(animal.regNumber)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Already on file under this number: the on-file match covers him.
+      if (!onFileNumbers.has(normalizeRegistration(animal.regNumber))) consider(animal, "catalog");
     }
 
-    results.push({
+    return {
       sire: bull.sire,
       breeds: bull.breeds,
       straws: bull.straws,
-      matches: found
+      catalogSearched: found.has(bull.sire),
+      matches: matches
         .sort(
           (a, b) =>
             RANK[a.confidence] - RANK[b.confidence] ||
@@ -417,8 +448,8 @@ export async function boardTankMatches(
         )
         .slice(0, PER_BULL),
       otherBreeds: [...new Set(otherBreeds)].slice(0, 5),
-    });
-  }
+    };
+  });
 
   return {
     bulls: results,

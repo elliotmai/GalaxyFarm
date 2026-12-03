@@ -46,6 +46,14 @@ export interface RegistryQuery {
   readonly sex?: "male" | "female" | undefined;
   /** A page's worth. The catalog is far too large to hand over whole. */
   readonly limit?: number | undefined;
+  /**
+   * The page alone, without the counts around it.
+   *
+   * Each count is a scan of the whole crawl. A screen wants them; a caller
+   * looking up a dozen tank bulls at once inside a few seconds does not, and
+   * running three scans per bull is how that lookup timed out.
+   */
+  readonly pageOnly?: boolean | undefined;
 }
 
 /**
