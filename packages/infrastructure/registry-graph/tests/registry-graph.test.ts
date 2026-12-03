@@ -259,6 +259,33 @@ describe("searching", () => {
     expect(result.total).toBe(1);
   });
 
+  it("looks a bull up by its indexed name in one query", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(ANIMAL_FIELDS, [montegoBay]));
+
+    const found = await graphFor(fetch as never).lookup!("Montego-Bay", 10);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetch.mock.calls[0]![1] as { body: string }).body) as {
+      statement: string;
+      parameters: { norm: string; number: string };
+    };
+    expect(body.statement).toContain("a.name_norm CONTAINS $norm");
+    expect(body.parameters.norm).toBe("MONTEGOBAY");
+    expect(body.parameters.number).toBe("");
+    expect(found.map((animal) => animal.name)).toEqual(["ZNT MONTEGO BAY 901W"]);
+  });
+
+  it("looks up a registration number when the text has digits", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(ANIMAL_FIELDS, []));
+
+    await graphFor(fetch as never).lookup!("AAA 1234567", 10);
+
+    const body = JSON.parse((fetch.mock.calls[0]![1] as { body: string }).body) as {
+      parameters: { number: string };
+    };
+    expect(body.parameters.number).toBe("AAA1234567");
+  });
+
   it("does not count an animal that has papers as unpapered", async () => {
     const fetch = vi
       .fn()

@@ -481,6 +481,42 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       };
     },
 
+    async lookup(text, limit) {
+      // The crawler's `name_norm`: uppercase letters, digits and single spaces,
+      // indexed. Comparing it as stored, with no function wrapped round it, is
+      // what keeps this off the whole-crawl scan `search` pays for, and the
+      // animals are narrowed before their registrations are expanded.
+      const norm = text
+        .toUpperCase()
+        .replace(/[^A-Z0-9 ]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const compact = text.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+      const number = /[0-9]/.test(compact) ? compact : "";
+      if (norm === "" && number === "") return [];
+      const cap = Math.max(1, Math.min(limit, 50));
+      const rows = await run(
+        `CALL {
+           MATCH (a:Animal) WHERE $norm <> '' AND a.name_norm CONTAINS $norm
+           RETURN a LIMIT $cap
+           UNION
+           MATCH (a:Animal)-[:HAS_REGISTRATION]->(:Registration { regNumber: $number })
+           WHERE $number <> ''
+           RETURN a LIMIT $cap
+         }
+         MATCH (a)-[:HAS_REGISTRATION]->(reg:Registration)
+         WITH a, reg ORDER BY reg.association, reg.regNumber
+         WITH a, head(collect(reg)) AS reg
+         ORDER BY a.name
+         LIMIT $cap
+         RETURN ${RETURN_ANIMAL}`,
+        { norm, number, cap },
+      );
+      return oncePerAnimal(rows)
+        .map(toAnimal)
+        .filter((entry): entry is RegistryAnimal => entry !== undefined);
+    },
+
     async get(association, regNumber) {
       const rows = await run(
         `MATCH (a:Animal)-[:HAS_REGISTRATION]->(reg:Registration
