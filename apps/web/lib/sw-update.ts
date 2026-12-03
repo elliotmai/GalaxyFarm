@@ -258,5 +258,8 @@ export function isStaleActionError(reason: unknown): boolean {
   if (typeof reason !== "object" || reason === null) return false;
   const { name, message } = reason as { name?: unknown; message?: unknown };
   if (name === "UnrecognizedActionError") return true;
-  return typeof message === "string" && /server action .*(was )?not found|failed to find server action/i.test(message);
+  return (
+    typeof message === "string" &&
+    /server action .*(was )?not found|failed to find server action/i.test(message)
+  );
 }

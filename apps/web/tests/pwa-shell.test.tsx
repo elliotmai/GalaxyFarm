@@ -300,7 +300,9 @@ describe("a save that hit a newer build", () => {
     install(container);
 
     await mount(<PwaShell />);
-    const stale = Object.assign(new Error("Server Action \"abc\" was not found on the server."), { name: "UnrecognizedActionError" });
+    const stale = Object.assign(new Error('Server Action "abc" was not found on the server.'), {
+      name: "UnrecognizedActionError",
+    });
     const event = reject(stale);
 
     expect(event.defaultPrevented).toBe(true);
