@@ -53,7 +53,8 @@ import {
   useWeaningWatch,
   type WeaningWatch,
 } from "@/app/(admin)/admin/_components/weaning-card";
-import { useRecords } from "@/lib/local/use-records";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
+import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
@@ -92,11 +93,14 @@ export function Dashboard({
   readonly office?: Promise<OfficeNotes> | undefined;
 }) {
   const query = { propertyId };
-  const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
+  const { records: zones } = useRecords<Zone>("zones", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
+  // Everything Today reads, answered, before Today draws: one finished paint
+  // instead of a layout per read (see `useStoresReady`).
+  const ready = useStoresReady(TODAY_STORES, propertyId);
 
-  if (zonesLoading) {
+  if (!ready) {
     // The layout is known long before the records are, so draw it. A line of
     // gray text told the reader nothing about what was coming and let the page
     // jump the moment it did — this holds the geometry the rows will land in.
