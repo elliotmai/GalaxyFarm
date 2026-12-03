@@ -57,22 +57,22 @@ const facts = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("heat-check slots", () => {
-  it("run 7 AM, noon and 6 PM from 30 to 108 hours after the shot", () => {
+  it("run every 3 hours, 7 AM to 10 PM, from the shot on (Eli, 2026-12-03)", () => {
     const slots = heatCheckSlots(new Date(2026, 11, 9, 8, 30)).map(
       (slot) => `${slot.getDate()} ${slot.getHours()}`,
     );
-    expect(slots).toEqual([
-      "10 18",
-      "11 7",
-      "11 12",
-      "11 18",
-      "12 7",
-      "12 12",
-      "12 18",
-      "13 7",
-      "13 12",
-      "13 18",
+    expect(slots.slice(0, 8)).toEqual([
+      "9 10",
+      "9 13",
+      "9 16",
+      "9 19",
+      "9 22",
+      "10 7",
+      "10 10",
+      "10 13",
     ]);
+    // The backstop: two weeks after the shot.
+    expect(slots.at(-1)).toBe("23 22");
   });
 
   it("count from the logged shot, or noon on day 7 when none was logged", () => {
@@ -83,22 +83,38 @@ describe("heat-check slots", () => {
 
 describe("heat-check reminder", () => {
   it("is due at a slot and for two hours after", () => {
-    const due = heatCheckDue(group, facts(), new Date(2026, 11, 11, 12, 20));
-    expect(due?.key).toBe(`heatcheck-${GROUP}-2026-12-11T12`);
+    const due = heatCheckDue(group, facts(), new Date(2026, 11, 11, 13, 20));
+    expect(due?.key).toBe(`heatcheck-${GROUP}-2026-12-11T13`);
     expect(due?.title).toBe("Time to heat check");
     expect(due?.body).toBe(
       "December Group: 2 cows still to breed. Day 2 after Lutalyse. Log what you see on the Heats tab.",
     );
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 11, 14, 30))).toBeUndefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 11, 15, 30))).toBeUndefined();
   });
 
-  it("is quiet before the watch opens and after it closes", () => {
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 10, 12, 5))).toBeUndefined();
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 14, 7, 5))).toBeUndefined();
+  it("starts on the day of the shot and is quiet overnight", () => {
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 8, 0))).toBeUndefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 10, 5))?.body).toContain(
+      "Lutalyse went in today.",
+    );
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 10, 2, 0))).toBeUndefined();
+  });
+
+  it("keeps going past the old four days while a cow is left, until the backstop", () => {
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 16, 19, 1))).toBeDefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 24, 10, 1))).toBeUndefined();
+  });
+
+  it("stops when the cows left are picked up", () => {
+    const base = facts();
+    const gone = facts({
+      dropOffs: base.dropOffs.map((drop) => ({ ...drop, pickedUpOn: new Date(2026, 11, 12) })),
+    });
+    expect(heatCheckDue(group, gone, new Date(2026, 11, 12, 16, 0))).toBeUndefined();
   });
 
   it("says how many are in heat, and stops once every cow is bred", () => {
-    const at = new Date(2026, 11, 11, 18, 0);
+    const at = new Date(2026, 11, 11, 19, 0);
     const hot = heatCheckDue(
       group,
       facts({

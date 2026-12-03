@@ -12,27 +12,26 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 /**
- * Heat-check reminders after the Lutalyse shot (Eli, 2026-12-03: "add
- * notifications to me to remember to heat check regularly after Lutalyse is
- * given").
+ * Heat-check reminders after the Lutalyse shot (Eli, 2026-12-03: "heat check
+ * every 3 hours 7am-11pm, ending when all cattle in the group are either bred
+ * or picked up").
  *
- * With the CIDR pulled and Lutalyse given, cows come into heat about 48 to 72
- * hours later, a few as early as 36 and some as late as 96. So the watch runs
- * from 30 hours after the shot to 108 hours after, and inside it the phone is
- * nudged at the farm's three heat-check times: 7 AM, noon and 6 PM. That is
- * three or four days, about ten reminders, and it stops early once every cow
- * in the group is bred.
+ * From the shot on, the phone is nudged every three hours through the day:
+ * 7 AM, 10 AM, 1 PM, 4 PM, 7 PM and 10 PM, nothing overnight. It stops once
+ * every cow still on the place is bred (or carrying from before), or the group
+ * is closed. A cow picked up drops out of the group, so she no longer counts.
+ * As a backstop for a forgotten "bred" tap, it also stops 14 days after the
+ * shot, past any heat the protocol brings on.
  *
  * Everything here is on the farm's wall clock (see `farm-time.ts`): the caller
  * hands in `wallNow` and gets wall-clock slot times back.
  */
 
-/** The farm's heat-check times, as hours on its own clock. */
-export const HEAT_CHECK_HOURS = [7, 12, 18] as const;
+/** The farm's heat-check times, as hours on its own clock: every 3 hours, 7 AM to 10 PM. */
+export const HEAT_CHECK_HOURS = [7, 10, 13, 16, 19, 22] as const;
 
-/** When the watch opens and closes, counted from the shot. */
-export const HEAT_WATCH_FROM_MS = 30 * 60 * 60 * 1000;
-export const HEAT_WATCH_TO_MS = 108 * 60 * 60 * 1000;
+/** The backstop: no reminders this long after the shot, whatever is left unbred. */
+export const HEAT_WATCH_MAX_DAYS = 14;
 
 /** A reminder is still worth sending this long after its time (a late cron run). */
 export const REMINDER_GOOD_FOR_MS = 2 * 60 * 60 * 1000;
@@ -63,15 +62,13 @@ export function lutalyseGiven(facts: ReminderFacts): Date {
   return logged ?? groupDay(facts.group, STEP_DAYS.lutalyse);
 }
 
-/** Every heat-check slot in the watch after the shot, earliest first. */
+/** Every heat-check slot after the shot, up to the backstop, earliest first. */
 export function heatCheckSlots(shot: Date): Date[] {
-  const from = shot.getTime() + HEAT_WATCH_FROM_MS;
-  const to = shot.getTime() + HEAT_WATCH_TO_MS;
   const slots: Date[] = [];
-  for (let offset = 0; offset <= 6; offset += 1) {
+  for (let offset = 0; offset <= HEAT_WATCH_MAX_DAYS; offset += 1) {
     for (const hour of HEAT_CHECK_HOURS) {
       const slot = new Date(shot.getFullYear(), shot.getMonth(), shot.getDate() + offset, hour);
-      if (slot.getTime() >= from && slot.getTime() <= to) slots.push(slot);
+      if (slot.getTime() > shot.getTime()) slots.push(slot);
     }
   }
   return slots;
@@ -79,7 +76,8 @@ export function heatCheckSlots(shot: Date): Date[] {
 
 /**
  * The reminder due now for this group, if any: the latest slot that has come
- * and is under two hours old, while at least one cow is still to be bred.
+ * and is under two hours old, while at least one cow on the place is still
+ * to be bred.
  *
  * The text names no cow and no customer. It goes through Hive's phone
  * notifications, and a lock screen is read by whoever is nearby.
@@ -113,7 +111,7 @@ export function heatCheckDue(
     key: heatCheckKey(group.id, slot),
     at: slot,
     title: "Time to heat check",
-    body: `${group.name}: ${left}${heat}. Day ${day} after Lutalyse. Log what you see on the Heats tab.`,
+    body: `${group.name}: ${left}${heat}. ${day === 0 ? "Lutalyse went in today" : `Day ${day} after Lutalyse`}. Log what you see on the Heats tab.`,
   };
 }
 
