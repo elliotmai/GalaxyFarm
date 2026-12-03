@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { graphAssociation, neo4jRegistryGraph, ourAssociation } from "../src/index.js";
+import {
+  catalogTerms,
+  graphAssociation,
+  neo4jRegistryGraph,
+  breedsFrom,
+  ourAssociation,
+  SCAN_CEILING,
+} from "../src/index.js";
 
 /**
  * The Neo4j adapter, against recorded answers (spec §4.1, §5.2).
@@ -92,8 +99,8 @@ describe("the two vocabularies", () => {
 
   it("passes an unrecognized code straight through", () => {
     // A registry neither side knows about should not become a silent blank.
-    expect(ourAssociation("HERF")).toBe("HERF");
-    expect(graphAssociation("HERF")).toBe("HERF");
+    expect(ourAssociation("WAGY")).toBe("WAGY");
+    expect(graphAssociation("WAGY")).toBe("WAGY");
   });
 });
 
@@ -226,29 +233,6 @@ describe("reading an animal", () => {
 });
 
 describe("searching", () => {
-  it("counts an animal the crawl knows by name but has not papered", async () => {
-    // The reported symptom: an animal plainly in the database, and the search
-    // comes back empty. The search is an inner match on the registration, so a
-    // node with none cannot come back from it however well it matches — and a
-    // pedigree walk creates exactly that, since a sire becomes a node the
-    // moment somebody's papers name him.
-    //
-    // It cannot be *listed*: everything downstream identifies a catalog
-    // animal by association and number, and it has neither. It can be counted,
-    // and "nothing matched" is a lie when it is not nought.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[0]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, []))
-      .mockResolvedValueOnce(reply(["total"], [[2]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt" });
-
-    expect(result.found).toHaveLength(0);
-    expect(result.total).toBe(0);
-    expect(result.unpapered).toBe(2);
-  });
-
   it("asks only for the page when told to, with no scans for the counts", async () => {
     const fetch = vi.fn().mockResolvedValue(reply(ANIMAL_FIELDS, [montegoBay]));
 
@@ -286,65 +270,6 @@ describe("searching", () => {
     expect(body.parameters.number).toBe("AAA1234567");
   });
 
-  it("does not count an animal that has papers as unpapered", async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[1]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, [montegoBay]))
-      .mockResolvedValueOnce(reply(["total"], [[0]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt" });
-
-    expect(result.found).toHaveLength(1);
-    expect(result.unpapered).toBe(0);
-  });
-
-  it("looks for the unpapered without an association clause", async () => {
-    // There is no registration for an association filter to apply to, so
-    // applying one would report nought every time somebody narrowed by
-    // registry — which is the case most likely to hide an animal.
-    const fetch = vi.fn().mockResolvedValue(reply(["total"], [[0]]));
-    await graphFor(fetch as never).search({ text: "znt", association: "Angus" });
-
-    const statements = fetch.mock.calls.map(
-      (call) => JSON.parse((call[1] as { body: string }).body) as { statement: string },
-    );
-    const unpapered = statements.find((entry) => entry.statement.includes("NOT (a)"));
-
-    expect(unpapered?.statement).not.toContain("reg.association");
-  });
-
-  it("finds an animal whose name is not recorded, by its number", async () => {
-    // `toLower(null)` is null, and a null in an OR chain is not false. Every
-    // branch is coalesced so a missing name cannot make the row unmatchable.
-    const fetch = vi.fn().mockResolvedValue(reply(["total"], [[0]]));
-    await graphFor(fetch as never).search({ text: "402303" });
-
-    const body = JSON.parse((fetch.mock.calls[0]?.[1] as { body: string }).body) as {
-      statement: string;
-    };
-
-    expect(body.statement).toContain("coalesce(a.name, '')");
-    expect(body.statement).toContain("coalesce(reg.regNumber, '')");
-  });
-
-  it("matches a name however the crawl spaced it", async () => {
-    // A page that renders "ZNT MONTEGO BAY" can hold a non-breaking space
-    // between the words, so the name is matched word by word as well as whole.
-    const fetch = vi.fn().mockResolvedValue(reply(["total"], [[0]]));
-    await graphFor(fetch as never).search({ text: "ZNT Montego  Bay" });
-
-    const body = JSON.parse((fetch.mock.calls[0]?.[1] as { body: string }).body) as {
-      statement: string;
-      parameters: Record<string, unknown>;
-    };
-
-    expect(body.parameters["text"]).toBe("znt montego  bay");
-    expect(body.parameters["words"]).toEqual(["znt", "montego", "bay"]);
-    expect(body.statement).toContain("CONTAINS $text");
-    expect(body.statement).toContain("all(word IN $words");
-  });
-
   it("does not rewrite every name in the crawl to search it", async () => {
     // Five nested `replace` calls per field, per animal, over a hundred
     // thousand animals is what timed the search out.
@@ -371,26 +296,6 @@ describe("searching", () => {
     expect(body.parameters["words"]).toEqual([]);
   });
 
-  it("still shows the page when a count times out", async () => {
-    // The counts are commentary; the animals are the answer.
-    const fetch = vi.fn(async (_url: string, init: { body: string }) => {
-      const { statement } = JSON.parse(init.body) as { statement: string };
-      if (statement.includes("RETURN count")) {
-        throw Object.assign(new Error("The operation was aborted due to timeout"), {
-          name: "TimeoutError",
-        });
-      }
-      return reply(ANIMAL_FIELDS, [montegoBay]);
-    });
-
-    const result = await graphFor(fetch as never).search({ text: "montego", sex: "male" });
-
-    expect(result.found).toHaveLength(1);
-    expect(result.total).toBe(1);
-    expect(result.unpapered).toBe(0);
-    expect(result.excludedByFilters).toBe(0);
-  });
-
   it("says what to do when the page itself times out", async () => {
     const fetch = vi.fn().mockRejectedValue(
       Object.assign(new Error("The operation was aborted due to timeout"), {
@@ -401,121 +306,6 @@ describe("searching", () => {
     await expect(graphFor(fetch as never).search({ text: "bull" })).rejects.toThrow(
       /took longer than 15 seconds/,
     );
-  });
-
-  it("says how many the filters removed, when a filter is set", async () => {
-    // An empty table means two completely different things — the catalog
-    // does not hold it, or your filters took it out — and they are fixed in
-    // different places. The registry filter matches the *registration*, so a
-    // bull papered in two associations is invisible under the one whose
-    // number was not searched for.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[0]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, []))
-      .mockResolvedValueOnce(reply(["total"], [[0]]))
-      .mockResolvedValueOnce(reply(["total"], [[3]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt", association: "Angus" });
-
-    expect(result.found).toHaveLength(0);
-    expect(result.excludedByFilters).toBe(3);
-  });
-
-  it("does not ask what the filters removed when none are set", async () => {
-    // With nothing to exclude it is the same query as the count, and a round
-    // trip to learn nothing is a round trip on somebody's phone.
-    const fetch = vi.fn().mockResolvedValue(reply(["total"], [[0]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt" });
-
-    expect(fetch).toHaveBeenCalledTimes(3);
-    expect(result.excludedByFilters).toBe(0);
-  });
-
-  it("never reports a negative exclusion", async () => {
-    // The unfiltered count can only be the larger of the two, but two queries
-    // race against a graph that can change between them, and "-2 removed" is
-    // nonsense on a screen.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[5]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, [montegoBay]))
-      .mockResolvedValueOnce(reply(["total"], [[0]]))
-      .mockResolvedValueOnce(reply(["total"], [[2]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt", sex: "male" });
-
-    expect(result.excludedByFilters).toBe(0);
-  });
-
-  it("shows a bull papered twice once, not once per paper", async () => {
-    // The match fans out over registrations, so an animal in two associations
-    // came back on two rows — while the count beside it said DISTINCT, and the
-    // header and the table disagreed about how many animals there were.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[8]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, [montegoBay, montegoBay]))
-      .mockResolvedValueOnce(reply(["total"], [[0]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt" });
-
-    expect(result.found).toHaveLength(1);
-    expect(result.total).toBe(8);
-  });
-
-  it("keeps two different animals that happen to share a name", async () => {
-    // The crawl holds genuine near-duplicates — the same cow under two
-    // associations, never merged onto one node. Those are two animals as far
-    // as this is concerned, and hiding one would hide a real record.
-    const other: unknown[] = [...montegoBay];
-    other[0] = { ...(montegoBay[0] as object), uid: "USAM20090619Z002" };
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[2]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, [montegoBay, other]))
-      .mockResolvedValueOnce(reply(["total"], [[0]]));
-
-    const result = await graphFor(fetch as never).search({ text: "znt" });
-
-    expect(result.found).toHaveLength(2);
-  });
-
-  it("reports the whole count alongside the page", async () => {
-    // A search that silently truncates is one that lies about what is out
-    // there — "25 results" out of four thousand sends somebody away.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[4102]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, [montegoBay]))
-      .mockResolvedValueOnce(reply(["total"], [[0]]));
-
-    const result = await graphFor(fetch as never).search({ text: "montego" });
-
-    expect(result.total).toBe(4102);
-    expect(result.found).toHaveLength(1);
-  });
-
-  it("puts the query in parameters, never in the Cypher", async () => {
-    // A statement assembled by pasting a search box into a string is how that
-    // box becomes a way to run anything at all.
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(reply(["total"], [[0]]))
-      .mockResolvedValueOnce(reply(ANIMAL_FIELDS, []))
-      .mockResolvedValueOnce(reply(["total"], [[0]]));
-
-    await graphFor(fetch as never).search({ text: "'; MATCH (n) DETACH DELETE n //" });
-
-    for (const call of fetch.mock.calls) {
-      const body = JSON.parse((call[1] as { body: string }).body) as {
-        statement: string;
-        parameters: Record<string, unknown>;
-      };
-      expect(body.statement).not.toContain("DETACH DELETE");
-      expect(body.parameters["text"]).toContain("detach delete");
-    }
   });
 
   it("asks in the graph's vocabulary and its own spelling of sex", async () => {
@@ -567,6 +357,329 @@ describe("searching", () => {
     expect(body.parameters["limit"]).toBe(200);
   });
 });
+
+/** The one statement a typed search sends, and what it was sent with. */
+const sent = (fetch: { mock: { calls: unknown[][] } }, at = 0) =>
+  JSON.parse((fetch.mock.calls[at]![1] as { body: string }).body) as {
+    statement: string;
+    parameters: Record<string, unknown>;
+  };
+
+const SEARCH_FIELDS = ["scanned", "unpapered", "total", "excluded", ...ANIMAL_FIELDS];
+
+/** A row of the typed search: the counts ride along on every row. */
+const searchRow = (
+  counts: { scanned: number; unpapered: number; total: number; excluded: number },
+  animal: unknown[] | undefined,
+) => [
+  counts.scanned,
+  counts.unpapered,
+  counts.total,
+  counts.excluded,
+  ...(animal ?? ANIMAL_FIELDS.map(() => null)),
+];
+
+describe("what a search box's text means", () => {
+  it("spells a name the way the crawler stores it", () => {
+    const terms = catalogTerms("  znt  Montego-Bay ");
+    expect(terms.norm).toBe("ZNT MONTEGO BAY");
+    expect(terms.words).toEqual(["ZNT", "MONTEGO", "BAY"]);
+  });
+
+  it("asks the name index about the rarest word, the longest one", () => {
+    expect(catalogTerms("znt montego").seed).toBe("MONTEGO");
+  });
+
+  it("does not ask the name index about a lone letter", () => {
+    // CONTAINS "A" is most of the crawl.
+    expect(catalogTerms("a").seed).toBe("");
+  });
+
+  it("tries a Chianina-style number with and without its letters", () => {
+    expect(catalogTerms("MA400082").numbers).toEqual(["MA400082", "400082"]);
+  });
+
+  it("tries a bare number as typed first, then with MA in front", () => {
+    expect(catalogTerms("400082").numbers).toEqual(["400082", "MA400082"]);
+  });
+
+  it("does not take a herd prefix off a name as if it were a registry's", () => {
+    expect(catalogTerms("SUL4000").numbers).toEqual(["SUL4000"]);
+  });
+
+  it("has no number to look up when nothing typed has a digit", () => {
+    expect(catalogTerms("montego bay").numbers).toEqual([]);
+  });
+});
+
+describe("the breeds the catalog holds", () => {
+  it("names the crawler's codes, new ones included, in alphabetical order", () => {
+    expect(breedsFrom(["SIMM", "MAINE", "LIMI", "CHIA", "BRAUN"])).toEqual([
+      "Braunvieh",
+      "Chianina",
+      "Limousin",
+      "Maine-Anjou",
+      "Simmental",
+    ]);
+  });
+
+  it("shows a code nobody has named yet as itself rather than hiding it", () => {
+    expect(breedsFrom(["WAGY", "ANGUS", ""])).toEqual(["Angus", "WAGY"]);
+  });
+
+  it("reads them off the association nodes, not every registration", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(["code"], [["SHORT"], ["SIMM"]]));
+
+    const breeds = await graphFor(fetch as never).breeds!();
+
+    expect(sent(fetch).statement).toContain("(a:Association)");
+    expect(breeds).toEqual(["Shorthorn", "Simmental"]);
+  });
+
+  it("filters by a new breed in the crawler's own code", () => {
+    expect(graphAssociation("Simmental")).toBe("SIMM");
+  });
+});
+
+describe("searching by what was typed", () => {
+  it("answers in one round trip, counts and all", async () => {
+    // The old search ran the page and up to three counts, each a scan of the
+    // whole crawl.
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [
+          searchRow({ scanned: 9, unpapered: 2, total: 8, excluded: 0 }, montegoBay),
+        ]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "montego" });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.found.map((animal) => animal.name)).toEqual(["ZNT MONTEGO BAY 901W"]);
+    expect(result.total).toBe(8);
+    expect(result.unpapered).toBe(2);
+    expect(result.atLeast).toBe(false);
+  });
+
+  it("goes through indexes, never by lowercasing the whole crawl", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "ZNT Montego 402303" });
+
+    const { statement } = sent(fetch);
+    expect(statement).not.toContain("toLower(coalesce(a.name");
+    expect(statement).not.toContain("replace(");
+    expect(statement).toContain("a.name_norm CONTAINS $seed");
+    expect(statement).toContain("r.regNumber STARTS WITH number");
+    expect(statement).toContain("a.tattoo STARTS WITH $tattoo");
+  });
+
+  it("leaves out the number lookup when nothing typed has a digit", async () => {
+    // A branch guarded by `$numbers <> []` would still be planned; better not
+    // to send it at all.
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "montego bay" });
+
+    expect(sent(fetch).statement).not.toContain("regNumber STARTS WITH");
+  });
+
+  it("leaves out the contains-every-word lookup for a lone letter", async () => {
+    // `CONTAINS ''` or `CONTAINS 'A'` would read most of the crawl.
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "a" });
+
+    expect(sent(fetch).statement).not.toContain("CONTAINS $seed");
+  });
+
+  it("does not ask at all when only symbols were typed", async () => {
+    const fetch = vi.fn();
+    const result = await graphFor(fetch as never).search({ text: "-- !" });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.found).toHaveLength(0);
+  });
+
+  it("says the total is a floor once the search stopped counting", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [
+          searchRow(
+            { scanned: SCAN_CEILING, unpapered: 0, total: SCAN_CEILING, excluded: 0 },
+            montegoBay,
+          ),
+        ]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "red" });
+
+    expect(result.atLeast).toBe(true);
+    expect(result.total).toBe(SCAN_CEILING);
+  });
+
+  it("keeps the counts when nothing is left to show", async () => {
+    // The statement returns one row with no animal so the counts survive an
+    // empty page: "3 hidden by Angus" is the whole answer then.
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [
+          searchRow({ scanned: 5, unpapered: 2, total: 0, excluded: 3 }, undefined),
+        ]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "znt", association: "Angus" });
+
+    expect(result.found).toHaveLength(0);
+    expect(result.total).toBe(0);
+    expect(result.unpapered).toBe(2);
+    expect(result.excludedByFilters).toBe(3);
+  });
+
+  it("never reports a negative exclusion", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [
+          searchRow({ scanned: 1, unpapered: 0, total: 1, excluded: -2 }, montegoBay),
+        ]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "znt", sex: "male" });
+
+    expect(result.excludedByFilters).toBe(0);
+  });
+
+  it("shows a bull papered twice once, not once per paper", async () => {
+    const counts = { scanned: 1, unpapered: 0, total: 1, excluded: 0 };
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [searchRow(counts, montegoBay), searchRow(counts, montegoBay)]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "znt" });
+
+    expect(result.found).toHaveLength(1);
+  });
+
+  it("keeps two different animals that happen to share a name", async () => {
+    const other: unknown[] = [...montegoBay];
+    other[0] = { ...(montegoBay[0] as object), uid: "USAM20090619Z002" };
+    const counts = { scanned: 2, unpapered: 0, total: 2, excluded: 0 };
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        reply(SEARCH_FIELDS, [searchRow(counts, montegoBay), searchRow(counts, other)]),
+      );
+
+    const result = await graphFor(fetch as never).search({ text: "znt" });
+
+    expect(result.found).toHaveLength(2);
+  });
+
+  it("puts what was typed in parameters, never in the Cypher", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "'; MATCH (n) DETACH DELETE n //" });
+
+    const { statement, parameters } = sent(fetch);
+    expect(statement).not.toContain("DETACH DELETE");
+    expect(parameters["norm"]).toBe("MATCH N DETACH DELETE N");
+  });
+
+  it("asks for the next page down the same order", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "montego", offset: 25, limit: 25 });
+
+    expect(sent(fetch).parameters["offset"]).toBe(25);
+    expect(sent(fetch).parameters["limit"]).toBe(25);
+    expect(sent(fetch).statement).toContain("SKIP $offset LIMIT $limit");
+  });
+
+  it("sends the extra filters as parameters, never in the Cypher", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({
+      text: "montego",
+      color: " Black ",
+      horns: "scurred",
+      bornFrom: 2015,
+      bornTo: 2018,
+      clean: true,
+      breedShare: { breed: "Chianina", percent: 50 },
+    });
+
+    const { statement, parameters } = sent(fetch);
+    expect(parameters).toMatchObject({
+      color: "black",
+      horn: "S",
+      bornFrom: "2015",
+      bornBefore: "2019",
+      clean: true,
+      percent: 50,
+    });
+    // Every code a page might use for Chianina.
+    expect(parameters["breeds"]).toEqual(expect.arrayContaining(["CA", "CH", "CHIA"]));
+    expect(statement).not.toContain("Black");
+    expect(statement).toContain("$color");
+  });
+
+  it("leaves every extra filter off when none is asked for", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "montego" });
+
+    expect(sent(fetch).parameters).toMatchObject({
+      color: null,
+      horn: null,
+      bornFrom: null,
+      bornBefore: null,
+      clean: false,
+      breeds: null,
+    });
+  });
+
+  it("filters in the graph's vocabulary", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({
+      text: "montego",
+      association: "Chianina",
+      sex: "male",
+    });
+
+    expect(sent(fetch).parameters["association"]).toBe("CHIA");
+    expect(sent(fetch).parameters["sex"]).toBe("M");
+  });
+});
+
+/**
+ * The same statement against a real Neo4j, when one is named.
+ *
+ * Skipped in CI, which has no database. Point `REGISTRY_GRAPH_TEST_URL` at a
+ * local Neo4j with cattle-graph's `schema.cypher` applied to run it.
+ */
+describe.skipIf(process.env["REGISTRY_GRAPH_TEST_URL"] === undefined)(
+  "against a live graph",
+  () => {
+    const live = () =>
+      neo4jRegistryGraph({
+        url: process.env["REGISTRY_GRAPH_TEST_URL"] as string,
+        username: process.env["REGISTRY_GRAPH_TEST_USER"] ?? "neo4j",
+        password: process.env["REGISTRY_GRAPH_TEST_PASSWORD"] ?? "",
+        database: process.env["REGISTRY_GRAPH_TEST_DATABASE"] ?? "neo4j",
+        fetch: ((url: string, init: RequestInit) =>
+          globalThis.fetch(
+            url.replace(/^https:\/\/(localhost|127\.0\.0\.1)\//, "http://$1:7474/"),
+            init,
+          )) as never,
+      });
+
+    it("runs every shape of typed search without a Cypher error", async () => {
+      for (const text of ["montego bay", "MA400082", "400082", "a", "znt 901w"]) {
+        const result = await live().search({ text, association: "Maine-Anjou", sex: "male" });
+        expect(result.total).toBeGreaterThanOrEqual(result.found.length);
+      }
+    }, 30_000);
+  },
+);
 
 describe("walking a pedigree", () => {
   it("names each slot the way a breeder says it", async () => {

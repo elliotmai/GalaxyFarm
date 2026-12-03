@@ -1,10 +1,30 @@
 import {
   MAX_CATALOG_GENERATIONS,
-  registryCode,
   type RegistryAnimal,
   type RegistryGraph,
   type RegistryQuery,
 } from "@galaxy-farm/module-cattle";
+
+import {
+  anyFilter,
+  breedsFrom,
+  catalogFilters,
+  graphAssociation,
+  ourAssociation,
+  SCAN_CEILING,
+  catalogTerms,
+  type CatalogTerms,
+} from "./terms.js";
+
+export {
+  breedsFrom,
+  catalogTerms,
+  graphAssociation,
+  ourAssociation,
+  SCAN_CEILING,
+  type CatalogTerms,
+} from "./terms.js";
+export { postgresRegistryGraph, type PostgresRegistryOptions } from "./postgres.js";
 
 /**
  * The crawled association graph, in Neo4j (spec §4.1, §5.2).
@@ -43,27 +63,6 @@ import {
  * means the American Shorthorn Association *in this graph*, and that is a fact
  * about the crawl, not something to infer from a string.
  */
-
-/** Graph code → the breed this app files that registry's numbers under. */
-const TO_OURS: Record<string, string> = {
-  MAINE: "Maine-Anjou",
-  CHIA: "Chianina",
-  SHORT: "Shorthorn",
-  ANGUS: "Angus",
-};
-
-const TO_GRAPH: Record<string, string> = Object.fromEntries(
-  Object.entries(TO_OURS).map(([graph, ours]) => [ours, graph]),
-);
-
-/**
- * Ours → the graph's. Anything unrecognized is passed through untranslated.
- *
- * Through `registryCode` first, so a filter carrying a registration's stored
- * spelling still translates when that record predates the rename.
- */
-export const graphAssociation = (code: string): string => TO_GRAPH[registryCode(code)] ?? code;
-export const ourAssociation = (code: string): string => TO_OURS[code] ?? code;
 
 export interface RegistryGraphOptions {
   /** `neo4j+s://x.databases.neo4j.io` or the https form. Either is accepted. */
@@ -263,6 +262,139 @@ const RETURN_ANIMAL = `
     head([(d)-[:HAS_REGISTRATION]->(dr:Registration) |
       { association: dr.association, regNumber: dr.regNumber }])]) AS dam`;
 
+/**
+ * The sex and the extra filters on an animal, as Cypher.
+ *
+ * Fixed text with every value a parameter, each guarded by `IS NULL` so a
+ * filter that is off costs nothing. The parameters come from
+ * `filterParameters`.
+ */
+function animalFilters(a: string): string {
+  return `($sex IS NULL OR ${a}.sex = $sex)
+    AND ($color IS NULL OR toLower(coalesce(${a}.color, '')) CONTAINS $color)
+    AND ($horn IS NULL OR toUpper(left(coalesce(${a}.horn_status, ''), 1)) = $horn)
+    AND ($bornFrom IS NULL OR ${a}.dob >= $bornFrom)
+    AND ($bornBefore IS NULL OR ${a}.dob < $bornBefore)
+    AND (NOT $clean OR (size([(${a})-[t:TESTED]->(:Defect) | t]) > 0
+         AND none(status IN [(${a})-[t:TESTED]->(:Defect) | toUpper(t.status)]
+                  WHERE NOT status IN ['F', 'FREE'])))
+    AND ($breeds IS NULL OR any(share IN [(${a})-[c:HAS_COMPOSITION]->(b:Breed)
+                                         | { breed: b.code, percent: c.percent }]
+                               WHERE share.breed IN $breeds AND share.percent >= $percent))`;
+}
+
+const filterParameters = (query: RegistryQuery) => {
+  const filters = catalogFilters(query);
+  return {
+    sex: query.sex === undefined ? null : query.sex === "male" ? "M" : "F",
+    color: filters.color,
+    horn: filters.horn,
+    bornFrom: filters.bornFrom,
+    bornBefore: filters.bornBefore,
+    clean: filters.clean,
+    breeds: filters.breeds,
+    percent: filters.percent,
+  };
+};
+
+/**
+ * The search for typed text, as one statement and one round trip.
+ *
+ * Every way in is an index seek, never a scan:
+ *
+ * - an exact name and a name that starts with the words, on the range index
+ *   on `name_norm`;
+ * - a name that contains every word, on the text index on `name_norm`
+ *   (cattle-graph `schema.cypher`), seeded with the rarest word;
+ * - a registration number by its start, on the range index on `regNumber`;
+ * - a tattoo by its start, on the range index on `tattoo`.
+ *
+ * The old search lowercased every name, tattoo and number in the crawl and
+ * tested each one: a full scan of 1.4 million animals for the page, and up to
+ * three more for the counts. On the live crawl it took seconds when it
+ * answered at all.
+ *
+ * Each branch hands over at most `SCAN_CEILING` animals. Those are ranked:
+ * an exact number or tattoo; an exact name; a name, number or tattoo that
+ * starts with what was typed; a name holding every word as a whole word
+ * ("SKY" in "BIG SKY 82Y"); one where every word starts a word ("82" in
+ * "82Y"); one that merely contains them ("82" in "282A"); and last a number
+ * that only matched with its prefix added or taken off. Then the registry and
+ * sex filters are applied, and the counts the screen shows (how many in all,
+ * how many unpapered, how many the filters removed) are taken from that same
+ * set rather than three more scans.
+ *
+ * Branches are only included when they have something to look for. A branch
+ * guarded by `$seed <> ''` still runs its index seek with an empty string, and
+ * `CONTAINS ''` is every animal in the crawl.
+ *
+ * The statement is assembled from fixed fragments only. What was typed goes in
+ * parameters, never into the text.
+ */
+function textSearchStatement(terms: CatalogTerms): string {
+  const branches: string[] = [];
+
+  if (terms.norm !== "") {
+    branches.push(`
+      MATCH (a:Animal) WHERE a.name_norm = $norm
+      RETURN a, 1 AS rank LIMIT $scan`);
+    branches.push(`
+      MATCH (a:Animal) WHERE a.name_norm STARTS WITH $norm
+      RETURN a, 2 AS rank LIMIT $scan`);
+  }
+  if (terms.seed !== "") {
+    branches.push(`
+      MATCH (a:Animal) WHERE a.name_norm CONTAINS $seed
+      WITH a WHERE all(word IN $words WHERE a.name_norm CONTAINS word)
+      WITH a LIMIT $scan
+      RETURN a,
+        CASE WHEN all(word IN $words WHERE (' ' + a.name_norm + ' ') CONTAINS (' ' + word + ' '))
+               THEN 3
+             WHEN all(word IN $words WHERE (' ' + a.name_norm) CONTAINS (' ' + word))
+               THEN 4
+             ELSE 5 END AS rank`);
+  }
+  if (terms.numbers.length > 0) {
+    branches.push(`
+      UNWIND $numbers AS number
+      MATCH (r:Registration) WHERE r.regNumber STARTS WITH number
+      WITH r, number LIMIT $scan
+      MATCH (a:Animal)-[:HAS_REGISTRATION]->(r)
+      RETURN a, CASE WHEN r.regNumber = number THEN 0
+                     WHEN number = $numbers[0] THEN 2 ELSE 6 END AS rank`);
+  }
+  if (terms.tattoo !== "") {
+    branches.push(`
+      MATCH (a:Animal) WHERE a.tattoo STARTS WITH $tattoo
+      RETURN a, CASE WHEN a.tattoo = $tattoo THEN 0 ELSE 2 END AS rank LIMIT $scan`);
+  }
+
+  return `
+    CALL {${branches.join("\n      UNION")}
+    }
+    WITH a, min(rank) AS rank
+    WITH a, rank, [(a)-[:HAS_REGISTRATION]->(r:Registration) | r] AS regs
+    WITH a, rank, regs, ${animalFilters("a")} AS ok
+    WITH collect({ a: a, rank: rank, regs: regs, ok: ok }) AS candidates
+    WITH candidates,
+         [x IN candidates WHERE size(x.regs) > 0] AS papered,
+         size([x IN candidates WHERE size(x.regs) = 0
+               AND x.ok]) AS unpapered
+    WITH size(candidates) AS scanned, papered, unpapered,
+         [x IN papered WHERE x.ok
+            AND ($association IS NULL
+                 OR any(r IN x.regs WHERE r.association = $association))] AS kept
+    UNWIND CASE WHEN size(kept) = 0 THEN [null] ELSE kept END AS x
+    WITH scanned, unpapered, size(kept) AS total, size(papered) - size(kept) AS excluded, x
+    ORDER BY x.rank, x.a.name, x.a.uid
+    SKIP $offset LIMIT $limit
+    WITH scanned, unpapered, total, excluded, x.a AS a,
+         head([r IN x.regs WHERE $association IS NULL OR r.association = $association
+               | r]) AS reg
+    RETURN scanned, unpapered, total, excluded,
+           ${RETURN_ANIMAL}`;
+}
+
 export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph {
   const doFetch = options.fetch ?? globalThis.fetch;
   const endpoint = queryEndpoint(options.url, options.database);
@@ -347,7 +479,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
    */
   const WHERE = `
     WHERE ($association IS NULL OR reg.association = $association)
-      AND ($sex IS NULL OR a.sex = $sex)
+      AND ${animalFilters("a")}
       AND ($text IS NULL
            OR ${nameMatches}
            OR ${matches("a.tattoo")}
@@ -388,7 +520,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
 
   const UNPAPERED = `
     MATCH (a:Animal)
-    WHERE ($sex IS NULL OR a.sex = $sex)
+    WHERE ${animalFilters("a")}
       AND ($text IS NULL
            OR ${nameMatches}
            OR ${matches("a.tattoo")})
@@ -400,7 +532,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       query.association === undefined || query.association === ""
         ? null
         : graphAssociation(query.association),
-    sex: query.sex === undefined ? null : query.sex === "male" ? "M" : "F",
+    ...filterParameters(query),
     text:
       query.text === undefined || query.text.trim() === "" ? null : query.text.trim().toLowerCase(),
     // The same words one by one, to match a name the crawl spaced differently.
@@ -417,6 +549,40 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       const parameters = parametersFor(query);
       const limit = Math.max(1, Math.min(query.limit ?? DEFAULT_LIMIT, 200));
 
+      if (parameters.text !== null) {
+        const terms = catalogTerms(query.text ?? "");
+        // Only symbols: nothing an index can be asked about.
+        if (terms.norm === "") {
+          return { found: [], total: 0, unpapered: 0, excludedByFilters: 0 };
+        }
+
+        const rows = await run(textSearchStatement(terms), {
+          ...filterParameters(query),
+          association: parameters.association,
+          norm: terms.norm,
+          words: terms.words,
+          seed: terms.seed,
+          numbers: terms.numbers,
+          tattoo: terms.tattoo,
+          scan: SCAN_CEILING,
+          offset: Math.max(0, Math.floor(query.offset ?? 0)),
+          limit,
+        });
+
+        const first = rows[0] ?? {};
+        const found = oncePerAnimal(rows.filter((row) => asRow(row["animal"]) !== undefined))
+          .map(toAnimal)
+          .filter((entry): entry is RegistryAnimal => entry !== undefined);
+
+        return {
+          found,
+          total: asNumber(first["total"]) ?? found.length,
+          unpapered: asNumber(first["unpapered"]) ?? 0,
+          excludedByFilters: Math.max(0, asNumber(first["excluded"]) ?? 0),
+          atLeast: (asNumber(first["scanned"]) ?? 0) >= SCAN_CEILING,
+        };
+      }
+
       // Counted separately rather than by collecting everything and measuring
       // it: a match on a common name is tens of thousands of animals, and
       // materializing them to learn how many there were is how a search box
@@ -424,7 +590,10 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       // Only worth asking when something could have excluded a row. With no
       // filters set it is the same query as the count, and a round trip to
       // learn nothing is a round trip on somebody's phone.
-      const filtered = parameters.association !== null || parameters.sex !== null;
+      const filtered =
+        parameters.association !== null ||
+        parameters.sex !== null ||
+        anyFilter(catalogFilters(query));
 
       // Only the page is required. A count that times out or fails leaves its
       // figure at what the page itself shows, rather than failing the search.
@@ -515,6 +684,13 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       return oncePerAnimal(rows)
         .map(toAnimal)
         .filter((entry): entry is RegistryAnimal => entry !== undefined);
+    },
+
+    async breeds() {
+      // The crawler keeps one (:Association) per registry it has read, so
+      // this is a handful of nodes, not a pass over every registration.
+      const rows = await run(`MATCH (a:Association) RETURN a.code AS code`, {});
+      return breedsFrom(rows.map((row) => asString(row["code"]) ?? ""));
     },
 
     async get(association, regNumber) {

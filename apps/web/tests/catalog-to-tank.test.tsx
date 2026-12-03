@@ -71,6 +71,13 @@ function serve(animal: Record<string, unknown>) {
   })) as unknown as typeof fetch;
 }
 
+/** The searches made, leaving out the one-off breed list the screen asks for. */
+const searches = (fetcher: typeof fetch): string[] =>
+  vi
+    .mocked(fetcher)
+    .mock.calls.map((call) => String(call[0]))
+    .filter((url) => url.includes("/api/registry/search"));
+
 function view() {
   return render(
     <ToastProvider>
@@ -87,7 +94,7 @@ async function bringAcross(animal: Record<string, unknown> = BULL) {
   vi.stubGlobal("fetch", serve(animal));
   view();
 
-  await user.type(screen.getByLabelText(/^Name, number or tattoo/), "Montego");
+  await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
   await user.click(screen.getByRole("button", { name: "Search" }));
 
   // Out of the results list: the name appears again in the panel it opens.
@@ -152,10 +159,136 @@ describe("Arriving from the global search", () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByLabelText(/^Name, number or tattoo/)).toHaveValue("Montego");
+    expect(screen.getByLabelText(/^Name, registration number or tattoo/)).toHaveValue("Montego");
     const results = await screen.findByRole("list", { name: /Catalog search results/ });
     expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
-    expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetcher).mock.calls[0]?.[0]).toContain("text=Montego");
+    expect(searches(fetcher)).toHaveLength(1);
+    expect(searches(fetcher)[0]).toContain("text=Montego");
+  });
+});
+
+describe("Searching as you type", () => {
+  it("searches the words once typing pauses, with no button pressed", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "MA364424");
+
+    const results = await screen.findByRole("list", { name: /Catalog search results/ });
+    expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
+    // One search for the whole number, not one per keystroke.
+    expect(searches(fetcher)).toHaveLength(1);
+    expect(searches(fetcher)[0]).toContain("text=MA364424");
+  });
+
+  it("does not search a lone letter", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "M");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(searches(fetcher)).toHaveLength(0);
+  });
+
+  it("shows more down the same list when there are more", async () => {
+    const second = { ...BULL, name: "ZNT Montego Bay II", regNumber: "MA364425" };
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("offset=1") ? { found: [second], total: 2 } : { found: [BULL], total: 2 },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
+    await user.click(await screen.findByRole("button", { name: "Show 1 more" }));
+
+    const results = await screen.findByRole("list", { name: /Catalog search results/ });
+    expect(await within(results).findByRole("button", { name: second.name })).toBeTruthy();
+    expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
+  });
+});
+
+describe("The breed filter", () => {
+  it("lists the breeds the catalog holds, not only the ones the app knew", async () => {
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("/api/registry/breeds")
+          ? { breeds: ["Angus", "Limousin", "Simmental"] }
+          : { found: [], total: 0 },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal("fetch", fetcher);
+    view();
+
+    const select = screen.getByLabelText("Breed");
+    expect(await within(select).findByRole("option", { name: "Simmental" })).toBeTruthy();
+    expect(within(select).getByRole("option", { name: "Limousin" })).toBeTruthy();
+  });
+});
+
+describe("More filters", () => {
+  it("browses by filters alone, with nothing typed", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.selectOptions(screen.getByLabelText("Color"), "Black");
+    await user.click(screen.getByRole("button", { name: "Polled" }));
+    await user.type(screen.getByLabelText("Born in or after"), "2019");
+
+    await screen.findByRole("list", { name: /Catalog search results/ });
+    const last = new URL(searches(fetcher).at(-1) ?? "", "http://x");
+    expect(last.searchParams.get("text")).toBeNull();
+    expect(last.searchParams.get("color")).toBe("Black");
+    expect(last.searchParams.get("horns")).toBe("polled");
+    expect(last.searchParams.get("bornFrom")).toBe("2019");
+    // A half-typed year is no bound at all, not year 201.
+    expect(searches(fetcher).some((url) => url.includes("bornFrom=201&"))).toBe(false);
+  });
+
+  it("narrows typed words to clean tests and a breed share", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.click(screen.getByRole("button", { name: "Tested free of everything" }));
+    await user.selectOptions(screen.getByLabelText("Breed in the composition"), "Maine-Anjou");
+    await user.selectOptions(screen.getByLabelText("At least this much"), "75");
+
+    await screen.findByRole("list", { name: /Catalog search results/ });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const last = new URL(searches(fetcher).at(-1) ?? "", "http://x");
+    expect(last.searchParams.get("text")).toBe("Montego");
+    expect(last.searchParams.get("clean")).toBe("1");
+    expect(last.searchParams.get("breed")).toBe("Maine-Anjou");
+    expect(last.searchParams.get("percent")).toBe("75");
+    // The button says how many are on, so a folded panel still shows it is narrowing.
+    expect(screen.getByRole("button", { name: /More filters 2/ })).toBeTruthy();
+  });
+
+  it("clears every filter with Clear", async () => {
+    vi.stubGlobal("fetch", serve(BULL));
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.click(screen.getByRole("button", { name: "Horned" }));
+    await user.click(await screen.findByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("button", { name: "Horned" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
   });
 });

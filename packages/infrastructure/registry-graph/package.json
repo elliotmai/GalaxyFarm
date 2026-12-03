@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@galaxy-farm/core": "workspace:*",
-    "@galaxy-farm/module-cattle": "workspace:*"
+    "@galaxy-farm/module-cattle": "workspace:*",
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

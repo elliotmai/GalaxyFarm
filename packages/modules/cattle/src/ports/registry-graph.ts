@@ -44,8 +44,42 @@ export interface RegistryQuery {
    * perfectly ordinary and is nonsense.
    */
   readonly sex?: "male" | "female" | undefined;
+  /**
+   * Part of the color as the papers print it, any case: "black" matches
+   * "Black", "BLACK" and "Black Baldy". Registries spell colors their own way,
+   * so this is a contains test rather than a fixed list.
+   */
+  readonly color?: string | undefined;
+  /** Polled, horned or scurred, read from the first letter the papers print. */
+  readonly horns?: "polled" | "horned" | "scurred" | undefined;
+  /** Born in or after this year. */
+  readonly bornFrom?: number | undefined;
+  /** Born in or before this year. */
+  readonly bornTo?: number | undefined;
+  /**
+   * Only animals tested free of every defect on their papers.
+   *
+   * At least one test, and every test free. Untested animals are left out:
+   * on a place whose rule is that no carrier comes onto it, "nothing on file"
+   * is not the same as clean.
+   */
+  readonly clean?: boolean | undefined;
+  /**
+   * At least this share of one breed. The breed is a name ("Chianina") or a
+   * composition code ("MA"); every code that means it counts. 50 means half
+   * or more.
+   */
+  readonly breedShare?: { readonly breed: string; readonly percent: number } | undefined;
   /** A page's worth. The catalog is far too large to hand over whole. */
   readonly limit?: number | undefined;
+  /**
+   * How many of the best matches to skip, for "Show more".
+   *
+   * Matches come back best first (an exact registration number, then an exact
+   * name, then names that start with the words, then names that merely contain
+   * them), so the next page carries on down the same order.
+   */
+  readonly offset?: number | undefined;
   /**
    * The page alone, without the counts around it.
    *
@@ -144,6 +178,16 @@ export interface RegistrySearchResult {
    * never read off a page.
    */
   readonly excludedByFilters: number;
+  /**
+   * The total is a floor, not a count.
+   *
+   * A search for a word as common as "red" matches tens of thousands of the
+   * 1.4 million animals in the crawl. Counting every one of them is a scan of
+   * the whole crawl, which is what made the search slow. So past a ceiling the
+   * search stops looking and says "1,000+" rather than a number it never
+   * finished counting. The best matches are still found first.
+   */
+  readonly atLeast?: boolean | undefined;
 }
 
 export interface RegistryGraph {
@@ -166,6 +210,16 @@ export interface RegistryGraph {
    * filters. Optional, so a catalog without it falls back to `search`.
    */
   lookup?(text: string, limit: number): Promise<readonly RegistryAnimal[]>;
+
+  /**
+   * The breeds the catalog holds papers for, by name, for the breed filter.
+   *
+   * Read from the catalog rather than written down, because the crawler adds
+   * associations as it reaches them (Simmental, Limousin, Braunvieh...) and a
+   * filter that lags behind hides them. Optional: a caller falls back to the
+   * registries this app knows.
+   */
+  breeds?(): Promise<readonly string[]>;
 
   /** One animal by the number that identifies it. */
   get(association: string, regNumber: string): Promise<RegistryAnimal | undefined>;
