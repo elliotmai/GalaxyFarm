@@ -4,6 +4,7 @@ import { can } from "@galaxy-farm/core";
 
 import { OfficeScreen } from "@/app/(breeder)/breeder/office/office-screen";
 import { KioskBackLink } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { KioskWeather } from "@/app/(kiosk)/kiosk/_components/kiosk-weather";
 import { currentActor } from "@/lib/auth";
 
 export const metadata = { title: "ZNT Office" };
@@ -21,9 +22,10 @@ export default async function KioskOfficePage() {
 
   // The way back to the boards, like every other board: nobody gets stuck.
   return (
-    <div className="flex flex-col gap-density">
-      <KioskBackLink />
-      <OfficeScreen propertyId={actor.propertyId} />
-    </div>
+    <OfficeScreen
+      propertyId={actor.propertyId}
+      leading={<KioskBackLink />}
+      trailing={<KioskWeather />}
+    />
   );
 }
