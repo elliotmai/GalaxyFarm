@@ -182,6 +182,22 @@ describe("the record it would write", () => {
     expect(record.registrations).toEqual([{ association: "Maine-Anjou", regNumber: "1" }]);
   });
 
+  it("keeps no more papers than a record holds, its own number first", () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({
+      association: "Angus",
+      regNumber: String(1000 + n),
+    }));
+    const plan = planCatalogImport(
+      cataloged({ name: "FAMOUS", association: "Angus", regNumber: "1011", registrations: many }),
+      [],
+      [],
+    );
+    const record = catalogRecord(plan.rows[0] as never);
+
+    expect(record.registrations).toHaveLength(8);
+    expect(record.registrations?.[0]).toEqual({ association: "Angus", regNumber: "1011" });
+  });
+
   it("says where it came from and which slot it filled", () => {
     const plan = planCatalogImport(montego, above, []);
     const sire = plan.rows.find((row) => row.position === "sire");
