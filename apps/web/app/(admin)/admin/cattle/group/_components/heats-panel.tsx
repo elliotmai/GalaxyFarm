@@ -1,5 +1,6 @@
 "use client";
 
+import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 
 import { Button, EmptyState, Pill, Section, TextInput, useToast } from "@galaxy-farm/ui";
@@ -24,6 +25,7 @@ import {
   ownerCowLabel,
   TAG_TILE,
 } from "./format";
+import { heatReport } from "./heat-report";
 import type { GroupApi, HeatKind } from "./use-group";
 
 /**
@@ -37,6 +39,8 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  // The text, shown to select by hand when the browser would not copy it.
+  const [unsent, setUnsent] = useState<string | undefined>(undefined);
 
   const now = new Date();
   const herd = groupCattle(facts);
@@ -64,6 +68,20 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const shown = herdByOwner.reduce((sum, band) => sum + band.cows.length, 0);
 
   const at = () => fromDateTimeInput(when) ?? new Date();
+
+  /** The heats as a text for Dad, who breeds them and won't open the app. */
+  async function copyHeats() {
+    const text = heatReport(facts, api.contacts, new Date());
+    if (text === undefined) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setUnsent(undefined);
+      show({ message: "Heats copied. Paste them into a text to Dad.", tone: "success" });
+    } catch {
+      setUnsent(text);
+      show({ message: "Could not copy. Select the text below instead.", tone: "warning" });
+    }
+  }
 
   async function heat(kind: HeatKind) {
     if (cow === undefined) return;
@@ -221,6 +239,14 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
       <Section
         title="Needs bred"
         description="Standing heats first. Breed about twelve hours after she was first seen."
+        actions={
+          inHeat.length === 0 ? undefined : (
+            <Button onClick={() => void copyHeats()}>
+              <ClipboardText aria-hidden focusable="false" size="1.15em" weight="bold" />
+              Copy heats
+            </Button>
+          )
+        }
       >
         {inHeat.length === 0 ? (
           <p className="text-muted">Nobody in heat right now.</p>
@@ -253,6 +279,16 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
               </li>
             ))}
           </ul>
+        )}
+        {unsent === undefined || inHeat.length === 0 ? null : (
+          <textarea
+            readOnly
+            aria-label="Heats to send"
+            value={unsent}
+            rows={Math.min(16, unsent.split("\n").length)}
+            onFocus={(event) => event.currentTarget.select()}
+            className="mt-3 w-full rounded-density border border-rule bg-canvas p-3 font-mono text-sm text-ink"
+          />
         )}
         {watch.length === 0 ? null : (
           <p className="mt-3 text-sm text-muted">
