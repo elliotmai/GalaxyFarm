@@ -304,3 +304,16 @@ describe("what the sheet does not do", () => {
     expect(derived[0]?.detail).toBe("40 lb Coastal hay · 40 lb Senior pellets");
   });
 });
+
+describe("customer cattle in a feeding line", () => {
+  it("names a customer's animal by the label it is given", () => {
+    const text = feedingChoreText({
+      zones: ZONES,
+      feeds: FEEDS,
+      animals: [{ id: COMET, name: "Paisley", tagNumber: "75" }],
+      labelOf: () => "Green 75",
+    });
+    const sentence = text.line(line(), plan({ animalIds: [COMET], lines: [line()] }));
+    expect(sentence).toContain("for Green 75");
+  });
+});

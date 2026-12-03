@@ -50,21 +50,29 @@ const FREQUENCY_SUFFIX: Readonly<Record<string, string>> = {
  * somebody actually uses, so the chore repeats it rather than converting.
  */
 
-export function feedingChoreText({
+export function feedingChoreText<A extends Pick<Animal, "id" | "name" | "tagNumber"> = Animal>({
   zones,
   feeds,
   animals = [],
+  labelOf,
 }: {
   readonly zones: readonly Zone[];
   readonly feeds: readonly FeedType[];
   /** For naming who a line is for when a trip feeds more than one plan. */
-  readonly animals?: readonly Pick<Animal, "id" | "name" | "tagNumber">[];
+  readonly animals?: readonly A[];
+  /** How an animal is named; a customer's by tag color and number. */
+  readonly labelOf?: (animal: A) => string;
   /** Accepted and ignored: a plan names its animals, not the place. */
   readonly propertyId?: Ulid;
 }): FeedingChoreText {
   const zoneById = new Map(zones.map((zone) => [zone.id, zone]));
   const feedById = new Map(feeds.map((feed) => [feed.id, feed]));
-  const nameOf = new Map(animals.map((animal) => [animal.id, displayNameOr(animal, "one")]));
+  const nameOf = new Map(
+    animals.map((animal) => [
+      animal.id,
+      labelOf === undefined ? displayNameOr(animal, "one") : labelOf(animal),
+    ]),
+  );
 
   return {
     zone: (zoneId: Ulid) => zoneById.get(zoneId)?.name ?? "a pen",

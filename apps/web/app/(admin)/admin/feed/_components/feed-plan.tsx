@@ -58,6 +58,7 @@ export function PlanView({
   loading,
   onAdd,
   onAdjust,
+  labelOf,
 }: {
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly FeedType[];
@@ -69,6 +70,8 @@ export function PlanView({
   readonly loading: boolean;
   readonly onAdd: () => void;
   readonly onAdjust: (plan: FeedingPlan) => void;
+  /** Names customers' cattle the way the farm says them. */
+  readonly labelOf?: (animal: Animal) => string;
 }) {
   if (loading) return <p className="text-muted">Looking…</p>;
 
@@ -140,7 +143,7 @@ export function PlanView({
                       {together ? <Pill tone="action">Together</Pill> : null}
                     </span>
                     <span className="text-sm text-muted">
-                      {line(membersLabel(plan, animals, flocks), where && `at ${where}`)}
+                      {line(membersLabel(plan, animals, flocks, labelOf), where && `at ${where}`)}
                     </span>
                     {plan.specialNotes === undefined ? null : (
                       <span className="text-sm text-muted">{plan.specialNotes}</span>

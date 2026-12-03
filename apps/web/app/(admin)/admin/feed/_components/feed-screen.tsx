@@ -14,6 +14,7 @@ import {
   type Task,
   type Ulid,
   type Zone,
+  isOnFarm,
 } from "@galaxy-farm/core";
 
 import {
@@ -30,6 +31,7 @@ import { useShareSummary } from "@/app/(admin)/_components/share-button";
 import { toggleChore } from "@/lib/chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 import { KitHeader } from "../../equipment/_components/kit-controls";
@@ -113,6 +115,7 @@ export function FeedScreen({
   const { records: zones } = useRecords<Zone>("zones", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
+  const label = useAnimalLabel(propertyId);
 
   const [view, setView] = useState<FeedView>(initialView);
   const [panel, setPanel] = useState<Panel | undefined>();
@@ -128,10 +131,7 @@ export function FeedScreen({
    */
   const minute = Math.floor(now.getTime() / 60_000);
   const activePlans = useMemo(() => plans.filter((plan) => plan.active), [plans]);
-  const liveAnimals = useMemo(
-    () => animals.filter((animal) => animal.status === "active"),
-    [animals],
-  );
+  const liveAnimals = useMemo(() => animals.filter((animal) => isOnFarm(animal)), [animals]);
 
   /** The animals on the place — the only ones a plan's feed is drawn for. */
   const animalScopes = useMemo(
@@ -189,12 +189,17 @@ export function FeedScreen({
   const feedings = useMemo(() => {
     const at = new Date(minute * 60_000);
     const day = startOfDay(at);
-    const derived = feedingChoresFor(plans, feedingChoreText({ zones, feeds, animals }), day, at);
+    const derived = feedingChoresFor(
+      plans,
+      feedingChoreText({ zones, feeds, animals, labelOf: label }),
+      day,
+      at,
+    );
     // Only the feeding rows go in. The sheet otherwise carries every chore
     // still owed from any day before, to be thrown away by the filter after.
     const feedingTasks = tasks.filter((task) => task.sourceKey?.startsWith("feeding:"));
     return choreDaySheet({ tasks: feedingTasks, templates: [], derived }, day, at);
-  }, [plans, zones, feeds, propertyId, tasks, minute]);
+  }, [plans, zones, feeds, animals, label, propertyId, tasks, minute]);
   const fed = feedings.filter((entry) => entry.completedAt !== undefined).length;
 
   // The feeding round, as somebody covering it needs it: when, which ration,
@@ -325,6 +330,7 @@ export function FeedScreen({
                 </>
               ) : view === "plan" ? (
                 <PlanView
+                  labelOf={label}
                   plans={plans}
                   feeds={feeds}
                   animals={animals}
@@ -410,6 +416,7 @@ export function FeedScreen({
                             />
                           ) : (
                             <CostPerHeadTab
+                              labelOf={label}
                               feeds={feeds}
                               plans={activePlans}
                               purchases={purchases}

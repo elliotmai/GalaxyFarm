@@ -247,6 +247,7 @@ const PERIODS = [
  * ends up on somebody's invoice and has to be defensible line by line.
  */
 export function CostPerHeadTab({
+  labelOf = displayName,
   feeds,
   plans,
   purchases,
@@ -260,6 +261,8 @@ export function CostPerHeadTab({
   readonly scopes: readonly { id: Ulid }[];
   /** Accepted for callers that still pass it. */
   readonly propertyId?: Ulid;
+  /** Names customers' cattle the way the farm says them. */
+  readonly labelOf?: (animal: Animal) => string;
 }) {
   const [days, setDays] = useState(30);
 
@@ -289,7 +292,7 @@ export function CostPerHeadTab({
           <span className="text-muted">Unknown</span>
         ) : (
           <span className="flex flex-wrap items-center gap-2">
-            {displayName(animal)}
+            {labelOf(animal)}
             {animal.ownership === "client" ? <Pill tone="identity">client</Pill> : null}
           </span>
         );

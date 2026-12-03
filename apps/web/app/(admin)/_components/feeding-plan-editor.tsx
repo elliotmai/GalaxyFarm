@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useId, useMemo, useState } from "react";
 
 import {
@@ -114,8 +115,10 @@ export function usePlanFlocks(propertyId: Ulid): PlanFlock[] {
 /** "Max and Bella", "14 cattle", "Layers — 12 birds". */
 export function membersLabel(
   plan: Pick<FeedingPlan, "animalIds" | "flockIds" | "species">,
-  animals: readonly Pick<Animal, "id" | "name" | "tagNumber" | "status">[],
+  animals: readonly Animal[],
   flocks: readonly PlanFlock[] = [],
+  /** How an animal is named: a customer's by tag color and number, not just her tag. */
+  labelOf: (animal: Animal) => string = displayName,
 ): string {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
   const fed = animalsOf(plan)
@@ -128,7 +131,7 @@ export function membersLabel(
   const parts = [
     ...birds.map((flock) => `${flock.name} — ${flock.heads} birds`),
     ...(fed.length <= 4
-      ? fed.map(displayName)
+      ? fed.map((animal) => labelOf(animal))
       : [`${fed.length} ${SPECIES_LABELS[plan.species].toLowerCase()}`]),
   ];
   if (parts.length > 0) return nameList(parts);
@@ -343,6 +346,7 @@ export function FeedingPlanEditor({
   readonly onDeleted?: () => void;
 }) {
   const { api, toggle, remove } = usePlanActions(propertyId, actorId);
+  const label = useAnimalLabel(propertyId);
   const { show } = useToast();
   const formId = useId();
   const placesId = useId();
@@ -386,8 +390,8 @@ export function FeedingPlanEditor({
           (animal) =>
             animal.species === species && (isOnFarm(animal) || animalIds.includes(animal.id)),
         )
-        .sort((left, right) => displayName(left).localeCompare(displayName(right))),
-    [animals, species, animalIds],
+        .sort((left, right) => label(left).localeCompare(label(right))),
+    [animals, species, animalIds, label],
   );
   const flockCandidates = flocks.filter((flock) => flock.species === species);
 
@@ -619,7 +623,7 @@ export function FeedingPlanEditor({
               {candidates.map((animal) => (
                 <Checkbox
                   key={animal.id}
-                  label={displayName(animal)}
+                  label={label(animal)}
                   checked={animalIds.includes(animal.id)}
                   onChange={() => setAnimalIds(toggleIn(animalIds, animal.id))}
                 />
