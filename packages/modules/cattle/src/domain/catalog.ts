@@ -50,6 +50,16 @@ export interface CatalogRow {
   readonly generation: number;
   /** The record this already is, if it is one. */
   readonly match?: ImportMatch | undefined;
+  /**
+   * Keys of other catalog entries for the same slot, folded into this row.
+   *
+   * The herdbooks are crawled registry by registry, so one cow can sit in the
+   * catalog twice (an Angus entry and a Maine-Anjou one, spelled a little
+   * differently) and a pedigree can name both as the sire's dam. A slot holds
+   * one animal, so the first is kept and a calf that names her by the other
+   * entry's number still finds her.
+   */
+  readonly aliases?: readonly string[] | undefined;
 }
 
 export interface CatalogPlan {
@@ -100,6 +110,7 @@ export function planCatalogImport(
 
   const seen = new Set<string>();
   const rows: CatalogRow[] = [];
+  const bySlot = new Map<string, { aliases: string[] }>();
 
   const add = (animal: RegistryAnimal, generation: number, position?: string): void => {
     const key = catalogKey(animal.association, animal.regNumber);
@@ -116,6 +127,14 @@ export function planCatalogImport(
     if (keys.some((entry) => seen.has(entry))) return;
     for (const entry of keys) seen.add(entry);
 
+    // A second animal in a slot already filled is the same animal entered
+    // twice. Created as well, he would be a record nothing points at.
+    const slot = position === undefined ? undefined : bySlot.get(position);
+    if (slot !== undefined) {
+      slot.aliases.push(...keys);
+      return;
+    }
+
     const match = matchCandidate(
       {
         name: animal.name,
@@ -128,12 +147,15 @@ export function planCatalogImport(
       index,
     );
 
+    const aliases: string[] = [];
+    if (position !== undefined) bySlot.set(position, { aliases });
     rows.push({
       key,
       animal,
       generation,
       ...(position === undefined ? {} : { position }),
       ...(match === undefined ? {} : { match }),
+      aliases,
     });
   };
 

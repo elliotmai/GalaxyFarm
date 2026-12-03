@@ -106,6 +106,26 @@ describe("planning a copy", () => {
     expect(monopoly[0]?.position).toBe("sire");
   });
 
+  it("keeps one animal per slot when the catalog names two", () => {
+    // The same cow entered in two herdbooks and never joined up. Both come
+    // back as the dam; creating both leaves a record nothing points at.
+    const doubled = [
+      ...above,
+      {
+        ...cataloged({ name: "ZNT JENNA  707T", regNumber: "9001", association: "Chianina" }),
+        position: "dam",
+        generation: 1,
+      },
+    ];
+
+    const plan = planCatalogImport(montego, doubled, []);
+
+    expect(plan.rows.filter((row) => row.position === "dam")).toHaveLength(1);
+    expect(plan.rows.find((row) => row.position === "dam")?.aliases).toEqual([
+      catalogKey("Chianina", "9001"),
+    ]);
+  });
+
   it("recognizes an animal already on file by registry and number", () => {
     const onFile = external({
       name: "ZNT JENNA 707T",
