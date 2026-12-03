@@ -105,9 +105,16 @@ export function planCatalogImport(
     const key = catalogKey(animal.association, animal.regNumber);
     // The nearest appearance wins. A bull who is both the sire and the dam's
     // sire is one animal, and the row that names him "sire" is the more useful
-    // of the two to look at.
-    if (seen.has(key)) return;
-    seen.add(key);
+    // of the two to look at. He can also come back once per registration he
+    // holds (Angus and Shorthorn papers, say), so any of his numbers counts.
+    const keys = [
+      key,
+      ...(animal.registrations ?? []).map((entry) =>
+        catalogKey(entry.association, entry.regNumber),
+      ),
+    ];
+    if (keys.some((entry) => seen.has(entry))) return;
+    for (const entry of keys) seen.add(entry);
 
     const match = matchCandidate(
       {

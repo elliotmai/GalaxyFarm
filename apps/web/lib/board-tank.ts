@@ -3,6 +3,7 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   breedsFromNote,
   canBe,
+  catalogKey,
   catalogParentPatch,
   catalogRecord,
   externalAnimalSchema,
@@ -629,18 +630,28 @@ export function buildImport(
   const ids = new Map<string, Ulid>();
   const reusedRecord = new Map<string, ExternalAnimal>();
   const suggested: string[] = [];
+  // A calf names its parent by whichever of his numbers the catalog lists
+  // first, which need not be the one his row is keyed by, so every number he
+  // holds points at the same record.
+  const remember = (row: (typeof rows)[number], id: Ulid): void => {
+    ids.set(row.key, id);
+    for (const entry of row.animal.registrations ?? []) {
+      const key = catalogKey(entry.association, entry.regNumber);
+      if (!ids.has(key)) ids.set(key, id);
+    }
+  };
   rows.forEach((row, n) => {
     const match = row.match;
     const agreed =
       match !== undefined && (match.confidence === "certain" || options.mergeSuggested);
     const record = agreed ? byId.get(match.existingId) : undefined;
     if (record !== undefined) {
-      ids.set(row.key, record.id);
+      remember(row, record.id);
       reusedRecord.set(row.key, record);
       return;
     }
     if (match !== undefined) suggested.push(`${row.animal.name} looks like ${match.existingName}`);
-    ids.set(row.key, keyedId(options.key, options.at, n));
+    remember(row, keyedId(options.key, options.at, n));
   });
 
   const writes: RecordWrite[] = [];

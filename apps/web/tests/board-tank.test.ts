@@ -238,6 +238,54 @@ describe("linking a bull's straws", () => {
     ]);
   });
 
+  it("brings an ancestor with two sets of papers across once, joined by either number", async () => {
+    // The catalog returns the sire once per registration, and the calf names
+    // him by the number his row is not keyed by.
+    const papers = [
+      { association: "Shorthorn", regNumber: "X3000001" },
+      { association: "Maine-Anjou", regNumber: "MA300001" },
+    ];
+    const twoPapers: RegistryGraph = {
+      ...graph,
+      get: async () => ({ ...montego, sire: { association: "Shorthorn", regNumber: "X3000001" } }),
+      pedigree: async () => [
+        { ...montegoSire, registrations: papers, position: "sire", generation: 1 },
+        {
+          ...montegoSire,
+          association: "Shorthorn",
+          regNumber: "X3000001",
+          registrations: papers,
+          position: "sire",
+          generation: 1,
+        },
+      ],
+    };
+    const outcome = await linkBoardTank(
+      token,
+      {
+        sire: "montego bay",
+        association: "Maine-Anjou",
+        regNumber: "MA400001",
+        key: "link-papers",
+      },
+      new Date(1_000),
+      {} as never,
+      twoPapers,
+    );
+    expect(outcome.ok).toBe(true);
+    const created = (state.writes[0] ?? []).filter(
+      (w) => w.entity === "externalAnimals" && w.operation === "create",
+    );
+    expect(created.map((w) => (w.after as ExternalAnimal).name)).toEqual([
+      "Old Sire",
+      "ZNT Montego Bay",
+    ]);
+    expect((created[1]?.after as ExternalAnimal).sire).toEqual({
+      kind: "external",
+      id: created[0]?.recordId,
+    });
+  });
+
   it("links to a record on file, and refuses a vague or unknown ask", async () => {
     const outcome = await linkBoardTank(
       token,
