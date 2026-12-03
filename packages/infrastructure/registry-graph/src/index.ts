@@ -429,7 +429,9 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       // Only the page is required. A count that times out or fails leaves its
       // figure at what the page itself shows, rather than failing the search.
       const count = (statement: string): Promise<Row[]> =>
-        run(statement, parameters, COUNT_TIMEOUT_MS).catch(() => []);
+        query.pageOnly === true
+          ? Promise.resolve([])
+          : run(statement, parameters, COUNT_TIMEOUT_MS).catch(() => []);
 
       const [counted, page, unpapered, textOnly] = await Promise.all([
         count(

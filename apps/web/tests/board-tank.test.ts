@@ -155,6 +155,34 @@ describe("who an unlinked bull could be", () => {
     expect(result.catalog).toBe("searched");
   });
 
+  it("answers on time from the records on file when the catalog is slow", async () => {
+    vi.useFakeTimers();
+    try {
+      const slow: RegistryGraph = { ...graph, search: () => new Promise(() => {}) };
+      const pending = boardTankMatches(token, {}, {} as never, slow);
+      await vi.advanceTimersByTimeAsync(6_000);
+      const result = await pending;
+      expect(result.catalog).toBe("partial");
+      const hawk = result.bulls.find((bull) => bull.sire === "Black Hawk");
+      expect(hawk).toMatchObject({ catalogSearched: false });
+      expect(hawk?.matches[0]).toMatchObject({ source: "on_file" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks the catalog for the page alone", async () => {
+    const asked: unknown[] = [];
+    await boardTankMatches(token, { sire: "hawk" }, {} as never, {
+      ...graph,
+      search: async (query) => {
+        asked.push(query);
+        return graph.search(query);
+      },
+    });
+    expect(asked).toEqual([{ text: "black hawk", limit: 10, pageOnly: true }]);
+  });
+
   it("still answers from the records on file with no catalog", async () => {
     const result = await boardTankMatches(token, { sire: "hawk" }, {} as never, undefined);
     expect(result.catalog).toBe("not_connected");

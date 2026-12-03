@@ -249,6 +249,16 @@ describe("searching", () => {
     expect(result.unpapered).toBe(2);
   });
 
+  it("asks only for the page when told to, with no scans for the counts", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(ANIMAL_FIELDS, [montegoBay]));
+
+    const result = await graphFor(fetch as never).search({ text: "montego", pageOnly: true });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.found.map((animal) => animal.name)).toEqual(["ZNT MONTEGO BAY 901W"]);
+    expect(result.total).toBe(1);
+  });
+
   it("does not count an animal that has papers as unpapered", async () => {
     const fetch = vi
       .fn()
