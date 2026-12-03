@@ -14,6 +14,7 @@ import {
 import {
   applyUpdate,
   applyWhenIdle,
+  isStaleActionError,
   shouldReloadOnControllerChange,
   watchForUpdates,
 } from "@/lib/sw-update";
@@ -130,6 +131,36 @@ export function PwaShell({ unattended = false, offerInstall = true }: PwaShellPr
     if (registered !== undefined) applyUpdate(registered);
   }, []);
 
+  /**
+   * A save refused because the server is a newer build than this page (see
+   * `isStaleActionError`). Said out loud, because otherwise it is lost in
+   * silence, and the way out is the same reload the update bar offers.
+   */
+  const [staleSave, setStaleSave] = useState(false);
+  useEffect(() => {
+    const onRejection = (event: PromiseRejectionEvent): void => {
+      if (!isStaleActionError(event.reason)) return;
+      event.preventDefault();
+      setStaleSave(true);
+      // Fetch the new build now, so the reload lands on it.
+      void registration.current?.update().catch(() => undefined);
+    };
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => window.removeEventListener("unhandledrejection", onRejection);
+  }, []);
+
+  const reloadAfterStaleSave = useCallback(() => {
+    const registered = registration.current;
+    // A waiting build takes over and the controller change reloads; with none
+    // waiting, a plain reload fetches the new pages from the server.
+    if (registered === undefined || !applyUpdate(registered)) window.location.reload();
+  }, []);
+
+  useEffect(() => {
+    // Nobody is there to read a message on a barn wall: just reload.
+    if (staleSave && unattended) reloadAfterStaleSave();
+  }, [staleSave, unattended, reloadAfterStaleSave]);
+
   useEffect(() => {
     if (!updateReady || !unattended) return;
     return applyWhenIdle(apply);
@@ -137,7 +168,8 @@ export function PwaShell({ unattended = false, offerInstall = true }: PwaShellPr
 
   return (
     <>
-      {updateReady && !unattended ? <UpdateBar onReload={apply} /> : null}
+      {staleSave && !unattended ? <StaleSaveBar onReload={reloadAfterStaleSave} /> : null}
+      {updateReady && !unattended && !staleSave ? <UpdateBar onReload={apply} /> : null}
       {offerInstall ? <InstallBar /> : null}
     </>
   );
@@ -156,6 +188,22 @@ function UpdateBar({ onReload }: { readonly onReload: () => void }) {
         A newer version of the app is ready.
         <span className="block text-muted">
           Nothing you have logged is affected — it is on this device already.
+        </span>
+      </p>
+      <Button variant="primary" onClick={onReload}>
+        Reload
+      </Button>
+    </div>
+  );
+}
+
+function StaleSaveBar({ onReload }: { readonly onReload: () => void }) {
+  return (
+    <div role="alert" className={BAR}>
+      <p className="text-sm">
+        That save didn’t go through.
+        <span className="block text-muted">
+          The app was updated while this page was open. Reload, then save it again.
         </span>
       </p>
       <Button variant="primary" onClick={onReload}>

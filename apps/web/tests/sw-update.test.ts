@@ -324,3 +324,15 @@ describe("shouldReloadOnControllerChange", () => {
     expect(shouldReloadOnControllerChange(true, true)).toBe(false);
   });
 });
+
+describe("isStaleActionError", () => {
+  it("knows a save refused by a newer build, by name or by Next's message", async () => {
+    const { isStaleActionError } = await import("../lib/sw-update.js");
+    expect(isStaleActionError(Object.assign(new Error("x"), { name: "UnrecognizedActionError" }))).toBe(true);
+    expect(isStaleActionError(new Error('Server Action "7f1c" was not found on the server.'))).toBe(true);
+    expect(isStaleActionError(new Error("Failed to find Server Action \"7f1c\"."))).toBe(true);
+    expect(isStaleActionError(new TypeError("Failed to fetch"))).toBe(false);
+    expect(isStaleActionError("UnrecognizedActionError")).toBe(false);
+    expect(isStaleActionError(null)).toBe(false);
+  });
+});
