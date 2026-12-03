@@ -17,7 +17,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { eggChoresFor } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
-import { collapseFeedingRounds, type FeedingRound } from "@/lib/feeding-rounds";
+import { cattleFeedingKeys, collapseFeedingRounds, type FeedingRound } from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
 
@@ -26,7 +26,7 @@ import { useWeatherChores } from "@/lib/use-weather-chores";
  *
  * One derivation for the chores board and the home screen's count, so the
  * number on the tile is the number on the board behind it. Feeding comes as
- * one round per part of the day; the pens are on the Feed Room board.
+ * one round per part of the day for the cattle; the pens are on the Feed Room board.
  */
 export function useTodayChores(propertyId: Ulid): {
   readonly entries: readonly ChoreEntry[];
@@ -75,7 +75,7 @@ export function useTodayChores(propertyId: Ulid): {
       today,
       today,
     );
-    return collapseFeedingRounds(sheet);
+    return collapseFeedingRounds(sheet, cattleFeedingKeys(plans, today));
   }, [
     tasks,
     templates,
