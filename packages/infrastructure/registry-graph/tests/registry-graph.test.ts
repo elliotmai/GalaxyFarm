@@ -587,6 +587,26 @@ describe("walking a pedigree", () => {
     expect(found[0]?.generation).toBe(2);
   });
 
+  it("keeps an ancestor once, at his nearest slot, however many papers he holds", async () => {
+    const otherPapers = [...montegoBay];
+    otherPapers[1] = "Angus";
+    otherPapers[2] = "AN111";
+    const fetch = vi.fn().mockResolvedValue(
+      reply(
+        [...ANIMAL_FIELDS, "steps", "generation"],
+        [
+          [...montegoBay, ["SIRE_OF"], 1],
+          [...otherPapers, ["SIRE_OF"], 1],
+          [...montegoBay, ["SIRE_OF", "DAM_OF"], 2],
+        ],
+      ),
+    );
+
+    const found = await graphFor(fetch as never).pedigree("Maine-Anjou", "402303", 5);
+
+    expect(found.map((entry) => entry.position)).toEqual(["sire"]);
+  });
+
   it("never walks further than the catalog is asked to", async () => {
     // A mistyped registration can make an animal its own grandsire, and an
     // unbounded walk on that never returns.

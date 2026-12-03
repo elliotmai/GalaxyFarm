@@ -546,7 +546,9 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
         { association: graphAssociation(association), regNumber },
       );
 
-      return rows
+      // One row per registration the ancestor holds; the query orders by
+      // generation, so keeping the first keeps his nearest position.
+      return oncePerAnimal(rows)
         .map((row) => {
           const animal = toAnimal(row);
           if (animal === undefined) return undefined;
