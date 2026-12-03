@@ -47,6 +47,14 @@ export interface RegistryQuery {
   /** A page's worth. The catalog is far too large to hand over whole. */
   readonly limit?: number | undefined;
   /**
+   * How many of the best matches to skip, for "Show more".
+   *
+   * Matches come back best first (an exact registration number, then an exact
+   * name, then names that start with the words, then names that merely contain
+   * them), so the next page carries on down the same order.
+   */
+  readonly offset?: number | undefined;
+  /**
    * The page alone, without the counts around it.
    *
    * Each count is a scan of the whole crawl. A screen wants them; a caller
@@ -144,6 +152,16 @@ export interface RegistrySearchResult {
    * never read off a page.
    */
   readonly excludedByFilters: number;
+  /**
+   * The total is a floor, not a count.
+   *
+   * A search for a word as common as "red" matches tens of thousands of the
+   * 1.4 million animals in the crawl. Counting every one of them is a scan of
+   * the whole crawl, which is what made the search slow. So past a ceiling the
+   * search stops looking and says "1,000+" rather than a number it never
+   * finished counting. The best matches are still found first.
+   */
+  readonly atLeast?: boolean | undefined;
 }
 
 export interface RegistryGraph {

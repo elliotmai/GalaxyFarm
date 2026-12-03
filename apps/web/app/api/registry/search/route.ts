@@ -44,6 +44,9 @@ export async function GET(request: Request) {
       ...(url.searchParams.get("limit") === null
         ? {}
         : { limit: Number(url.searchParams.get("limit")) }),
+      ...(url.searchParams.get("offset") === null
+        ? {}
+        : { offset: Number(url.searchParams.get("offset")) || 0 }),
     });
 
     return NextResponse.json(result);

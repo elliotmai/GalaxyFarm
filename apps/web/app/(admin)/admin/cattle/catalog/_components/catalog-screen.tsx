@@ -81,10 +81,26 @@ interface Found {
   readonly unpapered?: number;
   /** Matched the words, then removed by the registry or sex filter. */
   readonly excludedByFilters?: number;
+  /** The search stopped counting at its ceiling, so `total` is a floor. */
+  readonly atLeast?: boolean;
 }
 
-async function ask<T>(url: string): Promise<T> {
-  const response = await fetch(url);
+/** One page of results. "Show more" asks for the next one down the same order. */
+const PAGE = 25;
+
+/**
+ * How long the box waits after the last keystroke before it searches.
+ *
+ * Long enough that typing "MONTEGO" asks once rather than seven times, short
+ * enough that the list feels like it follows the typing.
+ */
+const TYPING_PAUSE_MS = 250;
+
+/** Fewer letters than this match too much of the crawl to be worth asking about. */
+const MIN_TYPED = 2;
+
+async function ask<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, signal === undefined ? undefined : { signal });
   const body = (await response.json()) as T & { error?: string };
 
   // The route's own words either way. A 503 here means the graph is not
@@ -208,52 +224,72 @@ export function CatalogScreen({
     { readonly id: Ulid; readonly name: string; readonly bull: boolean } | undefined
   >();
 
+  /** The search in flight, so a newer one can cancel it. */
+  const inFlight = useRef<AbortController | undefined>(undefined);
+
   /**
-   * Search with what is in the box — or with `next`, when a chip has just
-   * changed the filters and the state holding them has not landed yet.
+   * Search with `next`, or fetch the page after the one on screen when
+   * `more` is set.
+   *
+   * A newer search cancels the one before it. Without that, a slow answer for
+   * "MON" can land after the quick one for "MONTEGO" and replace it, and the
+   * list shows results for words no longer in the box.
    */
-  const runSearch = useCallback(
-    async (next: SearchState = search) => {
-      setSearching(true);
-      setError(undefined);
-      setOpened(undefined);
+  const runSearch = useCallback(async (next: SearchState, more?: { readonly after: Found }) => {
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
 
-      const query = new URLSearchParams();
-      if (next.text.trim() !== "") query.set("text", next.text.trim());
-      if (next.association !== "") query.set("association", next.association);
-      if (next.sex !== "") query.set("sex", next.sex);
+    setSearching(true);
+    setError(undefined);
+    if (more === undefined) setOpened(undefined);
 
-      try {
-        const answer = await ask<Found>(`/api/registry/search?${query.toString()}`);
-        setResult({ ...answer, found: answer.found.map(reviveRegistryAnimal) });
-      } catch (caught) {
-        setResult(undefined);
-        setError(caught instanceof Error ? caught.message : "That search did not work.");
-      } finally {
-        setSearching(false);
-      }
-    },
-    [search],
-  );
+    const query = new URLSearchParams();
+    if (next.text.trim() !== "") query.set("text", next.text.trim());
+    if (next.association !== "") query.set("association", next.association);
+    if (next.sex !== "") query.set("sex", next.sex);
+    query.set("limit", String(PAGE));
+    if (more !== undefined) query.set("offset", String(more.after.found.length));
 
-  // Arriving from the global search with words already typed: search them
-  // once, on the way in. A ref rather than an empty dependency list, so a
-  // re-render never searches a second time.
-  const arrived = useRef(false);
+    try {
+      const answer = await ask<Found>(
+        `/api/registry/search?${query.toString()}`,
+        controller.signal,
+      );
+      const found = answer.found.map(reviveRegistryAnimal);
+      setResult(
+        more === undefined
+          ? { ...answer, found }
+          : { ...more.after, found: [...more.after.found, ...found] },
+      );
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      if (more === undefined) setResult(undefined);
+      setError(caught instanceof Error ? caught.message : "That search did not work.");
+    } finally {
+      if (inFlight.current === controller) setSearching(false);
+    }
+  }, []);
+
+  /**
+   * Search as the box is typed in, and again whenever a filter changes.
+   *
+   * Arriving from the global search (`?text=`) is the same thing: the words
+   * are already in the box, so they are searched on the way in.
+   */
   useEffect(() => {
-    if (arrived.current) return;
-    arrived.current = true;
-    if ((initialText ?? "").trim() !== "") void runSearch();
-  }, [initialText, runSearch]);
+    if (search.text.trim().length < MIN_TYPED) {
+      inFlight.current?.abort();
+      setSearching(false);
+      return;
+    }
+    const timer = setTimeout(() => void runSearch(search), TYPING_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [search, runSearch]);
 
-  /**
-   * A filter changed. Once there are results on screen they are re-asked for
-   * straight away — a chip that lights up while the list under it still shows
-   * the old answer is a chip that appears not to work.
-   */
+  /** A filter changed. The effect above searches again with it. */
   const refilter = (next: SearchState): void => {
     setSearch(next);
-    if (result !== undefined) void runSearch(next);
   };
 
   const open = useCallback(
@@ -420,7 +456,7 @@ export function CatalogScreen({
           <span className="text-sm text-muted">
             {result === undefined
               ? "Read-only"
-              : `${result.total.toLocaleString()} matching · showing ${result.found.length}`}
+              : `${result.total.toLocaleString()}${result.atLeast === true ? "+" : ""} matching · showing ${result.found.length}`}
           </span>
         }
       />
@@ -439,12 +475,12 @@ export function CatalogScreen({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void runSearch();
+          if (search.text.trim() !== "") void runSearch(search);
         }}
       >
         <div className="flex gap-2">
           <label htmlFor={`${helpId}-q`} className="sr-only">
-            Name, number or tattoo
+            Name, registration number or tattoo
           </label>
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-density border-2 border-action bg-panel px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-action">
             <MagnifyingGlass aria-hidden size={20} weight="bold" className="shrink-0 text-muted" />
@@ -453,7 +489,8 @@ export function CatalogScreen({
               type="search"
               value={search.text}
               autoComplete="off"
-              placeholder="Name, reg # or tattoo"
+              placeholder="Name, reg # like MA400082, or tattoo"
+              enterKeyHint="search"
               onChange={(event) => setSearch({ ...search, text: event.target.value })}
               className="h-12 min-w-0 flex-1 bg-transparent text-lg text-ink outline-none placeholder:text-muted"
             />
@@ -465,7 +502,7 @@ export function CatalogScreen({
 
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={`${helpId}-reg`} className="sr-only">
-            Registry
+            Breed
           </label>
           <select
             id={`${helpId}-reg`}
@@ -477,7 +514,7 @@ export function CatalogScreen({
               search.association === "" ? "border-edge" : "border-2 border-action",
             ].join(" ")}
           >
-            <option value="">Any registry</option>
+            <option value="">Any breed</option>
             {READABLE_REGISTRIES.map((code) => (
               <option key={code} value={code}>
                 {code}
@@ -521,6 +558,7 @@ export function CatalogScreen({
             <Button
               variant="ghost"
               onClick={() => {
+                inFlight.current?.abort();
                 setSearch(EMPTY);
                 setResult(undefined);
                 setOpened(undefined);
@@ -548,14 +586,24 @@ export function CatalogScreen({
           detail={
             unpapered > 0
               ? "Nothing with papers, at least. The crawl knows these animals by name but has not read their registrations yet."
-              : "Try the registration number or tattoo, or fewer words of the name. An animal from another association is imported from its own page on Ancestors."
+              : "Try part of the name, the start of the registration number, or the tattoo. An animal from another association is imported from its own page on Ancestors."
           }
         />
       ) : (
-        <ResultList
-          found={result.found}
-          onOpen={(animal) => void open(animal, MAX_CATALOG_GENERATIONS)}
-        />
+        <>
+          <ResultList
+            found={result.found}
+            words={search.text}
+            onOpen={(animal) => void open(animal, MAX_CATALOG_GENERATIONS)}
+          />
+          {unshown <= 0 ? null : (
+            <div className="flex justify-center">
+              <Button busy={searching} onClick={() => void runSearch(search, { after: result })}>
+                {searching ? "Loading…" : `Show ${Math.min(PAGE, unshown)} more`}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {/*
@@ -579,7 +627,8 @@ export function CatalogScreen({
         not have, so asking for bulls hides every animal whose sex was never
         read off a page.
       */}
-      {result === undefined || (hidden === 0 && unpapered === 0 && unshown <= 0) ? null : (
+      {result === undefined ||
+      (hidden === 0 && unpapered === 0 && result.atLeast !== true) ? null : (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           {hidden === 0 ? null : (
             <span className="inline-flex flex-wrap items-center gap-x-1">
@@ -596,9 +645,11 @@ export function CatalogScreen({
           {unpapered === 0 ? null : (
             <span>{unpapered.toLocaleString()} more match with no papers yet</span>
           )}
-          {unshown <= 0 ? null : (
-            <span>{unshown.toLocaleString()} more not shown · narrow the search</span>
-          )}
+          {result.atLeast === true ? (
+            <span>
+              Over {result.total.toLocaleString()} match · type more of the name to narrow it
+            </span>
+          ) : null}
         </p>
       )}
 
@@ -663,9 +714,12 @@ export function CatalogScreen({
  */
 function ResultList({
   found,
+  words,
   onOpen,
 }: {
   readonly found: readonly RegistryAnimal[];
+  /** What was typed, so the part of each name it matched can be marked. */
+  readonly words: string;
   readonly onOpen: (animal: RegistryAnimal) => void;
 }) {
   const id = useId();
@@ -708,14 +762,14 @@ function ResultList({
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span id={nameId} className="truncate font-semibold text-ink">
-                    {animal.name}
+                    <Marked text={animal.name} words={words} />
                   </span>
                   <span id={factsId} className="truncate text-sm text-muted md:hidden">
                     {[papers, look, year].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span aria-hidden="true" className="hidden truncate text-sm md:block">
-                  {papers}
+                  <Marked text={papers} words={words} />
                 </span>
                 <span aria-hidden="true" className="hidden truncate text-sm text-muted md:block">
                   {look ?? "—"}
@@ -732,6 +786,56 @@ function ResultList({
         })}
       </ul>
     </div>
+  );
+}
+
+/**
+ * `text` with the parts that match what was typed marked.
+ *
+ * The catalog matches word by word and ignores case and punctuation, so this
+ * does the same: each typed word is found case-blind, and a number typed as
+ * "MA 400082" still marks "MA400082". Marked with weight and an underline
+ * rather than a fill color, so it reads in both themes and in sunlight.
+ */
+function Marked({ text, words }: { readonly text: string; readonly words: string }) {
+  const terms = words
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 0);
+  if (terms.length === 0) return <>{text}</>;
+
+  const upper = text.toUpperCase();
+  const marked = new Array<boolean>(text.length).fill(false);
+  for (const term of [...terms, terms.join("")]) {
+    for (let at = upper.indexOf(term); at !== -1; at = upper.indexOf(term, at + 1)) {
+      for (let index = at; index < at + term.length; index += 1) marked[index] = true;
+    }
+  }
+
+  const pieces: { text: string; on: boolean }[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const last = pieces[pieces.length - 1];
+    const on = marked[index] === true;
+    if (last !== undefined && last.on === on) last.text += text[index];
+    else pieces.push({ text: text[index] as string, on });
+  }
+
+  return (
+    <>
+      {pieces.map((piece, index) =>
+        piece.on ? (
+          <mark
+            key={index}
+            className="bg-transparent font-extrabold text-ink underline decoration-action decoration-2 underline-offset-2"
+          >
+            {piece.text}
+          </mark>
+        ) : (
+          <span key={index}>{piece.text}</span>
+        ),
+      )}
+    </>
   );
 }
 

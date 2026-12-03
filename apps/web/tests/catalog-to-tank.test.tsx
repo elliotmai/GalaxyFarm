@@ -87,7 +87,7 @@ async function bringAcross(animal: Record<string, unknown> = BULL) {
   vi.stubGlobal("fetch", serve(animal));
   view();
 
-  await user.type(screen.getByLabelText(/^Name, number or tattoo/), "Montego");
+  await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
   await user.click(screen.getByRole("button", { name: "Search" }));
 
   // Out of the results list: the name appears again in the panel it opens.
@@ -152,10 +152,58 @@ describe("Arriving from the global search", () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByLabelText(/^Name, number or tattoo/)).toHaveValue("Montego");
+    expect(screen.getByLabelText(/^Name, registration number or tattoo/)).toHaveValue("Montego");
     const results = await screen.findByRole("list", { name: /Catalog search results/ });
     expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
     expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(fetcher).mock.calls[0]?.[0]).toContain("text=Montego");
+  });
+});
+
+describe("Searching as you type", () => {
+  it("searches the words once typing pauses, with no button pressed", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "MA364424");
+
+    const results = await screen.findByRole("list", { name: /Catalog search results/ });
+    expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
+    // One search for the whole number, not one per keystroke.
+    expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetcher).mock.calls[0]?.[0]).toContain("text=MA364424");
+  });
+
+  it("does not search a lone letter", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "M");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(vi.mocked(fetcher)).not.toHaveBeenCalled();
+  });
+
+  it("shows more down the same list when there are more", async () => {
+    const second = { ...BULL, name: "ZNT Montego Bay II", regNumber: "MA364425" };
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("offset=1") ? { found: [second], total: 2 } : { found: [BULL], total: 2 },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
+    await user.click(await screen.findByRole("button", { name: "Show 1 more" }));
+
+    const results = await screen.findByRole("list", { name: /Catalog search results/ });
+    expect(await within(results).findByRole("button", { name: second.name })).toBeTruthy();
+    expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
   });
 });
