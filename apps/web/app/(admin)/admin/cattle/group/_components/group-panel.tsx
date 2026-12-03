@@ -930,7 +930,7 @@ function NewCow({
       {
         ownership: "client",
         ownerId,
-        tagColor: tagNumber === undefined ? undefined : tagColor,
+        tagColor,
         tagNumber,
         color: fields.color,
         marks: fields.marks,
@@ -945,7 +945,7 @@ function NewCow({
     setBusy(true);
     await onSave({
       tagNumber,
-      tagColor: tagNumber === undefined ? undefined : tagColor,
+      tagColor,
       color: fields.color,
       marks: fields.marks,
       breed: fields.breed,

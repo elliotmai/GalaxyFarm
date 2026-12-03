@@ -170,7 +170,7 @@ export function AnimalEditor({
       {
         ownership,
         ownerId: client ? owner : undefined,
-        tagColor: tagNumber === undefined ? undefined : draft.tagColor,
+        tagColor: draft.tagColor,
         tagNumber,
         ...identity,
       },
@@ -187,8 +187,9 @@ export function AnimalEditor({
     const fields = {
       ...identity,
       tagNumber,
-      // Said even when empty, so taking a tag or its color off clears it.
-      tagColor: tagNumber === undefined ? undefined : draft.tagColor,
+      // Said even when empty, so taking a tag or its color off clears it. A
+      // blank tag keeps its color: "the Haney blue tag cow" (Eli, 2026-12-03).
+      tagColor: draft.tagColor,
       secondTag: second,
       secondTagColor: second === undefined ? undefined : draft.secondTagColor,
       name: draft.name.trim() === "" ? undefined : draft.name.trim(),
@@ -247,18 +248,14 @@ export function AnimalEditor({
           autoComplete="off"
           value={draft.tagNumber}
           error={errors["tagNumber"]}
-          hint="Blank if she has none."
+          hint="Blank if the tag has no number, or she has no tag. Pick a color for a blank tag."
           onChange={(event) => set("tagNumber", event.target.value)}
         />
-        {draft.tagNumber.trim() === "" ? (
-          <span aria-hidden className="max-sm:hidden" />
-        ) : (
-          <TagColorPicker
-            label="Tag color"
-            value={draft.tagColor}
-            onChange={(value) => set("tagColor", value)}
-          />
-        )}
+        <TagColorPicker
+          label="Tag color"
+          value={draft.tagColor}
+          onChange={(value) => set("tagColor", value)}
+        />
       </div>
       <SecondTag
         value={draft.secondTag}
@@ -355,7 +352,7 @@ export function AnimalEditor({
             name: draft.name.trim() === "" ? undefined : draft.name,
             callName: draft.callName.trim() === "" ? undefined : draft.callName,
             tagNumber: draft.tagNumber.trim() === "" ? undefined : draft.tagNumber,
-            tagColor: draft.tagNumber.trim() === "" ? undefined : draft.tagColor,
+            tagColor: draft.tagColor,
             color: draft.identity.color.trim() === "" ? undefined : draft.identity.color,
             marks: draft.identity.marks.trim() === "" ? undefined : draft.identity.marks,
             breed: draft.identity.breed.trim() === "" ? undefined : draft.identity.breed,

@@ -406,7 +406,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         color: calf.color,
         // Said even when empty, so clearing them clears them.
         tagNumber: calf.tagNumber,
-        tagColor: calf.tagNumber === undefined ? undefined : calf.tagColor,
+        tagColor: calf.tagColor,
         marks: calf.marks,
         dob: calf.born,
         dobIsEstimate: calf.born === undefined,
