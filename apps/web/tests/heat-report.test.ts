@@ -109,6 +109,40 @@ describe("heat report", () => {
     expect(text).not.toContain("TAG: 9");
   });
 
+  it("adds the name the farm picked for her under her tag (Eli, 2026-12-03)", () => {
+    const base = facts();
+    const text = heatReport(
+      facts({
+        animals: base.animals.map((animal) =>
+          animal.id === id(10)
+            ? {
+                ...animal,
+                name: "Paisley",
+                callName: "Philly",
+                nameParts: ["callName" as const],
+              }
+            : animal.id === id(11)
+              ? {
+                  ...animal,
+                  tagColor: "green" as const,
+                  nameParts: ["tagColor" as const, "tagNumber" as const],
+                }
+              : animal,
+        ),
+        heats: [
+          { id: id(70), animalId: id(10), observedAt: hoursAgo(2), intensity: "standing" },
+          { id: id(71), animalId: id(11), observedAt: hoursAgo(2), intensity: "standing" },
+        ],
+      }),
+      contacts,
+      now,
+    );
+    expect(text).toContain("TAG: Yellow Paisley 52\nCALLED: Philly\nOWNER: Bob Waller\n");
+    // A picked name that is just her tag says nothing new, and no color twice.
+    expect(text).toContain("TAG: Green 7\nOWNER: Bob Waller\n");
+    expect(text).not.toContain("Green Green");
+  });
+
   it("leaves out a cow already bred in the group", () => {
     const text = heatReport(
       facts({

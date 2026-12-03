@@ -1,4 +1,4 @@
-import { surnameOf, type Animal, type Contact } from "@galaxy-farm/core";
+import { ownedName, surnameOf, type Animal, type Contact } from "@galaxy-farm/core";
 import {
   breedingBatches,
   needsBred,
@@ -7,6 +7,8 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { batchLabel, cowLabel } from "./format";
+
+import { ownerNamesOf } from "@/lib/cattle-names";
 
 /** How long a sighting counts toward her heat: the same day `liveHeat` uses. */
 const HEAT_GOOD_FOR_MS = 24 * 60 * 60 * 1000;
@@ -25,7 +27,8 @@ type ReportCow = Pick<
   | "secondTag"
   | "color"
   | "marks"
->;
+> &
+  Partial<Pick<Animal, "callName" | "nameParts" | "horns" | "breed">>;
 
 type ReportHeat = Pick<HeatRecord, "id" | "animalId" | "observedAt" | "intensity"> &
   Partial<Pick<HeatRecord, "observedBy" | "notes">>;
@@ -82,6 +85,15 @@ export function heatReport(
 
     lines.push(RULE);
     lines.push(`TAG: ${tagLine(cow)}`);
+    // The name the farm picked for her, when it is not just her tag: "Philly"
+    // though her tag says Paisley, "Butch's Longhorn" (Eli, 2026-12-03).
+    const called =
+      cow.nameParts === undefined
+        ? undefined
+        : ownedName(cow, owner === undefined ? undefined : ownerNamesOf(owner));
+    if (called !== undefined && called.toLowerCase() !== tagLine(cow).toLowerCase()) {
+      lines.push(`CALLED: ${called}`);
+    }
     lines.push(
       `OWNER: ${cow.ownership === "client" ? (owner === undefined ? "Not recorded" : ownerName(owner)) : "ZNT"}`,
     );
