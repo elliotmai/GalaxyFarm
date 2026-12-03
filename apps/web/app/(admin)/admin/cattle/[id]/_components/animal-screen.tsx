@@ -28,7 +28,9 @@ import {
   effectiveSlot,
   herdClash,
   openAssignments,
+  ownedName,
   type Animal,
+  type Contact,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -98,6 +100,7 @@ import {
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { ownerNamesById } from "@/lib/cattle-names";
 
 /**
  * One animal (spec §7, §5.2; V2 Animal).
@@ -133,6 +136,9 @@ export function AnimalScreen({
   // cattle looked uneditable (Eli, 2026-12-01).
   const [editing, setEditing] = useState(false);
   const { records: animals, loading } = useRecords<Animal>("animals", { propertyId });
+  const contactQuery = useMemo(() => ({ propertyId }), [propertyId]);
+  const { records: contacts } = useRecords<Contact>("contacts", contactQuery);
+  const owners = useMemo(() => ownerNamesById(contacts), [contacts]);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
@@ -190,6 +196,10 @@ export function AnimalScreen({
   }
 
   const animal = found.animal;
+  const owner = animal.ownerId === undefined ? undefined : owners.get(animal.ownerId);
+  // A customer's cow is titled the way she is called in every list: "Philly",
+  // "Green 75" (Eli, 2026-12-03). Ours keep their own name.
+  const title = animal.ownership === "client" ? ownedName(animal, owner) : animalTitle(animal);
   const profile = profiles.find((entry) => entry.animalId === animal.id);
 
   /**
@@ -281,7 +291,7 @@ export function AnimalScreen({
       <AnimalHeader
         badge={tag}
         mark={<RowTag animal={animal} size="lg" />}
-        title={animalTitle(animal)}
+        title={title}
         chip={
           flag === undefined ? undefined : flag.kind === "safety" ? (
             <SafetyBadge level={flag.level} size="compact" />
@@ -311,12 +321,13 @@ export function AnimalScreen({
       {editing ? (
         <Modal
           placement="side"
-          title={`Edit ${animalTitle(animal)}`}
+          title={`Edit ${title}`}
           description="Her tags, color and marks, name, birthday and where she is."
           onClose={() => setEditing(false)}
         >
           <AnimalEditor
             animal={animal}
+            owner={owner}
             animals={animals}
             propertyId={propertyId}
             actorId={actorId}
@@ -333,7 +344,7 @@ export function AnimalScreen({
 
       <ComingUpSection rows={ahead} />
 
-      <HistorySection rows={past} name={animalTitle(animal)} />
+      <HistorySection rows={past} name={title} />
 
       <Deeper
         animal={animal}

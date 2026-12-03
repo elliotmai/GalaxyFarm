@@ -15,7 +15,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import type { ApiToken } from "@/lib/api-token-store";
-import { labelerFor } from "@/lib/cattle-names";
+import { labelerFor, namesFor } from "@/lib/cattle-names";
 import { database } from "@/lib/credential-store";
 import { notHerself, sireCandidates } from "@/lib/sire-candidates";
 
@@ -84,24 +84,24 @@ function toBoard(sire: RankedSire): BoardSire {
   };
 }
 
-/** Find the cow by id, or by what the farm calls her ("Waller 52", "Cassiopeia"). */
+/**
+ * Find the cow by id, or by anything the farm calls her: the name she goes by
+ * ("Philly", "Green 52"), her tag, or the owner and tag ("Waller 52").
+ */
 export function findCow(
   cows: readonly Animal[],
-  label: (animal: Animal) => string,
+  names: (animal: Animal) => readonly string[],
   query: string,
 ): { readonly cow: Animal } | { readonly matches: readonly Animal[] } {
   const text = query.trim().toLowerCase();
   const byId = cows.find((cow) => cow.id.toLowerCase() === text);
   if (byId !== undefined) return { cow: byId };
-  const exact = cows.filter(
-    (cow) =>
-      label(cow).toLowerCase() === text ||
-      (cow.name ?? "").toLowerCase() === text ||
-      (cow.tagNumber ?? "").toLowerCase() === text,
-  );
+  const exact = cows.filter((cow) => names(cow).some((name) => name.toLowerCase() === text));
   if (exact.length === 1) return { cow: exact[0] as Animal };
   if (exact.length > 1) return { matches: exact };
-  const partial = cows.filter((cow) => label(cow).toLowerCase().includes(text));
+  const partial = cows.filter((cow) =>
+    names(cow).some((name) => name.toLowerCase().includes(text)),
+  );
   return partial.length === 1 ? { cow: partial[0] as Animal } : { matches: partial };
 }
 
@@ -122,12 +122,13 @@ export async function boardSires(
   ]);
   const herd = animals.filter(live);
   const label = labelerFor(contacts.filter(live));
+  const names = namesFor(contacts.filter(live));
   const cows = herd.filter(
     (animal) =>
       animal.species === "cattle" && animal.sex === "female" && animal.status !== "departed",
   );
 
-  const found = findCow(cows, label, input.cow);
+  const found = findCow(cows, names, input.cow);
   if ("matches" in found) {
     return found.matches.length === 0
       ? { ok: false, error: "no_cow", detail: `No cow matches "${input.cow}".` }

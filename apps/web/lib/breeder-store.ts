@@ -4,7 +4,6 @@ import {
   diff,
   encodeUlid,
   ownedName,
-  surnameOf,
   systemClock,
   type Animal,
   type Contact,
@@ -42,6 +41,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
+import { ownerNamesOf } from "@/lib/cattle-names";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { database } from "@/lib/credential-store";
 import { writeRecords } from "@/lib/server-write";
@@ -261,8 +261,8 @@ export interface BreederView {
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
 /**
- * How a cow is said (Eli, 2026-12-01): ours "Andromeda 6001A", a customer's by
- * her owner's last name, "Waller 52".
+ * How a cow is said: ours "Andromeda 6001A", a customer's by the name picked
+ * for her, or her tag color and number, "Green 75" (Eli, 2026-12-03).
  */
 const labelOf = (cow: Animal, contacts: readonly Contact[]) =>
   ownedName(
@@ -271,7 +271,7 @@ const labelOf = (cow: Animal, contacts: readonly Contact[]) =>
       ? undefined
       : (() => {
           const owner = contacts.find((contact) => contact.id === cow.ownerId);
-          return owner === undefined ? undefined : surnameOf(owner);
+          return owner === undefined ? undefined : ownerNamesOf(owner);
         })(),
   );
 

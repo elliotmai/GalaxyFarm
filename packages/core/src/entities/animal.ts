@@ -106,6 +106,53 @@ export const TAG_COLOR_LABELS: Readonly<Record<TagColor, string>> = {
   black: "Black",
 };
 
+/**
+ * Her horns, as the crew says it: "Horned Brahman" (Eli, 2026-12-03). Left
+ * blank when nobody has said.
+ */
+export const HORNS = ["horned", "polled", "dehorned"] as const;
+export type Horns = (typeof HORNS)[number];
+
+export const HORNS_LABELS: Readonly<Record<Horns, string>> = {
+  horned: "Horned",
+  polled: "Polled",
+  dehorned: "Dehorned",
+};
+
+/**
+ * The pieces a customer's animal can be called by, in the order they are
+ * said (Eli, 2026-12-03): "Philly", "Butch's Longhorn", "Edwin's Green 75",
+ * "Horned Brahman". Each animal picks which of them make her name; the order
+ * is fixed so a pick always reads the way the crew says it.
+ */
+export const NAME_PARTS = [
+  "callName",
+  "name",
+  "ownerFirst",
+  "ownerLast",
+  "color",
+  "horns",
+  "tagColor",
+  "tagNumber",
+  "breed",
+] as const;
+export type NamePart = (typeof NAME_PARTS)[number];
+
+export const NAME_PART_LABELS: Readonly<Record<NamePart, string>> = {
+  callName: "What we call her",
+  name: "Owner's name for her",
+  ownerFirst: "Owner's first name",
+  ownerLast: "Owner's last name",
+  color: "Color",
+  horns: "Horns",
+  tagColor: "Tag color",
+  tagNumber: "Tag number",
+  breed: "Breed",
+};
+
+/** A customer's cattle go by their tag unless somebody picks otherwise. */
+export const DEFAULT_NAME_PARTS: readonly NamePart[] = ["tagColor", "tagNumber"];
+
 export const SEXES = ["male", "female", "steer", "unknown"] as const;
 export type Sex = (typeof SEXES)[number];
 
@@ -135,6 +182,18 @@ export interface Animal extends BaseRecord {
   /** Which kind of reptile (or of any species in `SPECIES_KINDS`). */
   readonly kind?: string | undefined;
   readonly name?: string | undefined;
+  /**
+   * What the farm calls her when it is not what her owner does: the owner's
+   * tag says Paisley, but she was ours and is still Philly in every record
+   * (Eli, 2026-12-03).
+   */
+  readonly callName?: string | undefined;
+  /**
+   * Which pieces make her name in lists and records, in `NAME_PARTS` order.
+   * Blank is the default: tag color and number for a customer's animal.
+   */
+  readonly nameParts?: readonly NamePart[] | undefined;
+  readonly horns?: Horns | undefined;
   readonly tagNumber?: string | undefined;
   readonly tagColor?: TagColor | undefined;
   /** A second ear tag, when she carries two (one in each ear, often). */
@@ -186,6 +245,9 @@ export const animalSchema = baseRecordSchema
     species: z.enum(SPECIES),
     kind: z.string().max(40).optional(),
     name: z.string().max(80).optional(),
+    callName: z.string().trim().min(1).max(80).optional(),
+    nameParts: z.array(z.enum(NAME_PARTS)).max(NAME_PARTS.length).optional(),
+    horns: z.enum(HORNS).optional(),
     tagNumber: z.string().max(40).optional(),
     tagColor: z.enum(TAG_COLORS).optional(),
     secondTag: z.string().max(40).optional(),
@@ -230,7 +292,10 @@ export const animalSchema = baseRecordSchema
     // Not every cow is tagged (Eli, 2026-12-01): her color is enough to find
     // her by in her owner's herd, with marks to tell look-alikes apart.
     (animal) =>
-      animal.name !== undefined || animal.tagNumber !== undefined || animal.color !== undefined,
+      animal.name !== undefined ||
+      animal.callName !== undefined ||
+      animal.tagNumber !== undefined ||
+      animal.color !== undefined,
     {
       message: "An animal needs a name, a tag number or her color to be findable",
       path: ["tagNumber"],
@@ -297,26 +362,98 @@ function lookName(
     .join(" ");
 }
 
+/** Her owner's names, as far as they are known. */
+export interface OwnerNames {
+  readonly first?: string | undefined;
+  readonly last?: string | undefined;
+}
+
+export type NamedAnimal = Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership"> &
+  Partial<Pick<Animal, "color" | "marks" | "callName" | "nameParts" | "horns" | "breed">>;
+
+const clean = (value: string | undefined): string => value?.trim().replace(/\s+/g, " ") ?? "";
+
+/** Only the pieces this animal can be named by, once each, in saying order. */
+export function normalNameParts(parts: readonly string[] | undefined): NamePart[] | undefined {
+  if (parts === undefined) return undefined;
+  const picked = NAME_PARTS.filter((part) => parts.includes(part));
+  return picked.length === 0 ? undefined : picked;
+}
+
 /**
- * How a customer's animal is named in a list: the owner's last name, then
- * what she goes by (Eli, 2026-12-01). "Waller 52", "Haney blue tag",
- * "Morrison horned heifer". Not every cow is tagged, so an untagged one goes
- * by her tag color, or by how she looks (her name, set from her color and
- * markings when she was added without a tag).
- *
- * Our own animals, and a customer's whose owner is not known here, read as
- * `displayName` does.
+ * Her name from the pieces picked for her: "Edwin's Green 75", "Horned
+ * Brahman". Pieces she has no value for are left out; an owner's first name
+ * is said as whose she is.
  */
-export function ownedName(
-  animal: Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership"> &
-    Partial<Pick<Animal, "color" | "marks">>,
-  ownerSurname: string | undefined,
+export function composeName(
+  animal: NamedAnimal,
+  parts: readonly NamePart[],
+  owner: OwnerNames | undefined,
 ): string {
-  const own = displayNameOr(animal, lookName(animal));
-  if (animal.ownership !== "client" || ownerSurname === undefined || ownerSurname === "") {
-    return own === "" ? "Unnamed" : own;
+  const pick = new Set(parts);
+  const words: string[] = [];
+  const first = pick.has("ownerFirst") ? clean(owner?.first) : "";
+  const last = pick.has("ownerLast") ? clean(owner?.last) : "";
+  for (const part of NAME_PARTS) {
+    switch (part) {
+      case "callName":
+      case "name":
+      case "color":
+      case "breed":
+      case "tagNumber":
+        if (pick.has(part)) words.push(clean(animal[part]));
+        break;
+      case "ownerFirst":
+        if (first !== "") words.push(last === "" ? `${first}'s` : first);
+        break;
+      case "ownerLast":
+        if (last !== "") words.push(first === "" ? last : `${last}'s`);
+        break;
+      case "horns":
+        if (pick.has(part) && animal.horns !== undefined) words.push(HORNS_LABELS[animal.horns]);
+        break;
+      case "tagColor":
+        if (pick.has(part) && animal.tagColor !== undefined && clean(animal.tagNumber) !== "") {
+          words.push(TAG_COLOR_LABELS[animal.tagColor]);
+        } else if (pick.has(part) && animal.tagColor !== undefined && !pick.has("tagNumber")) {
+          words.push(`${TAG_COLOR_LABELS[animal.tagColor]} tag`);
+        }
+        break;
+    }
   }
-  return own === "" ? `${ownerSurname} cow` : `${ownerSurname} ${own}`;
+  const said = words.filter((word) => word !== "").join(" ");
+  // Only whose she is, with nothing of hers: "Butch's" alone is not a name.
+  return /'s$/.test(said) && words.filter((word) => word !== "").length === 1 ? "" : said;
+}
+
+/**
+ * How a customer's animal is named in a list (Eli, 2026-12-03): by the pieces
+ * picked for her, or by default her tag color and number, "Green 75". With
+ * no tag color on file a bare number says too little, so she goes by her
+ * owner's last name first, "Waller 52"; an untagged one by her owner's last
+ * name and her tag color or how she looks: "Haney blue tag", "Morrison
+ * horned heifer".
+ *
+ * Our own animals read as `displayName` does unless pieces were picked for
+ * them, and so does a customer's whose owner is not known here. `owner` may
+ * be just the last name, as it was before first names were asked for.
+ */
+export function ownedName(animal: NamedAnimal, owner: OwnerNames | string | undefined): string {
+  const names: OwnerNames | undefined = typeof owner === "string" ? { last: owner } : owner;
+  const surname = clean(names?.last);
+  const parts = normalNameParts(animal.nameParts);
+  if (parts !== undefined) {
+    const picked = composeName(animal, parts, names);
+    if (picked !== "") return picked;
+  }
+  const own = displayNameOr(animal, lookName(animal));
+  if (animal.ownership !== "client") return own === "" ? "Unnamed" : own;
+  if (clean(animal.tagNumber) !== "" && animal.tagColor !== undefined) {
+    return composeName(animal, DEFAULT_NAME_PARTS, names);
+  }
+  if (clean(animal.callName) !== "" && own === "") return clean(animal.callName);
+  if (surname === "") return own === "" ? "Unnamed" : own;
+  return own === "" ? `${surname} cow` : `${surname} ${own}`;
 }
 
 /**

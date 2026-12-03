@@ -26,7 +26,7 @@ import { matchesTag, RowTag } from "@/app/_components/ear-tag";
 import { moveToOwner } from "@/app/_components/herd-move";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { animalHref } from "@/lib/animal-slug";
-import { labelerFor } from "@/lib/cattle-names";
+import { labelerFor, ownerNamesOf } from "@/lib/cattle-names";
 import { useMutations } from "@/lib/local/mutations";
 
 /**
@@ -66,13 +66,14 @@ export function OwnerHerd({
   const [moving, setMoving] = useState<Ulid | undefined>(undefined);
   const [query, setQuery] = useState("");
   const surname = surnameOf(contact);
+  const owner = ownerNamesOf(contact);
   const now = useMemo(() => new Date(), []);
   const shown = herd.filter((animal) =>
     matchesTag(animal, query, [animal.color, animal.marks, animal.breed].join(" ")),
   );
 
   async function remove(animal: Animal) {
-    const name = ownedName(animal, surname);
+    const name = ownedName(animal, owner);
     const confirmed = await confirmDelete({
       tier: "standard",
       recordName: name,
@@ -129,11 +130,12 @@ export function OwnerHerd({
           <AnimalEditor
             ownerId={contact.id}
             ownerName={surname || contact.name}
+            owner={owner}
             animals={animals}
             propertyId={propertyId}
             actorId={actorId}
             onSaved={(animal) => {
-              show({ message: `${ownedName(animal, surname)} added`, tone: "success" });
+              show({ message: `${ownedName(animal, owner)} added`, tone: "success" });
               setOpen(undefined);
             }}
             onCancel={() => setOpen(undefined)}
@@ -153,7 +155,7 @@ export function OwnerHerd({
         <ul className="flex flex-col overflow-hidden rounded-density border border-rule bg-panel">
           {shown.map((animal) => {
             const editing = open?.kind === "edit" && open.id === animal.id;
-            const name = ownedName(animal, surname);
+            const name = ownedName(animal, owner);
             const kind = cattleClass(animal, now);
             const line = [
               animal.color ?? "Color not recorded",
@@ -223,11 +225,12 @@ export function OwnerHerd({
                         key={animal.id}
                         animal={animal}
                         ownerName={surname || contact.name}
+                        owner={owner}
                         animals={animals}
                         propertyId={propertyId}
                         actorId={actorId}
                         onSaved={(saved) => {
-                          show({ message: `${ownedName(saved, surname)} saved`, tone: "success" });
+                          show({ message: `${ownedName(saved, owner)} saved`, tone: "success" });
                           setOpen(undefined);
                         }}
                         onCancel={() => setOpen(undefined)}

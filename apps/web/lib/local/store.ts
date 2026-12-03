@@ -158,7 +158,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   waterSources: ["name", "notes"],
   zones: ["name", "customInstructions"],
   pastureCareLogs: ["product", "notes"],
-  animals: ["name", "tagNumber", "secondTag", "color", "marks", "breed", "notes"],
+  animals: ["name", "callName", "tagNumber", "secondTag", "color", "marks", "breed", "notes"],
   animalNotes: ["body"],
   // A move between herds is found through the animal.
   ownershipChanges: ["notes"],

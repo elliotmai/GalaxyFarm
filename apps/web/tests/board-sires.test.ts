@@ -28,6 +28,7 @@ vi.mock("@galaxy-farm/infra-db", async (importOriginal) => ({
 
 const route = await import("../app/api/board/v1/sires/route.js");
 const { findCow } = await import("../lib/board-sires.js");
+const { namesFor } = await import("../lib/cattle-names.js");
 
 const P = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
 const base = { propertyId: P, createdAt: new Date(0), updatedAt: new Date(0) };
@@ -170,9 +171,30 @@ describe("GET /api/board/v1/sires", () => {
 
 describe("findCow", () => {
   it("takes an exact label over a partial one", () => {
-    const label = (a: Animal) => a.name ?? a.tagNumber ?? "";
+    const names = (a: Animal) => [a.name ?? a.tagNumber ?? ""];
     const a = cow("01ARZ3NDEKTSV4RRFFQ69G5A03", { name: "Andromeda" });
     const b = cow("01ARZ3NDEKTSV4RRFFQ69G5A04", { name: "Andromeda II" });
-    expect(findCow([a, b], label, "andromeda")).toEqual({ cow: a });
+    expect(findCow([a, b], names, "andromeda")).toEqual({ cow: a });
+  });
+});
+
+describe("findCow by any name she goes by (Eli, 2026-12-03)", () => {
+  it("finds a customer's cow by what we call her and by owner and tag", () => {
+    const philly = cow("01ARZ3NDEKTSV4RRFFQ69G5A05", {
+      ownership: "client",
+      ownerId: "01ARZ3NDEKTSV4RRFFQ69G5A99" as Ulid,
+      name: "Paisley",
+      callName: "Philly",
+      tagNumber: "75",
+      tagColor: "green",
+      nameParts: ["callName"],
+    });
+    const names = namesFor([
+      { id: "01ARZ3NDEKTSV4RRFFQ69G5A99" as Ulid, name: "Edwin Waller", lastName: "Waller" },
+    ]);
+    expect(names(philly)[0]).toBe("Philly");
+    for (const said of ["philly", "paisley", "green 75", "waller paisley 75", "waller 75", "75"]) {
+      expect([said, findCow([philly], names, said)]).toEqual([said, { cow: philly }]);
+    }
   });
 });

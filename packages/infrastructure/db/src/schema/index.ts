@@ -173,6 +173,12 @@ export const animals = pgTable(
     /** Which kind within the species — a gecko, for a reptile (0041). */
     kind: text("kind"),
     name: text("name"),
+    /** What the farm calls her when her owner calls her something else (0057). */
+    callName: text("call_name"),
+    /** Which pieces make her name; null is tag color and number (0057). */
+    nameParts: text("name_parts").array(),
+    /** Horned, polled or dehorned (0057). */
+    horns: text("horns"),
     tagNumber: text("tag_number"),
     tagColor: text("tag_color"),
     secondTag: text("second_tag"),

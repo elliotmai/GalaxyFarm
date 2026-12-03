@@ -552,7 +552,7 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
         <div className="grid gap-density sm:grid-cols-2">
           <TextInput
             label="First and last name"
-            hint="Their cattle go by the last name: the Waller 52 cow."
+            hint="Untagged cattle go by the last name: the Haney blue tag cow."
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="off"

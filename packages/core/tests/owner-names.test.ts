@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fullName, ownedName, splitFullName, surnameOf } from "../src/index.js";
+import { fullName, normalNameParts, ownedName, splitFullName, surnameOf } from "../src/index.js";
 
 /**
  * Customers' cattle go by the owner's last name (Eli, 2026-12-01): "I need to
@@ -33,8 +33,15 @@ describe("owners' names", () => {
 describe("ownedName", () => {
   const client = { ownership: "client" as const };
 
-  it("puts the owner's last name before what she goes by", () => {
+  it("calls a tagged customer cow by her tag color and number by default", () => {
+    expect(ownedName({ ...client, tagNumber: "75", tagColor: "green" }, "Waller")).toBe("Green 75");
+  });
+
+  it("puts the owner's last name first when the tag color is not on file", () => {
     expect(ownedName({ ...client, tagNumber: "52" }, "Waller")).toBe("Waller 52");
+  });
+
+  it("puts the owner's last name before an untagged cow's look", () => {
     expect(ownedName({ ...client, tagColor: "blue" }, "Haney")).toBe("Haney blue tag");
     expect(ownedName({ ...client, name: "horned heifer" }, "Morrison")).toBe(
       "Morrison horned heifer",
@@ -47,5 +54,82 @@ describe("ownedName", () => {
       "Andromeda 6001A",
     );
     expect(ownedName({ ...client, tagNumber: "52" }, undefined)).toBe("52");
+  });
+});
+
+describe("names picked per animal (Eli, 2026-12-03)", () => {
+  const client = { ownership: "client" as const };
+  const owner = { first: "Edwin", last: "Waller" };
+
+  it("says what we call her even when her owner's tag says otherwise", () => {
+    expect(
+      ownedName(
+        { ...client, name: "Paisley", callName: "Philly", tagNumber: "9", nameParts: ["callName"] },
+        owner,
+      ),
+    ).toBe("Philly");
+  });
+
+  it("builds the crew's names from the picked pieces, in saying order", () => {
+    expect(
+      ownedName(
+        { ...client, breed: "Longhorn", nameParts: ["breed", "ownerFirst"] },
+        {
+          first: "Butch",
+        },
+      ),
+    ).toBe("Butch's Longhorn");
+    expect(
+      ownedName(
+        {
+          ...client,
+          tagNumber: "75",
+          tagColor: "green",
+          nameParts: ["ownerFirst", "tagColor", "tagNumber"],
+        },
+        owner,
+      ),
+    ).toBe("Edwin's Green 75");
+    expect(
+      ownedName(
+        { ...client, horns: "horned", breed: "Brahman", nameParts: ["horns", "breed"] },
+        owner,
+      ),
+    ).toBe("Horned Brahman");
+    expect(
+      ownedName({ ...client, tagNumber: "52", nameParts: ["ownerLast", "tagNumber"] }, owner),
+    ).toBe("Waller 52");
+  });
+
+  it("falls back to the default when the picked pieces say nothing", () => {
+    expect(
+      ownedName(
+        { ...client, tagNumber: "75", tagColor: "green", nameParts: ["ownerFirst", "breed"] },
+        owner,
+      ),
+    ).toBe("Green 75");
+    expect(ownedName({ ...client, tagColor: "blue", nameParts: ["tagColor"] }, owner)).toBe(
+      "Blue tag",
+    );
+  });
+
+  it("drops unknown pieces and repeats", () => {
+    expect(normalNameParts(["breed", "nonsense", "callName", "breed"])).toEqual([
+      "callName",
+      "breed",
+    ]);
+    expect(normalNameParts([])).toBeUndefined();
+  });
+
+  it("lets our own animals pick too, and leaves them alone otherwise", () => {
+    expect(ownedName({ ownership: "own", name: "Cassiopeia", tagNumber: "12" }, undefined)).toBe(
+      "Cassiopeia 12",
+    );
+    expect(
+      ownedName(
+        { ownership: "own", name: "Cassiopeia", tagNumber: "12", nameParts: ["name"] },
+        undefined,
+      ),
+    ).toBe("Cassiopeia");
   });
 });

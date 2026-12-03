@@ -26,7 +26,8 @@ export const TAG_SWATCH: Readonly<Record<TagColor, { readonly bg: string; readon
 export type EarTagAnimal = Pick<
   Animal,
   "tagNumber" | "tagColor" | "secondTag" | "secondTagColor" | "name"
->;
+> &
+  Partial<Pick<Animal, "callName">>;
 
 /** What the tags say, in words, for a label or a search: "55 / 1204". */
 export function tagWords(animal: EarTagAnimal): string {
@@ -38,7 +39,7 @@ export function tagWords(animal: EarTagAnimal): string {
 export function matchesTag(animal: EarTagAnimal, query: string, extra = ""): boolean {
   const q = query.trim().toLowerCase();
   if (q === "") return true;
-  return [animal.tagNumber, animal.secondTag, animal.name, extra].some(
+  return [animal.tagNumber, animal.secondTag, animal.name, animal.callName, extra].some(
     (value) => value !== undefined && value.toLowerCase().includes(q),
   );
 }

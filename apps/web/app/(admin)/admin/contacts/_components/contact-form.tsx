@@ -155,7 +155,7 @@ export function ContactForm({
         <TextInput
           label="Last name"
           autoComplete="off"
-          hint="A customer's cattle go by it: the Waller 52 cow."
+          hint="Untagged cattle go by it: the Haney blue tag cow. Each cow can pick other names on her own form."
           value={draft.lastName}
           error={errors["lastName"]}
           onChange={(event) => onChange({ ...draft, lastName: event.target.value })}

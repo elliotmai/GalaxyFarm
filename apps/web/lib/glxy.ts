@@ -1,11 +1,4 @@
-import {
-  displayNameOr,
-  ownedName,
-  surnameOf,
-  type Animal,
-  type Contact,
-  type Ulid,
-} from "@galaxy-farm/core";
+import { displayNameOr, ownedName, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   MILESTONES,
   barnDayKey,
@@ -20,6 +13,8 @@ import {
   type TrainingLog,
 } from "@galaxy-farm/module-business";
 import { HALTER_COLORS } from "@galaxy-farm/ui";
+
+import { ownerNamesById } from "@/lib/cattle-names";
 
 /**
  * GLXY's show string, worded for the screens (spec §5.7; Eli, 2026-12-01).
@@ -104,7 +99,7 @@ export function showCalves({
 }): ShowCalf[] {
   const animalById = new Map(animals.map((animal) => [animal.id, animal]));
   const ownerById = new Map(contacts.map((contact) => [contact.id, contact.name]));
-  const surnameById = new Map(contacts.map((contact) => [contact.id, surnameOf(contact)]));
+  const ownerNames = ownerNamesById(contacts);
   const startOf = (value: Date) =>
     new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
 
@@ -117,7 +112,7 @@ export function showCalves({
       return {
         enrollment,
         animal,
-        // A customer's calf by her owner's last name: "Waller 52" (Eli, 2026-12-01).
+        // A customer's calf by the name picked for her, or her tag (Eli, 2026-12-03).
         label:
           animal === undefined
             ? "A calf"
@@ -125,7 +120,7 @@ export function showCalves({
               ? displayNameOr(animal, "A calf")
               : ownedName(
                   { ...animal, ownership: "client" },
-                  surnameById.get(enrollment.customerId as Ulid),
+                  ownerNames.get(enrollment.customerId as Ulid),
                 ),
         owner: ours ? "Ours" : (ownerById.get(enrollment.customerId as Ulid) ?? "Their owner"),
         ours,

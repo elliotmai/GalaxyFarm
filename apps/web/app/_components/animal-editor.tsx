@@ -5,8 +5,13 @@ import { useId, useState } from "react";
 import {
   animalSchema,
   herdClash,
+  HORNS,
+  HORNS_LABELS,
   SEXES,
   type Animal,
+  type Horns,
+  type NamePart,
+  type OwnerNames,
   type AnimalStatus,
   type SafetyLevel,
   type Sex,
@@ -16,6 +21,7 @@ import {
 import { Button, Checkbox, Select, TextInput } from "@galaxy-farm/ui";
 
 import { HerdIdentityFields, identityFields, type HerdIdentity } from "./herd-identity-fields";
+import { NamePicker } from "./name-picker";
 import { SecondTag } from "./second-tag";
 import { TagColorPicker } from "./tag-color-picker";
 
@@ -74,6 +80,9 @@ interface Draft {
   secondTagColor: TagColor | undefined;
   identity: HerdIdentity;
   name: string;
+  callName: string;
+  nameParts: readonly NamePart[] | undefined;
+  horns: Horns | undefined;
   sex: Sex;
   dob: string;
   dobIsEstimate: boolean;
@@ -92,6 +101,9 @@ function draftOf(animal: Animal | undefined, client: boolean): Draft {
       breed: animal?.breed ?? "",
     },
     name: animal?.name ?? "",
+    callName: animal?.callName ?? "",
+    nameParts: animal?.nameParts,
+    horns: animal?.horns,
     sex: animal?.sex ?? "female",
     dob: animal?.dob === undefined ? "" : new Date(animal.dob).toISOString().slice(0, 10),
     dobIsEstimate: animal?.dobIsEstimate ?? true,
@@ -103,6 +115,7 @@ export function AnimalEditor({
   animal,
   ownerId,
   ownerName,
+  owner,
   animals,
   propertyId,
   actorId,
@@ -116,6 +129,8 @@ export function AnimalEditor({
   readonly ownerId?: Ulid | undefined;
   /** For the clash message: "already in Haney's herd". */
   readonly ownerName?: string | undefined;
+  /** Her owner's first and last name, to show what she will be called. */
+  readonly owner?: OwnerNames | undefined;
   readonly animals: readonly Animal[];
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
@@ -177,6 +192,16 @@ export function AnimalEditor({
       secondTag: second,
       secondTagColor: second === undefined ? undefined : draft.secondTagColor,
       name: draft.name.trim() === "" ? undefined : draft.name.trim(),
+      callName: !client || draft.callName.trim() === "" ? undefined : draft.callName.trim(),
+      // Picking "what we call her" with nothing typed there would name her by
+      // nothing, so the pick goes with the name.
+      nameParts:
+        draft.nameParts?.includes("callName") === true && (!client || draft.callName.trim() === "")
+          ? draft.nameParts.filter((part) => part !== "callName").length === 0
+            ? undefined
+            : draft.nameParts.filter((part) => part !== "callName")
+          : draft.nameParts,
+      horns: draft.horns,
       sex: draft.sex,
       dob: draft.dob === "" ? undefined : new Date(`${draft.dob}T00:00:00Z`),
       dobIsEstimate: draft.dobIsEstimate,
@@ -251,20 +276,62 @@ export function AnimalEditor({
           onChange={(value) => set("identity", value)}
         />
         <TextInput
-          label="Name"
+          label={client ? "Owner's name for her" : "Name"}
           autoComplete="off"
           value={draft.name}
           error={errors["name"]}
-          hint="If she is called something."
+          hint={
+            client ? "What her owner calls her, or her tag says." : "If she is called something."
+          }
           onChange={(event) => set("name", event.target.value)}
         />
+        {client ? (
+          <TextInput
+            label="What we call her"
+            autoComplete="off"
+            value={draft.callName}
+            error={errors["callName"]}
+            hint="When the farm calls her something else. Philly, though her tag says Paisley."
+            onChange={(event) => {
+              const typed = event.target.value;
+              setDraft((current) => ({
+                ...current,
+                callName: typed,
+                // Giving her our own name means that is what she goes by,
+                // unless somebody already picked how she is called.
+                nameParts:
+                  current.nameParts === undefined &&
+                  current.callName.trim() === "" &&
+                  typed.trim() !== ""
+                    ? ["callName"]
+                    : current.nameParts?.length === 1 &&
+                        current.nameParts[0] === "callName" &&
+                        typed.trim() === ""
+                      ? undefined
+                      : current.nameParts,
+              }));
+              setErrors({});
+            }}
+          />
+        ) : null}
       </div>
-      <div className="grid gap-density sm:grid-cols-2">
+      <div className="grid gap-density sm:grid-cols-3">
         <Select
           label="Sex"
           value={draft.sex}
           options={SEXES.map((value) => ({ value, label: SEX_WORDS[value] }))}
           onChange={(event) => set("sex", event.target.value as Sex)}
+        />
+        <Select
+          label="Horns"
+          value={draft.horns ?? ""}
+          options={[
+            { value: "", label: "Not sure" },
+            ...HORNS.map((value) => ({ value, label: HORNS_LABELS[value] })),
+          ]}
+          onChange={(event) =>
+            set("horns", event.target.value === "" ? undefined : (event.target.value as Horns))
+          }
         />
         <div className="flex flex-col gap-1">
           <TextInput
@@ -281,6 +348,24 @@ export function AnimalEditor({
           />
         </div>
       </div>
+      {client ? (
+        <NamePicker
+          animal={{
+            ownership: "client",
+            name: draft.name.trim() === "" ? undefined : draft.name,
+            callName: draft.callName.trim() === "" ? undefined : draft.callName,
+            tagNumber: draft.tagNumber.trim() === "" ? undefined : draft.tagNumber,
+            tagColor: draft.tagNumber.trim() === "" ? undefined : draft.tagColor,
+            color: draft.identity.color.trim() === "" ? undefined : draft.identity.color,
+            marks: draft.identity.marks.trim() === "" ? undefined : draft.identity.marks,
+            breed: draft.identity.breed.trim() === "" ? undefined : draft.identity.breed,
+            horns: draft.horns,
+          }}
+          owner={owner}
+          value={draft.nameParts}
+          onChange={(value) => set("nameParts", value)}
+        />
+      ) : null}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-density font-semibold text-ink">Where she is</legend>
         <div className="flex flex-wrap gap-2">
