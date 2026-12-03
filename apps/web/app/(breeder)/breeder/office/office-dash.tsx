@@ -1,0 +1,1122 @@
+"use client";
+
+import {
+  Binoculars,
+  Check,
+  Eye,
+  Flask,
+  Hand,
+  MagnifyingGlass,
+  Minus,
+  NotePencil,
+  PushPin,
+  Plus,
+  Truck,
+  Trash,
+  Syringe,
+  Warning,
+} from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+import { BREEDING_DAYS, STEP_DAYS, groupDay, tankName } from "@galaxy-farm/module-cattle";
+import { Button, Modal } from "@galaxy-farm/ui";
+
+import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
+import { EarTag } from "@/app/_components/ear-tag";
+import {
+  addOfficeNote,
+  logHayDelivery,
+  logHeat,
+  markBred,
+  pinOfficeNote,
+  planBull,
+  tickFeeding,
+  wipeOfficeNote,
+} from "@/app/(breeder)/breeder/_actions";
+import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
+import type { BreederCow, BreederView } from "@/lib/breeder-store";
+import type { OfficeNote, OfficeView, TankLine } from "@/lib/office-store";
+
+/**
+ * The ZNT office board, drawn to fit one tablet screen (Eli, 2026-12-03:
+ * "as much as possible in one view, without scrolling or typing").
+ *
+ * Three columns, each a panel under an iron band: Breeding (who to breed now,
+ * the group's feeding), the whiteboard, and the stock room (groups, tank, who
+ * is coming, hay). Everything common is one tap: quick lines go up on the
+ * board by tapping them, hay is counted with + and −, cows are picked from a
+ * grid of tags. Typing is still there when somebody wants it, in a sheet, but
+ * nothing on the board needs it. The things that are long lists (every cow,
+ * every cane) open as sheets so the board itself stays still.
+ */
+
+/** What the chip says, and the line it puts on the board. */
+const QUICK_LINES = [
+  { short: "Lut", line: "Order Lutalyse" },
+  { short: "CIDRs", line: "Order CIDRs" },
+  { short: "Straws", line: "Order straws" },
+  { short: "Vet", line: "Call the vet" },
+  { short: "Hay", line: "Hay needed" },
+] as const;
+
+const PHASE_WORDS = {
+  before: "Starts soon",
+  cidr: "CIDRs in",
+  heat_watch: "Watching for heat",
+  breeding: "Breeding days",
+  after: "Breeding done",
+} as const;
+
+const UNIT_WORDS: Record<string, [string, string]> = {
+  round_bale: ["round bale", "round bales"],
+  square_bale: ["square bale", "square bales"],
+};
+
+const md = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
+const clock = (date: Date) =>
+  new Date(date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const dayShort = (date: Date) =>
+  new Date(date).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
+type Said = { readonly text: string; readonly bad?: boolean; readonly undo?: string };
+
+type Sheet =
+  | { readonly kind: "heat" }
+  | { readonly kind: "note" }
+  | { readonly kind: "tank"; readonly tank?: string }
+  | {
+      readonly kind: "bull";
+      readonly id: string;
+      readonly mode: "breed" | "plan";
+      readonly tag: string;
+    };
+
+/** A panel under an iron band: the one device the board repeats. */
+function Zone({
+  title,
+  icon,
+  meta,
+  action,
+  children,
+}: {
+  readonly title: string;
+  readonly icon: ReactNode;
+  readonly meta?: ReactNode;
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex min-h-0 min-w-0 flex-col overflow-hidden border border-rule bg-panel"
+    >
+      <header
+        data-theme="flying-iron"
+        className="flex min-h-[3.25rem] shrink-0 items-center gap-3 bg-canvas px-3 text-ink"
+      >
+        <span aria-hidden className="text-action">
+          {icon}
+        </span>
+        <h2 className="min-w-0 flex-1 truncate text-ink">{title}</h2>
+        {meta === undefined ? null : (
+          <span className="hidden text-base text-muted xl:inline">{meta}</span>
+        )}
+        {action}
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">{children}</div>
+    </section>
+  );
+}
+
+/** A small caption over a block inside a zone. */
+function Sub({ children, tone }: { readonly children: ReactNode; readonly tone?: "danger" }) {
+  return (
+    <h3
+      className={`text-base font-semibold ${tone === "danger" ? "text-danger" : "text-muted"}`}
+      suppressHydrationWarning
+    >
+      {children}
+    </h3>
+  );
+}
+
+const CHIP =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 border border-edge bg-panel px-3 text-base font-semibold text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50";
+
+const FIELD =
+  "min-h-target w-full border-2 border-edge bg-panel px-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+
+export function OfficeDash({
+  group,
+  groupUnavailable,
+  office,
+  officeUnavailable,
+  notes,
+  notesUnavailable,
+  leading,
+  trailing,
+}: {
+  readonly group: BreederView;
+  readonly groupUnavailable: boolean;
+  readonly office: OfficeView;
+  readonly officeUnavailable: boolean;
+  readonly notes: readonly OfficeNote[];
+  readonly notesUnavailable: boolean;
+  /** The way back to the boards, when this is a barn screen. */
+  readonly leading?: ReactNode;
+  /** The clock and weather, when this is a barn screen. */
+  readonly trailing?: ReactNode;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [said, setSaid] = useState<Said | undefined>();
+  const [sheet, setSheet] = useState<Sheet | undefined>();
+  const [today, setToday] = useState(() => new Date());
+
+  // A tablet left on the wall shows today, not this morning. Not mid-sheet,
+  // so a refresh never closes something somebody is in the middle of.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.querySelector("dialog[open]") !== null) return;
+      setToday(new Date());
+      router.refresh();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  // Words that confirm fade; a failure stays until the next tap.
+  useEffect(() => {
+    if (said === undefined || said.bad === true || said.undo !== undefined) return;
+    const timer = window.setTimeout(() => setSaid(undefined), 4000);
+    return () => window.clearTimeout(timer);
+  }, [said]);
+
+  function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    done: string,
+    options: { readonly undo?: string; readonly close?: boolean } = {},
+  ) {
+    start(async () => {
+      const result = await action();
+      if (result.ok) {
+        setSaid({ text: done, ...(options.undo === undefined ? {} : { undo: options.undo }) });
+        if (options.close !== false) setSheet(undefined);
+      } else {
+        setSaid({ text: result.error ?? "That did not save.", bad: true });
+      }
+      router.refresh();
+    });
+  }
+
+  const { group: current } = group;
+  const cowFor = (id: string): BreederCow | undefined =>
+    group.cows.find((candidate) => candidate.id === id) ??
+    group.visits.flatMap((visit) => visit.cows).find((candidate) => candidate.id === id);
+  const sireFor = (id: string) => group.cows.find((candidate) => candidate.id === id)?.sire;
+
+  const batches = useMemo(() => {
+    const now = new Date();
+    const seen = new Map<string, BreederView["needsBred"][number][]>();
+    for (const hot of group.needsBred) {
+      const heading = batchLabel(hot.batchAt, hot.late, now);
+      seen.set(heading, [...(seen.get(heading) ?? []), hot]);
+    }
+    return [...seen];
+    // `today` ticks once a minute, which is when "Breed now" can change.
+  }, [group.needsBred, today]);
+
+  const frame: CSSProperties = {
+    // The kiosk is sized for a gloved hand in the barn; this is a tablet on an
+    // office wall, so the targets are 48px and the type a size down, which is
+    // what lets three columns fit.
+    ["--gf-touch-target" as string]: "3rem",
+    ["--gf-text-size" as string]: "17px",
+  };
+
+  const lowLines = office.tank.filter((line) => line.low);
+
+  return (
+    <div
+      style={frame}
+      className="flex min-h-0 flex-col !gap-2 lg:h-[calc(100dvh-6.5rem)] lg:min-h-[34rem]"
+    >
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 !border-b-0 !pb-0">
+        {leading}
+        <div className="flex min-w-0 flex-1 items-baseline gap-x-4 gap-y-1">
+          <h1 className="!text-[2.1rem] text-ink">ZNT Office</h1>
+          <p className="truncate text-xl font-semibold text-muted" suppressHydrationWarning>
+            {today.toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </p>
+        </div>
+        {current === undefined || groupUnavailable ? null : (
+          <p className="flex items-center gap-3 border-2 border-action px-3 py-1 text-ink">
+            <span className="font-heading text-2xl font-semibold">{current.name}</span>
+            <span className="text-base text-muted">
+              {current.phase === "before"
+                ? PHASE_WORDS.before
+                : `Day ${current.day}, ${PHASE_WORDS[current.phase]}`}
+            </span>
+          </p>
+        )}
+        {trailing}
+      </header>
+
+      {said === undefined ? null : (
+        <p
+          role="status"
+          className={`flex shrink-0 items-center gap-3 border-2 px-3 py-1 text-base font-semibold ${
+            said.bad === true ? "border-danger text-danger" : "border-calm text-calm"
+          }`}
+        >
+          {said.text}
+          {said.undo === undefined ? null : (
+            <button
+              type="button"
+              disabled={pending}
+              className="min-h-10 px-3 underline underline-offset-4"
+              onClick={() =>
+                // crud-guard: allow-unconfirmed — writes a wiped note back
+                run(() => wipeOfficeNote({ id: said.undo!, undo: true }), "Written back", {
+                  close: false,
+                })
+              }
+            >
+              Undo
+            </button>
+          )}
+        </p>
+      )}
+
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        {/* ------------------------------------------------ Breeding */}
+        <Zone
+          title="Breeding"
+          icon={<Syringe size={26} weight="bold" />}
+          meta={group.needsBred.length === 0 ? undefined : `${group.needsBred.length} to breed`}
+          action={
+            current === undefined ? null : (
+              <Button
+                variant="primary"
+                className="!min-h-10"
+                disabled={pending}
+                onClick={() => setSheet({ kind: "heat" })}
+              >
+                <Eye aria-hidden size={20} weight="bold" />
+                Log a heat
+              </Button>
+            )
+          }
+        >
+          {groupUnavailable ? (
+            <p className="text-density text-danger">The group could not be loaded just now.</p>
+          ) : current === undefined ? (
+            <p className="text-density text-muted">No breeding group on right now.</p>
+          ) : (
+            <>
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+                {batches.length === 0 ? (
+                  <p className="text-density text-muted">Nobody in heat right now.</p>
+                ) : (
+                  batches.map(([heading, hots]) => (
+                    <div key={heading} className="flex flex-col gap-1.5">
+                      <Sub>{heading}</Sub>
+                      <ul className="flex flex-col gap-1.5">
+                        {hots.map((hot) => (
+                          <li
+                            key={hot.id}
+                            className="flex shrink-0 items-center justify-between gap-3 border border-rule bg-canvas pl-3"
+                          >
+                            <span className="flex min-w-0 items-baseline gap-3">
+                              <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
+                                {hot.label}
+                              </span>
+                              <span className="truncate text-base text-muted">
+                                {hot.standing ? "Standing" : "Patch"} {clock(hot.firstSeen)}
+                                {sireFor(hot.id) === undefined ? "" : ` · ${sireFor(hot.id)}`}
+                              </span>
+                            </span>
+                            <Button
+                              variant="primary"
+                              className="shrink-0"
+                              disabled={pending}
+                              onClick={() =>
+                                setSheet({
+                                  kind: "bull",
+                                  id: hot.id,
+                                  mode: "breed",
+                                  tag: hot.label,
+                                })
+                              }
+                            >
+                              Mark bred
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                )}
+
+                {group.visits.map((visit) => (
+                  <div key={visit.id} className="flex flex-col gap-1.5">
+                    <Sub>
+                      At {visit.owner}&apos;s, {dayShort(visit.on)}
+                    </Sub>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {visit.cows.map((away) =>
+                        away.done ? (
+                          <li
+                            key={away.id}
+                            className="border border-rule px-3 py-2 text-base text-muted"
+                          >
+                            {away.label} · Bred
+                          </li>
+                        ) : (
+                          <li key={away.id}>
+                            <button
+                              type="button"
+                              disabled={pending}
+                              className={CHIP}
+                              onClick={() =>
+                                setSheet({
+                                  kind: "bull",
+                                  id: away.id,
+                                  mode: "breed",
+                                  tag: away.label,
+                                })
+                              }
+                            >
+                              {away.label}
+                              <span className="text-action">Mark bred</span>
+                            </button>
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              {group.watch.length === 0 ? null : (
+                <p className="flex shrink-0 items-center gap-2 border-t border-rule pt-2 text-base text-muted">
+                  <Binoculars aria-hidden size={22} className="shrink-0" />
+                  <span className="min-w-0 truncate">
+                    Watching <span className="text-ink">{group.watch.join(", ")}</span>
+                  </span>
+                </p>
+              )}
+
+              {group.feedings.length === 0 ? null : (
+                <ul className="flex shrink-0 flex-wrap gap-1.5" aria-label="Feeding">
+                  {group.feedings.map((feeding) => (
+                    <li key={feeding.key}>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        aria-pressed={feeding.done}
+                        title={feeding.detail}
+                        onClick={() =>
+                          run(
+                            () => tickFeeding({ key: feeding.key, done: !feeding.done }),
+                            feeding.done ? "Feeding un-ticked" : "Fed",
+                            { close: false },
+                          )
+                        }
+                        className={`${CHIP} ${feeding.done ? "!border-calm !text-calm" : "!bg-action/10"}`}
+                      >
+                        {feeding.done ? (
+                          <Check aria-hidden size={18} weight="bold" />
+                        ) : (
+                          <Plus aria-hidden size={18} weight="bold" />
+                        )}
+                        {feeding.done ? "Fed" : "Feed"} {feeding.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </Zone>
+
+        {/* ------------------------------------------------ Whiteboard */}
+        <Zone
+          title="Whiteboard"
+          icon={<NotePencil size={26} weight="bold" />}
+          meta={notes.length === 0 ? undefined : `${notes.length}`}
+          action={
+            <Button
+              className="!min-h-10"
+              disabled={pending}
+              onClick={() => setSheet({ kind: "note" })}
+            >
+              <NotePencil aria-hidden size={20} weight="bold" />
+              Write
+            </Button>
+          }
+        >
+          <ul className="grid shrink-0 grid-cols-5 gap-1" aria-label="Put up a line">
+            {QUICK_LINES.map(({ short, line }) => (
+              <li key={line}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className={`${CHIP} w-full !px-1`}
+                  onClick={() =>
+                    run(() => addOfficeNote({ body: line }), "Put up", { close: false })
+                  }
+                >
+                  {short}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {notesUnavailable ? (
+            <p className="text-density text-danger">The board could not be read just now.</p>
+          ) : notes.length === 0 ? (
+            <p className="text-density text-muted">Nothing on the board.</p>
+          ) : (
+            <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+              {notes.map((note) => (
+                <li
+                  key={note.id}
+                  className="relative flex shrink-0 items-center gap-2 overflow-hidden border border-rule bg-canvas py-1.5 pl-4 pr-1"
+                >
+                  {note.pinned ? (
+                    <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-action" />
+                  ) : null}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="line-clamp-2 whitespace-pre-line text-lg leading-snug text-ink">
+                      {note.body}
+                    </span>
+                    <span className="text-sm text-muted" suppressHydrationWarning>
+                      {note.byName === undefined ? "" : `${note.byName}, `}
+                      {dayShort(note.createdAt)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    aria-pressed={note.pinned}
+                    aria-label={note.pinned ? "Unpin" : "Pin to the top"}
+                    onClick={() =>
+                      run(
+                        () => pinOfficeNote({ id: note.id, pinned: !note.pinned }),
+                        note.pinned ? "Unpinned" : "Pinned to the top",
+                        { close: false },
+                      )
+                    }
+                    className={`inline-flex min-h-target min-w-target items-center justify-center ${
+                      note.pinned ? "text-action" : "text-muted"
+                    } hover:bg-raised focus-visible:outline-2 focus-visible:outline-action`}
+                  >
+                    <PushPin size={24} weight={note.pinned ? "fill" : "regular"} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    aria-label="Wipe"
+                    onClick={() =>
+                      // crud-guard: allow-unconfirmed — a wipe is a tombstone with Undo right after
+                      run(() => wipeOfficeNote({ id: note.id }), "Wiped", {
+                        undo: note.id,
+                        close: false,
+                      })
+                    }
+                    className="inline-flex min-h-target min-w-target items-center justify-center text-danger hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                  >
+                    <Trash size={24} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Zone>
+
+        {/* ------------------------------------------------ Stock room */}
+        <Zone
+          title="Stock room"
+          icon={<Flask size={26} weight="bold" />}
+          action={
+            <Button className="!min-h-10" onClick={() => setSheet({ kind: "tank" })}>
+              <MagnifyingGlass aria-hidden size={20} weight="bold" />
+              Find a bull
+            </Button>
+          }
+        >
+          {officeUnavailable ? (
+            <p className="text-density text-danger">The office could not be read just now.</p>
+          ) : (
+            <>
+              {office.groups.length === 0 ? null : <GroupsStrip groups={office.groups} />}
+
+              <div className="flex shrink-0 flex-col gap-1.5">
+                <Sub>
+                  Tank · <span className="tabular-nums text-ink">{office.straws}</span> straws
+                </Sub>
+                <TankTiles
+                  tank={office.tank}
+                  onOpen={(name) => setSheet({ kind: "tank", tank: name })}
+                />
+                {lowLines.length === 0 ? null : (
+                  <ul className="flex flex-wrap gap-1.5" aria-label="To order">
+                    {lowLines.slice(0, 2).map((line) => (
+                      <li
+                        key={line.id}
+                        className="inline-flex items-center gap-1.5 border-2 border-danger px-2 py-0.5 text-base font-semibold text-danger"
+                      >
+                        <Warning aria-hidden size={18} weight="fill" />
+                        {line.sireName}
+                        <span className="tabular-nums">{line.strawsOnHand}</span>
+                      </li>
+                    ))}
+                    {lowLines.length > 2 ? (
+                      <li className="px-1 py-1 text-base text-muted">
+                        +{lowLines.length - 2} more
+                      </li>
+                    ) : null}
+                  </ul>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-1.5">
+                <Sub>Coming and going</Sub>
+                {office.movements.length === 0 ? (
+                  <p className="text-base text-muted">Nobody due in the next two weeks.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-rule border border-rule">
+                    {office.movements.slice(0, 2).map((move) => (
+                      <li
+                        key={move.id}
+                        className="flex items-center justify-between gap-3 px-3 py-1 text-base"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-ink">
+                          <Truck
+                            aria-hidden
+                            size={20}
+                            className={move.kind === "arriving" ? "text-calm" : "text-muted"}
+                            style={
+                              move.kind === "leaving" ? { transform: "scaleX(-1)" } : undefined
+                            }
+                          />
+                          <span className="truncate">
+                            <span className="font-semibold">{move.owner}</span>
+                            {move.head > 0 ? ` · ${move.head}` : ""}
+                          </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted">
+                          {dayShort(move.on)}
+                        </span>
+                      </li>
+                    ))}
+                    {office.movements.length > 2 ? (
+                      <li className="px-3 py-1 text-sm text-muted">
+                        +{office.movements.length - 2} more
+                      </li>
+                    ) : null}
+                  </ul>
+                )}
+              </div>
+
+              {office.hay === undefined ? null : (
+                <HayStrip
+                  hay={office.hay}
+                  pending={pending}
+                  onPut={(quantity, vendor) =>
+                    run(
+                      () =>
+                        logHayDelivery({
+                          feedTypeId: office.hay!.feedTypeId,
+                          quantity,
+                          ...(vendor === "" ? {} : { vendorContactId: vendor }),
+                        }),
+                      "Hay put in",
+                      { close: false },
+                    )
+                  }
+                />
+              )}
+            </>
+          )}
+        </Zone>
+      </div>
+
+      {/* ------------------------------------------------ Sheets */}
+      {sheet?.kind === "note" ? (
+        <NoteSheet
+          pending={pending}
+          onClose={() => setSheet(undefined)}
+          onPut={(body) => run(() => addOfficeNote({ body }), "Put up")}
+        />
+      ) : null}
+
+      {sheet?.kind === "tank" ? (
+        <TankSheet tank={office.tank} first={sheet.tank} onClose={() => setSheet(undefined)} />
+      ) : null}
+
+      {sheet?.kind === "heat" ? (
+        <HeatSheet
+          cows={group.cows}
+          pending={pending}
+          onClose={() => setSheet(undefined)}
+          onStanding={(cow, standing) =>
+            run(
+              () => logHeat({ animalId: cow.id, standing }),
+              `${cow.label}: ${standing ? "standing heat" : "heat patch"} logged`,
+            )
+          }
+          onBred={(cow) => setSheet({ kind: "bull", id: cow.id, mode: "breed", tag: cow.label })}
+          onPlan={(cow) => setSheet({ kind: "bull", id: cow.id, mode: "plan", tag: cow.label })}
+        />
+      ) : null}
+
+      {sheet?.kind === "bull" ? (
+        <Modal
+          title={sheet.mode === "plan" ? "Plan her bull" : "Mark bred"}
+          onClose={() => setSheet(undefined)}
+        >
+          <BullPicker
+            cow={
+              cowFor(sheet.id) ?? {
+                id: sheet.id as BreederCow["id"],
+                tag: sheet.tag,
+                label: sheet.tag,
+              }
+            }
+            tank={group.tank}
+            mode={sheet.mode}
+            pending={pending}
+            onCancel={() => setSheet(undefined)}
+            onSubmit={(choice) =>
+              sheet.mode === "plan"
+                ? run(
+                    () => planBull({ animalId: sheet.id, ...choice }),
+                    choice.strawId === undefined
+                      ? `${sheet.tag}: plan taken off`
+                      : `${sheet.tag}: bull planned`,
+                  )
+                : run(() => markBred({ animalId: sheet.id, ...choice }), `${sheet.tag} marked bred`)
+            }
+          />
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------------ */
+
+/** The groups still ahead, the way he draws them on the board: CIDR in, Lut, AI days. */
+function GroupsStrip({ groups }: { readonly groups: OfficeView["groups"] }) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const open = groups
+    .map((group) => ({
+      group,
+      cidr: groupDay(group, STEP_DAYS.cidr_in),
+      lut: groupDay(group, STEP_DAYS.lutalyse),
+      from: groupDay(group, BREEDING_DAYS.from),
+      to: groupDay(group, BREEDING_DAYS.to),
+    }))
+    .filter((row) => row.to.getTime() >= today.getTime())
+    .slice(0, 2);
+  if (open.length === 0) return null;
+  return (
+    <div className="flex shrink-0 flex-col gap-1">
+      <Sub>Groups ahead</Sub>
+      <ul className="flex flex-col divide-y divide-rule border border-rule">
+        {open.map(({ group, cidr, lut, from, to }, index) => (
+          <li
+            key={group.id}
+            aria-label={group.name}
+            className={`${index > 0 ? "max-xl:hidden " : ""}grid grid-cols-3 gap-1 whitespace-nowrap px-3 py-1 font-heading text-xl font-semibold tabular-nums text-ink`}
+          >
+            <span>
+              <span className="font-body text-sm font-normal text-muted">CIDR </span>
+              {md(cidr)}
+            </span>
+            <span>
+              <span className="font-body text-sm font-normal text-muted">Lut </span>
+              {md(lut)}
+            </span>
+            <span>
+              <span className="font-body text-sm font-normal text-muted">AI </span>
+              {md(from)}–{from.getMonth() === to.getMonth() ? to.getDate() : md(to)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const NO_TANK = "No tank written down";
+
+function tanksOf(tank: readonly TankLine[]) {
+  const byTank = new Map<string, TankLine[]>();
+  for (const line of tank) {
+    const name = line.tank ?? NO_TANK;
+    byTank.set(name, [...(byTank.get(name) ?? []), line]);
+  }
+  return [...byTank.entries()]
+    .map(([name, lines]) => ({
+      name,
+      lines,
+      straws: lines.reduce((total, line) => total + line.strawsOnHand, 0),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.name === NO_TANK) - Number(b.name === NO_TANK) || a.name.localeCompare(b.name),
+    );
+}
+
+/** Each tank as a tile with its straw count: a tap opens that tank. */
+function TankTiles({
+  tank,
+  onOpen,
+}: {
+  readonly tank: readonly TankLine[];
+  readonly onOpen: (name: string) => void;
+}) {
+  const tanks = useMemo(() => tanksOf(tank), [tank]);
+  if (tanks.length === 0) return <p className="text-base text-muted">No straws on file.</p>;
+  return (
+    <ul className="grid grid-cols-3 gap-1.5">
+      {tanks.map((one) => (
+        <li key={one.name}>
+          <button
+            type="button"
+            onClick={() => onOpen(one.name)}
+            className="flex w-full flex-col items-start border border-edge bg-canvas px-3 py-1 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+          >
+            <span className="w-full truncate text-base font-semibold text-ink">
+              {one.name === NO_TANK ? "Unsorted" : tankName(one.name)}
+            </span>
+            <span className="font-heading text-3xl font-semibold leading-tight tabular-nums text-ink">
+              {one.straws}
+            </span>
+            <span className="text-sm text-muted">
+              {one.lines.length} {one.lines.length === 1 ? "cane" : "canes"}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Hay dropped off, counted with + and −: no keyboard anywhere. */
+function HayStrip({
+  hay,
+  pending,
+  onPut,
+}: {
+  readonly hay: NonNullable<OfficeView["hay"]>;
+  readonly pending: boolean;
+  readonly onPut: (quantity: number, vendor: string) => void;
+}) {
+  const [count, setCount] = useState(hay.last?.quantity ?? 10);
+  const [vendor, setVendor] = useState<string>(
+    hay.lastVendorId ?? (hay.vendors.length === 1 ? hay.vendors[0]!.id : ""),
+  );
+  const [one, many] = UNIT_WORDS[hay.unit] ?? ["bale", "bales"];
+  const words = (n: number) => `${n} ${n === 1 ? one : many}`;
+  const step = (by: number) => setCount((value) => Math.min(500, Math.max(1, value + by)));
+
+  return (
+    <div className="flex shrink-0 flex-col gap-1">
+      <Sub>
+        Hay came
+        {hay.last === undefined
+          ? ""
+          : ` · last ${hay.last.quantity} on ${md(new Date(hay.last.on))}`}
+      </Sub>
+      <div className="flex items-center gap-2">
+        <Button aria-label="One fewer" disabled={pending || count <= 1} onClick={() => step(-1)}>
+          <Minus aria-hidden size={22} weight="bold" />
+        </Button>
+        <output
+          aria-live="polite"
+          className="min-w-14 text-center font-heading text-4xl font-semibold tabular-nums text-ink"
+        >
+          {count}
+        </output>
+        <Button aria-label="One more" disabled={pending} onClick={() => step(1)}>
+          <Plus aria-hidden size={22} weight="bold" />
+        </Button>
+        <Button
+          variant="primary"
+          className="min-w-0 flex-1"
+          disabled={pending}
+          onClick={() => onPut(count, vendor)}
+        >
+          Put in<span className="sr-only"> {words(count)}</span>
+        </Button>
+      </div>
+      {hay.vendors.length < 2 ? null : (
+        <select
+          aria-label="Brought by"
+          value={vendor}
+          onChange={(event) => setVendor(event.target.value)}
+          className={`${FIELD} !min-h-10 text-base`}
+        >
+          <option value="">Brought by…</option>
+          {hay.vendors.map((one) => (
+            <option key={one.id} value={one.id}>
+              {one.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+/** Typing a line on the board: still possible, never needed. */
+function NoteSheet({
+  pending,
+  onClose,
+  onPut,
+}: {
+  readonly pending: boolean;
+  readonly onClose: () => void;
+  readonly onPut: (body: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  return (
+    <Modal title="Write on the board" onClose={onClose}>
+      <textarea
+        autoFocus
+        aria-label="Write on the board"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        rows={3}
+        maxLength={500}
+        placeholder="Butch picks up the 20th."
+        className="w-full border-2 border-edge bg-panel p-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+      />
+      <div className="flex gap-3">
+        <Button
+          variant="primary"
+          disabled={pending || draft.trim() === ""}
+          onClick={() => onPut(draft)}
+        >
+          Put it up
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Every cane, one tank at a time; the box is there for finding a bull. */
+function TankSheet({
+  tank,
+  first,
+  onClose,
+}: {
+  readonly tank: readonly TankLine[];
+  readonly first?: string | undefined;
+  readonly onClose: () => void;
+}) {
+  const tanks = useMemo(() => tanksOf(tank), [tank]);
+  const [which, setWhich] = useState<string | undefined>(first);
+  const [query, setQuery] = useState("");
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const lines = tank
+    .filter(
+      (line) => query.trim() !== "" || which === undefined || (line.tank ?? NO_TANK) === which,
+    )
+    .filter((line) => {
+      const text = `${line.sireName} ${line.owner ?? "ours znt"} ${line.where ?? ""}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .sort(
+      (a, b) =>
+        Number(a.owner !== undefined) - Number(b.owner !== undefined) ||
+        (a.owner ?? "").localeCompare(b.owner ?? "") ||
+        a.sireName.localeCompare(b.sireName),
+    );
+  return (
+    <Modal title="Tank" size="wide" onClose={onClose}>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-pressed={which === undefined}
+          onClick={() => setWhich(undefined)}
+          className={`${CHIP} ${which === undefined ? "!border-action !bg-action/10" : ""}`}
+        >
+          All
+        </button>
+        {tanks.map((one) => (
+          <button
+            key={one.name}
+            type="button"
+            aria-pressed={which === one.name}
+            onClick={() => setWhich(one.name)}
+            className={`${CHIP} ${which === one.name ? "!border-action !bg-action/10" : ""}`}
+          >
+            {one.name === NO_TANK ? "Unsorted" : tankName(one.name)}
+            <span className="tabular-nums text-muted">{one.straws}</span>
+          </button>
+        ))}
+      </div>
+      <input
+        type="search"
+        aria-label="Find a bull or an owner"
+        placeholder="Find a bull or an owner"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        className={FIELD}
+      />
+      {lines.length === 0 ? (
+        <p className="text-density text-muted">Nothing matches that. Try part of the name.</p>
+      ) : (
+        <ul className="flex max-h-[50dvh] flex-col divide-y divide-rule overflow-y-auto border border-rule">
+          {lines.map((line) => (
+            <li key={line.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-density font-semibold text-ink">{line.sireName}</span>
+                <span className="text-sm text-muted">
+                  {[line.owner ?? "Ours", line.where].filter(Boolean).join(", ")}
+                </span>
+              </span>
+              <span
+                className={`font-heading text-3xl font-semibold tabular-nums ${line.low ? "text-danger" : "text-ink"}`}
+              >
+                {line.strawsOnHand}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+/** Tap her tag, then say what you saw. */
+function HeatSheet({
+  cows,
+  pending,
+  onClose,
+  onStanding,
+  onBred,
+  onPlan,
+}: {
+  readonly cows: readonly BreederCow[];
+  readonly pending: boolean;
+  readonly onClose: () => void;
+  readonly onStanding: (cow: BreederCow, standing: boolean) => void;
+  readonly onBred: (cow: BreederCow) => void;
+  readonly onPlan: (cow: BreederCow) => void;
+}) {
+  const [picked, setPicked] = useState<string | undefined>();
+  const cow = cows.find((candidate) => candidate.id === picked);
+  const bands = useMemo(() => {
+    const byOwner = new Map<string, BreederCow[]>();
+    for (const c of cows) {
+      const key = c.owner ?? (c.ours ? "Ours" : "Theirs");
+      byOwner.set(key, [...(byOwner.get(key) ?? []), c]);
+    }
+    return [...byOwner].sort(([a], [b]) =>
+      a === "Ours" ? -1 : b === "Ours" ? 1 : a.localeCompare(b),
+    );
+  }, [cows]);
+
+  return (
+    <Modal title="Log a heat" size="wide" onClose={onClose}>
+      {cow === undefined ? (
+        <p className="text-density text-muted">Tap her tag.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 border-2 border-action p-2">
+          <span className="mr-2 flex flex-col">
+            <span className="font-heading text-3xl font-semibold text-ink">{cow.label}</span>
+            <span className="text-sm text-muted">
+              {cow.sire === undefined ? "No bull planned" : `Planned: ${cow.sire}`}
+            </span>
+          </span>
+          <Button variant="primary" disabled={pending} onClick={() => onStanding(cow, true)}>
+            <Eye aria-hidden size={20} weight="bold" />
+            Standing
+          </Button>
+          <Button disabled={pending} onClick={() => onStanding(cow, false)}>
+            <Hand aria-hidden size={20} weight="bold" />
+            Heat patch
+          </Button>
+          <Button disabled={pending} onClick={() => onBred(cow)}>
+            Bred her
+          </Button>
+          <Button disabled={pending} onClick={() => onPlan(cow)}>
+            {cow.sire === undefined ? "Plan her bull" : "Change bull"}
+          </Button>
+        </div>
+      )}
+      <div className="flex max-h-[52dvh] flex-col gap-3 overflow-y-auto">
+        {bands.map(([owner, list]) => (
+          <div key={owner} className="flex flex-col gap-1.5">
+            <Sub>
+              {owner} <span className="font-normal tabular-nums">· {list.length}</span>
+            </Sub>
+            <div className="flex flex-wrap gap-1.5">
+              {list.map((candidate) => {
+                const chosen = candidate.id === picked;
+                const state =
+                  candidate.heat === "standing"
+                    ? "Standing"
+                    : candidate.heat === "patch"
+                      ? "Heat"
+                      : candidate.done
+                        ? "Bred"
+                        : undefined;
+                return (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    aria-pressed={chosen}
+                    aria-label={`${candidate.label}${state === undefined ? "" : `, ${state}`}`}
+                    onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                    className={`flex min-w-16 flex-col items-stretch overflow-hidden border-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${
+                      chosen
+                        ? "border-action ring-4 ring-action/40"
+                        : candidate.heat === "standing"
+                          ? "border-danger"
+                          : candidate.heat === "patch"
+                            ? "border-action"
+                            : candidate.done
+                              ? "border-rule opacity-60"
+                              : "border-edge"
+                    }`}
+                  >
+                    <EarTag
+                      animal={{
+                        tagNumber: candidate.tag,
+                        tagColor: candidate.tagColor,
+                        secondTag: candidate.secondTag,
+                        secondTagColor: candidate.secondTagColor,
+                      }}
+                    />
+                    {state === undefined ? null : (
+                      <span className="bg-canvas px-1 text-center text-xs font-semibold text-ink">
+                        {state}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
