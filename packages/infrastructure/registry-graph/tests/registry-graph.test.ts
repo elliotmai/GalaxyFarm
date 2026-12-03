@@ -4,6 +4,7 @@ import {
   catalogTerms,
   graphAssociation,
   neo4jRegistryGraph,
+  breedsFrom,
   ourAssociation,
   SCAN_CEILING,
 } from "../src/index.js";
@@ -98,8 +99,8 @@ describe("the two vocabularies", () => {
 
   it("passes an unrecognized code straight through", () => {
     // A registry neither side knows about should not become a silent blank.
-    expect(ourAssociation("HERF")).toBe("HERF");
-    expect(graphAssociation("HERF")).toBe("HERF");
+    expect(ourAssociation("WAGY")).toBe("WAGY");
+    expect(graphAssociation("WAGY")).toBe("WAGY");
   });
 });
 
@@ -411,6 +412,35 @@ describe("what a search box's text means", () => {
   });
 });
 
+describe("the breeds the catalog holds", () => {
+  it("names the crawler's codes, new ones included, in alphabetical order", () => {
+    expect(breedsFrom(["SIMM", "MAINE", "LIMI", "CHIA", "BRAUN"])).toEqual([
+      "Braunvieh",
+      "Chianina",
+      "Limousin",
+      "Maine-Anjou",
+      "Simmental",
+    ]);
+  });
+
+  it("shows a code nobody has named yet as itself rather than hiding it", () => {
+    expect(breedsFrom(["WAGY", "ANGUS", ""])).toEqual(["Angus", "WAGY"]);
+  });
+
+  it("reads them off the association nodes, not every registration", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(["code"], [["SHORT"], ["SIMM"]]));
+
+    const breeds = await graphFor(fetch as never).breeds!();
+
+    expect(sent(fetch).statement).toContain("(a:Association)");
+    expect(breeds).toEqual(["Shorthorn", "Simmental"]);
+  });
+
+  it("filters by a new breed in the crawler's own code", () => {
+    expect(graphAssociation("Simmental")).toBe("SIMM");
+  });
+});
+
 describe("searching by what was typed", () => {
   it("answers in one round trip, counts and all", async () => {
     // The old search ran the page and up to three counts, each a scan of the
@@ -606,7 +636,7 @@ describe.skipIf(process.env["REGISTRY_GRAPH_TEST_URL"] === undefined)(
         const result = await live().search({ text, association: "Maine-Anjou", sex: "male" });
         expect(result.total).toBeGreaterThanOrEqual(result.found.length);
       }
-    });
+    }, 30_000);
   },
 );
 

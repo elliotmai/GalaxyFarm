@@ -71,6 +71,13 @@ function serve(animal: Record<string, unknown>) {
   })) as unknown as typeof fetch;
 }
 
+/** The searches made, leaving out the one-off breed list the screen asks for. */
+const searches = (fetcher: typeof fetch): string[] =>
+  vi
+    .mocked(fetcher)
+    .mock.calls.map((call) => String(call[0]))
+    .filter((url) => url.includes("/api/registry/search"));
+
 function view() {
   return render(
     <ToastProvider>
@@ -155,8 +162,8 @@ describe("Arriving from the global search", () => {
     expect(screen.getByLabelText(/^Name, registration number or tattoo/)).toHaveValue("Montego");
     const results = await screen.findByRole("list", { name: /Catalog search results/ });
     expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
-    expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetcher).mock.calls[0]?.[0]).toContain("text=Montego");
+    expect(searches(fetcher)).toHaveLength(1);
+    expect(searches(fetcher)[0]).toContain("text=Montego");
   });
 });
 
@@ -172,8 +179,8 @@ describe("Searching as you type", () => {
     const results = await screen.findByRole("list", { name: /Catalog search results/ });
     expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
     // One search for the whole number, not one per keystroke.
-    expect(vi.mocked(fetcher)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(fetcher).mock.calls[0]?.[0]).toContain("text=MA364424");
+    expect(searches(fetcher)).toHaveLength(1);
+    expect(searches(fetcher)[0]).toContain("text=MA364424");
   });
 
   it("does not search a lone letter", async () => {
@@ -185,7 +192,7 @@ describe("Searching as you type", () => {
     await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "M");
     await new Promise((resolve) => setTimeout(resolve, 400));
 
-    expect(vi.mocked(fetcher)).not.toHaveBeenCalled();
+    expect(searches(fetcher)).toHaveLength(0);
   });
 
   it("shows more down the same list when there are more", async () => {
@@ -205,5 +212,23 @@ describe("Searching as you type", () => {
     const results = await screen.findByRole("list", { name: /Catalog search results/ });
     expect(await within(results).findByRole("button", { name: second.name })).toBeTruthy();
     expect(within(results).getByRole("button", { name: BULL.name })).toBeTruthy();
+  });
+});
+
+describe("The breed filter", () => {
+  it("lists the breeds the catalog holds, not only the ones the app knew", async () => {
+    const fetcher = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.includes("/api/registry/breeds")
+          ? { breeds: ["Angus", "Limousin", "Simmental"] }
+          : { found: [], total: 0 },
+    })) as unknown as typeof fetch;
+    vi.stubGlobal("fetch", fetcher);
+    view();
+
+    const select = screen.getByLabelText("Breed");
+    expect(await within(select).findByRole("option", { name: "Simmental" })).toBeTruthy();
+    expect(within(select).getByRole("option", { name: "Limousin" })).toBeTruthy();
   });
 });

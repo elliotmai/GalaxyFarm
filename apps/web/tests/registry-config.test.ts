@@ -44,4 +44,15 @@ describe("what the catalog is still waiting for", () => {
       "NEO4J_DATABASE",
     ]);
   });
+
+  it("needs nothing else once the Postgres catalog is set", () => {
+    expect(missingRegistrySettings({ CATALOG_DATABASE_URL: "postgres://reader@host/db" })).toEqual(
+      [],
+    );
+  });
+
+  it("does not count a blank Postgres catalog as set", () => {
+    expect(missingRegistrySettings({ ...all, CATALOG_DATABASE_URL: " " })).toEqual([]);
+    expect(missingRegistrySettings({ CATALOG_DATABASE_URL: " " })).toHaveLength(4);
+  });
 });

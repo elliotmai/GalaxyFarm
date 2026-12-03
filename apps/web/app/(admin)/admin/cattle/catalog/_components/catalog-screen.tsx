@@ -224,6 +224,25 @@ export function CatalogScreen({
     { readonly id: Ulid; readonly name: string; readonly bull: boolean } | undefined
   >();
 
+  /**
+   * The breeds to filter by, as the catalog lists them.
+   *
+   * The crawler adds associations as it reaches them, so this comes from the
+   * catalog. Until it answers, or if it cannot, the registries this app knows.
+   */
+  const [breeds, setBreeds] = useState<readonly string[]>(READABLE_REGISTRIES);
+  useEffect(() => {
+    let live = true;
+    ask<{ breeds: string[] }>("/api/registry/breeds")
+      .then((answer) => {
+        if (live && answer.breeds.length > 0) setBreeds(answer.breeds);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   /** The search in flight, so a newer one can cancel it. */
   const inFlight = useRef<AbortController | undefined>(undefined);
 
@@ -515,7 +534,7 @@ export function CatalogScreen({
             ].join(" ")}
           >
             <option value="">Any breed</option>
-            {READABLE_REGISTRIES.map((code) => (
+            {breeds.map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>

@@ -185,6 +185,16 @@ export interface RegistryGraph {
    */
   lookup?(text: string, limit: number): Promise<readonly RegistryAnimal[]>;
 
+  /**
+   * The breeds the catalog holds papers for, by name, for the breed filter.
+   *
+   * Read from the catalog rather than written down, because the crawler adds
+   * associations as it reaches them (Simmental, Limousin, Braunvieh...) and a
+   * filter that lags behind hides them. Optional: a caller falls back to the
+   * registries this app knows.
+   */
+  breeds?(): Promise<readonly string[]>;
+
   /** One animal by the number that identifies it. */
   get(association: string, regNumber: string): Promise<RegistryAnimal | undefined>;
 

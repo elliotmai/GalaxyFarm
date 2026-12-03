@@ -344,6 +344,9 @@ importers:
       '@galaxy-farm/module-cattle':
         specifier: workspace:*
         version: link:../../modules/cattle
+      postgres:
+        specifier: ^3.4.9
+        version: 3.4.9
     devDependencies:
       typescript:
         specifier: ^5.7.2
