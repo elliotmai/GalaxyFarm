@@ -198,7 +198,7 @@ describe("the Today lists", () => {
     view();
 
     const feeding = within(section("Feeding"));
-    expect(feeding.getByText("Morning feeding")).toBeInTheDocument();
+    expect(feeding.getByText("Morning cattle feeding")).toBeInTheDocument();
     expect(feeding.getByText(/1 of 2 fed · Show calf ration left/)).toBeInTheDocument();
     expect(feeding.queryByText("Senior ration")).toBeNull();
     expect(feeding.queryByText("Collect eggs")).toBeNull();
@@ -214,7 +214,7 @@ describe("the Today lists", () => {
 
     const feeding = within(section("Feeding"));
     await userEvent.click(
-      feeding.getByRole("button", { name: "Show Morning feeding pens and amounts" }),
+      feeding.getByRole("button", { name: "Show Morning cattle feeding pens and amounts" }),
     );
 
     expect(feeding.getByText("Senior ration")).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe("the Today lists", () => {
     expect(feeding.getByLabelText("Fed")).toBeInTheDocument();
     expect(feeding.getByLabelText("Not fed yet")).toBeInTheDocument();
     expect(feeding.getByRole("link", { name: /Feed page/ })).toHaveAttribute("href", "/admin/feed");
-    expect(feeding.getByRole("checkbox", { name: /Morning feeding/ })).not.toBeChecked();
+    expect(feeding.getByRole("checkbox", { name: /Morning cattle feeding/ })).not.toBeChecked();
   });
 
   it("says who ticked each row and when", async () => {

@@ -1,7 +1,17 @@
-import { TIME_OF_DAY_LABELS, type ChoreEntry, type TimeOfDay } from "@galaxy-farm/core";
+import {
+  TIME_OF_DAY_LABELS,
+  feedingChoreId,
+  feedingTripsForDay,
+  type ChoreEntry,
+  type FeedingPlan,
+  type TimeOfDay,
+} from "@galaxy-farm/core";
 
 /**
- * Feeding, collapsed to one chore per part of the day (Eli, 2026-12-02).
+ * Cattle feeding, collapsed to one chore per part of the day (Eli, 2026-12-02,
+ * narrowed 2026-12-03: "specifically on the cattle side — pets still need
+ * fed"). Only trips that feed nothing but cattle fold into a round; the dog,
+ * the cats, the flock and the rest keep a chore each, amounts and all.
  *
  * The plans add up to one trip per pen and time — right for the feed room,
  * where somebody is scooping pen by pen, and too much for a chore list, where
@@ -49,9 +59,23 @@ export function isFeedingRoundId(id: string): boolean {
   return id.startsWith(FEEDING_ROUND_PREFIX);
 }
 
-/** "Morning feeding", "Evening feeding". */
+/** "Morning cattle feeding", "Evening cattle feeding". */
 export function feedingRoundTitle(timeOfDay: TimeOfDay): string {
-  return `${TIME_OF_DAY_LABELS[timeOfDay]} feeding`;
+  return `${TIME_OF_DAY_LABELS[timeOfDay]} cattle feeding`;
+}
+
+/**
+ * The ids of the day's trips that feed only cattle — the ones a round may
+ * fold. A trip shared with any other species (a plan for the barn cats fed
+ * in the same pen, say) stays its own chore, so nothing that is not a cow is
+ * ever hidden behind a cattle round.
+ */
+export function cattleFeedingKeys(plans: readonly FeedingPlan[], date: Date): ReadonlySet<string> {
+  return new Set(
+    feedingTripsForDay(plans, date)
+      .filter((trip) => trip.lines.every(({ plan }) => plan.species === "cattle"))
+      .map((trip) => feedingChoreId(trip, date)),
+  );
 }
 
 /**
@@ -99,13 +123,17 @@ function summaryOf(timeOfDay: TimeOfDay, day: string, stops: readonly ChoreEntry
 }
 
 /**
- * The list with every part of the day's trips folded into one round.
+ * The list with each part of the day's cattle trips folded into one round.
  *
  * The round takes the place of its first trip, so the list keeps its order.
  * A trip owed from an earlier day is left as it is: it is a different day's
  * round, and folding it into today's would hide that it is late.
  */
-export function collapseFeedingRounds(entries: readonly ChoreEntry[]): {
+export function collapseFeedingRounds(
+  entries: readonly ChoreEntry[],
+  /** The trips allowed to fold (`cattleFeedingKeys`); every other one stays a chore. */
+  foldable: ReadonlySet<string>,
+): {
   readonly entries: readonly ChoreEntry[];
   readonly rounds: ReadonlyMap<string, FeedingRound>;
 } {
@@ -115,7 +143,7 @@ export function collapseFeedingRounds(entries: readonly ChoreEntry[]): {
   for (const entry of entries) {
     if (entry.carriedOver) continue;
     const key = feedingKeyOf(entry);
-    if (key === undefined) continue;
+    if (key === undefined || !foldable.has(key)) continue;
     const parts = partsOf(key);
     if (parts === undefined) continue;
 
