@@ -467,7 +467,7 @@ describe("searching by what was typed", () => {
     await graphFor(fetch as never).search({ text: "ZNT Montego 402303" });
 
     const { statement } = sent(fetch);
-    expect(statement).not.toContain("toLower(");
+    expect(statement).not.toContain("toLower(coalesce(a.name");
     expect(statement).not.toContain("replace(");
     expect(statement).toContain("a.name_norm CONTAINS $seed");
     expect(statement).toContain("r.regNumber STARTS WITH number");
@@ -594,6 +594,47 @@ describe("searching by what was typed", () => {
     expect(sent(fetch).parameters["offset"]).toBe(25);
     expect(sent(fetch).parameters["limit"]).toBe(25);
     expect(sent(fetch).statement).toContain("SKIP $offset LIMIT $limit");
+  });
+
+  it("sends the extra filters as parameters, never in the Cypher", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({
+      text: "montego",
+      color: " Black ",
+      horns: "scurred",
+      bornFrom: 2015,
+      bornTo: 2018,
+      clean: true,
+      breedShare: { breed: "Chianina", percent: 50 },
+    });
+
+    const { statement, parameters } = sent(fetch);
+    expect(parameters).toMatchObject({
+      color: "black",
+      horn: "S",
+      bornFrom: "2015",
+      bornBefore: "2019",
+      clean: true,
+      percent: 50,
+    });
+    // Every code a page might use for Chianina.
+    expect(parameters["breeds"]).toEqual(expect.arrayContaining(["CA", "CH", "CHIA"]));
+    expect(statement).not.toContain("Black");
+    expect(statement).toContain("$color");
+  });
+
+  it("leaves every extra filter off when none is asked for", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(SEARCH_FIELDS, []));
+    await graphFor(fetch as never).search({ text: "montego" });
+
+    expect(sent(fetch).parameters).toMatchObject({
+      color: null,
+      horn: null,
+      bornFrom: null,
+      bornBefore: null,
+      clean: false,
+      breeds: null,
+    });
   });
 
   it("filters in the graph's vocabulary", async () => {

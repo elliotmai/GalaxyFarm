@@ -135,6 +135,48 @@ describe.skipIf(url === undefined)("the Postgres catalog", { timeout: 30_000 }, 
     });
   });
 
+  it("filters by color, horns, birth year, clean tests and breed share", async () => {
+    await withCatalog(sql, async (graph) => {
+      const names = async (query: Parameters<typeof graph.search>[0]) =>
+        (await graph.search(query)).found.map((animal) => animal.name);
+
+      expect(await names({ text: "qbay", color: "BLACK", horns: "polled" })).toEqual([
+        "ZZT Montego Qbay 901W",
+      ]);
+      expect(await names({ text: "qbay", horns: "horned" })).toEqual([]);
+      expect(await names({ text: "qbay", bornFrom: 2010 })).toEqual(["ZZT Qbay Lady 5C"]);
+      expect(await names({ text: "qbay", bornTo: 2009 })).toEqual(["ZZT Montego Qbay 901W"]);
+      expect(
+        await names({ text: "qbay", breedShare: { breed: "Maine-Anjou", percent: 75 } }),
+      ).toEqual(["ZZT Montego Qbay 901W"]);
+      expect(await names({ text: "qbay", breedShare: { breed: "MA", percent: 80 } })).toEqual([]);
+    });
+  });
+
+  it("leaves out a carrier, and an untested animal, when asked for clean tests", async () => {
+    await withCatalog(sql, async (graph) => {
+      const result = await graph.search({ text: "qbay", clean: true });
+
+      expect(result.found).toHaveLength(0);
+      // The bull (a PHA carrier) and the untested cow were both removed.
+      expect(result.excludedByFilters).toBe(2);
+    });
+  });
+
+  it("browses by filters alone, with nothing typed", async () => {
+    await withCatalog(sql, async (graph) => {
+      const result = await graph.search({
+        sex: "male",
+        color: "black",
+        horns: "polled",
+        bornFrom: 2009,
+        bornTo: 2009,
+      });
+
+      expect(result.found.map((animal) => animal.name)).toContain("ZZT Montego Qbay 901W");
+    });
+  });
+
   it("says nothing for a number the catalog does not hold", async () => {
     await withCatalog(sql, async (graph) => {
       expect(await graph.get("Maine-Anjou", "Q000000")).toBeUndefined();

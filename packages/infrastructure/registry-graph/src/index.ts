@@ -6,7 +6,9 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import {
+  anyFilter,
   breedsFrom,
+  catalogFilters,
   graphAssociation,
   ourAssociation,
   SCAN_CEILING,
@@ -261,6 +263,41 @@ const RETURN_ANIMAL = `
       { association: dr.association, regNumber: dr.regNumber }])]) AS dam`;
 
 /**
+ * The sex and the extra filters on an animal, as Cypher.
+ *
+ * Fixed text with every value a parameter, each guarded by `IS NULL` so a
+ * filter that is off costs nothing. The parameters come from
+ * `filterParameters`.
+ */
+function animalFilters(a: string): string {
+  return `($sex IS NULL OR ${a}.sex = $sex)
+    AND ($color IS NULL OR toLower(coalesce(${a}.color, '')) CONTAINS $color)
+    AND ($horn IS NULL OR toUpper(left(coalesce(${a}.horn_status, ''), 1)) = $horn)
+    AND ($bornFrom IS NULL OR ${a}.dob >= $bornFrom)
+    AND ($bornBefore IS NULL OR ${a}.dob < $bornBefore)
+    AND (NOT $clean OR (size([(${a})-[t:TESTED]->(:Defect) | t]) > 0
+         AND none(status IN [(${a})-[t:TESTED]->(:Defect) | toUpper(t.status)]
+                  WHERE NOT status IN ['F', 'FREE'])))
+    AND ($breeds IS NULL OR any(share IN [(${a})-[c:HAS_COMPOSITION]->(b:Breed)
+                                         | { breed: b.code, percent: c.percent }]
+                               WHERE share.breed IN $breeds AND share.percent >= $percent))`;
+}
+
+const filterParameters = (query: RegistryQuery) => {
+  const filters = catalogFilters(query);
+  return {
+    sex: query.sex === undefined ? null : query.sex === "male" ? "M" : "F",
+    color: filters.color,
+    horn: filters.horn,
+    bornFrom: filters.bornFrom,
+    bornBefore: filters.bornBefore,
+    clean: filters.clean,
+    breeds: filters.breeds,
+    percent: filters.percent,
+  };
+};
+
+/**
  * The search for typed text, as one statement and one round trip.
  *
  * Every way in is an index seek, never a scan:
@@ -337,13 +374,14 @@ function textSearchStatement(terms: CatalogTerms): string {
     }
     WITH a, min(rank) AS rank
     WITH a, rank, [(a)-[:HAS_REGISTRATION]->(r:Registration) | r] AS regs
-    WITH collect({ a: a, rank: rank, regs: regs }) AS candidates
+    WITH a, rank, regs, ${animalFilters("a")} AS ok
+    WITH collect({ a: a, rank: rank, regs: regs, ok: ok }) AS candidates
     WITH candidates,
          [x IN candidates WHERE size(x.regs) > 0] AS papered,
          size([x IN candidates WHERE size(x.regs) = 0
-               AND ($sex IS NULL OR x.a.sex = $sex)]) AS unpapered
+               AND x.ok]) AS unpapered
     WITH size(candidates) AS scanned, papered, unpapered,
-         [x IN papered WHERE ($sex IS NULL OR x.a.sex = $sex)
+         [x IN papered WHERE x.ok
             AND ($association IS NULL
                  OR any(r IN x.regs WHERE r.association = $association))] AS kept
     UNWIND CASE WHEN size(kept) = 0 THEN [null] ELSE kept END AS x
@@ -441,7 +479,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
    */
   const WHERE = `
     WHERE ($association IS NULL OR reg.association = $association)
-      AND ($sex IS NULL OR a.sex = $sex)
+      AND ${animalFilters("a")}
       AND ($text IS NULL
            OR ${nameMatches}
            OR ${matches("a.tattoo")}
@@ -482,7 +520,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
 
   const UNPAPERED = `
     MATCH (a:Animal)
-    WHERE ($sex IS NULL OR a.sex = $sex)
+    WHERE ${animalFilters("a")}
       AND ($text IS NULL
            OR ${nameMatches}
            OR ${matches("a.tattoo")})
@@ -494,7 +532,7 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       query.association === undefined || query.association === ""
         ? null
         : graphAssociation(query.association),
-    sex: query.sex === undefined ? null : query.sex === "male" ? "M" : "F",
+    ...filterParameters(query),
     text:
       query.text === undefined || query.text.trim() === "" ? null : query.text.trim().toLowerCase(),
     // The same words one by one, to match a name the crawl spaced differently.
@@ -519,8 +557,8 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
         }
 
         const rows = await run(textSearchStatement(terms), {
+          ...filterParameters(query),
           association: parameters.association,
-          sex: parameters.sex,
           norm: terms.norm,
           words: terms.words,
           seed: terms.seed,
@@ -552,7 +590,10 @@ export function neo4jRegistryGraph(options: RegistryGraphOptions): RegistryGraph
       // Only worth asking when something could have excluded a row. With no
       // filters set it is the same query as the count, and a round trip to
       // learn nothing is a round trip on somebody's phone.
-      const filtered = parameters.association !== null || parameters.sex !== null;
+      const filtered =
+        parameters.association !== null ||
+        parameters.sex !== null ||
+        anyFilter(catalogFilters(query));
 
       // Only the page is required. A count that times out or fails leaves its
       // figure at what the page itself shows, rather than failing the search.

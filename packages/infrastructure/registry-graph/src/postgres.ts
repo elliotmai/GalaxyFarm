@@ -9,6 +9,7 @@ import {
 
 import {
   breedsFrom,
+  catalogFilters,
   catalogTerms,
   graphAssociation,
   ourAssociation,
@@ -188,6 +189,39 @@ export function postgresRegistryGraph(options: PostgresRegistryOptions): Registr
       onnotice: () => {},
     });
 
+  /**
+   * The sex and the extra filters, as `and ...` clauses on an animal row.
+   *
+   * Written against the bare column names of `catalog.animal` (`uid`, `sex`,
+   * `color`, `horn_status`, `dob`) so the same clauses serve the search's
+   * candidate rows and the browse-with-no-words query.
+   */
+  function animalFilters(query: RegistryQuery): postgres.PendingQuery<postgres.Row[]> {
+    const filters = catalogFilters(query);
+    const sex = query.sex === undefined ? null : query.sex === "male" ? "M" : "F";
+    const clauses: postgres.PendingQuery<postgres.Row[]>[] = [];
+    if (sex !== null) clauses.push(sql`and sex = ${sex}`);
+    if (filters.color !== null) {
+      clauses.push(sql`and position(${filters.color} in lower(coalesce(color, ''))) > 0`);
+    }
+    if (filters.horn !== null) {
+      clauses.push(sql`and upper(left(coalesce(horn_status, ''), 1)) = ${filters.horn}`);
+    }
+    if (filters.bornFrom !== null) clauses.push(sql`and dob >= ${filters.bornFrom}`);
+    if (filters.bornBefore !== null) clauses.push(sql`and dob < ${filters.bornBefore}`);
+    if (filters.clean) {
+      clauses.push(sql`and exists (select 1 from catalog.defect_test d where d.animal_uid = uid)
+        and not exists (select 1 from catalog.defect_test d where d.animal_uid = uid
+                        and upper(d.status) not in ('F', 'FREE'))`);
+    }
+    if (filters.breeds !== null) {
+      clauses.push(sql`and exists (select 1 from catalog.composition c
+                                   where c.animal_uid = uid and c.breed = any(${filters.breeds as string[]})
+                                   and c.percent >= ${filters.percent ?? 0})`);
+    }
+    return clauses.reduce((all, clause) => sql`${all} ${clause}`, sql``);
+  }
+
   /** Everything about some animals, in one query, in the order asked for. */
   async function animals(uids: readonly string[]): Promise<AnimalRow[]> {
     if (uids.length === 0) return [];
@@ -234,7 +268,6 @@ export function postgresRegistryGraph(options: PostgresRegistryOptions): Registr
       query.association === undefined || query.association === ""
         ? null
         : graphAssociation(query.association);
-    const sex = query.sex === undefined ? null : query.sex === "male" ? "M" : "F";
     const offset = Math.max(0, Math.floor(query.offset ?? 0));
     const typed = terms.numbers[0] ?? "";
 
@@ -297,7 +330,7 @@ export function postgresRegistryGraph(options: PostgresRegistryOptions): Registr
       with candidates as (${union}),
       best as (select uid, min(rank) as rank from candidates group by uid),
       info as (
-        select b.uid, b.rank, a.name_norm, a.sex,
+        select b.uid, b.rank, a.name_norm, a.sex, a.color, a.horn_status, a.dob,
           exists (select 1 from catalog.registration r where r.animal_uid = b.uid) as papered,
           ${
             association === null
@@ -309,13 +342,13 @@ export function postgresRegistryGraph(options: PostgresRegistryOptions): Registr
       ),
       kept as (
         select * from info
-        where papered and in_registry ${sex === null ? sql`` : sql`and sex = ${sex}`}
+        where papered and in_registry ${animalFilters(query)}
       ),
       counts as (
         select
           (select count(*)::int from info) as scanned,
           (select count(*)::int from info
-             where not papered ${sex === null ? sql`` : sql`and sex = ${sex}`}) as unpapered,
+             where not papered ${animalFilters(query)}) as unpapered,
           (select count(*)::int from kept) as total,
           (select count(*)::int from info where papered) - (select count(*)::int from kept) as excluded
       ),
@@ -351,20 +384,19 @@ export function postgresRegistryGraph(options: PostgresRegistryOptions): Registr
       const limit = Math.max(1, Math.min(query.limit ?? DEFAULT_LIMIT, 200));
       if ((query.text ?? "").trim() !== "") return searchText(query, limit);
 
-      // Nothing typed: a page of the registry and sex asked for, in key order.
-      // Uncounted, since counting a whole registry is a scan of it.
+      // Nothing typed: a page of what the filters ask for ("polled black
+      // Simmental bulls born since 2018"), in key order. Uncounted, since
+      // counting a whole registry is a scan of it.
       const association =
         query.association === undefined || query.association === ""
           ? null
           : graphAssociation(query.association);
-      const sex = query.sex === undefined ? null : query.sex === "male" ? "M" : "F";
       const offset = Math.max(0, Math.floor(query.offset ?? 0));
       const rows = await sql<{ uid: string }[]>`
-        select distinct r.animal_uid as uid
-        from catalog.registration r join catalog.animal a on a.uid = r.animal_uid
-        where true
-          ${association === null ? sql`` : sql`and r.association = ${association}`}
-          ${sex === null ? sql`` : sql`and a.sex = ${sex}`}
+        select uid from catalog.animal
+        where exists (select 1 from catalog.registration r where r.animal_uid = uid
+                      ${association === null ? sql`` : sql`and r.association = ${association}`})
+          ${animalFilters(query)}
         order by uid offset ${offset} limit ${limit}`;
       const found = (await animals(rows.map((row) => row.uid)))
         .map((row) => {

@@ -1,4 +1,4 @@
-import { registryCode } from "@galaxy-farm/module-cattle";
+import { BREED_NAMES, breedName, registryCode } from "@galaxy-farm/module-cattle";
 
 /** Graph code → the breed this app files that registry's numbers under. */
 export const TO_OURS: Record<string, string> = {
@@ -108,3 +108,81 @@ export function catalogTerms(text: string): CatalogTerms {
     tattoo: compact.length >= MIN_SEED ? compact : "",
   };
 }
+
+/**
+ * The filters on a query, normalized once for both adapters.
+ *
+ * Each is `null` when it is not set, so a statement can carry every one as a
+ * parameter and skip the ones that are off.
+ */
+export interface CatalogFilters {
+  readonly color: string | null;
+  /** `P`, `H` or `S`: the first letter of what the papers print. */
+  readonly horn: string | null;
+  /** "2018", compared as text against `dob` ("2018-04-02" sorts after it). */
+  readonly bornFrom: string | null;
+  /** The year after the last one wanted: born before it. */
+  readonly bornBefore: string | null;
+  readonly clean: boolean;
+  /**
+   * Every composition code that means the breed asked for: Chianina is
+   * written `CA`, `CH` or `CHIA` depending on the page. Null when off.
+   */
+  readonly breeds: readonly string[] | null;
+  readonly percent: number | null;
+}
+
+const year = (value: number | undefined): number | null =>
+  value === undefined || !Number.isFinite(value) ? null : Math.floor(value);
+
+export function catalogFilters(query: {
+  readonly color?: string | undefined;
+  readonly horns?: "polled" | "horned" | "scurred" | undefined;
+  readonly bornFrom?: number | undefined;
+  readonly bornTo?: number | undefined;
+  readonly clean?: boolean | undefined;
+  readonly breedShare?: { readonly breed: string; readonly percent: number } | undefined;
+}): CatalogFilters {
+  const color = (query.color ?? "").trim().toLowerCase();
+  const from = year(query.bornFrom);
+  const to = year(query.bornTo);
+  const breed = (query.breedShare?.breed ?? "").trim();
+  const name = breed === "" ? "" : breedName(breed);
+  const codes =
+    breed === ""
+      ? null
+      : [
+          ...new Set([
+            breed.toUpperCase(),
+            ...Object.entries(BREED_NAMES)
+              .filter(([, named]) => named === name)
+              .map(([code]) => code),
+          ]),
+        ];
+  const percent = query.breedShare?.percent;
+  return {
+    color: color === "" ? null : color,
+    horn:
+      query.horns === "polled"
+        ? "P"
+        : query.horns === "horned"
+          ? "H"
+          : query.horns === "scurred"
+            ? "S"
+            : null,
+    bornFrom: from === null ? null : String(from),
+    bornBefore: to === null ? null : String(to + 1),
+    clean: query.clean === true,
+    breeds: codes,
+    percent: codes === null ? null : Math.max(0, Math.min(100, Number(percent ?? 0) || 0)),
+  };
+}
+
+/** Whether any of the filters is on. */
+export const anyFilter = (filters: CatalogFilters): boolean =>
+  filters.color !== null ||
+  filters.horn !== null ||
+  filters.bornFrom !== null ||
+  filters.bornBefore !== null ||
+  filters.clean ||
+  filters.breeds !== null;

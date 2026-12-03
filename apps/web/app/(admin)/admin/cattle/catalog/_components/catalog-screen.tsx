@@ -1,6 +1,6 @@
 "use client";
 
-import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
+import { Funnel, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -19,6 +19,7 @@ import {
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import {
+  BREEDS,
   carries,
   catalogParentPatch,
   catalogRecord,
@@ -70,9 +71,68 @@ interface SearchState {
   readonly text: string;
   readonly association: string;
   readonly sex: string;
+  /** Part of the color as the herdbook writes it, "" for any. */
+  readonly color: string;
+  readonly horns: "" | "polled" | "horned" | "scurred";
+  /** Birth years, typed. "" for no bound. */
+  readonly bornFrom: string;
+  readonly bornTo: string;
+  /** Only animals tested, and free of everything they were tested for. */
+  readonly clean: boolean;
+  /** At least `percent` of `breed` in the composition. "" for any. */
+  readonly breed: string;
+  readonly percent: string;
 }
 
-const EMPTY: SearchState = { text: "", association: "", sex: "" };
+const NO_FILTERS = {
+  color: "",
+  horns: "",
+  bornFrom: "",
+  bornTo: "",
+  clean: false,
+  breed: "",
+  percent: "",
+} as const;
+
+const EMPTY: SearchState = { text: "", association: "", sex: "", ...NO_FILTERS };
+
+/** Colors as herdbooks write them. Matched as part of the word, so Black finds Black Baldy. */
+const COLORS = ["Black", "Red", "Gray", "White", "Roan", "Brown", "Dun", "Smoke", "Yellow"];
+
+const HORNS = [
+  { value: "polled", label: "Polled" },
+  { value: "horned", label: "Horned" },
+  { value: "scurred", label: "Scurred" },
+] as const;
+
+const SHARES = ["25", "50", "75", "100"];
+
+/** A year someone could mean, or nothing. */
+const yearOf4 = (typed: string): string | undefined =>
+  /^\d{4}$/.test(typed.trim()) ? typed.trim() : undefined;
+
+/** The filters behind "More filters", as words for the screen. */
+function extraFilterWords(search: SearchState): string[] {
+  const from = yearOf4(search.bornFrom);
+  const to = yearOf4(search.bornTo);
+  return [
+    search.color === "" ? undefined : search.color,
+    HORNS.find((option) => option.value === search.horns)?.label,
+    from !== undefined && to !== undefined
+      ? from === to
+        ? `born ${from}`
+        : `born ${from}–${to}`
+      : from !== undefined
+        ? `born ${from} or later`
+        : to !== undefined
+          ? `born ${to} or earlier`
+          : undefined,
+    search.clean ? "clean tests" : undefined,
+    search.breed === ""
+      ? undefined
+      : `${search.percent === "" ? "any" : `${search.percent}%+`} ${search.breed}`,
+  ].filter((word): word is string => word !== undefined);
+}
 
 interface Found {
   readonly found: readonly RegistryAnimal[];
@@ -193,6 +253,8 @@ export function CatalogScreen({
 
   const [search, setSearch] = useState<SearchState>({ ...EMPTY, text: initialText ?? "" });
   const [helpOpen, setHelpOpen] = useState(false);
+  /** The color, horns, birth year, tests and breed share filters, folded away until asked for. */
+  const [moreOpen, setMoreOpen] = useState(false);
   const helpId = useId();
   const [result, setResult] = useState<Found | undefined>();
   const [searching, setSearching] = useState(false);
@@ -267,6 +329,17 @@ export function CatalogScreen({
     if (next.text.trim() !== "") query.set("text", next.text.trim());
     if (next.association !== "") query.set("association", next.association);
     if (next.sex !== "") query.set("sex", next.sex);
+    if (next.color !== "") query.set("color", next.color);
+    if (next.horns !== "") query.set("horns", next.horns);
+    const from = yearOf4(next.bornFrom);
+    const to = yearOf4(next.bornTo);
+    if (from !== undefined) query.set("bornFrom", from);
+    if (to !== undefined) query.set("bornTo", to);
+    if (next.clean) query.set("clean", "1");
+    if (next.breed !== "") {
+      query.set("breed", next.breed);
+      query.set("percent", next.percent === "" ? "1" : next.percent);
+    }
     query.set("limit", String(PAGE));
     if (more !== undefined) query.set("offset", String(more.after.found.length));
 
@@ -295,16 +368,20 @@ export function CatalogScreen({
    *
    * Arriving from the global search (`?text=`) is the same thing: the words
    * are already in the box, so they are searched on the way in.
+   *
+   * With nothing typed, the extra filters alone browse the catalog: "polled
+   * black bulls born 2019" is a question in its own right.
    */
+  const browsing = extraFilterWords(search).length > 0;
   useEffect(() => {
-    if (search.text.trim().length < MIN_TYPED) {
+    if (search.text.trim().length < MIN_TYPED && !browsing) {
       inFlight.current?.abort();
       setSearching(false);
       return;
     }
     const timer = setTimeout(() => void runSearch(search), TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [search, runSearch]);
+  }, [search, browsing, runSearch]);
 
   /** A filter changed. The effect above searches again with it. */
   const refilter = (next: SearchState): void => {
@@ -442,7 +519,12 @@ export function CatalogScreen({
   }, [api, merging, onFile, opened, show]);
 
   const sexWord = search.sex === "male" ? "Bulls" : search.sex === "female" ? "Cows" : undefined;
-  const filterWords = [search.association === "" ? undefined : search.association, sexWord]
+  const extras = extraFilterWords(search);
+  const filterWords = [
+    search.association === "" ? undefined : search.association,
+    sexWord,
+    ...extras,
+  ]
     .filter((entry) => entry !== undefined)
     .join(", ");
   const hidden = result?.excludedByFilters ?? 0;
@@ -494,7 +576,7 @@ export function CatalogScreen({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (search.text.trim() !== "") void runSearch(search);
+          if (search.text.trim() !== "" || browsing) void runSearch(search);
         }}
       >
         <div className="flex gap-2">
@@ -570,9 +652,31 @@ export function CatalogScreen({
               </button>
             );
           })}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls={`${helpId}-more`}
+            onClick={() => setMoreOpen(!moreOpen)}
+            className={[
+              CHIP,
+              "gap-2",
+              extras.length > 0
+                ? "border-2 border-action bg-panel text-ink"
+                : "border-edge bg-panel text-ink hover:bg-canvas",
+            ].join(" ")}
+          >
+            <Funnel aria-hidden size={18} weight="bold" />
+            More filters
+            {extras.length === 0 ? null : (
+              <span className="rounded-full bg-action px-2 text-xs font-bold text-action-ink">
+                {extras.length}
+              </span>
+            )}
+          </button>
           {search.text === "" &&
           search.association === "" &&
           search.sex === "" &&
+          extras.length === 0 &&
           result === undefined ? null : (
             <Button
               variant="ghost"
@@ -587,6 +691,10 @@ export function CatalogScreen({
             </Button>
           )}
         </div>
+
+        {moreOpen ? (
+          <MoreFilters id={`${helpId}-more`} search={search} onChange={refilter} />
+        ) : null}
       </form>
 
       {error === undefined || opened !== undefined ? null : (
@@ -654,7 +762,7 @@ export function CatalogScreen({
               {hidden.toLocaleString()} more hidden by “{filterWords}” ·
               <button
                 type="button"
-                onClick={() => refilter({ ...search, association: "", sex: "" })}
+                onClick={() => refilter({ ...search, association: "", sex: "", ...NO_FILTERS })}
                 className="min-h-target px-1 font-semibold text-action hover:underline"
               >
                 Show them
@@ -1088,5 +1196,163 @@ function BringAcross({
         </ul>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * The filters behind "More filters".
+ *
+ * Each one narrows what is already typed, or browses the catalog on its own
+ * when nothing is. Labels sit above their controls so they still read on a
+ * phone, where the row wraps.
+ */
+function MoreFilters({
+  id,
+  search,
+  onChange,
+}: {
+  readonly id: string;
+  readonly search: SearchState;
+  readonly onChange: (next: SearchState) => void;
+}) {
+  const field = "flex flex-col gap-1 text-sm font-semibold text-ink";
+  const control = (on: boolean) =>
+    [
+      "min-h-target rounded-density border bg-panel px-3 text-base font-normal text-ink",
+      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+      on ? "border-2 border-action" : "border-edge",
+    ].join(" ");
+  const year = (value: string) => value.replace(/\D/g, "").slice(0, 4);
+
+  return (
+    <fieldset
+      id={id}
+      className="grid gap-4 rounded-density border border-rule bg-panel p-density sm:grid-cols-2 lg:grid-cols-4"
+    >
+      <legend className="sr-only">More filters</legend>
+
+      <label className={field}>
+        Color
+        <select
+          value={search.color}
+          onChange={(event) => onChange({ ...search, color: event.target.value })}
+          className={control(search.color !== "")}
+        >
+          <option value="">Any color</option>
+          {COLORS.map((color) => (
+            <option key={color} value={color}>
+              {color}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className={field}>
+        <span id={`${id}-horns`}>Horns</span>
+        <div role="group" aria-labelledby={`${id}-horns`} className="flex flex-wrap gap-2">
+          {HORNS.map((option) => {
+            const on = search.horns === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange({ ...search, horns: on ? "" : option.value })}
+                className={[
+                  CHIP,
+                  on
+                    ? "border-action bg-action text-action-ink"
+                    : "border-edge bg-panel text-ink hover:bg-canvas",
+                ].join(" ")}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={field}>
+        <span id={`${id}-born`}>Born</span>
+        <div role="group" aria-labelledby={`${id}-born`} className="flex items-center gap-2">
+          <input
+            inputMode="numeric"
+            aria-label="Born in or after"
+            placeholder="From"
+            value={search.bornFrom}
+            onChange={(event) => onChange({ ...search, bornFrom: year(event.target.value) })}
+            className={`${control(search.bornFrom.length === 4)} w-24`}
+          />
+          <span className="font-normal text-muted">to</span>
+          <input
+            inputMode="numeric"
+            aria-label="Born in or before"
+            placeholder="To"
+            value={search.bornTo}
+            onChange={(event) => onChange({ ...search, bornTo: year(event.target.value) })}
+            className={`${control(search.bornTo.length === 4)} w-24`}
+          />
+        </div>
+      </div>
+
+      <div className={field}>
+        <span id={`${id}-tests`}>Genetic tests</span>
+        <button
+          type="button"
+          aria-pressed={search.clean}
+          aria-describedby={`${id}-tests-help`}
+          onClick={() => onChange({ ...search, clean: !search.clean })}
+          className={[
+            CHIP,
+            "self-start",
+            search.clean
+              ? "border-action bg-action text-action-ink"
+              : "border-edge bg-panel text-ink hover:bg-canvas",
+          ].join(" ")}
+        >
+          Tested free of everything
+        </button>
+        <span id={`${id}-tests-help`} className="text-xs font-normal text-muted">
+          Leaves out carriers and animals with no tests on file.
+        </span>
+      </div>
+
+      <div className={`${field} sm:col-span-2`}>
+        <span id={`${id}-share`}>Breed share</span>
+        <div
+          role="group"
+          aria-labelledby={`${id}-share`}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <select
+            aria-label="At least this much"
+            value={search.percent}
+            disabled={search.breed === ""}
+            onChange={(event) => onChange({ ...search, percent: event.target.value })}
+            className={control(search.breed !== "" && search.percent !== "")}
+          >
+            <option value="">Any amount</option>
+            {SHARES.map((share) => (
+              <option key={share} value={share}>
+                {share === "100" ? "Purebred (100%)" : `At least ${share}%`}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Breed in the composition"
+            value={search.breed}
+            onChange={(event) => onChange({ ...search, breed: event.target.value })}
+            className={control(search.breed !== "")}
+          >
+            <option value="">Any breed</option>
+            {BREEDS.map((breed) => (
+              <option key={breed} value={breed}>
+                {breed}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </fieldset>
   );
 }

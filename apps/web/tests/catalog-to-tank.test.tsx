@@ -232,3 +232,63 @@ describe("The breed filter", () => {
     expect(within(select).getByRole("option", { name: "Limousin" })).toBeTruthy();
   });
 });
+
+describe("More filters", () => {
+  it("browses by filters alone, with nothing typed", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.selectOptions(screen.getByLabelText("Color"), "Black");
+    await user.click(screen.getByRole("button", { name: "Polled" }));
+    await user.type(screen.getByLabelText("Born in or after"), "2019");
+
+    await screen.findByRole("list", { name: /Catalog search results/ });
+    const last = new URL(searches(fetcher).at(-1) ?? "", "http://x");
+    expect(last.searchParams.get("text")).toBeNull();
+    expect(last.searchParams.get("color")).toBe("Black");
+    expect(last.searchParams.get("horns")).toBe("polled");
+    expect(last.searchParams.get("bornFrom")).toBe("2019");
+    // A half-typed year is no bound at all, not year 201.
+    expect(searches(fetcher).some((url) => url.includes("bornFrom=201&"))).toBe(false);
+  });
+
+  it("narrows typed words to clean tests and a breed share", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.click(screen.getByRole("button", { name: "Tested free of everything" }));
+    await user.selectOptions(screen.getByLabelText("Breed in the composition"), "Maine-Anjou");
+    await user.selectOptions(screen.getByLabelText("At least this much"), "75");
+
+    await screen.findByRole("list", { name: /Catalog search results/ });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const last = new URL(searches(fetcher).at(-1) ?? "", "http://x");
+    expect(last.searchParams.get("text")).toBe("Montego");
+    expect(last.searchParams.get("clean")).toBe("1");
+    expect(last.searchParams.get("breed")).toBe("Maine-Anjou");
+    expect(last.searchParams.get("percent")).toBe("75");
+    // The button says how many are on, so a folded panel still shows it is narrowing.
+    expect(screen.getByRole("button", { name: /More filters 2/ })).toBeTruthy();
+  });
+
+  it("clears every filter with Clear", async () => {
+    vi.stubGlobal("fetch", serve(BULL));
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /More filters/ }));
+    await user.click(screen.getByRole("button", { name: "Horned" }));
+    await user.click(await screen.findByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("button", { name: "Horned" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+  });
+});

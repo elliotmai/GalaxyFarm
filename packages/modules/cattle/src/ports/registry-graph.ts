@@ -44,6 +44,32 @@ export interface RegistryQuery {
    * perfectly ordinary and is nonsense.
    */
   readonly sex?: "male" | "female" | undefined;
+  /**
+   * Part of the color as the papers print it, any case: "black" matches
+   * "Black", "BLACK" and "Black Baldy". Registries spell colors their own way,
+   * so this is a contains test rather than a fixed list.
+   */
+  readonly color?: string | undefined;
+  /** Polled, horned or scurred, read from the first letter the papers print. */
+  readonly horns?: "polled" | "horned" | "scurred" | undefined;
+  /** Born in or after this year. */
+  readonly bornFrom?: number | undefined;
+  /** Born in or before this year. */
+  readonly bornTo?: number | undefined;
+  /**
+   * Only animals tested free of every defect on their papers.
+   *
+   * At least one test, and every test free. Untested animals are left out:
+   * on a place whose rule is that no carrier comes onto it, "nothing on file"
+   * is not the same as clean.
+   */
+  readonly clean?: boolean | undefined;
+  /**
+   * At least this share of one breed. The breed is a name ("Chianina") or a
+   * composition code ("MA"); every code that means it counts. 50 means half
+   * or more.
+   */
+  readonly breedShare?: { readonly breed: string; readonly percent: number } | undefined;
   /** A page's worth. The catalog is far too large to hand over whole. */
   readonly limit?: number | undefined;
   /**

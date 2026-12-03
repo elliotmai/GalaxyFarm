@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import type { RegistryQuery } from "@galaxy-farm/module-cattle";
+
 import { currentActor } from "@/lib/auth";
 import { registryGraph, registryNotConfigured } from "@/lib/registry";
 
@@ -17,6 +19,34 @@ import { registryGraph, registryNotConfigured } from "@/lib/registry";
  */
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The extra filters from the query string, leaving out anything unset or
+ * unreadable rather than passing a NaN on to the catalog.
+ */
+function searchFilters(params: URLSearchParams): Partial<RegistryQuery> {
+  const year = (name: string): number | undefined => {
+    const value = Number(params.get(name));
+    return params.get(name) === null || !Number.isInteger(value) ? undefined : value;
+  };
+  const horns = params.get("horns");
+  const color = (params.get("color") ?? "").trim();
+  const breed = (params.get("breed") ?? "").trim();
+  const percent = Number(params.get("percent") ?? "0");
+  const bornFrom = year("bornFrom");
+  const bornTo = year("bornTo");
+
+  return {
+    ...(color === "" ? {} : { color }),
+    ...(horns === "polled" || horns === "horned" || horns === "scurred" ? { horns } : {}),
+    ...(bornFrom === undefined ? {} : { bornFrom }),
+    ...(bornTo === undefined ? {} : { bornTo }),
+    ...(params.get("clean") === "1" ? { clean: true } : {}),
+    ...(breed === ""
+      ? {}
+      : { breedShare: { breed, percent: Number.isFinite(percent) ? percent : 0 } }),
+  };
+}
 
 export async function GET(request: Request) {
   const actor = await currentActor();
@@ -44,6 +74,7 @@ export async function GET(request: Request) {
       ...(url.searchParams.get("limit") === null
         ? {}
         : { limit: Number(url.searchParams.get("limit")) }),
+      ...searchFilters(url.searchParams),
       ...(url.searchParams.get("offset") === null
         ? {}
         : { offset: Number(url.searchParams.get("offset")) || 0 }),
