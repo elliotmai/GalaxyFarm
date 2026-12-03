@@ -42,6 +42,7 @@ vi.mock("@/app/(breeder)/breeder/_actions", () => ({
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
   useRecord: () => ({ record: undefined, loading: false }),
+  useStoresReady: () => true,
 }));
 
 vi.mock("@/lib/local/mutations", () => ({

@@ -102,3 +102,55 @@ function loading(): RecordsState<BaseRecord> {
 function oneLoading(): RecordState<BaseRecord> {
   return NO_RECORD;
 }
+
+/**
+ * Whether every one of these stores has answered its first read.
+ *
+ * For a screen built from many live reads, so it can draw once with all of
+ * them rather than once per read. Each `useRecords` resolves on its own, and a
+ * screen that renders as they arrive shows "Nothing on today's list" before
+ * the chores have been read, then the chores, then the calving watch, then the
+ * breeding group: four layouts in a second, which reads as the app loading
+ * without its data and then jumping about. Holding the screen until this says
+ * `true` and *then* mounting it means every read below finds its rows already
+ * in `live-records`' shared cache, so the first paint is the finished one.
+ *
+ * The reads it opens are the same entries the screen's own `useRecords` calls
+ * use (same store, same `{ propertyId }` query, so the same key), which is
+ * why waiting here costs nothing extra: the screen's hooks join them.
+ */
+export function useStoresReady(stores: readonly LocalStoreName[], propertyId: Ulid): boolean {
+  const { store: local } = useSyncEngine();
+  // One string, so the callbacks depend on the list's contents rather than on
+  // an array literal that is new every render.
+  const joined = stores.join(",");
+
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (local === undefined) return () => {};
+      const stops = joined
+        .split(",")
+        .map((name) =>
+          subscribeRecords(local, queryKey(name as LocalStoreName, { propertyId }), onChange),
+        );
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
+    [local, joined, propertyId],
+  );
+
+  const ready = useCallback(
+    () =>
+      joined
+        .split(",")
+        .every((name) => !snapshotFor(queryKey(name as LocalStoreName, { propertyId })).loading),
+    [joined, propertyId],
+  );
+
+  return useSyncExternalStore(subscribe, ready, notReady);
+}
+
+function notReady(): boolean {
+  return false;
+}

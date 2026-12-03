@@ -14,12 +14,24 @@ import {
 } from "@/lib/open-snapshot";
 
 /**
- * How long a screen has to sit settled before it is saved on the way past.
+ * How long a screen's content has to sit still before it counts as drawn.
  *
- * Long enough that tapping through three pages does not serialize all three,
- * short enough that a screen somebody actually looked at is kept.
+ * "Nothing is loading" is not enough on its own: a screen built from many
+ * reads can be free of skeletons while its parts are still arriving one by
+ * one, and lifting the picture then shows exactly the half-drawn, jumping page
+ * it was put up to hide. So the page also has to have stopped changing.
  */
-const SAVE_AFTER_MS = 1_500;
+export const QUIET_TO_LIFT_MS = 300;
+
+/**
+ * Stiller still before a screen is saved on the way past: the copy is what the
+ * next open paints, so a copy taken mid-load would paint a page without its
+ * data. Also long enough that tapping through three pages saves none of them.
+ */
+export const QUIET_TO_SAVE_MS = 1_200;
+
+/** How long after arriving on a screen to keep waiting for it to go still. */
+const SAVE_WAIT_MS = 15_000;
 
 /**
  * The inline script that paints the last copy of this screen (see
@@ -35,6 +47,34 @@ function liveSurface(surface: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(`[data-surface="${surface}"]`)].find(
     (element) => element.closest(`#${SNAPSHOT_OVERLAY_ID}`) === null,
   );
+}
+
+/**
+ * When the live page's content last changed.
+ *
+ * Watches the page's `main` (falling back to the whole surface), not the nav,
+ * so the sync badge ticking over does not count as the page still drawing.
+ */
+function watchQuiet(surface: string): {
+  readonly quietFor: () => number;
+  readonly stop: () => void;
+} {
+  let last = Date.now();
+  const live = liveSurface(surface);
+  const target = live?.querySelector("main") ?? live;
+  if (target === undefined || target === null || typeof MutationObserver === "undefined") {
+    return { quietFor: () => Date.now() - last, stop: () => undefined };
+  }
+  const observer = new MutationObserver(() => {
+    last = Date.now();
+  });
+  observer.observe(target, { subtree: true, childList: true, characterData: true });
+  return { quietFor: () => Date.now() - last, stop: () => observer.disconnect() };
+}
+
+function isBusy(surface: string): boolean {
+  const live = liveSurface(surface);
+  return live === undefined || live.querySelector('[aria-busy="true"]') !== null;
 }
 
 function save(surface: string, scope: string): void {
@@ -84,12 +124,14 @@ export function OpenSnapshotKeeper({
     if (overlay === null) return;
 
     const started = Date.now();
+    const quiet = watchQuiet(surface);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let done = false;
 
     const lift = () => {
       if (done) return;
       done = true;
+      quiet.stop();
       // Two frames, so the real rows have painted before the picture goes.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -101,8 +143,7 @@ export function OpenSnapshotKeeper({
     };
 
     const check = () => {
-      const live = liveSurface(surface);
-      const settled = live !== undefined && live.querySelector('[aria-busy="true"]') === null;
+      const settled = !isBusy(surface) && quiet.quietFor() >= QUIET_TO_LIFT_MS;
       if (settled || Date.now() - started > SNAPSHOT_MAX_HOLD_MS) {
         lift();
         return;
@@ -113,6 +154,7 @@ export function OpenSnapshotKeeper({
 
     return () => {
       if (timer !== undefined) clearTimeout(timer);
+      quiet.stop();
       // crud-guard: allow-unconfirmed — lifts a picture of the screen, nothing persisted
       if (!done) overlay.remove();
     };
@@ -134,9 +176,28 @@ export function OpenSnapshotKeeper({
 
   // Passing through: a screen somebody stayed on for a moment keeps a copy, so
   // the start page has one even when the phone is put down somewhere else.
+  // Only once it has finished drawing, so the copy is never a half-loaded page.
   useEffect(() => {
-    const timer = setTimeout(() => save(surface, scope), SAVE_AFTER_MS);
-    return () => clearTimeout(timer);
+    const arrived = Date.now();
+    const quiet = watchQuiet(surface);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      if (!isBusy(surface) && quiet.quietFor() >= QUIET_TO_SAVE_MS) {
+        save(surface, scope);
+        quiet.stop();
+        return;
+      }
+      if (Date.now() - arrived > SAVE_WAIT_MS) {
+        quiet.stop();
+        return;
+      }
+      timer = setTimeout(check, 250);
+    };
+    timer = setTimeout(check, 250);
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      quiet.stop();
+    };
   }, [surface, scope, pathname]);
 
   return null;
