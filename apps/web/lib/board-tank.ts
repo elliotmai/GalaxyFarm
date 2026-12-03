@@ -639,6 +639,7 @@ export function buildImport(
       const key = catalogKey(entry.association, entry.regNumber);
       if (!ids.has(key)) ids.set(key, id);
     }
+    for (const key of row.aliases ?? []) if (!ids.has(key)) ids.set(key, id);
   };
   rows.forEach((row, n) => {
     const match = row.match;

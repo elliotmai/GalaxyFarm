@@ -286,6 +286,45 @@ describe("linking a bull's straws", () => {
     });
   });
 
+  it("makes one record for a slot the catalog fills twice, and the calf points at it", async () => {
+    // One bull entered in two herdbooks, spelled a little differently and
+    // never joined up, both named as the sire. The calf names the second.
+    const doubled: RegistryGraph = {
+      ...graph,
+      get: async () => ({ ...montego, sire: { association: "Angus", regNumber: "777" } }),
+      pedigree: async () => [
+        { ...montegoSire, position: "sire", generation: 1 },
+        {
+          ...montegoSire,
+          name: "OLD  SIRE",
+          association: "Angus",
+          regNumber: "777",
+          position: "sire",
+          generation: 1,
+        },
+      ],
+    };
+    const outcome = await linkBoardTank(
+      token,
+      { sire: "montego bay", association: "Maine-Anjou", regNumber: "MA400001", key: "link-slot" },
+      new Date(1_000),
+      {} as never,
+      doubled,
+    );
+    expect(outcome.ok).toBe(true);
+    const created = (state.writes[0] ?? []).filter(
+      (w) => w.entity === "externalAnimals" && w.operation === "create",
+    );
+    expect(created.map((w) => (w.after as ExternalAnimal).name)).toEqual([
+      "Old Sire",
+      "ZNT Montego Bay",
+    ]);
+    expect((created[1]?.after as ExternalAnimal).sire).toEqual({
+      kind: "external",
+      id: created[0]?.recordId,
+    });
+  });
+
   it("links to a record on file, and refuses a vague or unknown ask", async () => {
     const outcome = await linkBoardTank(
       token,
