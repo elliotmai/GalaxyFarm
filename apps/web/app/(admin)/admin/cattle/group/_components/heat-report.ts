@@ -6,7 +6,7 @@ import {
   type HeatRecord,
 } from "@galaxy-farm/module-cattle";
 
-import { batchLabel, cowLabel } from "./format";
+import { batchLabel } from "./format";
 
 import { ownerNamesOf } from "@/lib/cattle-names";
 
@@ -39,11 +39,10 @@ export interface HeatReportFacts extends Omit<GroupFacts<ReportCow>, "heats"> {
 
 /**
  * The heats Eli has logged, as a text to paste to Dad, who does the breeding
- * and won't open the app. Ported from ZNT's "Copy" on Currently in Heat: the
- * same header, one block per cow with her tag, owner, hours in heat and every
- * sighting. Two things are new: when to breed her (the same batches the
- * breeder's view uses) and the tag's color, since in the pen Dad reads the
- * color before the number.
+ * and won't open the app. Ported from ZNT's "Copy" on Currently in Heat, in
+ * the layout Eli asked for (2026-12-03): for each cow, what the farm calls
+ * her, her owner's last name ("ZNT" for ours), hours in heat, when to breed
+ * her (the same batches the breeder's view uses) and every sighting.
  *
  * Only cows in heat now and not yet bred, standing heats first. Undefined
  * when nobody is in heat, so there is nothing to send.
@@ -70,10 +69,6 @@ export function heatReport(
       cow.ownership === "client"
         ? contacts.find((contact) => contact.id === cow.ownerId)
         : undefined;
-    const looks = [cow.color, cow.marks]
-      .map((part) => part?.trim() ?? "")
-      .filter((part) => part !== "")
-      .join(", ");
     const sightings = facts.heats
       .filter(
         (sighting) =>
@@ -84,50 +79,28 @@ export function heatReport(
       .sort((a, b) => a.observedAt.getTime() - b.observedAt.getTime());
 
     lines.push(RULE);
-    lines.push(`TAG: ${tagLine(cow)}`);
-    // The name the farm picked for her, when it is not just her tag: "Philly"
-    // though her tag says Paisley, "Butch's Longhorn" (Eli, 2026-12-03).
-    const called =
-      cow.nameParts === undefined
-        ? undefined
-        : ownedName(cow, owner === undefined ? undefined : ownerNamesOf(owner));
-    if (called !== undefined && called.toLowerCase() !== tagLine(cow).toLowerCase()) {
-      lines.push(`CALLED: ${called}`);
-    }
+    // What the farm calls her: "Green 75", "Philly", "Andromeda 6001A".
+    lines.push(`Cow: ${ownedName(cow, owner === undefined ? undefined : ownerNamesOf(owner))}`);
     lines.push(
-      `OWNER: ${cow.ownership === "client" ? (owner === undefined ? "Not recorded" : ownerName(owner)) : "ZNT"}`,
+      `Owner: ${cow.ownership === "client" ? (owner === undefined ? "Not recorded" : surnameOf(owner)) : "ZNT"}`,
     );
-    if (looks !== "") lines.push(`DESCRIPTION: ${looks}`);
     lines.push(
-      `HOURS IN HEAT: ${Math.max(0, Math.floor((now.getTime() - heat.first.getTime()) / 3_600_000))}`,
+      `Hours in Heat: ${Math.max(0, Math.floor((now.getTime() - heat.first.getTime()) / 3_600_000))}`,
     );
     const breed = breedAt.get(cow.id);
-    if (breed !== undefined) lines.push(`BREED: ${breed.replace(/^Breed /, "")}`);
+    if (breed !== undefined) lines.push(`Breed at: ${breed.replace(/^Breed (at )?/, "")}`);
     if (sightings.length > 0) {
-      lines.push("", "DETECTION LOG:");
-      sightings.forEach((sighting, index) => {
-        lines.push(`  ${index + 1}. ${when(sighting.observedAt)}`);
-        lines.push(`     Method: ${method(sighting)}`);
+      lines.push("Detection Log:");
+      for (const sighting of sightings) {
         const note = sighting.notes?.trim();
-        if (note !== undefined && note !== "") lines.push(`     Comments: ${note}`);
-      });
+        lines.push(
+          `  ${when(sighting.observedAt)} - ${method(sighting)}${note === undefined || note === "" ? "" : ` (${note})`}`,
+        );
+      }
     }
     lines.push("");
   }
   return lines.join("\n").trimEnd() + "\n";
-}
-
-/** "Yellow 52": the tag's color, then what is on it (or her name). */
-function tagLine(cow: ReportCow): string {
-  const label = cowLabel(cow);
-  const color = cow.tagColor;
-  if (color === undefined || cow.tagNumber === undefined) return label;
-  if (label.toLowerCase().includes(color.toLowerCase())) return label;
-  return `${color[0]!.toUpperCase()}${color.slice(1)} ${label}`;
-}
-
-function ownerName(owner: Pick<Contact, "name" | "lastName">): string {
-  return owner.name.trim() === "" ? surnameOf(owner) : owner.name;
 }
 
 function method(sighting: ReportHeat): string {
