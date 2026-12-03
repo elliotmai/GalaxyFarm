@@ -248,6 +248,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 
   return {
     loading,
+    propertyId,
+    actorId,
     groups: groups.records,
     group,
     drops: groupDrops,

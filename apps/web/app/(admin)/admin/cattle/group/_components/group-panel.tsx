@@ -38,7 +38,9 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { AnimalEditor } from "@/app/_components/animal-editor";
 import { animalHref } from "@/lib/animal-slug";
+import { ownerNamesOf } from "@/lib/cattle-names";
 import { HeadStepper } from "@/app/_components/head-stepper";
 import {
   HerdIdentityFields,
@@ -194,6 +196,10 @@ function serviceLine(drop: GroupDropOff): string | undefined {
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
   const [tagging, setTagging] = useState<Ulid | undefined>(undefined);
+  // The whole animal, open over the group (Eli, 2026-12-03: "not being able to
+  // edit cattle from a group's owners and cattle page"). Her tag sheet above is
+  // the quick one for the chute; this is everything else about her.
+  const [editing, setEditing] = useState<Ulid | undefined>(undefined);
   const [addingNew, setAddingNew] = useState(false);
   // The calf sheet: a new calf for a cow (undefined dam: pick her), or one
   // already recorded, to tag or fix.
@@ -249,6 +255,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   );
   const untagged = cows.filter((cow) => cow.tagNumber === undefined);
   const taggingCow = cows.find((cow) => cow.id === tagging);
+  const editingCow = api.animals.find((animal) => animal.id === editing);
   const onFile = api.returningFor(drop.ownerId).sort(byTag);
   const [backAgain, setBackAgain] = useState<ReadonlySet<Ulid>>(() => new Set());
 
@@ -373,25 +380,14 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   key={cow.id}
                   className="flex overflow-hidden rounded-density border border-rule bg-canvas"
                 >
-                  {drop.pickedUpOn === undefined ? (
-                    <button
-                      type="button"
-                      onClick={() => setTagging(cow.id)}
-                      aria-label={`Edit ${cowLabel(cow)}`}
-                      className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
-                    >
-                      <EarTag animal={cow} />
-                    </button>
-                  ) : (
-                    // Picked up: nothing left to edit here, so the tag opens her page.
-                    <Link
-                      href={animalHref(cow)}
-                      aria-label={`Open ${cowLabel(cow)}`}
-                      className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
-                    >
-                      <EarTag animal={cow} />
-                    </Link>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditing(cow.id)}
+                    aria-label={`Edit ${cowLabel(cow)}`}
+                    className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                  >
+                    <EarTag animal={cow} />
+                  </button>
                 </li>
               ),
             )}
@@ -560,10 +556,44 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         />
       ) : null}
 
+      {editingCow === undefined ? null : (
+        <Modal
+          title={cowLabel(editingCow)}
+          description="Her tags, color, breed, age and what she is called. Her breeding, heats and calvings carry over."
+          onClose={() => setEditing(undefined)}
+        >
+          <AnimalEditor
+            key={editingCow.id}
+            animal={editingCow}
+            ownerName={owner?.name}
+            owner={owner === undefined ? undefined : ownerNamesOf(owner)}
+            animals={api.animals}
+            propertyId={api.propertyId}
+            actorId={api.actorId}
+            onSaved={(saved) => {
+              show({ message: `Saved ${cowLabel(saved)}`, tone: "success" });
+              setEditing(undefined);
+            }}
+            onCancel={() => setEditing(undefined)}
+          >
+            <Link
+              href={animalHref(editingCow)}
+              className="inline-flex min-h-target items-center px-3 text-density font-semibold text-action underline-offset-4 hover:underline sm:ml-auto"
+            >
+              Her page
+            </Link>
+          </AnimalEditor>
+        </Modal>
+      )}
+
       {taggingCow === undefined ? null : (
         <TagCow
           cow={taggingCow}
           taken={known}
+          onMore={() => {
+            setTagging(undefined);
+            setEditing(taggingCow.id);
+          }}
           onSave={async (tags) => {
             const result = await api.tagCow(taggingCow.id, tags);
             if (!result.ok) {
@@ -681,6 +711,7 @@ function TagCow({
   cow,
   taken,
   onSave,
+  onMore,
   onClose,
 }: {
   cow: {
@@ -698,6 +729,8 @@ function TagCow({
     secondTag?: string | undefined;
     secondTagColor?: TagColor | undefined;
   }) => Promise<void>;
+  /** Everything else about her: color, breed, age, what she is called. */
+  onMore: () => void;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -741,6 +774,9 @@ function TagCow({
             Save
           </Button>
           <Button onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onMore}>
+            All her details
+          </Button>
         </>
       }
     >
