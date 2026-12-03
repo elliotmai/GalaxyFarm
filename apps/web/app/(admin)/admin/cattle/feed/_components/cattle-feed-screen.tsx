@@ -53,6 +53,7 @@ import {
   placeLabel,
 } from "@/app/(admin)/_components/feeding-plan-editor";
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -78,6 +79,7 @@ export function CattleFeedScreen({
 }) {
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
+  const label = useAnimalLabel(propertyId);
   const { records: zones } = useRecords<Zone>("zones", query);
   const { records: feeds } = useRecords<FeedType>("feedTypes", query);
   const { records: allPlans, loading } = useRecords<FeedingPlan>("feedingPlans", query);
@@ -238,7 +240,7 @@ export function CattleFeedScreen({
                   onSelect={() => setEditing(plan.id)}
                   selectLabel={`Edit ${plan.name}`}
                   line={facts(
-                    membersLabel(plan, animals),
+                    membersLabel(plan, animals, [], label),
                     placeLabel(plan, zones) === undefined
                       ? undefined
                       : `at ${placeLabel(plan, zones)}`,

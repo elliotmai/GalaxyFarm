@@ -11,7 +11,7 @@ import {
   toOptions,
 } from "@galaxy-farm/ui";
 import {
-  displayName,
+  isOnFarm,
   fromDollars,
   type Animal,
   type Contact,
@@ -34,6 +34,7 @@ import {
   type FeedUnit,
 } from "@galaxy-farm/module-feed";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useMutations } from "@/lib/local/mutations";
 
 import { KitFormPanel as FormPanel } from "../../equipment/_components/kit-controls";
@@ -271,6 +272,7 @@ export function UseForm({
     actorId,
   );
   const { show } = useToast();
+  const label = useAnimalLabel(propertyId);
 
   const [feedTypeId, setFeedTypeId] = useState<string>(
     editing?.feedTypeId ?? start?.feedTypeId ?? "",
@@ -393,8 +395,8 @@ export function UseForm({
         value={animalId}
         placeholder="Not against an animal"
         options={animals
-          .filter((animal) => animal.status === "active")
-          .map((animal) => ({ value: animal.id, label: displayName(animal) }))}
+          .filter((animal) => isOnFarm(animal))
+          .map((animal) => ({ value: animal.id, label: label(animal) }))}
         onChange={(event) => setAnimalId(event.target.value)}
       />
       <TextInput
