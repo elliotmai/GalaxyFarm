@@ -449,7 +449,7 @@ export function BreedingScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
-          title="Breeding"
+          title="Breeding log"
           subtitle={`${breedings.length} bred · ${DEFAULT_GESTATION_DAYS}-day gestation`}
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the

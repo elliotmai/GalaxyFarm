@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CattleCandidatesScreen } from "@/app/(admin)/admin/cattle/candidates/_components/candidates-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Purchase candidates" };
+export const metadata = { title: "Cattle to buy" };
 
 export default async function AdminCattleCandidatesPage() {
   const actor = await currentActor();

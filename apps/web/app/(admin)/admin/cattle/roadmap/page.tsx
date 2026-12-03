@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CattleRoadmapScreen } from "@/app/(admin)/admin/cattle/roadmap/_components/cattle-roadmap-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Genetic roadmap" };
+export const metadata = { title: "Genetic goals" };
 
 export default async function AdminCattleRoadmapPage() {
   const actor = await currentActor();

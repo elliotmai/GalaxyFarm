@@ -146,6 +146,28 @@ export function planCatalogImport(
   return { rows, known: rows.filter((row) => row.match !== undefined).length };
 }
 
+/** As many papers as a record holds. */
+export const MAX_REGISTRATIONS = 8;
+
+/**
+ * The papers to keep on a record: the number the row is keyed by first, each
+ * paper once, and no more than a record holds. A famous bull can be listed
+ * under a dozen numbers across registries, and one too many would stop the
+ * whole import.
+ */
+function keptRegistrations(animal: RegistryAnimal): { association: string; regNumber: string }[] {
+  const kept = new Map<string, { association: string; regNumber: string }>();
+  for (const entry of [
+    { association: animal.association, regNumber: animal.regNumber },
+    ...(animal.registrations ?? []),
+  ]) {
+    const key = catalogKey(entry.association, entry.regNumber);
+    if (!kept.has(key))
+      kept.set(key, { association: entry.association, regNumber: entry.regNumber });
+  }
+  return [...kept.values()].slice(0, MAX_REGISTRATIONS);
+}
+
 /**
  * One catalog animal as a record of ours.
  *
@@ -161,10 +183,7 @@ export function catalogRecord(row: CatalogRow): Partial<ExternalAnimal> {
     name: animal.name,
     regNumber: animal.regNumber,
     association: animal.association,
-    registrations:
-      animal.registrations !== undefined && animal.registrations.length > 0
-        ? [...animal.registrations]
-        : [{ association: animal.association, regNumber: animal.regNumber }],
+    registrations: keptRegistrations(animal),
     ...(animal.tattoo === undefined ? {} : { tattoo: animal.tattoo }),
     ...(animal.sex === undefined ? {} : { sex: animal.sex }),
     ...(animal.dob === undefined ? {} : { dob: animal.dob }),

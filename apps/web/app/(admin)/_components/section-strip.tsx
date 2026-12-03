@@ -14,7 +14,7 @@ import type { NavItem } from "@/app/(admin)/_components/nav-groups";
  * Health, Feed, Sales; Feed & supplies' Feed and Supplies. Never a row of its
  * siblings above it: the room's page of cards is how you go sideways, and the
  * Up link above this strip is how you get back to it. Where a tab holds more
- * than one view (Cattle › Breeding: Calving, Ancestors…), those are pills
+ * than one view (Cattle › Breeding: Plan matings, Calving…), those are pills
  * under it, so the two levels never look alike.
  *
  * The same on a phone and a laptop. It scrolls sideways rather than wrapping,

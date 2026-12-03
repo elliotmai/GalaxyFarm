@@ -664,7 +664,7 @@ export function AncestorsScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
-          title="Ancestors"
+          title="Pedigrees"
           subtitle={`${outsiders.length} on file · ${sireCount} bulls · ${damCount} cows`}
           actions={
             <span className="flex flex-wrap gap-2">

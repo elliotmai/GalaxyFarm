@@ -692,8 +692,10 @@ export function buildImport(
       createdAt: options.now,
       updatedAt: options.now,
     } as ExternalAnimal;
-    if (!externalAnimalSchema.safeParse(after).success) {
-      return { error: `${row.animal.name} from the catalog could not be saved.` };
+    const checked = externalAnimalSchema.safeParse(after);
+    if (!checked.success) {
+      const field = checked.error.issues[0]?.path.join(".") ?? "a field";
+      return { error: `${row.animal.name} from the catalog could not be saved (${field}).` };
     }
     writes.push({ entity: "externalAnimals", operation: "create", recordId: id, after });
     created.push(

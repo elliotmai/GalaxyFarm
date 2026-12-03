@@ -183,7 +183,7 @@ export function CattleCandidatesScreen({
       <div className="flex flex-col gap-density">
         <PageHeader
           eyebrow="Cattle"
-          title="Candidates"
+          title="Cattle to buy"
           subtitle={[
             `${open.length} under consideration`,
             ...(cheapest === undefined ? [] : [`cheapest ${formatMoney(cheapest)} all in`]),

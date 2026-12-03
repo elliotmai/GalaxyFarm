@@ -144,11 +144,17 @@ describe("SectionStrip", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Herd", "Breeding", "Health", "Feed", "Sales"]);
+    ).toEqual(["Herd", "Breeding", "Health", "Feed", "Buy & sell"]);
     expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding"]);
 
     const views = screen.getByRole("navigation", { name: "Breeding views" });
-    for (const label of ["Calving", "Ancestors", "Catalog"]) {
+    for (const label of [
+      "Plan matings",
+      "Calving",
+      "Genetic goals",
+      "Pedigrees",
+      "Breed registry",
+    ]) {
       expect(within(views).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(views).queryByRole("link", { name: "Weights" })).not.toBeInTheDocument();
@@ -209,7 +215,7 @@ describe("SectionStrip", () => {
     expect(views).not.toBe(feed);
   });
 
-  it("gives the Breeding page its Season, Plans, Long term and Log tabs", () => {
+  it("gives Business › Breeding only its service tabs: groups and the log", () => {
     at("/admin/cattle/breeding");
     render(<SectionStrip />);
     const tabs = screen.getByRole("navigation", { name: "Breeding tabs" });
@@ -217,8 +223,8 @@ describe("SectionStrip", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Season", "Plans", "Long term", "Log"]);
-    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Log"]);
+    ).toEqual(["Breeding groups", "Breeding log"]);
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding log"]);
   });
 });
 
