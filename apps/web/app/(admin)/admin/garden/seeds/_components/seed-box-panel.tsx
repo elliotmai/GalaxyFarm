@@ -206,6 +206,8 @@ export function SeedBoxPanel({
   }
 
   const [filter, setFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [cropFilter, setCropFilter] = useState("");
 
   if (loading) return <p className="text-muted">Loading the seed box…</p>;
 
@@ -221,9 +223,33 @@ export function SeedBoxPanel({
     ...(staleCount === 0 ? [] : [{ key: "stale", label: "Worth testing", count: staleCount }]),
     ...(emptyCount === 0 ? [] : [{ key: "empty", label: "Used up", count: emptyCount }]),
   ];
-  const shown = sorted.filter((entry) =>
-    filter === "stale" ? isStaleSeed(entry, now) : filter === "empty" ? entry.quantity === 0 : true,
-  );
+  const cropOf = (varietyId: Ulid) => {
+    const variety = byId(varieties).get(varietyId);
+    return (variety && byId(crops).get(variety.cropId)?.name) || "Other";
+  };
+  const needle = search.trim().toLowerCase();
+  const shown = sorted.filter((entry) => {
+    if (filter === "stale" && !isStaleSeed(entry, now)) return false;
+    if (filter === "empty" && entry.quantity !== 0) return false;
+    if (cropFilter !== "" && cropOf(entry.varietyId) !== cropFilter) return false;
+    if (needle === "") return true;
+    return [nameOf(entry.varietyId), cropOf(entry.varietyId), entry.source ?? ""]
+      .join(" ")
+      .toLowerCase()
+      .includes(needle);
+  });
+  const cropOptions = [
+    { value: "", label: "All crops" },
+    ...[...new Set(seed.map((entry) => cropOf(entry.varietyId)))]
+      .sort((left, right) => left.localeCompare(right))
+      .map((crop) => ({ value: crop, label: crop })),
+  ];
+  const groups = [...new Set(shown.map((entry) => cropOf(entry.varietyId)))]
+    .sort((left, right) => left.localeCompare(right))
+    .map((crop) => ({
+      crop,
+      entries: shown.filter((entry) => cropOf(entry.varietyId) === crop),
+    }));
 
   /** The one line: how much, how old, where from. */
   function lineFor(entry: SeedInventory): string {
@@ -286,32 +312,65 @@ export function SeedBoxPanel({
             <AddAction label="Add seed" onClick={startCreate} />
           </div>
 
+          <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
+            <TextInput
+              label="Search seed"
+              type="search"
+              placeholder="Name, crop or source"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Select
+              label="Crop"
+              options={cropOptions}
+              value={cropFilter}
+              onChange={(event) => setCropFilter(event.target.value)}
+            />
+          </div>
+
           <FilteredLine
             shown={shown.length}
             total={seed.length}
-            labels={filter === "" ? [] : [chips.find((chip) => chip.key === filter)?.label ?? ""]}
-            onClear={() => setFilter("")}
+            labels={[
+              ...(filter === "" ? [] : [chips.find((chip) => chip.key === filter)?.label ?? ""]),
+              ...(cropFilter === "" ? [] : [cropFilter]),
+              ...(needle === "" ? [] : [`“${search.trim()}”`]),
+            ]}
+            onClear={() => {
+              setFilter("");
+              setCropFilter("");
+              setSearch("");
+            }}
           />
 
-          <RowList label="Seed box">
-            {shown.map((entry) => (
-              <LandRow
-                key={entry.id}
-                title={nameOf(entry.varietyId)}
-                openLabel={`Edit ${nameOf(entry.varietyId)}`}
-                line={lineFor(entry)}
-                chip={
-                  isStaleSeed(entry, now)
-                    ? { tone: "danger", label: "Test first" }
-                    : entry.quantity === 0
-                      ? { tone: "neutral", label: "Used up" }
-                      : undefined
-                }
-                quiet={entry.quantity === 0}
-                onOpen={() => startEdit(entry)}
-              />
-            ))}
-          </RowList>
+          {/* Grouped by crop: a box of 75 packets is unreadable as one flat list,
+              and "all the peppers" is the question somebody opening it has. */}
+          {groups.map((group) => (
+            <section key={group.crop} className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-muted">
+                {group.crop} <span className="font-normal">· {group.entries.length}</span>
+              </h3>
+              <RowList label={`${group.crop} seed`}>
+                {group.entries.map((entry) => (
+                  <LandRow
+                    key={entry.id}
+                    title={nameOf(entry.varietyId)}
+                    openLabel={`Edit ${nameOf(entry.varietyId)}`}
+                    line={lineFor(entry)}
+                    chip={
+                      isStaleSeed(entry, now)
+                        ? { tone: "danger", label: "Test first" }
+                        : entry.quantity === 0
+                          ? { tone: "neutral", label: "Used up" }
+                          : undefined
+                    }
+                    quiet={entry.quantity === 0}
+                    onOpen={() => startEdit(entry)}
+                  />
+                ))}
+              </RowList>
+            </section>
+          ))}
         </>
       )}
 
