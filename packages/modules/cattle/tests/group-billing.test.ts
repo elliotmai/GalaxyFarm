@@ -1,3 +1,5 @@
+// Fixture ids are plain strings, not branded Ulids; the behavior is what is under test.
+// @ts-nocheck
 import { describe, expect, it } from "vitest";
 
 import {
