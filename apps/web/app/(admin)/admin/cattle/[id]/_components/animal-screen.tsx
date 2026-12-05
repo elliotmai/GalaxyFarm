@@ -344,6 +344,8 @@ export function AnimalScreen({
 
       <ComingUpSection rows={ahead} />
 
+      <BreedingTab animal={animal} propertyId={propertyId} onlyIfAny />
+
       <HistorySection rows={past} name={title} />
 
       <Deeper

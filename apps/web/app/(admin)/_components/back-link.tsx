@@ -16,6 +16,8 @@ import { parentOf } from "@/app/(admin)/_components/nav-up";
  */
 const CURRENT = "gf:trail:current";
 const PREVIOUS = "gf:trail:previous";
+/** Set when the way up is taken, so the page it lands on does not point back down. */
+const WENT_UP = "gf:trail:up";
 
 /**
  * Remembers the page you were on before this one, for this tab only, so a
@@ -27,7 +29,13 @@ function usePreviousPage(pathname: string): string | undefined {
   useEffect(() => {
     try {
       const current = sessionStorage.getItem(CURRENT);
-      if (current !== null && current !== pathname) sessionStorage.setItem(PREVIOUS, current);
+      if (sessionStorage.getItem(WENT_UP) === pathname) {
+        // Came back up: the page below is not where this one was opened from.
+        sessionStorage.removeItem(WENT_UP);
+        sessionStorage.removeItem(PREVIOUS);
+      } else if (current !== null && current !== pathname) {
+        sessionStorage.setItem(PREVIOUS, current);
+      }
       sessionStorage.setItem(CURRENT, pathname);
       setPrevious(sessionStorage.getItem(PREVIOUS) ?? undefined);
     } catch {
@@ -48,6 +56,13 @@ export function BackLink() {
     <Link
       href={parent.href}
       data-up-link
+      onClick={() => {
+        try {
+          sessionStorage.setItem(WENT_UP, parent.href);
+        } catch {
+          // Private mode: the label may point back down; Back still works.
+        }
+      }}
       className="-ml-1 mb-1 inline-flex min-h-target max-w-full items-center gap-1 self-start rounded-density px-1 text-sm font-medium text-action hover:underline focus-visible:outline-2 focus-visible:outline-action"
     >
       <span aria-hidden="true" className="text-lg leading-none">

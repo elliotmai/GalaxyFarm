@@ -752,9 +752,12 @@ const CHECK_TONE: Record<string, Tone> = { bred: "calm", open: "danger", recheck
 export function BreedingTab({
   animal,
   propertyId,
+  onlyIfAny = false,
 }: {
   readonly animal: Animal;
   readonly propertyId: Ulid;
+  /** On the cow's main page: say nothing for an animal with no breeding at all. */
+  readonly onlyIfAny?: boolean;
 }) {
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
@@ -777,6 +780,9 @@ export function BreedingTab({
   const herCalvings = calvingsFor(calvings, animal.id);
   const interval = calvingInterval(calvings, animal.id);
   const now = new Date();
+  if (onlyIfAny && hers.length === 0 && invoiceOnly.length === 0 && herCalvings.length === 0) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-density">
