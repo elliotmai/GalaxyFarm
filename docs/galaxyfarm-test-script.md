@@ -231,6 +231,13 @@ Start: `/admin/garden/layout|plantings|seeds|harvest`. Steps: place beds, plan p
 - Hay delivery comment promises a bill later on the Feed screen; not built.
 - `lib/reports.ts` still says supply spend, egg trends and equipment cost await modules that now exist.
 - Two chore tick paths (client `toggleChore`, server `tickChore`) write the same table; test a tick from phone, kiosk and Hive together.
+- Cattle death and sale: "Died/Sold" is only a status in the animal editor; sales, status and ownership change are three unlinked records, and Log has no sale, death or fertility-test kind. Test B10 by selling a ZZ cow and checking all three.
+- Horses have no health, farrier, dental, vet or weight entry point; the "turned out" fact links to the empty pens shell.
+- Chickens and quail have no way to record flock health or treatment.
+- Pens page is read-only; pen moves happen in three places (Log, herd screen, kiosk Pen Board).
+- Feed types and feed purchases are written from two forms each; "Tank and fridge" and Supplies overlap, with nav labels "Semen tank", "Tanks" and "Feed & supplies".
+- Breeding is split: Plan matings (`/admin/breeding`) under Cattle, Breeding log (`/admin/cattle/breeding`) under Business, group screen writes heats and breedings too.
+- README says Program Day is a placeholder; it is live.
 
 ---
 
