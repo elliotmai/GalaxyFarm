@@ -61,6 +61,7 @@ import {
   type CattleProfile,
   type ExternalAnimal,
   type HealthRecord,
+  type HerdHistoryEvent,
   type ParentRef,
   type PedigreeNode,
   type PedigreeSource,
@@ -72,6 +73,7 @@ import {
 import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { useMutations } from "@/lib/local/mutations";
 import { usePedigreeSource } from "@/lib/pedigree-source";
+import { breedingsOf, type CowBreeding } from "@/lib/customer-profile";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -741,6 +743,9 @@ function PedigreeBranch({ node }: { readonly node: PedigreeNode }) {
 
 /* --------------------------------------------------------------- breeding */
 
+const joinNotes = (...parts: (string | undefined)[]) =>
+  parts.filter((part) => part !== undefined && part !== "").join("\n") || undefined;
+
 /** The preg check, as the one chip a service row is allowed. */
 const CHECK_TONE: Record<string, Tone> = { bred: "calm", open: "danger", recheck: "action" };
 
@@ -753,8 +758,22 @@ export function BreedingTab({
 }) {
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
+  const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", { propertyId });
 
   const hers = breedingsFor(breedings, animal.id);
+  // Old invoices carry the breeding drugs and breedings that were never logged
+  // here; the steps ride along on each service, the rest get their own list.
+  const fromInvoices = breedingsOf(animal.id, history, breedings);
+  const stepsLine = (steps: CowBreeding["steps"]) =>
+    steps.length === 0
+      ? undefined
+      : `Steps: ${steps
+          .map(
+            (step) =>
+              `${step.drug}${step.date === undefined ? "" : ` ${formatDate(step.date)}`}${step.uncertain ? " (check)" : ""}`,
+          )
+          .join(", ")}`;
+  const invoiceOnly = fromInvoices.filter((row) => row.id.startsWith("hist-"));
   const herCalvings = calvingsFor(calvings, animal.id);
   const interval = calvingInterval(calvings, animal.id);
   const now = new Date();
@@ -785,7 +804,12 @@ export function BreedingTab({
                     day !== undefined &&
                       (hasCalved(calvings, record) ? `calved at day ${day}` : `day ${day}`),
                   )}
-                  notes={record.notes}
+                  notes={joinNotes(
+                    record.notes,
+                    stepsLine(
+                      fromInvoices.find((row) => row.id === `breed-${record.id}`)?.steps ?? [],
+                    ),
+                  )}
                   chip={
                     result === undefined ? (
                       <Pill tone="neutral">Not checked</Pill>
@@ -799,6 +823,22 @@ export function BreedingTab({
           </Rows>
         )}
       </Section>
+
+      {invoiceOnly.length === 0 ? null : (
+        <Section title="From old invoices" description={`${invoiceOnly.length} on file`}>
+          <Rows label="Breedings from invoices">
+            {invoiceOnly.map((row) => (
+              <Row
+                key={row.id}
+                title={`Bred ${formatDate(row.date)}`}
+                line={facts(row.bull === undefined ? undefined : `to ${row.bull}`, row.source)}
+                notes={stepsLine(row.steps)}
+                chip={row.uncertain ? <Pill tone="action">Check</Pill> : undefined}
+              />
+            ))}
+          </Rows>
+        </Section>
+      )}
 
       <Section
         title="Calvings"
