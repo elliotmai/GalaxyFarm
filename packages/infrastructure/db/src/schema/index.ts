@@ -659,6 +659,66 @@ export const semenInventory = pgTable(
   baseIndexes("semen_inventory"),
 );
 
+/**
+ * A semen order (0058): one shipment of straws for the farm's tank and for
+ * customers, each line with the vendor's price and one shipping total.
+ */
+export const semenOrders = pgTable(
+  "semen_orders",
+  {
+    ...baseColumns,
+    orderedOn: timestamp("ordered_on", { withTimezone: true, mode: "date" }).notNull(),
+    vendor: text("vendor").notNull(),
+    shippingCents: integer("shipping_cents").notNull(),
+    lines: jsonb("lines")
+      .$type<
+        {
+          ownerContactId?: string;
+          sireName: string;
+          straws: number;
+          pricePerStrawCents: number;
+          semenInventoryId?: string;
+          billedOn?: string;
+        }[]
+      >()
+      .notNull(),
+    notes: text("notes"),
+  },
+  baseIndexes("semen_orders"),
+);
+
+/**
+ * An invoice draft for an owner (0058). Built from the group's records, edited
+ * by hand, then typed into QuickBooks by the farm. Nothing here is sent there.
+ */
+export const invoiceDrafts = pgTable(
+  "invoice_drafts",
+  {
+    ...baseColumns,
+    ownerId: text("owner_id").notNull(),
+    groupId: text("group_id"),
+    dropOffId: text("drop_off_id"),
+    invoiceDate: timestamp("invoice_date", { withTimezone: true, mode: "date" }).notNull(),
+    lines: jsonb("lines")
+      .$type<
+        {
+          item: string;
+          description: string;
+          quantity: number;
+          unitCents: number;
+          check?: string;
+          orderId?: string;
+          orderLine?: number;
+        }[]
+      >()
+      .notNull(),
+    status: text("status").notNull(),
+    quickbooksNumber: text("quickbooks_number"),
+    notes: text("notes"),
+  },
+  baseIndexes("invoice_drafts"),
+);
+
 /** Estrus synchronization protocols, as a template of dated steps (§5.2). */
 export const syncProtocols = pgTable(
   "sync_protocols",
@@ -2010,6 +2070,8 @@ export const allTables = {
   showEntries,
   medInventory,
   semenInventory,
+  semenOrders,
+  invoiceDrafts,
   syncProtocols,
   processingRecords,
   acquisitionRecords,

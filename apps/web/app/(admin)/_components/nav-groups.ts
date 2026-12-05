@@ -82,6 +82,7 @@ export const NAV: readonly NavDestination[] = [
       { href: "/admin/glxy", label: "Show string", owns: ["/admin/glxy/"] },
       { href: "/admin/requests", label: "Requests" },
       { href: "/admin/cattle/supplies", label: "Semen tank" },
+      { href: "/admin/cattle/invoices", label: "Invoices" },
       { href: "/admin/contacts", label: "People" },
     ],
   },

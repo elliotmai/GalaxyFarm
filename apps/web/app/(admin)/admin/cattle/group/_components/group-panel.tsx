@@ -52,6 +52,7 @@ import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
+import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
 import { cowLabel, formatDay, ownerCowLabel } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
@@ -211,6 +212,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const [addingMore, setAddingMore] = useState(false);
   const [expectedQuery, setExpectedQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const invoicing = useInvoicing(api.propertyId, api.actorId);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
   const expected = all.filter((animal) => animal.status === "expected");
@@ -284,6 +286,19 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     if (!result.ok) show({ message: "Could not change the head count", tone: "danger" });
   }
 
+  const existingDraft = invoicing.draftFor(drop.id);
+  async function buildInvoice() {
+    setBusy(true);
+    const made = await invoicing.buildDraft({
+      drop,
+      animals: api.animals,
+      contacts: api.contacts,
+    });
+    setBusy(false);
+    if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
+    else show({ message: "Could not build the invoice", tone: "danger" });
+  }
+
   async function pickUp() {
     await api.pickUp(drop, new Date());
     show({
@@ -331,6 +346,23 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </Button>
         )}
       </header>
+
+      {all.length === 0 ? null : (
+        <div>
+          {existingDraft === undefined ? (
+            <Button variant="ghost" busy={busy} onClick={() => void buildInvoice()}>
+              Build invoice
+            </Button>
+          ) : (
+            <Link
+              className="text-sm font-semibold text-action underline underline-offset-2"
+              href={`/admin/cattle/invoices?draft=${existingDraft.id}`}
+            >
+              Open invoice draft
+            </Link>
+          )}
+        </div>
+      )}
 
       {serviceLine(drop) === undefined ? null : (
         <p className="text-sm font-semibold text-ink">{serviceLine(drop)}</p>
