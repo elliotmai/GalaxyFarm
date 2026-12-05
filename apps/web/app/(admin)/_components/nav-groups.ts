@@ -76,6 +76,7 @@ export const NAV: readonly NavDestination[] = [
     href: "/admin/business",
     label: "Business",
     sections: [
+      { href: "/admin/customers", label: "Customers", owns: ["/admin/customers/"] },
       // Customers' cows bred to the bull they name: the group and the log.
       { href: "/admin/cattle/group", label: "Breeding" },
       // GLXY: the calves on the program, each with her own page.
@@ -87,6 +88,54 @@ export const NAV: readonly NavDestination[] = [
     ],
   },
 ];
+
+/**
+ * Business opens on the most important numbers, then four tabs (Eli,
+ * 2026-12-05): Customers, ZNT, GLXY, Tanks. The same four draw above every
+ * page in the room (`BusinessTabs`). `also` lists the other pages each owns.
+ */
+export interface BusinessTab extends NavItem {
+  readonly hint: string;
+  readonly also: readonly string[];
+}
+
+export const BUSINESS_TABS: readonly BusinessTab[] = [
+  {
+    href: "/admin/customers",
+    label: "Customers",
+    hint: "Each customer, their herd and history",
+    also: ["/admin/customers/", "/admin/contacts"],
+  },
+  {
+    href: "/admin/cattle/group",
+    label: "ZNT",
+    hint: "Breeding groups, requests, invoices",
+    also: ["/admin/cattle/breeding", "/admin/requests", "/admin/cattle/invoices"],
+  },
+  {
+    href: "/admin/glxy",
+    label: "GLXY",
+    hint: "The show string and barn days",
+    also: ["/admin/glxy/"],
+  },
+  {
+    href: "/admin/cattle/supplies",
+    label: "Tanks",
+    hint: "Semen in the tank, orders",
+    also: [],
+  },
+];
+
+/** Which Business tab holds this route, if any. */
+export function businessTabFor(pathname: string): BusinessTab | undefined {
+  return BUSINESS_TABS.find(
+    (tab) =>
+      pathname === tab.href ||
+      tab.also.some((prefix) =>
+        prefix.endsWith("/") ? pathname.startsWith(prefix) : pathname === prefix,
+      ),
+  );
+}
 
 /** The bar and the rail: the four rooms, nothing else. */
 export const BAR: readonly NavDestination[] = NAV;

@@ -1,0 +1,249 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { Phone } from "@phosphor-icons/react/dist/ssr";
+
+import { EmptyState, PageBody, PageHeader, TextInput, buttonClass } from "@galaxy-farm/ui";
+import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import type {
+  BreedingGroup,
+  GroupDropOff,
+  GroupInvoice,
+  SemenInventory,
+} from "@galaxy-farm/module-cattle";
+import { dollars } from "@galaxy-farm/module-cattle";
+
+import { TAG_SWATCH } from "@/app/_components/ear-tag";
+import { zntCustomerIds } from "@/app/(admin)/admin/contacts/_components/contacts-screen";
+import { customerProfile, type CustomerProfile } from "@/lib/customer-profile";
+import { useRecords } from "@/lib/local/use-records";
+
+/**
+ * Customers (Eli, 2026-12-05): one list of everyone who brings us cattle,
+ * with the answer to "who has cows here now" on the row, and a page for each.
+ * The vet and the hauler stay in People.
+ */
+
+type Filter = "all" | "here" | "bill" | "none" | "blocked";
+
+const FILTERS: readonly { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "here", label: "On the farm now" },
+  { key: "bill", label: "Invoice to enter" },
+  { key: "none", label: "No cattle yet" },
+  { key: "blocked", label: "Do not book" },
+];
+
+function day(date: Date): string {
+  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+interface Row {
+  readonly contact: Contact;
+  readonly profile: CustomerProfile;
+  readonly animals: readonly Animal[];
+}
+
+export function CustomersScreen({
+  propertyId,
+}: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+}) {
+  const query = { propertyId };
+  const { records: contacts, loading } = useRecords<Contact>("contacts", query);
+  const { records: animals } = useRecords<Animal>("animals", query);
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
+  const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
+  const { records: invoices } = useRecords<GroupInvoice>("invoiceDrafts", query);
+  const { records: semen } = useRecords<SemenInventory>("semenInventory", query);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const now = useMemo(() => new Date(), []);
+
+  const rows = useMemo<readonly Row[]>(() => {
+    const ids = zntCustomerIds({ dropOffs, semen, animals });
+    return contacts
+      .filter((contact) => contact.deletedAt === undefined)
+      .filter((contact) => contact.tags.includes("customer") || ids.has(contact.id))
+      .map((contact) => ({
+        contact,
+        animals: animals.filter(
+          (animal) => animal.ownerId === contact.id && animal.deletedAt === undefined,
+        ),
+        profile: customerProfile(
+          contact,
+          { animals, dropOffs, groups, invoices, semen, breedings: [], health: [] },
+          now,
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.profile.headHere > 0) - Number(a.profile.headHere > 0) ||
+          (a.contact.lastName ?? a.contact.name).localeCompare(
+            b.contact.lastName ?? b.contact.name,
+          ),
+      );
+  }, [contacts, animals, dropOffs, groups, invoices, semen, now]);
+
+  const needle = search.trim().toLowerCase();
+  const matches = (row: Row) => {
+    if (needle === "") return true;
+    const text = [
+      row.contact.name,
+      row.contact.company,
+      ...row.contact.phones.map((phone) => phone.number),
+      ...row.animals.map((a) => `${a.tagColor ?? ""} ${a.tagNumber ?? ""} ${a.secondTag ?? ""}`),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return needle.split(/\s+/).every((word) => text.includes(word));
+  };
+  const passes = (row: Row, key: Filter) =>
+    key === "all" ||
+    (key === "here" && row.profile.headHere > 0) ||
+    (key === "bill" && row.profile.toEnterCount > 0) ||
+    (key === "none" && row.animals.length === 0) ||
+    (key === "blocked" && row.contact.doNotBook === true);
+
+  const shown = rows.filter((row) => matches(row) && passes(row, filter));
+  const hereCount = rows.filter((row) => row.profile.headHere > 0).length;
+
+  return (
+    <PageBody>
+      <PageHeader
+        title="Customers"
+        subtitle={`${rows.length} customers · ${hereCount} on the farm now`}
+        actions={
+          <Link href="/admin/contacts" className={buttonClass("secondary")}>
+            Add a customer in People
+          </Link>
+        }
+      />
+      <TextInput
+        label="Search customers"
+        hideLabel
+        type="search"
+        placeholder={'Name, phone, tag like "green 75"'}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <div
+        role="group"
+        aria-label="Filter customers"
+        className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
+      >
+        {FILTERS.map(({ key, label }) => {
+          const on = filter === key;
+          const count = rows.filter((row) => matches(row) && passes(row, key)).length;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setFilter(key)}
+              className={[
+                "inline-flex min-h-target shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+                on
+                  ? "bg-action/15 font-semibold text-action"
+                  : "font-medium text-muted hover:bg-raised hover:text-ink",
+              ].join(" ")}
+            >
+              {label}
+              <span className="tabular-nums">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <p className="text-muted">Loading customers…</p>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title={rows.length === 0 ? "No customers yet" : "Nobody matches"}
+          detail={
+            rows.length === 0
+              ? "Add a person in People and tag them Customer, or put their cows in a breeding group."
+              : "Try a shorter search, or pick All."
+          }
+        />
+      ) : (
+        <ul
+          aria-label="Customers"
+          className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+        >
+          {shown.map(({ contact, profile, animals: theirs }) => {
+            const phone = primaryPhone(contact);
+            const colors = [
+              ...new Set(theirs.map((a) => a.tagColor).filter((c) => c !== undefined)),
+            ].slice(0, 4);
+            return (
+              <li key={contact.id} className="flex items-center bg-panel">
+                <Link
+                  href={`/admin/customers/${contact.id}`}
+                  className="flex min-h-[76px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex w-[72px] shrink-0 overflow-hidden max-sm:w-[48px] max-sm:[&>i:nth-child(n+4)]:hidden"
+                  >
+                    {colors.map((color) => (
+                      <i
+                        key={color}
+                        className="-ml-1 block h-[26px] w-[20px] rounded-t-[4px] rounded-b-[8px] border border-ink/25 first:ml-0"
+                        style={{ backgroundColor: TAG_SWATCH[color].bg }}
+                      />
+                    ))}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-heading text-lg font-semibold text-ink">
+                      {contact.name}
+                      {contact.doNotBook === true ? (
+                        <span className="ml-2 font-sans text-sm font-semibold text-danger">
+                          Do not book
+                        </span>
+                      ) : null}
+                    </span>
+                    <span
+                      className={`text-sm sm:truncate ${profile.headHere > 0 ? "font-medium text-calm" : "text-muted"}`}
+                    >
+                      {profile.headHere > 0
+                        ? `${profile.headHere} here now${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
+                        : theirs.length === 0
+                          ? "No cattle on file"
+                          : "At home"}
+                      {profile.straws > 0 ? ` · ${profile.straws} straws in our tank` : ""}
+                    </span>
+                    {profile.toEnterCount > 0 ? (
+                      <span className="mt-0.5 w-fit rounded-md bg-danger/10 px-2 py-0.5 text-sm font-semibold text-danger">
+                        {dollars(profile.toEnterCents)} to enter in QuickBooks
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="min-w-[56px] shrink-0 text-right font-heading text-xl font-semibold tabular-nums text-ink">
+                    {theirs.length}
+                    <span className="block font-sans text-xs font-normal text-muted">head</span>
+                  </span>
+                </Link>
+                {phone === undefined ? (
+                  <span aria-hidden="true" className="mr-1 min-w-target" />
+                ) : (
+                  <a
+                    href={`tel:${phone}`}
+                    aria-label={`Call ${contact.name}`}
+                    className="mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                  >
+                    <Phone aria-hidden size={18} />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </PageBody>
+  );
+}

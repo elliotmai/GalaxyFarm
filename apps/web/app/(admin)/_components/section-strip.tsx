@@ -4,7 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import { SUB_SECTIONS, VIEW_GROUPS, sectionFor } from "@/app/(admin)/_components/nav-groups";
+import {
+  BUSINESS_TABS,
+  SUB_SECTIONS,
+  VIEW_GROUPS,
+  businessTabFor,
+  sectionFor,
+} from "@/app/(admin)/_components/nav-groups";
 import type { NavItem } from "@/app/(admin)/_components/nav-groups";
 
 /**
@@ -96,7 +102,7 @@ function Strip({
   );
 }
 
-export function SectionStrip() {
+function SectionTabs() {
   const pathname = usePathname();
   const section = sectionFor(pathname);
   if (section === undefined) return null;
@@ -134,5 +140,21 @@ export function SectionStrip() {
         <Strip items={group.views} current={view.href} label={`${group.label} views`} quiet />
       )}
     </div>
+  );
+}
+
+/** Business pages carry the room's four tabs above their own (Eli, 2026-12-05). */
+export function SectionStrip() {
+  const pathname = usePathname();
+  const tab = businessTabFor(pathname);
+  return (
+    <>
+      {tab === undefined ? null : (
+        <div data-business-tabs className="mb-density">
+          <Strip items={BUSINESS_TABS} current={tab.href} label="Business tabs" />
+        </div>
+      )}
+      <SectionTabs />
+    </>
   );
 }
