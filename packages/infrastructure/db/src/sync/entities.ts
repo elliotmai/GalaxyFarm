@@ -29,7 +29,15 @@ import type { RecordTable } from "../repositories/postgres-repository.js";
 const NOT_SYNCED = new Set(["syncAudit", "syncFieldMeta", "users", "kioskDevices", "breederLinks"]);
 
 /** Tables that are not entities at all — no CRUD, no repository, no search. */
-export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta"];
+export const BOOKKEEPING_TABLES: readonly string[] = [
+  "syncAudit",
+  "syncFieldMeta",
+  // QuickBooks history (0059): a read-only record with no editing or sync.
+  "qbCustomerLinks",
+  "herdHistoryEvents",
+  "historyReviewItems",
+  "qbImportRows",
+];
 
 /**
  * Tables a migration creates that `allTables` never names — the SQL name, not
