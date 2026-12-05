@@ -27,7 +27,7 @@ Fix: <smallest change> — [done on dev: <commit>] or [needs decision]
 
 **Severity.** BROKEN = cannot finish the job. MISSING = the step does not exist in the app. PAIN = finishes, but slowly or confusingly. Fix BROKEN and MISSING small items first; batch everything on `dev`; open one PR per theme into `dev`; release to `main` only in the daily batch. Bring real product choices to Eli as ONE decision card (not one per question).
 
-**Order of work:** A (business) cases A1 to A14 in sequence, because each one creates the data the next one reads. Then B, C, D, E, F.
+**Order of work:** A (business) cases A1 to A14 in sequence, because each one creates the data the next one reads. Then B (animals), C (farm operations), D (poultry, garden, Hive), E (cross-cutting), F (data integrity).
 
 ---
 
@@ -128,151 +128,154 @@ Start: `/account` as the ZZ customer. Steps: Animals (their herd, ear tag split 
 Expected: customer sees only their own animals; their cows' progress during a group (dropped off, CIDR in, bred on date to bull, pickup date), their invoice once it is entered, their stored straws count. **Code check: `/account/invoices` and `/account/forms` render a placeholder page, so the customer sees no invoices at all.** Log as MISSING. Other gaps to confirm:  Is there any customer-facing status for a cow in a group? Is there a message or notification when cows are bred or ready for pickup? Can a customer upload a registration paper or a health form?
 
 ---
-# PART B. Cattle herd, health and sales (Eli, Dad, household; phone first)
+# PART B. Animals: cattle herd, health, calving, sales
 
-Entry: bar Animals, then a herd card, then Cattle. Routes to know: `/admin/cattle` (herd), `/admin/cattle/[id]`, `/pens`, `/weights`, `/health`, `/calving`, `/feed`, `/sales`, `/breeding`, `/ancestors`, `/catalog`, `/candidates`, `/risks`, `/roadmap`, `/supplies`.
+Entry: bar Animals, then a herd card. Routes: `/admin/animals`, `/admin/cattle` (+ `/[id]`, `/pens`, `/weights`, `/health`, `/calving`, `/feed`, `/sales`, `/breeding`, `/ancestors`, `/catalog`, `/candidates`, `/risks`, `/roadmap`, `/supplies`). Every case: Role = Eli unless said. Every event must tie to a cow and appear on that cow's page.
 
-### B1. Find a cow in five seconds (any household member; phone)
-Steps: Animals, open Cattle; search "75", "green 75", a name, a registration number; filter own vs customer cattle; open the cow. Expected: customer cattle read "Waller 52" (owner last name + tag), own cattle read Name + Tag; split second tags shown; result count; no two FABs. Edge: same number across owners; departed cattle hidden by default but findable.
+### B1. Find any animal in five seconds (Eli, household; phone)
+1) Animals, open Cattle. 2) Search: "75", "green 75", a name, a registration number, an owner last name. 3) Filter own vs customer cattle, status (here, boarding, departed), pen. 4) Open the result. Expected: customer cattle read "Waller 52" (owner last name + tag), own cattle read Name + Tag; second tags split; count shown; one add button, not two floating ones. Edge: same number across owners; departed (QuickBooks-built) cattle hidden by default but searchable; accents and case; empty result says what to try.
 
 ### B2. Add an animal (Eli; phone, in the pen)
-Steps: add own cow with tag color + number, sex, DOB estimate, breed, photo; add a customer cow from a customer page; add a calf at side; add with "tag later". Expected: a cow can be saved with the minimum (owner + one identifier); every animal has an owner (own farm counts as an owner). Edge: duplicate tag within a herd (must refuse with a clear reason); ownership change when we buy or sell (ownership_changes row).
+1) Add an own cow with tag color + number, sex, DOB (estimate flag), breed, photo. 2) Add a customer cow from the customer page. 3) Add a calf at side. 4) Add with "tag later". 5) Save with the minimum. Expected: saved with owner + one identifier; own farm counts as an owner; every animal has an owner. Edge: duplicate tag inside one herd refused with a reason; same number in two herds allowed; wrong color fixed in two taps; species picker remembers last species; ownership change when we buy or sell writes an ownership_changes row.
 
-### B3. Log an event on one cow or several (Eli, sitter; phone)
-Start: the Log button in the top bar. Steps: weigh, treat (med from the fridge, dose, withdrawal date), vaccinate, heat seen, note, photo, move pen; do it for three cows at once. Expected: every event is tied to a cow; the med fridge count drops; a withdrawal date appears on the cow and in sales checks. Edge: wrong cow selected (edit/undo); unknown med; offline in the pasture.
+### B3. Animal page: everything about one cow (Eli; phone and laptop)
+Open an own cow with history and a customer cow. Walk every tab: overview, breeding, calving, health, weights, feed, finance, notes, photos, pedigree. Expected: each tab shows rows from the right table and each has a next action ("log a weight"). Check the edit form (status select, ownership), photos upload and display, notes, "Breeding screen" link. Edge: cow with no data on a tab (empty state with a button); cow with 50+ records; deceased cow.
 
-### B4. Pens and groups (Eli, sitter)
-Start: `/admin/cattle/pens`. Steps: see who is in which pen with counts; move a group; add customer cattle to a pen when they arrive from a drop-off. Expected: feeding plans follow the pen; customer cattle in pens are counted and named in feed pages (PR #122). Edge: cow in two pens; empty pen; pen with show calves who eat their own mixes.
+### B4. Log anything, for one cow or several (Eli, household, sitter; phone)
+Start: Log button in the top bar and "Log for this animal". Run each kind: treatment (med, lot, dose, withdrawal), weight, feeding, calving, heat/breeding, move, eggs, supplies, note/photo. Do one for three cows at once. Expected: fewest taps; saved record appears on the cow page and Today; medicine fridge count drops; withdrawal end shows on the cow. Edge: wrong cow (edit or undo); unknown medicine; offline in the pasture (queues, then syncs); Log treatment only allows active cattle (what about a boarding customer cow? log it); no Log kind for sale, death or fertility test (MISSING; log it).
 
-### B5. Health and the medicine fridge (Eli)
-Steps: `/admin/cattle/health` list of due items; open the med fridge in Tanks, add a product, lot, expiry, low threshold; use it in B3. Expected: expiring/low alerts on Today. Edge: product used on customer cattle (bill it? the invoice builder only knows CIDR/Lutalyse/Cystorelin; log any other billable treatment as a gap).
+### B5. Pens and moves (Eli, sitter, kiosk)
+1) `/admin/cattle/pens` read pen occupancy and the feed plan on each pen. 2) Move a group from the herd screen. 3) Move one cow in Log. 4) Move one cow on the kiosk Pen Board (`/kiosk/pen-board`). Expected: all three paths agree and the other two screens update at once; customer cattle count in pens; pens page is read-only today (PAIN: moves live in three places). Edge: cow in two pens; empty pen; show calves in a pen with non-show heifers but a different mix.
 
-### B6. Weights, weaning, growth (Eli)
-Steps: `/weights` add weights for a pen; see gain per day; weaning watch. Expected: bulk entry by pen in one screen. Edge: scale unavailable (estimate flag).
+### B6. Health and the medicine fridge (Eli)
+1) `/admin/cattle/health` see due items. 2) Add a treatment with lot and dose; confirm the fridge decrements. 3) Open Tank and fridge, Medicine fridge tab: add a product, lot, expiry, low threshold. 4) Try to sell the cow under withdrawal (B11). Expected: calendar shows withdrawal ends and boosters; low and expiring alerts show on Today. Edge: product used on a customer cow (is it billable? the invoice builder only knows CIDR, Lutalyse, Cystorelin; log any other billable treatment as a gap); expired lot selected; dose larger than the stock.
 
-### B7. Calving (Eli, Dad, sitter at night; phone)
-Steps: `/calving` watch list (window opens 14 days before due, closes 14 after; confirmed-open ends the watch); log a birth: dam, sex, tag, weight, assistance, vigor; attach the calf to the dam as "at side". Expected: calf is a new animal tied to the dam and the owner; for a customer cow the owner is told. Edge: twins; stillborn; dead dam; calf of a customer's cow born at our place (billing event? log as gap if no line exists); preg-check open result.
+### B7. Weights and growth (Eli)
+1) `/admin/cattle/weights`: enter weights for a whole pen. 2) See gain per day and the growth chart. 3) Weaning watch. Expected: bulk entry in one screen, not one cow at a time. Edge: scale unavailable (estimated flag); weight lower than last time (confirm prompt); show calves vs herd comparison.
 
-### B8. Preg checks and rebreeding (Eli)
-Steps: log blood/palpation/ultrasound result per cow; open cows flow to the next group's drop-off. Expected: open cow of a customer gets surfaced in that customer's page ("open, rebreed?"). Edge: recheck status; own cows as well as customer cows.
+### B8. Calving (Eli, Dad, sitter at night; phone)
+1) `/admin/cattle/calving` watch list (window opens 14 days before due, closes 14 after; a confirmed-open check ends the watch). 2) Record a birth: dam, date, sex, birth weight, assistance, vigor, notes. 3) Confirm the calf animal is created and tied to the dam and owner, first weight written. 4) Dashboard calving card. Expected: a customer cow's calf belongs to that customer; owner told. Edge: twins; stillborn; dam died; calf born at our place from a customer cow (is there a billing line? log gap); `?dam=` deep link works from the animal page.
 
-### B9. Our own breeding decisions (Eli; laptop)
-Steps: `/breeding` planner ranks sires for an own cow (rules: block/flag per Eli); `/ancestors`, `/catalog` (registry search, search-as-you-type), `/candidates` (purchase candidates), `/risks`. Expected: this is the farm's own herd only and never mixes into the ZNT business flow (no seasons or mating plans for customers). Edge: data gaps (missing pedigree), name-only sires.
+### B9. Preg checks and rebreeding (Eli)
+1) Log a preg check per cow (blood, palpation, ultrasound, visual; result bred/open/recheck). 2) See open cows. 3) Follow an open customer cow to "rebreed in the next group". Expected: the customer page flags open cows; preg result ends or extends the calving watch. Edge: recheck; own cows vs customer cows; cow bred twice.
 
-### B10. Sales and processing (Eli)
-Steps: `/sales` record a registered heifer sale to a contact (price, date, transport notes, commission), a sale-barn cull, a butcher/processing record, meat sale. Expected: the animal leaves status active, buyer gets a contact, income lands in a profit view (profit-and-loss). 0 sales exist today, so expect empty states and untested forms. Edge: partial payment; a customer buys one of our show calves (does GLXY or the portal learn of it?).
+### B10. Our own breeding decisions (Eli; laptop)
+1) `/admin/breeding` Plan matings (own cows only). 2) `/admin/cattle/breeding` Breeding log. 3) `/ancestors`, `/catalog` registry search (search as you type, name and registration), `/candidates`, `/risks`, `/roadmap`. Expected: own herd only, never mixed into the ZNT customer flow; planner follows Eli's block/flag rules; sire ranking explains itself. PAIN to check: two breeding screens in two rooms. Edge: missing pedigree data; name-only sires; inbreeding flag.
 
-### B11. Feeding plans for cattle (Eli)
-Steps: `/admin/cattle/feed` open a plan per group (rounds, cubes, salt, extra, show mixes), frequency and time of day; see the plan appear on Today chores and the feed-room kiosk (C3). Expected: one feeding per part of the day on chore lists; pens page lists customer cattle. Edge: plan with no animals; seasonal change; hay when the field starts producing.
+### B11. Sell, process, buy (Eli)
+1) `/admin/cattle/sales`: record a sale (registered heifer to a contact: price, date, transport, commission), a sale-barn cull, a processing record (live weight, cuts, cost), an acquisition. 2) Confirm the animal's status changes and an ownership change is written. 3) Check Money (Reports) profit. Expected: one action does all three (sale, status, ownership) or the screen says what is left to do. Today they are unlinked (PAIN/MISSING). 0 sales exist, so forms are untested. Edge: withdrawal warning; partial payment; buyer is a customer; sell a customer's cow (should be blocked or ask).
+
+### B12. Cattle feeding plans (Eli)
+1) `/admin/cattle/feed` and `/admin/feed` (Plan view): create a plan for a pen: rounds, cubes, salt, extra feed, show mixes; set frequency and times of day. 2) Confirm the plan drives Today chores, the feed-room kiosk, calendar run-out dates and sitter view. Expected: one feeding per part of day on chore lists; cows once a day, bulls once or twice, show cattle twice on their own mixes. PAIN: two screens edit the same plans; two forms create feed types. Edge: plan with no animals; seasonal change; hay once the field produces.
+
+### B13. Horses (Eli, family)
+1) `/admin/horses`: add a horse. 2) Open its page: move, note. 3) Try health, farrier, dental, vet visit, weight (no entry point: MISSING). 4) `/horses/pens`, `/feeding`, `/breeding`: empty shells. 5) Roadmap and candidates. Expected: same rule as cattle, every event tied to an animal; horse feeding plans live in Feed. Edge: riding vs working horses; the "turned out" fact links to an empty shell.
+
+### B14. Pets (household, sitter)
+1) `/admin/pets` dogs, cats, reptiles. 2) Pet page: vaccination, medicine, deworming, vet exam, ration, move, note. 3) Care pages (care guide per species). Expected: sitter sees care guide, feeding and petHealth only. Edge: pet on a medicine schedule; pet away.
 
 ---
 
-# PART C. Farm operations (Eli, household, sitters; phone, laptop, kiosks)
+# PART C. Farm room and daily operations
 
-### C1. Today screen (Eli, household; phone)
-Start: bar Today. Steps: read what is due (chores, feeding, calving watch, running group, to-contact requests, low supplies, weather); tick a chore; open each card. Expected: a running breeding group shows here only while running; nothing links to a dead end. Edge: empty farm day; many items; stale data after resume (should refresh).
+### C1. Today (Eli, household; phone, every morning)
+Start: bar Today. Read chores, feeding, calving watch, weaning, running group card, requests to contact, low supplies, weather, "needs you", office notes. Tick a chore. Open every card. Expected: opens instantly on the saved screen, refreshes on resume; a running group shows only while running; no dead links. Edge: quiet day; busy day; offline; two people ticking.
 
-### C2. Chores (Eli assigns; household, sitter ticks)
-Start: `/admin/chores`, `/kiosk/chores`. Steps: add a repeating chore (daily/weekly/monthly), a one-off for a person, a place; pause it; tick it on the kiosk; check that the Brain connector shows the same list. Expected: ticks sync across phone, kiosk, and Hive. Edge: chore tied to a pen/zone; deleted chore; two people tick together.
+### C2. Chores (Eli sets, household and sitter tick)
+1) `/admin/chores` (reached through Settings, Chores and feeding: confirm it is findable). 2) Add a repeating chore (daily, weekly, monthly), a one-off for a person, tied to a place. 3) Pause, edit, delete. 4) Use templates. 5) Tick on phone, the kiosk (`/kiosk/chores`) and Hive at the same time. Expected: one list everywhere; feeding chores are derived from feeding plans, not typed. Edge: two tick paths (client and server) writing one table; deleted chore; chore for a place that was removed.
 
 ### C3. Feed-room kiosk (any feeder; landscape tablet)
-Start: `/kiosk/feed-room`. Steps: see rations, mixes, amounts, frequency, locations; tick each; see the same ticks in Today chores. Expected: no typing needed; PIN/pairing works (`/kiosk/pair`). Edge: plan changed mid-day; sitter mode.
+`/kiosk/feed-room`. See rations, mixes, amounts, frequency, locations; tick each; ticks show in Today chores. Expected: read-only except ticks; big targets; no typing. Edge: plan edited mid-day; no plans; PIN lock.
 
-### C4. Housesitter / sitter mode (sitter; phone)
-Start: `/sitter` and `/kiosk/housesitter`, admin `/admin/housesitter`. Steps: Eli sets dates and what sitter sees; sitter signs in, sees one tabbed place (chores, feed, animals needing care, pets, emergency contacts, vet); ticks tasks; reports a problem. Expected: sitter cannot see money, customers, or settings. Edge: access expires at the end date; sitter on a kiosk.
+### C4. Pair and manage kiosks (Eli; laptop and a tablet)
+1) Settings, devices: create a pair code. 2) On the tablet open `/kiosk/pair`, enter it; lock the device to one board. 3) Switch boards; revoke the device. 4) Eight boards: pen board, calendar, chores, eggs, feed room, barn day, housesitter, office. Expected: a locked device redirects to its board and cannot reach admin; a revoked device stops working at once. Edge: expired code; PIN entry; two devices on one board.
 
-### C5. Calendar (Eli, household; kiosk)
-Start: `/admin/calendar`, `/kiosk/calendar`. Steps: see calving windows, group dates, pickups, chores due, vet and farrier, shows; add an event; check the kiosk shows the same. Expected: breeding-group dates and pickup dates appear automatically; Hive calendar link behaves. Edge: past events; all-day.
+### C5. Sitter and housesitter (Eli sets up; sitter; phone and kiosk)
+1) `/admin/housesitter` (Settings, Sitter): build the care guide, trips (dates), invite a sitter with a window. 2) Sitter signs in at `/sitter`: one tabbed place (chores, feed, animals, pets, eggs, guide, contacts). 3) Tick chores. 4) Guide as PDF and on the kiosk. Expected: sitter sees no money, customers, cattle health or settings; access ends at the window end. Edge: sitter invited with a wrong email; trip spanning a calving window (should warn); three copies of the guide stay in step.
 
-### C6. Pastures, water and the map (Eli)
-Start: `/admin/farm`, `/pastures`, `/map`. Steps: draw/see zones, assign herds to pastures, water sources, care logs (reseed rye), see herd location on the map. Expected: new field = a card, not new nav. Edge: no rotation (spare space is zero).
+### C6. Calendar (Eli, household; kiosk)
+`/admin/calendar` and `/kiosk/calendar`. See calving windows, group dates and pickups, withdrawals and boosters, maintenance due, run-out dates, weather and heat-check entries; add a manual event; check the kiosk copy. Expected: derived entries appear without typing and link to their source. Edge: events from about 20 tables; past events; all-day; Hive calendar link.
 
-### C7. Hay field and equipment (Eli)
-Start: `/admin/equipment`, `/equipment/[id]`, roadmap, candidates. Steps: add a tractor, log hours/fuel/maintenance, set maintenance rules and see due dates on Today. Hay: confirm whether any hay-field or bale-count flow exists (Eli plans own cut and bale, rounds and squares, used for feed supply). Code check: there is no hay module or field entity. Hay is only a feed-type row plus an office-screen +/- counter that writes a purchase row with no cost. Log MISSING for a Hay screen (own cut and bale, rounds vs squares) and a bale-to-supplies link.
+### C7. Pastures, water, map (Eli)
+`/admin/farm`, `/pastures`, `/map`. Draw or edit zones, set water sources, care logs (reseed rye), assign herds to zones, see where animals are. Expected: a new field is a card, not new nav. PAIN: Map is reachable only as a sub-tab of Pastures. Edge: no rotation (no spare space); zone with no animals.
 
-### C8. Supplies and feed purchases (Eli)
-Start: `/admin/supplies`, `/admin/feed`. Steps: add a purchase (feed, fencing, meds), see stock, usage, cost per head per day, reorder alerts. Expected: costs feed profit and per-owner boarding cost thinking. Edge: bulk purchase split across herds.
+### C8. Hay and feed purchases (Eli, Dad at the office)
+1) Office screen: tap +/- to log a hay delivery. 2) `/admin/feed` Shed: see the purchase; add its cost. 3) Look for any hay field or bale screen (none today: MISSING; Eli plans own cut and bale, rounds and squares). Expected: delivery shows in the shed with a cost prompt. Edge: delivery logged with no cost (the code comment promises billing later, not built).
 
-### C9. Reports and money (Eli; laptop)
-Start: `/admin/reports`. Steps: herd, breeding success, costs, sales profit, customer revenue; export CSV. Expected: numbers agree with Customers and Invoices. QuickBooks stays the books; GalaxyFarm shows drafts only.
+### C9. Equipment (Eli)
+`/admin/equipment` and `/[id]`. Add a tractor; log meter readings, fuel, maintenance; set maintenance rules; see due items on Today and Calendar; roadmap and candidates for purchases. Expected: cost per hour shown; reports agree. Edge: remove a machine; rule due by hours vs by date.
 
-### C10. Log and trash (Eli)
-Start: `/admin/log`, Settings, Trash. Steps: find who changed what; restore a deleted record. Expected: deletions are soft with a reason and restorable.
+### C10. Supplies and the tank/fridge area (Eli)
+`/admin/supplies` (shelf, items, purchases, used, durables) and `/admin/cattle/supplies` (semen tank, orders, medicine fridge, sync protocols). Expected: it is clear which screen holds what (nav labels today: "Feed & supplies", "Semen tank", "Tanks": PAIN). Edge: durable assigned to a person; reorder alert.
 
----
+### C11. Reports and money (Eli; laptop)
+`/admin/reports`: five read-only tabs, CSV export. Check numbers against screens (sales, feed, supplies, health costs, customer revenue). Known stale: the reports file still says supply spend, egg trends and equipment cost await modules that now exist. QuickBooks remains the books.
 
-# PART D. Poultry, horses, pets, garden
+### C12. Log history and trash (Eli)
+`/admin/log` shows who changed what; Settings, Trash restores soft-deleted records across tables. Expected: deletes ask why and are restorable; a restored customer or cow returns with its links. Edge: restore an animal whose owner was also deleted.
 
-### D1. Eggs (household; kiosk and phone)
-Start: `/kiosk/eggs`, `/admin/chickens/eggs`. Steps: log eggs collected, sold, given, eaten, sent to the kitchen (Hive KitchenHub link). Expected: layer coop flock count, free-feed gravity feeder = a "check feeder" chore, not a ration. Edge: broken eggs; no collection day.
+### C13. Settings (Eli)
+Tabs: Settings (property), Sitter, Chores and feeding, Trash. Also people (users), devices, connected apps (API tokens for Hive), notifications (push and ntfy), watch settings, branding (ranch logo, Flying Double M). Expected: every setting saves and takes effect; gestation days (283 default) edits change projections everywhere. Edge: two owners; token revoke.
 
-### D2. Flocks, coop and RFID (Eli)
-Start: `/chickens/flock`, `/coop`, `/headcount`. Steps: add a flock (layers, meat batch), headcount adjustment (loss/add), coop readers show reads (Hive schema `coop`). Expected: Meat birds as batches with processor dates. Edge: roosters flock split.
-
-### D3. Horses (Eli; family)
-Start: `/admin/horses`. Steps: add a horse, feeding plan (`/feeding`), pens, farrier/vet schedule, breeding page, roadmap. Expected: same event rules as cattle (every event tied to an animal).
-
-### D4. Pets (household, sitter)
-Start: `/admin/pets` cats, dogs, reptiles with care guides. Expected: sitter sees care guides and feeding; vet records.
-
-### D5. Garden (Eli, household)
-Start: `/admin/garden/layout|plantings|seeds|harvest`. Steps: place beds, plan plantings (Ideas vs Plan don't repeat), seed box grouped by crop with search, log harvest, preserve. Expected: harvest ties to the kitchen. Edge: succession plantings; frost watch.
+### C14. Roles and sign-in (all actors)
+Sign in as owner (Eli), member (household), breeder (Dad, confined to `/breeder`), housesitter, kiosk, customer. For each, try URLs from other roles. Expected: redirect, never an error page or data leak. Check sign-out and switch account (the old session cookie bug fixed in #106). Edge: expired invite; Hive pass sign-in inside the iframe on a phone (no login flash).
 
 ---
 
-# PART E0. Known code-level gaps (from reading the code, confirm each in the app)
+# PART D. Poultry, garden, household extras
 
-- `/admin/horses/pens`, `/feeding`, `/breeding` render an empty shell; only the horse roadmap is live.
-- `/account/invoices` and `/account/forms` are placeholders.
-- Two breeding screens (`/admin/breeding` plan matings, `/admin/cattle/breeding` log) and two customer screens (`/admin/customers`, `/admin/requests`) under different rooms; decide the owner of each.
-- Feed plans are edited in both `/admin/feed` and `/admin/cattle/feed`; eggs are entered in four places.
-- `/admin/chores`, `/admin/housesitter`, `/admin/supplies`, `/admin/map`, `/admin/breeding` are reachable only by URL or via another section; confirm each has a visible way in.
-- `fertilityTests` is stored but no screen shows it.
-- Hay delivery comment promises a bill later on the Feed screen; not built.
-- `lib/reports.ts` still says supply spend, egg trends and equipment cost await modules that now exist.
-- Two chore tick paths (client `toggleChore`, server `tickChore`) write the same table; test a tick from phone, kiosk and Hive together.
-- Cattle death and sale: "Died/Sold" is only a status in the animal editor; sales, status and ownership change are three unlinked records, and Log has no sale, death or fertility-test kind. Test B10 by selling a ZZ cow and checking all three.
-- Horses have no health, farrier, dental, vet or weight entry point; the "turned out" fact links to the empty pens shell.
-- Chickens and quail have no way to record flock health or treatment.
-- Pens page is read-only; pen moves happen in three places (Log, herd screen, kiosk Pen Board).
-- Feed types and feed purchases are written from two forms each; "Tank and fridge" and Supplies overlap, with nav labels "Semen tank", "Tanks" and "Feed & supplies".
-- Breeding is split: Plan matings (`/admin/breeding`) under Cattle, Breeding log (`/admin/cattle/breeding`) under Business, group screen writes heats and breedings too.
-- README says Program Day is a placeholder; it is live.
+### D1. Eggs (household; phone and kiosk)
+Four ways in: Log eggs, `/admin/chickens/eggs` collect buttons, `/kiosk/eggs`, Hive board API. Steps: log a collection from each; log a disposition (sold, given, kept, deleted, price, buyer); trends; send to the kitchen (KitchenHub egg link). Expected: all four land in the same log and totals match. Edge: broken eggs; duplicate entry from two devices; no collection day; sitter egg round.
+
+### D2. Flocks, headcount, coop (Eli)
+`/admin/chickens/flock`, `/flock/[id]`, `/headcount`, `/coop`. Add a flock (layers, meat batch), record a loss as "died", an addition, see coop RFID reads live from Hive. Expected: layers use a gravity feeder, so feed is a "check feeder" chore, not a ration; meat birds are batches with a processor date. MISSING: flock health or treatment. Edge: roosters split; quail species with no screen.
+
+### D3. Garden (Eli, household)
+`/admin/garden/plantings|seeds|layout|harvest`. 1) Draw beds. 2) Plan plantings (Ideas and Plan no longer repeat). 3) Seed box by crop with search and filters. 4) Log care. 5) Log harvest, preserve, pantry. 6) Weather cron adds frost and care events to Calendar. Expected: harvest feeds the pantry and the kitchen; succession dates show on Today. Edge: crop with no variety; bed moved after planting.
+
+### D4. Hive and connected-app flows (Eli; from Hive, claude.ai connector)
+1) Open GalaxyFarm inside Hive on the phone: top bar back-to-Hive, no second sidebar, no login flash. 2) From Hive Brain: ask for chores, add a chore, tick it, list groups, add an owner to a group, log a breeding, check the tank. Expected: same data as the app, within seconds; write tools refuse bad input clearly. Edge: token expired; deleted record.
 
 ---
 
 # PART E. Cross-cutting checks (run on every part)
 
-- **Navigation:** bar is Today, Animals, Farm, Business and never changes; every page has an Up link; sheets close; kiosk Home sits in the same corner; no page is only reachable by URL (the `nav-reachability` test lists routes).
-- **Top bar:** back-to-Hive top-left, consistent with the other Hive apps; no second sidebar when framed inside Hive.
-- **Speed:** opens instantly on the saved last screen and refreshes on resume; no flash of login inside Hive; offline banner and queued writes.
-- **Roles:** admin, breeder (Dad), customer, sitter, kiosk each see only theirs. Try URL-guessing across roles.
-- **Visual:** no gold/brass; real icons only; American spelling; touch targets; screenshot at 390, 1024 landscape, 1366.
-- **Naming:** customer names in QuickBooks spelling, ordered by last name in every picker (People merge select is known not to be reordered yet).
+- **Navigation:** bar is Today, Animals, Farm, Business and never changes; every page has an Up link (parent based); sheets close; kiosk Home sits in the same corner; no page is reachable only by URL (known: `/admin/chores`, `/housesitter`, `/supplies`, `/map`, `/breeding`). Never possible to get stuck.
+- **Top bar:** back-to-Hive top-left, same pattern as the other Hive apps; no floating buttons covering info.
+- **Speed and offline:** opens instantly on the last screen, refreshes on resume; offline banner; writes queue and sync; conflicts when two devices edit one record.
+- **Roles:** each role sees only its own area.
+- **Visual:** no gold or brass; real icon library only (Lucide here); American spelling; 44 px targets; disabled buttons say why; empty, loading and error states; screenshot at 390, 1024 landscape and 1366.
+- **Naming:** customers in QuickBooks spelling, last name order in every picker (People merge select is known not reordered).
+- **Usage and notifications:** push and ntfy alerts arrive for calving, requests, low stock; usage tracking never records typed values.
 
 ---
 
-# PART F. Cross-flow integrity checks (data, run last with SQL read-only on Neon project `empty-pine-88028893`)
+# PART F. Cross-flow data integrity (run last, read-only SQL on Neon project `empty-pine-88028893`)
 
-1. Every client animal has an owner; every event row (`breeding_records.dam_id`, `heat_records.animal_id`, `protocol_step_logs.animal_id`, `health_records`, `weight_records`, `herd_history_events` where an animal is expected) points at a real animal. Known: 584 of 599 breeding records have no group (history), so check they still surface on the owner's Breeding tab.
-2. Every `group_drop_offs.animal_ids` animal is owned by `owner_id` and has status boarding until `picked_up_on` is set.
-3. Every semen row has an owner or is marked ours (26 have none: decide and fix).
-4. A straw is billed once: `semen_orders.lines` vs `invoice_drafts.lines`.
-5. No duplicate contacts by QuickBooks name; all names match `qb_customer_links`.
-6. `service_requests` accepted into a group have `group_id` and a drop-off.
-7. Review queue: 223 open items, list by customer, count settled after A5.
+1. Every client animal has an owner; every event (`breeding_records.dam_id`, `heat_records.animal_id`, `protocol_step_logs.animal_id`, `health_records`, `weight_records`, `calving_records`, `herd_history_events`) points at a real animal. Known: 584 of 599 breeding records have no group (history); confirm they appear on the owner's Breeding tab.
+2. Every `group_drop_offs.animal_ids` animal is owned by `owner_id` and boarding until `picked_up_on`.
+3. Every semen row has an owner or is marked ours (26 have none).
+4. A straw is billed once (`semen_orders.lines` vs `invoice_drafts.lines`).
+5. No duplicate contacts by QuickBooks name; all match `qb_customer_links`.
+6. Accepted `service_requests` have a `group_id` and a drop-off.
+7. 223 open review items, by customer; count after A5.
+8. Sold or died animals have a status, a sale or death record and an ownership change.
 
 ---
 
-# PRIORITY ORDER FOR FIXES (draft, to be re-ranked by what the run finds)
+# FIX ORDER (draft; re-rank by what the run finds)
 
-1. Customer Semen tab (Eli's rule, missing) plus owner on every tank row.
-2. Request to group to drop-off in one tap; customer sees the status.
-3. "Needs an invoice" and "storage due" queue; storage-only invoice path.
-4. Global To-check queue with badge on Customers.
-5. Add a customer inside Customers, not through People; reorder customer pickers by last name.
-6. GLXY barn day kiosk and per-day billing draft.
-7. Hay screen and bale-to-supplies link.
-8. Customer-facing progress for cows in a group (dropped off, CIDR, bred, pickup date).
+1. Customer page Semen tab and an owner on every tank row (Eli's rule).
+2. Portal Invoices page (customers see nothing today).
+3. Request to group to drop-off in one tap; customer sees status.
+4. "Needs an invoice" and "storage due" queue; storage-only invoice.
+5. Global To-check queue with a badge on Customers.
+6. Sale, death and status as one action; Log kinds for sale, death, fertility test.
+7. Add a customer inside Customers; reorder customer pickers by last name.
+8. One breeding home, one feed-plan editor, one pen-move path.
+9. Hay screen and bale-to-supplies link; hay delivery cost prompt.
+10. Horse health, farrier, vet, weight entry; flock health.
+11. Findable entries for Chores, Housesitter, Supplies, Map, Breeding.
+12. Fertility tests: show them or remove them.
 
-**One product choice to bring to Eli (decision card after the run):** whether GalaxyFarm should also build the customer-facing text/email "your cows are bred to X" automatically, or leave customer messaging by hand.
+**One product choice for Eli after the run:** should GalaxyFarm send customers automatic "your cows are bred to X" and "ready for pickup" messages, or leave customer messaging by hand?
