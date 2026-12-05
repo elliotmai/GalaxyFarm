@@ -51,6 +51,10 @@ export const SEARCHABLE_FIELDS = {
   showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
+  // An order is found through its date and the bulls on it.
+  semenOrders: ["vendor", "notes"],
+  // A draft is found through its owner, never by typing.
+  invoiceDrafts: ["quickbooksNumber", "notes"],
   syncProtocols: ["name", "detail"],
   processingRecords: ["notes"],
   acquisitionRecords: ["notes", "transportNotes"],

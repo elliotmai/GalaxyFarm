@@ -50,6 +50,7 @@ import {
   type SyncProtocol,
 } from "@galaxy-farm/module-cattle";
 
+import { OrdersTab } from "./orders-tab";
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -77,10 +78,11 @@ function formatDate(value: Date | undefined): string {
     : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-type TabId = "semen" | "meds" | "protocols";
+type TabId = "semen" | "orders" | "meds" | "protocols";
 
 const TABS: readonly { readonly id: TabId; readonly label: string }[] = [
   { id: "semen", label: "Semen tank" },
+  { id: "orders", label: "Orders" },
   { id: "meds", label: "Medicine fridge" },
   { id: "protocols", label: "Sync protocols" },
 ];
@@ -88,6 +90,7 @@ const TABS: readonly { readonly id: TabId; readonly label: string }[] = [
 /** What the header's one button adds, on each tab. */
 const ADD_LABEL: Readonly<Record<TabId, string>> = {
   semen: "Add sire",
+  orders: "Record order",
   meds: "Add product",
   protocols: "Add protocol",
 };
@@ -240,6 +243,14 @@ export function CattleSuppliesScreen({
                 actorId={actorId}
                 adding={adding === "semen"}
                 onAdding={(open) => setAdding(open ? "semen" : undefined)}
+              />
+            ) : active === "orders" ? (
+              <OrdersTab
+                propertyId={propertyId}
+                actorId={actorId}
+                owners={owners}
+                adding={adding === "orders"}
+                onAdding={(open) => setAdding(open ? "orders" : undefined)}
               />
             ) : active === "meds" ? (
               <MedsTab

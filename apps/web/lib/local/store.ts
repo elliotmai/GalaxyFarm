@@ -56,6 +56,8 @@ export const LOCAL_STORES = [
   "showEntries",
   "medInventory",
   "semenInventory",
+  "semenOrders",
+  "invoiceDrafts",
   "syncProtocols",
   "processingRecords",
   "acquisitionRecords",
@@ -142,7 +144,7 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  *      each barn day step ticked, and the shows (§5.7).
  * 20 — owner herds: notes about animals, and animals moving between herds.
  */
-export const LOCAL_SCHEMA_VERSION = 20;
+export const LOCAL_SCHEMA_VERSION = 21;
 
 /**
  * Which fields each entity's search box looks at.
@@ -177,6 +179,8 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
+  semenOrders: ["vendor", "notes"],
+  invoiceDrafts: ["quickbooksNumber", "notes"],
   syncProtocols: ["name", "detail"],
   processingRecords: ["notes"],
   acquisitionRecords: ["notes", "transportNotes"],

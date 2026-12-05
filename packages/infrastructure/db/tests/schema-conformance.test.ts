@@ -41,6 +41,8 @@ import {
   processingRecordSchema,
   saleRecordSchema,
   semenInventorySchema,
+  semenOrderSchema,
+  groupInvoiceSchema,
   syncProtocolSchema,
   weightRecordSchema,
 } from "@galaxy-farm/module-cattle";
@@ -138,6 +140,8 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   showEntries: showEntrySchema,
   medInventory: medInventorySchema,
   semenInventory: semenInventorySchema,
+  semenOrders: semenOrderSchema,
+  invoiceDrafts: groupInvoiceSchema,
   syncProtocols: syncProtocolSchema,
   processingRecords: processingRecordSchema,
   acquisitionRecords: acquisitionRecordSchema,
