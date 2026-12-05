@@ -120,8 +120,20 @@ export function quantityLabel(
   missing = "amount not noted",
 ): string {
   if (quantity === undefined) return missing;
-  const rounded = Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
-  const countable = ["packet", "seed", "jar", "quart", "pint", "bag", "bunch"].includes(unit);
+  const rounded = Number.isInteger(quantity)
+    ? String(quantity)
+    : String(Number(quantity.toFixed(2)));
+  const countable = [
+    "packet",
+    "seed",
+    "jar",
+    "quart",
+    "pint",
+    "bag",
+    "bunch",
+    "gram",
+    "ounce",
+  ].includes(unit);
   return `${rounded} ${countable && quantity !== 1 ? `${unit}s` : unit}`;
 }
 
