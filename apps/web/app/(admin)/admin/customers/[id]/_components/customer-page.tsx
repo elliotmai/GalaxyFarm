@@ -13,9 +13,11 @@ import type {
   GroupDropOff,
   GroupInvoice,
   HealthRecord,
+  HerdHistoryEvent,
+  HistoryReviewItem,
   SemenInventory,
 } from "@galaxy-farm/module-cattle";
-import { dollars } from "@galaxy-farm/module-cattle";
+import { dollars, historyReviewItemSchema } from "@galaxy-farm/module-cattle";
 
 import { OwnerHerd } from "@/app/(admin)/admin/contacts/_components/owner-herd";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
@@ -23,6 +25,7 @@ import { TAG_SWATCH } from "@/app/_components/ear-tag";
 import { animalHref } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
 import { customerProfile, type HerdMember, type TimelineEntry } from "@/lib/customer-profile";
+import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -34,7 +37,10 @@ import { useRecords } from "@/lib/local/use-records";
  * guessed. Entries that came from an invoice say which one.
  */
 
-type Tab = "herd" | "visits" | "breeding" | "health" | "invoices" | "notes";
+type Tab = "herd" | "visits" | "breeding" | "health" | "invoices" | "review" | "notes";
+
+/** Long histories draw this many entries, then offer the rest. */
+const PAGE = 60;
 
 const dateWords = (date: Date) =>
   new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -93,8 +99,10 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
           {where.kind === "here"
             ? "Here now"
             : where.lastHere === undefined
-              ? "At home"
-              : `At home, last here ${dateWords(where.lastHere)}`}
+              ? where.kind === "gone"
+                ? "Went home"
+                : "At home"
+              : `${where.kind === "gone" ? "Went home" : "At home"}, last seen ${dateWords(where.lastHere)}`}
         </span>
       </span>
     </Link>
@@ -102,29 +110,42 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
 }
 
 function Timeline({ entries, empty }: { entries: readonly TimelineEntry[]; empty: string }) {
+  const [shown, setShown] = useState(PAGE);
   if (entries.length === 0) return <EmptyState title={empty} />;
   return (
-    <ul className="flex flex-col gap-3 border-l-2 border-rule pl-5">
-      {entries.map((entry) => (
-        <li key={entry.id} className="relative flex flex-col">
-          <span
-            aria-hidden="true"
-            className={`absolute -left-[27px] top-1.5 size-2.5 rounded-full ${
-              entry.source === undefined ? "bg-action" : "border-2 border-muted bg-panel"
-            }`}
-          />
-          <span className="text-density text-ink">
-            <span className="font-semibold">{dateWords(entry.date)}</span> {entry.title}
-            {entry.detail === undefined ? "" : `, ${entry.detail}`}
-            {entry.source === undefined ? null : (
-              <span className="ml-2 rounded border border-dashed border-muted px-1.5 text-xs text-muted">
-                {entry.source}
-              </span>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-3 border-l-2 border-rule pl-5">
+        {entries.slice(0, shown).map((entry) => (
+          <li key={entry.id} className="relative flex flex-col">
+            <span
+              aria-hidden="true"
+              className={`absolute -left-[27px] top-1.5 size-2.5 rounded-full ${
+                entry.source === undefined ? "bg-action" : "border-2 border-muted bg-panel"
+              }`}
+            />
+            <span className="text-density text-ink">
+              <span className="font-semibold">{dateWords(entry.date)}</span> {entry.title}
+              {entry.detail === undefined ? "" : `, ${entry.detail}`}
+              {entry.uncertain === true ? (
+                <span className="ml-2 rounded bg-danger/10 px-1.5 text-xs font-semibold text-danger">
+                  Check
+                </span>
+              ) : null}
+              {entry.source === undefined ? null : (
+                <span className="ml-2 rounded border border-dashed border-muted px-1.5 text-xs text-muted">
+                  {entry.source}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {entries.length > shown ? (
+        <Button onClick={() => setShown(shown + PAGE)}>
+          Show more ({entries.length - shown} older)
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -146,6 +167,15 @@ export function CustomerPage({
   const { records: semen } = useRecords<SemenInventory>("semenInventory", query);
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", query);
+  const { records: reviewItems } = useRecords<HistoryReviewItem>("historyReviewItems", query);
+  const reviewApi = useMutations<HistoryReviewItem>(
+    "historyReviewItems",
+    "historyReviewItems",
+    historyReviewItemSchema,
+    propertyId,
+    actorId,
+  );
   const [tab, setTab] = useState<Tab>("herd");
   const [editing, setEditing] = useState(false);
   const now = useMemo(() => new Date(), []);
@@ -157,10 +187,32 @@ export function CustomerPage({
         ? undefined
         : customerProfile(
             contact,
-            { animals, dropOffs, groups, invoices, semen, breedings, health },
+            {
+              animals,
+              dropOffs,
+              groups,
+              invoices,
+              semen,
+              breedings,
+              health,
+              history,
+              reviews: reviewItems,
+            },
             now,
           ),
-    [contact, animals, dropOffs, groups, invoices, semen, breedings, health, now],
+    [
+      contact,
+      animals,
+      dropOffs,
+      groups,
+      invoices,
+      semen,
+      breedings,
+      health,
+      history,
+      reviewItems,
+      now,
+    ],
   );
 
   if (contact === undefined || profile === undefined) {
@@ -189,6 +241,8 @@ export function CustomerPage({
   );
   const here = sorted.filter((member) => member.where.kind === "here");
   const home = sorted.filter((member) => member.where.kind === "home");
+  const gone = sorted.filter((member) => member.where.kind === "gone");
+  const current = profile.herd.length - gone.length;
   const mine = invoices
     .filter((draft) => draft.deletedAt === undefined && draft.ownerId === contact.id)
     .sort((a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime());
@@ -205,11 +259,14 @@ export function CustomerPage({
     .join(" · ");
 
   const tabs: readonly { key: Tab; label: string; count?: number }[] = [
-    { key: "herd", label: "Herd", count: profile.herd.length },
+    { key: "herd", label: "Herd", count: current },
     { key: "visits", label: "Visits", count: of("visit").length },
     { key: "breeding", label: "Breeding", count: of("breeding").length },
     { key: "health", label: "Health", count: of("health").length },
     { key: "invoices", label: "Invoices", count: mine.length },
+    ...(profile.reviews.length === 0
+      ? []
+      : [{ key: "review" as const, label: "To check", count: profile.reviews.length }]),
     { key: "notes", label: "Notes" },
   ];
 
@@ -339,6 +396,7 @@ export function CustomerPage({
                 {[
                   { title: "On the farm", members: here },
                   { title: "At home", members: home },
+                  { title: "Went home for good", members: gone },
                 ]
                   .filter((part) => part.members.length > 0)
                   .map((part) => (
@@ -411,6 +469,31 @@ export function CustomerPage({
               })}
             </ul>
           )
+        ) : null}
+
+        {tab === "review" ? (
+          <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+            {profile.reviews.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-density text-ink">{item.summary}</span>
+                  <span className="text-sm text-muted">
+                    Read from QuickBooks, so it needs a person to settle it.
+                  </span>
+                </span>
+                <Button
+                  onClick={() =>
+                    void reviewApi.update(item.id, {
+                      resolvedAt: new Date(),
+                      resolution: "Settled on the customer page",
+                    })
+                  }
+                >
+                  Mark settled
+                </Button>
+              </li>
+            ))}
+          </ul>
         ) : null}
 
         {tab === "notes" ? (

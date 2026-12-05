@@ -11,13 +11,19 @@ import type {
   BreedingGroup,
   GroupDropOff,
   GroupInvoice,
+  QbCustomerLink,
   SemenInventory,
 } from "@galaxy-farm/module-cattle";
 import { dollars } from "@galaxy-farm/module-cattle";
 
 import { TAG_SWATCH } from "@/app/_components/ear-tag";
 import { zntCustomerIds } from "@/app/(admin)/admin/contacts/_components/contacts-screen";
-import { customerProfile, type CustomerProfile } from "@/lib/customer-profile";
+import {
+  byLastName,
+  customerProfile,
+  lastNameKey,
+  type CustomerProfile,
+} from "@/lib/customer-profile";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -59,19 +65,25 @@ export function CustomersScreen({
   const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
   const { records: invoices } = useRecords<GroupInvoice>("invoiceDrafts", query);
   const { records: semen } = useRecords<SemenInventory>("semenInventory", query);
+  const { records: qbLinks } = useRecords<QbCustomerLink>("qbCustomerLinks", query);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const now = useMemo(() => new Date(), []);
 
   const rows = useMemo<readonly Row[]>(() => {
     const ids = zntCustomerIds({ dropOffs, semen, animals });
+    const qbName = new Map(qbLinks.map((link) => [link.contactId, link.qbDisplayName]));
+    const sortKey = (contact: Contact) => lastNameKey(contact, qbName.get(contact.id));
     return contacts
       .filter((contact) => contact.deletedAt === undefined)
       .filter((contact) => contact.tags.includes("customer") || ids.has(contact.id))
       .map((contact) => ({
         contact,
         animals: animals.filter(
-          (animal) => animal.ownerId === contact.id && animal.deletedAt === undefined,
+          (animal) =>
+            animal.ownerId === contact.id &&
+            animal.deletedAt === undefined &&
+            animal.status !== "departed",
         ),
         profile: customerProfile(
           contact,
@@ -79,14 +91,13 @@ export function CustomersScreen({
           now,
         ),
       }))
-      .sort(
-        (a, b) =>
-          Number(b.profile.headHere > 0) - Number(a.profile.headHere > 0) ||
-          (a.contact.lastName ?? a.contact.name).localeCompare(
-            b.contact.lastName ?? b.contact.name,
-          ),
+      .sort((a, b) =>
+        byLastName(
+          { key: sortKey(a.contact), name: a.contact.name },
+          { key: sortKey(b.contact), name: b.contact.name },
+        ),
       );
-  }, [contacts, animals, dropOffs, groups, invoices, semen, now]);
+  }, [contacts, animals, dropOffs, groups, invoices, semen, qbLinks, now]);
 
   const needle = search.trim().toLowerCase();
   const matches = (row: Row) => {

@@ -44,7 +44,7 @@ describe("customerProfile", () => {
       groups: [{ ...base, id: "g1", name: "December" }] as never,
       dropOffs: [drop("d1", { pickUpOn: new Date("2026-12-14") })],
     };
-    const profile = customerProfile({ id: "c1" }, records, NOW);
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
     expect(profile.herd.filter((m) => m.where.kind === "here")).toHaveLength(2);
     expect(profile.herd.find((m) => m.animal.id === "a3")?.where.kind).toBe("home");
     expect(profile.headHere).toBe(2);
@@ -57,14 +57,33 @@ describe("customerProfile", () => {
       animals: [cow("a1")],
       dropOffs: [drop("d1", { pickedUpOn: new Date("2026-12-01") })],
     };
-    const [member] = customerProfile({ id: "c1" }, records, NOW).herd;
+    const [member] = customerProfile({ id: "c1" } as never, records, NOW).herd;
     expect(member?.where).toEqual({ kind: "home", lastHere: new Date("2026-11-28") });
   });
 
   it("copes with a customer who has no records at all", () => {
-    const profile = customerProfile({ id: "nobody" }, empty, NOW);
+    const profile = customerProfile({ id: "nobody" } as never, empty, NOW);
     expect(profile.herd).toEqual([]);
     expect(profile.headHere).toBe(0);
     expect(profile.timeline).toEqual([]);
+  });
+});
+
+import { byLastName, lastNameKey } from "../lib/customer-profile.js";
+
+describe("ordering by last name", () => {
+  it("files people the QuickBooks way, then by their own last name", () => {
+    expect(lastNameKey({ name: "Mike Waller" }, "Waller, Mike")).toBe("Waller");
+    expect(lastNameKey({ name: "Dana Haney", lastName: "Haney" })).toBe("Haney");
+    expect(lastNameKey({ name: "Cal Morrison" })).toBe("Morrison");
+  });
+
+  it("sorts A to Z with ties broken by first name", () => {
+    const rows = [
+      { key: "Waller", name: "Mike Waller" },
+      { key: "haney", name: "Dana Haney" },
+      { key: "Waller", name: "Jean Waller" },
+    ].sort(byLastName);
+    expect(rows.map((row) => row.name)).toEqual(["Dana Haney", "Jean Waller", "Mike Waller"]);
   });
 });

@@ -461,6 +461,10 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/chores                   templates + today
 /admin/reports
 /admin/contacts                 CRM: vets, buyers/sellers, vendors, customers + linked history
+/admin/customers                customers A to Z by last name: who is here now, invoices to enter
+/admin/customers/[id]           one customer: herd as ear tags (here, at home, went home),
+                                visits, breeding, health, invoices, history read from past
+                                QuickBooks invoices, items to check
 
 /admin/cattle                   herd list
 /admin/cattle/[id]              profile tabs: overview · pedigree · breeding · health ·
