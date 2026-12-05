@@ -38,6 +38,10 @@ import {
 } from "@galaxy-farm/module-garden";
 
 import {
+  dateFromInput,
+  dateInputValue,
+} from "@/app/(admin)/admin/garden/_components/labels";
+import {
   figuresFor,
   growsLikeFacts,
   resolveGrowsLike,
@@ -101,6 +105,13 @@ function startsFor(facts: GrowingFacts | undefined): StartFrom[] {
   return [usual, ...all.filter((start) => start !== usual)];
 }
 
+interface RowEdit {
+  readonly from?: string;
+  readonly to?: string;
+  readonly count?: string;
+  readonly skip?: boolean;
+}
+
 const fold = (value: string) => value.trim().toLowerCase();
 
 function shortDate(date: Date): string {
@@ -133,6 +144,7 @@ export function GardenPlanner({
   actorId,
   onClose,
   startWith = [],
+  startYear,
   now = new Date(),
 }: {
   readonly varieties: readonly Variety[];
@@ -147,6 +159,8 @@ export function GardenPlanner({
   readonly onClose: () => void;
   /** Ideas already on the list when it opens — "Plan these" from What to grow. */
   readonly startWith?: readonly Variety[];
+  /** A year to plan for when it opens — the plan it was opened from. */
+  readonly startYear?: number;
   readonly now?: Date;
 }) {
   const varietyApi = useMutations<Variety>(
@@ -173,10 +187,14 @@ export function GardenPlanner({
   );
   const { show } = useToast();
 
-  const start = firstYear(now, frostFor);
+  const start = startYear ?? firstYear(now, frostFor);
   const yearChoices = [start, start + 1, start + 2];
 
-  const [step, setStep] = useState<"want" | "how" | "years" | "review">("want");
+  // Plants already chosen (from Ideas) skip the "what" step: it would ask the
+  // same question twice.
+  const [step, setStep] = useState<"want" | "how" | "years" | "review">(
+    startWith.length > 0 ? "how" : "want",
+  );
   const [wishes, setWishes] = useState<Wish[]>(() =>
     startWith.map((variety) => {
       const facts = factsOf({ varietyId: variety.id, name: variety.name });
@@ -194,6 +212,9 @@ export function GardenPlanner({
   const [years, setYears] = useState<number[]>([start]);
   /** Beds changed by hand on the review, by row key. */
   const [bedOverride, setBedOverride] = useState<Record<string, string>>({});
+  /** Dates, count and "leave out" changed by hand on the review, by row key. */
+  const [rowEdits, setRowEdits] = useState<Record<string, RowEdit>>({});
+  const [changing, setChanging] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
 
   const openBeds = beds.filter((bed) => bed.active);
@@ -295,6 +316,30 @@ export function GardenPlanner({
 
   const rowKey = (row: PlanRow) => `${row.varietyId}:${row.year}:${row.season}`;
   const bedFor = (row: PlanRow) => bedOverride[rowKey(row)] ?? row.bedId ?? "";
+  const editOf = (row: PlanRow): RowEdit => rowEdits[rowKey(row)] ?? {};
+  const patchRow = (row: PlanRow, patch: RowEdit) =>
+    setRowEdits({ ...rowEdits, [rowKey(row)]: { ...editOf(row), ...patch } });
+  /** The row as it will be saved: hand changes laid over the worked-out plan. */
+  function finalRow(row: PlanRow): {
+    from: Date;
+    to: Date;
+    count: number;
+    skip: boolean;
+  } {
+    const edit = editOf(row);
+    const from = edit.from === undefined ? undefined : dateFromInput(edit.from);
+    const to = edit.to === undefined ? undefined : dateFromInput(edit.to);
+    const count = edit.count === undefined ? undefined : Math.round(Number(edit.count));
+    const start = from ?? row.step.from;
+    const end = to ?? row.step.to;
+    return {
+      from: start,
+      to: end.getTime() < start.getTime() ? start : end,
+      count: count !== undefined && Number.isFinite(count) && count > 0 ? count : row.count,
+      skip: edit.skip === true,
+    };
+  }
+  const keptRows = result === undefined ? [] : result.rows.filter((row) => !finalRow(row).skip);
 
   async function save() {
     if (result === undefined) return;
@@ -353,7 +398,8 @@ export function GardenPlanner({
 
       // 3. The entries — skipping any already planned for the same plant and day.
       let added = 0;
-      for (const row of result.rows) {
+      for (const row of keptRows) {
+        const final = finalRow(row);
         const varietyId = idFor.get(row.varietyId);
         const seasonPlanId = planFor.get(row.year);
         if (varietyId === undefined || seasonPlanId === undefined) continue;
@@ -361,8 +407,8 @@ export function GardenPlanner({
           (entry) =>
             entry.varietyId === varietyId &&
             entry.planStatus === "open" &&
-            shortDate(entry.windowFrom) === shortDate(row.step.from) &&
-            entry.windowFrom.getFullYear() === row.step.from.getFullYear(),
+            shortDate(entry.windowFrom) === shortDate(final.from) &&
+            entry.windowFrom.getFullYear() === final.from.getFullYear(),
         );
         if (duplicate) continue;
         const bed = bedFor(row);
@@ -371,9 +417,9 @@ export function GardenPlanner({
           varietyId,
           method: row.method,
           ...(bed === "" ? {} : { bedId: bed }),
-          windowFrom: row.step.from,
-          windowTo: row.step.to,
-          quantity: row.count,
+          windowFrom: final.from,
+          windowTo: final.to,
+          quantity: final.count,
           planStatus: "open",
           ...(row.notes.length === 0 ? {} : { notes: row.notes.join(". ") }),
         } as never);
@@ -423,10 +469,10 @@ export function GardenPlanner({
       <>
         <Button
           variant="primary"
-          disabled={saving || result === undefined || result.rows.length === 0}
+          disabled={saving || keptRows.length === 0}
           onClick={() => void save()}
         >
-          {saving ? "Saving…" : "Save the plan"}
+          {saving ? "Saving…" : `Save ${keptRows.length} planting${keptRows.length === 1 ? "" : "s"}`}
         </Button>
         <Button onClick={() => setStep("years")}>Back</Button>
       </>
@@ -442,7 +488,7 @@ export function GardenPlanner({
             ? "How many of each, and how you will start them. Filled in already; change what you like."
             : step === "years"
               ? "For which years? Each year rotates what goes where."
-              : "When and where for each. Change a bed if you like; the dates follow your frost dates."
+              : "When and where for each. Tap Change to adjust dates, how many or the bed, or leave one out; nothing is saved until you say."
       }
       size="wide"
       onClose={onClose}
@@ -651,48 +697,101 @@ export function GardenPlanner({
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                   {rows.map((row) => {
                     const harvest = row.steps.find((step) => step.kind === "harvest");
+                    const key = rowKey(row);
+                    const final = finalRow(row);
+                    const open = changing === key;
                     return (
                       <li
-                        key={rowKey(row)}
+                        key={key}
                         aria-label={`${row.name} ${row.season} ${year}`}
-                        className="flex flex-col gap-2 rounded-density border border-rule p-3 sm:flex-row sm:items-start"
+                        className={`flex flex-col gap-2 rounded-density border border-rule p-3 ${final.skip ? "opacity-60" : ""}`}
                       >
-                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="font-medium text-ink">
-                            {row.name} × {row.count}
-                            {row.season === "fall" ? " · fall" : ""}
-                          </span>
-                          <span className="text-sm text-ink">
-                            {row.steps
-                              .filter((step) => step.kind !== "harvest")
-                              .map(
-                                (step) =>
-                                  `${MILESTONE_LABELS[step.kind]} ${span(step.from, step.to)}`,
-                              )
-                              .join(" → ")}
-                          </span>
-                          {harvest === undefined ? null : (
-                            <span className="text-sm text-muted">
-                              Pick {span(harvest.from, harvest.to)} · {Math.ceil(row.area)} sq ft
+                        <div className="flex items-start gap-2">
+                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="font-medium text-ink">
+                              {row.name} × {final.count}
+                              {row.season === "fall" ? " · fall" : ""}
+                              {final.skip ? " · left out" : ""}
                             </span>
-                          )}
-                          {row.notes.map((note) => (
-                            <span key={note} className="text-xs text-danger">
-                              {note}
+                            <span className="text-sm text-ink">
+                              {row.steps
+                                .filter((step) => step.kind !== "harvest")
+                                .map((step) =>
+                                  step === row.step
+                                    ? `${MILESTONE_LABELS[step.kind]} ${span(final.from, final.to)}`
+                                    : `${MILESTONE_LABELS[step.kind]} ${span(step.from, step.to)}`,
+                                )
+                                .join(" → ")}
                             </span>
-                          ))}
+                            {harvest === undefined ? null : (
+                              <span className="text-sm text-muted">
+                                Pick {span(harvest.from, harvest.to)} · {Math.ceil(row.area)} sq ft
+                                {bedFor(row) === ""
+                                  ? ""
+                                  : ` · ${openBeds.find((bed) => bed.id === bedFor(row))?.name ?? ""}`}
+                              </span>
+                            )}
+                            {row.notes.map((note) => (
+                              <span key={note} className="text-xs text-danger">
+                                {note}
+                              </span>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-label={`Change ${row.name} ${row.season} ${year}`}
+                            onClick={() => setChanging(open ? undefined : key)}
+                            className="inline-flex min-h-target shrink-0 items-center rounded-density px-3 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                          >
+                            {open ? "Done" : "Change"}
+                          </button>
                         </div>
-                        <Select
-                          label="Bed"
-                          options={[
-                            { value: "", label: "No bed yet" },
-                            ...openBeds.map((bed) => ({ value: bed.id, label: bed.name })),
-                          ]}
-                          value={bedFor(row)}
-                          onChange={(event) =>
-                            setBedOverride({ ...bedOverride, [rowKey(row)]: event.target.value })
-                          }
-                        />
+                        {open ? (
+                          <div className="flex flex-col gap-density border-t border-rule pt-2 sm:grid sm:grid-cols-2">
+                            <TextInput
+                              label={`${MILESTONE_LABELS[row.step.kind]} from`}
+                              type="date"
+                              value={editOf(row).from ?? dateInputValue(row.step.from)}
+                              onChange={(event) => patchRow(row, { from: event.target.value })}
+                            />
+                            <TextInput
+                              label="Until"
+                              type="date"
+                              value={editOf(row).to ?? dateInputValue(row.step.to)}
+                              onChange={(event) => patchRow(row, { to: event.target.value })}
+                            />
+                            <TextInput
+                              label="How many"
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              numeric
+                              value={editOf(row).count ?? String(row.count)}
+                              onChange={(event) => patchRow(row, { count: event.target.value })}
+                            />
+                            <Select
+                              label="Bed"
+                              options={[
+                                { value: "", label: "No bed yet" },
+                                ...openBeds.map((bed) => ({ value: bed.id, label: bed.name })),
+                              ]}
+                              value={bedFor(row)}
+                              onChange={(event) =>
+                                setBedOverride({ ...bedOverride, [key]: event.target.value })
+                              }
+                            />
+                            <div className="sm:col-span-2">
+                              <Button
+                                variant={final.skip ? "secondary" : "ghost"}
+                                onClick={() => patchRow(row, { skip: !final.skip })}
+                              >
+                                {final.skip ? "Put it back" : "Leave this one out"}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
                       </li>
                     );
                   })}
