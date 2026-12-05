@@ -117,7 +117,7 @@ Expected: a single list of "owners with cattle picked up and no invoice" plus "s
 
 ### A14. GLXY halter breaking and show prep (Eli, owner; phone, barn kiosk)
 Start: Business, GLXY tab; `/kiosk/program-day` (currently a placeholder). Steps: 1) enroll a ZZ calf (owner, package, start day); 2) log a day's routine items (halter on, rinse, brush, tie, Revive, walk) from the barn kiosk; 3) add a progress note and a photo; 4) log a show entry and result; 5) see the per-day bill (feed + service by package) and an invoice draft; 6) the owner opens `/account/shows` and sees notes, photos and results.
-Expected: billed per day; owners see everything. Known gaps: 0 enrollments, 0 training logs and 0 show entries exist, so this path is untested; kiosk barn day grid is a placeholder; no GLXY invoice draft builder confirmed. Edge: enrollment shares a pen with non-show cattle; pause days (sick, away); owner hauls to the show.
+Expected: billed per day; owners see everything. Known gaps: 0 enrollments, 0 training logs and 0 show entries exist, so this path is untested; the barn day grid at `/kiosk/program-day` is live (step-by-calf, writes training logs), so test it for real; no GLXY invoice draft builder confirmed. Edge: enrollment shares a pen with non-show cattle; pause days (sick, away); owner hauls to the show.
 
 ### A15. Dad's breeder view and the office tablet (Dad; tablet landscape)
 Start: `/breeder` via link, and `/kiosk/office`. Steps: see the running group, today's tasks, whiteboard notes, tank; tick a step; add a whiteboard note; open the tank list and find a straw by bull name.
@@ -125,7 +125,7 @@ Expected: fits one screen at 1024x768, taps only, no typing needed for the daily
 
 ### A16. Portal: what the customer sees (Customer; phone)
 Start: `/account` as the ZZ customer. Steps: Animals (their herd, ear tag split display, add/edit an animal), Requests, Forms, Invoices, Shows, Profile.
-Expected: customer sees only their own animals; their cows' progress during a group (dropped off, CIDR in, bred on date to bull, pickup date), their invoice once it is entered, their stored straws count. Gaps to confirm: invoices page shows what? Is there any customer-facing status for a cow in a group? Is there a message or notification when cows are bred or ready for pickup? Can a customer upload a registration paper or a health form?
+Expected: customer sees only their own animals; their cows' progress during a group (dropped off, CIDR in, bred on date to bull, pickup date), their invoice once it is entered, their stored straws count. **Code check: `/account/invoices` and `/account/forms` render a placeholder page, so the customer sees no invoices at all.** Log as MISSING. Other gaps to confirm:  Is there any customer-facing status for a cow in a group? Is there a message or notification when cows are bred or ready for pickup? Can a customer upload a registration paper or a health form?
 
 ---
 # PART B. Cattle herd, health and sales (Eli, Dad, household; phone first)
@@ -188,7 +188,7 @@ Start: `/admin/calendar`, `/kiosk/calendar`. Steps: see calving windows, group d
 Start: `/admin/farm`, `/pastures`, `/map`. Steps: draw/see zones, assign herds to pastures, water sources, care logs (reseed rye), see herd location on the map. Expected: new field = a card, not new nav. Edge: no rotation (spare space is zero).
 
 ### C7. Hay field and equipment (Eli)
-Start: `/admin/equipment`, `/equipment/[id]`, roadmap, candidates. Steps: add a tractor, log hours/fuel/maintenance, set maintenance rules and see due dates on Today. Hay: confirm whether any hay-field or bale-count flow exists (Eli plans own cut and bale, rounds and squares, used for feed supply). Log MISSING for a Hay screen if absent, and check bales feed Supplies stock.
+Start: `/admin/equipment`, `/equipment/[id]`, roadmap, candidates. Steps: add a tractor, log hours/fuel/maintenance, set maintenance rules and see due dates on Today. Hay: confirm whether any hay-field or bale-count flow exists (Eli plans own cut and bale, rounds and squares, used for feed supply). Code check: there is no hay module or field entity. Hay is only a feed-type row plus an office-screen +/- counter that writes a purchase row with no cost. Log MISSING for a Hay screen (own cut and bale, rounds vs squares) and a bale-to-supplies link.
 
 ### C8. Supplies and feed purchases (Eli)
 Start: `/admin/supplies`, `/admin/feed`. Steps: add a purchase (feed, fencing, meds), see stock, usage, cost per head per day, reorder alerts. Expected: costs feed profit and per-owner boarding cost thinking. Edge: bulk purchase split across herds.
@@ -217,6 +217,20 @@ Start: `/admin/pets` cats, dogs, reptiles with care guides. Expected: sitter see
 
 ### D5. Garden (Eli, household)
 Start: `/admin/garden/layout|plantings|seeds|harvest`. Steps: place beds, plan plantings (Ideas vs Plan don't repeat), seed box grouped by crop with search, log harvest, preserve. Expected: harvest ties to the kitchen. Edge: succession plantings; frost watch.
+
+---
+
+# PART E0. Known code-level gaps (from reading the code, confirm each in the app)
+
+- `/admin/horses/pens`, `/feeding`, `/breeding` render an empty shell; only the horse roadmap is live.
+- `/account/invoices` and `/account/forms` are placeholders.
+- Two breeding screens (`/admin/breeding` plan matings, `/admin/cattle/breeding` log) and two customer screens (`/admin/customers`, `/admin/requests`) under different rooms; decide the owner of each.
+- Feed plans are edited in both `/admin/feed` and `/admin/cattle/feed`; eggs are entered in four places.
+- `/admin/chores`, `/admin/housesitter`, `/admin/supplies`, `/admin/map`, `/admin/breeding` are reachable only by URL or via another section; confirm each has a visible way in.
+- `fertilityTests` is stored but no screen shows it.
+- Hay delivery comment promises a bill later on the Feed screen; not built.
+- `lib/reports.ts` still says supply spend, egg trends and equipment cost await modules that now exist.
+- Two chore tick paths (client `toggleChore`, server `tickChore`) write the same table; test a tick from phone, kiosk and Hive together.
 
 ---
 
