@@ -30,23 +30,20 @@ Rules that make it useful rather than decorative:
 - **Keep it under about 15 words.** It has to survive being summarized into
   the session's status line, which is where the dashboard actually reads it.
 
-## Branches: push straight to main
+## Land on `staging`, release to `main` in batches
 
-`main` takes pushes whenever you have something to land. There is no rate
-limit, no window, and no queue.
+Netlify charges 15 credits for every production deploy (any push to `main`)
+and nothing for branch or preview deploys. At about 590 pushes a month that
+was roughly 8,900 credits against 3,000 included, so `main` is a release
+branch now, not a place to land each change.
 
-- **Push directly to `main` by default.** Commit and push as soon as the work
-  stands on its own — no feature branch, no pull request, no waiting on a
-  review.
-- **Unless the request says otherwise.** Asked for a branch, a PR, or a review
-  first? Do that instead — an explicit instruction beats this default.
-- `staging` is no longer a collection point. Nothing promotes it, and nothing
-  is waiting on it — treat it as an ordinary branch or delete it.
-
-### The one piece of friction left
-
-`main` still carries classic branch protection requiring a pull request
-(Settings → Branches). Pushes from an account that can bypass it land anyway
-and print `Bypassed rule violations for refs/heads/main` — cosmetic, and the
-push succeeds. Turn the protection off there if the message is unwanted, or
-leave it as a speed bump for everyone who lacks bypass.
+- **Land work on `staging`.** Push there as soon as the work stands on its
+  own. It gets a free branch deploy to test on. Create `staging` from `main`
+  if it does not exist.
+- **Release by merging `staging` into `main` once per batch**, about once or
+  twice a day, or when Eli asks for something live now. Before releasing,
+  check other threads for ready work in this repo so it ships in one deploy.
+- **Never push a lone tweak, docs change or fix-up to `main`.** It waits for
+  the next batch. Get it right on `staging` first.
+- **Unless the request says otherwise.** Asked for a branch, a PR, or a
+  review first? Do that instead — an explicit instruction beats this default.
