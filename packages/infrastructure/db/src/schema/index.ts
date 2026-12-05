@@ -1464,6 +1464,72 @@ export const plannedPlantings = pgTable(
   baseIndexes("planned_plantings"),
 );
 
+/**
+ * QuickBooks history (0059): what past invoices say happened, one row per
+ * thing, each naming its source invoice. Read-only record, never live data.
+ */
+export const qbCustomerLinks = pgTable(
+  "qb_customer_links",
+  {
+    ...baseColumns,
+    contactId: text("contact_id").notNull(),
+    qbCustomerId: text("qb_customer_id").notNull(),
+    qbDisplayName: text("qb_display_name").notNull(),
+    importBatch: text("import_batch").notNull(),
+  },
+  baseIndexes("qb_customer_links"),
+);
+
+export const herdHistoryEvents = pgTable(
+  "herd_history_events",
+  {
+    ...baseColumns,
+    ownerId: text("owner_id").notNull(),
+    animalId: text("animal_id"),
+    kind: text("kind").notNull(),
+    eventDate: timestamp("event_date", { withTimezone: true, mode: "date" }),
+    invoiceDate: timestamp("invoice_date", { withTimezone: true, mode: "date" }).notNull(),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+    source: text("source").notNull().default("quickbooks"),
+    qbInvoiceId: text("qb_invoice_id").notNull(),
+    qbDocNumber: text("qb_doc_number"),
+    qbLine: integer("qb_line"),
+    sourceText: text("source_text"),
+    uncertain: boolean("uncertain").notNull().default(false),
+    note: text("note"),
+    importBatch: text("import_batch").notNull(),
+  },
+  baseIndexes("herd_history_events"),
+);
+
+export const historyReviewItems = pgTable(
+  "history_review_items",
+  {
+    ...baseColumns,
+    ownerId: text("owner_id"),
+    animalId: text("animal_id"),
+    kind: text("kind").notNull(),
+    summary: text("summary").notNull(),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+    qbInvoiceId: text("qb_invoice_id"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true, mode: "date" }),
+    resolution: text("resolution"),
+    importBatch: text("import_batch").notNull(),
+  },
+  baseIndexes("history_review_items"),
+);
+
+export const qbImportRows = pgTable(
+  "qb_import_rows",
+  {
+    ...baseColumns,
+    entity: text("entity").notNull(),
+    entityId: text("entity_id").notNull(),
+    importBatch: text("import_batch").notNull(),
+  },
+  baseIndexes("qb_import_rows"),
+);
+
 export const contacts = pgTable(
   "contacts",
   {
@@ -2071,6 +2137,10 @@ export const allTables = {
   medInventory,
   semenInventory,
   semenOrders,
+  qbCustomerLinks,
+  herdHistoryEvents,
+  historyReviewItems,
+  qbImportRows,
   invoiceDrafts,
   syncProtocols,
   processingRecords,
