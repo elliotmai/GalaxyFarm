@@ -566,6 +566,11 @@ export function PlantsPanel({
       .map((crop) => ({ kind: "empty" as const, crop, name: crop.name })),
   ].sort((left, right) => left.name.localeCompare(right.name));
 
+  /** Ideas a live plan line already names — they need no "Plan it". */
+  const plannedIds = new Set(
+    planned.filter((entry) => entry.planStatus !== "abandoned").map((entry) => entry.varietyId),
+  );
+
   const cropOf = (row: Row) => (row.kind === "plant" ? row.variety.cropId : row.crop.id);
 
   function lineFor(row: Row): string {
@@ -581,7 +586,7 @@ export function PlantsPanel({
       facts?.daysToMaturity === undefined ? undefined : `${facts.daysToMaturity} days`,
       facts?.spacingInches === undefined ? undefined : `${facts.spacingInches}" apart`,
       packets === 0 ? "no seeds yet" : `seeds on hand (${packets})`,
-      ...new Set(found?.blocking ?? []),
+      ...new Set((found?.blocking ?? []).filter((what) => what !== "a season plan")),
     ]
       .filter((part) => part !== undefined)
       .join(" · ");
@@ -664,6 +669,22 @@ export function PlantsPanel({
                 title={row.name}
                 openLabel={`Edit ${row.name}`}
                 line={lineFor(row)}
+                chip={
+                  row.kind === "plant" && plannedIds.has(row.variety.id)
+                    ? { tone: "calm", label: "In a plan" }
+                    : undefined
+                }
+                action={
+                  row.kind === "plant" && !plannedIds.has(row.variety.id) ? (
+                    <Link
+                      href={`/admin/garden/plantings?tab=plan&plan=ideas&idea=${row.variety.id}`}
+                      aria-label={`Plan ${row.name}`}
+                      className="inline-flex min-h-target items-center rounded-density px-3 text-sm font-semibold text-action hover:bg-raised"
+                    >
+                      Plan it
+                    </Link>
+                  ) : undefined
+                }
                 onOpen={() =>
                   row.kind === "plant" ? startEdit(row.variety) : startFromCrop(row.crop)
                 }

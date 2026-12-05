@@ -122,15 +122,17 @@ describe("Plan my garden", () => {
     expect(tomato).toHaveTextContent(/Transplant/);
     expect(tomato).toHaveTextContent(/Pick/);
     // Two nightshades together in one bed in 2027, and moved on in 2028.
+    // The bed is under Change, so a plan reads short until somebody wants it.
+    await user.click(within(tomato).getByRole("button", { name: /^Change Cherokee Purple/ }));
     const bed2027 = within(tomato).getByLabelText("Bed");
     const year2 = within(dialog.getByRole("region", { name: "2028" }));
-    const bed2028 = within(
-      year2.getByRole("listitem", { name: "Cherokee Purple spring 2028" }),
-    ).getByLabelText("Bed");
+    const tomato2028 = year2.getByRole("listitem", { name: "Cherokee Purple spring 2028" });
+    await user.click(within(tomato2028).getByRole("button", { name: /^Change Cherokee Purple/ }));
+    const bed2028 = within(tomato2028).getByLabelText("Bed");
     expect(bed2027).not.toHaveValue("");
     expect(bed2028).not.toHaveValue((bed2027 as HTMLSelectElement).value);
 
-    await user.click(dialog.getByRole("button", { name: "Save the plan" }));
+    await user.click(dialog.getByRole("button", { name: "Save 4 plantings" }));
 
     const stores = writes.created.map((row) => row["store"]);
     // The jalapeño is added as a plant (and a pepper to grow like), then a
@@ -172,8 +174,9 @@ describe("Plan my garden", () => {
         />
       </ToastProvider>,
     );
-    const list = within(screen.getByRole("list", { name: "To grow" }));
+    // Ideas already chosen skip the "what" step and open on "how much".
+    const list = within(screen.getByRole("list", { name: "How much of each" }));
     expect(list.getByRole("listitem", { name: "Cherokee Purple" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next: which years" })).toBeEnabled();
   });
 });

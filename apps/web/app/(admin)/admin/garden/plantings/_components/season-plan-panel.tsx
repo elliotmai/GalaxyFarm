@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
@@ -156,14 +156,27 @@ export function SeasonPlanPanel({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [converting, setConverting] = useState<PlannedPlanting | undefined>();
   const [convertBed, setConvertBed] = useState("");
-  const [planning, setPlanning] = useState(false);
-  /** Opened from What to grow's "Plan these": every idea already on the list. */
-  const [fromIdeas, setFromIdeas] = useState(false);
+  /**
+   * The planner, when open: which ideas it starts with (none means a blank
+   * list) and the year it opens on. "Plan these" and "Plan it" on the Ideas
+   * list land here through the address; "Add ideas" on a plan opens it direct.
+   */
+  const [planning, setPlanning] = useState<
+    { readonly ideas: readonly Variety[]; readonly year?: number } | undefined
+  >();
+  const addressHandled = useRef(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("plan") !== "ideas") return;
-    setFromIdeas(true);
-    setPlanning(true);
-  }, []);
+    // The ideas arrive after the first render; the planner reads its starting
+    // list once, so wait for them rather than open it empty.
+    if (addressHandled.current || varieties.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("plan") !== "ideas") return;
+    addressHandled.current = true;
+    const one = params.get("idea");
+    const ideas =
+      one === null ? varieties : varieties.filter((variety) => variety.id === (one as Ulid));
+    setPlanning({ ideas });
+  }, [varieties]);
 
   const now = new Date();
   const openBeds = beds.filter((bed) => bed.active);
@@ -192,6 +205,16 @@ export function SeasonPlanPanel({
   ];
 
   const windows = plantingWindows(planned, now, leadDays);
+
+  /** Ideas with no live line in this plan yet — what "From ideas" would add. */
+  const unplanned = (plan: SeasonPlan) => {
+    const taken = new Set(
+      (linesOf.get(plan.id) ?? [])
+        .filter((entry) => entry.planStatus !== "abandoned")
+        .map((entry) => entry.varietyId),
+    );
+    return varieties.filter((variety) => !taken.has(variety.id));
+  };
 
   function reportErrors(error: CrudError, fallback: string) {
     setErrors(
@@ -577,11 +600,11 @@ export function SeasonPlanPanel({
             which bed, and when to pick.
           </span>
         </div>
-        <Button variant="primary" onClick={() => setPlanning(true)}>
+        <Button variant="primary" onClick={() => setPlanning({ ideas: [] })}>
           Plan my garden
         </Button>
       </div>
-      {planning ? (
+      {planning !== undefined ? (
         <GardenPlanner
           varieties={varieties}
           crops={crops}
@@ -592,11 +615,9 @@ export function SeasonPlanPanel({
           frostFor={frostFor ?? (() => undefined)}
           propertyId={propertyId}
           actorId={actorId}
-          onClose={() => {
-            setPlanning(false);
-            setFromIdeas(false);
-          }}
-          startWith={fromIdeas ? varieties : []}
+          onClose={() => setPlanning(undefined)}
+          startWith={planning.ideas}
+          {...(planning.year === undefined ? {} : { startYear: planning.year })}
         />
       ) : null}
       {/*
@@ -685,6 +706,14 @@ export function SeasonPlanPanel({
                           <PlusIcon />
                           Add
                         </RowAction>
+                        {unplanned(plan).length === 0 ? null : (
+                          <RowAction
+                            label={`Plan ideas into ${plan.name}`}
+                            onClick={() => setPlanning({ ideas: unplanned(plan), year: plan.year })}
+                          >
+                            From ideas
+                          </RowAction>
+                        )}
                         <RowAction label={`Edit ${plan.name}`} onClick={() => startEditPlan(plan)}>
                           Edit
                         </RowAction>
@@ -718,7 +747,17 @@ export function SeasonPlanPanel({
                             }
                             quiet={row.planStatus !== "open"}
                             onOpen={() => startEditEntry(row)}
-                            action={row.planStatus === "open" ? plantIt(row) : undefined}
+                            action={
+                              <span className="flex items-center">
+                                <RowAction
+                                  label={`Edit ${METHOD_LABEL[row.method]} ${nameOf(row.varietyId)}`}
+                                  onClick={() => startEditEntry(row)}
+                                >
+                                  Edit
+                                </RowAction>
+                                {row.planStatus === "open" ? plantIt(row) : null}
+                              </span>
+                            }
                           />
                         ))}
                       </RowList>
