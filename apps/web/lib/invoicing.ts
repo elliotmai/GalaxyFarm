@@ -183,6 +183,7 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
 
   async function discard(draft: GroupInvoice) {
     await markBilled(draftOrderLines(draft));
+    // crud-guard: allow-unconfirmed — the Invoices screen confirms before calling discard.
     return draftApi.remove(draft.id, "Invoice draft removed");
   }
 

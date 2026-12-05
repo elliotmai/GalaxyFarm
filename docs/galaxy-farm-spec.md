@@ -471,7 +471,8 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/cattle/health            treatments, withdrawal board, med inventory
 /admin/cattle/pens              the herd by pen: who is in each, how many of what, every ration fed there
 /admin/cattle/weights           weights, ADG, unadjusted 205-day
-/admin/cattle/supplies          semen tank, medicine fridge, sync protocols
+/admin/cattle/supplies          semen tank, semen orders, medicine fridge, sync protocols
+/admin/cattle/invoices          invoice drafts built from a group's records (not sent to QuickBooks)
 /admin/cattle/feed              feeding plans per animal & group
 /admin/cattle/sales             acquisitions, sales, processing records
 /admin/cattle/roadmap           genetic goals, target size, planned matings
