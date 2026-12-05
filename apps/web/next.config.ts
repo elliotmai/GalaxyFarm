@@ -28,8 +28,6 @@ const nextConfig: NextConfig = {
     return [
       { source: "/admin/pets", destination: "/admin/pets/dogs/care", permanent: false },
       { source: "/admin/horses/herd", destination: "/admin/horses", permanent: false },
-      // Customers became Requests: people live in People, their asks here.
-      { source: "/admin/customers", destination: "/admin/requests", permanent: false },
       // The four rooms (2026-12-01): Home and More were pages you only passed
       // through, and ZNT became the Business room.
       { source: "/admin/home", destination: "/admin/animals", permanent: false },

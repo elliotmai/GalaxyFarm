@@ -55,6 +55,10 @@ export const SEARCHABLE_FIELDS = {
   semenOrders: ["vendor", "notes"],
   // A draft is found through its owner, never by typing.
   invoiceDrafts: ["quickbooksNumber", "notes"],
+  qbCustomerLinks: ["qbDisplayName"],
+  herdHistoryEvents: ["sourceText", "note", "qbDocNumber"],
+  historyReviewItems: ["summary"],
+  qbImportRows: ["entity"],
   syncProtocols: ["name", "detail"],
   processingRecords: ["notes"],
   acquisitionRecords: ["notes", "transportNotes"],

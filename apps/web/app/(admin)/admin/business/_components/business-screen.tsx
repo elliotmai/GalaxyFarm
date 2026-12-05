@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHeader, buttonClass } from "@galaxy-farm/ui";
 import { formatMoney } from "@galaxy-farm/core";
 
+import { BUSINESS_TABS } from "@/app/(admin)/_components/nav-groups";
 import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
 import { OfficeBoard } from "@/app/_components/office-board";
 import type { BreederView } from "@/lib/breeder-store";
@@ -221,54 +222,29 @@ export function BusinessScreen({
           )}
         </Block>
 
-        <Block title="Tank" href="/admin/cattle/supplies" action="Open the tank">
-          {officeUnavailable ? (
-            <p className="text-density text-danger">The tank could not be read just now.</p>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-x-8 gap-y-3">
-                <Figure value={office.straws} label="Straws in all" />
-                <Figure
-                  value={office.tank
-                    .filter((line) => line.owner === undefined)
-                    .reduce((total, line) => total + line.strawsOnHand, 0)}
-                  label="Ours"
-                />
-                <Figure
-                  value={office.tank
-                    .filter((line) => line.owner !== undefined)
-                    .reduce((total, line) => total + line.strawsOnHand, 0)}
-                  label="Customers'"
-                />
-                <Figure value={low.length} label="Sires running low" warn={low.length > 0} />
-              </div>
-              {low.length === 0 ? null : (
-                <ul className="flex flex-col divide-y divide-rule">
-                  {low.map((line) => (
-                    <li key={line.id} className="flex items-baseline justify-between gap-2 py-2">
-                      <span className="text-density text-ink">{line.sireName}</span>
-                      <span className="text-density font-semibold tabular-nums text-danger">
-                        {line.strawsOnHand === 0 ? "Out" : `${line.strawsOnHand} left`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </Block>
-
-        <Block title="People" href="/admin/contacts" action="Open people">
-          <p className="text-density text-muted">
-            Customers of both businesses, the vet, the farrier and everyone else the farm deals
-            with.
-          </p>
-        </Block>
-
         <div className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
           <OfficeBoard notes={notes} unavailable={notesUnavailable} />
         </div>
       </div>
+
+      {/* Then the four places the work lives (Eli, 2026-12-05). The same four
+          tabs sit on top of each of those pages. */}
+      <nav aria-label="Business sections" className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {BUSINESS_TABS.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className="flex min-h-[88px] flex-col justify-between gap-1 rounded-density border border-rule bg-panel p-density hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+          >
+            <span className="font-heading text-xl font-semibold text-ink">{tab.label}</span>
+            <span className="text-sm text-muted">
+              {tab.label === "Tanks" && !officeUnavailable && low.length > 0
+                ? `${low.length} running low`
+                : tab.hint}
+            </span>
+          </Link>
+        ))}
+      </nav>
 
       <div className="mt-8">
         <BreederLinkSection

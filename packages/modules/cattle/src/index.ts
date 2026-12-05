@@ -31,6 +31,7 @@ export * from "./domain/group-billing.js";
 export * from "./domain/health-record.js";
 export * from "./domain/import-identity.js";
 export * from "./domain/invoice-draft.js";
+export * from "./domain/qb-history.js";
 export * from "./domain/inherited.js";
 export * from "./domain/heat-record.js";
 export * from "./domain/herd-roadmap.js";
