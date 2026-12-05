@@ -1,5 +1,3 @@
-// Fixture ids are plain strings, not branded Ulids; the behavior is what is under test.
-// @ts-nocheck
 import { describe, expect, it } from "vitest";
 
 import {
@@ -77,7 +75,7 @@ describe("shipping is split by straw", () => {
       shippingCents: 2000,
       lines: [
         { sireName: "Ours", straws: 3, pricePerStrawCents: 2000 },
-        { ownerContactId: "01A", sireName: "Theirs", straws: 1, pricePerStrawCents: 2000 },
+        { ownerContactId: "01A" as never, sireName: "Theirs", straws: 1, pricePerStrawCents: 2000 },
       ],
     });
     expect(shippingShares(withOwn)).toEqual([1500, 500]);
@@ -87,14 +85,13 @@ describe("shipping is split by straw", () => {
 describe("unbilled straws", () => {
   it("lists an owner's straws once, and not after they are billed", () => {
     const o = order();
-    expect(unbilledStraws([o], "01SUTTEE00000000000000000A").map((s) => s.sireName)).toEqual([
-      "GCC JBCC Harvest Moon",
-      "NIO Progressive 1179",
-    ]);
+    expect(
+      unbilledStraws([o], "01SUTTEE00000000000000000A" as never).map((s) => s.sireName),
+    ).toEqual(["GCC JBCC Harvest Moon", "NIO Progressive 1179"]);
     const billed = order({
       lines: o.lines.map((line) => ({ ...line, billedOn: "109" })),
     });
-    expect(unbilledStraws([billed], "01SUTTEE00000000000000000A")).toEqual([]);
+    expect(unbilledStraws([billed], "01SUTTEE00000000000000000A" as never)).toEqual([]);
   });
 });
 
@@ -141,13 +138,13 @@ describe("a group invoice", () => {
       sireName: "Exponential",
     },
   ];
-  const semen = unbilledStraws([order()], "01SUTTEE00000000000000000A");
+  const semen = unbilledStraws([order()], "01SUTTEE00000000000000000A" as never);
 
   const lines = buildGroupInvoiceLines({
-    dropOff,
-    cows,
-    steps,
-    breedings,
+    dropOff: dropOff as never,
+    cows: cows as never,
+    steps: steps as never,
+    breedings: breedings as never,
     semen,
     asOf: at("2026-12-12"),
   });
@@ -192,9 +189,9 @@ describe("a group invoice", () => {
 
   it("does not bill what the owner does at home", () => {
     const own = buildGroupInvoiceLines({
-      dropOff: { ...dropOff, service: "own_cidr_lutalyse" },
-      cows,
-      steps,
+      dropOff: { ...dropOff, service: "own_cidr_lutalyse" } as never,
+      cows: cows as never,
+      steps: steps as never,
       breedings: [],
       semen: [],
       asOf: at("2026-12-12"),
@@ -208,8 +205,8 @@ describe("a group invoice", () => {
 
   it("warns when the stay is not over", () => {
     const open = buildGroupInvoiceLines({
-      dropOff: { ...dropOff, pickedUpOn: undefined },
-      cows,
+      dropOff: { ...dropOff, pickedUpOn: undefined } as never,
+      cows: cows as never,
       steps: [],
       breedings: [],
       semen: [],
