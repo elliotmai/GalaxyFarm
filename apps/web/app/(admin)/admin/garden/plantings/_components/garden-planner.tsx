@@ -37,10 +37,7 @@ import {
   type Variety,
 } from "@galaxy-farm/module-garden";
 
-import {
-  dateFromInput,
-  dateInputValue,
-} from "@/app/(admin)/admin/garden/_components/labels";
+import { dateFromInput, dateInputValue } from "@/app/(admin)/admin/garden/_components/labels";
 import {
   figuresFor,
   growsLikeFacts,
@@ -472,7 +469,9 @@ export function GardenPlanner({
           disabled={saving || keptRows.length === 0}
           onClick={() => void save()}
         >
-          {saving ? "Saving…" : `Save ${keptRows.length} planting${keptRows.length === 1 ? "" : "s"}`}
+          {saving
+            ? "Saving…"
+            : `Save ${keptRows.length} planting${keptRows.length === 1 ? "" : "s"}`}
         </Button>
         <Button onClick={() => setStep("years")}>Back</Button>
       </>

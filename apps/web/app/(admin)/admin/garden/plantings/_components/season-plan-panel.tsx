@@ -709,9 +709,7 @@ export function SeasonPlanPanel({
                         {unplanned(plan).length === 0 ? null : (
                           <RowAction
                             label={`Plan ideas into ${plan.name}`}
-                            onClick={() =>
-                              setPlanning({ ideas: unplanned(plan), year: plan.year })
-                            }
+                            onClick={() => setPlanning({ ideas: unplanned(plan), year: plan.year })}
                           >
                             From ideas
                           </RowAction>
