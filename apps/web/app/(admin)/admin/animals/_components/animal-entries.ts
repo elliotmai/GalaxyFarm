@@ -310,7 +310,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       title: flock.name,
       line,
       flag: undefined,
-      href: flockHref(flock, input.flocks),
+      href: flockHref(flock),
       selectable: false,
       onFarm: flock.active,
       haystack: [flock.name, line].join(" ").toLowerCase(),

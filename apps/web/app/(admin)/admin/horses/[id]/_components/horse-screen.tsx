@@ -42,7 +42,7 @@ import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { HORSE_SEX_LABELS, HorseEditor } from "@/app/(admin)/admin/horses/_components/horse-editor";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
-import { HORSE_SECTION_SEGMENTS, horseHref, horseSlug, resolveAnimalSlug } from "@/lib/animal-slug";
+import { HORSE_SECTION_SEGMENTS, horseHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -91,10 +91,9 @@ export function HorseScreen({
     [slug, horses],
   );
 
-  // An old address moves to the current one, in an effect — navigating while
+  // An old address moves to the id, in an effect — navigating while
   // rendering updates the router mid-render, which React refuses.
-  const canonical = found === undefined ? undefined : horseSlug(found.animal);
-  const moveTo = found?.stale === true && canonical !== slug ? found.animal : undefined;
+  const moveTo = found?.stale === true ? found.animal : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(horseHref(moveTo));
   }, [moveTo, router]);

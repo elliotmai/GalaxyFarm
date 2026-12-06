@@ -121,7 +121,7 @@ export function FlocksPanel({
                       ) : undefined
                     }
                     label={`${flock.name}, ${count} bird${count === 1 ? "" : "s"}`}
-                    href={flockHref(flock, flocks)}
+                    href={flockHref(flock)}
                     trailing={
                       <RowIconButton
                         label={`Record a change to ${flock.name}`}

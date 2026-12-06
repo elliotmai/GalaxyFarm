@@ -116,10 +116,9 @@ export function FlockRecordScreen({
 
   const found = useMemo(() => resolveFlockSlug(slug, flocks), [slug, flocks]);
 
-  // An old link (by id, or from before a rename) moves to the current one. In
-  // an effect: navigating during render updates the router mid-render.
-  const canonical = found === undefined ? undefined : flockHref(found.flock, flocks);
-  const moveTo = found?.stale === true && canonical !== `${BASE}/${slug}` ? canonical : undefined;
+  // An old address moves to the id. In an effect: navigating during render
+  // updates the router mid-render.
+  const moveTo = found?.stale === true ? flockHref(found.flock) : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);

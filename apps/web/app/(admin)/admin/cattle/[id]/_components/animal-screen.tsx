@@ -92,9 +92,9 @@ import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genet
 import { ageLabel, flagFor } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import {
-  animalSlug,
   animalTitle,
   CATTLE_SECTION_SEGMENTS,
+  animalHref,
   resolveAnimalSlug,
 } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
@@ -163,18 +163,12 @@ export function AnimalScreen({
     [slug, animals, registrationOf],
   );
 
-  // The URL the record answers to now. Somebody who arrived by an old link
-  // gets moved to the current one rather than being left on a stale address
-  // that will stop working the next time something changes. In an effect, not
-  // during render: navigating while rendering updates the router mid-render,
-  // which React refuses and reports as an error.
-  const canonical =
-    found === undefined
-      ? undefined
-      : animalSlug(found.animal, registrationOf(found.animal), CATTLE_SECTION_SEGMENTS);
-  const moveTo = found?.stale === true && canonical !== slug ? canonical : undefined;
+  // Somebody who arrived by an old address is moved to the id. In an effect,
+  // not during render: navigating while rendering updates the router
+  // mid-render, which React refuses and reports as an error.
+  const moveTo = found?.stale === true ? animalHref(found.animal) : undefined;
   useEffect(() => {
-    if (moveTo !== undefined) router.replace(`/admin/cattle/${moveTo}`);
+    if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
   if (loading) return <p className="text-muted">Looking…</p>;

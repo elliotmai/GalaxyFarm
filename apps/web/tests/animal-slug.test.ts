@@ -9,9 +9,7 @@ import {
   HORSE_SECTION_SEGMENTS,
   PET_SECTION_SEGMENTS,
   animalHref,
-  animalSlug,
   animalTitle,
-  duplicateSlugs,
   horseHref,
   petHref,
   resolveAnimalSlug,
@@ -53,36 +51,12 @@ describe("slugify", () => {
   });
 });
 
-describe("animalSlug", () => {
-  it("prefers the tag, which is what is written on the animal", () => {
-    // A name is what she is called; a tag is what she is, and it is the thing
-    // two people will agree on.
-    expect(animalSlug(andromeda)).toBe("a12");
-  });
-
-  it("falls back to a registration number when there is no tag", () => {
-    expect(animalSlug(dolly, "AMAA M123456")).toBe("amaa-m123456");
-  });
-
-  it("falls back to the name when there is neither", () => {
-    expect(animalSlug(dolly)).toBe("dolly");
-  });
-
-  it("falls back to the id only when nothing readable exists", () => {
-    expect(animalSlug({ id: id(3) })).toBe(id(3).toLowerCase());
-  });
-
-  it("skips a field that slugifies to nothing", () => {
-    expect(animalSlug({ id: id(4), tagNumber: "—", name: "Belle" })).toBe("belle");
-  });
-});
-
 describe("resolveAnimalSlug", () => {
   const herd = [andromeda, dolly];
 
-  it("finds an animal by its current slug", () => {
+  it("moves an old tag address to the id", () => {
     expect(resolveAnimalSlug("a12", herd)?.animal.id).toBe(id(1));
-    expect(resolveAnimalSlug("a12", herd)?.stale).toBe(false);
+    expect(resolveAnimalSlug("a12", herd)?.stale).toBe(true);
   });
 
   it("still finds her by a name she used to be addressed by", () => {
@@ -95,9 +69,9 @@ describe("resolveAnimalSlug", () => {
     expect(found?.stale).toBe(true);
   });
 
-  it("still finds her by id, so an old link keeps working", () => {
+  it("treats the id as her address", () => {
     expect(resolveAnimalSlug(id(1), herd)?.animal.id).toBe(id(1));
-    expect(resolveAnimalSlug(id(1), herd)?.stale).toBe(true);
+    expect(resolveAnimalSlug(id(1), herd)?.stale).toBe(false);
   });
 
   it("finds her by registration when that is what the URL held", () => {
@@ -128,24 +102,9 @@ describe("resolveAnimalSlug", () => {
   });
 });
 
-describe("duplicateSlugs", () => {
-  it("reports a collision so it can be surfaced and fixed", () => {
-    const twins = [
-      { id: id(5), name: "Red" },
-      { id: id(9), name: "Red" },
-    ];
-
-    expect(duplicateSlugs(twins).get("red")).toHaveLength(2);
-  });
-
-  it("says nothing when every animal is distinct", () => {
-    expect(duplicateSlugs([andromeda, dolly]).size).toBe(0);
-  });
-});
-
 describe("animalHref and animalTitle", () => {
   it("links under the cattle route", () => {
-    expect(animalHref(andromeda)).toBe("/admin/cattle/a12");
+    expect(animalHref(andromeda)).toBe(`/admin/cattle/${id(1)}`);
   });
 
   it("names an animal without ever rendering undefined", () => {
@@ -156,26 +115,21 @@ describe("animalHref and animalTitle", () => {
 });
 
 describe("pet and horse addresses", () => {
-  it("links a pet and a horse under their own sections", () => {
-    expect(petHref({ id: id(20), name: "Biscuit" })).toBe("/admin/pets/biscuit");
-    expect(horseHref({ id: id(21), name: "Juniper" })).toBe("/admin/horses/juniper");
+  it("builds every address from the id, never a name or tag", () => {
+    expect(petHref({ id: id(20) })).toBe(`/admin/pets/${id(20)}`);
+    expect(horseHref({ id: id(21) })).toBe(`/admin/horses/${id(21)}`);
+    expect(animalHref(andromeda)).not.toContain("a12");
   });
 
-  it("steps a horse named for a section view around it", () => {
-    // Next serves the fixed folder first, so `/admin/horses/pens` is the pens
-    // board and a horse called Pens would never reach her own page.
-    expect(horseHref({ id: id(22), name: "Pens" })).toBe("/admin/horses/pens-animal");
-    expect(
-      resolveAnimalSlug(
-        "pens-animal",
-        [{ id: id(22), name: "Pens" }],
-        () => undefined,
-        HORSE_SECTION_SEGMENTS,
-      )?.stale,
-    ).toBe(false);
-    // A cow steps around her own section's views the same way.
-    expect(animalHref({ id: id(23), name: "Pens" })).toBe("/admin/cattle/pens-animal");
-    expect(animalHref({ id: id(24), name: "Health" })).toBe("/admin/cattle/health-animal");
+  it("still opens an old address for a horse named like a section view", () => {
+    const found = resolveAnimalSlug(
+      "pens-animal",
+      [{ id: id(22), name: "Pens" }],
+      () => undefined,
+      HORSE_SECTION_SEGMENTS,
+    );
+    expect(found?.animal.id).toBe(id(22));
+    expect(found?.stale).toBe(true);
   });
 
   it("reserves exactly the views that exist beside each record page", () => {
@@ -196,8 +150,8 @@ describe("pet and horse addresses", () => {
   });
 });
 
-describe("customers' cattle share tag numbers", () => {
-  it("gives each customer's cow her own address, so 52 opens the right 52", () => {
+describe("old addresses for customers' cattle", () => {
+  it("reads each customer's old address, so 52 opens the right 52", () => {
     const ours = {
       id: "01HQ0000000000000000000A01" as Ulid,
       tagNumber: "52",
@@ -213,9 +167,6 @@ describe("customers' cattle share tag numbers", () => {
       tagNumber: "52",
       ownership: "client" as const,
     };
-    expect(animalSlug(ours)).toBe("52");
-    expect(animalSlug(haney)).toBe("52-0b02");
-    expect(animalSlug(waller)).toBe("52-0c03");
     const all = [ours, haney, waller];
     expect(resolveAnimalSlug("52-0c03", all)?.animal).toBe(waller);
     expect(resolveAnimalSlug("52-0b02", all)?.animal).toBe(haney);

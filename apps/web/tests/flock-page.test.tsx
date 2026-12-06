@@ -137,7 +137,7 @@ beforeEach(() => {
   stored.current = { flocks: [FLOCK], zones: ZONES };
   stored.writes = [];
   stored.replaced = [];
-  stored.pathname = "/admin/chickens/flock/the-big-coop";
+  stored.pathname = `/admin/chickens/flock/${FLOCK.id}`;
   stored.search = new URLSearchParams();
 });
 
@@ -282,14 +282,14 @@ describe("the flock page", () => {
     ).toBe(
       `/admin/log?kind=note&animals=${hen.id}&from=%2Fadmin%2Fchickens%2Fflock%2Fthe-big-coop`,
     );
-    expect(birdHref(hen, [FLOCK], [placement])).toBe("/admin/chickens/flock/the-big-coop");
+    expect(birdHref(hen, [FLOCK], [placement])).toBe(`/admin/chickens/flock/${FLOCK.id}`);
     expect(birdHref(hen, [FLOCK], [])).toBe("/admin/chickens/flock");
   });
 
-  it("answers an old link by id and moves it to the name", () => {
-    view(FLOCK.id.toLowerCase());
+  it("moves an old name address to the id", () => {
+    view("the-big-coop");
     expect(screen.getByRole("heading", { level: 1, name: "The big coop" })).toBeTruthy();
-    expect(stored.replaced).toEqual(["/admin/chickens/flock/the-big-coop"]);
+    expect(stored.replaced).toEqual([`/admin/chickens/flock/${FLOCK.id}`]);
   });
 
   it("says so when nothing answers to the address", () => {
@@ -299,13 +299,12 @@ describe("the flock page", () => {
 });
 
 describe("the flock's address", () => {
-  it("is the name, and the id for the second of two flocks that share it", () => {
+  it("is the id, even when two flocks share a name", () => {
     const twin = { ...FLOCK, id: "01ARZ3NDEKTSV4RRFFQ69G5F02" as Ulid, name: "The Big Coop!" };
     const flocks = [FLOCK, twin];
-    expect(flockHref(FLOCK, flocks)).toBe("/admin/chickens/flock/the-big-coop");
-    expect(flockHref(twin, flocks)).toBe(`/admin/chickens/flock/${twin.id.toLowerCase()}`);
-    expect(resolveFlockSlug("the-big-coop", flocks)?.flock.id).toBe(FLOCK.id);
-    expect(resolveFlockSlug(twin.id.toLowerCase(), flocks)).toEqual({ flock: twin, stale: false });
+    expect(flockHref(twin)).toBe(`/admin/chickens/flock/${twin.id}`);
+    expect(resolveFlockSlug("the-big-coop", flocks)).toEqual({ flock: FLOCK, stale: true });
+    expect(resolveFlockSlug(twin.id, flocks)).toEqual({ flock: twin, stale: false });
   });
 
   it("is a record page: inside Animals › Flock, with no strips drawn", () => {

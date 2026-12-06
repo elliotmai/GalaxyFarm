@@ -1,18 +1,12 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
 /**
- * The bit of the URL that names a cow.
+ * The bit of the URL that names an animal: her id, and nothing else.
  *
- * `/admin/cattle/01ARZ3NDEKTSV4RRFFQ69G5FP1` is a correct URL and a useless
- * one. Nobody can read it, nobody can type it, and nobody can tell from a
- * browser history which cow they were looking at. So the segment is what the
- * animal is actually called on the place: her tag, or her registration, or her
- * name.
- *
- * The id stays the identity — everything stored points at it — and this is
- * only an address. That distinction is what makes it safe for the slug to
- * change when a cow is finally tagged: the records do not move, the URL does,
- * and the old one still resolves through the fallback below.
+ * Names and tags are never used to build an address (Eli, 2026-12-05): they
+ * repeat across owners, get corrected, and collide with section routes. The
+ * word slugs below survive only so that an address saved before that still
+ * opens the right page, which then moves to the id.
  */
 
 /** What a slug is allowed to contain: lowercase, digits, and single dashes. */
@@ -48,14 +42,10 @@ function herdSuffix(animal: Sluggable): string {
 }
 
 /**
- * Preference order: tag, then registration, then name.
- *
- * The tag first because it is the thing written on the animal and the thing
- * two people will agree on. A name is what she is called; a tag is what she
- * is. Registration sits between them — it is authoritative but nobody says it
- * out loud.
+ * The address an animal had before addresses were ids: tag, then
+ * registration, then name. Only for reading old links; never build one.
  */
-export function animalSlug(
+function legacySlug(
   animal: Sluggable,
   registrationNumber?: string,
   reserved: ReadonlySet<string> = NOTHING_RESERVED,
@@ -73,9 +63,6 @@ export function animalSlug(
     return reserved.has(slug) ? `${slug}-${RESERVED_SUFFIX}` : slug;
   }
 
-  // Nothing readable to use. The id is a poor address but it is always an
-  // address, and `animalSchema` already refuses a record with neither a name
-  // nor a tag, so this is close to unreachable.
   return animal.id.toLowerCase();
 }
 
@@ -93,14 +80,10 @@ export interface SlugResolution<T> {
 /**
  * Find the animal a URL segment refers to.
  *
- * Four passes, narrowing: its current slug, its id, its tag, its name. The
- * later passes are what make an old bookmark keep working after a rename —
- * losing a link because somebody corrected a spelling is the kind of small
- * betrayal that stops people trusting the app with anything.
+ * The id is the address. Anything else is an old link: its former slug, then
+ * its tag, name or registration, reported as stale so the page moves to the id.
  *
- * Ambiguity resolves to the earliest-created match rather than an error. Two
- * cows called "Red" is a data problem to fix on the herd screen, not a reason
- * to refuse to show either of them.
+ * Ambiguity in an old link resolves to the earliest-created match.
  */
 export function resolveAnimalSlug<T extends Sluggable>(
   segment: string,
@@ -108,39 +91,27 @@ export function resolveAnimalSlug<T extends Sluggable>(
   registrationFor: (animal: T) => string | undefined = () => undefined,
   reserved: ReadonlySet<string> = NOTHING_RESERVED,
 ): SlugResolution<T> | undefined {
-  const wanted = slugify(decodeURIComponent(segment));
+  const raw = decodeURIComponent(segment);
+  const wanted = slugify(raw);
   if (wanted === "") return undefined;
 
   const byCreation = [...animals].sort((left, right) => left.id.localeCompare(right.id));
 
-  const current = byCreation.find(
-    (animal) => animalSlug(animal, registrationFor(animal), reserved) === wanted,
-  );
-  if (current !== undefined) return { animal: current, stale: false };
-
   const byId = byCreation.find((animal) => animal.id.toLowerCase() === wanted);
-  if (byId !== undefined) return { animal: byId, stale: true };
+  if (byId !== undefined) return { animal: byId, stale: raw !== byId.id };
 
-  const byTag = byCreation.find(
-    (animal) => animal.tagNumber !== undefined && slugify(animal.tagNumber) === wanted,
-  );
-  if (byTag !== undefined) return { animal: byTag, stale: true };
-
-  const byName = byCreation.find(
-    (animal) => animal.name !== undefined && slugify(animal.name) === wanted,
-  );
-  if (byName !== undefined) return { animal: byName, stale: true };
-
-  const byRegistration = byCreation.find((animal) => {
-    const registration = registrationFor(animal);
-    return registration !== undefined && slugify(registration) === wanted;
-  });
-  return byRegistration === undefined ? undefined : { animal: byRegistration, stale: true };
+  const matches = (value: string | undefined) => value !== undefined && slugify(value) === wanted;
+  const old =
+    byCreation.find((animal) => legacySlug(animal, registrationFor(animal), reserved) === wanted) ??
+    byCreation.find((animal) => matches(animal.tagNumber)) ??
+    byCreation.find((animal) => matches(animal.name)) ??
+    byCreation.find((animal) => matches(registrationFor(animal)));
+  return old === undefined ? undefined : { animal: old, stale: true };
 }
 
-/** Where a cow lives, for a link. */
-export function animalHref(animal: Sluggable, registrationNumber?: string): string {
-  return `/admin/cattle/${animalSlug(animal, registrationNumber, CATTLE_SECTION_SEGMENTS)}`;
+/** Where a cow lives, for a link: `/admin/cattle/<id>`. */
+export function animalHref(animal: Pick<Animal, "id">): string {
+  return `/admin/cattle/${animal.id}`;
 }
 
 /**
@@ -185,39 +156,14 @@ export const HORSE_SECTION_SEGMENTS: ReadonlySet<string> = new Set([
 /** The species pages under `/admin/pets/` — a dog called "Cats" steps around one. */
 export const PET_SECTION_SEGMENTS: ReadonlySet<string> = new Set(["cats", "dogs", "reptiles"]);
 
-/** A pet's address segment — the same preference order, minus its section's words. */
-export function petSlug(animal: Sluggable): string {
-  return animalSlug(animal, undefined, PET_SECTION_SEGMENTS);
+/** Where a dog or a cat lives, for a link: `/admin/pets/<id>`. */
+export function petHref(animal: Pick<Animal, "id">): string {
+  return `/admin/pets/${animal.id}`;
 }
 
-/** A horse's address segment, stepping around the horse section's own views. */
-export function horseSlug(animal: Sluggable): string {
-  return animalSlug(animal, undefined, HORSE_SECTION_SEGMENTS);
-}
-
-/** Where a dog or a cat lives, for a link: `/admin/pets/<slug>`. */
-export function petHref(animal: Sluggable): string {
-  return `/admin/pets/${petSlug(animal)}`;
-}
-
-/** Where a horse lives, for a link: `/admin/horses/<slug>`. */
-export function horseHref(animal: Sluggable): string {
-  return `/admin/horses/${horseSlug(animal)}`;
-}
-
-/** Two animals resolving to one slug — worth telling somebody about. */
-export function duplicateSlugs<T extends Sluggable>(
-  animals: readonly T[],
-  registrationFor: (animal: T) => string | undefined = () => undefined,
-): Map<string, T[]> {
-  const bySlug = new Map<string, T[]>();
-
-  for (const animal of animals) {
-    const slug = animalSlug(animal, registrationFor(animal));
-    bySlug.set(slug, [...(bySlug.get(slug) ?? []), animal]);
-  }
-
-  return new Map([...bySlug].filter(([, matches]) => matches.length > 1));
+/** Where a horse lives, for a link: `/admin/horses/<id>`. */
+export function horseHref(animal: Pick<Animal, "id">): string {
+  return `/admin/horses/${animal.id}`;
 }
 
 /** Narrowing helper for the display name, so a card never renders "undefined". */

@@ -61,7 +61,7 @@ import {
   petSpeciesOf,
 } from "@/app/(admin)/admin/pets/_components/pet-panel";
 import { PhotoPanel } from "@/app/_components/photo-panel";
-import { PET_SECTION_SEGMENTS, petHref, petSlug, resolveAnimalSlug } from "@/lib/animal-slug";
+import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { careRecordsFor, currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -135,10 +135,9 @@ export function PetScreen({
     [slug, pets],
   );
 
-  // An old address moves to the current one, in an effect — navigating while
+  // An old address moves to the id, in an effect — navigating while
   // rendering updates the router mid-render, which React refuses.
-  const canonical = found === undefined ? undefined : petSlug(found.animal);
-  const moveTo = found?.stale === true && canonical !== slug ? found.animal : undefined;
+  const moveTo = found?.stale === true ? found.animal : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(petHref(moveTo));
   }, [moveTo, router]);
