@@ -135,6 +135,7 @@ export function BrandingScreen({
             <Button type="submit" busy={busy} disabled={!dirty}>
               Save farm name
             </Button>
+            {dirty ? null : <span className="text-sm text-muted">Change the name to save it.</span>}
             {!dirty ? null : (
               <Button
                 variant="ghost"

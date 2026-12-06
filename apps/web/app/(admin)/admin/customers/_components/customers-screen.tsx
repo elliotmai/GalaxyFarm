@@ -11,6 +11,7 @@ import type {
   BreedingGroup,
   GroupDropOff,
   GroupInvoice,
+  HistoryReviewItem,
   QbCustomerLink,
   SemenInventory,
 } from "@galaxy-farm/module-cattle";
@@ -24,6 +25,7 @@ import {
   lastNameKey,
   type CustomerProfile,
 } from "@/lib/customer-profile";
+import { customerMatchesSearch } from "@/lib/customer-search";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -32,15 +34,21 @@ import { useRecords } from "@/lib/local/use-records";
  * The vet and the hauler stay in People.
  */
 
-type Filter = "all" | "here" | "bill" | "none" | "blocked";
+type Filter = "all" | "here" | "bill" | "review" | "none" | "blocked";
 
 const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "here", label: "On the farm now" },
   { key: "bill", label: "Invoice to enter" },
+  { key: "review", label: "To check" },
   { key: "none", label: "No cattle yet" },
   { key: "blocked", label: "Do not book" },
 ];
+
+/** "1 customer", "2 customers". */
+function customersWord(count: number): string {
+  return `${count} ${count === 1 ? "customer" : "customers"}`;
+}
 
 /** "4 here now, pickup Dec 14 · 2 at home · 20 went home". Every cow counts, not just the ones here. */
 function herdLine(profile: CustomerProfile): string {
@@ -82,6 +90,9 @@ export function CustomersScreen({
   const { records: invoices } = useRecords<GroupInvoice>("invoiceDrafts", query);
   const { records: semen } = useRecords<SemenInventory>("semenInventory", query);
   const { records: qbLinks } = useRecords<QbCustomerLink>("qbCustomerLinks", query);
+  // Items QuickBooks import could not settle, across every customer: the
+  // "To check" queue. Each customer's own page settles them one by one.
+  const { records: reviews } = useRecords<HistoryReviewItem>("historyReviewItems", query);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const now = useMemo(() => new Date(), []);
@@ -103,7 +114,16 @@ export function CustomersScreen({
         ),
         profile: customerProfile(
           contact,
-          { animals, dropOffs, groups, invoices, semen, breedings: [], health: [] },
+          {
+            animals,
+            dropOffs,
+            groups,
+            invoices,
+            semen,
+            breedings: [],
+            health: [],
+            reviews,
+          },
           now,
         ),
       }))
@@ -113,36 +133,41 @@ export function CustomersScreen({
           { key: sortKey(b.contact), name: b.contact.name },
         ),
       );
-  }, [contacts, animals, dropOffs, groups, invoices, semen, qbLinks, now]);
+  }, [contacts, animals, dropOffs, groups, invoices, semen, qbLinks, reviews, now]);
 
-  const needle = search.trim().toLowerCase();
-  const matches = (row: Row) => {
-    if (needle === "") return true;
-    const text = [
-      row.contact.name,
-      row.contact.company,
-      ...row.contact.phones.map((phone) => phone.number),
-      ...row.animals.map((a) => `${a.tagColor ?? ""} ${a.tagNumber ?? ""} ${a.secondTag ?? ""}`),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return needle.split(/\s+/).every((word) => text.includes(word));
-  };
+  const matches = (row: Row) =>
+    customerMatchesSearch(
+      {
+        name: row.contact.name,
+        company: row.contact.company,
+        phones: row.contact.phones.map((phone) => phone.number),
+        tagTexts: row.animals.map(
+          (a) => `${a.tagColor ?? ""} ${a.tagNumber ?? ""} ${a.secondTag ?? ""}`,
+        ),
+      },
+      search,
+    );
   const passes = (row: Row, key: Filter) =>
     key === "all" ||
     (key === "here" && row.profile.headHere > 0) ||
     (key === "bill" && row.profile.toEnterCount > 0) ||
+    (key === "review" && row.profile.reviews.length > 0) ||
     (key === "none" && row.animals.length === 0) ||
     (key === "blocked" && row.contact.doNotBook === true);
 
   const shown = rows.filter((row) => matches(row) && passes(row, filter));
   const hereCount = rows.filter((row) => row.profile.headHere > 0).length;
+  // Every open item, including any with no owner, which no customer's row can
+  // carry: the count says what is waiting, the rows say whose it is.
+  const toCheck = reviews.filter(
+    (item) => item.deletedAt === undefined && item.resolvedAt === undefined,
+  ).length;
 
   return (
     <PageBody>
       <PageHeader
         title="Customers"
-        subtitle={`${rows.length} customers · ${hereCount} on the farm now`}
+        subtitle={`${customersWord(rows.length)} · ${hereCount} on the farm now${toCheck === 0 ? "" : ` · ${toCheck} to check`}`}
         actions={
           <Link href="/admin/contacts?add=1" className={buttonClass("secondary")}>
             Add a customer
@@ -153,7 +178,7 @@ export function CustomersScreen({
         label="Search customers"
         hideLabel
         type="search"
-        placeholder={'Name, phone, tag like "green 75"'}
+        placeholder={'Name, "Last, First", phone, tag like "green 75"'}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
@@ -240,6 +265,11 @@ export function CustomersScreen({
                       {herdLine(profile)}
                       {profile.straws > 0 ? ` · ${profile.straws} straws in our tank` : ""}
                     </span>
+                    {profile.reviews.length > 0 ? (
+                      <span className="mt-0.5 w-fit rounded-md bg-action/10 px-2 py-0.5 text-sm font-semibold text-action">
+                        {profile.reviews.length} to check
+                      </span>
+                    ) : null}
                     {profile.toEnterCount > 0 ? (
                       <span className="mt-0.5 w-fit rounded-md bg-danger/10 px-2 py-0.5 text-sm font-semibold text-danger">
                         {dollars(profile.toEnterCents)} to enter in QuickBooks

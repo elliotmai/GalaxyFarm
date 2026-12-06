@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { parentOf } from "@/app/(admin)/_components/nav-up";
+import { useUpOverride } from "@/app/(admin)/_components/up-override";
 
 /**
  * "‹ Cattle" — the way up, above every page that is not a room's own landing
@@ -49,7 +50,8 @@ function usePreviousPage(pathname: string): string | undefined {
 export function BackLink() {
   const pathname = usePathname();
   const previous = usePreviousPage(pathname);
-  const parent = parentOf(pathname, previous);
+  // A page that knows better than its address (a pet, by species) has said so.
+  const parent = useUpOverride(pathname) ?? parentOf(pathname, previous);
   if (parent === undefined) return null;
 
   return (

@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 import {
   Button,
   Callout,
-  Checkbox,
   EmptyState,
   Modal,
   optionLabel,
@@ -29,6 +28,7 @@ import {
   formatMoney,
   fromDollars,
   type Animal,
+  type Contact,
   type Money,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -58,6 +58,8 @@ import {
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
+import { SaleFields } from "./sale-fields";
+import { useSaleForm } from "./use-sale-form";
 import { useRecords } from "@/lib/local/use-records";
 import { todayInput } from "@/lib/date-input";
 
@@ -121,6 +123,7 @@ export function SalesScreen({
   const { records: sales } = useRecords<SaleRecord>("saleRecords", query);
   const { records: acquisitions } = useRecords<AcquisitionRecord>("acquisitionRecords", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: processing } = useRecords<ProcessingRecord>("processingRecords", query);
 
   const [tab, setTab] = useState<TabId>("pl");
@@ -270,7 +273,13 @@ export function SalesScreen({
                 </Section>
               </div>
             ) : active === "sales" ? (
-              <SalesTab {...shared} sales={sales} health={health} now={now} />
+              <SalesTab
+                {...shared}
+                sales={sales}
+                health={health}
+                animals={animals}
+                contacts={contacts}
+              />
             ) : active === "acquisitions" ? (
               <AcquisitionsTab {...shared} acquisitions={acquisitions} />
             ) : (
@@ -343,19 +352,21 @@ function PanelFooter({
 }
 
 function SalesTab({
-  cattle,
   sales,
   health,
   byId,
-  now,
+  animals,
+  contacts,
   propertyId,
   actorId,
   open,
   onClose,
-}: PanelProps & {
+}: Omit<PanelProps, "cattle"> & {
   readonly sales: readonly SaleRecord[];
   readonly health: readonly HealthRecord[];
-  readonly now: Date;
+  /** Every animal on the place: a buyer's herd is checked against all of them. */
+  readonly animals: readonly Animal[];
+  readonly contacts: readonly Contact[];
 }) {
   const formId = useId();
   const api = useMutations<SaleRecord>(
@@ -368,90 +379,20 @@ function SalesTab({
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
-  const [animalId, setAnimalId] = useState("");
-  const [price, setPrice] = useState("");
-  const [commission, setCommission] = useState("");
-  const [type, setType] = useState<TransactionType>("private");
-  const [date, setDate] = useState(() => todayInput());
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  /**
-   * The override (#17).
-   *
-   * A withdrawal bars an animal from the *food chain*, not from every sale —
-   * a bred heifer sold private treaty to another producer during one is legal
-   * and ordinary. So the block is a block until somebody says otherwise in
-   * writing, and what they say is stored on the record: "why" is required,
-   * because a sale that gets questioned later is questioned about the reason
-   * and not about the checkbox.
-   */
-  const [override, setOverride] = useState(false);
-  const [overrideReason, setOverrideReason] = useState("");
-
-  const chosen = cattle.find((entry) => entry.id === animalId);
-  const clear = animalId === "" || isClearForSale(health, animalId as Ulid, now);
-  const withdrawal =
-    animalId === ""
-      ? undefined
-      : animalsUnderWithdrawal(health, now).find((entry) => entry.animalId === animalId);
-  const blocked = !clear && !(override && overrideReason.trim() !== "");
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError(undefined);
-
-    if (animalId === "") {
-      setError("Choose the animal");
-      return;
-    }
-    if (blocked) {
-      // Not a warning that scrolls past. The withdrawal flag is the one
-      // derived value here with a legal edge on it, and a screen that let
-      // somebody save straight past it would make the flag decorative.
-      setError(
-        `${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal and is not clear for slaughter. To sell it anyway, tick the override and say why.`,
-      );
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const result = await api.create({
-        animalId: animalId as Ulid,
-        date: new Date(`${date}T12:00:00`),
-        price: fromDollars(Number(price)),
-        type,
-        ...(commission === "" ? {} : { commission: fromDollars(Number(commission)) }),
-        // The override lands in the notes rather than in a boolean nobody
-        // reads. A year from now the question will be "why was she sold on the
-        // ninth", and the answer has to be in the record.
-        ...(clear || !override
-          ? {}
-          : {
-              notes: `Sold under withdrawal (clears ${formatDate(withdrawal?.clearsOn)}). ${overrideReason.trim()}`,
-            }),
-      } as never);
-
-      if (!result.ok) {
-        setError(
-          result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
-            : "Could not save that",
-        );
-        return;
-      }
-      setPrice("");
-      setCommission("");
-      setOverride(false);
-      setOverrideReason("");
-      show({
-        message: clear ? "Sale recorded" : "Sale recorded under a withdrawal override",
-        tone: clear ? "success" : "warning",
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
+  // One sale is recorded in one go: the sale, her status and her new owner.
+  // The form closes once it has landed, as the Log's sale step does.
+  const form = useSaleForm({
+    propertyId,
+    actorId,
+    animals,
+    sales,
+    health,
+    contacts,
+    onSaved: ({ headline, detail }) => {
+      show({ message: `${headline}. ${detail}`, tone: "success" });
+      onClose();
+    },
+  });
 
   async function remove(record: SaleRecord) {
     const animal = byId.get(record.animalId);
@@ -513,94 +454,26 @@ function SalesTab({
           footer={
             <PanelFooter
               formId={formId}
-              busy={busy}
-              disabled={blocked}
-              label={clear ? "Record sale" : "Record sale under override"}
+              busy={form.busy}
+              disabled={form.blocked}
+              label={form.clear ? "Record sale" : "Record sale under override"}
               onClose={onClose}
             />
           }
         >
           <form
             id={formId}
-            onSubmit={(event) => void submit(event)}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void form.submit();
+            }}
             className="flex flex-col gap-density"
           >
-            <Select
-              label="Animal"
-              value={animalId}
-              onChange={(event) => setAnimalId(event.target.value)}
-              placeholder="Choose an animal"
-              options={cattle.map((entry) => ({
-                value: entry.id,
-                label: `${displayName(entry)}${isClearForSale(health, entry.id, now) ? "" : " · under withdrawal"}`,
-              }))}
-              required
-            />
+            <SaleFields form={form} />
 
-            {clear ? null : (
-              <Callout
-                tone="danger"
-                title={`${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal${withdrawal === undefined ? "" : ` until ${formatDate(withdrawal.clearsOn)}`}`}
-              >
-                <div className="flex flex-col gap-density pt-2">
-                  <p>
-                    Not for the food chain. A sale to another producer can go ahead, on the record.
-                  </p>
-                  <Checkbox
-                    label="Sell it anyway"
-                    checked={override}
-                    onChange={(event) => setOverride(event.target.checked)}
-                  />
-                  {override ? (
-                    <TextInput
-                      label="Why this is not a slaughter sale"
-                      value={overrideReason}
-                      onChange={(event) => setOverrideReason(event.target.value)}
-                      required
-                    />
-                  ) : null}
-                </div>
-              </Callout>
-            )}
-
-            <TextInput
-              label="Price ($)"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-              required
-            />
-            <Select
-              label="How"
-              value={type}
-              onChange={(event) => setType(event.target.value as TransactionType)}
-              options={TRANSACTION_TYPES.map((value) => ({
-                value,
-                label: optionLabel(value),
-              }))}
-            />
-            <TextInput
-              label="Commission ($)"
-              hint="What the barn took, so the net is what landed."
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={commission}
-              onChange={(event) => setCommission(event.target.value)}
-            />
-            <TextInput
-              label="Date"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-            />
-
-            {error === undefined ? null : (
+            {form.error === undefined ? null : (
               <p role="alert" className="text-sm text-danger">
-                {error}
+                {form.error}
               </p>
             )}
           </form>

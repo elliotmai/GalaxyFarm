@@ -159,7 +159,8 @@ export default async function AccountHomePage() {
                     )}
                     <ol className="flex flex-col divide-y divide-rule">
                       {group.schedule.map((item) => {
-                        const done = (item.to ?? item.from).getTime() < now.getTime();
+                        // A step is done only when its log says so, never by its day alone.
+                        const done = item.done ?? (item.to ?? item.from).getTime() < now.getTime();
                         return (
                           <li
                             key={item.label}

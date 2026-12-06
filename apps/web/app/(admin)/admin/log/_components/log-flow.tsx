@@ -12,7 +12,9 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { BreedingDetails } from "./breeding-details";
 import { CalvingDetails } from "./calving-details";
+import { DeathDetails } from "./death-details";
 import { EggsDetails } from "./eggs-details";
+import { FertilityDetails } from "./fertility-details";
 import { FeedingDetails } from "./feeding-details";
 import {
   eligible,
@@ -29,6 +31,7 @@ import {
 import { StepBody, type DetailsProps, type SavedSummary } from "./log-parts";
 import { MoveDetails } from "./move-details";
 import { NotePhotoDetails } from "./note-photo-details";
+import { SaleDetails } from "./sale-details";
 import { SuppliesDetails } from "./supplies-details";
 import { TreatmentDetails } from "./treatment-details";
 import { WeightDetails } from "./weight-details";
@@ -64,6 +67,9 @@ const DETAILS: Readonly<Record<LogKind, ComponentType<DetailsProps>>> = {
   eggs: EggsDetails,
   feeding: FeedingDetails,
   supplies: SuppliesDetails,
+  sale: SaleDetails,
+  death: DeathDetails,
+  fertility: FertilityDetails,
 };
 
 export function LogFlow({

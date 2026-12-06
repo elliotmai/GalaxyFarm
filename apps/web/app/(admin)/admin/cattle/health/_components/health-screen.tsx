@@ -25,6 +25,7 @@ import {
   drawDose,
   healthRecordSchema,
   HEALTH_RECORD_TYPES,
+  isExpired,
   isUnderWithdrawal,
   medInventorySchema,
   ROUTES,
@@ -431,6 +432,9 @@ function AddHealth({
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The bottle the farmer has been warned is out of date. Pressing record again
+  // with the same bottle keeps it; choosing another asks again.
+  const [expiredOk, setExpiredOk] = useState<string | undefined>();
 
   function chooseMed(id: string) {
     setMedId(id);
@@ -470,6 +474,19 @@ function AddHealth({
      * the record does not carry — so an edit leaves the count alone and says
      * so rather than guessing.
      */
+    if (
+      editing === undefined &&
+      chosenMed !== undefined &&
+      isExpired(chosenMed, new Date()) &&
+      expiredOk !== chosenMed.id
+    ) {
+      setExpiredOk(chosenMed.id);
+      setError(
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString()}. Check the bottle; press record again to give it anyway.`,
+      );
+      return;
+    }
+
     let drawn: MedInventory | undefined;
     if (editing === undefined && chosenMed !== undefined && dose.trim() !== "") {
       const result = drawDose(

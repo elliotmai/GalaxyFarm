@@ -22,6 +22,7 @@ import {
 
 import { KitList, KitRow } from "../../equipment/_components/kit-controls";
 import { formatDate, line, money, qty, unitLabel } from "./feed-format";
+import { amountWords } from "@/lib/feed-lines";
 
 /**
  * The tabs of the feed screen, as lists (spec §5.3).
@@ -82,7 +83,9 @@ export function PurchasesTab({
                     // No price is said as such, never as $0 — see
                     // `FeedPurchase.unitCost`.
                     purchase.unitCost === undefined
-                      ? `${qty(purchase.quantity)} ${unitLabel(feed?.unit ?? "unit")}`
+                      ? feed === undefined
+                        ? `${qty(purchase.quantity)} units`
+                        : amountWords(purchase.quantity, feed.unit)
                       : `${qty(purchase.quantity)} × ${money(purchase.unitCost)}`,
                     purchase.unitCost === undefined ? undefined : money(purchaseTotal(purchase)),
                   )}

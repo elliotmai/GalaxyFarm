@@ -63,6 +63,7 @@ import {
   type CalendarView,
 } from "@/lib/calendar-view";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -118,6 +119,7 @@ export function CalendarScreen({
   readonly actorId: Ulid;
 }) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -182,6 +184,7 @@ export function CalendarScreen({
       projectedCalendarEntries(
         {
           propertyId,
+          defaultGestationDays: gestationDays,
           animals,
           breedings,
           calvings,
@@ -212,6 +215,7 @@ export function CalendarScreen({
       ),
     [
       propertyId,
+      gestationDays,
       animals,
       breedings,
       calvings,

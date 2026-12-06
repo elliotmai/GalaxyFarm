@@ -5,7 +5,8 @@ import { useState, type ReactNode } from "react";
 import { Button, EmptyState, PlusIcon } from "@galaxy-farm/ui";
 import type { FeedProjection, FeedType } from "@galaxy-farm/module-feed";
 
-import { formatDate, line, qty, unitLabel } from "./feed-format";
+import { formatDate, line } from "./feed-format";
+import { amountWords } from "@/lib/feed-lines";
 
 /**
  * What is in the shed, and when it runs out (Farm › Feed › Shed).
@@ -135,7 +136,7 @@ export function ShedView({
             const left = line(
               // Not clamped at zero: below zero means the records disagree
               // with the shed, which is worth seeing.
-              `${qty(projection.onHand)} ${unitLabel(feed.unit)}`,
+              amountWords(Math.round(projection.onHand * 10) / 10, feed.unit),
               low && projection.runsOutOn !== undefined && runsOut(projection.runsOutOn, now),
               projection.onHand < 0 && "count it",
               projection.dailyDemand === 0 && "no plan eats it",

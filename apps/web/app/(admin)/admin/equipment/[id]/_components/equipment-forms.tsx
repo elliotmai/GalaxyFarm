@@ -81,10 +81,22 @@ export function MeterForm({
   // and the note is what makes the history readable a year later.
   const wentBackwards =
     latest !== undefined && value !== "" && Number(value) < latest && editing === undefined;
+  // The lower figure the farmer has been asked about. Pressing save again with
+  // the same figure keeps it; changing the figure asks again.
+  const [confirmedLower, setConfirmedLower] = useState<string | undefined>();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+
+    if (wentBackwards && confirmedLower !== value) {
+      setConfirmedLower(value);
+      setError(
+        `${num(Number(value), 1)} is lower than the last ${kind} reading of ${num(latest, 1)}. Check the figure; press save again if the meter was replaced.`,
+      );
+      return;
+    }
+
     setBusy(true);
 
     try {
@@ -136,7 +148,10 @@ export function MeterForm({
         step="0.1"
         numeric
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setConfirmedLower(undefined);
+        }}
         hint={latest === undefined ? "First reading" : `Last: ${num(latest, 1)}`}
         required
       />
@@ -194,8 +209,21 @@ export function RuleForm({
   );
   const [parts, setParts] = useState(editing?.parts ?? "");
   const [active, setActive] = useState(editing?.active ?? true);
+  // A new rule can say when the job was last done. The schema keeps no
+  // "last done" on the rule itself: the last service is the log, so the rule
+  // is written and, when asked, one log entry is written beside it.
+  const [lastDoneOn, setLastDoneOn] = useState("");
+  const [lastHours, setLastHours] = useState("");
+  const [lastMiles, setLastMiles] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const logApi = useMutations<MaintenanceLog>(
+    "maintenanceLogs",
+    "maintenanceLogs",
+    maintenanceLogSchema,
+    propertyId,
+    actorId,
+  );
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -221,6 +249,24 @@ export function RuleForm({
       if (!result.ok) {
         setError(errorMessage(result.error));
         return;
+      }
+
+      const asked = lastDoneOn !== "" || lastHours !== "" || lastMiles !== "";
+      if (editing === undefined && asked) {
+        const logged = await logApi.create({
+          equipmentId: machine.id,
+          ruleId: result.value.id,
+          task: task.trim(),
+          performedOn: atNoon(lastDoneOn === "" ? today() : lastDoneOn),
+          hours: lastHours === "" ? undefined : Number(lastHours),
+          miles: lastMiles === "" ? undefined : Number(lastMiles),
+        } as never);
+        if (!logged.ok) {
+          setError(
+            "The rule was added, but the last time it was done did not save. Add it from the service log.",
+          );
+          return;
+        }
       }
 
       show({ message: editing === undefined ? "Rule added" : "Rule updated" });
@@ -281,6 +327,38 @@ export function RuleForm({
         value={parts}
         onChange={(event) => setParts(event.target.value)}
       />
+      {editing === undefined ? (
+        <>
+          <TextInput
+            label="Last done on"
+            type="date"
+            hint="Leave blank if it has never been done."
+            value={lastDoneOn}
+            onChange={(event) => setLastDoneOn(event.target.value)}
+          />
+          {everyHours === "" ? null : (
+            <TextInput
+              label="Hours when last done"
+              type="number"
+              inputMode="decimal"
+              numeric
+              hint="The meter then, so the next one is counted from there."
+              value={lastHours}
+              onChange={(event) => setLastHours(event.target.value)}
+            />
+          )}
+          {everyMiles === "" ? null : (
+            <TextInput
+              label="Miles when last done"
+              type="number"
+              inputMode="decimal"
+              numeric
+              value={lastMiles}
+              onChange={(event) => setLastMiles(event.target.value)}
+            />
+          )}
+        </>
+      ) : null}
       <Checkbox
         label="Still asking"
         hint="Off stops it coming due without losing what it recorded."

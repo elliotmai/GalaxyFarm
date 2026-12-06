@@ -37,6 +37,7 @@ import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import { dayLabel } from "@/lib/chores";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -147,6 +148,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
 function useCalendarStore(propertyId: Ulid) {
   const { store: local } = useSyncEngine();
   const query = useMemo(() => ({ propertyId }), [propertyId]);
+  const gestationDays = useGestationDays(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -175,6 +177,7 @@ function useCalendarStore(propertyId: Ulid) {
       events,
       sources: {
         propertyId,
+        defaultGestationDays: gestationDays,
         animals,
         breedings,
         calvings,
@@ -216,6 +219,7 @@ function useCalendarStore(propertyId: Ulid) {
       meterReadings,
       tasks,
       choreTemplates,
+      gestationDays,
     ],
   );
 

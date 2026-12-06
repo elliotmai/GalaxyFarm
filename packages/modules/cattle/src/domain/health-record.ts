@@ -30,7 +30,20 @@ export const HEALTH_RECORD_TYPES = [
   "injury",
   "deworming",
 ] as const;
-export type HealthRecordType = (typeof HEALTH_RECORD_TYPES)[number];
+
+/**
+ * Visits only a horse has: the farrier's trim and shoes, the dentist's float.
+ * Kept apart from `HEALTH_RECORD_TYPES` so cattle and pets are not offered
+ * them; a horse's page offers both lists.
+ */
+export const HORSE_HEALTH_RECORD_TYPES = ["farrier", "dental"] as const;
+
+/** Every type a health record can carry; what the record's schema accepts. */
+export const ALL_HEALTH_RECORD_TYPES = [
+  ...HEALTH_RECORD_TYPES,
+  ...HORSE_HEALTH_RECORD_TYPES,
+] as const;
+export type HealthRecordType = (typeof ALL_HEALTH_RECORD_TYPES)[number];
 
 export const ROUTES = [
   "subcutaneous",
@@ -70,7 +83,7 @@ export interface HealthRecord extends BaseRecord {
 export const healthRecordSchema = baseRecordSchema
   .extend({
     animalId: ulidSchema,
-    type: z.enum(HEALTH_RECORD_TYPES),
+    type: z.enum(ALL_HEALTH_RECORD_TYPES),
     date: z.coerce.date(),
     product: z.string().max(160).optional(),
     medInventoryId: ulidSchema.optional(),

@@ -30,7 +30,13 @@ import {
 } from "@galaxy-farm/core";
 import type { HealthRecord, HealthRecordType } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import { isPet, outstandingPetCare, petBriefing, petsOnFarm } from "@galaxy-farm/module-pets";
+import {
+  isPet,
+  outstandingPetCare,
+  petBriefing,
+  petsOnFarm,
+  type PetSpecies,
+} from "@galaxy-farm/module-pets";
 
 import {
   ActionButton,
@@ -60,6 +66,8 @@ import {
   petSpeciesLabel,
   petSpeciesOf,
 } from "@/app/(admin)/admin/pets/_components/pet-panel";
+import type { Parent } from "@/app/(admin)/_components/nav-up";
+import { setUpOverride } from "@/app/(admin)/_components/up-override";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { careRecordsFor, currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
@@ -93,6 +101,13 @@ import { useRecords } from "@/lib/local/use-records";
  * "when is his next rabies shot", and a year answers it.
  */
 const LOOK_AHEAD_DAYS = 365;
+
+/** Each species' own list, the Up link on its pets' pages. */
+const PET_UP: Readonly<Record<PetSpecies, Parent>> = {
+  dog: { href: "/admin/pets/dogs", label: "Dogs" },
+  cat: { href: "/admin/pets/cats", label: "Cats" },
+  reptile: { href: "/admin/pets/reptiles", label: "Reptiles" },
+};
 
 /** The page's own panels: at most one open at a time. */
 type Panel =
@@ -141,6 +156,14 @@ export function PetScreen({
   useEffect(() => {
     if (moveTo !== undefined) router.replace(petHref(moveTo));
   }, [moveTo, router]);
+
+  // The address is /admin/pets/<name> whatever the species, so the way up is
+  // the species' own list, said here by the page that knows the species.
+  const up = found === undefined ? undefined : PET_UP[found.animal.species as PetSpecies];
+  useEffect(() => {
+    if (up === undefined) return;
+    return setUpOverride(pathname, up);
+  }, [pathname, up]);
 
   if (loading) return <p className="text-muted">Looking…</p>;
 

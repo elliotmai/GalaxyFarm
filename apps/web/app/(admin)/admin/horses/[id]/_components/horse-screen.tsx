@@ -18,11 +18,17 @@ import {
   effectiveSlot,
   openAssignments,
   type Animal,
+  type Contact,
   type Ulid,
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
-import type { HealthRecord } from "@galaxy-farm/module-cattle";
+import {
+  ALL_HEALTH_RECORD_TYPES,
+  type HealthRecord,
+  type HealthRecordType,
+  type WeightRecord,
+} from "@galaxy-farm/module-cattle";
 
 import {
   ActionButton,
@@ -42,8 +48,14 @@ import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { HORSE_SEX_LABELS, HorseEditor } from "@/app/(admin)/admin/horses/_components/horse-editor";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
+import { RecordVisit } from "@/app/(admin)/admin/pets/_components/pet-health-panel";
+import { HorseWeightForm } from "@/app/(admin)/admin/horses/_components/horse-weight-form";
 import { HORSE_SECTION_SEGMENTS, horseHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { useRecords } from "@/lib/local/use-records";
+
+/** What the horse page has open: a health visit of one type, or a weight. */
+type HorsePanel =
+  { readonly kind: "visit"; readonly type: HealthRecordType } | { readonly kind: "weight" };
 
 /**
  * One horse (spec §7, §5.9; V2 Animal).
@@ -54,13 +66,13 @@ import { useRecords } from "@/lib/local/use-records";
  * camera, and her own details; then Coming up, one History, the photos, and
  * handling and details behind one disclosure.
  *
- * There is no Treatment or Weight button, deliberately. The Log's forms for
- * those are cattle-only (withdrawal, the medicine fridge, the 205-day), and a
- * horse's farrier, dentist and vet visits want a screen of their own rather
- * than a cow's form with a horse in it. When that arrives it gets a tile here.
+ * Health and weight are the pet page's health visit form and the shared weight
+ * log, with the horse's own visit types (farrier, dental) added. The Log's
+ * treatment form stays cattle-only: it carries the withdrawal and the medicine
+ * fridge, which a horse's page does not write through.
  *
  * History and Coming up reuse the cow's builders with the horse's records:
- * moves and any health record are the same rows, and the breeding inputs are
+ * moves, health and weights are the same rows, and the breeding inputs are
  * simply empty until §5.9's breeding shell is filled in.
  */
 export function HorseScreen({
@@ -79,8 +91,11 @@ export function HorseScreen({
   const { records: zones } = useRecords<Zone>("zones", query);
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: weightRecords } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
 
   const [editing, setEditing] = useState(false);
+  const [panel, setPanel] = useState<HorsePanel | undefined>();
 
   // One clock for the render, so the age and "coming up" agree.
   const asOf = useMemo(() => new Date(), []);
@@ -138,6 +153,7 @@ export function HorseScreen({
     horse.ownership === "client" ? "Client horse" : undefined,
   );
 
+  const horseWeights = weightRecords.filter((record) => record.animalId === horse.id);
   const timeline = {
     animal: horse,
     animals,
@@ -145,7 +161,7 @@ export function HorseScreen({
     zones,
     placements,
     health,
-    weights: [],
+    weights: horseWeights,
     breedings: [],
     calvings: [],
     heats: [],
@@ -200,6 +216,33 @@ export function HorseScreen({
         </ActionButton>
       </ActionGrid>
 
+      <ActionGrid label="Health and weight">
+        <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
+          Shot
+        </ActionButton>
+        <ActionButton
+          icon="medicine"
+          onClick={() => setPanel({ kind: "visit", type: "treatment" })}
+        >
+          Medicine
+        </ActionButton>
+        <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
+          Worming
+        </ActionButton>
+        <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
+          Vet visit
+        </ActionButton>
+        <ActionButton icon="treatment" onClick={() => setPanel({ kind: "visit", type: "farrier" })}>
+          Farrier
+        </ActionButton>
+        <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
+          Dental
+        </ActionButton>
+        <ActionButton icon="weight" onClick={() => setPanel({ kind: "weight" })}>
+          Weight
+        </ActionButton>
+      </ActionGrid>
+
       <ComingUpSection rows={ahead} />
 
       <HistorySection rows={past} name={name} />
@@ -245,6 +288,28 @@ export function HorseScreen({
           />
         </Section>
       </MoreDisclosure>
+
+      {panel?.kind === "visit" ? (
+        <RecordVisit
+          pets={[horse]}
+          contacts={contacts}
+          petId={horse.id}
+          type={panel.type}
+          types={ALL_HEALTH_RECORD_TYPES}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setPanel(undefined)}
+        />
+      ) : null}
+      {panel?.kind === "weight" ? (
+        <HorseWeightForm
+          horse={horse}
+          weights={horseWeights}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setPanel(undefined)}
+        />
+      ) : null}
 
       {editing ? (
         <HorseEditor

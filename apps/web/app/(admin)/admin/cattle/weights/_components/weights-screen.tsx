@@ -27,6 +27,8 @@ import {
   weightIn,
   WEIGHT_CONTEXTS,
   type WeightContext,
+  largeWeightDrop,
+  weightBefore,
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
 
@@ -260,7 +262,9 @@ export function WeightsScreen({
           </Rows>
         )}
 
-        {adding ? <AddWeight cattle={cattle} api={api} onClose={() => setAdding(false)} /> : null}
+        {adding ? (
+          <AddWeight cattle={cattle} weights={weights} api={api} onClose={() => setAdding(false)} />
+        ) : null}
       </div>
     </PageBody>
   );
@@ -284,11 +288,14 @@ function TrashIcon() {
  */
 function AddWeight({
   cattle,
+  weights,
   api,
   onClose,
 }: {
   /** The herd, already narrowed to cattle — never the whole menagerie. */
   readonly cattle: readonly Animal[];
+  /** Every weight on the place, to compare a new one against the last. */
+  readonly weights: readonly WeightRecord[];
   readonly api: ReturnType<typeof useMutations<WeightRecord>>;
   readonly onClose: () => void;
 }) {
@@ -303,6 +310,9 @@ function AddWeight({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The drop the farmer has already been warned about. Saving the same figure
+  // again is the confirmation; changing the figure asks again.
+  const [confirmedDrop, setConfirmedDrop] = useState<number | undefined>();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -313,12 +323,26 @@ function AddWeight({
       return;
     }
 
+    const entered = Number(weight);
+    const when = new Date(`${date}T12:00:00`);
+    const previous = Number.isFinite(entered)
+      ? weightBefore(weights, animalId as Ulid, when)
+      : undefined;
+    const drop = largeWeightDrop(previous, entered);
+    if (drop !== undefined && confirmedDrop !== entered) {
+      setConfirmedDrop(entered);
+      setError(
+        `${entered} lb is ${Math.round(drop.share * 100)}% below the ${previous?.weightLb} lb recorded on ${formatDate(previous?.date)}. Check the figure, then press Record weight again to keep it.`,
+      );
+      return;
+    }
+
     setBusy(true);
     try {
       const result = await api.create({
         animalId: animalId as Ulid,
-        date: new Date(`${date}T12:00:00`),
-        weightLb: Number(weight),
+        date: when,
+        weightLb: entered,
         context,
         ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
       } as never);
@@ -334,6 +358,7 @@ function AddWeight({
 
       setWeight("");
       setNotes("");
+      setConfirmedDrop(undefined);
       show({ message: "Weight recorded", tone: "success" });
     } finally {
       setBusy(false);
@@ -375,7 +400,10 @@ function AddWeight({
           inputMode="decimal"
           numeric
           value={weight}
-          onChange={(event) => setWeight(event.target.value)}
+          onChange={(event) => {
+            setWeight(event.target.value);
+            setConfirmedDrop(undefined);
+          }}
           required
         />
         <Select

@@ -3,6 +3,7 @@
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import {
   buttonClass,
@@ -53,6 +54,7 @@ import {
   useWeaningWatch,
   type WeaningWatch,
 } from "@/app/(admin)/admin/_components/weaning-card";
+import type { OpenAskSummary } from "@/lib/customer-flow-store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
@@ -84,6 +86,7 @@ export function Dashboard({
   actorId,
   names,
   office,
+  asks,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
@@ -91,6 +94,8 @@ export function Dashboard({
   readonly names?: Promise<PeopleNames> | undefined;
   /** The office whiteboard, read on the server; never rejects. */
   readonly office?: Promise<OfficeNotes> | undefined;
+  /** Customer asks the farm has not answered, read on the server; never rejects. */
+  readonly asks?: Promise<OpenAskSummary> | undefined;
 }) {
   const query = { propertyId };
   const { records: zones } = useRecords<Zone>("zones", query);
@@ -136,6 +141,7 @@ export function Dashboard({
       actorId={actorId}
       names={names}
       office={office}
+      asks={asks}
       zones={zones}
       animals={animals}
       assignments={assignments}
@@ -293,6 +299,37 @@ function coversFine(jobs: WeatherJobs): string | undefined {
     : `tank covers (next freeze ${freezeNight(jobs.nextFreezeOn)})`;
 }
 
+/**
+ * Customer asks waiting on the farm. Read on the server, so it arrives after the
+ * device's own records; until it does, and when it cannot be read, no row shows.
+ */
+function asksNeed(asks: OpenAskSummary | undefined): Need | undefined {
+  if (asks === undefined || asks.count === 0) return undefined;
+  return {
+    key: "asks",
+    urgency: "soon",
+    title: `${asks.count} customer ${asks.count === 1 ? "request" : "requests"} to answer`,
+    line: names(asks.lines),
+    action: "Open requests",
+    href: "/admin/requests",
+  };
+}
+
+/** A promise's value once it has settled, or undefined until then. Never suspends the page. */
+function useSettled<T>(promise: Promise<T> | undefined): T | undefined {
+  const [value, setValue] = useState<T | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void promise?.then((settled) => {
+      if (live) setValue(settled);
+    });
+    return () => {
+      live = false;
+    };
+  }, [promise]);
+  return value;
+}
+
 function choresNeed(chores: ChoreSheet): Need | undefined {
   const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
   if (late.length === 0) return undefined;
@@ -312,6 +349,7 @@ function Today({
   actorId,
   names,
   office,
+  asks,
   zones,
   animals,
   assignments,
@@ -320,6 +358,7 @@ function Today({
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
   readonly office: Promise<OfficeNotes> | undefined;
+  readonly asks: Promise<OpenAskSummary> | undefined;
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly assignments: readonly ZoneAssignment[];
@@ -327,6 +366,7 @@ function Today({
   const calving = useCalvingWatch(propertyId);
   const weaning = useWeaningWatch(propertyId);
   const chores = useChoreSheet(propertyId, actorId);
+  const askSummary = useSettled(asks);
   // Whose phone this is decides what leads (lib/today-focus.ts).
   const [focus] = useTodayFocus();
 
@@ -346,6 +386,7 @@ function Today({
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
     choresNeed(chores),
+    asksNeed(askSummary),
   ].filter((need): need is Need => need !== undefined);
   const needs = [
     ...candidates.filter((need) => need.urgency === "urgent"),

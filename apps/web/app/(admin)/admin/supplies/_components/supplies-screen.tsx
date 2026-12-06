@@ -254,6 +254,7 @@ export function SuppliesScreen({
           items={items}
           animals={animals}
           zones={zones}
+          onHand={onHand}
           editing={panel.entry}
           start={panel.start}
           propertyId={propertyId}

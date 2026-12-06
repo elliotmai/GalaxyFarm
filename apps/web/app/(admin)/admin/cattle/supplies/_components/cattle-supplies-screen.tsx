@@ -866,6 +866,7 @@ function MedsTab({
   );
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
+  const [editing, setEditing] = useState<MedInventory | undefined>();
 
   // What is going out of date first, soonest at the top — the old "coming out
   // of date" section, folded into the list it duplicated.
@@ -954,6 +955,9 @@ function MedsTab({
                   ) : undefined
                 }
               >
+                <Button variant="ghost" onClick={() => setEditing(entry)}>
+                  Edit
+                </Button>
                 <Button variant="ghost" onClick={() => void remove(entry)}>
                   Delete
                 </Button>
@@ -964,24 +968,40 @@ function MedsTab({
       )}
 
       {adding ? <AddMed api={api} onClose={() => onAdding(false)} /> : null}
+      {editing === undefined ? null : (
+        <AddMed
+          key={editing.id}
+          api={api}
+          editing={editing}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </div>
   );
 }
 
 function AddMed({
   api,
+  editing,
   onClose,
 }: {
   readonly api: ReturnType<typeof useMutations<MedInventory>>;
+  /** Present when editing a product already in the fridge. */
+  readonly editing?: MedInventory | undefined;
   readonly onClose: () => void;
 }) {
   const { show } = useToast();
   const formId = useId();
-  const [product, setProduct] = useState("");
-  const [category, setCategory] = useState<MedCategory>("vaccine");
-  const [amount, setAmount] = useState("");
-  const [expires, setExpires] = useState("");
-  const [withdrawal, setWithdrawal] = useState("");
+  const [product, setProduct] = useState(editing?.product ?? "");
+  const [category, setCategory] = useState<MedCategory>(editing?.category ?? "vaccine");
+  const [amount, setAmount] = useState(editing === undefined ? "" : String(editing.onHand.amount));
+  const [expires, setExpires] = useState(
+    editing?.expiresOn === undefined ? "" : editing.expiresOn.toISOString().slice(0, 10),
+  );
+  const [lot, setLot] = useState(editing?.lotNumber ?? "");
+  const [withdrawal, setWithdrawal] = useState(
+    editing?.defaultWithdrawalDays === undefined ? "" : String(editing.defaultWithdrawalDays),
+  );
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -990,20 +1010,30 @@ function AddMed({
     setError(undefined);
     setBusy(true);
     try {
-      const result = await api.create({
+      // An edit keeps the unit the bottle was counted in; the form only shows ml.
+      const payload = {
         product: product.trim(),
         category,
-        onHand: { amount: Number(amount || "0"), unit: "ml" },
-        ...(expires === "" ? {} : { expiresOn: new Date(`${expires}T12:00:00`) }),
-        ...(withdrawal === "" ? {} : { defaultWithdrawalDays: Number(withdrawal) }),
-      } as never);
+        onHand: { amount: Number(amount || "0"), unit: editing?.onHand.unit ?? "ml" },
+        expiresOn: expires === "" ? undefined : new Date(`${expires}T12:00:00`),
+        lotNumber: lot.trim() === "" ? undefined : lot.trim(),
+        defaultWithdrawalDays: withdrawal === "" ? undefined : Number(withdrawal),
+      };
+
+      const result =
+        editing === undefined
+          ? await api.create(payload as never)
+          : await api.update(editing.id, payload as Partial<MedInventory>);
 
       if (!result.ok) {
         setError(failure(result.error));
         return;
       }
       onClose();
-      show({ message: "Added to the fridge", tone: "success" });
+      show({
+        message: editing === undefined ? "Added to the fridge" : "Product saved",
+        tone: "success",
+      });
     } finally {
       setBusy(false);
     }
@@ -1011,13 +1041,13 @@ function AddMed({
 
   return (
     <Modal
-      title="Add product"
+      title={editing === undefined ? "Add product" : `Edit ${editing.product}`}
       placement="side"
       onClose={onClose}
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy}>
-            Add to the fridge
+            {editing === undefined ? "Add to the fridge" : "Save product"}
           </Button>
           <Button onClick={onClose}>Cancel</Button>
         </>
@@ -1052,6 +1082,12 @@ function AddMed({
             onChange={(event) => setExpires(event.target.value)}
           />
         </div>
+        <TextInput
+          label="Lot number"
+          hint="On the label, so a recall can find this bottle."
+          value={lot}
+          onChange={(event) => setLot(event.target.value)}
+        />
         <TextInput
           label="Withdrawal (days)"
           hint="Copied onto every treatment from this bottle."

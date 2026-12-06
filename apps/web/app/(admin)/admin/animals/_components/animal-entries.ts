@@ -120,6 +120,8 @@ export interface EntryInputs {
   readonly calvings: readonly CalvingRecord[];
   /** For a flock row's eggs today. Optional: only the lists that show it read it. */
   readonly eggLogs?: readonly EggLog[];
+  /** The farm's gestation setting. Optional: the default when a list does not pass it. */
+  readonly defaultGestationDays?: number;
   readonly now: Date;
 }
 
@@ -165,12 +167,14 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
   const unplaced = new Set(animalsWithoutOutside(cattle, input.assignments, indoorZoneIds));
 
   const dueByAnimal = new Map<Ulid, Date>();
+  const gestation = { defaultGestationDays: input.defaultGestationDays };
   for (const record of awaitingCalving(
     ourBreedings(input.breedings, animals),
     input.calvings,
     now,
+    gestation,
   )) {
-    const due = projectedDueDate(record);
+    const due = projectedDueDate(record, gestation.defaultGestationDays);
     const was = dueByAnimal.get(record.damId);
     if (was === undefined || due < was) dueByAnimal.set(record.damId, due);
   }

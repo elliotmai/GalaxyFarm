@@ -33,6 +33,8 @@ import {
 } from "@/lib/request-store";
 import { writeRecords, type WriteOutcome } from "@/lib/server-write";
 import {
+  OPEN_STATUSES,
+  SERVICE_LABELS,
   requestProblem,
   type ContactMethod,
   type CustomerContactLog,
@@ -73,6 +75,42 @@ export interface OwnerCard {
   /** Has this owner been in a group before? */
   readonly returning: boolean;
   readonly match?: OwnerMatch | undefined;
+}
+
+/** Asks the farm has not answered, for the Today screen's "Needs you". */
+export interface OpenAskSummary {
+  readonly count: number;
+  /** One line per ask: "Pat Test · Breeding, 5 head". Read in the order they came in. */
+  readonly lines: readonly string[];
+  /** The read failed; the screen says nothing rather than "no requests". */
+  readonly unavailable: boolean;
+}
+
+/** Never rejects through the page: a failed read is reported on the summary. */
+export async function openAskSummary(
+  propertyId: Ulid,
+  db: Database = database(),
+): Promise<OpenAskSummary> {
+  try {
+    const [asks, contacts] = await Promise.all([
+      allRequests(propertyId, db),
+      repositoryFor<Contact>(db, "contacts").list({ propertyId }),
+    ]);
+    const open = asks
+      .filter((ask) => (OPEN_STATUSES as readonly string[]).includes(ask.status))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    return {
+      count: open.length,
+      lines: open.map((ask) => {
+        const who = contacts.find((contact) => contact.id === ask.contactId)?.name ?? "A customer";
+        return `${who} · ${SERVICE_LABELS[ask.kind]}, ${ask.headCount} head`;
+      }),
+      unavailable: false,
+    };
+  } catch (error) {
+    console.error("[today:asks]", error);
+    return { count: 0, lines: [], unavailable: true };
+  }
 }
 
 export interface CustomersBoard {

@@ -13,8 +13,10 @@ import {
   currentGroup,
   groupCattle,
   needsBred,
+  openHeat,
   phaseOf,
   pickupsDue,
+  splitPickUp,
   type GroupFacts,
 } from "../src/index.js";
 
@@ -282,5 +284,48 @@ describe("an owner's head in a group", () => {
     expect(dropHead({ animalIds: two, expectedHead: 1 })).toBe(2);
     expect(dropHead({ animalIds: two })).toBe(2);
     expect(unidentifiedHead({ animalIds: two })).toBe(0);
+  });
+});
+
+describe("a bred cow is not standing", () => {
+  const standing = {
+    id: id(82),
+    animalId: id(40),
+    observedAt: at(9, 7),
+    intensity: "standing" as const,
+  };
+
+  it("shows a standing heat for a cow still open to breeding", () => {
+    expect(openHeat(facts({ heats: [standing] }), id(40), at(9, 10))?.standing).toBe(true);
+  });
+
+  it("drops the heat once she is bred in this group", () => {
+    const breedings = [
+      ...facts().breedings,
+      { id: id(61), damId: id(40), date: at(9, 9), groupId: GROUP, pregCheck: undefined },
+    ];
+    expect(openHeat(facts({ heats: [standing], breedings }), id(40), at(9, 10))).toBeUndefined();
+  });
+});
+
+describe("a pick-up can take some of the cows home", () => {
+  const drop = {
+    animalIds: [id(10), id(11), id(12)],
+    cows: [{ animalId: id(10), calfId: id(70) }, { animalId: id(11) }],
+  };
+
+  it("is the whole drop-off when every cow is ticked", () => {
+    const split = splitPickUp(drop, [id(10), id(11), id(12)]);
+    expect(split.whole).toBe(true);
+    expect(split.staying).toEqual([]);
+  });
+
+  it("takes the ticked cows and their plans, and leaves the rest", () => {
+    const split = splitPickUp(drop, [id(10)]);
+    expect(split.whole).toBe(false);
+    expect(split.leaving).toEqual([id(10)]);
+    expect(split.staying).toEqual([id(11), id(12)]);
+    expect(split.leavingPlans).toEqual([{ animalId: id(10), calfId: id(70) }]);
+    expect(split.stayingPlans).toEqual([{ animalId: id(11) }]);
   });
 });

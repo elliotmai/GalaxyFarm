@@ -7,7 +7,6 @@ import { type Animal } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
   breedingRecordSchema,
-  DEFAULT_GESTATION_DAYS,
   drawStraw,
   HEAT_INTENSITIES,
   heatRecordSchema,
@@ -25,6 +24,7 @@ import {
 
 import { fromDateInput, todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { breedingSire, bullOptions, parseSire, strawOptions, type SireLookup } from "@/lib/sires";
 
@@ -159,6 +159,7 @@ function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
 
 function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
   const { records: everyone } = useRecords<Animal>("animals", query);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
@@ -210,7 +211,7 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
       ? undefined
       : projectedDueDate(
           { date: bredOn, gestationDays: gestation === "" ? undefined : Number(gestation) },
-          DEFAULT_GESTATION_DAYS,
+          gestationDays,
         );
 
   async function submit() {
@@ -328,7 +329,7 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
         />
         <TextInput
           label="Gestation days"
-          hint={`Blank = ${DEFAULT_GESTATION_DAYS}`}
+          hint={`Blank = ${gestationDays}`}
           type="number"
           value={gestation}
           onChange={(event) => setGestation(event.target.value)}

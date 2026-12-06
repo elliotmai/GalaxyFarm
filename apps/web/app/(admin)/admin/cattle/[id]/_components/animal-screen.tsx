@@ -99,6 +99,7 @@ import {
 } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { ownerNamesById } from "@/lib/cattle-names";
 
@@ -141,6 +142,7 @@ export function AnimalScreen({
   const owners = useMemo(() => ownerNamesById(contacts), [contacts]);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
+  const gestationDays = useGestationDays(propertyId);
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", { propertyId });
   const { records: health } = useRecords<HealthRecord>("healthRecords", { propertyId });
@@ -233,9 +235,11 @@ export function AnimalScreen({
     hasCalved: damsThatHaveCalved(calvings, breedings).has(animal.id),
   });
   // A customer's cow carries no due date here: when she calves is her owner's.
-  const due = awaitingCalving(ourBreedings(breedings, [animal]), calvings, asOf)
+  const due = awaitingCalving(ourBreedings(breedings, [animal]), calvings, asOf, {
+    defaultGestationDays: gestationDays,
+  })
     .filter((record) => record.damId === animal.id)
-    .map(projectedDueDate)
+    .map((record) => projectedDueDate(record, gestationDays))
     .sort((left, right) => left.getTime() - right.getTime())[0];
   const flag = flagFor({
     animal,
@@ -263,6 +267,7 @@ export function AnimalScreen({
     animal,
     animals,
     outsiders,
+    gestationDays,
     zones,
     placements,
     health,

@@ -17,6 +17,7 @@ import {
   ADJUSTMENT_DIRECTION,
   flockAdjustmentSchema,
   headCountOn,
+  headCountRefusal,
   type AdjustmentReason,
   type Flock,
   type FlockAdjustment,
@@ -101,6 +102,24 @@ function errorsFrom(error: CrudError): Record<string, string> {
 }
 
 /**
+ * The sentence that says why a loss cannot be written, or undefined when it can.
+ *
+ * `fields` is the entry as it would be written. Shared by the new-entry form
+ * and the edit form so both refuse the same things in the same words.
+ */
+function refusalFor(
+  flock: Flock | undefined,
+  adjustments: readonly FlockAdjustment[],
+  entry: Pick<FlockAdjustment, "id" | "flockId" | "reason" | "quantity" | "occurredOn">,
+): string | undefined {
+  if (flock === undefined || Number.isNaN(entry.quantity)) return undefined;
+  const refusal = headCountRefusal(flock, adjustments, entry);
+  if (refusal === undefined) return undefined;
+  const birds = `${refusal.available} bird${refusal.available === 1 ? "" : "s"}`;
+  return `${flock.name} had ${birds} on ${formatDate(entry.occurredOn)}, so ${entry.quantity} cannot leave it. Record fewer, or correct the count first.`;
+}
+
+/**
  * Record a change — every bird in or out goes through here.
  *
  * It stays open after an entry is written: a bad night is several entries in
@@ -165,9 +184,22 @@ export function RecordChange({
       return;
     }
 
+    const entry = fields({ ...draft, flockId: chosen });
+    const refused = refusalFor(chosenFlock, adjustments, {
+      id: "" as Ulid,
+      flockId: entry.flockId,
+      reason: entry.reason,
+      quantity: entry.quantity,
+      occurredOn: entry.occurredOn,
+    });
+    if (refused !== undefined) {
+      setErrors({ quantity: refused });
+      return;
+    }
+
     setBusy(true);
     try {
-      const result = await mutations.create(fields({ ...draft, flockId: chosen }) as never);
+      const result = await mutations.create(entry as never);
       if (!result.ok) {
         setErrors(errorsFrom(result.error));
         return;
@@ -345,7 +377,18 @@ export function HeadcountPanel({
   async function saveEdit() {
     if (editing === undefined || editDraft === undefined) return;
 
-    const result = await mutations.update(editing.id, fields(editDraft));
+    const entry = fields(editDraft);
+    const refused = refusalFor(
+      flocks.find((flock) => flock.id === entry.flockId),
+      adjustments,
+      { id: editing.id, ...entry },
+    );
+    if (refused !== undefined) {
+      setErrors({ quantity: refused });
+      return;
+    }
+
+    const result = await mutations.update(editing.id, entry);
     if (!result.ok) {
       setErrors(errorsFrom(result.error));
       return;

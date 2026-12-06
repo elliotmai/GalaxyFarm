@@ -33,7 +33,7 @@ const { ownerCows, saveOwnerCow, removeOwnerCow, setOwnerSire } =
   await import("../lib/owner-cattle-store.js");
 const { logContact, requestsFor, createRequest, turnAwayRequest } =
   await import("../lib/request-store.js");
-const { addToGroup, addCustomerByHand, customersBoard } =
+const { addToGroup, addCustomerByHand, customersBoard, openAskSummary } =
   await import("../lib/customer-flow-store.js");
 const { customerView } = await import("../lib/account-store.js");
 
@@ -519,5 +519,23 @@ describe("merging two entries for one person", () => {
     expect(kept.emails).toHaveLength(1);
     expect(kept.tags).toEqual(["buyer", "hauler"]);
     expect(kept.notes).toBe("Brings his own trailer");
+  });
+});
+
+describe("the asks Today's Needs you counts", () => {
+  it("counts the open asks, and drops one once it is turned away", async () => {
+    expect((await openAskSummary(PROPERTY, db)).count).toBe(0);
+
+    const { ownerId } = await signUp();
+    const open = await openAskSummary(PROPERTY, db);
+    expect(open.count).toBe(1);
+    expect(open.lines[0]).toBe("Edwin Ruiz · Breeding, 6 head");
+    expect(open.unavailable).toBe(false);
+
+    const [ask] = await requestsFor(PROPERTY, ownerId, db);
+    expect(
+      await turnAwayRequest({ propertyId: PROPERTY, id: ask!.id, reply: "Not this year" }, NOW, db),
+    ).toBe(true);
+    expect((await openAskSummary(PROPERTY, db)).count).toBe(0);
   });
 });

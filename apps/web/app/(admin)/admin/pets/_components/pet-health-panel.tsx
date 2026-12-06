@@ -63,6 +63,8 @@ export const PET_HEALTH_LABELS: Readonly<Record<HealthRecordType, string>> = {
   exam: "Check-up",
   injury: "Injury",
   deworming: "Worming",
+  farrier: "Farrier",
+  dental: "Dental",
 };
 
 interface Draft {
@@ -292,6 +294,7 @@ export function RecordVisit({
   contacts,
   petId,
   type,
+  types = HEALTH_RECORD_TYPES,
   propertyId,
   actorId,
   onClose,
@@ -300,6 +303,8 @@ export function RecordVisit({
   readonly contacts: readonly Contact[];
   readonly petId?: Ulid | undefined;
   readonly type?: HealthRecordType | undefined;
+  /** What the visit can be, when a species has its own list (a horse's farrier). */
+  readonly types?: readonly HealthRecordType[] | undefined;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly onClose: () => void;
@@ -407,7 +412,7 @@ export function RecordVisit({
             <Select
               label="What"
               value={draft.type}
-              options={HEALTH_RECORD_TYPES.map((value) => ({
+              options={types.map((value) => ({
                 value,
                 label: PET_HEALTH_LABELS[value],
               }))}
@@ -489,6 +494,7 @@ export function EditVisit({
   entry,
   pets,
   contacts,
+  types = HEALTH_RECORD_TYPES,
   propertyId,
   actorId,
   onClose,
@@ -496,6 +502,7 @@ export function EditVisit({
   readonly entry: HealthRecord;
   readonly pets: readonly Animal[];
   readonly contacts: readonly Contact[];
+  readonly types?: readonly HealthRecordType[] | undefined;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly onClose: () => void;
@@ -607,7 +614,7 @@ export function EditVisit({
         <Select
           label="What"
           value={editDraft.type}
-          options={HEALTH_RECORD_TYPES.map((value) => ({
+          options={types.map((value) => ({
             value,
             label: PET_HEALTH_LABELS[value],
           }))}

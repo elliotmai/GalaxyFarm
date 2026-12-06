@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import {
@@ -12,7 +13,14 @@ import {
   Select,
   TextInput,
 } from "@galaxy-farm/ui";
-import { displayNameOr, type Animal, type Contact, type Money, type Ulid } from "@galaxy-farm/core";
+import {
+  displayNameOr,
+  isOnFarm,
+  type Animal,
+  type Contact,
+  type Money,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   PROGRAM_PACKAGES,
   type ProgramEnrollment,
@@ -119,7 +127,7 @@ export function EnrollForm({
     () =>
       animals
         .filter((animal) => animal.species === "cattle" && animal.deletedAt === undefined)
-        .filter((animal) => animal.status === "active" || animal.id === initial?.animalId)
+        .filter((animal) => isOnFarm(animal) || animal.id === initial?.animalId)
         .filter((animal) => !enrolledAnimalIds.has(animal.id) || animal.id === initial?.animalId)
         .map((animal) => ({
           value: animal.id,
@@ -203,16 +211,29 @@ export function EnrollForm({
     >
       <div className="grid gap-4 md:grid-cols-2">
         {editing ? null : (
-          <div className="md:col-span-2">
+          <div className="flex flex-col gap-1.5 md:col-span-2">
             <SearchSelect
               label="Calf"
-              hint="Add a new calf to the herd first if she is not on the list."
               options={animalOptions}
               value={animalId}
               onChange={pickAnimal}
               placeholder="Type a name or tag"
               required
             />
+            <p className="text-sm text-muted">
+              Not on the list?{" "}
+              <Link
+                href="/admin/cattle?add=1"
+                className="font-semibold text-action underline underline-offset-2"
+              >
+                Add a new calf first
+              </Link>
+              .
+            </p>
+            <p className="text-sm text-muted">
+              Only cattle on the farm and not already on a program are listed. A calf that has left,
+              or is not born yet, does not appear.
+            </p>
           </div>
         )}
 

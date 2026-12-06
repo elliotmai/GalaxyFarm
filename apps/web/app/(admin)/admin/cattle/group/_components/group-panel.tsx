@@ -54,8 +54,9 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
-import { cowLabel, formatDay, ownerCowLabel } from "./format";
+import { cowLabel, cowLabelIn, formatDay, ownerCowLabel } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
+import { PickUpSheet } from "./pickup-sheet";
 
 /**
  * Who is in the group: each owner's drop-off and their cattle by tag, the
@@ -299,14 +300,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     else show({ message: "Could not build the invoice", tone: "danger" });
   }
 
-  async function pickUp() {
-    await api.pickUp(drop, new Date());
-    show({
-      message: `${owner?.name ?? "Owner"}'s cattle picked up`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoPickUp(drop) },
-    });
-  }
+  // The pick-up sheet: the day they went home, and which cows did.
+  const [pickingUp, setPickingUp] = useState(false);
 
   return (
     <article className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
@@ -338,7 +333,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onSite ? (
             <Button onClick={() => void finishVisit()}>Breeding day done</Button>
           ) : cows.length === 0 ? null : (
-            <Button onClick={() => void pickUp()}>Picked up</Button>
+            <Button onClick={() => setPickingUp(true)}>Picked up</Button>
           )
         ) : onSite ? null : (
           <Button variant="ghost" onClick={() => void api.undoPickUp(drop)}>
@@ -460,7 +455,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                       href={animalHref(animal)}
                       className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                     >
-                      {cowLabel(animal)}
+                      {cowLabelIn(animal, api.animals)}
                     </Link>
                     <span className="text-muted">
                       {" "}
@@ -541,7 +536,12 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </legend>
           {onFile.length === 0 ? null : (
             <div className="flex flex-col gap-2">
-              <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
+              <ReturningPicker
+                cows={onFile}
+                herd={api.animals}
+                chosen={backAgain}
+                onChange={setBackAgain}
+              />
               <div>
                 <Button
                   variant="secondary"
@@ -685,6 +685,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onClose={() => setCalfSheet(undefined)}
         />
       )}
+      {pickingUp ? <PickUpSheet api={api} drop={drop} onClose={() => setPickingUp(false)} /> : null}
     </article>
   );
 }
@@ -695,10 +696,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
  */
 function ReturningPicker({
   cows,
+  herd,
   chosen,
   onChange,
 }: {
   cows: readonly Animal[];
+  /** Every animal on file, so a tag two of them share is told apart by color. */
+  herd: readonly Animal[];
   chosen: ReadonlySet<Ulid>;
   onChange: (next: ReadonlySet<Ulid>) => void;
 }) {
@@ -716,7 +720,7 @@ function ReturningPicker({
         {shown.map((cow) => (
           <Checkbox
             key={cow.id}
-            label={cowLabel(cow)}
+            label={cowLabelIn(cow, herd)}
             checked={chosen.has(cow.id)}
             onChange={(event) => {
               const next = new Set(chosen);
@@ -1049,9 +1053,7 @@ function NewCow({
           onChange={(event) => setTag(event.target.value)}
           autoFocus
         />
-        {tag.trim() === "" ? null : (
-          <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
-        )}
+        <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
         <HerdIdentityFields
           idPrefix={`${formId}-identity`}
           value={identity}

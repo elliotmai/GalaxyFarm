@@ -176,18 +176,12 @@ function ContactSheet({
 function TurnAwaySheet({ ask, onClose }: { readonly ask: Ask; readonly onClose: () => void }) {
   const router = useRouter();
   const { show } = useToast();
-  const confirm = useConfirmDelete();
   const [busy, startTransition] = useTransition();
   const [reply, setReply] = useState("");
 
+  // The sheet is the one dialog: its own "Turn away" button is the confirmation.
+  // The ask is declined, not deleted, and the account stays.
   async function save() {
-    const ok = await confirm({
-      tier: "standard",
-      recordName: `${ask.owner.name}'s ask`,
-      entity: "ask",
-      dependents: [],
-    });
-    if (!ok) return;
     startTransition(async () => {
       const result = await turnAway(ask.id, reply);
       if (!result.ok) {
@@ -752,18 +746,19 @@ function MergeCallout({
   if (match === undefined) return null;
 
   async function merge() {
+    // The button says Merge, not Delete. The sign-up's record goes to Trash,
+    // and everything it held is moved onto the existing owner first.
+    const cows =
+      owner.cows.length === 0
+        ? ""
+        : `, ${owner.cows.length} listed cow${owner.cows.length === 1 ? "" : "s"}`;
     const ok = await confirm({
       tier: "standard",
-      recordName: `${owner.name} (new sign-up)`,
-      entity: "owner",
-      dependents: [
-        { entity: "Login and asks", label: `moved to ${match!.existingName}`, effect: "detached" },
-        ...owner.cows.map((cow) => ({
-          entity: "Listed cow",
-          label: `${cow.tag}, moved to ${match!.existingName}`,
-          effect: "detached" as const,
-        })),
-      ],
+      action: "Merge",
+      recordName: owner.name,
+      entity: "new sign-up",
+      dependents: [],
+      consequence: `Their login, asks, contact log${cows} move to ${match!.existingName}, and their details are added to that card. The duplicate goes to Trash.`,
     });
     if (!ok) return;
     startTransition(async () => {

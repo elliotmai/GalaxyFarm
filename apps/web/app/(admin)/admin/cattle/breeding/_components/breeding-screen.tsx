@@ -30,7 +30,6 @@ import {
   BREEDING_METHODS,
   predictCalfColor,
   breedingRecordSchema,
-  DEFAULT_GESTATION_DAYS,
   inferAncestorSexes,
   calvingWindow,
   daysBred,
@@ -63,8 +62,9 @@ import {
 import { PairingPlanner } from "@/app/(admin)/admin/cattle/breeding/_components/pairing-planner";
 import { animalHref } from "@/lib/animal-slug";
 import { coatResolver } from "@/lib/coat";
-import { fromDateInput, todayInput } from "@/lib/date-input";
+import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import {
   breedingSire,
@@ -139,6 +139,8 @@ export function BreedingScreen({
   // What became of each service. The link is `breedingRecordId`, written by
   // the calving flow — this screen is where it is read back.
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
+  // The farm's gestation setting: every due date, window and hint on this page.
+  const gestationDays = useGestationDays(propertyId);
 
   const breedingsApi = useMutations<BreedingRecord>(
     "breedingRecords",
@@ -215,7 +217,9 @@ export function BreedingScreen({
   const attempts = useMemo(() => serviceGroups(breedings, calvings), [breedings, calvings]);
   const attemptOf = (record: BreedingRecord) => groupOf(attempts, record);
 
-  const watched = awaitingCalving(breedings, calvings, now);
+  const watched = awaitingCalving(breedings, calvings, now, {
+    defaultGestationDays: gestationDays,
+  });
   const toRebreed = attempts.filter((attempt) => needsRebreeding(attempt));
   const openChecks = attempts
     .filter((attempt) => attempt.calving === undefined)
@@ -228,7 +232,7 @@ export function BreedingScreen({
     });
   const nextDue = breedings
     .filter((record) => record.pregCheck?.result !== "open")
-    .map((record) => projectedDueDate(record))
+    .map((record) => projectedDueDate(record, gestationDays))
     .filter((due) => due >= now)
     .sort((left, right) => left.getTime() - right.getTime())[0];
 
@@ -253,7 +257,7 @@ export function BreedingScreen({
       dependents: [
         {
           entity: "Projected due date",
-          label: formatDate(projectedDueDate(record)),
+          label: formatDate(projectedDueDate(record, gestationDays)),
           effect: "deleted" as const,
         },
         {
@@ -344,7 +348,7 @@ export function BreedingScreen({
       key: "due",
       header: "Due",
       render: (record) => (
-        <span className="gf-numeric">{formatDate(projectedDueDate(record))}</span>
+        <span className="gf-numeric">{formatDate(projectedDueDate(record, gestationDays))}</span>
       ),
     },
     {
@@ -377,7 +381,9 @@ export function BreedingScreen({
           return <Pill tone="neutral">Re-bred</Pill>;
         }
         if (record.pregCheck?.result === "open") return <Pill tone="danger">Open</Pill>;
-        if (isInCalvingWindow(record, now)) return <Pill tone="danger">Calving window</Pill>;
+        if (isInCalvingWindow(record, now, { defaultGestationDays: gestationDays })) {
+          return <Pill tone="danger">Calving window</Pill>;
+        }
         if (record.pregCheck?.result === "bred") return <Pill tone="calm">Confirmed bred</Pill>;
         const due = pregCheckDue(record);
         if (due !== undefined && due <= now) return <Pill tone="action">Preg check due</Pill>;
@@ -450,7 +456,7 @@ export function BreedingScreen({
         <PageHeader
           eyebrow="Cattle"
           title="Breeding log"
-          subtitle={`${breedings.length} bred · ${DEFAULT_GESTATION_DAYS}-day gestation`}
+          subtitle={`${breedings.length} bred · ${gestationDays}-day gestation`}
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
@@ -505,7 +511,9 @@ export function BreedingScreen({
                   <Section title="In the calving window" description="Due date ± a fortnight.">
                     <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
                       {watched.map((record) => {
-                        const window = calvingWindow(record);
+                        const window = calvingWindow(record, {
+                          defaultGestationDays: gestationDays,
+                        });
                         const dam = damOf(record);
                         return (
                           <li key={record.id} className="flex flex-col gap-0.5 px-density py-3">
@@ -518,7 +526,7 @@ export function BreedingScreen({
                             )}
                             <span className="text-sm text-muted">
                               Day {daysBred(record, now)} · due{" "}
-                              {formatDate(projectedDueDate(record))} · window{" "}
+                              {formatDate(projectedDueDate(record, gestationDays))} · window{" "}
                               {formatDate(window.from)} – {formatDate(window.to)} · {record.method}
                             </span>
                           </li>
@@ -572,6 +580,7 @@ export function BreedingScreen({
           api={breedingsApi}
           strawsApi={strawsApi}
           profiles={profiles}
+          gestationDays={gestationDays}
           rebreedFrom={rebreedFrom}
           onAnswerNothing={() => setRebreedFrom(undefined)}
           onDone={stopRecording}
@@ -625,6 +634,7 @@ function AddBreeding({
   api,
   strawsApi,
   profiles,
+  gestationDays,
   rebreedFrom,
   onAnswerNothing,
   onDone,
@@ -637,6 +647,8 @@ function AddBreeding({
   /** The tank, so drawing a straw takes it off the count (§5.2).  */
   readonly strawsApi: ReturnType<typeof useMutations<SemenInventory>>;
   readonly profiles: readonly CattleProfile[];
+  /** The farm's gestation setting, the default for a blank gestation field. */
+  readonly gestationDays: number;
   /** The service that came back open, when this form is answering one. */
   readonly rebreedFrom?: BreedingRecord | undefined;
   /** Keeps the panel open but stops it answering the open service. */
@@ -750,14 +762,17 @@ function AddBreeding({
       : {
           due: projectedDueDate(
             { date: bredOn, gestationDays: gestation === "" ? undefined : Number(gestation) },
-            DEFAULT_GESTATION_DAYS,
+            gestationDays,
           ),
           // Both dates off the one reading of the field, rather than parsing
           // it again down in the markup where the guard above cannot reach.
-          opens: calvingWindow({
-            date: bredOn,
-            gestationDays: gestation === "" ? undefined : Number(gestation),
-          }).from,
+          opens: calvingWindow(
+            {
+              date: bredOn,
+              gestationDays: gestation === "" ? undefined : Number(gestation),
+            },
+            { defaultGestationDays: gestationDays },
+          ).from,
         };
 
   /**
@@ -824,7 +839,9 @@ function AddBreeding({
       const tank = chosenStraw === undefined ? "" : await drawFromTank(chosenStraw);
 
       onDone();
-      show({ message: `Bred. Due ${formatDate(projectedDueDate(result.value))}${tank}` });
+      show({
+        message: `Bred. Due ${formatDate(projectedDueDate(result.value, gestationDays))}${tank}`,
+      });
     } finally {
       setBusy(false);
     }
@@ -940,7 +957,7 @@ function AddBreeding({
           />
           <TextInput
             label="Gestation days"
-            hint={`Blank = ${DEFAULT_GESTATION_DAYS}`}
+            hint={`Blank = ${gestationDays}`}
             type="number"
             value={gestation}
             onChange={(event) => setGestation(event.target.value)}
@@ -1013,36 +1030,77 @@ function PregCheckPanel({
   readonly onDone: () => void;
 }) {
   const { show } = useToast();
-  const [result, setResult] = useState<PregCheckResult>("bred");
+  // Nothing preselected: the result is what the vet or scan said, so it is
+  // chosen, not assumed. The date is the day of the check, which may not be today.
+  const [result, setResult] = useState<PregCheckResult | "">("");
   const [method, setMethod] = useState<PregCheckMethod>("ultrasound");
+  const [date, setDate] = useState(() => todayInput());
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
 
   async function save() {
-    await api.update(record.id, {
-      pregCheck: { date: new Date(), result, method },
-    } as Partial<BreedingRecord>);
-    onDone();
-    show({ message: result === "open" ? "Recorded open" : "Recorded bred" });
+    setError(undefined);
+    if (result === "") {
+      setError("Choose the result");
+      return;
+    }
+    const when = fromDateInput(date);
+    if (when === undefined) {
+      setError("Say what day the check was");
+      return;
+    }
+    if (date < toDateInput(record.date)) {
+      setError(`A check cannot be before the breeding on ${formatDate(record.date)}`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const saved = await api.update(record.id, {
+        pregCheck: { date: when, result, method },
+      } as Partial<BreedingRecord>);
+      if (!saved.ok) {
+        setError("Could not save that");
+        return;
+      }
+      onDone();
+      show({ message: result === "open" ? "Recorded open" : "Recorded bred" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <Modal
       title={`${record.pregCheck === undefined ? "Preg check" : "Re-check"} · ${damName}`}
-      description={`Bred ${formatDate(record.date)}. Recorded as today.`}
+      description={`Bred ${formatDate(record.date)}. Choose the result and the day of the check.`}
       placement="side"
       onClose={onDone}
       footer={
         <>
-          <Button variant="primary" onClick={() => void save()}>
+          <Button variant="primary" busy={busy} onClick={() => void save()}>
             Save
           </Button>
           <Button onClick={onDone}>Cancel</Button>
         </>
       }
     >
+      {error === undefined ? null : (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {error}
+        </p>
+      )}
+      <TextInput
+        label="Date of the check"
+        type="date"
+        value={date}
+        onChange={(event) => setDate(event.target.value)}
+        required
+      />
       <Select
         label="Result"
         value={result}
-        onChange={(event) => setResult(event.target.value as PregCheckResult)}
+        placeholder="Choose a result"
+        onChange={(event) => setResult(event.target.value as PregCheckResult | "")}
         options={toOptions(PREG_CHECK_RESULTS)}
       />
       <Select

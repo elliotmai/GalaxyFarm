@@ -3,14 +3,13 @@
 import { useState } from "react";
 
 import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
-import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
+import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   breedingBatches,
   catchList,
   phaseOf,
   protocolTimeline,
   type CatchJob,
-  type GroupDropOff,
   type GroupFacts,
   STEP_LABELS,
 } from "@galaxy-farm/module-cattle";
@@ -19,6 +18,7 @@ import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
 import { batchLabel, cowLabel, formatDay, formatTime, ownerCowLabel, ownerSurname } from "./format";
+import { PickUpSheet } from "./pickup-sheet";
 import type { GroupApi } from "./use-group";
 
 /**
@@ -237,20 +237,14 @@ function PickupJob({
   job: Extract<CatchJob<Animal>, { kind: "pickup" }>;
   api: GroupApi;
 }) {
-  const { show } = useToast();
   const due = new Set(job.cows.map((cow) => cow.id));
   const drops = api.drops.filter(
     (drop) => drop.pickedUpOn === undefined && drop.animalIds.some((id) => due.has(id)),
   );
 
-  async function pickedUp(drop: GroupDropOff, owner: Contact | undefined) {
-    await api.pickUp(drop, new Date());
-    show({
-      message: `${owner?.name ?? "Owner"}'s cattle picked up`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoPickUp(drop) },
-    });
-  }
+  // The drop-off whose pick-up sheet is open, if any.
+  const [sheetFor, setSheetFor] = useState<Ulid | undefined>(undefined);
+  const sheetDrop = drops.find((drop) => drop.id === sheetFor);
 
   return (
     <Section title="Pick up" description="Owners due back for their cattle.">
@@ -267,13 +261,16 @@ function PickupJob({
                 <span className="text-density font-semibold">{owner?.name ?? "Owner"}</span>
                 <span className="text-sm text-muted">{cows.map(cowLabel).join(", ")}</span>
               </span>
-              <Button variant="primary" onClick={() => void pickedUp(drop, owner)}>
+              <Button variant="primary" onClick={() => setSheetFor(drop.id)}>
                 Picked up
               </Button>
             </li>
           );
         })}
       </ul>
+      {sheetDrop === undefined ? null : (
+        <PickUpSheet api={api} drop={sheetDrop} onClose={() => setSheetFor(undefined)} />
+      )}
     </Section>
   );
 }

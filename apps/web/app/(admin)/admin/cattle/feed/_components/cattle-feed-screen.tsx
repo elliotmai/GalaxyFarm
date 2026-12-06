@@ -55,6 +55,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+import { amountWords } from "@/lib/feed-lines";
 
 /**
  * What the cattle get fed (spec §5.1, §5.3, issue #18).
@@ -250,7 +251,7 @@ export function CattleFeedScreen({
                   notes={plan.lines
                     .map(
                       (line) =>
-                        `${line.amount.amount} ${line.amount.unit} ${nameOfFeed(line.feedTypeId)}, ${line.frequency.replace(/_/g, " ")}`,
+                        `${amountWords(line.amount.amount, line.amount.unit)} ${nameOfFeed(line.feedTypeId)}, ${line.frequency.replace(/_/g, " ")}`,
                     )
                     .join(" · ")}
                   chip={

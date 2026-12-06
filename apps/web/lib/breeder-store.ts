@@ -22,7 +22,7 @@ import {
   currentGroup,
   groupCattle,
   heatRecordSchema,
-  liveHeat,
+  openHeat,
   needsBred,
   breedingBatches,
   phaseOf,
@@ -398,7 +398,8 @@ export async function breederView(
 
   const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId });
   const cows = groupCattle(facts).map((cow): BreederCow => {
-    const heat = liveHeat(facts, cow.id, wallNow);
+    // A cow bred this round is not standing any more, whatever she was seen doing.
+    const heat = openHeat(facts, cow.id, wallNow);
     return {
       id: cow.id,
       tag: tagOf(cow),

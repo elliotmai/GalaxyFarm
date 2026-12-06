@@ -79,6 +79,7 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
   const away = where.kind === "gone" ? "Went home" : "At home";
+  const wentHome = where.kind === "gone" ? where.wentHome : undefined;
   return (
     <div className="flex flex-col rounded-density border border-rule bg-panel">
       <Link
@@ -106,9 +107,11 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
           >
             {where.kind === "here"
               ? "Here now"
-              : where.lastHere === undefined
-                ? away
-                : `${away}, last seen ${dateWords(where.lastHere)}`}
+              : wentHome !== undefined
+                ? `Went home ${dateWords(wentHome)}`
+                : where.lastHere === undefined
+                  ? away
+                  : `${away}, last seen ${dateWords(where.lastHere)}`}
           </span>
         </span>
       </Link>
@@ -455,7 +458,7 @@ export function CustomerPage({
                 {[
                   { title: "On the farm", members: here },
                   { title: "At home", members: home },
-                  { title: "Went home for good", members: gone },
+                  { title: "Went home", members: gone },
                 ]
                   .filter((part) => part.members.length > 0)
                   .map((part) => (

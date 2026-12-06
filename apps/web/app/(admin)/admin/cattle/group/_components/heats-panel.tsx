@@ -9,13 +9,16 @@ import {
   bredInGroup,
   carrying,
   groupCattle,
-  liveHeat,
   needsBred,
+  openHeat,
+  tankLocation,
   type GroupFacts,
 } from "@galaxy-farm/module-cattle";
 
+import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
+import type { BreederStraw } from "@/lib/breeder-store";
 
 import {
   cowLabel,
@@ -24,9 +27,10 @@ import {
   nowInput,
   ownerCowLabel,
   TAG_TILE,
+  tagDetailIn,
 } from "./format";
 import { heatReport } from "./heat-report";
-import type { GroupApi, HeatKind } from "./use-group";
+import type { BredChoice, GroupApi, HeatKind } from "./use-group";
 
 /**
  * Heat checks: every cow in the group by tag. Tap her tag, then say what was
@@ -36,6 +40,9 @@ import type { GroupApi, HeatKind } from "./use-group";
 export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
   const { show } = useToast();
   const [picked, setPicked] = useState<Ulid | undefined>(undefined);
+  // Whether the bull picker is open for the picked cow. Only the picker's
+  // Breed button marks her bred, the same as on the breeder's page.
+  const [choosing, setChoosing] = useState(false);
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
@@ -46,6 +53,14 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const herd = groupCattle(facts);
   const { inHeat, watch } = needsBred(facts, now);
   const cow = herd.find((candidate) => candidate.id === picked);
+  // The picker's rows: the straws in our tank, as the breeder's page lists them.
+  const tank: BreederStraw[] = api.tank.map((straw) => ({
+    id: straw.id,
+    sireName: straw.sireName,
+    strawsOnHand: straw.strawsOnHand,
+    where: tankLocation(straw),
+    ...(straw.ownerContactId === undefined ? {} : { ownerId: straw.ownerContactId }),
+  }));
   // Ours first, then each owner's: in the pen they stand in their owner's
   // bunch, and two owners can both have a cow tagged 12.
   const herdByOwner = [
@@ -101,10 +116,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     setWhen("");
   }
 
-  async function bred() {
+  async function bred(choice: BredChoice) {
     if (cow === undefined) return;
     setBusy(true);
-    const result = await api.markBred(cow.id, at());
+    const result = await api.markBred(cow.id, at(), choice);
     setBusy(false);
     if (!result.ok) {
       show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
@@ -116,6 +131,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
       action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
     });
     setPicked(undefined);
+    setChoosing(false);
     setWhen("");
   }
 
@@ -146,7 +162,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                   const done =
                     carrying(facts, candidate.id) ||
                     bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
-                  const hot = liveHeat(facts, candidate.id, now);
+                  const hot = openHeat(facts, candidate.id, now);
                   const chosen = candidate.id === picked;
                   // Said in words as well as color, so it reads in sun glare
                   // and to anybody who can't tell the red from the blue.
@@ -164,7 +180,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       type="button"
                       aria-pressed={chosen}
                       aria-label={`${cowLabel(candidate)}${state === undefined ? "" : `, ${state}`}`}
-                      onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                      onClick={() => {
+                        setPicked(chosen ? undefined : candidate.id);
+                        setChoosing(false);
+                      }}
                       className={[
                         TAG_TILE,
                         chosen
@@ -179,6 +198,11 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       ].join(" ")}
                     >
                       <EarTag animal={candidate} />
+                      {tagDetailIn(candidate, api.animals) === undefined ? null : (
+                        <span className="px-2 text-center text-xs text-muted">
+                          {tagDetailIn(candidate, api.animals)}
+                        </span>
+                      )}
                       {state === undefined && !chosen ? null : (
                         <span
                           className={[
@@ -214,17 +238,19 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
               </span>
             ) : null}
           </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Button variant="primary" block busy={busy} onClick={() => void heat("standing")}>
-              Seen standing
-            </Button>
-            <Button block disabled={busy} onClick={() => void heat("patch")}>
-              Heat patch rubbed
-            </Button>
-            <Button block disabled={busy} onClick={() => void bred()}>
-              Bred her
-            </Button>
-          </div>
+          {choosing ? null : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <Button variant="primary" block busy={busy} onClick={() => void heat("standing")}>
+                Seen standing
+              </Button>
+              <Button block disabled={busy} onClick={() => void heat("patch")}>
+                Heat patch rubbed
+              </Button>
+              <Button block disabled={busy} onClick={() => setChoosing(true)}>
+                Bred her
+              </Button>
+            </div>
+          )}
           <TextInput
             label="When"
             hint="Leave blank for right now."
@@ -233,6 +259,28 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
             max={nowInput()}
             onChange={(event) => setWhen(event.target.value)}
           />
+          {choosing ? (
+            <BullPicker
+              cow={{
+                id: cow.id,
+                tag: cow.tagNumber ?? cow.name ?? "No tag",
+                label: cowLabel(cow),
+                ownerId: cow.ownerId,
+                strawId: api.plannedFor(cow.id)?.semenInventoryId,
+                sire: api.plannedFor(cow.id)?.sireName,
+              }}
+              tank={tank}
+              mode="breed"
+              pending={busy}
+              onSubmit={(choice) =>
+                void bred({
+                  ...(choice.strawId === undefined ? {} : { strawId: choice.strawId as Ulid }),
+                  ...(choice.note === undefined ? {} : { note: choice.note }),
+                })
+              }
+              onCancel={() => setChoosing(false)}
+            />
+          ) : null}
         </div>
       )}
 
@@ -271,7 +319,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                   <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
                 <Button
-                  onClick={() => setPicked(hot.id)}
+                  onClick={() => {
+                    setPicked(hot.id);
+                    setChoosing(true);
+                  }}
                   aria-label={`Mark ${ownerCowLabel(hot, api.contacts)} bred`}
                 >
                   Mark bred

@@ -37,6 +37,7 @@ import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { AnimalListRow } from "@/app/(admin)/admin/animals/_components/animal-list-row";
 import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -95,6 +96,7 @@ export function AnimalsScreen({
   readonly actions?: readonly QuickAction[];
 }) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
   const { records: animals, loading } = useRecords<Animal>("animals", query);
   const { records: flocks, loading: flocksLoading } = useRecords<Flock>("flocks", query);
   const { records: adjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
@@ -154,9 +156,22 @@ export function AnimalsScreen({
         breedings,
         calvings,
         eggLogs,
+        defaultGestationDays: gestationDays,
         now,
       }),
-    [animals, flocks, adjustments, zones, assignments, health, breedings, calvings, eggLogs, now],
+    [
+      animals,
+      flocks,
+      adjustments,
+      zones,
+      assignments,
+      health,
+      breedings,
+      calvings,
+      eggLogs,
+      gestationDays,
+      now,
+    ],
   );
 
   const mine = group === "" ? entries : entries.filter((entry) => entry.group === group);

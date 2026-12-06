@@ -76,6 +76,8 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { animalHref, animalTitle } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
+import { herdMatchesSearch } from "@/lib/herd-search";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 import { ageLabel, flagFor, HerdRow } from "./herd-row";
@@ -211,7 +213,10 @@ export function HerdScreen({
    * exception: whoever is standing in it is in it, so a pen shows both.
    */
   const [whose, setWhose] = useState<Whose>("ours");
-  const { records: all, loading } = useRecords<Animal>("animals", { propertyId, search });
+  // The search is done here, not in the store: it has to find a name with its
+  // accents, a tag written as "tag 75", an owner, and cattle that have left.
+  const searching = search.trim() !== "";
+  const { records: all, loading } = useRecords<Animal>("animals", { propertyId });
   // The herd unsearched, for the headcount, the class chips and the alert. A
   // count that shrank while somebody typed a name would stop being a count.
   const { records: everyone } = useRecords<Animal>("animals", { propertyId });
@@ -302,18 +307,23 @@ export function HerdScreen({
   // a calving entered or corrected moves her without anything else to remember.
   const calved = useMemo(() => damsThatHaveCalved(calvings, breedings), [calvings, breedings]);
 
+  // The farm's own gestation length (Settings), for every projected due date.
+  const gestationDays = useGestationDays(propertyId);
+
   // When each cow inside her calving window is due — the earliest, should a
   // record ever leave her with two. Built from `awaitingCalving` so a cow that
   // has calved drops off the list instead of being "due" with a calf at side.
   const dueByAnimal = useMemo(() => {
     const map = new Map<Ulid, Date>();
-    for (const record of awaitingCalving(ourBreedings(breedings, everyone), calvings, asOf)) {
-      const due = projectedDueDate(record);
+    for (const record of awaitingCalving(ourBreedings(breedings, everyone), calvings, asOf, {
+      defaultGestationDays: gestationDays,
+    })) {
+      const due = projectedDueDate(record, gestationDays);
       const was = map.get(record.damId);
       if (was === undefined || due < was) map.set(record.damId, due);
     }
     return map;
-  }, [breedings, everyone, calvings, asOf]);
+  }, [breedings, everyone, calvings, asOf, gestationDays]);
   const classOf = (animal: Animal) =>
     cattleClass(animal, asOf, { hasCalved: calved.has(animal.id) });
 
@@ -367,7 +377,20 @@ export function HerdScreen({
   );
 
   const animals = cattle.filter((animal) => {
-    if (!onSide(animal)) return false;
+    // A search looks at both sides and at cattle that have left, so a departed
+    // customer's cow is found by name or tag rather than only on her owner's
+    // page. The counts above stay on the side being looked at.
+    if (!searching && !onSide(animal)) return false;
+    if (
+      searching &&
+      !herdMatchesSearch(
+        animal,
+        search,
+        animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId),
+      )
+    ) {
+      return false;
+    }
     if (
       filters.zoneId !== "" &&
       !(openZonesByAnimal.get(animal.id)?.has(filters.zoneId as Ulid) ?? false)
@@ -813,7 +836,7 @@ export function HerdScreen({
           <TextInput
             label="Search"
             hideLabel
-            placeholder="Name, tag, or notes"
+            placeholder="Name, tag, color, owner, or notes"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -931,7 +954,7 @@ export function HerdScreen({
                 ? "None of their cattle are here now. Each customer's whole herd is on their page in People."
                 : "Add the herd here. Breeding, health, and feed all hang off these records."
               : search !== ""
-                ? "Search looks at name, tag number, and notes."
+                ? "Search looks at name, tag, color, owner and notes, and includes cattle that have left."
                 : undefined
           }
           {...(herd.length === 0 && whose === "customers" && !penView

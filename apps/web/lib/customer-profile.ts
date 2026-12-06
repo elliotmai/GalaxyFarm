@@ -1,5 +1,6 @@
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
+  calvesAtSide,
   dropHead,
   draftTotalCents,
   type BreedingGroup,
@@ -25,8 +26,15 @@ import { toDateInput } from "@/lib/date-input";
 export type Where =
   | { readonly kind: "here"; readonly groupName: string; readonly pickUpOn?: Date | undefined }
   | { readonly kind: "home"; readonly lastHere?: Date | undefined }
-  /** Went home for good: sold, died or left, per the records. */
-  | { readonly kind: "gone"; readonly lastHere?: Date | undefined };
+  /**
+   * Went home: sold, died or left, per the records. `wentHome` is the day of
+   * the pick-up that took her (or her calf) home, when one is on file.
+   */
+  | {
+      readonly kind: "gone";
+      readonly lastHere?: Date | undefined;
+      readonly wentHome?: Date | undefined;
+    };
 
 /** One breeding of one cow: when, to which bull, and where we read it. */
 export interface CowBreeding {
@@ -131,6 +139,19 @@ export function customerProfile(
       .filter((id) => id !== undefined),
   );
 
+  // The day each cow went home on a pick-up: her own drop-off's, or her calf's
+  // (a calf at side is on the drop-off's plan, not among its cows).
+  const wentHomeOf = new Map<string, Date>();
+  for (const drop of drops) {
+    if (drop.pickedUpOn === undefined) continue;
+    for (const id of [...drop.animalIds, ...calvesAtSide(drop).values()]) {
+      const held = wentHomeOf.get(id);
+      if (held === undefined || time(held) < time(drop.pickedUpOn)) {
+        wentHomeOf.set(id, drop.pickedUpOn);
+      }
+    }
+  }
+
   const herd: HerdMember[] = mine.map((animal) => {
     const here = drops.find((drop) => isHere(drop, now) && drop.animalIds.includes(animal.id));
     const breedings = breedingsOf(animal.id, theirHistory, records.breedings);
@@ -150,7 +171,10 @@ export function customerProfile(
     return {
       animal,
       breedings,
-      where: { kind: animal.status === "departed" ? "gone" : "home", lastHere: seen },
+      where:
+        animal.status === "departed"
+          ? { kind: "gone", lastHere: seen, wentHome: wentHomeOf.get(animal.id) }
+          : { kind: "home", lastHere: seen },
     };
   });
 
@@ -163,8 +187,9 @@ export function customerProfile(
   const invoices = records.invoices.filter((draft) => live(draft) && draft.ownerId === contact.id);
   const toEnter = invoices.filter((draft) => draft.status !== "entered");
 
+  // An empty line (no straws left) is not in our tank, so it is not counted.
   const ownSemen = records.semen
-    .filter((line) => live(line) && line.ownerContactId === contact.id)
+    .filter((line) => live(line) && line.ownerContactId === contact.id && line.strawsOnHand > 0)
     .sort((a, b) => b.strawsOnHand - a.strawsOnHand || a.sireName.localeCompare(b.sireName));
 
   const loggedDays = new Set(

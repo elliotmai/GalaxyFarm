@@ -106,6 +106,12 @@ export interface UpcomingDate {
   readonly label: string;
   readonly from: Date;
   readonly to?: Date | undefined;
+  /**
+   * For a protocol step: done only when every one of their cows in the group
+   * has it in the step log. Unset for a day that is not a step (breeding days),
+   * which is done once its day has gone.
+   */
+  readonly done?: boolean | undefined;
 }
 
 /** One of their cows in a group: the sire, and whether they can still change it. */
@@ -168,6 +174,7 @@ const EMPTY = { animals: [], cows: [], groups: [], pastGroups: [], requests: [] 
 function scheduleOf(
   group: Pick<BreedingGroup, "startsOn">,
   drops: readonly Pick<GroupDropOff, "service" | "ownerPullsCidrs" | "breedingOn">[],
+  stepDone: (step: ProtocolStepKey) => boolean,
 ): UpcomingDate[] {
   // Two loads in one group can differ: a step any of them leaves to the owner
   // is shown as theirs, so it is never missed.
@@ -184,8 +191,13 @@ function scheduleOf(
     {
       label: `${who(theirs.includes("cidr_in"))}CIDR in`,
       from: groupDay(group, STEP_DAYS.cidr_in),
+      done: stepDone("cidr_in"),
     },
-    { label: day7, from: groupDay(group, STEP_DAYS.cidr_out) },
+    {
+      label: day7,
+      from: groupDay(group, STEP_DAYS.cidr_out),
+      done: stepDone("cidr_out") && stepDone("lutalyse"),
+    },
     drop?.service === "on_site" && drop.breedingOn !== undefined
       ? { label: "The farm comes to breed them", from: drop.breedingOn }
       : {
@@ -360,6 +372,9 @@ export async function customerView(
         })),
       );
       const onSite = groupDrops.find((drop) => drop.service === "on_site");
+      const cowsInGroup = [...new Set(groupDrops.flatMap((drop) => drop.animalIds))].filter((id) =>
+        theirIds.has(id),
+      );
       return {
         id: group.id,
         name: group.name,
@@ -383,7 +398,18 @@ export async function customerView(
         droppedOffOn: earliest(groupDrops.map((drop) => drop.droppedOffOn)),
         pickedUpOn: allPickedUp ? latestOf(groupDrops.map((drop) => drop.pickedUpOn)) : undefined,
         pickUpOn: latestOf(groupDrops.map((drop) => drop.pickUpOn)),
-        schedule: scheduleOf(group, groupDrops),
+        schedule: scheduleOf(
+          group,
+          groupDrops,
+          (step) =>
+            // Done only from the step log: each of their cows in this group has it.
+            cowsInGroup.length > 0 &&
+            cowsInGroup.every((animalId) =>
+              steps.some(
+                (log) => log.groupId === group.id && log.animalId === animalId && log.step === step,
+              ),
+            ),
+        ),
       };
     })
     .filter((group): group is CustomerGroup => group !== undefined);

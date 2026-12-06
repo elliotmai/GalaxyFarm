@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 
-import type { Ulid } from "@galaxy-farm/core";
+import { can, type Ulid } from "@galaxy-farm/core";
 
 import { Dashboard } from "@/app/(admin)/admin/_components/dashboard";
 import type { PeopleNames } from "@/app/(admin)/admin/_components/chores-card";
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
+import { openAskSummary, type OpenAskSummary } from "@/lib/customer-flow-store";
 import { listDevices } from "@/lib/device-store";
 import { listUsers } from "@/lib/user-store";
 import { listNotes } from "@/lib/office-store";
@@ -66,6 +67,21 @@ async function officeNotes(propertyId: Ulid): Promise<OfficeNotes> {
   }
 }
 
+/**
+ * Customer requests waiting on the farm, for "Needs you". Only for people who
+ * can answer them (the Requests screen's own rule). Never rejects.
+ */
+async function openAsks(propertyId: Ulid, mayAnswer: boolean): Promise<OpenAskSummary> {
+  const none: OpenAskSummary = { count: 0, lines: [], unavailable: false };
+  if (!mayAnswer) return none;
+  try {
+    return await withDeadline(openAskSummary(propertyId), "the customer requests");
+  } catch (error) {
+    console.error("[today:asks]", error);
+    return { count: 0, lines: [], unavailable: true };
+  }
+}
+
 export default async function AdminHomePage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
@@ -76,6 +92,7 @@ export default async function AdminHomePage() {
       actorId={actor.id}
       names={peopleNames(actor.propertyId)}
       office={officeNotes(actor.propertyId)}
+      asks={openAsks(actor.propertyId, can(actor, "records.write", new Date()))}
     />
   );
 }

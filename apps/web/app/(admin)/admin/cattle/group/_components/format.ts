@@ -115,3 +115,36 @@ export function batchLabel(at: Date, late: boolean, now: Date): string {
         : rounded.toLocaleDateString(undefined, { weekday: "long" });
   return `Breed at ${time} ${day}`;
 }
+
+/**
+ * Color and marks, when another cow in the same herd carries the same tag
+ * (Eli, 2026-12-05): the tag alone then says nothing about which one is meant.
+ * Undefined when the tag is unique, or there is no tag to share.
+ */
+export function tagDetailIn(
+  cow: Pick<Animal, "id" | "tagNumber" | "tagColor" | "color" | "marks" | "ownerId">,
+  herd: readonly Pick<Animal, "id" | "tagNumber" | "ownerId">[],
+): string | undefined {
+  const tag = cow.tagNumber?.trim().toLowerCase();
+  if (tag === undefined || tag === "") return undefined;
+  const shared = herd.some(
+    (other) =>
+      other.id !== cow.id &&
+      other.ownerId === cow.ownerId &&
+      other.tagNumber?.trim().toLowerCase() === tag,
+  );
+  if (!shared) return undefined;
+  const detail = [cow.tagColor, cow.color, cow.marks].filter(
+    (part) => part !== undefined && part !== "",
+  );
+  return detail.length === 0 ? undefined : detail.join(", ");
+}
+
+/** `cowLabel`, with the color and marks added where the tag is shared. */
+export function cowLabelIn(
+  cow: Pick<Animal, "id" | "tagNumber" | "name" | "tagColor" | "color" | "marks" | "ownerId">,
+  herd: readonly Pick<Animal, "id" | "tagNumber" | "ownerId">[],
+): string {
+  const detail = tagDetailIn(cow, herd);
+  return detail === undefined ? cowLabel(cow) : `${cowLabel(cow)} · ${detail}`;
+}

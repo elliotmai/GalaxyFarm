@@ -20,6 +20,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 import { atNoon, DetailsForm, todayValue, whoLine, type DetailsProps } from "./log-parts";
@@ -52,6 +53,7 @@ function formatDate(value: Date | undefined): string {
 
 export function CalvingDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
   const { records: everyone } = useRecords<Animal>("animals", query);
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
@@ -163,7 +165,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
           {service === undefined
             ? "No service on file — the sire stays blank, not guessed."
             : `Sire from the ${service.method} service on ${formatDate(service.date)}. ` +
-              describeGestation(service, atNoon(date))}
+              describeGestation(service, atNoon(date), gestationDays)}
         </p>
       )}
       <TextInput

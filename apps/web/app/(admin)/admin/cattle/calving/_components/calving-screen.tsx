@@ -51,6 +51,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { todayInput } from "@/lib/date-input";
 
@@ -81,6 +82,13 @@ function formatDate(value: Date | undefined): string {
 const LINK =
   "font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
 
+/** Statuses that mean the farm no longer has the cow: no calving is recorded for her here. */
+const LEFT_THE_FARM: Readonly<Partial<Record<Animal["status"], string>>> = {
+  sold: "sold",
+  deceased: "dead",
+  processed: "processed",
+};
+
 const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
   1: "1 — unassisted",
   2: "2 — easy pull",
@@ -97,6 +105,7 @@ export function CalvingScreen({
   readonly actorId: Ulid;
 }) {
   const params = useSearchParams();
+  const gestationDays = useGestationDays(propertyId);
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings, loading } = useRecords<CalvingRecord>("calvingRecords", {
@@ -137,7 +146,9 @@ export function CalvingScreen({
       animal.species === "cattle" && animal.sex === "female" && animal.status === "active",
   );
 
-  const watching = awaitingCalving(ourBreedings(breedings, animals), calvings, now);
+  const watching = awaitingCalving(ourBreedings(breedings, animals), calvings, now, {
+    defaultGestationDays: gestationDays,
+  });
   const live = calvings.filter((record) => producedLiveCalf(record));
 
   async function remove(record: CalvingRecord) {
@@ -336,7 +347,7 @@ export function CalvingScreen({
                         </Link>
                       )}
                       <span className="text-sm text-muted">
-                        Due {formatDate(projectedDueDate(record))}
+                        Due {formatDate(projectedDueDate(record, gestationDays))}
                       </span>
                     </span>
                     <Button
@@ -381,6 +392,8 @@ export function CalvingScreen({
         <RecordCalving
           key={recordingFor}
           dams={dams}
+          animals={animals}
+          gestationDays={gestationDays}
           existingTags={tagsInUse}
           breedings={breedings}
           calvings={calvings}
@@ -416,6 +429,8 @@ export function CalvingScreen({
  */
 function RecordCalving({
   dams,
+  animals,
+  gestationDays,
   existingTags,
   breedings,
   calvings,
@@ -426,6 +441,10 @@ function RecordCalving({
   onDamLevel,
 }: {
   readonly dams: readonly Animal[];
+  /** Every animal on file, so a dam who has left the farm can be named as such. */
+  readonly animals: readonly Animal[];
+  /** The farm's gestation setting, the default for a service with none of its own. */
+  readonly gestationDays: number;
   /** Every tag on the property, so the next calf number skips the ones in use. */
   readonly existingTags: readonly (string | undefined)[];
   readonly breedings: readonly BreedingRecord[];
@@ -457,6 +476,10 @@ function RecordCalving({
   const [outcome, setOutcome] = useState<CalvingOutcome | undefined>();
 
   const dam = dams.find((animal) => animal.id === damId);
+  // A cow who has left the farm is not on the picker, but a form opened on her
+  // (a link, or a stale pick) must say so rather than save a calving for her.
+  const damOnFile = animals.find((animal) => animal.id === damId);
+  const damLeft = damOnFile === undefined ? undefined : LEFT_THE_FARM[damOnFile.status];
   const service =
     damId === ""
       ? undefined
@@ -475,6 +498,12 @@ function RecordCalving({
 
     if (damId === "") {
       setError("Choose the cow that calved");
+      return;
+    }
+    if (damOnFile !== undefined && LEFT_THE_FARM[damOnFile.status] !== undefined) {
+      setError(
+        `${displayName(damOnFile)} is ${LEFT_THE_FARM[damOnFile.status]}. A calving is only recorded for a cow still on the farm.`,
+      );
       return;
     }
     const liveCalf = vigor !== "stillborn";
@@ -576,13 +605,24 @@ function RecordCalving({
           options={dams.map((animal) => ({ value: animal.id, label: displayName(animal) }))}
           required
         />
+        {damOnFile === undefined || damLeft === undefined ? null : (
+          <p role="alert" className="-mt-2 text-sm font-semibold text-danger">
+            {displayName(damOnFile)} is {damLeft}. This calving cannot be saved.
+          </p>
+        )}
+        {damOnFile === undefined || damOnFile.status !== "departed" ? null : (
+          <p className="-mt-2 text-sm text-muted">
+            {displayName(damOnFile)} has gone home. Record her calving here only if she calved on
+            the farm.
+          </p>
+        )}
         {/* Where the calf's sire will come from, said before it is saved. */}
         {damId === "" ? null : (
           <p className="-mt-2 text-sm text-muted">
             {service === undefined
               ? "No service on file — the sire stays blank, not guessed."
               : `Sire from the ${service.method} service on ${formatDate(service.date)}. ` +
-                `${describeGestation(service, new Date(`${date}T12:00:00`))}`}
+                `${describeGestation(service, new Date(`${date}T12:00:00`), gestationDays)}`}
           </p>
         )}
         <TextInput

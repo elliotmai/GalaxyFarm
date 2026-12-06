@@ -1,5 +1,8 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
+import { isSellable } from "@/lib/cattle-sale";
+import { canRecordDeath, canTestFertility } from "@/lib/herd-events";
+
 /**
  * What the ＋ Log flow can write, and who each kind is for.
  *
@@ -20,6 +23,9 @@ export const LOG_KINDS = [
   "eggs",
   "feeding",
   "supplies",
+  "sale",
+  "death",
+  "fertility",
 ] as const;
 
 export type LogKind = (typeof LOG_KINDS)[number];
@@ -31,7 +37,7 @@ export function isLogKind(value: string | null | undefined): value is LogKind {
 /**
  * The tiles on step 1, in the mockup's order.
  *
- * Nine tiles for eleven kinds: heat and breeding are one trip to the cow, and
+ * Twelve tiles for fourteen kinds: heat and breeding are one trip to the cow, and
  * a note and a photo are both "anything else". Each pair shares step 2's
  * animals, and step 3 switches between the two without going back.
  */
@@ -51,6 +57,9 @@ export const TILES: readonly {
   { kind: "eggs", label: "Eggs", hint: "Today’s basket" },
   { kind: "supplies", label: "Feed or supplies in", hint: "Restock the shed" },
   { kind: "note", label: "Note or photo", hint: "Anything else", also: ["photo"] },
+  { kind: "sale", label: "Sale", hint: "Sold to a buyer" },
+  { kind: "death", label: "Death", hint: "Died or put down" },
+  { kind: "fertility", label: "Fertility test", hint: "Bull breeding exam" },
 ];
 
 /** The heading for a kind, as step 2 and step 3 say it. */
@@ -66,6 +75,9 @@ export const KIND_LABELS: Readonly<Record<LogKind, string>> = {
   eggs: "Eggs",
   feeding: "Feeding",
   supplies: "Feed or supplies in",
+  sale: "Sale",
+  death: "Death",
+  fertility: "Fertility test",
 };
 
 /**
@@ -78,9 +90,9 @@ export function needsAnimals(kind: LogKind): boolean {
   return kind !== "eggs" && kind !== "feeding" && kind !== "supplies";
 }
 
-/** A calving makes one calf from one cow. Everything else can be a run. */
+/** A calving makes one calf from one cow, and a sale is one animal to one buyer. Everything else can be a run. */
 export function singleAnimal(kind: LogKind): boolean {
-  return kind === "calving";
+  return kind === "calving" || kind === "sale";
 }
 
 /**
@@ -109,6 +121,12 @@ export function eligible(kind: LogKind, animal: Animal): boolean {
     case "photo":
     case "note":
       return onPlace;
+    case "sale":
+      return isSellable(animal);
+    case "death":
+      return canRecordDeath(animal);
+    case "fertility":
+      return canTestFertility(animal);
     default:
       return false;
   }

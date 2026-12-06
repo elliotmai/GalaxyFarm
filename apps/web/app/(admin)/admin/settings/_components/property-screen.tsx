@@ -235,6 +235,7 @@ function GrowingZone({
             <Button type="submit" busy={busy} disabled={!dirty}>
               Save growing season
             </Button>
+            {dirty ? null : <span className="text-sm text-muted">Change a date to save it.</span>}
             {!dirty ? null : (
               <Button
                 variant="ghost"
@@ -353,6 +354,7 @@ function Identity({
             <Button type="submit" busy={busy} disabled={!dirty}>
               Save
             </Button>
+            {dirty ? null : <span className="text-sm text-muted">Change a field to save it.</span>}
             {!dirty ? null : (
               <Button
                 variant="ghost"
@@ -488,6 +490,9 @@ function OfflineBackground({
                 a column of identical buttons says nothing about which one. */}
             Save offline aerial
           </Button>
+          {draft === undefined ? (
+            <p className="text-sm text-muted">Change a corner or the file name to save it.</p>
+          ) : null}
         </form>
       </Card>
     </Section>

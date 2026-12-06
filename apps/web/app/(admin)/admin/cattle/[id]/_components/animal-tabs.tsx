@@ -74,6 +74,7 @@ import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/re
 import { useMutations } from "@/lib/local/mutations";
 import { usePedigreeSource } from "@/lib/pedigree-source";
 import { breedingsOf, type CowBreeding } from "@/lib/customer-profile";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -762,6 +763,7 @@ export function BreedingTab({
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", { propertyId });
+  const gestationDays = useGestationDays(propertyId);
 
   const hers = breedingsFor(breedings, animal.id);
   // Old invoices carry the breeding drugs and breedings that were never logged
@@ -806,7 +808,7 @@ export function BreedingTab({
                   title={`Bred ${formatDate(record.date)}`}
                   line={facts(
                     record.method,
-                    `due ${formatDate(projectedDueDate(record))}`,
+                    `due ${formatDate(projectedDueDate(record, gestationDays))}`,
                     day !== undefined &&
                       (hasCalved(calvings, record) ? `calved at day ${day}` : `day ${day}`),
                   )}

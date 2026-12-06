@@ -3,9 +3,11 @@
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   Button,
+  Callout,
   EmptyState,
   Modal,
   PageBody,
@@ -54,6 +56,7 @@ import {
   type ContactDraft,
 } from "@/app/(admin)/admin/contacts/_components/contact-form";
 import { referenceCount } from "@/lib/contact-links";
+import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -171,6 +174,9 @@ export function ContactsScreen({
   }, [loading, contacts]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  /** People already on the list who look like the one being added. Set until they are accepted. */
+  const [duplicates, setDuplicates] = useState<readonly Contact[] | undefined>();
 
   const needle = search.trim().toLowerCase();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -217,38 +223,67 @@ export function ContactsScreen({
   }
 
   // "Add a customer" on the Customers screen lands here with the form open.
+  // The flag is read once and dropped from the address, so a reload does not
+  // reopen the form.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("add") === "1") {
-      startAdd();
-      setDraft({ ...BLANK_CONTACT, tags: ["customer"] });
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") !== "1") return;
+    params.delete("add");
+    const rest = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${rest === "" ? "" : `?${rest}`}`,
+    );
+    startAdd();
+    setDraft({ ...BLANK_CONTACT, tags: ["customer"] });
   }, []);
 
   function startAdd() {
     setEditing(undefined);
     setDraft(BLANK_CONTACT);
     setErrors({});
+    setDuplicates(undefined);
   }
 
   function startEdit(contact: Contact) {
     setEditing(contact);
     setDraft(draftFrom(contact));
     setErrors({});
+    setDuplicates(undefined);
   }
 
   function closeForm() {
     setDraft(undefined);
     setEditing(undefined);
     setErrors({});
+    setDuplicates(undefined);
   }
 
-  async function save() {
+  /**
+   * Save the form. A new person whose name or phone is already on the list is
+   * not saved until the second press: the first press shows who they look like
+   * and the button then reads "Add anyway".
+   */
+  async function save(acceptDuplicates = false) {
     if (draft === undefined) return;
     setErrors({});
-    setBusy(true);
 
+    const fields = contactFields(draft);
+    if (editing === undefined && !acceptDuplicates) {
+      const matches = findDuplicateContacts(
+        { name: fields.name, phones: fields.phones.map((phone) => phone.number) },
+        contacts.filter((contact) => contact.deletedAt === undefined),
+        (contact) => ({ name: contact.name, phones: contact.phones.map((phone) => phone.number) }),
+      );
+      if (matches.length > 0) {
+        setDuplicates(matches);
+        return;
+      }
+    }
+
+    setBusy(true);
     try {
-      const fields = contactFields(draft);
       const result =
         editing === undefined
           ? await mutations.create(fields as never)
@@ -264,6 +299,10 @@ export function ContactsScreen({
         tone: "success",
       });
       closeForm();
+      // A new customer lands on their own page, ready for their cows and requests.
+      if (editing === undefined && result.value.tags.includes("customer")) {
+        router.push(`/admin/customers/${result.value.id}`);
+      }
     } finally {
       setBusy(false);
     }
@@ -563,8 +602,16 @@ export function ContactsScreen({
           onClose={closeForm}
           footer={
             <>
-              <Button variant="primary" busy={busy} onClick={() => void save()}>
-                {editing === undefined ? "Add them" : "Save changes"}
+              <Button
+                variant="primary"
+                busy={busy}
+                onClick={() => void save(duplicates !== undefined)}
+              >
+                {editing === undefined
+                  ? duplicates === undefined
+                    ? "Add them"
+                    : "Add anyway"
+                  : "Save changes"}
               </Button>
               <Button onClick={closeForm}>Cancel</Button>
               {editing === undefined ? null : (
@@ -585,7 +632,23 @@ export function ContactsScreen({
             </>
           }
         >
-          <ContactForm draft={draft} errors={errors} onChange={setDraft} />
+          {duplicates === undefined ? null : (
+            <Callout
+              tone="danger"
+              title={`${duplicates.length === 1 ? "Someone" : `${duplicates.length} people`} on the list look${duplicates.length === 1 ? "s" : ""} like this`}
+            >
+              {duplicates.map((contact) => contact.name).join(", ")} share this name or phone
+              number. Check it is not the same person before you add them.
+            </Callout>
+          )}
+          <ContactForm
+            draft={draft}
+            errors={errors}
+            onChange={(next) => {
+              setDuplicates(undefined);
+              setDraft(next);
+            }}
+          />
         </Modal>
       )}
 

@@ -48,8 +48,8 @@ import type { Tone } from "@galaxy-farm/ui";
  * calf rather than the service — a cow bred this winter calves next autumn,
  * and that calf crop is what a breeder calls "the 2027 season".
  */
-export function seasonOf(now: Date): string {
-  return `${addDays(now, DEFAULT_GESTATION_DAYS).getFullYear()} season`;
+export function seasonOf(now: Date, gestationDays: number = DEFAULT_GESTATION_DAYS): string {
+  return `${addDays(now, gestationDays).getFullYear()} season`;
 }
 
 /**
@@ -105,6 +105,7 @@ export function cowsToBreed({
   calvings,
   plans,
   now,
+  defaultGestationDays = DEFAULT_GESTATION_DAYS,
 }: {
   readonly animals: readonly Animal[];
   readonly profiles: readonly CattleProfile[];
@@ -112,6 +113,8 @@ export function cowsToBreed({
   readonly calvings: readonly CalvingLike[];
   readonly plans: readonly PlannedMating[];
   readonly now: Date;
+  /** The farm's gestation setting, for any due date not set on the service. */
+  readonly defaultGestationDays?: number;
 }): CowToBreed[] {
   const profileOf = new Map(profiles.map((profile) => [profile.animalId, profile]));
 
@@ -146,7 +149,7 @@ export function cowsToBreed({
     const group = latest.get(animal.id);
     let state: CowState = { kind: "open", rebreed: false };
     if (group !== undefined && group.calving === undefined) {
-      const due = projectedDueDate(group.standing);
+      const due = projectedDueDate(group.standing, defaultGestationDays);
       if (group.standing.pregCheck?.result === "open") state = { kind: "open", rebreed: true };
       else if (due >= stale) state = { kind: "due", due };
     }

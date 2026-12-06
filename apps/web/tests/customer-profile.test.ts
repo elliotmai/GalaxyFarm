@@ -61,6 +61,46 @@ describe("customerProfile", () => {
     expect(member?.where).toEqual({ kind: "home", lastHere: new Date("2026-11-28") });
   });
 
+  it("says when a cow went home on pick-up, calf at side included, not the drop-off day", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1", { status: "departed" }), cow("calf1", { status: "departed" })],
+      dropOffs: [
+        drop("d1", {
+          animalIds: ["a1"],
+          cows: [{ animalId: "a1", calfId: "calf1" }],
+          pickedUpOn: new Date("2026-12-05"),
+        }),
+      ],
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    const cowMember = profile.herd.find((m) => m.animal.id === "a1");
+    const calfMember = profile.herd.find((m) => m.animal.id === "calf1");
+    expect(cowMember?.where).toEqual({
+      kind: "gone",
+      lastHere: new Date("2026-11-28"),
+      wentHome: new Date("2026-12-05"),
+    });
+    expect(calfMember?.where).toEqual({
+      kind: "gone",
+      lastHere: undefined,
+      wentHome: new Date("2026-12-05"),
+    });
+  });
+
+  it("does not count an empty straw line in the semen", () => {
+    const records = {
+      ...empty,
+      semen: [
+        { ...base, id: "s1", ownerContactId: "c1", sireName: "Sam", strawsOnHand: 0 },
+        { ...base, id: "s2", ownerContactId: "c1", sireName: "Rex", strawsOnHand: 3 },
+      ] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.semen.map((line) => line.sireName)).toEqual(["Rex"]);
+    expect(profile.straws).toBe(3);
+  });
+
   it("copes with a customer who has no records at all", () => {
     const profile = customerProfile({ id: "nobody" } as never, empty, NOW);
     expect(profile.herd).toEqual([]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { fromDollars, type Contact, type Ulid } from "@galaxy-farm/core";
+import { fromDollars, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   INVOICE_ITEMS,
   INVOICE_STATUSES,
@@ -25,11 +25,15 @@ import {
   draftAsText,
   draftTotalCents,
   lineCents,
+  type BreedingGroup,
+  type GroupDropOff,
   type GroupInvoice,
   type InvoiceLine,
   type InvoiceStatus,
 } from "@galaxy-farm/module-cattle";
 
+import { cowLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
+import { enteredProblem, draftTotals, pickedUpWithoutDraft } from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -58,14 +62,43 @@ export function InvoicesScreen({
   const params = useSearchParams();
   const invoicing = useInvoicing(propertyId, actorId);
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
+  const { records: animals } = useRecords<Animal>("animals", { propertyId });
+  const { records: groups } = useRecords<BreedingGroup>("breedingGroups", { propertyId });
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
   const [openId, setOpenId] = useState<Ulid | undefined>(
     (params.get("draft") as Ulid | null) ?? undefined,
   );
+  const [statusFilter, setStatusFilter] = useState<"all" | InvoiceStatus>("all");
   const nameOf = (id: Ulid) => contacts.find((contact) => contact.id === id)?.name ?? "Owner";
   const drafts = invoicing.drafts
     .filter((draft) => draft.deletedAt === undefined)
     .sort((a, b) => b.invoiceDate.getTime() - a.invoiceDate.getTime());
+  const shown = drafts.filter((draft) => statusFilter === "all" || draft.status === statusFilter);
+  const totals = draftTotals(drafts);
+  const waiting = pickedUpWithoutDraft(dropOffs, invoicing.drafts);
   const opened = drafts.find((draft) => draft.id === openId);
+
+  // A second tap on a drop-off already being built must not make a second draft.
+  const building = useRef(new Set<Ulid>());
+  const [buildingId, setBuildingId] = useState<Ulid | undefined>();
+
+  async function buildFor(drop: GroupDropOff) {
+    const existing = invoicing.draftFor(drop.id);
+    if (existing !== undefined) {
+      setOpenId(existing.id);
+      return;
+    }
+    if (building.current.has(drop.id)) return;
+    building.current.add(drop.id);
+    setBuildingId(drop.id);
+    try {
+      const made = await invoicing.buildDraft({ drop, animals, contacts });
+      if (made.ok) setOpenId(made.value.id);
+    } finally {
+      building.current.delete(drop.id);
+      setBuildingId(undefined);
+    }
+  }
 
   return (
     <PageBody>
@@ -75,40 +108,116 @@ export function InvoicesScreen({
           title="Invoice drafts"
           subtitle="Built from the group's records. Type them into QuickBooks; nothing is sent from here."
         />
+
+        <section aria-labelledby="waiting-for-draft" className="flex flex-col gap-2">
+          <h2 id="waiting-for-draft" className="gf-label">
+            Picked up, no draft yet{waiting.length === 0 ? "" : ` · ${waiting.length}`}
+          </h2>
+          {waiting.length === 0 ? (
+            <p className="text-sm text-muted">Every pick-up in the last 60 days has its draft.</p>
+          ) : (
+            <ul className={LIST}>
+              {waiting.map((drop) => {
+                const group = groups.find((candidate) => candidate.id === drop.groupId);
+                return (
+                  <li
+                    key={drop.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-semibold text-ink">{nameOf(drop.ownerId)}</span>
+                      <span className="text-sm text-muted">
+                        {group?.name ?? "Breeding group"} · picked up{" "}
+                        {drop.pickedUpOn?.toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                        {drop.animalIds.length === 0
+                          ? ""
+                          : ` · ${drop.animalIds
+                              .map((id) => animals.find((a) => a.id === id))
+                              .filter((a): a is Animal => a !== undefined)
+                              .map(cowLabel)
+                              .join(", ")}`}
+                      </span>
+                    </span>
+                    <Button
+                      variant="primary"
+                      busy={buildingId === drop.id}
+                      onClick={() => void buildFor(drop)}
+                    >
+                      Build invoice
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
         {drafts.length === 0 ? (
           <EmptyState
             title="No drafts yet"
             detail="Open a breeding group and tap Build invoice on an owner."
           />
         ) : (
-          <ul className={LIST}>
-            {drafts.map((draft) => (
-              <li key={draft.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(draft.id)}
-                  className="flex min-h-target w-full flex-wrap items-center gap-x-2 gap-y-1 p-density text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
-                >
-                  <span className="flex min-w-0 flex-1 basis-40 flex-col">
-                    <span className="truncate font-semibold text-ink">{nameOf(draft.ownerId)}</span>
-                    <span className="text-sm text-muted">
-                      {draft.invoiceDate.toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                      })}{" "}
-                      · {draft.lines.length} line{draft.lines.length === 1 ? "" : "s"}
-                    </span>
-                  </span>
-                  <span className="font-semibold tabular-nums">
-                    {dollars(draftTotalCents(draft))}
-                  </span>
-                  <Pill tone={TONE[draft.status as InvoiceStatus]}>
-                    {INVOICE_STATUS_LABELS[draft.status as InvoiceStatus]}
-                  </Pill>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="text-sm text-muted tabular-nums">
+                {drafts.length} {drafts.length === 1 ? "draft" : "drafts"} ·{" "}
+                {dollars(totals.totalCents)} in all · {totals.notEnteredCount} not yet entered,{" "}
+                {dollars(totals.notEnteredCents)}
+              </p>
+              <div className="w-48">
+                <Select
+                  label="Show"
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as "all" | InvoiceStatus)}
+                  options={[
+                    { value: "all", label: "All statuses" },
+                    ...INVOICE_STATUSES.map((value) => ({
+                      value,
+                      label: INVOICE_STATUS_LABELS[value],
+                    })),
+                  ]}
+                />
+              </div>
+            </div>
+            {shown.length === 0 ? (
+              <EmptyState title="None with that status" />
+            ) : (
+              <ul className={LIST}>
+                {shown.map((draft) => (
+                  <li key={draft.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(draft.id)}
+                      className="flex min-h-target w-full flex-wrap items-center gap-x-2 gap-y-1 p-density text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                    >
+                      <span className="flex min-w-0 flex-1 basis-40 flex-col">
+                        <span className="truncate font-semibold text-ink">
+                          {nameOf(draft.ownerId)}
+                        </span>
+                        <span className="text-sm text-muted">
+                          {draft.invoiceDate.toLocaleDateString(undefined, {
+                            day: "numeric",
+                            month: "short",
+                          })}{" "}
+                          · {draft.lines.length} line{draft.lines.length === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {dollars(draftTotalCents(draft))}
+                      </span>
+                      <Pill tone={TONE[draft.status as InvoiceStatus]}>
+                        {INVOICE_STATUS_LABELS[draft.status as InvoiceStatus]}
+                      </Pill>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </div>
       {opened === undefined ? null : (
@@ -161,6 +270,9 @@ function DraftEditor({
   const [status, setStatus] = useState<InvoiceStatus>(draft.status as InvoiceStatus);
   const [number, setNumber] = useState(draft.quickbooksNumber ?? "");
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  // Set once somebody has been warned about open check flags and chose to go on.
+  const [flagsAccepted, setFlagsAccepted] = useState(false);
 
   const asLines = (): InvoiceLine[] =>
     lines.map((line) => ({
@@ -178,8 +290,22 @@ function DraftEditor({
   const change = (key: number, patch: Partial<EditLine>) =>
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
 
+  const openChecks = lines.flatMap((line) =>
+    line.source?.check === undefined ? [] : [line.source.check],
+  );
+  const flagsOpen = status === "entered" && openChecks.length > 0;
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    const blocked = enteredProblem(status, number);
+    setProblem(blocked);
+    if (blocked !== undefined) return;
+    // Marking it entered with the check flags still open is allowed, but only
+    // on a second press, after the flags are in view.
+    if (flagsOpen && !flagsAccepted) {
+      setFlagsAccepted(true);
+      return;
+    }
     setBusy(true);
     try {
       const result = await invoicing.draftApi.update(draft.id, {
@@ -230,7 +356,7 @@ function DraftEditor({
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy}>
-            Save
+            {flagsOpen && flagsAccepted ? "Mark entered anyway" : "Save"}
           </Button>
           <Button onClick={() => void copy()}>Copy as text</Button>
           <Button variant="ghost" onClick={() => void remove()}>
@@ -250,6 +376,20 @@ function DraftEditor({
               <li key={index}>{check}</li>
             ))}
           </ul>
+        )}
+        {flagsOpen ? (
+          <p role="status" className="text-sm font-semibold text-danger">
+            {openChecks.length} check {openChecks.length === 1 ? "flag is" : "flags are"} still
+            open.
+            {flagsAccepted
+              ? " Press Mark entered anyway to go ahead, once they are checked against QuickBooks."
+              : " Check them against QuickBooks before marking this entered."}
+          </p>
+        ) : null}
+        {problem === undefined ? null : (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            {problem}
+          </p>
         )}
         {lines.map((line) => (
           <fieldset
@@ -342,7 +482,11 @@ function DraftEditor({
         <Select
           label="Status"
           value={status}
-          onChange={(event) => setStatus(event.target.value as InvoiceStatus)}
+          onChange={(event) => {
+            setStatus(event.target.value as InvoiceStatus);
+            setFlagsAccepted(false);
+            setProblem(undefined);
+          }}
           options={INVOICE_STATUSES.map((value) => ({
             value,
             label: INVOICE_STATUS_LABELS[value],
@@ -351,7 +495,11 @@ function DraftEditor({
         <TextInput
           label="QuickBooks invoice number"
           value={number}
-          onChange={(event) => setNumber(event.target.value)}
+          onChange={(event) => {
+            setNumber(event.target.value);
+            setProblem(undefined);
+          }}
+          hint={status === "entered" ? "Needed before the draft can be marked entered." : undefined}
         />
       </form>
     </Modal>

@@ -198,6 +198,35 @@ export function calvesAtSide(drop: Pick<GroupDropOff, "cows">): ReadonlyMap<Ulid
   return calves;
 }
 
+/**
+ * Which cows of a drop-off went home at a pick-up, and which stayed.
+ *
+ * Everybody ticked is the whole drop-off going home. Some left: `leaving` goes
+ * home on its own picked-up drop-off with its plans, and `staying` stays on
+ * the drop-off for the next pick-up.
+ */
+export function splitPickUp(
+  drop: Pick<GroupDropOff, "animalIds" | "cows">,
+  cowIds: readonly Ulid[],
+): {
+  readonly whole: boolean;
+  readonly leaving: Ulid[];
+  readonly staying: Ulid[];
+  readonly leavingPlans: GroupCowPlan[];
+  readonly stayingPlans: GroupCowPlan[];
+} {
+  const leaving = drop.animalIds.filter((id) => cowIds.includes(id));
+  const staying = drop.animalIds.filter((id) => !cowIds.includes(id));
+  const plans = drop.cows ?? [];
+  return {
+    whole: staying.length === 0,
+    leaving,
+    staying,
+    leavingPlans: plans.filter((plan) => leaving.includes(plan.animalId)),
+    stayingPlans: plans.filter((plan) => staying.includes(plan.animalId)),
+  };
+}
+
 /** These cows and their calves at side: what goes on and off the trailer together. */
 export function withCalves(drop: Pick<GroupDropOff, "cows">, cowIds: readonly Ulid[]): Ulid[] {
   const calves = calvesAtSide(drop);
@@ -509,6 +538,20 @@ export function liveHeat(
     standing: recent.some((heat) => STANDING.has(heat.intensity)),
     count: recent.length,
   };
+}
+
+/**
+ * The heat a cow is still showing, if she is still open to breeding.
+ *
+ * A cow bred in this round, or carrying from before, is not in heat for the
+ * farm any more, whatever her last sighting said: "Standing" stops the moment
+ * she is bred.
+ */
+export function openHeat(facts: GroupFacts, animalId: Ulid, now: Date): LiveHeat | undefined {
+  if (carrying(facts, animalId) || bredInGroup(facts, animalId, facts.breedings) !== undefined) {
+    return undefined;
+  }
+  return liveHeat(facts, animalId, now);
 }
 
 export interface InHeat<A> {

@@ -202,6 +202,15 @@ describe("healthRecordSchema", () => {
     expect(healthRecordSchema.safeParse(health()).success).toBe(true);
   });
 
+  it("accepts a farrier or dental visit, which only a horse gets", () => {
+    expect(healthRecordSchema.safeParse({ ...health(), type: "farrier" }).success).toBe(true);
+    expect(healthRecordSchema.safeParse({ ...health(), type: "dental" }).success).toBe(true);
+  });
+
+  it("refuses a type it does not know", () => {
+    expect(healthRecordSchema.safeParse({ ...health(), type: "chiropractic" }).success).toBe(false);
+  });
+
   it("refuses a booster scheduled before the shot", () => {
     const result = healthRecordSchema.safeParse({
       ...health(),

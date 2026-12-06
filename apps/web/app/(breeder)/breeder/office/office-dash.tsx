@@ -905,6 +905,11 @@ function NoteSheet({
         placeholder="Butch picks up the 20th."
         className="w-full border-2 border-edge bg-panel p-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       />
+      {draft.trim() === "" ? (
+        <p className="text-sm text-muted">Type a note to put it up on the board.</p>
+      ) : pending ? (
+        <p className="text-sm text-muted">Putting it up…</p>
+      ) : null}
       <div className="flex gap-3">
         <Button
           variant="primary"

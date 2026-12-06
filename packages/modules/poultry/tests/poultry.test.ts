@@ -6,6 +6,8 @@ import {
   flockAdjustmentSchema,
   flockSchema,
   headCountOn,
+  headCountRefusal,
+  headCountShortfall,
   lossesIn,
   totalBirdsOn,
   type Flock,
@@ -327,5 +329,79 @@ describe("eggDispositionSchema", () => {
     };
 
     expect(eggDispositionSchema.safeParse(given).success).toBe(false);
+  });
+});
+
+describe("headCountRefusal", () => {
+  const tenBirds: Flock = { ...flock, openingCount: 10 };
+
+  it("refuses a loss larger than the flock, the case that read 10 birds after 25 died", () => {
+    const loss = adjustment({ id: id(11), reason: "died", quantity: 25 });
+    expect(headCountRefusal(tenBirds, [], loss)).toEqual({ available: 10 });
+  });
+
+  it("accepts a loss that leaves the flock at zero", () => {
+    const loss = adjustment({ id: id(11), reason: "died", quantity: 10 });
+    expect(headCountRefusal(tenBirds, [], loss)).toBeUndefined();
+  });
+
+  it("counts earlier entries, so a second loss is refused once the first has used the birds", () => {
+    const first = adjustment({
+      id: id(11),
+      reason: "predator",
+      quantity: 8,
+      occurredOn: new Date("2026-06-01"),
+    });
+    const second = adjustment({
+      id: id(12),
+      reason: "died",
+      quantity: 3,
+      occurredOn: new Date("2026-06-02"),
+    });
+    expect(headCountRefusal(tenBirds, [first], second)).toEqual({ available: 2 });
+  });
+
+  it("catches a back-dated loss that drops below zero before a later gain", () => {
+    const gain = adjustment({
+      id: id(11),
+      reason: "added",
+      quantity: 5,
+      occurredOn: new Date("2026-06-10"),
+    });
+    const loss = adjustment({
+      id: id(12),
+      reason: "died",
+      quantity: 12,
+      occurredOn: new Date("2026-06-01"),
+    });
+    expect(headCountRefusal(tenBirds, [gain], loss)).toEqual({ available: 10 });
+  });
+
+  it("checks an edit against the ledger without the entry's old version", () => {
+    const old = adjustment({ id: id(11), reason: "died", quantity: 2 });
+    expect(headCountRefusal(tenBirds, [old], { ...old, quantity: 10 })).toBeUndefined();
+    expect(headCountRefusal(tenBirds, [old], { ...old, quantity: 11 })).toEqual({ available: 10 });
+  });
+
+  it("does not block an unrelated entry on a log that was already short", () => {
+    const short = adjustment({ id: id(11), reason: "died", quantity: 25 });
+    const small = adjustment({
+      id: id(12),
+      reason: "died",
+      quantity: 1,
+      occurredOn: new Date("2026-07-01"),
+    });
+    expect(headCountRefusal(tenBirds, [short], small)).toBeUndefined();
+  });
+});
+
+describe("headCountShortfall", () => {
+  it("is undefined for a log that holds", () => {
+    expect(headCountShortfall(flock, [adjustment()])).toBeUndefined();
+  });
+
+  it("reports the day and the count it fell to", () => {
+    const short = adjustment({ reason: "died", quantity: 20 });
+    expect(headCountShortfall(flock, [short])).toEqual({ on: short.occurredOn, count: -2 });
   });
 });
