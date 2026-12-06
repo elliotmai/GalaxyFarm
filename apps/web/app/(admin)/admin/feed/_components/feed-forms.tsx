@@ -39,6 +39,7 @@ import { useMutations } from "@/lib/local/mutations";
 
 import { KitFormPanel as FormPanel } from "../../equipment/_components/kit-controls";
 import { formatDate, qty, unitLabel } from "./feed-format";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * The three things the feed screen writes, each in a side panel (spec §5.3).
@@ -58,7 +59,7 @@ interface Common {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 /**

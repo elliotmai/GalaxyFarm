@@ -52,6 +52,7 @@ import { animalHref } from "@/lib/animal-slug";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Calving (spec §5.2, issue #13).
@@ -441,7 +442,7 @@ function RecordCalving({
   const record = useRecordCalving(propertyId, actorId);
 
   const [damId, setDamId] = useState(defaultDamId);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [ease, setEase] = useState<CalvingEase>(1);
   const [vigor, setVigor] = useState<CalfVigor>("vigorous");
   const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");

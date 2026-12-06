@@ -59,6 +59,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * What animals cost, what they brought, and what is left (spec §5.2).
@@ -371,7 +372,7 @@ function SalesTab({
   const [price, setPrice] = useState("");
   const [commission, setCommission] = useState("");
   const [type, setType] = useState<TransactionType>("private");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   /**
@@ -639,7 +640,7 @@ function AcquisitionsTab({
   const [animalId, setAnimalId] = useState("");
   const [price, setPrice] = useState("");
   const [type, setType] = useState<TransactionType>("private");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -826,7 +827,7 @@ function ProcessingTab({
   const { show } = useToast();
 
   const [animalId, setAnimalId] = useState("");
-  const [delivered, setDelivered] = useState(() => new Date().toISOString().slice(0, 10));
+  const [delivered, setDelivered] = useState(() => todayInput());
   const [live, setLive] = useState("");
   const [hanging, setHanging] = useState("");
   const [cost, setCost] = useState("");

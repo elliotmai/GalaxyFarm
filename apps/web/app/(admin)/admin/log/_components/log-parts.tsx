@@ -6,6 +6,7 @@ import { Button } from "@galaxy-farm/ui";
 import { displayName, type Animal, type CrudError, type Ulid } from "@galaxy-farm/core";
 
 import type { LogKind } from "./log-kinds";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * The pieces every step-3 form shares: the heading, the "For …" line, the
@@ -60,7 +61,7 @@ export function atNoon(value: string): Date {
 }
 
 export function todayValue(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 export function DetailsForm({

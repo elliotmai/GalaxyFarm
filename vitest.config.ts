@@ -10,7 +10,8 @@ export default defineConfig({
     alias: {
       // The app's own path alias, mirrored from apps/web/tsconfig.json. Vitest
       // resolves imports itself and does not read that file.
-      "@/": fileURLToPath(new URL("./apps/web/", import.meta.url)),
+      // Forward slashes: a Windows path with backslashes does not resolve here.
+      "@/": fileURLToPath(new URL("./apps/web/", import.meta.url)).replaceAll("\\", "/"),
     },
   },
   test: {

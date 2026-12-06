@@ -17,6 +17,7 @@ import {
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Collecting (spec §5.4, §8).
@@ -35,7 +36,7 @@ import { useMutations } from "@/lib/local/mutations";
 const STEPS = [1, 2, 6, 12] as const;
 
 function todayValue(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 export function CollectPanel({

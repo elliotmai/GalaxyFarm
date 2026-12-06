@@ -1,5 +1,6 @@
 import { fromDollars, type Money, type Ulid, type Unit } from "@galaxy-farm/core";
 import type { DurableAssignment, SupplyPurchase, SupplyUsage } from "@galaxy-farm/module-supplies";
+import { todayInput } from "@/lib/date-input";
 
 /** The formatting the supplies screen, its lists and its forms share. */
 
@@ -24,7 +25,7 @@ export function unitLabel(unit: Unit): string {
 }
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 export function atNoon(day: string): Date {

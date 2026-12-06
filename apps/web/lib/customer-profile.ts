@@ -11,6 +11,7 @@ import {
   type HistoryReviewItem,
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * What the Customers screens say about one customer, worked out from the
@@ -242,7 +243,16 @@ export function customerProfile(
 /** The drugs of a heat-synch protocol: part of breeding, not a health event. */
 const BREEDING_DRUGS = /^(lutalyse|cystorelin|cidr)/i;
 
-const dayKey = (date: Date) => new Date(date).toISOString().slice(0, 10);
+/**
+ * The calendar day a breeding happened on. A bare date (an invoice's) arrives
+ * as midnight UTC and already names its day; anything with a time of day is
+ * read on the farm's clock, so an evening entry is not counted as tomorrow's.
+ */
+const dayKey = (date: Date) => {
+  const value = new Date(date);
+  const bare = value.getTime() % 86_400_000 === 0;
+  return bare ? value.toISOString().slice(0, 10) : toDateInput(value);
+};
 
 /** "Invoice 97" when an imported breeding record says which invoice it came from. */
 function sourceOf(notes: string | undefined): string | undefined {

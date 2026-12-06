@@ -34,6 +34,7 @@ import {
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * The headcount log (spec §4.5, §5.4).
@@ -76,7 +77,7 @@ function blank(flockId: string): Draft {
     flockId,
     reason: "died",
     quantity: "1",
-    occurredOn: new Date().toISOString().slice(0, 10),
+    occurredOn: todayInput(),
     notes: "",
   };
 }

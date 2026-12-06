@@ -47,6 +47,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * Health, and the withdrawal clock (spec §5.2, issue #17).
@@ -418,7 +419,7 @@ function AddHealth({
   const [route, setRoute] = useState<AdministrationRoute>(
     editing?.route ?? lastUsed?.route ?? "subcutaneous",
   );
-  const [date, setDate] = useState((editing?.date ?? new Date()).toISOString().slice(0, 10));
+  const [date, setDate] = useState(toDateInput(editing?.date ?? new Date()));
   const [withdrawal, setWithdrawal] = useState(
     editing?.withdrawalDays === undefined ? "" : String(editing.withdrawalDays),
   );

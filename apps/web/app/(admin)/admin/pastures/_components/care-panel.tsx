@@ -35,6 +35,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 
 import { AddAction, FilteredLine, LandRow, RowList, StatusLine } from "./land-kit";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Pasture care — what has been put on the ground, when, and what it cost
@@ -92,7 +93,7 @@ function blank(zoneId: string): Draft {
   return {
     zoneId,
     action: "overseed",
-    performedOn: new Date().toISOString().slice(0, 10),
+    performedOn: todayInput(),
     product: "",
     rateAmount: "",
     rateUnit: "lb",

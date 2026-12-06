@@ -54,6 +54,7 @@ import {
   type YieldRow,
 } from "@/lib/reports";
 import { useRecords } from "@/lib/local/use-records";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * The reports suite (spec §6, §7).
@@ -86,7 +87,7 @@ const PERIODS = [
  */
 const TABLE_FRAME = "sm:rounded-density sm:border sm:border-rule sm:bg-panel sm:px-density sm:py-2";
 
-const dateInput = (value: Date): string => value.toISOString().slice(0, 10);
+const dateInput = (value: Date): string => toDateInput(value);
 const percent = (value: number | undefined): string =>
   value === undefined ? "—" : `${value.toFixed(1)}%`;
 const formatDate = (value: Date): string =>

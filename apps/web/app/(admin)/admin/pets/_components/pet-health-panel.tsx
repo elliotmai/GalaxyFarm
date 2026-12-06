@@ -39,6 +39,7 @@ import {
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { careRecordsFor } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Vet and medicine (spec §5.8).
@@ -80,7 +81,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
   return {
     animalId,
     type,
-    date: new Date().toISOString().slice(0, 10),
+    date: todayInput(),
     product: "",
     vetContactId: "",
     administeredBy: "",

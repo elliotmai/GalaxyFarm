@@ -33,6 +33,7 @@ import {
 
 import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Where the eggs went (spec §5.4).
@@ -70,7 +71,7 @@ interface Draft {
 
 function blank(): Draft {
   return {
-    disposedOn: new Date().toISOString().slice(0, 10),
+    disposedOn: todayInput(),
     quantity: "12",
     kind: "kept",
     contactId: "",

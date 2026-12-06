@@ -41,6 +41,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Weights, and what they imply (spec §5.2, issue #20).
@@ -298,7 +299,7 @@ function AddWeight({
   const [animalId, setAnimalId] = useState("");
   const [weight, setWeight] = useState("");
   const [context, setContext] = useState<WeightContext>("other");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
