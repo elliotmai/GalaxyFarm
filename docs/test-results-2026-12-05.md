@@ -17,7 +17,7 @@
 
 The cases below describe the app as tested, before these fixes.
 
-- **Fixed:** the 11 "worst first" items except 9 (portal invoices and straws), plus most per-case fixes: duplicate warning, search, invoice queues, QuickBooks number required, To check filter, confirms relabeled, pickup sheet, horse health and weight, medicine edit and expiry warning, count and meter checks, sale with buyer, death and fertility test in Log, ids-only addresses.
+- **Fixed:** the "worst first" items except 9 (portal invoices and straws) and part of 7 (the bull picker now opens, but saving with no bull is still allowed, as on `/breeder`), plus most per-case fixes: duplicate warning, search, invoice queues, QuickBooks number required, To check filter, confirms relabeled, pickup sheet, horse health and weight, medicine edit and expiry warning, count and meter checks, sale with buyer, death and fertility test in Log, ids-only addresses.
 - **Seen working on a production build:** sitter page, Trash restore reaching the database, portal steps no longer shown done, "Last, First" search, new Log kinds.
 - **Not seen working in a browser:** the other fixes; they have typecheck, lint and unit tests only. Component tests do not run on this machine.
 - **Test run:** 3,911 passed, 15 skipped, 6 failed before the last guard fix; the remaining failures are in files this branch does not touch. One suite (`spec-coverage`) also fails to load here. Component tests excluded.

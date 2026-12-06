@@ -61,7 +61,7 @@ function herdLine(profile: CustomerProfile): string {
       ? `${profile.headHere} here now${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
       : undefined,
     home > 0 ? `${home} at home` : undefined,
-    gone > 0 ? `${gone} went home for good` : undefined,
+    gone > 0 ? `${gone} went home` : undefined,
   ].filter((part) => part !== undefined);
   return parts.length === 0 ? "No cattle on file" : parts.join(" · ");
 }
