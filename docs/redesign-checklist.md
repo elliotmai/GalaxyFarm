@@ -17,13 +17,13 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 
 | Item | Owner | Status |
 |---|---|---|
-| Visual 1 Icons: text glyphs to Phosphor | F | todo |
-| Visual 2 Animal rows with a face | F, B | todo |
-| Visual 3 One status chip system | F | todo |
-| Visual 4 Three card weights | F | todo |
-| Visual 5 Slimmer one-row phone header | F | todo |
+| Visual 1 Icons: text glyphs to Phosphor | F | partial: shell, shared components and BackLink done; screen glyphs listed below for owners |
+| Visual 2 Animal rows with a face | F, B | foundation done (AnimalFace, AnimalRow); screens todo (B) |
+| Visual 3 One status chip system | F | foundation done (StatusChip, status tokens); screens todo |
+| Visual 4 Three card weights | F | foundation done (Card weight prop, HeroStat, NeedRow); screens todo |
+| Visual 5 Slimmer one-row phone header | F | done in the admin shell (390px checked) |
 | Visual 6 Numbers as the hero (Business, Reports) | C | todo |
-| Visual 7 Motion on the few things that matter | F | todo |
+| Visual 7 Motion on the few things that matter | F | CSS done (press, leave, tick); screens apply the classes |
 | Flow: Log menu in three groups, last used on top | A | todo |
 | Flow: animal actions by state, rest under More | B | todo |
 | Flow: Settings as an index, one page each | D | todo |
@@ -40,8 +40,8 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 | Pain 8 ZNT tablet roster tiles | E | todo |
 | Pain 9 Sitter: photos, always-on Call | E | todo |
 | Pain 10 Portal restyle (invoices and straws are Phase 5) | E | todo |
-| Back path on every non-room page | F | todo |
-| Performance: baseline and budgets | F | todo |
+| Back path on every non-room page | F | done for admin and every route in the route test; portal, kiosk, sitter and breeder layouts do not render the link yet |
+| Performance: baseline and budgets | F | baseline recorded below |
 
 ## Routes
 
@@ -148,3 +148,34 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 ## Needs a decision or a build
 
 Filled in as agents report (storage-due queue, hay projection, carrier risk, and so on).
+
+## Performance baseline
+
+First Load JS from `next build` (route table), measured on this machine before the foundation change and after it. The before build is the clean HEAD of `redesign/visual-refresh`; the after build is the same tree plus the foundation. Both were built in a scratch worktree, not the working tree.
+
+| Route | Before (size / First Load JS) | After (size / First Load JS) | Change |
+| --- | --- | --- | --- |
+| `/admin` | 19.1 kB / 272 kB | 17.6 kB / 273 kB | +1 kB |
+| `/admin/cattle` | 14.1 kB / 253 kB | 12.8 kB / 255 kB | +2 kB |
+| `/admin/cattle/[id]` | 15.3 kB / 289 kB | 15.3 kB / 289 kB | 0 |
+| `/admin/log` | 23.8 kB / 257 kB | 23.8 kB / 257 kB | 0 |
+| `/admin/customers` | 2.88 kB / 265 kB | 2.88 kB / 265 kB | 0 |
+| `/admin/animals` | 2.88 kB / 251 kB | 2.89 kB / 251 kB | 0 |
+
+Shared First Load JS is 104 kB before and after. The rise on `/admin` and `/admin/cattle` is the admin shell (the header's icons and the way-up caret); no package was added, and icons are imported by name from `@phosphor-icons/react/dist/ssr`. No budget is set yet; screen work should say why if it adds more than this per route.
+
+## Screen glyphs for owners
+
+Text glyphs used as controls in screen files. The foundation swapped the shell and shared components only (BackLink, admin-nav, the animal page back arrow, filter panel, species switcher, tag color picker). Matches in prose or code comments (a `›` in a breadcrumb label, a `→` in a comment) are listed where they sit in the file; check each one before replacing.
+
+Owner A (Today, Log, Chores, Calendar): `admin/log/_components/log-flow.tsx` (‹), `admin/log/_components/move-details.tsx` (›), `admin/chores/_components/chores-screen.tsx` (‹ ›), `admin/calendar/_components/calendar-screen.tsx` (‹ ›), `admin/_components/weaning-card.tsx` (→), `admin/layout.tsx` (› in a comment).
+
+Owner B (Animals, cattle health, chickens, pets, horses, GLXY, sitter): `admin/animals/_components/species-glance.tsx` (✚ ⚖ → ♡ ✎, the cattle quick actions), `admin/cattle/candidates/_components/candidates-screen.tsx` (→ ×3), `admin/cattle/ancestors/_components/refresh-all-panel.tsx` (→ ×2), `admin/cattle/ancestors/_components/import-panel.tsx` (→ ×2), `admin/cattle/ancestors/_components/refresh-panel.tsx` (→), `admin/cattle/ancestors/_components/ancestors-screen.tsx` (←), `admin/cattle/pens/_components/pens-screen.tsx` (› ×2), `admin/pets/_components/pet-feeding-panel.tsx` (› ×2), `admin/horses/candidates/_components/horse-candidates-screen.tsx` (→ ×3), `admin/pastures/_components/care-panel.tsx` (›), `admin/glxy/_components/show-string-screen.tsx` (›), `admin/housesitter/_components/wander-panel.tsx` (→ ×2), `admin/housesitter/_components/trips-panel.tsx` (→), `admin/housesitter/_components/sitter-access.tsx` (→), `(kiosk)/kiosk/_components/chore-board.tsx` (✓ › ✓), `(kiosk)/kiosk/housesitter/_components/trip-travel.tsx` (→ ×4), `(kiosk)/kiosk/_components/kiosk-nav.tsx` (←), `(kiosk)/kiosk/pair/page.tsx` (→).
+
+Owner C (Business, breeding, customers, money, feed): `admin/cattle/breeding/_components/pairing-planner.tsx` (↓ →), `admin/customers/[id]/_components/customer-page.tsx` (›), `admin/cattle/feed/_components/cattle-feed-screen.tsx` (› ×4), `admin/feed/_components/feed-screen.tsx` (› ×4), `admin/feed/_components/feed-today.tsx` (› ×2), `admin/feed/_components/feed-shed.tsx` (› ×2), `admin/feed/_components/feed-plan.tsx` (› ×2), `admin/feed/page.tsx` (›), `(breeder)/breeder/_components/bull-picker.tsx` (✓).
+
+Owner D (Farm, garden, settings, equipment): `admin/garden/layout/_components/garden-layout-screen.tsx` (→ ×7), `admin/garden/layout/page.tsx` (→), `admin/garden/plantings/_components/season-plan-panel.tsx` (→ ×4), `admin/garden/plantings/_components/planting-calendar-panel.tsx` (→ ×2), `admin/garden/plantings/_components/garden-planner.tsx` (→ ×2), `admin/garden/plantings/_components/up-next-panel.tsx` (→), `admin/garden/plantings/_components/beds-panel.tsx` (→), `admin/garden/harvest/_components/harvest-log-panel.tsx` (→ ›), `admin/garden/seeds/_components/plants-panel.tsx` (→), `admin/settings/_components/people-screen.tsx` (→ ×2), `admin/farm/page.tsx` (›).
+
+Owner E (sitter, portal, public): `(account)/account/animals/[id]/page.tsx` (‹, a back link on the portal cow page; use the shared way up instead).
+
+Not controls, left alone: `admin/_components/section-strip.tsx`, `admin/_components/search-palette.tsx` and `admin/_components/feeding-plan-editor.tsx` (› in labels and comments), and the glyphs in `admin-nav.tsx` and `back-link.tsx` (comments only).

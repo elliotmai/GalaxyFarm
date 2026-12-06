@@ -9,13 +9,16 @@
 
 export * from "./button.js";
 export * from "./button-styles.js";
+export * from "./animal-face.js";
 export * from "./filter-panel.js";
+export * from "./hero.js";
 export * from "./field.js";
 export * from "./layout.js";
 export * from "./modal.js";
 export * from "./pull-to-refresh.js";
 export * from "./search-select.js";
 export * from "./skeleton.js";
+export * from "./status-chip.js";
 export * from "./surfaces.js";
 export * from "./tabs.js";
 export * from "./tag-input.js";

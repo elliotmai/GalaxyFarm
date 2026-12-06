@@ -186,3 +186,37 @@ describe("halter colors", () => {
     }
   });
 });
+
+/**
+ * The status pairs (StatusChip). Each chip is its tint with its ink on top, and
+ * both themes, the device's own night and the iron band, must read at AA. The
+ * danger chip is the safety scale's level 5 and is covered by the scale tests.
+ */
+describe("status pairs", () => {
+  const PAIRS = [
+    ["heat", "heatTint"],
+    ["warn", "warnTint"],
+    ["ok", "okTint"],
+    ["info", "infoTint"],
+  ] as const;
+
+  for (const [name, theme] of Object.entries(themes)) {
+    describe(name, () => {
+      for (const [ink, tint] of PAIRS) {
+        it(`${ink} on ${tint} is AA`, () => {
+          const ratio = contrastRatio(theme[ink], theme[tint]);
+          expect(ratio, `${ink} on ${tint} is ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(AA_TEXT);
+        });
+
+        it(`${ink} reads as text on the canvas and the panel`, () => {
+          for (const ground of ["canvas", "panel"] as const) {
+            const ratio = contrastRatio(theme[ink], theme[ground]);
+            expect(ratio, `${ink} on ${ground} is ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(
+              AA_TEXT,
+            );
+          }
+        });
+      }
+    });
+  }
+});

@@ -9,14 +9,35 @@ import type { HTMLAttributes, ReactNode, TableHTMLAttributes } from "react";
  * for or how to put something in it.
  */
 
+/**
+ * How much a group of content asks for attention (redesign: visual 4).
+ *
+ * - `action`: filled with the accent. It has a button in it, and the one thing
+ *   the reader is here to do is on it.
+ * - `record`: a plain light row on the panel. Most of what a screen shows.
+ * - `reference`: no box at all, just a rule above the content. Something to
+ *   read, not something to act on.
+ *
+ * Left out, a Card keeps the look it has always had, so no screen changes until
+ * it asks for a weight.
+ */
+export type CardWeight = "action" | "record" | "reference";
+
+const WEIGHT: Record<CardWeight, string> = {
+  action: "rounded-density bg-action p-density text-action-ink shadow-card",
+  record: "rounded-density border border-rule bg-panel p-density text-ink",
+  reference: "border-t border-rule pt-density text-ink",
+};
+
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   readonly title?: string;
   /** Buttons, a menu, a count — rendered opposite the title. */
   readonly actions?: ReactNode;
+  readonly weight?: CardWeight;
   readonly children: ReactNode;
 }
 
-export function Card({ title, actions, children, className, ...rest }: CardProps) {
+export function Card({ title, actions, weight, children, className, ...rest }: CardProps) {
   return (
     <section
       className={[
@@ -25,8 +46,9 @@ export function Card({ title, actions, children, className, ...rest }: CardProps
         // control needs is what made the old screens read as a grid of
         // outlines. The panel is white on a light gray canvas, so the surface
         // itself now does the separating and the hairline only tidies it.
-        "rounded-density border border-rule bg-panel p-density text-ink",
-        "shadow-card",
+        weight === undefined
+          ? "rounded-density border border-rule bg-panel p-density text-ink shadow-card"
+          : WEIGHT[weight],
         className ?? "",
       ]
         .filter(Boolean)

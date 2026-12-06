@@ -1,4 +1,5 @@
 "use client";
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
 import {
   ArrowsLeftRight,
@@ -416,7 +417,8 @@ export function AnimalHeader({
             href={back.href}
             className="inline-flex min-h-target items-center hover:text-ink md:min-h-0"
           >
-            <span aria-hidden="true">‹</span>&nbsp;{back.label}
+            <CaretLeft aria-hidden size={16} weight="bold" className="shrink-0" />
+            &nbsp;{back.label}
           </Link>
         </p>
       )}

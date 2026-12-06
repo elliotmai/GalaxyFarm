@@ -81,10 +81,69 @@ export function originFor(pathname: string, origin: string | undefined): Parent 
   return { href: origin, label: label ?? "Back" };
 }
 
+/**
+ * The surfaces outside the admin rail: the customer portal, the barn kiosk,
+ * the breeder and sitter boards, and the public pages. Each is a tree of
+ * addresses, and the way up is the nearest ancestor that is a page of its own.
+ *
+ * A room (a surface's front door) has no way up. Everything else climbs one
+ * step at a time until it finds a labelled address, which is what keeps every
+ * page leavable without naming each one: `/account/animals/x/edit` climbs to
+ * Animals, `/kiosk/pen-board` to Kiosks.
+ */
+const SURFACE_ROOMS = new Set([
+  "/",
+  "/login",
+  "/book",
+  "/account",
+  "/kiosk",
+  "/sitter",
+  "/breeder",
+]);
+
+const SURFACE_LABELS: ReadonlyMap<string, string> = new Map([
+  ["/", "Home"],
+  ["/login", "Sign in"],
+  ["/book", "Book"],
+  ["/account", "Account"],
+  ["/account/animals", "Animals"],
+  ["/account/requests", "Requests"],
+  ["/kiosk", "Kiosks"],
+  ["/sitter", "Sitter"],
+  ["/breeder", "Breeder"],
+]);
+
+/** Pages whose way up is not their address's nearest ancestor. */
+const SURFACE_OVERRIDES: ReadonlyMap<string, Parent> = new Map([
+  ["/signup", { href: "/login", label: "Sign in" }],
+  ["/invite", { href: "/login", label: "Sign in" }],
+  ["/offline", { href: "/", label: "Home" }],
+]);
+
+/** The way up for a page outside `/admin`. Pure, so the route test can call it for every page. */
+export function surfaceParentOf(pathname: string): Parent | undefined {
+  const address = `/${pathname.split("/").filter(Boolean).join("/")}`;
+  if (SURFACE_ROOMS.has(address)) return undefined;
+  const override = [...SURFACE_OVERRIDES].find(
+    ([key]) => address === key || address.startsWith(`${key}/`),
+  );
+  if (override !== undefined) return override[1];
+
+  const segments = address.split("/").filter(Boolean);
+  for (let length = segments.length - 1; length >= 0; length -= 1) {
+    const candidate = length === 0 ? "/" : `/${segments.slice(0, length).join("/")}`;
+    const label = SURFACE_LABELS.get(candidate);
+    if (label !== undefined) return { href: candidate, label };
+  }
+  return { href: "/", label: "Home" };
+}
+
 export function parentOf(pathname: string, origin?: string): Parent | undefined {
+  if (!pathname.startsWith("/admin")) return surfaceParentOf(pathname);
   const opened = originFor(pathname, origin);
   if (opened !== undefined) return opened;
-  if (pathname === LOG_HREF || pathname.startsWith(`${LOG_HREF}/`)) return undefined;
+  // The log closes back to Today; the page it was opened from is `origin`, above.
+  if (pathname === LOG_HREF || pathname.startsWith(`${LOG_HREF}/`)) return TODAY;
   if (NAV.some((destination) => destination.href === pathname)) return undefined;
 
   if (pathname === SETTINGS_HREF) return TODAY;

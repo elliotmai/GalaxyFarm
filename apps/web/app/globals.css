@@ -53,6 +53,19 @@
   --color-identity: var(--gf-identity);
   --color-calm: var(--gf-calm);
   --color-danger: var(--gf-danger);
+  /*
+   * Status pairs (StatusChip): a word and an icon carry the meaning, these
+   * carry the tint. Each `-tint` is the chip's ground and the plain name is its
+   * ink; every pair is asserted at AA in `packages/ui/tests/contrast.test.ts`.
+   */
+  --color-heat: var(--gf-heat);
+  --color-heat-tint: var(--gf-heat-tint);
+  --color-warn: var(--gf-warn);
+  --color-warn-tint: var(--gf-warn-tint);
+  --color-ok: var(--gf-ok);
+  --color-ok-tint: var(--gf-ok-tint);
+  --color-info: var(--gf-info);
+  --color-info-tint: var(--gf-info-tint);
   --color-brass: #c9a24b;
 
   /*
@@ -412,4 +425,56 @@ thead[data-print-part="running"] {
 [data-snapshot-surface="admin"] .bg-panel.border-rule.rounded-density,
 [data-snapshot-surface="account"] .bg-panel.border-rule.rounded-density {
   box-shadow: var(--gf-shadow-card);
+}
+
+/*
+ * Motion, on the few things that matter (redesign visual 7).
+ *
+ * Three effects and nothing else: a press that gives under the thumb, a row
+ * that leaves when it is done, and a tick that settles. Transform and opacity
+ * only, under 300ms, ease-out. Nothing here is written as `transition: all`,
+ * because that animates layout as well and the barn phone is slow enough to
+ * notice it.
+ *
+ * Wrapped in `no-preference`, so someone who asked for less motion gets no
+ * rule at all (the reduced-motion block in theme.css zeroes any duration that
+ * is left over elsewhere).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .gf-press {
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .gf-press:active {
+    transform: scale(0.96);
+  }
+
+  /* Added by the caller when a row is done; it is removed after `animationend`. */
+  .gf-leave {
+    animation: gf-leave 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* On the box that has just been ticked. */
+  .gf-tick {
+    animation: gf-tick 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes gf-leave {
+  to {
+    opacity: 0;
+    transform: translateX(-6%);
+  }
+}
+
+@keyframes gf-tick {
+  from {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
