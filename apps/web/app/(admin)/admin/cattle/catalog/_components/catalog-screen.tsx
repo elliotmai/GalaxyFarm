@@ -1324,6 +1324,9 @@ function MoreFilters({
           aria-labelledby={`${id}-share`}
           className="flex flex-wrap items-center gap-2"
         >
+          {search.breed === "" ? (
+            <span className="text-sm text-muted">Choose a breed first to filter by amount.</span>
+          ) : null}
           <select
             aria-label="At least this much"
             value={search.percent}

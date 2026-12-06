@@ -3,12 +3,13 @@
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
 
 import { Button } from "@galaxy-farm/ui";
 
 import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breeder/_actions";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
+import { AfterMount } from "@/lib/device-clock";
 
 import { BullPicker } from "./bull-picker";
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
@@ -46,7 +47,19 @@ function time(date: Date): string {
 const TAG =
   "flex min-w-20 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
-export function BreederScreen({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
+/**
+ * The breeding board. Drawn only after the device has mounted: heat batches
+ * and "bred today" are read from this device's clock (see `AfterMount`).
+ */
+export function BreederScreen(props: ComponentProps<typeof BreederScreenBody>) {
+  return (
+    <AfterMount>
+      <BreederScreenBody {...props} />
+    </AfterMount>
+  );
+}
+
+function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<string | undefined>(undefined);

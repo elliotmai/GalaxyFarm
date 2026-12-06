@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import type { Ulid } from "@galaxy-farm/core";
+import type { Contact, Ulid } from "@galaxy-farm/core";
 import {
   GROUP_SERVICE_LABELS,
   GROUP_SERVICES,
@@ -30,6 +30,8 @@ import {
 } from "@galaxy-farm/ui";
 
 import { CowForm } from "@/app/_components/cow-form";
+import { useRecords } from "@/lib/local/use-records";
+import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import type { CustomersBoard, OwnerCard } from "@/lib/customer-flow-store";
 import type { OwnerCow } from "@/lib/owner-cattle-store";
 import {
@@ -326,6 +328,11 @@ function AddToGroupSheet({
       size="wide"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
+          {groupId === "" ? (
+            <span className="mr-auto text-sm text-muted">
+              There is no open group to add them to yet.
+            </span>
+          ) : null}
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
@@ -495,10 +502,18 @@ function AddToGroupSheet({
  * Customers without an account
  * ---------------------------------------------------------------------- */
 
-function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
+function AddCustomerSheet({
+  propertyId,
+  onClose,
+}: {
+  readonly propertyId: Ulid;
+  readonly onClose: () => void;
+}) {
   const router = useRouter();
   const { show } = useToast();
   const [busy, startTransition] = useTransition();
+  const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
+  const [duplicates, setDuplicates] = useState<readonly Contact[] | undefined>();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -513,6 +528,19 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
   function save(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+    // The same check as the People form: someone already on the list with this
+    // name or phone is not sent until the second press, which reads "Add anyway".
+    if (duplicates === undefined) {
+      const matches = findDuplicateContacts(
+        { name, phones: [phone] },
+        contacts.filter((contact) => contact.deletedAt === undefined),
+        (contact) => ({ name: contact.name, phones: contact.phones.map((entry) => entry.number) }),
+      );
+      if (matches.length > 0) {
+        setDuplicates(matches);
+        return;
+      }
+    }
     startTransition(async () => {
       const result = await addCustomer({
         name,
@@ -543,12 +571,24 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
       size="wide"
     >
       <form onSubmit={save} className="flex flex-col gap-density">
+        {duplicates === undefined ? null : (
+          <Callout
+            tone="danger"
+            title={`${duplicates.length === 1 ? "Someone" : `${duplicates.length} people`} on the list look${duplicates.length === 1 ? "s" : ""} like this`}
+          >
+            {duplicates.map((contact) => contact.name).join(", ")} share this name or phone number.
+            Check it is not the same person before you add them.
+          </Callout>
+        )}
         <div className="grid gap-density sm:grid-cols-2">
           <TextInput
             label="First and last name"
             hint="Untagged cattle go by the last name: the Haney blue tag cow."
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              setDuplicates(undefined);
+            }}
             autoComplete="off"
             required
           />
@@ -556,7 +596,10 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
             label="Phone (optional)"
             type="tel"
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => {
+              setPhone(event.target.value);
+              setDuplicates(undefined);
+            }}
             autoComplete="off"
           />
           <TextInput
@@ -626,7 +669,7 @@ function AddCustomerSheet({ onClose }: { readonly onClose: () => void }) {
             Cancel
           </Button>
           <Button type="submit" variant="primary" busy={busy}>
-            Add customer
+            {duplicates === undefined ? "Add customer" : "Add anyway"}
           </Button>
         </div>
       </form>
@@ -902,11 +945,13 @@ function PastCard({ ask }: { readonly ask: Ask }) {
 }
 
 export function CustomersScreen({
+  propertyId,
   board,
   mayMerge,
   unavailable,
   now,
 }: {
+  readonly propertyId: Ulid;
   readonly board: CustomersBoard;
   readonly mayMerge: boolean;
   readonly unavailable: boolean;
@@ -934,7 +979,9 @@ export function CustomersScreen({
           </Button>
         }
       />
-      {adding ? <AddCustomerSheet onClose={() => setAdding(false)} /> : null}
+      {adding ? (
+        <AddCustomerSheet propertyId={propertyId} onClose={() => setAdding(false)} />
+      ) : null}
 
       <div className="mt-6 flex flex-col gap-10">
         {unavailable ? (

@@ -319,7 +319,7 @@ describe("Farm › Feed › Shed", () => {
     wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
 
     const shed = screen.getByRole("list", { name: "In the shed" });
-    expect(within(shed).getByText(/2 round bale · runs out/)).toBeTruthy();
+    expect(within(shed).getByText(/2 round bales · runs out/)).toBeTruthy();
 
     await user.click(within(shed).getByRole("button", { name: "Restock Grass hay" }));
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });

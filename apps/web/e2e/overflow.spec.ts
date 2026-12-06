@@ -51,7 +51,7 @@ const ROUTES = [
   "/admin/pets/cats",
   "/admin/chickens/headcount",
   "/admin/chickens/coop",
-  "/admin/garden",
+  "/admin/garden/plantings",
 ];
 
 /**

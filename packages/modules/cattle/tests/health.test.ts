@@ -16,6 +16,7 @@ import {
   drawDose,
   expiringSoon,
   isExpired,
+  isLowStock,
   medInventorySchema,
   type MedInventory,
 } from "../src/domain/med-inventory.js";
@@ -300,6 +301,27 @@ describe("drawDose", () => {
 describe("medInventorySchema", () => {
   it("accepts a bottle", () => {
     expect(medInventorySchema.safeParse(med()).success).toBe(true);
+  });
+
+  it("accepts a low-stock line, and refuses a negative one", () => {
+    expect(medInventorySchema.safeParse(med({ lowStockAt: 50 })).success).toBe(true);
+    expect(medInventorySchema.safeParse(med({ lowStockAt: -1 })).success).toBe(false);
+  });
+});
+
+describe("isLowStock", () => {
+  it("is low at or below the line, and not above it", () => {
+    expect(isLowStock(med({ onHand: quantity(50, "ml"), lowStockAt: 50 }))).toBe(true);
+    expect(isLowStock(med({ onHand: quantity(20, "ml"), lowStockAt: 50 }))).toBe(true);
+    expect(isLowStock(med({ onHand: quantity(51, "ml"), lowStockAt: 50 }))).toBe(false);
+  });
+
+  it("is never low without a line, even when the bottle is empty", () => {
+    expect(isLowStock(med({ onHand: quantity(0, "ml") }))).toBe(false);
+  });
+
+  it("is low at zero when the line is zero", () => {
+    expect(isLowStock(med({ onHand: quantity(0, "ml"), lowStockAt: 0 }))).toBe(true);
   });
 });
 

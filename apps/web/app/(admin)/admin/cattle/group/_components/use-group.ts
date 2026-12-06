@@ -36,6 +36,7 @@ import {
   type CattleProfile,
   type GroupDropOff,
   type GroupFacts,
+  type GroupService,
   type HeatRecord,
   type ProtocolStepKey,
   type ProtocolStepLog,
@@ -341,6 +342,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       pickUpOn?: Date | undefined;
       /** How many head they are bringing. */
       head: number;
+      /** What the farm does for them; the request path's choice, defaulting to full service. */
+      service?: GroupService | undefined;
     }) {
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
@@ -366,6 +369,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         ...(input.pickUpOn === undefined ? {} : { pickUpOn: input.pickUpOn }),
         animalIds: [],
         expectedHead: input.head,
+        ...(input.service === undefined ? {} : { service: input.service }),
       });
     },
 

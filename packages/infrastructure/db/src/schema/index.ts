@@ -628,6 +628,7 @@ export const medInventory = pgTable(
     lotNumber: text("lot_number"),
     unitCost: jsonb("unit_cost").$type<{ cents: number }>(),
     defaultWithdrawalDays: integer("default_withdrawal_days"),
+    lowStockAt: doublePrecision("low_stock_at"),
     storageLocation: text("storage_location"),
     vendorContactId: text("vendor_contact_id"),
     notes: text("notes"),

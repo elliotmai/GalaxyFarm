@@ -16,11 +16,16 @@ import {
   DEFAULT_RETENTION_DAYS,
   isPurgeable,
   restore as restoreTombstone,
+  type Animal,
   type BaseRecord,
+  type Contact,
+  type OwnershipChange,
   type Ulid,
 } from "@galaxy-farm/core";
+import type { SaleRecord } from "@galaxy-farm/module-cattle";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
+import { planSaleRedo } from "@/lib/cattle-sale";
 import { commitRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { useRecords } from "@/lib/local/use-records";
@@ -152,14 +157,89 @@ export function TrashScreen({
   const { show } = useToast();
   const [busy, setBusy] = useState(false);
 
+  // A sale coming back has to be checked against the animal, her changes of
+  // owner and the buyer, so those are read here too (tombstones included).
+  const { records: animals } = useRecords<Animal>("animals", { propertyId, includeDeleted: true });
+  const { records: moves } = useRecords<OwnershipChange>("ownershipChanges", {
+    propertyId,
+    includeDeleted: true,
+  });
+  const { records: contacts } = useRecords<Contact>("contacts", {
+    propertyId,
+    includeDeleted: true,
+  });
+  const { records: liveSales } = useRecords<SaleRecord>("saleRecords", { propertyId });
+
   const deleted = records.filter((record) => record.deletedAt !== undefined);
   const now = new Date();
 
   const nameOf = (record: TrashRow["record"]) =>
     record.name ?? record.title ?? record.label ?? `Untitled ${LABELS[store]}`;
 
+  /**
+   * A sale comes back as the three facts it was recorded as: the sale, her
+   * owner-change, and her status and owner. All three or none, checked first.
+   */
+  async function restoreSale(sale: SaleRecord) {
+    if (local === undefined) return;
+    const plan = planSaleRedo({
+      sale,
+      animal: animals.find((animal) => animal.id === sale.animalId),
+      animals: animals.filter((animal) => animal.deletedAt === undefined),
+      moves,
+      sales: liveSales,
+      contacts,
+    });
+    if (!plan.ok) {
+      show({ message: plan.error, tone: "warning" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const saleBefore = await local.repository<SaleRecord>("saleRecords").findById(sale.id);
+      const moveBefore = await local
+        .repository<OwnershipChange>("ownershipChanges")
+        .findById(plan.restoreMove.id);
+      const animalBefore = await local.repository<Animal>("animals").findById(sale.animalId);
+      if (saleBefore === undefined || moveBefore === undefined || animalBefore === undefined) {
+        show({ message: "That sale is no longer on this device", tone: "warning" });
+        return;
+      }
+      const at = new Date();
+      await commitRecord(local, {
+        store: "saleRecords",
+        entity: "saleRecords",
+        before: saleBefore,
+        after: restoreTombstone(saleBefore, at),
+        operation: "update",
+      });
+      await commitRecord(local, {
+        store: "ownershipChanges",
+        entity: "ownershipChanges",
+        before: moveBefore,
+        after: restoreTombstone(moveBefore, at),
+        operation: "update",
+      });
+      await commitRecord(local, {
+        store: "animals",
+        entity: "animals",
+        before: animalBefore,
+        after: { ...animalBefore, ...plan.animal, updatedAt: at },
+        operation: "update",
+      });
+      void syncNow();
+      show({ message: "Sale restored" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function restore(row: TrashRow) {
     if (local === undefined) return;
+    if (row.store === "saleRecords") {
+      await restoreSale(row.record as SaleRecord);
+      return;
+    }
     setBusy(true);
     try {
       const before = await local.repository(row.store).findById(row.record.id);

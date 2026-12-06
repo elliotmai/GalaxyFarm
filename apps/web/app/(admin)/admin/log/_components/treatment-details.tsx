@@ -8,6 +8,7 @@ import {
   drawDose,
   healthRecordSchema,
   HEALTH_RECORD_TYPES,
+  isExpired,
   medInventorySchema,
   ROUTES,
   type AdministrationRoute,
@@ -85,6 +86,10 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The bottle the person has been warned is out of date. Saving again with the
+  // same bottle gives it anyway; choosing another bottle asks again. As on the
+  // health screen.
+  const [expiredOk, setExpiredOk] = useState<string | undefined>();
 
   const chosenMed = meds.find((entry) => entry.id === medId);
 
@@ -105,6 +110,14 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
 
   async function submit() {
     setError(undefined);
+
+    if (chosenMed !== undefined && isExpired(chosenMed, new Date()) && expiredOk !== chosenMed.id) {
+      setExpiredOk(chosenMed.id);
+      setError(
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString()}. Check the bottle; save again to give it anyway.`,
+      );
+      return;
+    }
 
     /*
      * The whole run's doses are checked before anything is written. `drawDose`

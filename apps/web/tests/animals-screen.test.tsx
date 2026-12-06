@@ -105,17 +105,18 @@ describe("the Animals list", () => {
     expect(screen.getByText("18 birds")).toBeTruthy();
 
     // Rows go to each species' own screen.
+    // Animal links carry the id only (the record's URL rule), never the name or tag.
     expect(screen.getByRole("link", { name: /Rosie/ }).getAttribute("href")).toBe(
-      "/admin/cattle/214",
+      `/admin/cattle/${ROSIE.id}`,
     );
     expect(screen.getByRole("link", { name: /Biscuit/ }).getAttribute("href")).toBe(
-      "/admin/horses/biscuit",
+      `/admin/horses/${BISCUIT.id}`,
     );
     expect(screen.getByRole("link", { name: /Scout/ }).getAttribute("href")).toBe(
-      "/admin/pets/scout",
+      `/admin/pets/${SCOUT.id}`,
     );
     expect(screen.getByRole("link", { name: /Layers/ }).getAttribute("href")).toBe(
-      "/admin/chickens/flock/layers",
+      `/admin/chickens/flock/${FLOCK.id}`,
     );
 
     // Each herd's card opens that species' own page.

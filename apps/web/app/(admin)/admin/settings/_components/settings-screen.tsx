@@ -20,6 +20,8 @@ import { WatchSettingsScreen } from "@/app/(admin)/admin/settings/_components/wa
 import type { ApiToken } from "@/lib/api-token-store";
 import type { KioskDevice } from "@/lib/device-store";
 import type { PushDevice } from "@/lib/push-store";
+import { AfterMount } from "@/lib/device-clock";
+import type { ComponentProps } from "react";
 
 /**
  * Settings (spec §7).
@@ -39,7 +41,20 @@ import type { PushDevice } from "@/lib/push-store";
  * however it was produced.
  */
 
-export function SettingsScreen({
+/**
+ * Every tab of Settings. Drawn only after the device has mounted: the people,
+ * devices and notifications it shows carry times that the server cannot format
+ * the way the device does (see `AfterMount`).
+ */
+export function SettingsScreen(props: ComponentProps<typeof SettingsScreenBody>) {
+  return (
+    <AfterMount>
+      <SettingsScreenBody {...props} />
+    </AfterMount>
+  );
+}
+
+function SettingsScreenBody({
   propertyId,
   actorId,
   people,

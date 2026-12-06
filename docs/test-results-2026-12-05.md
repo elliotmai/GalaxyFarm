@@ -20,9 +20,10 @@ The cases below describe the app as tested, before these fixes.
 - **Fixed:** the "worst first" items except 9 (portal invoices and straws) and part of 7 (the bull picker now opens, but saving with no bull is still allowed, as on `/breeder`), plus most per-case fixes: duplicate warning, search, invoice queues, QuickBooks number required, To check filter, confirms relabeled, pickup sheet, horse health and weight, medicine edit and expiry warning, count and meter checks, sale with buyer, death and fertility test in Log, ids-only addresses.
 - **Seen working on a production build:** sitter page, Trash restore reaching the database, portal steps no longer shown done, "Last, First" search, new Log kinds.
 - **Not seen working in a browser:** the other fixes; they have typecheck, lint and unit tests only. Component tests do not run on this machine.
-- **Test run:** 3,911 passed, 15 skipped, 6 failed before the last guard fix; the remaining failures are in files this branch does not touch. One suite (`spec-coverage`) also fails to load here. Component tests excluded.
-- **Not done, needs a decision or a bigger build:** sign-up approval, automatic customer messages, portal invoices and straws, bale screen, low-stock threshold (needs a column), eggs with no flocks, storage-due queue, correcting a record from "To check".
-- **Known gaps in the fixes:** deleting a sale does not restore the animal; the expiry warning is not on the Log treatment form; "Picked up, no draft yet" covers the last 60 days only.
+- **Test run (final):** 4,752 passed, 15 skipped, 6 failed. The six are clock, time-zone or Windows-path tests in files this branch does not touch (weather-now, garden planner x2, business rules, repair-duplicate-assignments, migrate-planning); they pass with `TZ=UTC` except the path one. Component tests now run on this machine (vitest workspace plus a clean React link). Typecheck and lint pass. Under heavy load a full run can show many false jsdom failures; rerun.
+- **Fixed since:** sale delete restores the animal (and Trash restore redoes it), expiry warning on the Log treatment step, low-stock threshold (migration `0062`), add feed from inside a plan, death and fertility links on the cow page, "Open the animal" beside "Mark settled", duplicate warning on requests add-by-hand, service on group Add owner, reasons beside disabled buttons, hydration mismatch (#418) on five screens.
+- **Not done, needs a decision or a bigger build:** automatic customer messages, portal invoices and straws, bale screen, eggs with no flocks, storage-due queue. Sign-up approval is not wanted (spec entry 60: no approval gate).
+- **Known gaps in the fixes:** sales deleted before this change cannot be restored from Trash (it says she has changed); "Picked up, no draft yet" covers the last 60 days only; the group Add owner form lacks the "they pull the CIDR too" checkbox; migration `0062` and the hydration gating are not yet seen in a browser; the five gated screens send no server HTML for their body.
 
 ## Worst first
 
@@ -69,7 +70,7 @@ Width: phone. Role: customer, Eli
 What I did: signed up "Pat ZZ Test" in a private window, signed in, checked Eli's Today, Requests, Customers and Business; signed up again with the same email.
 What happened: the account works at once. There is no waiting-for-approval state and no approve step. The contact appears on Customers immediately and a "Breeding, about 5 head" request is created. Duplicate email is refused with a clear message. Customer is redirected away from `/admin`, `/breeder` and `/kiosk`.
 Pain point: Eli's Today showed nothing about the new request; it only counts on Business and Requests. No farm-name field on sign-up. Name shows "Pat ZZ Test", never "ZZ Test, Pat". The list says "1 customers".
-Fix: put new requests in Today's "Needs you"; decide whether approval is wanted; fix the plural. [needs decision]
+Fix: put new requests in Today's "Needs you"; fix the plural. Approval is not wanted (spec entry 60).
 
 ### A2 Add a customer by hand — BROKEN (duplicates)
 Width: phone. Role: Eli

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import {
   Button,
@@ -23,6 +23,7 @@ import {
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { EnrollForm, type EnrollValues } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
+import { AfterMount } from "@/lib/device-clock";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -34,7 +35,20 @@ import { useRecords } from "@/lib/local/use-records";
  * Ours, with no bill.
  */
 
-export function ShowStringScreen({
+/**
+ * The show string. Drawn only after the device has mounted: the ages, the
+ * enrolment dates and the "today" defaults are read from this device's clock
+ * (see `AfterMount`).
+ */
+export function ShowStringScreen(props: ComponentProps<typeof ShowStringScreenBody>) {
+  return (
+    <AfterMount>
+      <ShowStringScreenBody {...props} />
+    </AfterMount>
+  );
+}
+
+function ShowStringScreenBody({
   propertyId,
   actorId,
 }: {

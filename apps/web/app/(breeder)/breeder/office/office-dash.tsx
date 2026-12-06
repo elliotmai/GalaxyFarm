@@ -18,8 +18,9 @@ import {
 } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
+import type { Unit } from "@galaxy-farm/core";
 import { BREEDING_DAYS, STEP_DAYS, groupDay, tankName } from "@galaxy-farm/module-cattle";
 import { Button, Modal } from "@galaxy-farm/ui";
 
@@ -37,6 +38,8 @@ import {
 } from "@/app/(breeder)/breeder/_actions";
 import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
+import { amountWords } from "@/lib/feed-lines";
+import { AfterMount } from "@/lib/device-clock";
 import type { OfficeNote, OfficeView, TankLine } from "@/lib/office-store";
 
 /**
@@ -68,11 +71,6 @@ const PHASE_WORDS = {
   breeding: "Breeding days",
   after: "Breeding done",
 } as const;
-
-const UNIT_WORDS: Record<string, [string, string]> = {
-  round_bale: ["round bale", "round bales"],
-  square_bale: ["square bale", "square bales"],
-};
 
 const md = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 const clock = (date: Date) =>
@@ -152,7 +150,19 @@ const CHIP =
 const FIELD =
   "min-h-target w-full border-2 border-edge bg-panel px-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
-export function OfficeDash({
+/**
+ * The kiosk office board. Drawn only after the device has mounted: the date,
+ * the clock and the day's batches are read from this device (see `AfterMount`).
+ */
+export function OfficeDash(props: ComponentProps<typeof OfficeDashBody>) {
+  return (
+    <AfterMount>
+      <OfficeDashBody {...props} />
+    </AfterMount>
+  );
+}
+
+function OfficeDashBody({
   group,
   groupUnavailable,
   office,
@@ -829,8 +839,8 @@ function HayStrip({
   const [vendor, setVendor] = useState<string>(
     hay.lastVendorId ?? (hay.vendors.length === 1 ? hay.vendors[0]!.id : ""),
   );
-  const [one, many] = UNIT_WORDS[hay.unit] ?? ["bale", "bales"];
-  const words = (n: number) => `${n} ${n === 1 ? one : many}`;
+  // The same wording as the feed screens: "1 round bale", "10 round bales".
+  const words = (n: number) => amountWords(n, hay.unit as Unit);
   const step = (by: number) => setCount((value) => Math.min(500, Math.max(1, value + by)));
 
   return (

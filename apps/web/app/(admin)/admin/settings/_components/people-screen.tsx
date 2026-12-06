@@ -659,6 +659,11 @@ export function PeopleScreen({
                   >
                     Test email
                   </Button>
+                  {editing.user.id === actorId ? (
+                    <span className="self-center text-sm text-muted">
+                      That is your own account, so it cannot be switched off here.
+                    </span>
+                  ) : null}
                   <Button
                     disabled={pending || editing.user.id === actorId}
                     onClick={() =>

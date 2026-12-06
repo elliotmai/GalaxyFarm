@@ -4,6 +4,7 @@ import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { ComponentProps } from "react";
 
 import {
   buttonClass,
@@ -32,6 +33,8 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
+
+import { AfterMount } from "@/lib/device-clock";
 
 import {
   CalvingWatchDetail,
@@ -81,7 +84,20 @@ import { useShareSummary } from "@/app/(admin)/_components/share-button";
  * no signal as with five bars.
  */
 
-export function Dashboard({
+/**
+ * Today. Drawn only after the device has mounted: the date, the greeting, the
+ * weather and the "due today" lines are all read from this device's clock, which
+ * the server cannot match (see `AfterMount`).
+ */
+export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
+  return (
+    <AfterMount>
+      <DashboardBody {...props} />
+    </AfterMount>
+  );
+}
+
+function DashboardBody({
   propertyId,
   actorId,
   names,

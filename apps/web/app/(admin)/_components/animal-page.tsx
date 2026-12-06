@@ -10,8 +10,10 @@ import {
   Dna,
   Fire,
   FirstAidKit,
+  Microscope,
   NotePencil,
   PencilSimple,
+  Skull,
   Pill as PillIcon,
   Scales,
   Stethoscope,
@@ -167,6 +169,8 @@ export type ActionIconName =
   | "move"
   | "photo"
   | "note"
+  | "death"
+  | "fertility"
   | "shot"
   | "medicine"
   | "worming"
@@ -183,6 +187,8 @@ const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   move: ArrowsLeftRight,
   photo: Camera,
   note: NotePencil,
+  death: Skull,
+  fertility: Microscope,
   // The syringe: a vaccination is a shot whichever animal takes it.
   shot: Syringe,
   medicine: PillIcon,

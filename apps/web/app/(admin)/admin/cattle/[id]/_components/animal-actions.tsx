@@ -2,13 +2,15 @@
 
 import { usePathname } from "next/navigation";
 
-import type { Ulid } from "@galaxy-farm/core";
+import type { Animal, Ulid } from "@galaxy-farm/core";
 
 import { ActionGrid, ActionLink, PhotoAction } from "@/app/(admin)/_components/animal-page";
 import { logHref as logFlowHref } from "@/app/(admin)/admin/log/_components/log-kinds";
+import { canRecordDeath, canTestFertility } from "@/lib/herd-events";
 
 /**
- * The eight things people do to an animal, as big buttons (V2 Animal).
+ * The things people do to an animal, as big buttons (V2 Animal): the eight
+ * everyday ones, plus Death, and Fertility test for a bull, where they apply.
  *
  * Each opens the Log flow with this animal already chosen and the kind of
  * record already picked, so recording a shot from her page is the shot's
@@ -33,6 +35,8 @@ export const LOG_KINDS = [
   "move",
   "photo",
   "note",
+  "death",
+  "fertility",
 ] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
 
@@ -45,7 +49,16 @@ const LABELS: Readonly<Record<LogKind, string>> = {
   move: "Move",
   photo: "Photo",
   note: "Note",
+  death: "Death",
+  fertility: "Fertility test",
 };
+
+/** Whether this animal can take a kind at all: a death for a living cow, a fertility test for a bull. */
+function offeredFor(kind: LogKind, animal: Animal): boolean {
+  if (kind === "death") return canRecordDeath(animal);
+  if (kind === "fertility") return canTestFertility(animal);
+  return true;
+}
 
 /**
  * The Log flow's address for one kind of record about one animal, closing
@@ -56,18 +69,19 @@ export function logHref(kind: LogKind, animalId: Ulid, from?: string | null): st
 }
 
 export function AnimalActions({
-  animalId,
+  animal,
   propertyId,
   actorId,
 }: {
-  readonly animalId: Ulid;
+  readonly animal: Animal;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
   const pathname = usePathname();
+  const animalId = animal.id;
   return (
     <ActionGrid label="Log for this animal">
-      {LOG_KINDS.map((kind) =>
+      {LOG_KINDS.filter((kind) => offeredFor(kind, animal)).map((kind) =>
         kind === "photo" ? (
           <PhotoAction key={kind} animalId={animalId} propertyId={propertyId} actorId={actorId} />
         ) : (

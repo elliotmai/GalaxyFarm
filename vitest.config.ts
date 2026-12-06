@@ -15,23 +15,9 @@ export default defineConfig({
     },
   },
   test: {
-    include: [
-      "tests/**/*.test.ts",
-      "packages/**/tests/**/*.test.{ts,tsx}",
-      "apps/web/tests/**/*.test.{ts,tsx}",
-    ],
-    exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "apps/web/e2e/**"],
+    // Which environment a file gets is decided per project in
+    // vitest.workspace.ts (environmentMatchGlobs cannot match on Windows).
     environment: "node",
-    // Only the design system needs a DOM. Everything else stays on node, which
-    // is faster and keeps the domain honest about having no browser.
-    environmentMatchGlobs: [
-      ["packages/ui/**", "jsdom"],
-      // Dexie needs structuredClone and an IndexedDB-shaped global; jsdom
-      // supplies the former and fake-indexeddb is injected for the latter.
-      ["packages/infrastructure/local/**", "jsdom"],
-      // The app's client-side tests render hooks against the local store.
-      ["apps/web/tests/**/*.test.tsx", "jsdom"],
-    ],
     setupFiles: ["./tests/setup/dom.ts"],
     reporters: process.env["CI"] ? ["default", "github-actions"] : ["default"],
     coverage: {

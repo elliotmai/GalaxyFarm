@@ -315,7 +315,7 @@ export function AnimalScreen({
         ) : null}
       </AnimalHeader>
 
-      <AnimalActions animalId={animal.id} propertyId={propertyId} actorId={actorId} />
+      <AnimalActions animal={animal} propertyId={propertyId} actorId={actorId} />
 
       {editing ? (
         <Modal

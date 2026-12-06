@@ -156,9 +156,7 @@ describe("the flock page", () => {
       within(actions)
         .getByRole("link", { name: /Collect eggs/ })
         .getAttribute("href"),
-    ).toBe(
-      `/admin/log?kind=eggs&flock=${FLOCK.id}&from=%2Fadmin%2Fchickens%2Fflock%2Fthe-big-coop`,
-    );
+    ).toBe(`/admin/log?kind=eggs&flock=${FLOCK.id}&from=%2Fadmin%2Fchickens%2Fflock%2F${FLOCK.id}`);
     expect(within(actions).getByRole("button", { name: /Headcount/ })).toBeTruthy();
     expect(within(actions).getByRole("button", { name: /Move/ })).toBeTruthy();
     expect(within(actions).getByRole("button", { name: /Note/ })).toBeTruthy();
@@ -279,9 +277,7 @@ describe("the flock page", () => {
     expect(within(birds).getByText("Henrietta")).toBeTruthy();
     expect(
       within(birds).getByRole("link", { name: "Note on Henrietta" }).getAttribute("href"),
-    ).toBe(
-      `/admin/log?kind=note&animals=${hen.id}&from=%2Fadmin%2Fchickens%2Fflock%2Fthe-big-coop`,
-    );
+    ).toBe(`/admin/log?kind=note&animals=${hen.id}&from=%2Fadmin%2Fchickens%2Fflock%2F${FLOCK.id}`);
     expect(birdHref(hen, [FLOCK], [placement])).toBe(`/admin/chickens/flock/${FLOCK.id}`);
     expect(birdHref(hen, [FLOCK], [])).toBe("/admin/chickens/flock");
   });

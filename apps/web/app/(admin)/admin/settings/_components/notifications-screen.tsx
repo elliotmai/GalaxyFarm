@@ -288,12 +288,19 @@ export function NotificationsScreen({
         title="Your devices"
         description="Each browser with notifications on. A phone and a laptop are two."
         actions={
-          <Button
-            disabled={pending || pushUnavailable !== undefined || devices.length === 0}
-            onClick={() => run(() => sendTestNotification())}
-          >
-            Send a test
-          </Button>
+          <>
+            {devices.length === 0 ? (
+              <span className="self-center text-sm text-muted">
+                Turn notifications on for a device first.
+              </span>
+            ) : null}
+            <Button
+              disabled={pending || pushUnavailable !== undefined || devices.length === 0}
+              onClick={() => run(() => sendTestNotification())}
+            >
+              Send a test
+            </Button>
+          </>
         }
       >
         {devices.length === 0 ? (

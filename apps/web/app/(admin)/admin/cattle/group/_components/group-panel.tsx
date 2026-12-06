@@ -30,10 +30,12 @@ import {
   calvesAtSide,
   dropHead,
   GROUP_SERVICE_LABELS,
+  GROUP_SERVICES,
   LBS_PER_HEAD,
   SEMEN_SOURCE_LABELS,
   type BreedingGroup,
   type GroupDropOff,
+  type GroupService,
   unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
@@ -542,7 +544,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 chosen={backAgain}
                 onChange={setBackAgain}
               />
-              <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="secondary"
                   busy={busy}
@@ -551,6 +553,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 >
                   {backAgain.size === 0 ? "These came" : `These ${backAgain.size} came`}
                 </Button>
+                {backAgain.size === 0 ? (
+                  <span className="text-sm text-muted">Tick the cows that have come back.</span>
+                ) : null}
               </div>
             </div>
           )}
@@ -865,6 +870,7 @@ function AddOwner({
   const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(group.startsOn));
   const [pickUpOn, setPickUpOn] = useState("");
   const [head, setHead] = useState(1);
+  const [service, setService] = useState<GroupService>("full");
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
@@ -883,6 +889,7 @@ function AddOwner({
       droppedOffOn: dropped,
       pickUpOn: fromDateInput(pickUpOn),
       head,
+      service,
     });
     setBusy(false);
     if (!result.ok) {
@@ -934,6 +941,12 @@ function AddOwner({
           </p>
         ) : null}
         <HeadStepper label="How many head" value={head} min={1} onChange={setHead} />
+        <Select
+          label="What the farm does"
+          value={service}
+          onChange={(event) => setService(event.target.value as GroupService)}
+          options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
+        />
         <div className="grid grid-cols-2 gap-density">
           <TextInput
             label="Dropping off"
@@ -1393,7 +1406,7 @@ function Feeding({ api }: { api: GroupApi }) {
               options={TIMES_OF_DAY.map((time) => ({ value: time, label: TIME_WORDS[time] }))}
             />
           </div>
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="primary"
               busy={busy}
@@ -1402,6 +1415,11 @@ function Feeding({ api }: { api: GroupApi }) {
             >
               Feed {head} head, {head * LBS_PER_HEAD} lb a day
             </Button>
+            {zoneId === "" || feedTypeId === "" ? (
+              <span className="text-sm text-muted">
+                Choose where they graze and what they are fed first.
+              </span>
+            ) : null}
           </div>
         </div>
       )}

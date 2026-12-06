@@ -7,7 +7,7 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
 /**
  * One animal's page (spec §7, V2 Animal).
  *
- * The page is an identity block, eight buttons into the Log flow, Coming up,
+ * The page is an identity block, its buttons into the Log flow, Coming up,
  * one merged History, and a disclosure holding the deeper views. Pinned here:
  * the buttons carry the Log's query contract for *this* animal, History
  * merges every kind of record newest first, and the views behind the
@@ -103,7 +103,7 @@ beforeEach(() => {
 const ZONE = "01ARZ3NDEKTSV4RRFFQ69G5Z01" as Ulid;
 
 describe("the animal page", () => {
-  it("leads with who she is and opens the Log for her from eight buttons", () => {
+  it("leads with who she is and opens the Log for her from its buttons", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Daisy" })).toBeTruthy();
@@ -112,8 +112,8 @@ describe("the animal page", () => {
 
     const actions = screen.getByRole("navigation", { name: "Log for this animal" });
     const links = within(actions).getAllByRole("link");
-    // Seven links and the camera — Photo goes straight to the photo pipeline.
-    expect(links).toHaveLength(7);
+    // Eight links (Death shows for a live animal) and the camera — Photo goes straight to the photo pipeline.
+    expect(links).toHaveLength(8);
     expect(within(actions).getByLabelText("Photo")).toBeTruthy();
     expect(
       within(actions)

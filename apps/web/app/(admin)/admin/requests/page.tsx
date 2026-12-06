@@ -31,6 +31,7 @@ export default async function AdminRequestsPage() {
 
   return (
     <CustomersScreen
+      propertyId={actor.propertyId}
       board={board}
       mayMerge={can(actor, "users.manage", now)}
       unavailable={unavailable}

@@ -7,6 +7,9 @@ import {
   existingBuyerNamed,
   isSellable,
   planSale,
+  planSaleRedo,
+  planSaleUndo,
+  RETIRED_BEFORE_SALE_NOTE,
   recordSale,
   whyNotSellable,
   type SaleInput,
@@ -279,5 +282,187 @@ describe("recordSale", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/owner could not be/);
     expect(calls).not.toContain(`animal:sold:${BUYER}`);
+  });
+});
+
+describe("recordSale notes a retired cow", () => {
+  it("writes the change of owner with the note that undoing the sale reads", async () => {
+    const moves: Partial<OwnershipChange>[] = [];
+    const ok = <T>(value: T) => ({ ok: true as const, value });
+    await recordSale(
+      {
+        animal: animal({ status: "retired" }),
+        buyer: { kind: "existing", id: BUYER },
+        date: SALE_DATE,
+        price: { cents: 100_000 },
+        type: "private",
+      },
+      {
+        contacts: { create: vi.fn(async () => ok(contact())) },
+        sales: { create: vi.fn(async () => ok({} as SaleRecord)) },
+        moves: {
+          create: vi.fn(async (value: Partial<OwnershipChange>) => {
+            moves.push(value);
+            return ok({} as OwnershipChange);
+          }),
+        },
+        animals: { update: vi.fn(async () => ok(animal())) },
+      },
+    );
+    expect(moves[0]?.notes).toBe(RETIRED_BEFORE_SALE_NOTE);
+  });
+});
+
+const SALE_DATE = new Date("2026-12-05T12:00:00");
+const SALE_ID = "01ARZ3NDEKTSV4RRFFQ69G5S01" as Ulid;
+const SALE_MOVE = "01ARZ3NDEKTSV4RRFFQ69G5M01" as Ulid;
+const LATER_OWNER = "01ARZ3NDEKTSV4RRFFQ69G5B09" as Ulid;
+
+function saleRecord(over: Partial<SaleRecord> = {}): SaleRecord {
+  return {
+    id: SALE_ID,
+    propertyId: PROPERTY,
+    createdAt: NOW,
+    updatedAt: NOW,
+    animalId: COW,
+    counterpartyId: BUYER,
+    date: SALE_DATE,
+    price: { cents: 250_000 },
+    type: "private",
+    ...over,
+  } as SaleRecord;
+}
+
+function saleMove(over: Partial<OwnershipChange> = {}): OwnershipChange {
+  return {
+    id: SALE_MOVE,
+    propertyId: PROPERTY,
+    createdAt: NOW,
+    updatedAt: NOW,
+    animalId: COW,
+    toOwnerId: BUYER,
+    changedOn: SALE_DATE,
+    reason: "sold",
+    ...over,
+  } as OwnershipChange;
+}
+
+const soldCow = () => animal({ status: "sold", ownership: "client", ownerId: BUYER });
+
+describe("planSaleUndo", () => {
+  it("puts an active cow back as ours and retires the change of owner", () => {
+    const plan = planSaleUndo({
+      sale: saleRecord(),
+      animal: soldCow(),
+      moves: [saleMove()],
+    });
+    expect(plan.animal).toEqual({ status: "active", ownership: "own", ownerId: undefined });
+    expect(plan.retire?.id).toBe(SALE_MOVE);
+    expect(plan.leftAlone).toBeUndefined();
+  });
+
+  it("puts a retired cow back as retired, from the note on the change", () => {
+    const plan = planSaleUndo({
+      sale: saleRecord(),
+      animal: soldCow(),
+      moves: [saleMove({ notes: RETIRED_BEFORE_SALE_NOTE })],
+    });
+    expect(plan.animal?.status).toBe("retired");
+  });
+
+  it("leaves her alone when a later change of owner stands", () => {
+    const plan = planSaleUndo({
+      sale: saleRecord(),
+      animal: soldCow(),
+      moves: [
+        saleMove(),
+        saleMove({
+          id: "01ARZ3NDEKTSV4RRFFQ69G5M02" as Ulid,
+          fromOwnerId: BUYER,
+          toOwnerId: LATER_OWNER,
+          changedOn: new Date("2027-01-10T12:00:00"),
+          reason: "gifted",
+        }),
+      ],
+    });
+    expect(plan.animal).toBeUndefined();
+    expect(plan.retire).toBeUndefined();
+    expect(plan.leftAlone).toMatch(/changed since this sale/);
+  });
+
+  it("leaves her alone when her status has moved on since", () => {
+    const plan = planSaleUndo({
+      sale: saleRecord(),
+      animal: animal({ status: "deceased", ownership: "client", ownerId: BUYER }),
+      moves: [saleMove()],
+    });
+    expect(plan.animal).toBeUndefined();
+    expect(plan.leftAlone).toBeDefined();
+  });
+
+  it("deletes the sale alone when the cow no longer exists", () => {
+    expect(planSaleUndo({ sale: saleRecord(), animal: undefined, moves: [] })).toEqual({});
+  });
+});
+
+describe("planSaleRedo", () => {
+  const trashedMove = () => saleMove({ deletedAt: new Date("2026-12-05T16:00:00") });
+  const base = {
+    sale: saleRecord({ deletedAt: new Date("2026-12-05T16:00:00") }),
+    animal: animal(),
+    animals: [animal()],
+    moves: [trashedMove()],
+    sales: [] as readonly SaleRecord[],
+    contacts: [contact()],
+  };
+
+  it("brings the sale back as she was sold, and the change of owner with it", () => {
+    const plan = planSaleRedo(base);
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.animal).toEqual({ status: "sold", ownership: "client", ownerId: BUYER });
+    expect(plan.restoreMove.id).toBe(SALE_MOVE);
+  });
+
+  it("refuses when she has changed since the sale was deleted", () => {
+    const plan = planSaleRedo({ ...base, animal: animal({ status: "deceased" }) });
+    expect(plan.ok).toBe(false);
+  });
+
+  it("refuses when the buyer is in Trash", () => {
+    const plan = planSaleRedo({
+      ...base,
+      contacts: [contact({ deletedAt: new Date("2026-12-05T16:00:00") })],
+    });
+    expect(plan).toMatchObject({ ok: false });
+  });
+
+  it("refuses when a later change of owner stands", () => {
+    const plan = planSaleRedo({
+      ...base,
+      moves: [
+        trashedMove(),
+        saleMove({
+          id: "01ARZ3NDEKTSV4RRFFQ69G5M03" as Ulid,
+          changedOn: new Date("2027-01-10T12:00:00"),
+          toOwnerId: undefined,
+          reason: "corrected",
+        }),
+      ],
+    });
+    expect(plan.ok).toBe(false);
+  });
+
+  it("refuses when the change of owner was purged", () => {
+    const plan = planSaleRedo({ ...base, moves: [] });
+    expect(plan.ok).toBe(false);
+  });
+
+  it("refuses when she has another live sale", () => {
+    const plan = planSaleRedo({
+      ...base,
+      sales: [saleRecord({ id: "01ARZ3NDEKTSV4RRFFQ69G5S02" as Ulid })],
+    });
+    expect(plan.ok).toBe(false);
   });
 });

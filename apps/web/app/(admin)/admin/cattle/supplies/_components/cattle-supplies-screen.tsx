@@ -35,6 +35,7 @@ import {
   expiringSoon,
   inferAncestorSexes,
   isExpired,
+  isLowStock,
   isLowSemenInventory,
   tankName,
   MED_CATEGORIES,
@@ -440,6 +441,11 @@ function SemenTab({
                         </button>
                       </span>
                     ) : null}
+                    {entry.strawsOnHand === 0 ? (
+                      <span className="block text-danger">
+                        None left to draw. Restock to take one out.
+                      </span>
+                    ) : null}
                   </>
                 }
                 chip={
@@ -451,6 +457,7 @@ function SemenTab({
                 <button
                   type="button"
                   aria-label={`Draw one straw of ${entry.sireName}`}
+                  title={entry.strawsOnHand === 0 ? "No straws left to draw" : undefined}
                   onClick={() => void draw(entry, -1)}
                   disabled={entry.strawsOnHand === 0}
                   className={ICON_BUTTON}
@@ -830,6 +837,9 @@ function StrawSire({
         <Button onClick={() => void join()} busy={busy} disabled={choice === ""}>
           Join
         </Button>
+        {choice === "" ? (
+          <span className="self-center text-sm text-muted">Pick the sire to join.</span>
+        ) : null}
         <Button variant="ghost" onClick={() => setOpenForm(false)}>
           Cancel
         </Button>
@@ -926,6 +936,7 @@ function MedsTab({
         <ul aria-label="In the fridge" className={LIST}>
           {ordered.map((entry) => {
             const out = isExpired(entry, now);
+            const low = isLowStock(entry);
             const days =
               entry.expiresOn === undefined
                 ? undefined
@@ -933,6 +944,9 @@ function MedsTab({
             const line = [
               entry.category,
               `${entry.onHand.amount} ${entry.onHand.unit}`,
+              entry.lowStockAt === undefined
+                ? undefined
+                : `reorder at ${entry.lowStockAt} ${entry.onHand.unit}`,
               entry.expiresOn === undefined
                 ? undefined
                 : `${out ? "expired" : "expires"} ${formatDate(entry.expiresOn)}`,
@@ -949,6 +963,10 @@ function MedsTab({
                   out ? (
                     <Pill tone="danger" dot>
                       Expired
+                    </Pill>
+                  ) : low ? (
+                    <Pill tone="danger" dot>
+                      Low
                     </Pill>
                   ) : expiring.has(entry.id) && days !== undefined ? (
                     <Pill tone="action">{days} d left</Pill>
@@ -1002,6 +1020,9 @@ function AddMed({
   const [withdrawal, setWithdrawal] = useState(
     editing?.defaultWithdrawalDays === undefined ? "" : String(editing.defaultWithdrawalDays),
   );
+  const [lowAt, setLowAt] = useState(
+    editing?.lowStockAt === undefined ? "" : String(editing.lowStockAt),
+  );
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -1018,6 +1039,7 @@ function AddMed({
         expiresOn: expires === "" ? undefined : new Date(`${expires}T12:00:00`),
         lotNumber: lot.trim() === "" ? undefined : lot.trim(),
         defaultWithdrawalDays: withdrawal === "" ? undefined : Number(withdrawal),
+        lowStockAt: lowAt === "" ? undefined : Number(lowAt),
       };
 
       const result =
@@ -1095,6 +1117,14 @@ function AddMed({
           inputMode="numeric"
           value={withdrawal}
           onChange={(event) => setWithdrawal(event.target.value)}
+        />
+        <TextInput
+          label="Reorder at (ml)"
+          hint="Flagged as low at or below this amount. Blank means no flag."
+          type="number"
+          inputMode="decimal"
+          value={lowAt}
+          onChange={(event) => setLowAt(event.target.value)}
         />
         {error === undefined ? null : (
           <p role="alert" className="text-sm text-danger">

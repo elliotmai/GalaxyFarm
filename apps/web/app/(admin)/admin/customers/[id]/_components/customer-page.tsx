@@ -597,16 +597,27 @@ export function CustomerPage({
                     Read from QuickBooks, so it needs a person to settle it.
                   </span>
                 </span>
-                <Button
-                  onClick={() =>
-                    void reviewApi.update(item.id, {
-                      resolvedAt: new Date(),
-                      resolution: "Settled on the customer page",
-                    })
-                  }
-                >
-                  Mark settled
-                </Button>
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {item.animalId === undefined ? null : (
+                    // Correcting the record means going to it: the cow this line was read for.
+                    <Link
+                      href={animalHref({ id: item.animalId })}
+                      className={buttonClass("secondary")}
+                    >
+                      Open the animal
+                    </Link>
+                  )}
+                  <Button
+                    onClick={() =>
+                      void reviewApi.update(item.id, {
+                        resolvedAt: new Date(),
+                        resolution: "Settled on the customer page",
+                      })
+                    }
+                  >
+                    Mark settled
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>

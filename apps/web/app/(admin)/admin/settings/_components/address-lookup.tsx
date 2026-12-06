@@ -106,6 +106,9 @@ export function AddressLookup({
             autoComplete="street-address"
           />
         </div>
+        {address.trim() === "" ? (
+          <span className="self-center text-sm text-muted">Type the address first.</span>
+        ) : null}
         <Button onClick={() => void lookUp()} busy={busy} disabled={address.trim() === ""}>
           Look it up
         </Button>

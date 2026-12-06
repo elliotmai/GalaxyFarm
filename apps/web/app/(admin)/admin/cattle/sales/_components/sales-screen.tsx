@@ -24,12 +24,15 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  animalSchema,
   displayName,
   formatMoney,
   fromDollars,
+  ownershipChangeSchema,
   type Animal,
   type Contact,
   type Money,
+  type OwnershipChange,
   type Ulid,
 } from "@galaxy-farm/core";
 import {
@@ -57,6 +60,7 @@ import {
   ScreenHeader,
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
+import { planSaleUndo } from "@/lib/cattle-sale";
 import { useMutations } from "@/lib/local/mutations";
 import { SaleFields } from "./sale-fields";
 import { useSaleForm } from "./use-sale-form";
@@ -376,6 +380,17 @@ function SalesTab({
     propertyId,
     actorId,
   );
+  const { records: ownershipChanges } = useRecords<OwnershipChange>("ownershipChanges", {
+    propertyId,
+  });
+  const moveApi = useMutations<OwnershipChange>(
+    "ownershipChanges",
+    "ownershipChanges",
+    ownershipChangeSchema,
+    propertyId,
+    actorId,
+  );
+  const animalApi = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
@@ -396,18 +411,40 @@ function SalesTab({
 
   async function remove(record: SaleRecord) {
     const animal = byId.get(record.animalId);
+    // Worked out before the dialog, so the dialog can say what will happen to her.
+    const plan = planSaleUndo({ sale: record, animal, moves: ownershipChanges });
     const confirmed = await confirmDelete({
       tier: "elevated",
       recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
       entity: "sale",
       dependents: [
         { entity: "Profit and loss", label: "for this animal", effect: "deleted" as const },
+        ...(plan.retire === undefined
+          ? []
+          : [{ entity: "Change of owner", label: "to the buyer", effect: "deleted" as const }]),
+        ...(plan.animal === undefined
+          ? []
+          : [
+              {
+                entity: "Her status and owner",
+                label: `put back to ${plan.animal.status}, ours`,
+                effect: "detached" as const,
+              },
+            ]),
       ],
       action: "Delete",
     });
     if (!confirmed) return;
 
     await api.remove(record.id, "Removed from the sales log");
+    if (plan.retire !== undefined) await moveApi.remove(plan.retire.id, "Sale deleted");
+    if (plan.animal !== undefined && animal !== undefined) {
+      await animalApi.update(animal.id, plan.animal);
+    }
+    if (plan.leftAlone !== undefined) {
+      show({ message: `Sale deleted. ${plan.leftAlone}`, tone: "warning" });
+      return;
+    }
     show({ message: "Sale deleted", tone: "danger" });
   }
 

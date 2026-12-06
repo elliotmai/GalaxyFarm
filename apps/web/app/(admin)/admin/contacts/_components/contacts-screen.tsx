@@ -707,6 +707,9 @@ export function ContactsScreen({
           onClose={() => setMerging(undefined)}
           footer={
             <>
+              {mergeInto === "" ? (
+                <span className="mr-auto text-sm text-muted">Choose who to keep first.</span>
+              ) : null}
               <Button
                 variant="primary"
                 busy={mergePending}
