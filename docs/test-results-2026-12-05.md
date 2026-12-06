@@ -13,6 +13,17 @@
 - **Fixes:** every fix below is **[needs decision]** unless it says otherwise.
 - **Dev mode caveat:** speed was not judged. A React hydration error appeared on `/breeder` locally, and React error #418 (hydration) on `/admin/glxy` and `/admin/settings` *(dev)*.
 
+## Fix status (branch `fix/use-case-findings`, not yet merged)
+
+The cases below describe the app as tested, before these fixes.
+
+- **Fixed:** the 11 "worst first" items except 9 (portal invoices and straws), plus most per-case fixes: duplicate warning, search, invoice queues, QuickBooks number required, To check filter, confirms relabeled, pickup sheet, horse health and weight, medicine edit and expiry warning, count and meter checks, sale with buyer, death and fertility test in Log, ids-only addresses.
+- **Seen working on a production build:** sitter page, Trash restore reaching the database, portal steps no longer shown done, "Last, First" search, new Log kinds.
+- **Not seen working in a browser:** the other fixes; they have typecheck, lint and unit tests only. Component tests do not run on this machine.
+- **Test run:** 3,911 passed, 15 skipped, 6 failed before the last guard fix; the remaining failures are in files this branch does not touch. One suite (`spec-coverage`) also fails to load here. Component tests excluded.
+- **Not done, needs a decision or a bigger build:** sign-up approval, automatic customer messages, portal invoices and straws, bale screen, low-stock threshold (needs a column), eggs with no flocks, storage-due queue, correcting a record from "To check".
+- **Known gaps in the fixes:** deleting a sale does not restore the animal; the expiry warning is not on the Log treatment form; "Picked up, no draft yet" covers the last 60 days only.
+
 ## Worst first
 
 | # | Finding | Case | Confidence |
