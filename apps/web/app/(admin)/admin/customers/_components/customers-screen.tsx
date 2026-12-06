@@ -144,8 +144,8 @@ export function CustomersScreen({
         title="Customers"
         subtitle={`${rows.length} customers · ${hereCount} on the farm now`}
         actions={
-          <Link href="/admin/contacts" className={buttonClass("secondary")}>
-            Add a customer in People
+          <Link href="/admin/contacts?add=1" className={buttonClass("secondary")}>
+            Add a customer
           </Link>
         }
       />
