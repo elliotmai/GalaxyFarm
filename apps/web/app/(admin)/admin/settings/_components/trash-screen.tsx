@@ -12,9 +12,16 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { DEFAULT_RETENTION_DAYS, isPurgeable, type BaseRecord, type Ulid } from "@galaxy-farm/core";
+import {
+  DEFAULT_RETENTION_DAYS,
+  isPurgeable,
+  restore as restoreTombstone,
+  type BaseRecord,
+  type Ulid,
+} from "@galaxy-farm/core";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
+import { commitRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -35,18 +42,49 @@ import { useRecords } from "@/lib/local/use-records";
  * anybody comes here and it should not be behind a second tap.
  */
 
-/** Human labels for the store names, which are database plurals. */
-const LABELS: Partial<Record<LocalStoreName, string>> = {
-  animals: "Animals",
-  trips: "Trips",
-  zones: "Zones",
+/** What each kind of record is called. Every store, so no database name shows. */
+const LABELS: Record<LocalStoreName, string> = {
+  properties: "Properties",
+  brandingConfigs: "Branding",
   waterSources: "Water sources",
+  zones: "Zones",
+  pastureCareLogs: "Pasture care",
+  animals: "Animals",
+  animalNotes: "Animal notes",
+  ownershipChanges: "Ownership changes",
+  cattleProfiles: "Cattle papers",
+  externalAnimals: "Outside animals",
+  breedingRecords: "Breedings",
+  calvingRecords: "Calvings",
+  weightRecords: "Weights",
+  healthRecords: "Health records",
+  heatRecords: "Heats",
+  breedingGroups: "Breeding groups",
+  groupDropOffs: "Drop-offs",
+  protocolStepLogs: "Protocol steps",
+  programEnrollments: "Program enrollments",
+  trainingLogs: "Training notes",
+  showEntries: "Show entries",
+  medInventory: "Medicine",
+  semenInventory: "Semen",
+  semenOrders: "Semen orders",
+  invoiceDrafts: "Invoice drafts",
+  qbCustomerLinks: "QuickBooks links",
+  herdHistoryEvents: "Herd history",
+  historyReviewItems: "To-check items",
+  qbImportRows: "QuickBooks import rows",
+  syncProtocols: "Sync protocols",
+  processingRecords: "Processing",
+  acquisitionRecords: "Purchases of animals",
+  saleRecords: "Sales",
+  geneticGoals: "Breeding goals",
+  plannedMatings: "Planned matings",
   zoneAssignments: "Zone assignments",
-  contacts: "Contacts",
-  tasks: "Tasks",
-  choreTemplates: "Chore templates",
-  roadmapItems: "Roadmap items",
-  purchaseCandidates: "Purchase candidates",
+  fertilityTests: "Fertility tests",
+  feedTypes: "Feeds",
+  feedPurchases: "Feed purchases",
+  feedConsumption: "Feed used",
+  feedingPlans: "Feeding plans",
   flocks: "Flocks",
   flockAdjustments: "Headcount entries",
   eggLogs: "Egg collections",
@@ -70,9 +108,16 @@ const LABELS: Partial<Record<LocalStoreName, string>> = {
   supplyPurchases: "Supply purchases",
   supplyUsage: "Supply usage",
   durableAssignments: "Durable assignments",
+  contacts: "Contacts",
   attachments: "Attachments",
-  properties: "Properties",
-  brandingConfigs: "Branding",
+  careGuides: "Care guides",
+  guideSections: "Care guide sections",
+  trips: "Trips",
+  choreTemplates: "Chore templates",
+  tasks: "Tasks",
+  calendarEvents: "Calendar events",
+  roadmapItems: "Roadmap items",
+  purchaseCandidates: "Purchase candidates",
 };
 
 interface TrashRow {
@@ -97,7 +142,7 @@ export function TrashScreen({
   readonly canPurge: boolean;
 }) {
   const [store, setStore] = useState<LocalStoreName>("animals");
-  const { store: local } = useSyncEngine();
+  const { store: local, syncNow } = useSyncEngine();
   const { records, loading } = useRecords<BaseRecord>(store, {
     propertyId,
     includeDeleted: true,
@@ -111,22 +156,25 @@ export function TrashScreen({
   const now = new Date();
 
   const nameOf = (record: TrashRow["record"]) =>
-    record.name ?? record.title ?? record.label ?? `Untitled ${LABELS[store] ?? store}`;
+    record.name ?? record.title ?? record.label ?? `Untitled ${LABELS[store]}`;
 
   async function restore(row: TrashRow) {
     if (local === undefined) return;
     setBusy(true);
     try {
-      const repository = local.repository(row.store);
-      const current = await repository.findById(row.record.id);
-      if (current === undefined) return;
+      const before = await local.repository(row.store).findById(row.record.id);
+      if (before === undefined) return;
 
-      const revived = { ...current, updatedAt: new Date() } as Record<string, unknown>;
-      delete revived["deletedAt"];
-      delete revived["deletedBy"];
-      delete revived["deletedReason"];
-
-      await repository.save(revived as unknown as BaseRecord);
+      // Through the outbox like any other edit. Saving straight to the device
+      // left the tombstone on the server and on every other screen.
+      await commitRecord(local, {
+        store: row.store,
+        entity: row.store,
+        before,
+        after: restoreTombstone(before, new Date()),
+        operation: "update",
+      });
+      void syncNow();
       show({ message: `${nameOf(row.record)} restored` });
     } finally {
       setBusy(false);
@@ -137,7 +185,7 @@ export function TrashScreen({
     const confirmed = await confirmDelete({
       tier: "typed",
       recordName: nameOf(row.record),
-      entity: LABELS[row.store]?.toLowerCase() ?? row.store,
+      entity: LABELS[row.store].toLowerCase(),
       dependents: [],
       action: "Purge",
       // The only place in the app where this sentence is true.
@@ -163,7 +211,7 @@ export function TrashScreen({
       <div className="max-w-xs">
         <Select
           label="Kind of record"
-          options={LOCAL_STORES.map((name) => ({ value: name, label: LABELS[name] ?? name }))}
+          options={LOCAL_STORES.map((name) => ({ value: name, label: LABELS[name] }))}
           value={store}
           onChange={(event) => setStore(event.target.value as LocalStoreName)}
         />
@@ -174,11 +222,11 @@ export function TrashScreen({
       ) : rows.length === 0 ? (
         <EmptyState
           title="Nothing deleted"
-          detail={`No ${(LABELS[store] ?? store).toLowerCase()} have been deleted.`}
+          detail={`No ${LABELS[store].toLowerCase()} have been deleted.`}
         />
       ) : (
         <ul
-          aria-label={`Deleted ${LABELS[store] ?? store}`}
+          aria-label={`Deleted ${LABELS[store]}`}
           className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
         >
           {rows.map((row) => {
