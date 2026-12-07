@@ -193,6 +193,8 @@ export interface AddToGroupInput {
   readonly service: GroupService;
   readonly ownerPullsCidrs?: boolean | undefined;
   readonly cows: readonly GroupCowPlan[];
+  /** How many head they are bringing, as asked on the request. */
+  readonly expectedHead?: number | undefined;
   readonly droppedOffOn: Date;
   readonly pickUpOn?: Date | undefined;
   readonly breedingOn?: Date | undefined;
@@ -286,6 +288,7 @@ export async function addToGroup(
     // Cows only: a calf at side is on her plan below, one head with her, and
     // comes and goes with her (Eli, 2026-12-02).
     animalIds: input.cows.map((cow) => cow.animalId),
+    ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }),
     service: input.service,
     ...(input.service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
     ...(onSite ? { breedingOn: input.breedingOn, site: input.site!.trim() } : {}),

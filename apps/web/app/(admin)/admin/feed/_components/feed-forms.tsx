@@ -181,7 +181,7 @@ export function PurchaseForm({
   return (
     <FormPanel
       title={editing === undefined ? "Record a purchase" : "Edit this purchase"}
-      submitLabel={editing === undefined ? "Record purchase" : "Save purchase"}
+      submitLabel={editing === undefined ? "Put it in the shed" : "Save purchase"}
       busy={busy}
       error={error}
       onSubmit={(event) => void submit(event)}
@@ -229,7 +229,7 @@ export function PurchaseForm({
         required
       />
       <Select
-        label="From"
+        label="Brought by"
         value={vendorContactId}
         placeholder="Not recorded"
         options={contacts.map((contact) => ({ value: contact.id, label: contact.name }))}

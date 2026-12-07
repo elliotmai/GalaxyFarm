@@ -6,7 +6,7 @@ import {
   Button,
   EmptyState,
   Modal,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -194,9 +194,11 @@ export function PetHealthPanel({
                     {need.label} · {formatDate(need.dueOn)}
                   </span>
                 </span>
-                <Pill tone={need.status === "overdue" ? "danger" : "action"} dot>
-                  {need.status === "overdue" ? "overdue" : `in ${need.daysUntil}d`}
-                </Pill>
+                {need.status === "overdue" ? (
+                  <StatusChip kind="overdue" label="overdue" />
+                ) : (
+                  <StatusChip kind="due" label={`in ${need.daysUntil}d`} />
+                )}
               </li>
             ))}
           </ul>

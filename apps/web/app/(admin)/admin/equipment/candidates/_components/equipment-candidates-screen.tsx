@@ -10,7 +10,6 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
   PlusIcon,
   Select,
   useConfirmDelete,
@@ -46,6 +45,7 @@ import { ChipRow, FilteredLine, KitHeader } from "../../_components/kit-controls
 import { daysUntil, detailOf, num, rate } from "./candidate-format";
 import { CandidateForm } from "./candidate-form";
 import { CandidatePanel } from "./candidate-panel";
+import { StatusPill } from "../../_components/kit-controls";
 
 /**
  * Equipment under consideration (spec §5.6, §5.1, §7's
@@ -310,7 +310,7 @@ export function EquipmentCandidatesScreen({
       key: "status",
       header: "Status",
       render: (row) => (
-        <Pill
+        <StatusPill
           tone={
             row.status === "purchased"
               ? "calm"
@@ -320,7 +320,7 @@ export function EquipmentCandidatesScreen({
           }
         >
           {row.status.replace(/_/g, " ")}
-        </Pill>
+        </StatusPill>
       ),
     },
     {

@@ -136,7 +136,13 @@ export function comingUp(input: TimelineInputs): TimelineRow[] {
     rows.push({
       key: `booster:${booster.record.id}`,
       date: booster.dueOn,
-      title: `${booster.record.product ?? capitalize(booster.record.type)} booster`,
+      // A farrier's or dentist's visit is named for the visit, not a booster.
+      title:
+        booster.record.type === "farrier"
+          ? "Farrier due"
+          : booster.record.type === "dental"
+            ? "Dental due"
+            : `${booster.record.product ?? capitalize(booster.record.type)} booster`,
       line: facts(
         `${booster.overdue ? "was due" : "due"} ${formatDate(booster.dueOn)}`,
         `first dose ${formatDate(booster.record.date)}`,

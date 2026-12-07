@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, Checkbox, Modal, TextInput, useToast } from "@galaxy-farm/ui";
@@ -36,6 +37,9 @@ export function PickUpSheet({
   const [checked, setChecked] = useState<ReadonlySet<Ulid>>(() => new Set(drop.animalIds));
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  // Once the pick-up is saved, the sheet offers the invoice instead of closing.
+  const [pickedUp, setPickedUp] = useState<Ulid | undefined>(undefined);
+  const router = useRouter();
 
   function toggle(id: Ulid) {
     setChecked((current) => {
@@ -73,7 +77,7 @@ export function PickUpSheet({
       tone: "success",
       action: { label: "Undo", onAct: () => void made.undo() },
     });
-    onClose();
+    setPickedUp(made.dropId);
   }
 
   return (
@@ -83,37 +87,58 @@ export function PickUpSheet({
       placement="side"
       onClose={onClose}
       footer={
-        <>
-          <Button variant="primary" busy={busy} onClick={() => void save()}>
-            Picked up
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </>
+        pickedUp !== undefined ? (
+          <>
+            <Button
+              variant="primary"
+              onClick={() => router.push(`/admin/cattle/invoices?build=${pickedUp}`)}
+            >
+              Build invoice
+            </Button>
+            <Button onClick={onClose}>Not now</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="primary" busy={busy} onClick={() => void save()}>
+              Picked up
+            </Button>
+            <Button onClick={onClose}>Cancel</Button>
+          </>
+        )
       }
     >
-      <TextInput
-        label="Went home on"
-        type="date"
-        value={day}
-        onChange={(event) => setDay(event.target.value)}
-        error={error}
-        required
-      />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-semibold text-ink">Cows</legend>
-        {cows.map((cow) => {
-          const calf = calves.get(cow.id);
-          return (
-            <Checkbox
-              key={cow.id}
-              label={ownerCowLabel(cow, api.contacts)}
-              hint={calf === undefined ? undefined : "Her calf goes with her"}
-              checked={checked.has(cow.id)}
-              onChange={() => toggle(cow.id)}
-            />
-          );
-        })}
-      </fieldset>
+      {pickedUp !== undefined ? (
+        <p className="text-density text-ink">
+          Picked up on {day}. Build the invoice now, or later from the Money list on Business.
+        </p>
+      ) : null}
+      {pickedUp !== undefined ? null : (
+        <TextInput
+          label="Went home on"
+          type="date"
+          value={day}
+          onChange={(event) => setDay(event.target.value)}
+          error={error}
+          required
+        />
+      )}
+      {pickedUp !== undefined ? null : (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-semibold text-ink">Cows</legend>
+          {cows.map((cow) => {
+            const calf = calves.get(cow.id);
+            return (
+              <Checkbox
+                key={cow.id}
+                label={ownerCowLabel(cow, api.contacts)}
+                hint={calf === undefined ? undefined : "Her calf goes with her"}
+                checked={checked.has(cow.id)}
+                onChange={() => toggle(cow.id)}
+              />
+            );
+          })}
+        </fieldset>
+      )}
     </Modal>
   );
 }

@@ -9,10 +9,11 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
+  StatusChip,
   TextInput,
   toOptions,
   useConfirmDelete,
@@ -209,11 +210,7 @@ export function HealthScreen({
                     title={nameOf(status.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={facts(status.product, `clears ${formatDate(status.clearsOn)}`)}
-                    chip={
-                      <Pill tone="danger" dot>
-                        {status.daysRemaining} d
-                      </Pill>
-                    }
+                    chip={<StatusChip kind="withheld" label={`${status.daysRemaining} d left`} />}
                   />
                 );
               })}
@@ -233,9 +230,10 @@ export function HealthScreen({
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={entry.record.product ?? entry.record.type}
                     chip={
-                      <Pill tone={entry.overdue ? "danger" : "action"} dot={entry.overdue}>
-                        {entry.overdue ? "Overdue" : "Due"} {formatDate(entry.dueOn)}
-                      </Pill>
+                      <StatusChip
+                        kind={entry.overdue ? "overdue" : "due"}
+                        label={`${entry.overdue ? "Overdue" : "Due"} ${formatDate(entry.dueOn)}`}
+                      />
                     }
                   />
                 );
@@ -268,7 +266,7 @@ export function HealthScreen({
           )}
 
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonScreen stats={0} rows={4} />
           ) : shown.length === 0 ? (
             <EmptyState
               title={records.length === 0 ? "Nothing recorded yet" : "None match"}
@@ -307,9 +305,7 @@ export function HealthScreen({
                     )}
                     chip={
                       under ? (
-                        <Pill tone="danger" dot>
-                          Until {formatDate(ends)}
-                        </Pill>
+                        <StatusChip kind="withheld" label={`Withheld until ${formatDate(ends)}`} />
                       ) : undefined
                     }
                   />

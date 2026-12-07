@@ -45,6 +45,49 @@ import type {
 } from "./types.js";
 
 /**
+ * The editor's own icons. The spatial editor imports only the kernel, the shared
+ * config, React and itself (spec §2, enforced by the architecture test), so these
+ * are drawn here rather than imported from the icon set.
+ */
+function Glyph({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+const Plus = () => (
+  <Glyph>
+    <path d="M12 5v14M5 12h14" />
+  </Glyph>
+);
+const Minus = () => (
+  <Glyph>
+    <path d="M5 12h14" />
+  </Glyph>
+);
+const ArrowsOut = () => (
+  <Glyph>
+    <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+  </Glyph>
+);
+const Hash = () => (
+  <Glyph>
+    <path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16" />
+  </Glyph>
+);
+
+/**
  * The spatial editor (spec §2, §8) — one component, two palettes.
  *
  * Draw and adjust rings of ground over a background, put chips in them, drag a
@@ -684,13 +727,13 @@ export function SpatialEditor({
 
         <div className="absolute right-2 top-2 flex flex-col gap-1">
           <CanvasButton onClick={() => zoomBy(1)} label="Zoom in">
-            +
+            <Plus />
           </CanvasButton>
           <CanvasButton onClick={() => zoomBy(-1)} label="Zoom out">
-            −
+            <Minus />
           </CanvasButton>
           <CanvasButton onClick={fit} label={`Fit every ${palette.shapeNoun.one}`}>
-            ⤢
+            <ArrowsOut />
           </CanvasButton>
           {grid === undefined ? null : (
             <CanvasButton
@@ -698,7 +741,7 @@ export function SpatialEditor({
               label={snap ? "Turn grid snap off" : "Turn grid snap on"}
               pressed={snap}
             >
-              #
+              <Hash />
             </CanvasButton>
           )}
         </div>
@@ -708,7 +751,7 @@ export function SpatialEditor({
         )}
 
         {viewport === undefined ? (
-          <p className="absolute inset-0 flex items-center justify-center text-density text-muted">
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-density text-muted">
             {`Nothing is drawn yet, so there is nowhere to open the ${palette.surfaceNoun}.`}
           </p>
         ) : null}
@@ -767,7 +810,7 @@ function CanvasButton({
       aria-label={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-density border border-edge bg-panel text-ink"
+      className="flex h-target w-target items-center justify-center rounded-density border border-edge bg-panel text-ink"
     >
       <span aria-hidden="true">{children}</span>
     </button>

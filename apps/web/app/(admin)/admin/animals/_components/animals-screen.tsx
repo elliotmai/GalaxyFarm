@@ -15,6 +15,8 @@ import {
   Select,
   TextInput,
 } from "@galaxy-farm/ui";
+import type { Icon } from "@phosphor-icons/react";
+
 import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 import type { BreedingRecord, CalvingRecord, HealthRecord } from "@galaxy-farm/module-cattle";
 import type { EggLog, Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
@@ -62,8 +64,8 @@ import { useRecords } from "@/lib/local/use-records";
 export interface QuickAction {
   readonly label: string;
   readonly href: string;
-  /** A character, not an icon set — read before the word is. */
-  readonly glyph: string;
+  /** A Phosphor icon, drawn in the action color beside the word. */
+  readonly icon: Icon;
 }
 
 /** How a species page adds one: a link elsewhere, or its own form in place. */
@@ -234,7 +236,7 @@ export function AnimalsScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      <header className="flex items-center justify-between gap-density">
+      <header className="flex flex-wrap items-center justify-between gap-density">
         {group === "" ? (
           // The room's own page: a plain title. The herd cards below are the
           // way to each species, so it needs no switcher of its own.
@@ -251,7 +253,7 @@ export function AnimalsScreen({
             detail={`${here.length} here`}
           />
         )}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Button
             variant={selecting ? "primary" : "secondary"}
             aria-pressed={selecting}
@@ -278,9 +280,7 @@ export function AnimalsScreen({
         >
           {actions.map((action) => (
             <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
-              <span aria-hidden="true" className="text-xl leading-none">
-                {action.glyph}
-              </span>
+              <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
               {action.label}
             </Link>
           ))}

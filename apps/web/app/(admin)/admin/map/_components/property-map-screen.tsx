@@ -25,8 +25,10 @@ import {
   isOnProperty,
   moveToZone,
   standingDividers,
+  surnameOf,
   zoneAssignmentSchema,
   zoneSchema,
+  type Contact,
   type Divider,
   type Property,
   type Ulid,
@@ -99,6 +101,7 @@ export function PropertyMapScreen({
   const { records: water } = useRecords<WaterSource>("waterSources", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
 
   // Off-site zones have no ground here to draw, and prompting somebody to
   // trace a boundary for a collection facility two counties away is noise.
@@ -146,10 +149,19 @@ export function PropertyMapScreen({
     () => zoneShapes(zones, animals, assignments, now),
     [zones, animals, assignments, now],
   );
-  const chips = useMemo(
-    () => animalChips(zones, animals, assignments, now),
-    [zones, animals, assignments, now],
-  );
+  const chips = useMemo(() => {
+    const owners = new Map(contacts.map((contact) => [contact.id, contact]));
+    const byId = new Map<string, Animal>(animals.map((animal) => [animal.id, animal]));
+    // A customer's cow is called by her owner's last name and her tag, as on the
+    // group sheets ("ZZ Test ZZ 401"), not by her tag color alone.
+    return animalChips(zones, animals, assignments, now).map((chip) => {
+      const animal = byId.get(chip.id);
+      const owner = animal?.ownerId === undefined ? undefined : owners.get(animal.ownerId);
+      if (animal === undefined || animal.ownership !== "client" || owner === undefined) return chip;
+      if (animal.tagNumber === undefined) return chip;
+      return { ...chip, label: `${surnameOf(owner)} ${animal.tagNumber}` };
+    });
+  }, [contacts, zones, animals, assignments, now]);
 
   const indoorZoneIds = useMemo(
     () => new Set(zones.filter((zone) => zone.indoor).map((zone) => zone.id)),

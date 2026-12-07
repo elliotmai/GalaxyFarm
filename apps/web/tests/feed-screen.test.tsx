@@ -350,7 +350,7 @@ describe("Farm › Feed › Shed", () => {
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     expect((within(panel).getByLabelText(/^Cost each/) as HTMLInputElement).required).toBe(false);
     await user.type(within(panel).getByLabelText(/^Quantity/), "3");
-    await user.click(within(panel).getByRole("button", { name: "Record purchase" }));
+    await user.click(within(panel).getByRole("button", { name: "Put it in the shed" }));
 
     expect(saved.created[0]).toMatchObject({ feedTypeId: HAY, quantity: 3 });
     expect(saved.created[0]?.["unitCost"]).toBeUndefined();

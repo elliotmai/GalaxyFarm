@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-import { Button, EmptyState, Pill } from "@galaxy-farm/ui";
+import { Button, EmptyState, StatusChip, TextInput } from "@galaxy-farm/ui";
 import {
   displayName,
   formatMoney,
@@ -83,6 +83,7 @@ export function ShelfTab({
   now,
   onUse,
   onAssign,
+  onBuy,
 }: {
   readonly items: readonly SupplyItem[];
   readonly onHand: ReadonlyMap<Ulid, number>;
@@ -92,7 +93,10 @@ export function ShelfTab({
   readonly onUse: (item: SupplyItem) => void;
   /** A durable's row: assign it, or retire it. */
   readonly onAssign: (item: SupplyItem) => void;
+  /** The row's Bought button: a purchase, started on this item. */
+  readonly onBuy: (item: SupplyItem) => void;
 }) {
+  const [query, setQuery] = useState("");
   // `now` is a new Date every render, so these are linear passes rather than
   // memos that would recompute anyway.
   const out = countByItem(currentlyAssigned(assignments, now));
@@ -107,14 +111,29 @@ export function ShelfTab({
     );
   }
 
+  const needle = query.trim().toLowerCase();
+  const shown = [...items]
+    .filter((item) => needle === "" || item.name.toLowerCase().includes(needle))
+    .sort((left, right) => {
+      // Low first: the shelf's one job is to say what needs buying.
+      const rank = (item: SupplyItem) => (isLowStock(item, onHand.get(item.id) ?? 0) ? 0 : 1);
+      return rank(left) - rank(right) || left.name.localeCompare(right.name);
+    });
+
   return (
-    <KitList label="What is here">
-      {[...items]
-        .sort((left, right) => {
-          const rank = (item: SupplyItem) => (isLowStock(item, onHand.get(item.id) ?? 0) ? 0 : 1);
-          return rank(left) - rank(right) || left.name.localeCompare(right.name);
-        })
-        .map((item) => {
+    <div className="flex flex-col gap-density">
+      <TextInput
+        label="Search the shelf"
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Name"
+      />
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted">Nothing on the shelf is called “{query.trim()}”.</p>
+      ) : null}
+      <KitList label="What is here">
+        {shown.map((item) => {
           const stock = onHand.get(item.id) ?? 0;
           const short = isLowStock(item, stock);
           // Durables count what is still in service, which is not the same as
@@ -148,19 +167,23 @@ export function ShelfTab({
               )}
               chip={
                 short ? (
-                  <Pill tone="danger" dot>
-                    Reorder
-                  </Pill>
+                  <StatusChip kind="danger" label="Reorder" />
                 ) : durable ? (
-                  <Pill tone="identity">durable</Pill>
+                  <StatusChip kind="info" label="Durable" />
                 ) : null
               }
               onOpen={() => (durable ? onAssign(item) : onUse(item))}
               openLabel={durable ? `Assign or retire ${item.name}` : `Record ${item.name} used`}
+              trailing={
+                <Button onClick={() => onBuy(item)} aria-label={`Bought ${item.name}`}>
+                  Bought
+                </Button>
+              }
             />
           );
         })}
-    </KitList>
+      </KitList>
+    </div>
   );
 }
 
@@ -384,8 +407,8 @@ export function DurablesTab({
 
   /** One chip on an assignment: how it ended, or that it is still out. */
   function chipFor(assignment: DurableAssignment) {
-    if (isEnding(assignment)) return <Pill tone="danger">{assignment.condition}</Pill>;
-    if (assignment.periodTo === undefined) return <Pill tone="action">out now</Pill>;
+    if (isEnding(assignment)) return <StatusChip kind="danger" label={assignment.condition} />;
+    if (assignment.periodTo === undefined) return <StatusChip kind="due" label="out now" />;
     return null;
   }
 

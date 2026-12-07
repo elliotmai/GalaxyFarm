@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import {
   Button,
@@ -14,7 +14,7 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
-import { phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
+import { catchList, phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
 
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
@@ -45,8 +45,11 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
   const api = useGroup(propertyId, actorId, chosenId);
   const { group, facts } = api;
 
-  const now = new Date();
-  const phase = group === undefined ? undefined : phaseOf(group, now);
+  // The clock is read after mount, so the server render and the first client
+  // render agree (a `new Date()` in render made the subtitle hydrate differently).
+  const [now, setNow] = useState<Date | undefined>(undefined);
+  useEffect(() => setNow(new Date()), []);
+  const phase = group === undefined || now === undefined ? undefined : phaseOf(group, now);
   const subtitle =
     group === undefined || phase === undefined
       ? undefined
@@ -98,10 +101,14 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
           <Tabs
             label="Breeding group views"
             defaultTab={
-              phase?.phase === "heat_watch" || phase?.phase === "breeding" ? "heats" : "today"
+              // The run sheet opens unless a cow needs breeding right now; then Heats first.
+              facts !== undefined &&
+              catchList(facts, new Date()).some((job) => job.kind === "breed")
+                ? "heats"
+                : "today"
             }
             tabs={[
-              { id: "today", label: "Today" },
+              { id: "today", label: "Run sheet" },
               { id: "heats", label: "Heats" },
               { id: "group", label: "Owners and cattle" },
             ]}

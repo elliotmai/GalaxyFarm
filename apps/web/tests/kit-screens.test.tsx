@@ -229,12 +229,12 @@ describe("The feed shed", () => {
     };
     wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
 
-    await user.click(screen.getAllByRole("button", { name: /Record purchase/ })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: /Put feed in/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     await user.selectOptions(within(panel).getByLabelText(/^Feed/), hay);
     await user.type(within(panel).getByLabelText(/^Quantity/), "12");
     await user.type(within(panel).getByLabelText(/^Cost each/), "65");
-    await user.click(within(panel).getByRole("button", { name: "Record purchase" }));
+    await user.click(within(panel).getByRole("button", { name: "Put it in the shed" }));
 
     expect(saved.created[0]).toMatchObject({ feedTypeId: hay, quantity: 12 });
     expect(screen.queryByRole("dialog")).toBeNull();

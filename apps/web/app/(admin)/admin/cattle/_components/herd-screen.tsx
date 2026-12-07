@@ -441,7 +441,7 @@ export function HerdScreen({
   ].filter((entry): entry is string => entry !== undefined);
 
   /** How many of those live behind the Filters button rather than the chips. */
-  const panelFilters = activeFilters.length - (filters.cattleClass === "" ? 0 : 1);
+  const panelFilters = activeFilters.length;
 
   const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const placements = useMutations<ZoneAssignment>(
@@ -721,18 +721,62 @@ export function HerdScreen({
 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  /** Why Save is off, said beside it. Same rules `save()` enforces. */
+  const saveBlocked =
+    draft === undefined
+      ? undefined
+      : draft.identity.color.trim() === ""
+        ? "Give her color to save."
+        : editing === undefined && isOnFarm(draft) && draft.outsideZoneId === ""
+          ? "Pick her pen to add her. Use Off site if she is away."
+          : undefined;
+
+  /** The name a row is listed under: a customer's cow by what she is called, ours by her own name. */
+  const titleOf = (animal: Animal) => (isTheirs(animal) ? label(animal) : animalTitle(animal));
+
+  /** The flag each row would show, computed once for the list's grouping. */
+  const flagOf = (animal: Animal) =>
+    flagFor({
+      animal,
+      withdrawn: withheld.has(animal.id),
+      unplaced: unplaced.has(animal.id),
+      due: dueByAnimal.get(animal.id),
+      now: asOf,
+    });
+
   /**
-   * The list as drawn: one block on our side and in a pen, one block per
-   * owner on the customers' side, owners in name order.
+   * What wants somebody today: a withdrawal, a handful, a calving due or
+   * overdue. These lead the list, so the herd opens on what
+   * to do rather than on whoever sorts first.
    */
-  const listGroups: readonly {
+  const needsAttention = (animal: Animal): boolean => {
+    const flag = flagOf(animal);
+    if (flag === undefined) return false;
+    return (
+      flag.kind === "safety" ||
+      (flag.kind === "pill" && (flag.tone === "danger" || flag.tone === "action"))
+    );
+  };
+
+  const attention = search === "" ? animals.filter(needsAttention) : [];
+  const attentionIds = new Set(attention.map((animal) => animal.id));
+  const rest = animals.filter((animal) => !attentionIds.has(animal.id));
+
+  /**
+   * The list as drawn: "Needs attention" first when anything is in it. Then one
+   * block per owner on the customers' side, owners in name order; on our side
+   * and in a pen, one block, split by first letter once the herd is long enough
+   * that scrolling to a name is the slow part.
+   */
+  const LETTER_SPLIT_AT = 40;
+  const restGroups: readonly {
     readonly key: string;
     readonly title?: string | undefined;
     readonly animals: readonly Animal[];
   }[] =
     whose === "customers" && !penView
       ? [
-          ...animals
+          ...rest
             .reduce((byOwner, animal) => {
               const name = ownerOf(animal) ?? "Owner not recorded";
               byOwner.set(name, [...(byOwner.get(name) ?? []), animal]);
@@ -742,7 +786,33 @@ export function HerdScreen({
         ]
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([name, rows]) => ({ key: name, title: name, animals: rows }))
-      : [{ key: "all", animals }];
+      : rest.length <= LETTER_SPLIT_AT
+        ? [{ key: "all", animals: rest }]
+        : [
+            ...rest
+              .reduce((byLetter, animal) => {
+                const letter = titleOf(animal).charAt(0).toUpperCase();
+                const key = /[A-Z]/.test(letter) ? letter : "other";
+                byLetter.set(key, [...(byLetter.get(key) ?? []), animal]);
+                return byLetter;
+              }, new Map<string, Animal[]>())
+              .entries(),
+          ]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([letter, rows]) => ({ key: letter, title: letter, animals: rows }));
+
+  const listGroups: readonly {
+    readonly key: string;
+    readonly title?: string | undefined;
+    readonly animals: readonly Animal[];
+  }[] =
+    attention.length === 0
+      ? restGroups
+      : [{ key: "attention", title: "Needs attention", animals: attention }, ...restGroups];
+
+  /** Letter jumps, shown only where the list is split by letter. */
+  const letterJumps =
+    restGroups.length > 1 && restGroups[0]?.title?.length === 1 ? restGroups : undefined;
 
   /** The one line under a name: what she is, how old, where. */
   function lineFor(animal: Animal): string {
@@ -752,7 +822,9 @@ export function HerdScreen({
       ageLabel(animal, asOf),
       currentZone(animal.id)?.name,
       // In a pen the two sides are mixed, so a customer's cow says whose she is.
-      penView ? ownerOf(animal) : undefined,
+      // A customer's cow always says whose she is, grouped or not, so a
+      // search or a pen never shows her as somebody's without the name.
+      isTheirs(animal) ? ownerOf(animal) : undefined,
     ]
       .filter((part) => part !== undefined && part !== "")
       .join(" · ");
@@ -785,9 +857,7 @@ export function HerdScreen({
       <nav aria-label="Quick actions for cattle" className="grid grid-cols-4 gap-2">
         {CATTLE_ACTIONS.map((action) => (
           <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
-            <span aria-hidden="true" className="text-xl leading-none">
-              {action.glyph}
-            </span>
+            <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
             {action.label}
           </Link>
         ))}
@@ -831,6 +901,8 @@ export function HerdScreen({
         </div>
       )}
 
+      {unsexed === 0 ? null : <p className="text-sm text-muted">{unsexed} with no sex recorded</p>}
+
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <TextInput
@@ -844,55 +916,6 @@ export function HerdScreen({
         <Button aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
           Filters{panelFilters === 0 ? "" : ` (${panelFilters})`}
         </Button>
-      </div>
-
-      {/*
-        The classes, as one row of toggles that are also the counts. This is
-        the split somebody asks for out loud — "how many steers have we got" —
-        and making the answer the control means it takes one press rather than
-        opening a panel and finding the right select. A single row that scrolls
-        sideways on a phone, because a row that wraps pushes the herd down.
-      */}
-      <div
-        role="group"
-        aria-label="Filter by class"
-        className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
-      >
-        {chips.map((chip) => {
-          const on = filters.cattleClass === chip.key;
-          return (
-            <button
-              key={chip.key === "" ? "all" : chip.key}
-              type="button"
-              aria-pressed={on}
-              onClick={() =>
-                setFilters({
-                  ...filters,
-                  // Pressing the one already on goes back to the whole herd,
-                  // so the row is a way out of a part as well as a way in.
-                  cattleClass: on ? "" : chip.key,
-                })
-              }
-              className={[
-                "inline-flex min-h-target shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
-                on
-                  ? "bg-action/15 font-semibold text-action"
-                  : "font-medium text-muted hover:bg-raised hover:text-ink",
-              ].join(" ")}
-            >
-              {chip.label}
-              {chip.count === undefined ? null : (
-                <span className="gf-numeric text-xs opacity-80">{chip.count}</span>
-              )}
-            </button>
-          );
-        })}
-        {unsexed === 0 ? null : (
-          <span className="shrink-0 whitespace-nowrap px-2 text-xs text-muted">
-            {unsexed} with no sex recorded
-          </span>
-        )}
       </div>
 
       {/*
@@ -984,8 +1007,25 @@ export function HerdScreen({
         />
       ) : (
         <div className="flex flex-col gap-density">
+          {letterJumps === undefined ? null : (
+            <nav aria-label="Jump to a letter" className="-mx-1 flex flex-wrap gap-1">
+              {letterJumps.map((group) => (
+                <a
+                  key={group.key}
+                  href={`#herd-${group.key}`}
+                  className="inline-flex min-h-target min-w-target items-center justify-center rounded-density px-2 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                >
+                  {group.key}
+                </a>
+              ))}
+            </nav>
+          )}
           {listGroups.map((group) => (
-            <section key={group.key} className="flex flex-col gap-2">
+            <section
+              key={group.key}
+              id={group.title?.length === 1 ? `herd-${group.title}` : undefined}
+              className="flex flex-col gap-2"
+            >
               {group.title === undefined ? null : (
                 <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold text-ink">
                   {group.title}
@@ -1003,7 +1043,7 @@ export function HerdScreen({
                     key={animal.id}
                     animal={animal}
                     href={animalHref(animal)}
-                    title={isTheirs(animal) ? label(animal) : animalTitle(animal)}
+                    title={titleOf(animal)}
                     line={lineFor(animal)}
                     flag={flagFor({
                       animal,
@@ -1047,11 +1087,21 @@ export function HerdScreen({
           }
         >
           {/*
-            The rest of what #15 asks for, in the order it gets reached for.
-            They stack rather than replace each other: "bulls in the north pen
-            still under withdrawal" is one question, not three. Class is not
-            here because the chips above are the class filter.
+            What the list is filtered by, in the order it gets reached for. They
+            stack rather than replace each other: "bulls in the north pen still
+            under withdrawal" is one question, not three. Class leads, with each
+            class's count, because it is the question people ask out loud.
           */}
+          <Select
+            label="Class"
+            value={filters.cattleClass}
+            placeholder="Every class"
+            options={chips.slice(1).map((chip) => ({
+              value: chip.key,
+              label: `${chip.label}${chip.count === undefined ? "" : ` (${chip.count})`}`,
+            }))}
+            onChange={(event) => setFilters({ ...filters, cattleClass: event.target.value })}
+          />
           <Select
             label="Pen"
             value={filters.zoneId}
@@ -1111,7 +1161,12 @@ export function HerdScreen({
           onClose={() => setDraft(undefined)}
           footer={
             <>
-              <Button variant="primary" onClick={() => void save()}>
+              {/* Save says why it is off, beside it, rather than doing nothing. */}
+              <Button
+                variant="primary"
+                disabled={saveBlocked !== undefined}
+                onClick={() => void save()}
+              >
                 {editing === undefined ? "Add animal" : "Save changes"}
               </Button>
               <Button onClick={() => setDraft(undefined)}>Cancel</Button>
@@ -1135,109 +1190,128 @@ export function HerdScreen({
             </>
           }
         >
-          <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
-            {/* The tag first: it is what is written on the animal, and the
+          <div className="flex flex-col gap-density">
+            <fieldset className="flex flex-col gap-density">
+              <legend className="gf-label mb-1">Who she is</legend>
+              <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
+                {/* The tag first: it is what is written on the animal, and the
                 thing somebody standing at the chute is reading off her ear. */}
-            <TextInput
-              label="Tag number"
-              numeric
-              value={draft.tagNumber}
-              error={errors["tagNumber"]}
-              onChange={(event) => setDraft({ ...draft, tagNumber: event.target.value })}
-            />
-            <TagColorPicker
-              label="Tag color"
-              value={draft.tagColor}
-              onChange={(tagColor) => setDraft({ ...draft, tagColor })}
-            />
-            <SecondTag
-              key={editing?.id ?? "new"}
-              className="sm:col-span-2"
-              value={draft.secondTag}
-              color={draft.secondTagColor}
-              onChange={(secondTag, secondTagColor) =>
-                setDraft({ ...draft, secondTag, secondTagColor })
-              }
-            />
-            <HerdIdentityFields
-              idPrefix="herd-form"
-              value={draft.identity}
-              errors={errors}
-              onChange={(identity) => setDraft({ ...draft, identity })}
-            />
-            <TextInput
-              label="Name"
-              value={draft.name}
-              error={errors["name"]}
-              hint="What you call it. A tag number is enough on its own."
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-            <Select
-              label="Sex"
-              options={SEX_OPTIONS}
-              value={draft.sex}
-              onChange={(event) => setDraft({ ...draft, sex: event.target.value as Sex })}
-            />
-            <Select
-              label="Status"
-              options={STATUS_OPTIONS}
-              value={draft.status}
-              onChange={(event) =>
-                setDraft({ ...draft, status: event.target.value as AnimalStatus })
-              }
-            />
-            <Select
-              label="Pen or pasture"
-              hint="Everything on the place stands somewhere outdoors. Use Off site while an animal is away."
-              required={editing === undefined && isOnFarm(draft)}
-              value={draft.outsideZoneId}
-              placeholder="Pick one"
-              options={outsideZoneOptions}
-              error={errors["outsideZoneId"]}
-              onChange={(event) => setDraft({ ...draft, outsideZoneId: event.target.value })}
-            />
-            <Select
-              label="Barn or stall"
-              hint="Only if it is inside tonight. It keeps its pen either way."
-              value={draft.insideZoneId}
-              placeholder="Not inside"
-              options={insideZoneOptions}
-              onChange={(event) => setDraft({ ...draft, insideZoneId: event.target.value })}
-            />
-            <TextInput
-              label="Date of birth"
-              type="date"
-              value={draft.dob}
-              error={errors["dob"]}
-              onChange={(event) => setDraft({ ...draft, dob: event.target.value })}
-            />
-            <Checkbox
-              label="Date of birth is an estimate"
-              hint="Every age-based rule reads this — a guessed date must not look exact."
-              checked={draft.dobIsEstimate}
-              onChange={(event) => setDraft({ ...draft, dobIsEstimate: event.target.checked })}
-            />
-            <Select
-              label="Handling level"
-              options={SAFETY_OPTIONS}
-              value={String(draft.safetyLevel)}
-              onChange={(event) =>
-                setDraft({ ...draft, safetyLevel: Number(event.target.value) as SafetyLevel })
-              }
-            />
-            <TextInput
-              label="Why"
-              value={draft.safetyNotes}
-              hint='"Kicks when cornered." The level alone tells a housesitter nothing.'
-              onChange={(event) => setDraft({ ...draft, safetyNotes: event.target.value })}
-            />
-            <TextArea
-              label="Notes"
-              rows={3}
-              className="sm:col-span-2"
-              value={draft.notes}
-              onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-            />
+                <TextInput
+                  label="Tag number"
+                  numeric
+                  value={draft.tagNumber}
+                  error={errors["tagNumber"]}
+                  onChange={(event) => setDraft({ ...draft, tagNumber: event.target.value })}
+                />
+                <TagColorPicker
+                  label="Tag color"
+                  value={draft.tagColor}
+                  onChange={(tagColor) => setDraft({ ...draft, tagColor })}
+                />
+                <SecondTag
+                  key={editing?.id ?? "new"}
+                  className="sm:col-span-2"
+                  value={draft.secondTag}
+                  color={draft.secondTagColor}
+                  onChange={(secondTag, secondTagColor) =>
+                    setDraft({ ...draft, secondTag, secondTagColor })
+                  }
+                />
+                <HerdIdentityFields
+                  idPrefix="herd-form"
+                  value={draft.identity}
+                  errors={errors}
+                  onChange={(identity) => setDraft({ ...draft, identity })}
+                />
+                <TextInput
+                  label="Name"
+                  value={draft.name}
+                  error={errors["name"]}
+                  hint="What you call it. A tag number is enough on its own."
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                />
+                <Select
+                  label="Sex"
+                  options={SEX_OPTIONS}
+                  value={draft.sex}
+                  onChange={(event) => setDraft({ ...draft, sex: event.target.value as Sex })}
+                />
+              </div>
+            </fieldset>
+            <fieldset className="flex flex-col gap-density">
+              <legend className="gf-label mb-1">Where she is</legend>
+              <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
+                <Select
+                  label="Pen or pasture"
+                  hint="Everything on the place stands somewhere outdoors. Use Off site while an animal is away."
+                  required={editing === undefined && isOnFarm(draft)}
+                  value={draft.outsideZoneId}
+                  placeholder="Pick one"
+                  options={outsideZoneOptions}
+                  error={errors["outsideZoneId"]}
+                  onChange={(event) => setDraft({ ...draft, outsideZoneId: event.target.value })}
+                />
+                <Select
+                  label="Barn or stall"
+                  hint="Only if it is inside tonight. It keeps its pen either way."
+                  value={draft.insideZoneId}
+                  placeholder="Not inside"
+                  options={insideZoneOptions}
+                  onChange={(event) => setDraft({ ...draft, insideZoneId: event.target.value })}
+                />
+              </div>
+            </fieldset>
+            {/* The rest is one tap away, so the add form stays a short form. */}
+            <details className="rounded-density border border-rule bg-panel px-4 py-2">
+              <summary className="flex min-h-target cursor-pointer items-center font-semibold text-ink">
+                Status, birth, handling and notes
+              </summary>
+              <div className="flex flex-col gap-density pb-2 pt-3 sm:grid sm:grid-cols-2">
+                <Select
+                  label="Status"
+                  options={STATUS_OPTIONS}
+                  value={draft.status}
+                  onChange={(event) =>
+                    setDraft({ ...draft, status: event.target.value as AnimalStatus })
+                  }
+                />
+                <TextInput
+                  label="Date of birth"
+                  type="date"
+                  value={draft.dob}
+                  error={errors["dob"]}
+                  onChange={(event) => setDraft({ ...draft, dob: event.target.value })}
+                />
+                <Checkbox
+                  label="Date of birth is an estimate"
+                  hint="Every age-based rule reads this — a guessed date must not look exact."
+                  checked={draft.dobIsEstimate}
+                  onChange={(event) => setDraft({ ...draft, dobIsEstimate: event.target.checked })}
+                />
+                <Select
+                  label="Handling level"
+                  options={SAFETY_OPTIONS}
+                  value={String(draft.safetyLevel)}
+                  onChange={(event) =>
+                    setDraft({ ...draft, safetyLevel: Number(event.target.value) as SafetyLevel })
+                  }
+                />
+                <TextInput
+                  label="Why"
+                  value={draft.safetyNotes}
+                  hint='"Kicks when cornered." The level alone tells a housesitter nothing.'
+                  onChange={(event) => setDraft({ ...draft, safetyNotes: event.target.value })}
+                />
+                <TextArea
+                  label="Notes"
+                  rows={3}
+                  className="sm:col-span-2"
+                  value={draft.notes}
+                  onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+                />
+              </div>
+            </details>
+            {saveBlocked === undefined ? null : <p className="text-sm text-muted">{saveBlocked}</p>}
           </div>
         </Modal>
       ) : null}

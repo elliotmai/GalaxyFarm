@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Callout } from "@galaxy-farm/ui";
@@ -9,8 +8,6 @@ import { portalPage } from "@/app/(account)/account/_components/portal";
 
 export const metadata = { title: "Change a cow" };
 export const dynamic = "force-dynamic";
-
-const LINK = "font-semibold text-action underline-offset-4 hover:underline";
 
 /** One of their listed cows, while she is still theirs to change. */
 export default async function EditCowPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,11 +24,8 @@ export default async function EditCowPage({ params }: { params: Promise<{ id: st
   if (cow === undefined) notFound();
   return (
     <>
-      <Link href="/account/animals" className={`${LINK} text-sm`}>
-        Back to my cattle
-      </Link>
       <h1 className="text-ink">
-        {cow.tag === "No tag" ? `${cow.color ?? "Cow"}, no tag` : cow.tag}
+        {cow.name ?? (cow.tag === "No tag" ? `${cow.color ?? "Cow"}, no tag` : cow.tag)}
       </h1>
       {cow.editable ? (
         <CowForm save={saveCow} remove={removeCow} doneHref="/account/animals" cow={cow} />

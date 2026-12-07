@@ -7,7 +7,6 @@ import {
   Button,
   EmptyState,
   PageBody,
-  Pill,
   PlusIcon,
   useConfirmDelete,
   useToast,
@@ -34,6 +33,7 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { ChipRow, KitHeader, KitList, KitRow } from "../../_components/kit-controls";
 import { RoadmapForm } from "./roadmap-form";
+import { StatusPill } from "../../_components/kit-controls";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -250,9 +250,10 @@ export function EquipmentRoadmapScreen({
 
   /** One chip: closed lines say how they closed; a need says so; an over-budget find says so. */
   function chipFor(item: RoadmapItem) {
-    if (!isRoadmapOpen(item)) return <Pill>{item.status.replace(/_/g, " ")}</Pill>;
-    if (shopping(item).against?.overBudget === true) return <Pill tone="danger">Over budget</Pill>;
-    if (item.priority === "need") return <Pill tone={PRIORITY_TONE.need}>Need</Pill>;
+    if (!isRoadmapOpen(item)) return <StatusPill>{item.status.replace(/_/g, " ")}</StatusPill>;
+    if (shopping(item).against?.overBudget === true)
+      return <StatusPill tone="danger">Over budget</StatusPill>;
+    if (item.priority === "need") return <StatusPill tone={PRIORITY_TONE.need}>Need</StatusPill>;
     return null;
   }
 

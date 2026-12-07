@@ -107,6 +107,18 @@ export function PlantingsScreen({
       setTab("beds");
       setOpenBed(bed as Ulid);
     }
+    // Today's jobs hand a planting or a sowing over by address, the same way
+    // Up next does in place.
+    const planting = params.get("planting");
+    if (planting !== null && planting !== "") {
+      setTab("plantings");
+      setHandoff({ openPlantingId: planting as Ulid });
+    }
+    const variety = params.get("variety");
+    if (variety !== null && variety !== "") {
+      setTab("plantings");
+      setHandoff({ newVarietyId: variety as Ulid });
+    }
   }, []);
 
   const now = new Date();

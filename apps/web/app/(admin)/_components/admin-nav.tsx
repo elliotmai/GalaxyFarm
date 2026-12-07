@@ -135,10 +135,11 @@ export function AdminNav({
             <span className="truncate">{name}</span>
           </Link>
         </div>
-        {/* On a phone the sync state sits in the bar: a quiet dot when all is
-            well, the pill when it has something to say. */}
+        {/* On a phone the sync state sits in the bar as a dot only: the bar has
+            the way-up label to show, and the full state is one tap away. The
+            pill is on the rail from tablet width up. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
-          <SyncStatus quiet />
+          <SyncStatus variant="dot" />
           <ShareButton variant="bar" />
           <button
             type="button"
@@ -185,7 +186,7 @@ export function AdminNav({
             href={log}
             prefetch
             aria-current={pathname === LOG_HREF ? "page" : undefined}
-            className="flex min-h-target items-center justify-center gap-2 rounded-density bg-action px-3 text-density font-semibold text-action-ink"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-density bg-action px-3 text-density font-semibold text-action-ink"
           >
             <Plus aria-hidden size={18} weight="bold" />
             Log
@@ -202,7 +203,7 @@ export function AdminNav({
                 // See `next.config.ts`: four rooms is a small set to fetch whole.
                 prefetch
                 aria-current={here ? "page" : undefined}
-                className={`flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
+                className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
                   here ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
                 }`}
               >
@@ -220,7 +221,7 @@ export function AdminNav({
             kiosk's own screen, which has its way back here. */}
         <Link
           href={KIOSK_HREF}
-          className="mt-auto flex min-h-target items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
+          className="mt-auto flex min-h-11 items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
         >
           <span className="text-muted">
             <Monitor aria-hidden size={20} />
@@ -230,7 +231,7 @@ export function AdminNav({
         <Link
           href={SETTINGS_HREF}
           aria-current={settingsHere ? "page" : undefined}
-          className={`flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
+          className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
             settingsHere ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
           }`}
         >

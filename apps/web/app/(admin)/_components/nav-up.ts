@@ -106,7 +106,7 @@ const SURFACE_LABELS: ReadonlyMap<string, string> = new Map([
   ["/login", "Sign in"],
   ["/book", "Book"],
   ["/account", "Account"],
-  ["/account/animals", "Animals"],
+  ["/account/animals", "My cattle"],
   ["/account/requests", "Requests"],
   ["/kiosk", "Kiosks"],
   ["/sitter", "Sitter"],

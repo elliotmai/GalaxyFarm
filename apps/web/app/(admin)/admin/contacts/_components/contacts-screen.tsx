@@ -2,7 +2,7 @@
 
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -23,7 +23,9 @@ import {
   CONTACT_TAGS,
   contactSchema,
   emergencyContacts,
+  ownedName,
   primaryPhone,
+  surnameOf,
   type Animal,
   type Contact,
   type ContactTag,
@@ -79,6 +81,22 @@ import { useRecords } from "@/lib/local/use-records";
  * The tags people actually filter by, as chips. The rest are one Filters
  * press away — eleven chips in a row is a second list to scan before the first.
  */
+/**
+ * The letter a name is filed under for the jump bar. Anything that does not
+ * start with a letter goes under "#", so nothing is left out of the bar.
+ */
+function letterOf(name: string): string {
+  const first = name.trim().charAt(0).toUpperCase();
+  return first >= "A" && first <= "Z" ? first : "#";
+}
+
+function letterAnchor(letter: string): string {
+  return `people-${letter === "#" ? "other" : letter}`;
+}
+
+/** Shown above this many people; a short list needs no jump bar. */
+const JUMP_FROM = 12;
+
 const CHIP_TAGS: readonly ContactTag[] = ["vet", "emergency", "ai_tech", "hauler", "buyer"];
 
 /** The filter value for "nobody has tagged them yet". */
@@ -132,6 +150,18 @@ export function ContactsScreen({
   const { records: semen } = useRecords<SemenInventory>("semenInventory", { propertyId });
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const customers = zntCustomerIds({ dropOffs, semen, animals });
+  // The cattle each person owns, read off the animals this screen already has.
+  // No fetch: a contact's row names their cows (ownedName, owner last name first).
+  const ownedBy = useMemo(() => {
+    const byOwner = new Map<Ulid, Animal[]>();
+    for (const animal of animals) {
+      if (animal.ownerId === undefined) continue;
+      const list = byOwner.get(animal.ownerId) ?? [];
+      list.push(animal);
+      byOwner.set(animal.ownerId, list);
+    }
+    return byOwner;
+  }, [animals]);
   const { syncNow } = useSyncEngine();
   const [merging, setMerging] = useState<Contact | undefined>();
   const [mergeInto, setMergeInto] = useState("");
@@ -199,6 +229,16 @@ export function ContactsScreen({
         contact.emails.some((email) => email.address.toLowerCase().includes(needle)),
     )
     .sort((left, right) => left.name.localeCompare(right.name));
+  // Letter jumps once the list is long enough to need them. The first person
+  // under each letter carries the anchor the bar links to.
+  const letters: string[] = [];
+  const firstOfLetter = new Map<Ulid, string>();
+  for (const contact of shown) {
+    const letter = letterOf(contact.name);
+    if (letters.includes(letter)) continue;
+    letters.push(letter);
+    firstOfLetter.set(contact.id, letterAnchor(letter));
+  }
 
   const emergency = emergencyContacts(contacts);
   const vets = contacts.filter((contact) => contact.tags.includes("vet"));
@@ -364,6 +404,17 @@ export function ContactsScreen({
     setSearch("");
   }
 
+  /** Up to two of a person's cattle by name, then how many more. */
+  function ownedNames(contact: Contact, owned: readonly Animal[]): string {
+    if (owned.length === 0) return "";
+    const last = surnameOf(contact);
+    const names = owned.slice(0, 2).map((animal) => ownedName(animal, { last }));
+    const more = owned.length - names.length;
+    return [`Cattle: ${names.join(", ")}`, more > 0 ? `+${more} more` : undefined]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
   /** The one muted line under a name: who they are with, what they are, how to reach them. */
   function lineFor(contact: Contact): string {
     return [
@@ -493,6 +544,23 @@ export function ContactsScreen({
           </p>
         )}
 
+        {loading || shown.length <= JUMP_FROM ? null : (
+          <nav
+            aria-label="Jump to a letter"
+            className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
+          >
+            {letters.map((letter) => (
+              <a
+                key={letter}
+                href={`#${letterAnchor(letter)}`}
+                className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full px-2 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+              >
+                {letter}
+              </a>
+            ))}
+          </nav>
+        )}
+
         {loading ? (
           <p className="text-muted">Loading contacts…</p>
         ) : shown.length === 0 ? (
@@ -521,8 +589,15 @@ export function ContactsScreen({
             {shown.map((contact) => {
               const phone = primaryPhone(contact);
               const line = lineFor(contact);
+              const owned = ownedBy.get(contact.id) ?? [];
+              const ownedLine = ownedNames(contact, owned);
+              const anchor = firstOfLetter.get(contact.id);
               return (
-                <li key={contact.id} className="flex items-center bg-panel">
+                <li
+                  key={contact.id}
+                  id={anchor}
+                  className="flex scroll-mt-24 items-center bg-panel"
+                >
                   {/* The whole row opens them: the name alone is too small a
                       target for a thumb in a glove. */}
                   <button
@@ -534,6 +609,11 @@ export function ContactsScreen({
                       <span className="truncate font-semibold">{contact.name}</span>
                       {line === "" ? null : (
                         <span className="truncate text-sm text-muted">{line}</span>
+                      )}
+                      {ownedLine === "" ? null : (
+                        <span data-owner className="truncate text-sm text-muted">
+                          {ownedLine}
+                        </span>
                       )}
                     </span>
                     {contact.tags.includes("emergency") ? (
@@ -742,6 +822,20 @@ export function ContactsScreen({
           }
         >
           <div className="flex flex-col gap-density">
+            {/* Who goes and who stays, side by side, before the choice is made
+                from the list below. The one kept is the bordered row. */}
+            <ul className="flex flex-col gap-2" aria-label="Who is merged">
+              <li className="rounded-density border border-rule bg-panel p-density">
+                <span className="block text-sm text-muted">Goes to Trash</span>
+                <span className="font-semibold text-ink">{merging.name}</span>
+              </li>
+              <li className="rounded-density border-2 border-action bg-panel p-density">
+                <span className="block text-sm text-muted">Kept</span>
+                <span className="font-semibold text-ink">
+                  {contacts.find((held) => held.id === mergeInto)?.name ?? "Nobody yet"}
+                </span>
+              </li>
+            </ul>
             <Select
               label="Keep this one"
               value={mergeInto}

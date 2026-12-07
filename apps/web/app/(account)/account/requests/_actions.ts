@@ -43,7 +43,7 @@ export async function sendRequest(input: {
 }): Promise<Outcome> {
   const who = await customer();
   if (who === undefined) {
-    return { ok: false, error: "You can send requests once the farm has approved your account." };
+    return { ok: false, error: "You can send requests once the farm has set up your account." };
   }
   const preferredOn =
     input.preferredOn === "" ? undefined : new Date(`${input.preferredOn}T12:00:00Z`);

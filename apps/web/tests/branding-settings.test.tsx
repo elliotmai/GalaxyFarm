@@ -55,7 +55,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// The People tab sits beside Branding on this screen and reaches the `users`
+// The People page is its own route now, but it shares this screen and reaches the `users`
 // table through server actions, which pull in Auth.js and a Postgres client.
 // None of that is under test here, and importing it needs a running server.
 vi.mock("@/app/(admin)/admin/settings/_components/user-actions", () => ({
@@ -103,8 +103,10 @@ vi.mock("@/app/(admin)/admin/settings/_components/notification-actions", () => (
 }));
 
 const { ToastProvider, ConfirmProvider } = await import("@galaxy-farm/ui");
-const { SettingsScreen } =
-  await import("../app/(admin)/admin/settings/_components/settings-screen.js");
+const { BrandingScreen } =
+  await import("../app/(admin)/admin/settings/_components/branding-screen.js");
+const { PropertyScreen } =
+  await import("../app/(admin)/admin/settings/_components/property-screen.js");
 const { AdminNav } = await import("../app/(admin)/_components/admin-nav.js");
 
 vi.mock("@/app/_components/sync-provider", () => ({
@@ -138,20 +140,9 @@ function settings(mayManageBranding: boolean) {
   return render(
     <ToastProvider>
       <ConfirmProvider>
-        <SettingsScreen
-          propertyId={PROPERTY}
-          actorId={ACTOR}
-          people={[]}
-          deleted={[]}
-          mayManagePeople={false}
-          mayManageBranding={mayManageBranding}
-          mayManageDevices={false}
-          devices={[]}
-          deletedDevices={[]}
-          pinSet={false}
-          pushDevices={[]}
-          notificationSettings={[]}
-        />
+        {/* The Farm page (settings/farm/page.tsx): the name form for an owner, then the place. */}
+        {mayManageBranding ? <BrandingScreen propertyId={PROPERTY} actorId={ACTOR} /> : null}
+        <PropertyScreen propertyId={PROPERTY} actorId={ACTOR} />
       </ConfirmProvider>
     </ToastProvider>,
   );
@@ -163,29 +154,26 @@ beforeEach(() => {
   written.updated = [];
 });
 
-describe("the farm name, on the Farm tab", () => {
-  // Branding was a tab of its own; it is now the top of Farm, beside the
-  // property's facts, so the strip stays at five. The gate is unchanged: the
-  // form is there for an owner and absent for anybody else.
+describe("the farm name, on the Farm page", () => {
+  // Branding is the top of Settings › Farm, beside the property's facts. The
+  // gate is unchanged: the form is there for an owner and absent for anybody else.
   it("is there for an owner", () => {
     settings(true);
 
-    expect(screen.getByRole("tab", { name: /Farm/ })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Farm name/)).toBeInTheDocument();
   });
 
   it("is absent for anybody else", () => {
     settings(false);
 
-    expect(screen.queryByRole("tab", { name: /Branding/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Farm name/)).not.toBeInTheDocument();
   });
 
   it("does not render the farm name field for anybody else", () => {
-    // The Farm tab still opens — the property is a member's business too —
+    // The Farm page still opens — the property is a member's business too —
     // but without the form that renames the farm to everyone.
     settings(false);
 
-    expect(screen.getByRole("tab", { name: /Farm/ })).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Farm name/)).not.toBeInTheDocument();
   });
 });
@@ -194,7 +182,6 @@ describe("naming the farm", () => {
   it("creates the config the first time, since there is none to update", async () => {
     const user = userEvent.setup();
     settings(true);
-    await user.click(screen.getByRole("tab", { name: /Farm/ }));
 
     const field = screen.getByLabelText(/^Farm name/);
     await user.clear(field);
@@ -210,7 +197,6 @@ describe("naming the farm", () => {
     stored.current = { brandingConfigs: [config("Flying Double M")] };
     const user = userEvent.setup();
     settings(true);
-    await user.click(screen.getByRole("tab", { name: /Farm/ }));
 
     const field = screen.getByLabelText(/^Farm name/);
     await user.clear(field);
@@ -224,9 +210,7 @@ describe("naming the farm", () => {
 
   it("starts from the name already stored", async () => {
     stored.current = { brandingConfigs: [config("Home Place")] };
-    const user = userEvent.setup();
     settings(true);
-    await user.click(screen.getByRole("tab", { name: /Farm/ }));
 
     expect(screen.getByLabelText(/^Farm name/)).toHaveValue("Home Place");
   });
@@ -238,7 +222,6 @@ describe("naming the farm", () => {
     stored.current = { brandingConfigs: [config("Home Place")] };
     const user = userEvent.setup();
     settings(true);
-    await user.click(screen.getByRole("tab", { name: /Farm/ }));
 
     const field = screen.getByLabelText(/^Farm name/);
     await user.clear(field);
@@ -252,9 +235,7 @@ describe("naming the farm", () => {
 
   it("has nothing to save until something is typed", async () => {
     stored.current = { brandingConfigs: [config("Home Place")] };
-    const user = userEvent.setup();
     settings(true);
-    await user.click(screen.getByRole("tab", { name: /Farm/ }));
 
     expect(screen.getByRole("button", { name: "Save farm name" })).toBeDisabled();
   });

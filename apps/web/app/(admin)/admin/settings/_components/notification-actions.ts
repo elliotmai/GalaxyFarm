@@ -55,7 +55,7 @@ async function person(): Promise<{ readonly id: Ulid; readonly propertyId: Ulid 
 }
 
 function revalidated(): void {
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings", "layout");
 }
 
 /** What the browser handed back from `pushManager.subscribe`. */

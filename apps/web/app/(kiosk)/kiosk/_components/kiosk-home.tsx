@@ -19,9 +19,11 @@ import {
   Card,
   Modal,
   PageBody,
+  StatusChip,
   TextInput,
   useConfirmDelete,
   useToast,
+  type StatusKind,
 } from "@galaxy-farm/ui";
 
 import { choreProgress, dayKey, type Ulid } from "@galaxy-farm/core";
@@ -86,14 +88,7 @@ export function KioskHome({
                 </span>
                 <span className="flex min-w-0 flex-col gap-1">
                   <h2>{board.label}</h2>
-                  {line === undefined ? null : (
-                    <span
-                      className="gf-kiosk-board-status"
-                      data-tone={line.urgent ? "danger" : undefined}
-                    >
-                      {line.text}
-                    </span>
-                  )}
+                  {line === undefined ? null : <StatusChip kind={line.kind} label={line.text} />}
                 </span>
               </Card>
             </Link>
@@ -111,8 +106,8 @@ export function KioskHome({
 }
 
 interface BoardStatus {
+  readonly kind: StatusKind;
   readonly text: string;
-  readonly urgent: boolean;
 }
 
 /**
@@ -131,14 +126,10 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
       const progress = choreProgress(entries);
       status.chores =
         progress.open === 0
-          ? { text: "All done today", urgent: false }
-          : {
-              text:
-                progress.overdue > 0
-                  ? `${progress.open} to do · ${progress.overdue} late`
-                  : `${progress.open} to do`,
-              urgent: progress.overdue > 0,
-            };
+          ? { kind: "done", text: "All done today" }
+          : progress.overdue > 0
+            ? { kind: "overdue", text: `${progress.open} to do · ${progress.overdue} late` }
+            : { kind: "due", text: `${progress.open} to do` };
     }
 
     if (!eggsLoading) {
@@ -146,7 +137,7 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
       const total = eggLogs
         .filter((log) => dayKey(log.collectedOn) === key)
         .reduce((sum, log) => sum + log.total, 0);
-      status.eggs = { text: `${total} ${total === 1 ? "egg" : "eggs"} today`, urgent: false };
+      status.eggs = { kind: "info", text: `${total} ${total === 1 ? "egg" : "eggs"} today` };
     }
 
     return status;

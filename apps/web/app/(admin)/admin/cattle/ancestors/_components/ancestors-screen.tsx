@@ -2,13 +2,16 @@
 
 import { useId, useMemo, useState, type ReactNode } from "react";
 
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
+
 import {
   Button,
   EmptyState,
   Modal,
   PageBody,
   PageHeader,
-  Pill,
+  SkeletonScreen,
+  StatusChip,
   PlusIcon,
   SearchSelect,
   Section,
@@ -588,20 +591,17 @@ export function AncestorsScreen({
    */
   const chipFor = (row: ExternalAnimal) => {
     if (sexes.get(row.id)?.conflict === true) {
-      return (
-        <Pill tone="danger" dot>
-          used as both
-        </Pill>
-      );
+      return <StatusChip kind="overdue" label="Used as both" />;
     }
     const carried = (row.geneticTests ?? []).filter(
       (test) => test.status === "carrier" || test.status === "affected",
     );
     if (carried.length > 0) {
       return (
-        <Pill tone="danger" dot>
-          {carried.map((test) => test.defect).join(", ")} carrier
-        </Pill>
+        <StatusChip
+          kind="danger"
+          label={`${carried.map((test) => test.defect).join(", ")} carrier`}
+        />
       );
     }
     return undefined;
@@ -780,7 +780,7 @@ export function AncestorsScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonScreen stats={0} rows={4} />
         ) : outsiders.length === 0 ? (
           <EmptyState
             title="No ancestors on file"
@@ -963,7 +963,8 @@ export function AncestorsScreen({
           footer={
             trail.length <= 1 ? undefined : (
               <Button variant="ghost" onClick={() => setTrail(trail.slice(0, -1))}>
-                ← Back to{" "}
+                <CaretLeft aria-hidden size={16} weight="bold" className="shrink-0" />
+                Back to{" "}
                 {outsiders.find((entry) => entry.id === trail.at(-2))?.name ?? "the last one"}
               </Button>
             )

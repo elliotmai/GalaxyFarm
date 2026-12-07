@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { Check, CaretRight, Circle } from "@phosphor-icons/react/dist/ssr";
 
 import { useToast } from "@galaxy-farm/ui";
 import {
@@ -272,7 +273,7 @@ export function ChoreBoard({
             onClick={() => toggle(entry)}
             disabled={busy.has(entry.id)}
             aria-pressed={finished}
-            className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 text-left hover:bg-raised disabled:opacity-40"
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 text-left hover:bg-raised disabled:opacity-40"
           >
             <span
               aria-hidden
@@ -280,7 +281,7 @@ export function ChoreBoard({
                 finished ? "border-calm bg-calm text-canvas" : "border-edge text-transparent"
               }`}
             >
-              ✓
+              <Check aria-hidden size={18} weight="bold" />
             </span>
             <span className="min-w-0 flex-1 truncate text-base">
               <span className={finished ? "text-muted line-through" : "font-medium text-ink"}>
@@ -317,11 +318,14 @@ export function ChoreBoard({
                     ? "Hide the pens"
                     : "Show the pens and amounts"
               }
-              className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-lg text-muted hover:bg-raised"
+              className="flex w-16 shrink-0 items-center justify-center border-l border-rule text-lg text-muted hover:bg-raised"
             >
-              <span aria-hidden className={`transition-transform ${open ? "rotate-90" : ""}`}>
-                ›
-              </span>
+              <CaretRight
+                aria-hidden
+                size={24}
+                weight="bold"
+                className={`transition-transform ${open ? "rotate-90" : ""}`}
+              />
             </button>
           )}
         </div>
@@ -340,7 +344,11 @@ export function ChoreBoard({
                       aria-label={fed ? "Fed" : "Not fed yet"}
                       className={fed ? "font-bold text-calm" : "text-muted"}
                     >
-                      {fed ? "✓" : "○"}
+                      {fed ? (
+                        <Check aria-hidden size={16} weight="bold" className="inline" />
+                      ) : (
+                        <Circle aria-hidden size={16} className="inline" />
+                      )}
                     </span>
                     <span className="min-w-0">
                       <span className={fed ? "text-muted" : "font-semibold text-ink"}>
@@ -357,7 +365,7 @@ export function ChoreBoard({
             </ul>
             <Link
               href="/kiosk/feed-room"
-              className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
+              className="mt-2 inline-flex min-h-16 items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
             >
               Feed room: scoop and tick pen by pen
             </Link>
@@ -442,7 +450,7 @@ export function ChoreBoard({
                     type="button"
                     onClick={() => toggleSection(section.label)}
                     aria-expanded={!folded}
-                    className="flex min-h-10 items-center justify-between gap-2 px-1 text-left text-xs text-muted hover:text-ink"
+                    className="flex min-h-16 items-center justify-between gap-2 px-1 text-left text-xs text-muted hover:text-ink"
                   >
                     <span>{done.length} finished</span>
                     <span aria-hidden>{folded ? "Show" : "Hide"}</span>

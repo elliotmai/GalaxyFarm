@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button, Card } from "@galaxy-farm/ui";
+import { Button, Card, StatusChip } from "@galaxy-farm/ui";
 
 import { resumeKioskSession, type ResumeFailure } from "@/app/(kiosk)/kiosk/pair/_actions";
 import { PairForm } from "@/app/(kiosk)/kiosk/pair/pair-form";
@@ -76,6 +76,10 @@ export function ResumeScreen({ next }: { readonly next: string }) {
           title={failure === "unpaired" ? "This screen was unpaired" : "Pair this screen again"}
           className="w-full max-w-sm"
         >
+          <StatusChip
+            kind={failure === "unpaired" ? "danger" : "overdue"}
+            label={failure === "unpaired" ? "Unpaired" : "Stopped"}
+          />
           <p className="text-muted">
             {failure === "unpaired"
               ? "Taken out of service from Settings. A new code brings it back."
@@ -92,6 +96,7 @@ export function ResumeScreen({ next }: { readonly next: string }) {
       title={failure === "unreachable" ? "Waiting for signal" : "Reconnecting this screen"}
       className="flex w-full max-w-sm flex-col gap-density"
     >
+      <StatusChip kind="info" label={failure === "unreachable" ? "No signal" : "Reconnecting"} />
       <p className="text-muted">
         {failure === "unreachable"
           ? "Still paired, just no connection to the farm. It keeps trying by itself."

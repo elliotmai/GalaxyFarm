@@ -264,16 +264,26 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
 
   return (
     <div className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}>
+      {/*
+        The whole bordered row is the target, and it is 44px tall on its own:
+        the box is drawn at 24px inside it, so the thing a thumb lands on is
+        the thing the eye sees as a control (it was a 20px box floating in a
+        bare label that looked like text).
+      */}
       <label
         htmlFor={id}
-        className="flex min-h-target cursor-pointer items-center gap-3 text-density text-ink"
+        className={[
+          "flex min-h-target cursor-pointer select-none items-center gap-3 rounded-density border border-edge bg-panel px-3",
+          "text-density text-ink hover:bg-canvas has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action",
+          rest.disabled ? "cursor-not-allowed opacity-50" : "",
+        ].join(" ")}
       >
         <input
           id={id}
           type="checkbox"
           aria-describedby={describedBy}
           aria-invalid={error !== undefined}
-          className="size-5 accent-[var(--gf-action)]"
+          className="size-6 shrink-0 accent-[var(--gf-action)]"
           {...rest}
         />
         {label}

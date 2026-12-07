@@ -47,107 +47,123 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 
 | Route | Board | Owner | Status |
 |---|---|---|---|
-| `(account)/account` | PortalHome | E | todo |
-| `(account)/account/animals` | PortalCattle | E | todo |
-| `(account)/account/animals/[id]` | none, apply the system | E | todo |
-| `(account)/account/animals/[id]/edit` | none, apply the system | E | todo |
-| `(account)/account/animals/new` | none, apply the system | E | todo |
-| `(account)/account/forms` | none, apply the system | E | todo |
-| `(account)/account/invoices` | PortalBills (Phase 5) | E | todo |
-| `(account)/account/profile` | none, apply the system | E | todo |
-| `(account)/account/requests` | none, apply the system | E | todo |
-| `(account)/account/requests/new` | PortalAsk | E | todo |
-| `(account)/account/shows` | none, apply the system | E | todo |
-| `(admin)/admin` | Main | A | todo |
-| `(admin)/admin/animals` | Search, AddCow | B | todo |
-| `(admin)/admin/breeding` | none, apply the system | C | todo |
-| `(admin)/admin/business` | Customers | C | todo |
-| `(admin)/admin/calendar` | Calendar | A | todo |
-| `(admin)/admin/cattle` | Cattle | B | todo |
-| `(admin)/admin/cattle/[id]` | Cow | B | todo |
-| `(admin)/admin/cattle/ancestors` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/breeding` | Heat, Bull, Mating | C | todo |
-| `(admin)/admin/cattle/calving` | Calving, Watch | B | todo |
-| `(admin)/admin/cattle/candidates` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/catalog` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/feed` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/group` | Group, RunSheet, Heat | C | todo |
-| `(admin)/admin/cattle/health` | Treat, Preg | B | todo |
-| `(admin)/admin/cattle/invoices` | Invoice, Money | C | todo |
-| `(admin)/admin/cattle/pens` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/risks` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/roadmap` | none, apply the system | B | todo |
-| `(admin)/admin/cattle/sales` | Sale | C | todo |
-| `(admin)/admin/cattle/supplies` | Meds, Tank | B | todo |
-| `(admin)/admin/cattle/weights` | Weights | B | todo |
-| `(admin)/admin/chickens/coop` | none, apply the system | B | todo |
-| `(admin)/admin/chickens/eggs` | Eggs | B | todo |
-| `(admin)/admin/chickens/flock` | Flock | B | todo |
-| `(admin)/admin/chickens/flock/[id]` | none, apply the system | B | todo |
-| `(admin)/admin/chickens/headcount` | none, apply the system | B | todo |
-| `(admin)/admin/chores` | Chores | A | todo |
-| `(admin)/admin/contacts` | none, apply the system | C | todo |
-| `(admin)/admin/customers` | Customers, Check | C | todo |
-| `(admin)/admin/customers/[id]` | Customer, Pickup, DropOff | C | todo |
-| `(admin)/admin/equipment` | Equipment | D | todo |
-| `(admin)/admin/equipment/[id]` | none, apply the system | D | todo |
-| `(admin)/admin/equipment/candidates` | none, apply the system | D | todo |
-| `(admin)/admin/equipment/roadmap` | none, apply the system | D | todo |
-| `(admin)/admin/farm` | none, apply the system | D | todo |
-| `(admin)/admin/feed` | Feed, Hay | D | todo |
-| `(admin)/admin/garden/harvest` | none, apply the system | D | todo |
-| `(admin)/admin/garden/layout` | none, apply the system | D | todo |
-| `(admin)/admin/garden/plantings` | Garden | D | todo |
-| `(admin)/admin/garden/seeds` | none, apply the system | D | todo |
-| `(admin)/admin/glxy` | Calf | C | todo |
-| `(admin)/admin/glxy/[id]` | none, apply the system | C | todo |
-| `(admin)/admin/horses` | none, apply the system | B | todo |
-| `(admin)/admin/horses/[id]` | Horse | B | todo |
-| `(admin)/admin/horses/breeding` | none, apply the system | B | todo |
-| `(admin)/admin/horses/candidates` | none, apply the system | B | todo |
-| `(admin)/admin/horses/feeding` | none, apply the system | B | todo |
-| `(admin)/admin/horses/pens` | none, apply the system | B | todo |
-| `(admin)/admin/horses/roadmap` | none, apply the system | B | todo |
-| `(admin)/admin/housesitter` | SitterSetup | A | todo |
-| `(admin)/admin/log` | Log | A | todo |
-| `(admin)/admin/map` | none, apply the system | D | todo |
-| `(admin)/admin/pastures` | Pens | D | todo |
-| `(admin)/admin/pets/[id]` | Pet | B | todo |
-| `(admin)/admin/pets/cats` | none, apply the system | B | todo |
-| `(admin)/admin/pets/cats/care` | none, apply the system | B | todo |
-| `(admin)/admin/pets/dogs` | none, apply the system | B | todo |
-| `(admin)/admin/pets/dogs/care` | none, apply the system | B | todo |
-| `(admin)/admin/pets/reptiles` | none, apply the system | B | todo |
-| `(admin)/admin/pets/reptiles/care` | none, apply the system | B | todo |
-| `(admin)/admin/reports` | Reports | C | todo |
-| `(admin)/admin/requests` | Request, AddCustomer | C | todo |
-| `(admin)/admin/settings` | Settings | D | todo |
-| `(admin)/admin/settings/trash` | Trash | D | todo |
-| `(admin)/admin/supplies` | Supplies | D | todo |
-| `(breeder)/breeder` | none, apply the system | E | todo |
-| `(breeder)/breeder/link` | none, apply the system | E | todo |
-| `(breeder)/breeder/office` | Office | E | todo |
-| `(kiosk)/kiosk` | KioskHome | E | todo |
-| `(kiosk)/kiosk/calendar` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/chores` | KioskChores | E | todo |
-| `(kiosk)/kiosk/eggs` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/feed-room` | KioskFeed | E | todo |
-| `(kiosk)/kiosk/housesitter` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/office` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/pair` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/pen-board` | none, apply the system | E | todo |
-| `(kiosk)/kiosk/program-day` | KioskDay | E | todo |
-| `(public)` | none, apply the system | E | todo |
-| `(public)/book` | none, apply the system | E | todo |
-| `(public)/invite/[token]` | none, apply the system | E | todo |
-| `(public)/login` | SignIn | E | todo |
-| `(public)/offline` | none, apply the system | E | todo |
-| `(public)/signup` | none, apply the system | E | todo |
-| `(sitter)/sitter` | Sitter | E | todo |
+| `(account)/account` | PortalHome | E | built, not yet browser-verified |
+| `(account)/account/animals` | PortalCattle | E | built, not yet browser-verified |
+| `(account)/account/animals/[id]` | none, apply the system | E | built, not yet browser-verified |
+| `(account)/account/animals/[id]/edit` | none, apply the system | E | partly (name field added to CowForm) |
+| `(account)/account/animals/new` | none, apply the system | E | partly (name field added to CowForm) |
+| `(account)/account/forms` | none, apply the system | E | built as 'coming soon' (Phase 5) |
+| `(account)/account/invoices` | PortalBills (Phase 5) | E | built as 'coming soon' (Phase 5) |
+| `(account)/account/profile` | none, apply the system | E | built, not yet browser-verified |
+| `(account)/account/requests` | none, apply the system | E | built, not yet browser-verified |
+| `(account)/account/requests/new` | PortalAsk | E | built, not yet browser-verified |
+| `(account)/account/shows` | none, apply the system | E | built, not yet browser-verified |
+| `(admin)/admin` | Main | A | built, not yet browser-verified |
+| `(admin)/admin/animals` | Search, AddCow | B | built, not yet browser-verified |
+| `(admin)/admin/breeding` | none, apply the system | C | partly (chips; layout unchanged) |
+| `(admin)/admin/business` | Customers | C | built, not yet browser-verified |
+| `(admin)/admin/calendar` | Calendar | A | built, not yet browser-verified |
+| `(admin)/admin/cattle` | Cattle | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/[id]` | Cow | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/ancestors` | none, apply the system | B | partly (chips, glyph, skeleton; screen not restyled) |
+| `(admin)/admin/cattle/breeding` | Heat, Bull, Mating | C | built, not yet browser-verified |
+| `(admin)/admin/cattle/calving` | Calving, Watch | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/candidates` | none, apply the system | B | partly (chips, skeleton) |
+| `(admin)/admin/cattle/catalog` | none, apply the system | B | partly (chips only) |
+| `(admin)/admin/cattle/feed` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/group` | Group, RunSheet, Heat | C | built, not yet browser-verified |
+| `(admin)/admin/cattle/health` | Treat, Preg | B | partly (chips, skeleton) |
+| `(admin)/admin/cattle/invoices` | Invoice, Money | C | built, not yet browser-verified |
+| `(admin)/admin/cattle/pens` | none, apply the system | B | partly (no Move cattle) |
+| `(admin)/admin/cattle/risks` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/roadmap` | none, apply the system | B | partly (chips only) |
+| `(admin)/admin/cattle/sales` | Sale | C | built, not yet browser-verified |
+| `(admin)/admin/cattle/supplies` | Meds, Tank | B | built, not yet browser-verified |
+| `(admin)/admin/cattle/weights` | Weights | B | partly (no trend chart) |
+| `(admin)/admin/chickens/coop` | none, apply the system | B | partly (no door state; needs a decision) |
+| `(admin)/admin/chickens/eggs` | Eggs | B | built, not yet browser-verified |
+| `(admin)/admin/chickens/flock` | Flock | B | built, not yet browser-verified |
+| `(admin)/admin/chickens/flock/[id]` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/chickens/headcount` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/chores` | Chores | A | built, not yet browser-verified |
+| `(admin)/admin/contacts` | none, apply the system | C | built (letter jump, owner cattle line) |
+| `(admin)/admin/customers` | Customers, Check | C | built, not yet browser-verified |
+| `(admin)/admin/customers/[id]` | Customer, Pickup, DropOff | C | built, not yet browser-verified |
+| `(admin)/admin/equipment` | Equipment | D | built, not yet browser-verified |
+| `(admin)/admin/equipment/[id]` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/equipment/candidates` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/equipment/roadmap` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/farm` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/feed` | Feed, Hay | D | built, not yet browser-verified |
+| `(admin)/admin/garden/harvest` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/garden/layout` | none, apply the system | D | partly (chrome only) |
+| `(admin)/admin/garden/plantings` | Garden | D | built, not yet browser-verified |
+| `(admin)/admin/garden/seeds` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/glxy` | Calf | C | built, not yet browser-verified |
+| `(admin)/admin/glxy/[id]` | none, apply the system | C | partly (bill, routine meter, last weight) |
+| `(admin)/admin/horses` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/horses/[id]` | Horse | B | built, not yet browser-verified |
+| `(admin)/admin/horses/breeding` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/horses/candidates` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/horses/feeding` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/horses/pens` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/horses/roadmap` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/housesitter` | SitterSetup | A | built, not yet browser-verified |
+| `(admin)/admin/log` | Log | A | built, not yet browser-verified |
+| `(admin)/admin/map` | none, apply the system | D | built, not yet browser-verified |
+| `(admin)/admin/pastures` | Pens | D | built, not yet browser-verified |
+| `(admin)/admin/pets/[id]` | Pet | B | built, not yet browser-verified |
+| `(admin)/admin/pets/cats` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/pets/cats/care` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/pets/dogs` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/pets/dogs/care` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/pets/reptiles` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/pets/reptiles/care` | none, apply the system | B | built, not yet browser-verified |
+| `(admin)/admin/reports` | Reports | C | built, not yet browser-verified |
+| `(admin)/admin/requests` | Request, AddCustomer | C | built, not yet browser-verified |
+| `(admin)/admin/settings` | Settings | D | built, not yet browser-verified |
+| `(admin)/admin/settings/trash` | Trash | D | built, not yet browser-verified |
+| `(admin)/admin/supplies` | Supplies | D | built, not yet browser-verified |
+| `(breeder)/breeder` | none, apply the system | E | built, not yet browser-verified |
+| `(breeder)/breeder/link` | none, apply the system | E | built (sign-in shape; no breeder board) |
+| `(breeder)/breeder/office` | Office | E | built, not yet browser-verified |
+| `(kiosk)/kiosk` | KioskHome | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/calendar` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/chores` | KioskChores | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/eggs` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/feed-room` | KioskFeed | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/housesitter` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/office` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/pair` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/pen-board` | none, apply the system | E | built, not yet browser-verified |
+| `(kiosk)/kiosk/program-day` | KioskDay | E | built, not yet browser-verified |
+| `(public)` | none, apply the system | E | built, not yet browser-verified |
+| `(public)/book` | none, apply the system | E | built, not yet browser-verified |
+| `(public)/invite/[token]` | none, apply the system | E | built, not yet browser-verified |
+| `(public)/login` | SignIn | E | built, not yet browser-verified |
+| `(public)/offline` | none, apply the system | E | built, not yet browser-verified |
+| `(public)/signup` | none, apply the system | E | built, not yet browser-verified |
+| `(sitter)/sitter` | Sitter | E | built, not yet browser-verified |
 
 ## Needs a decision or a build
 
-Filled in as agents report (storage-due queue, hay projection, carrier risk, and so on).
+Filled in from the agents' reports.
+
+Status words: `built` means finished in code with type, lint and tests passing; `partly` says what is missing; nothing is `verified` until the central browser pass at 390 and 1366 has ticked it.
+
+### Open items
+
+- Weights trend chart and pens "Move cattle": need a view decision (sparkline in the row, or its own view; open the existing move flow?).
+- Coop door state on the flock page: live readings (a network wait on every page load) or stored readings.
+- Carrier risk as a stored field, storage-due queue, hay-shed projection, bale screen: not defined in the spec, not built.
+- Phase 5, not built: portal invoices, forms, stored straws, "Build invoice".
+- Landing page and its metadata hard-code the farm's location and breeds; they belong on BrandingConfig (question for Eli).
+- Request form's service choice (decision 60) is not built.
+- Breeding log rows keep Re-breed, Preg check and Delete; the board's "6 of 9 done" header has no grouping data.
+- Select placeholder is disabled, so a class filter cannot be set back to "Every class" except through Clear filters.
+- Kiosk home Pens and Feed tiles have no status line (would need extra reads).
+- Eli's open decisions, not ours to make: automatic customer messages, eggs with no flocks, "Bred her" with no bull, selling customer cows, partial-pickup split.
+- Test commands must run from `C:\GalaxyFarm` (capital C); a lowercase `c:` shell loads React twice.
 
 ## Performance baseline
 
@@ -163,6 +179,21 @@ First Load JS from `next build` (route table), measured on this machine before t
 | `/admin/animals` | 2.88 kB / 251 kB | 2.89 kB / 251 kB | 0 |
 
 Shared First Load JS is 104 kB before and after. The rise on `/admin` and `/admin/cattle` is the admin shell (the header's icons and the way-up caret); no package was added, and icons are imported by name from `@phosphor-icons/react/dist/ssr`. No budget is set yet; screen work should say why if it adds more than this per route.
+
+### After the screen work (production build, 2026-12-07)
+
+Shared First Load JS is still 104 kB. The build passes; its one warning (jose using `CompressionStream` in the Edge runtime) is not from this work.
+
+| Route | After foundation | After screens | Change |
+| --- | --- | --- | --- |
+| `/admin` | 273 kB | 282 kB | +9 kB |
+| `/admin/cattle` | 255 kB | 266 kB | +11 kB |
+| `/admin/cattle/[id]` | 289 kB | 292 kB | +3 kB |
+| `/admin/log` | 257 kB | 274 kB | +17 kB |
+| `/admin/customers` | 265 kB | 268 kB | +3 kB |
+| `/admin/animals` | 251 kB | 253 kB | +2 kB |
+
+New routes: `/admin/garden` 207 kB, `/admin/settings` 111 kB (was one page, now an index and sub-pages). `/account` 181 kB, `/kiosk` 225 kB, `/sitter` 129 kB, `/breeder` 133 kB have no earlier figure. The Log is the largest rise (the grouped menu with icons and the shared heat and bull pickers); worth a look if a budget is set.
 
 ## Screen glyphs for owners
 

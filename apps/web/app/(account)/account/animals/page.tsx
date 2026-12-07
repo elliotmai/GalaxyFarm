@@ -1,8 +1,7 @@
 import Link from "next/link";
 
-import { Callout, EmptyState, Section, buttonClass } from "@galaxy-farm/ui";
+import { AnimalRow, Callout, EmptyState, Section, StatusChip, buttonClass } from "@galaxy-farm/ui";
 
-import { EarTag } from "@/app/_components/ear-tag";
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
 import type { CustomerAnimal } from "@/lib/account-store";
 import type { OwnerCow } from "@/lib/owner-cattle-store";
@@ -10,7 +9,7 @@ import type { OwnerCow } from "@/lib/owner-cattle-store";
 export const metadata = { title: "My Cattle" };
 export const dynamic = "force-dynamic";
 
-/** Every animal of theirs the farm has had, here now first. */
+/** What the farm has recorded about her: the one line under her name. */
 function summary(animal: CustomerAnimal, timeZone: string): string {
   if (animal.bred !== undefined) {
     const on = formatDay(animal.bred.at, timeZone);
@@ -25,7 +24,18 @@ function summary(animal: CustomerAnimal, timeZone: string): string {
     return `Came back open (${formatDay(opened.at, timeZone)} breeding)`;
   }
   if (animal.lastCalved !== undefined) return `Calved ${formatDay(animal.lastCalved, timeZone)}`;
-  return animal.groups[0] ?? "Nothing recorded yet";
+  // Nothing recorded yet is said by leaving the line out, not by a sentence in it.
+  return animal.groups[0] ?? "";
+}
+
+/** The chip an animal here earns, when there is a breeding to show. */
+function breedingChip(animal: CustomerAnimal) {
+  if (animal.bred === undefined) return undefined;
+  return animal.bred.checked === "bred" ? (
+    <StatusChip kind="done" label="Bred, confirmed" />
+  ) : (
+    <StatusChip kind="info" label="Bred" />
+  );
 }
 
 function AnimalList({
@@ -37,24 +47,36 @@ function AnimalList({
 }) {
   return (
     <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
-      {animals.map((animal) => (
-        <li key={animal.id}>
-          <Link
-            href={`/account/animals/${animal.id}`}
-            className="flex min-h-target items-center gap-3 px-density py-3 hover:bg-canvas"
-          >
-            <span className="flex shrink-0 overflow-hidden rounded-density border-2 border-edge">
-              <EarTag animal={animal.face} />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-density text-ink">{summary(animal, timeZone)}</span>
-              {animal.calfAtSide === undefined ? null : (
-                <span className="text-sm text-muted">Calf at side: {animal.calfAtSide}</span>
-              )}
-            </span>
-          </Link>
-        </li>
-      ))}
+      {animals.map((animal) => {
+        // Her name as they give it; the tag stays on her face and in the line under.
+        const name = animal.face.name ?? animal.tag;
+        const tag = animal.face.tagNumber;
+        return (
+          <li key={animal.id}>
+            <Link
+              href={`/account/animals/${animal.id}`}
+              className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
+            >
+              <AnimalRow
+                face={{
+                  name,
+                  tag: tag === undefined ? undefined : { number: tag, color: animal.face.tagColor },
+                  size: "md",
+                }}
+                title={name}
+                sub={[
+                  tag !== undefined && name !== tag ? `Tag ${tag}` : undefined,
+                  summary(animal, timeZone) || undefined,
+                  animal.calfAtSide === undefined ? undefined : `Calf: ${animal.calfAtSide}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                chip={breedingChip(animal)}
+              />
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -73,24 +95,70 @@ function listedLine(cow: OwnerCow): string {
 function ListedCows({ cows }: { readonly cows: readonly OwnerCow[] }) {
   return (
     <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
-      {cows.map((cow) => (
-        <li key={cow.id}>
-          <Link
-            href={`/account/animals/${cow.id}/edit`}
-            className="flex min-h-target flex-wrap items-baseline justify-between gap-2 px-density py-3 hover:bg-canvas"
-          >
-            <span className="font-heading text-xl font-semibold tabular-nums text-ink">
-              {cow.tag === "No tag" ? "No tag" : cow.tag}
-            </span>
-            <span className="text-sm text-muted">{listedLine(cow) || "Tap to add details"}</span>
-          </Link>
-        </li>
-      ))}
+      {cows.map((cow) => {
+        const name = cow.name ?? (cow.tag === "No tag" ? "Cow" : cow.tag);
+        return (
+          <li key={cow.id}>
+            <Link
+              href={`/account/animals/${cow.id}/edit`}
+              className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
+            >
+              <AnimalRow
+                face={{
+                  name,
+                  coat: cow.color,
+                  tag: cow.tag === "No tag" ? undefined : { number: cow.tag },
+                  size: "md",
+                }}
+                title={name}
+                sub={listedLine(cow) || "Tap to add details"}
+                chip={<StatusChip kind="due" label="Not here yet" />}
+              />
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-export default async function AccountAnimalsPage() {
+/** Two views, one page: the cows here now, or the ones that have gone home. Links, so it works without script. */
+function ViewSwitch({ current }: { readonly current: "here" | "home" }) {
+  const options = [
+    { key: "here", href: "/account/animals", label: "Here" },
+    { key: "home", href: "/account/animals?view=home", label: "At home" },
+  ] as const;
+  return (
+    <nav aria-label="Which cattle" className="flex gap-2">
+      {options.map((option) => {
+        const on = option.key === current;
+        return (
+          <Link
+            key={option.key}
+            href={option.href}
+            aria-current={on ? "page" : undefined}
+            className={[
+              "inline-flex min-h-target items-center rounded-full border px-4 text-sm font-semibold",
+              on
+                ? "border-action bg-action text-action-ink"
+                : "border-rule bg-panel text-ink hover:border-action",
+            ].join(" ")}
+          >
+            {option.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export default async function AccountAnimalsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const current = params["view"] === "home" ? "home" : "here";
   const { view, unavailable } = await portalPage("/account/animals");
   const here = view.animals.filter((animal) => animal.here);
   const home = view.animals.filter((animal) => !animal.here);
@@ -102,8 +170,7 @@ export default async function AccountAnimalsPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-ink">My cattle</h1>
           <p className="text-density text-muted">
-            List each cow you&apos;re bringing, with the calf at her side. The farm sees what you
-            add.
+            Each cow you bring, with the calf at her side. The farm sees what you add.
           </p>
         </div>
         {view.state === "linked" ? (
@@ -123,36 +190,50 @@ export default async function AccountAnimalsPage() {
         </Callout>
       ) : (
         <>
-          {here.length === 0 ? null : (
-            <Section title={`Here now (${here.length})`}>
-              <AnimalList animals={here} timeZone={view.timeZone} />
-            </Section>
-          )}
-          <Section
-            title={`Not at the farm yet (${listed.length})`}
-            description="Yours to change until they arrive."
-          >
-            {listed.length === 0 && view.animals.length > 0 ? (
-              <p className="text-density text-muted">
-                None listed. Add a cow before you bring more.
-              </p>
-            ) : listed.length === 0 ? (
-              <EmptyState
-                title="No cows listed"
-                detail="Add each cow you plan to bring. Color is enough to start."
-                action={
-                  <Link href="/account/animals/new" className={buttonClass("secondary")}>
-                    Add a cow
-                  </Link>
-                }
-              />
-            ) : (
-              <ListedCows cows={listed} />
-            )}
-          </Section>
-          {home.length === 0 ? null : (
-            <Section title={`Gone home (${home.length})`}>
-              <AnimalList animals={home} timeZone={view.timeZone} />
+          <ViewSwitch current={current} />
+
+          {current === "here" ? (
+            <>
+              <Section title={`Here now (${here.length})`}>
+                {here.length === 0 ? (
+                  <EmptyState
+                    title="None here right now"
+                    detail="Cows show here once they are dropped off at the farm."
+                  />
+                ) : (
+                  <AnimalList animals={here} timeZone={view.timeZone} />
+                )}
+              </Section>
+              {listed.length === 0 ? null : (
+                <Section
+                  title={`Listed, not here yet (${listed.length})`}
+                  description="Yours to change until they arrive."
+                >
+                  <ListedCows cows={listed} />
+                </Section>
+              )}
+              {listed.length === 0 && view.animals.length === 0 ? (
+                <EmptyState
+                  title="No cows listed"
+                  detail="Add each cow you plan to bring. Color is enough to start."
+                  action={
+                    <Link href="/account/animals/new" className={buttonClass("secondary")}>
+                      Add a cow
+                    </Link>
+                  }
+                />
+              ) : null}
+            </>
+          ) : (
+            <Section title={`At home (${home.length})`}>
+              {home.length === 0 ? (
+                <EmptyState
+                  title="No cows have gone home yet"
+                  detail="Once a cow goes home, her record stays here."
+                />
+              ) : (
+                <AnimalList animals={home} timeZone={view.timeZone} />
+              )}
             </Section>
           )}
         </>

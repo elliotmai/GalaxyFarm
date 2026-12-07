@@ -5,7 +5,7 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentProps } from "react";
 
-import { Button } from "@galaxy-farm/ui";
+import { Button, StatusChip } from "@galaxy-farm/ui";
 
 import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breeder/_actions";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
@@ -43,9 +43,6 @@ function time(date: Date): string {
     minute: "2-digit",
   });
 }
-
-const TAG =
-  "flex min-w-20 flex-col items-stretch overflow-hidden rounded-density border-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 /**
  * The breeding board. Drawn only after the device has mounted: heat batches
@@ -95,6 +92,11 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
     a === "Ours" ? -1 : b === "Ours" ? 1 : a.localeCompare(b),
   );
   const sireFor = (id: string) => view.cows.find((candidate) => candidate.id === id)?.sire;
+  /** The customer's name for a cow on the roster; none for ours (they go by name). */
+  const ownerOf = (id: string): string | undefined => {
+    const found = view.cows.find((candidate) => candidate.id === id);
+    return found === undefined || found.ours || found.owner === undefined ? undefined : found.owner;
+  };
   const cowFor = (id: string): BreederCow | undefined =>
     view.cows.find((candidate) => candidate.id === id) ??
     view.visits.flatMap((visit) => visit.cows).find((candidate) => candidate.id === id);
@@ -199,8 +201,13 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                     .filter((hot) => batchLabel(hot.batchAt, hot.late, new Date()) === heading)
                     .map((hot) => (
                       <li key={hot.id} className="flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
+                        <div className="flex flex-col gap-3 rounded-density border-2 border-heat bg-heat-tint p-density">
                           <span className="flex flex-col">
+                            {ownerOf(hot.id) === undefined ? null : (
+                              <span data-owner className="text-density font-semibold text-ink">
+                                {ownerOf(hot.id)}
+                              </span>
+                            )}
                             <span className="font-heading text-3xl font-semibold tabular-nums">
                               {hot.label}
                             </span>
@@ -214,12 +221,14 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                           {choosing?.id === hot.id && choosing.from === "heat" ? null : (
                             <Button
                               variant="primary"
+                              className="!min-h-[3.75rem] w-full text-lg"
                               disabled={pending}
+                              aria-label={`Bred: ${hot.label}`}
                               onClick={() =>
                                 setChoosing({ id: hot.id, mode: "breed", from: "heat" })
                               }
                             >
-                              Mark bred
+                              Bred
                             </Button>
                           )}
                         </div>
@@ -251,7 +260,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
           <ul className="flex flex-col gap-3">
             {visit.cows.map((away) => (
               <li key={away.id} className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density">
+                <div className="flex flex-col gap-3 rounded-density border-2 border-rule bg-panel p-density">
                   <span className="flex flex-col">
                     <span className="font-heading text-3xl font-semibold tabular-nums">
                       {away.label}
@@ -265,10 +274,12 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                   ) : choosing?.id === away.id && choosing.from === "visit" ? null : (
                     <Button
                       variant="primary"
+                      className="!min-h-[3.75rem] w-full text-lg"
                       disabled={pending}
+                      aria-label={`Bred: ${away.label}`}
                       onClick={() => setChoosing({ id: away.id, mode: "breed", from: "visit" })}
                     >
-                      Mark bred
+                      Bred
                     </Button>
                   )}
                 </div>
@@ -298,73 +309,76 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
               <h3 className="text-density font-semibold text-muted">
                 {owner} <span className="font-normal tabular-nums">· {cows.length}</span>
               </h3>
-              <div className="flex flex-wrap gap-2">
+              <ul className="flex flex-col gap-2">
                 {cows.map((candidate) => {
                   const chosen = candidate.id === picked;
                   // In words as well as color, for sun glare and color blindness.
                   const state =
                     candidate.heat === "standing"
-                      ? "Standing"
+                      ? { kind: "heat" as const, label: "Standing" }
                       : candidate.heat === "patch"
-                        ? "Heat"
+                        ? { kind: "heat" as const, label: "Heat" }
                         : candidate.done
-                          ? "Bred"
+                          ? { kind: "done" as const, label: "Bred" }
                           : undefined;
+                  const named = candidate.ours || candidate.owner === undefined;
                   return (
-                    <button
-                      key={candidate.id}
-                      type="button"
-                      aria-pressed={chosen}
-                      aria-label={`${candidate.label}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state}`}`}
-                      onClick={() => setPicked(chosen ? undefined : candidate.id)}
-                      className={[
-                        TAG,
-                        chosen
-                          ? "border-action ring-4 ring-action/40"
-                          : candidate.heat === "standing"
-                            ? "border-danger"
-                            : candidate.heat === "patch"
-                              ? "border-action"
-                              : candidate.done
-                                ? "border-rule opacity-60"
-                                : "border-edge",
-                      ].join(" ")}
-                    >
-                      <EarTag
-                        size="lg"
-                        animal={{
-                          tagNumber: candidate.tag,
-                          tagColor: candidate.tagColor,
-                          secondTag: candidate.secondTag,
-                          secondTagColor: candidate.secondTagColor,
-                        }}
-                      />
-                      {candidate.label === candidate.tag ? null : (
-                        // Her name under the tag: Name Tag, the way cattle read.
-                        <span className="max-w-24 truncate px-1 text-center font-body text-sm text-ink">
-                          {candidate.label.replace(` ${candidate.tag}`, "")}
+                    <li key={candidate.id}>
+                      <button
+                        type="button"
+                        aria-pressed={chosen}
+                        aria-label={`${candidate.label}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state.label}`}`}
+                        onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                        className={[
+                          "flex min-h-[4.5rem] w-full items-center gap-3 border-2 bg-panel px-3 py-2 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+                          chosen
+                            ? "border-action ring-4 ring-action/40"
+                            : candidate.heat === "standing"
+                              ? "border-danger"
+                              : candidate.heat === "patch"
+                                ? "border-action"
+                                : candidate.done
+                                  ? "border-rule opacity-60"
+                                  : "border-edge",
+                        ].join(" ")}
+                      >
+                        <span className="flex w-24 shrink-0 justify-center">
+                          <EarTag
+                            size="md"
+                            animal={{
+                              tagNumber: candidate.tag,
+                              tagColor: candidate.tagColor,
+                              secondTag: candidate.secondTag,
+                              secondTagColor: candidate.secondTagColor,
+                            }}
+                          />
                         </span>
-                      )}
-                      {state === undefined && !chosen ? null : (
-                        <span
-                          className={[
-                            "px-2 py-0.5 text-center font-body text-sm font-semibold",
-                            chosen
-                              ? "bg-action text-action-ink"
-                              : candidate.heat === "standing"
-                                ? "bg-danger text-panel"
-                                : candidate.heat === "patch"
-                                  ? "bg-action/15 text-ink"
-                                  : "bg-canvas text-muted",
-                          ].join(" ")}
-                        >
-                          {chosen ? "Picked" : state}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          {named ? (
+                            candidate.label === candidate.tag ? null : (
+                              <span className="truncate text-lg font-semibold">
+                                {candidate.label}
+                              </span>
+                            )
+                          ) : (
+                            <>
+                              <span data-owner className="truncate text-lg font-semibold">
+                                {candidate.owner}
+                              </span>
+                              <span className="truncate text-sm text-muted">{candidate.tag}</span>
+                            </>
+                          )}
                         </span>
-                      )}
-                    </button>
+                        {chosen ? (
+                          <StatusChip kind="info" label="Picked" className="shrink-0" />
+                        ) : state === undefined ? null : (
+                          <StatusChip kind={state.kind} label={state.label} className="shrink-0" />
+                        )}
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </div>
           ))}
         </div>

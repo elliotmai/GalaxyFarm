@@ -48,7 +48,7 @@ async function managingActor() {
 }
 
 function revalidated(): void {
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings", "layout");
 }
 
 export async function addDevice(name: string): Promise<ActionResult> {

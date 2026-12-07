@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import {
   Button,
+  Callout,
   Checkbox,
   EmptyState,
   Modal,
@@ -30,12 +31,11 @@ import {
   calvesAtSide,
   dropHead,
   GROUP_SERVICE_LABELS,
-  GROUP_SERVICES,
   LBS_PER_HEAD,
   SEMEN_SOURCE_LABELS,
   type BreedingGroup,
+  type GroupCowPlan,
   type GroupDropOff,
-  type GroupService,
   unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
@@ -44,6 +44,13 @@ import { AnimalEditor } from "@/app/_components/animal-editor";
 import { animalHref } from "@/lib/animal-slug";
 import { ownerNamesOf } from "@/lib/cattle-names";
 import { HeadStepper } from "@/app/_components/head-stepper";
+import { findDuplicateContacts } from "@/lib/contact-duplicates";
+import {
+  DropOffForm,
+  type DropCow,
+  type DropOffValues,
+  type DropStraw,
+} from "@/app/(admin)/admin/cattle/_shared/drop-off-form";
 import {
   HerdIdentityFields,
   identityFields,
@@ -867,44 +874,100 @@ function AddOwner({
   const { show } = useToast();
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
-  const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(group.startsOn));
-  const [pickUpOn, setPickUpOn] = useState("");
-  const [head, setHead] = useState(1);
-  const [service, setService] = useState<GroupService>("full");
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const existing = api.contacts.find((contact) => contact.id === owner);
+  const name = existing?.name ?? owner.trim();
+  // A new name, or a phone already on someone's card, may be somebody on file.
+  const duplicates =
+    existing === undefined && name !== ""
+      ? findDuplicateContacts(
+          { name, phones: phone.trim() === "" ? [] : [phone] },
+          api.contacts.filter((contact) => contact.deletedAt === undefined),
+          (contact) => ({ name: contact.name, phones: contact.phones.map((p) => p.number) }),
+        )
+      : [];
+  // Their cows on file: ticked when they are expected, "Here before" when they went home.
+  const theirCows: DropCow[] =
+    existing === undefined
+      ? []
+      : api.animals
+          .filter(
+            (animal) =>
+              animal.ownerId === existing.id &&
+              animal.ownership === "client" &&
+              animal.deletedAt === undefined,
+          )
+          .map((animal) => ({
+            id: animal.id,
+            label: ownerCowLabel(animal, api.contacts),
+            sub: animal.status === "departed" ? "Here before" : undefined,
+            defaultOn: animal.status === "expected",
+            color: animal.color,
+            tag:
+              animal.tagNumber === undefined
+                ? undefined
+                : { number: animal.tagNumber, color: animal.tagColor },
+          }));
+  const straws: DropStraw[] = api.tank.map((straw) => ({
+    id: straw.id,
+    sireName: straw.sireName,
+    strawsOnHand: straw.strawsOnHand,
+    ...(straw.ownerContactId === undefined
+      ? {}
+      : { ownerName: api.contacts.find((c) => c.id === straw.ownerContactId)?.name ?? "" }),
+  }));
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const name = existing?.name ?? owner.trim();
-    const dropped = fromDateInput(droppedOffOn);
-    if (name === "" || dropped === undefined) return;
+  async function submit(values: DropOffValues) {
+    if (name === "") return;
+    const dropped =
+      values.service === "on_site"
+        ? fromDateInput(values.breedingOn)
+        : fromDateInput(values.droppedOffOn);
+    if (dropped === undefined) {
+      show({ message: "Give the day they come", tone: "danger" });
+      return;
+    }
+    if (existing?.doNotBook === true) return;
+    const cows: GroupCowPlan[] = values.cows.map((cow) => ({
+      animalId: cow.animalId as Ulid,
+      ...(cow.sireName.trim() === "" ? {} : { sireName: cow.sireName.trim() }),
+      ...(cow.semenSource === "" ? {} : { semenSource: cow.semenSource }),
+      ...(cow.semenSource === "stock" && cow.semenInventoryId !== ""
+        ? { semenInventoryId: cow.semenInventoryId as Ulid }
+        : {}),
+      ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
+    }));
     setBusy(true);
     const result = await api.addDropOff({
       ownerId: existing?.id as Ulid | undefined,
       ownerName: name,
       phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
       droppedOffOn: dropped,
-      pickUpOn: fromDateInput(pickUpOn),
-      head,
-      service,
+      pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
+      head: values.head,
+      service: values.service,
+      ownerPullsCidrs: values.ownerPullsCidrs,
+      breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
+      site: values.service === "on_site" ? values.site.trim() : undefined,
+      cows,
     });
     setBusy(false);
     if (!result.ok) {
       show({ message: "Could not add the owner", tone: "danger" });
       return;
     }
-    show({ message: `${name} bringing ${head} head to ${group.name}`, tone: "success" });
+    show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
     onDone();
   }
 
   return (
     <Modal
       title="Add owner"
-      description="Who is coming and how many head. When they arrive, pick which cattle they brought from their card."
+      description="Who is coming, what the farm does, and which of their cows are coming. Cows they bring who are not on file yet are picked at the trailer."
       onClose={onDone}
+      size="wide"
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy}>
@@ -914,56 +977,55 @@ function AddOwner({
         </>
       }
     >
-      <form
-        id={formId}
-        onSubmit={(event) => void submit(event)}
-        className="flex flex-col gap-density"
-      >
-        <SearchSelect
-          label="Owner"
-          value={owner}
-          onChange={setOwner}
-          placeholder="Choose, or type first and last name"
-          options={customers.map((contact) => ({ value: contact.id, label: contact.name }))}
-          allowCustom={(typed) => `New owner: ${typed}`}
-          required
-        />
-        {existing === undefined ? (
-          <TextInput
-            label="Phone"
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        ) : existing.doNotBook === true ? (
-          <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
-            {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
-          </p>
-        ) : null}
-        <HeadStepper label="How many head" value={head} min={1} onChange={setHead} />
-        <Select
-          label="What the farm does"
-          value={service}
-          onChange={(event) => setService(event.target.value as GroupService)}
-          options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
-        />
-        <div className="grid grid-cols-2 gap-density">
-          <TextInput
-            label="Dropping off"
-            type="date"
-            value={droppedOffOn}
-            onChange={(event) => setDroppedOffOn(event.target.value)}
-            required
-          />
-          <TextInput
-            label="Picking up"
-            hint="If they said."
-            type="date"
-            value={pickUpOn}
-            onChange={(event) => setPickUpOn(event.target.value)}
-          />
-        </div>
-      </form>
+      <DropOffForm
+        key={existing?.id ?? "new"}
+        formId={formId}
+        cows={theirCows}
+        straws={straws}
+        defaultDrop={toDateInput(group.startsOn)}
+        defaultHead={Math.max(1, theirCows.filter((cow) => cow.defaultOn).length)}
+        onSubmit={(values) => void submit(values)}
+        above={
+          <>
+            <SearchSelect
+              label="Owner"
+              value={owner}
+              onChange={setOwner}
+              placeholder="Choose, or type first and last name"
+              options={customers.map((contact) => ({ value: contact.id, label: contact.name }))}
+              allowCustom={(typed) => `New owner: ${typed}`}
+              required
+            />
+            {existing === undefined ? (
+              <>
+                <TextInput
+                  label="Phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+                {duplicates.length === 0 ? null : (
+                  <Callout tone="action" title={`Looks like ${duplicates[0]!.name} is on file`}>
+                    <span className="flex flex-col gap-2">
+                      Same name or phone as someone already on the list. Use their card instead of
+                      making a second one.
+                      {duplicates.map((dup) => (
+                        <Button key={dup.id} onClick={() => setOwner(dup.id)}>
+                          Use {dup.name}
+                        </Button>
+                      ))}
+                    </span>
+                  </Callout>
+                )}
+              </>
+            ) : existing.doNotBook === true ? (
+              <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
+                {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
+              </p>
+            ) : null}
+          </>
+        }
+      />
     </Modal>
   );
 }

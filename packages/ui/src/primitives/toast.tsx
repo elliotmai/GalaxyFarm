@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { CheckCircle, Info, Warning, WarningOctagon, X } from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 
 /**
  * Toasts (spec §8, and §4.5 clause 3's undo).
@@ -57,17 +59,16 @@ const TONE_EDGE: Record<ToastTone, string> = {
 };
 
 /**
- * A glyph, not an icon set.
+ * One Phosphor icon per tone, so each tone is a shape as well as a color.
  *
- * Text characters rather than SVGs so a toast costs no bundle and inherits the
- * type, and they are `aria-hidden` because the message already says what
- * happened — announcing "check mark" before it is noise.
+ * Rendered `aria-hidden`: the message already says what happened, and
+ * announcing "check circle" before it is noise.
  */
-const TONE_GLYPH: Record<ToastTone, string> = {
-  info: "\u2139",
-  success: "\u2713",
-  warning: "\u26A0",
-  danger: "\u2715",
+const TONE_ICON: Record<ToastTone, Icon> = {
+  info: Info,
+  success: CheckCircle,
+  warning: Warning,
+  danger: WarningOctagon,
 };
 
 const TONE_GLYPH_COLOR: Record<ToastTone, string> = {
@@ -76,6 +77,11 @@ const TONE_GLYPH_COLOR: Record<ToastTone, string> = {
   warning: "text-identity",
   danger: "text-danger",
 };
+
+function ToneIcon({ tone }: { readonly tone: ToastTone }) {
+  const Glyph = TONE_ICON[tone];
+  return <Glyph aria-hidden size={18} />;
+}
 
 export const DEFAULT_TOAST_MS = 5_000;
 /** An action needs time to be noticed, moved to, and pressed. */
@@ -199,8 +205,8 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
             ].join(" ")}
           >
             <span className="flex items-center gap-2">
-              <span aria-hidden className={TONE_GLYPH_COLOR[toast.tone ?? "info"]}>
-                {TONE_GLYPH[toast.tone ?? "info"]}
+              <span className={TONE_GLYPH_COLOR[toast.tone ?? "info"]}>
+                <ToneIcon tone={toast.tone ?? "info"} />
               </span>
               {toast.message}
             </span>
@@ -221,9 +227,9 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 aria-label={`Dismiss: ${toast.message}`}
-                className="min-h-target px-2 text-muted"
+                className="flex h-11 w-11 shrink-0 items-center justify-center text-muted hover:text-ink"
               >
-                ×
+                <X aria-hidden size={18} />
               </button>
             </span>
           </div>

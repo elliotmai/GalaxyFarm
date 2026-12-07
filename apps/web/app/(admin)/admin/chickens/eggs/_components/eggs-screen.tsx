@@ -1,6 +1,6 @@
 "use client";
 
-import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { HeroStat, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import { addCalendarDays, endOfDay, startOfDay, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   eggsOnHand,
@@ -12,6 +12,7 @@ import {
   type FlockAdjustment,
 } from "@galaxy-farm/module-poultry";
 
+import { BasketPanel } from "@/app/(admin)/admin/chickens/eggs/_components/basket-panel";
 import { CollectPanel } from "@/app/(admin)/admin/chickens/eggs/_components/collect-panel";
 import { DispositionsPanel } from "@/app/(admin)/admin/chickens/eggs/_components/dispositions-panel";
 import { EggLogPanel } from "@/app/(admin)/admin/chickens/eggs/_components/egg-log-panel";
@@ -94,11 +95,11 @@ export function EggsScreen({
         The four numbers the tiles used to carry, as facts beside the title.
         Each is derived, so correcting a row corrects all of them at once.
       */}
-      <PageHeader
-        eyebrow="Chickens"
-        title="Eggs"
-        subtitle={[
-          `${collectedToday} today`,
+      <PageHeader eyebrow="Chickens" title="Eggs" />
+      <HeroStat
+        label="Collected today"
+        value={collectedToday}
+        sub={[
           `${collectedWeek} in 7 days`,
           rate === undefined ? undefined : `${rate.toFixed(2)} per bird a day`,
           `${basket} in the basket`,
@@ -125,7 +126,10 @@ export function EggsScreen({
       >
         {(active) =>
           active === "collect" ? (
-            <CollectPanel flocks={flocks} logs={logs} propertyId={propertyId} actorId={actorId} />
+            <>
+              <CollectPanel flocks={flocks} logs={logs} propertyId={propertyId} actorId={actorId} />
+              <BasketPanel logs={logs} basket={basket} />
+            </>
           ) : active === "log" ? (
             <EggLogPanel
               logs={logs}

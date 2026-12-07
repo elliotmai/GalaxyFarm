@@ -374,7 +374,7 @@ export function WeaningPanel({
       {/* The rule as two numbers. The reasoning behind it lives in Settings. */}
       <p className="text-sm text-muted">
         Off from {settings.weaningEarliestDays} days, by {settings.weaningLatestDays}. Change under
-        Settings → Watch.
+        Settings, then Watch.
       </p>
     </div>
   );

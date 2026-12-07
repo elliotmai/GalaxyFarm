@@ -13,9 +13,10 @@ import {
   PageBody,
   PageHeader,
   Pill,
+  StatusChip,
   TextInput,
   useToast,
-  type Tone,
+  type StatusKind,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import {
@@ -195,14 +196,14 @@ const lookOf = (animal: RegistryAnimal): string | undefined =>
  */
 function statusChip(
   tests: readonly GeneticTest[] | undefined,
-): { label: string; tone: Tone } | undefined {
+): { label: string; kind: StatusKind } | undefined {
   const all = tests ?? [];
   const carried = all.filter((test) => carries(test.status));
 
   const [first] = carried;
   if (first !== undefined) {
     return {
-      tone: "danger",
+      kind: "danger",
       label:
         carried.length === 1
           ? `${first.defect} ${first.status === "affected" ? "affected" : "carrier"}`
@@ -210,7 +211,7 @@ function statusChip(
     };
   }
   if (all.length > 0 && all.every((test) => isKnownFree(test.status))) {
-    return { tone: "calm", label: "Clean" };
+    return { kind: "done", label: "Clean" };
   }
   return undefined;
 }
@@ -905,7 +906,7 @@ function ResultList({
                   {year ?? "—"}
                 </span>
                 <span className="justify-self-end md:justify-self-start">
-                  {chip === undefined ? null : <Pill tone={chip.tone}>{chip.label}</Pill>}
+                  {chip === undefined ? null : <StatusChip kind={chip.kind} label={chip.label} />}
                 </span>
               </button>
             </li>
@@ -1119,13 +1120,14 @@ function BringAcross({
           <Pill tone="neutral">No tests on file</Pill>
         ) : (
           tests.map((test) => (
-            <Pill
-              key={test.defect}
-              tone={carries(test.status) ? "danger" : isKnownFree(test.status) ? "calm" : "neutral"}
-              title={DEFECT_NAMES[test.defect]}
-            >
-              {test.defect} {STATUS_LABELS[test.status].toLowerCase()}
-            </Pill>
+            <span key={test.defect} title={DEFECT_NAMES[test.defect]}>
+              <StatusChip
+                kind={
+                  carries(test.status) ? "danger" : isKnownFree(test.status) ? "done" : "neutral"
+                }
+                label={`${test.defect} ${STATUS_LABELS[test.status].toLowerCase()}`}
+              />
+            </span>
           ))
         )}
       </div>

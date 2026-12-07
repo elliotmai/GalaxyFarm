@@ -8,7 +8,7 @@ import {
   EmptyState,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
   SkeletonScreen,
   Tabs,
 } from "@galaxy-farm/ui";
@@ -285,7 +285,7 @@ function CoopDrawing({
   );
 }
 
-const WHERE_TONE = { nest: "identity", in: "calm", out: "action", unknown: "neutral" } as const;
+const WHERE_KIND = { nest: "info", in: "neutral", out: "neutral", unknown: "neutral" } as const;
 
 function HensPanel({
   hens,
@@ -335,11 +335,14 @@ function HensPanel({
                   : ""}
               </span>
             </span>
-            <Pill tone={WHERE_TONE[hen.where.state]} dot={hen.where.state === "nest"}>
-              {hen.where.state === "nest"
-                ? `On ${readerName(hen.where.reader)}`
-                : whereWords(hen.where)}
-            </Pill>
+            <StatusChip
+              kind={WHERE_KIND[hen.where.state]}
+              label={
+                hen.where.state === "nest"
+                  ? `On ${readerName(hen.where.reader)}`
+                  : whereWords(hen.where)
+              }
+            />
           </button>
         </li>
       ))}
@@ -447,7 +450,7 @@ function TagsPanel({
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                {tag.active ? null : <Pill>Retired</Pill>}
+                {tag.active ? null : <StatusChip kind="neutral" label="Retired" />}
                 {canEdit ? (
                   <Button variant="secondary" onClick={() => onEdit(tag)}>
                     Edit
@@ -461,6 +464,8 @@ function TagsPanel({
     </div>
   );
 }
+
+const HEALTH_KIND = { ok: "done", quiet: "due", restarting: "due", never: "overdue" } as const;
 
 const HEALTH_WORDS = {
   ok: "Working",
@@ -501,9 +506,7 @@ function ReadersPanel({
                 : ""}
             </span>
           </span>
-          <Pill tone={health === "ok" ? "calm" : "danger"} dot>
-            {HEALTH_WORDS[health]}
-          </Pill>
+          <StatusChip kind={HEALTH_KIND[health]} label={HEALTH_WORDS[health]} />
         </li>
       ))}
     </ul>

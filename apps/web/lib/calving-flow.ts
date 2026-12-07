@@ -34,6 +34,7 @@ import {
 import { publish } from "@/lib/events";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { humanizeValidationMessage } from "@/lib/validation-message";
 
 /**
  * Recording a calving (spec §5.2, issue #13).
@@ -184,7 +185,7 @@ export function useRecordCalving(
           ok: false,
           message:
             created.error.kind === "validation"
-              ? (created.error.issues[0]?.message ?? "That is not valid")
+              ? humanizeValidationMessage(created.error.issues[0]?.message ?? "That is not valid")
               : "Could not save the calving",
         };
       }

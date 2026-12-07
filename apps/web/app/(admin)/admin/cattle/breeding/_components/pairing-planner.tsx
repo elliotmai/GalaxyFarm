@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ArrowDown, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+
 import {
+  AnimalFace,
+  type AnimalFaceProps,
+  Button,
   Callout,
   Card,
   EmptyState,
@@ -11,10 +16,11 @@ import {
   Pill,
   SearchSelect,
   Section,
+  StatusChip,
   Tile,
   type SearchOption,
 } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { ownedName, surnameOf, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
   canBe,
@@ -66,6 +72,34 @@ import { useRecords } from "@/lib/local/use-records";
  * decision is recorded on the form below it.
  */
 
+/** The picked sire's name, for the button that plans with him. */
+function sireOptionsLabel(key: string, options: readonly SearchOption[]): string {
+  return options.find((option) => option.value === key)?.label ?? "this bull";
+}
+
+/**
+ * The one way out of a plan: it opens the breeding log with this pair filled in.
+ * Disabled with the reason beside it when the pair is not allowed to breed.
+ */
+function PlanAction({
+  sireLabel,
+  blocked,
+  onPlan,
+}: {
+  readonly sireLabel: string;
+  readonly blocked: string | undefined;
+  readonly onPlan: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="primary" disabled={blocked !== undefined} onClick={onPlan}>
+        Plan with {sireLabel}
+      </Button>
+      {blocked === undefined ? null : <p className="text-sm text-muted">{blocked}</p>}
+    </div>
+  );
+}
+
 function percent(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
@@ -73,12 +107,34 @@ function percent(value: number): string {
 export function PairingPlanner({
   animals,
   propertyId,
+  onPlan,
 }: {
   readonly animals: readonly Animal[];
   readonly propertyId: Ulid;
+  /** Opens the log's service form with this dam and sire chosen. */
+  readonly onPlan?: (plan: {
+    readonly damId: string;
+    readonly sireKind: "animal" | "external";
+    readonly sireId: Ulid;
+  }) => void;
 }) {
   const query = { propertyId };
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  // The one read this view adds: owners' names for customer cows, from the local
+  // store (no network). Only the surname is used, per the ownedName rule.
+  const { records: contacts } = useRecords<Contact>("contacts", query);
+  const ownerName = useMemo(() => {
+    const byId = new Map(contacts.map((contact) => [contact.id, contact]));
+    return (animal: Animal): string => {
+      const owner = animal.ownerId === undefined ? undefined : byId.get(animal.ownerId);
+      // A customer's cow is called by her owner's last name and her tag, as on the
+      // group sheets ("ZZ Test ZZ 401"), not by her tag color alone.
+      if (animal.ownership === "client" && owner !== undefined && animal.tagNumber !== undefined) {
+        return `${surnameOf(owner)} ${animal.tagNumber}`;
+      }
+      return ownedName(animal, owner === undefined ? undefined : { last: surnameOf(owner) });
+    };
+  }, [contacts]);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", query);
   const source = usePedigreeSource({ animals, profiles, outsiders });
 
@@ -205,7 +261,7 @@ export function PairingPlanner({
       )
       .map((animal) => ({
         value: `animal:${animal.id}`,
-        label: displayName(animal),
+        label: ownedName(animal, undefined),
         ...(animal.tagNumber === undefined ? {} : { detail: animal.tagNumber }),
         group: "Ours",
       })),
@@ -225,6 +281,71 @@ export function PairingPlanner({
       }),
   ];
 
+  /**
+   * Best matches for the dam picked: each bull on the list run through the
+   * same two checks the pair below uses (the relatedness verdict, and the
+   * carrier check where both have genetic tests on file). Ranked from what is
+   * already known; nothing is read, saved or assumed. A bull with no tests on
+   * file has no carrier line, and the chip says so by leaving it out.
+   */
+  const matches = useMemo(() => {
+    if (damId === "") return [];
+    const damNow: ParentRef = { kind: "animal", id: damId as Ulid };
+    const damTests = profileByAnimal.get(damId as Ulid)?.geneticTests;
+    const candidates: { option: SearchOption; ref: ParentRef; face: AnimalFaceProps }[] = [];
+    for (const animal of animals) {
+      if (animal.species !== "cattle" || animal.sex !== "male" || animal.status !== "active") {
+        continue;
+      }
+      const name = ownedName(animal, undefined);
+      candidates.push({
+        option: { value: `animal:${animal.id}`, label: name },
+        ref: { kind: "animal", id: animal.id },
+        // Her own face off what is already on the animal; no lookup, no fetch.
+        face: {
+          name,
+          ...(animal.color === undefined ? {} : { coat: animal.color }),
+          ...(animal.tagNumber === undefined
+            ? {}
+            : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
+        },
+      });
+    }
+    const sexOf = inferAncestorSexes(outsiders, [...profiles, ...outsiders]);
+    for (const entry of outsiders) {
+      if (!canBe(sexOf.get(entry.id), "male")) {
+        continue;
+      }
+      candidates.push({
+        option: { value: `external:${entry.id}`, label: entry.name },
+        ref: { kind: "external", id: entry.id },
+        face: { name: entry.name },
+      });
+    }
+    return candidates
+      .map(({ option, ref, face }) => {
+        const report = relatedness(ref, damNow, source, RELATEDNESS_GENERATIONS);
+        const verdict = relatednessVerdict(report.inbreedingCoefficient);
+        const sireTests =
+          ref.kind === "animal" ? profileByAnimal.get(ref.id)?.geneticTests : undefined;
+        const defects =
+          sireTests === undefined || damTests === undefined
+            ? undefined
+            : matingAllowed(sireTests, damTests);
+        return { option, face, coefficient: report.inbreedingCoefficient, verdict, defects };
+      })
+      .sort((a, b) => {
+        // Closest to unrelated first, then the too-close ones, and carrier
+        // pairs last of all: they stay on the list (Eli confirmed) but are
+        // never the first thing a person's eye lands on.
+        const rank = (match: typeof a) =>
+          match.defects?.allowed === false ? 2 : match.verdict.level === "refuse" ? 1 : 0;
+        return rank(a) - rank(b) || a.coefficient - b.coefficient;
+      })
+      .slice(0, 8);
+  }, [damId, animals, outsiders, profiles, profileByAnimal, source]);
+  const matchDam = damId === "" ? undefined : animals.find((animal) => animal.id === damId);
+
   const damOptions: SearchOption[] = animals
     .filter(
       (animal) =>
@@ -232,7 +353,7 @@ export function PairingPlanner({
     )
     .map((animal) => ({
       value: animal.id,
-      label: displayName(animal),
+      label: ownerName(animal),
       ...(animal.tagNumber === undefined ? {} : { detail: animal.tagNumber }),
     }));
 
@@ -257,6 +378,67 @@ export function PairingPlanner({
           />
         </div>
       </Section>
+
+      {matchDam === undefined ? null : (
+        <Section
+          title={`Best matches for ${ownerName(matchDam)}`}
+          description="Ranked from the pedigree and the genetic tests on file. Pick one to try it below."
+        >
+          {matches.length === 0 ? (
+            <p className="text-density text-muted">No bull on the list to compare with her yet.</p>
+          ) : (
+            <ul
+              aria-label="Best matches"
+              className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+            >
+              {matches.map((match) => {
+                const on = sireKey === match.option.value;
+                return (
+                  <li key={match.option.value}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSireKey(on ? "" : match.option.value)}
+                      className={`flex min-h-target w-full flex-wrap items-center justify-between gap-2 px-density py-2 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action ${on ? "bg-action/10" : ""}`}
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex min-w-0 items-center gap-3">
+                          <AnimalFace {...match.face} size="sm" />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="font-semibold text-ink">
+                              {on ? "Picked: " : ""}
+                              {match.option.label}
+                            </span>
+                            <span className="text-sm text-muted">
+                              {match.coefficient === 0
+                                ? "Not related within the pedigree on file"
+                                : `${percent(match.coefficient)} inbred`}
+                            </span>
+                          </span>
+                        </span>
+                      </span>
+                      <span className="flex flex-wrap items-center gap-1">
+                        {match.defects?.allowed === false ? (
+                          <StatusChip kind="danger" label="Carrier pair" />
+                        ) : null}
+                        {match.verdict.level === "refuse" ? (
+                          <StatusChip kind="danger" label="Too close" />
+                        ) : match.verdict.level === "caution" ? (
+                          <StatusChip kind="withheld" label="Close kin" />
+                        ) : match.verdict.level === "note" ? (
+                          <StatusChip kind="info" label="Line breeding" />
+                        ) : (
+                          <StatusChip kind="done" label="Good fit" />
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Section>
+      )}
 
       {!chosen ? (
         <EmptyState
@@ -327,6 +509,28 @@ export function PairingPlanner({
               }
             />
           </div>
+
+          {onPlan === undefined || damRef === undefined || sireRef === undefined ? null : (
+            <PlanAction
+              sireLabel={sireOptionsLabel(sireKey, sireOptions)}
+              blocked={
+                damAnimal?.ownership === "client"
+                  ? "Customers' cows are bred through their breeding group, not this log."
+                  : defects?.allowed === false
+                    ? "A carrier pair: no carrier belongs on this place."
+                    : verdict?.level === "refuse"
+                      ? "These two are too close to breed."
+                      : undefined
+              }
+              onPlan={() =>
+                onPlan({
+                  damId,
+                  sireKind: sireRef.kind === "animal" ? "animal" : "external",
+                  sireId: sireRef.id,
+                })
+              }
+            />
+          )}
 
           <Section
             title="The calf's breeding"
@@ -621,15 +825,21 @@ export function PairingPlanner({
           <p className="text-sm text-muted">
             {sireAnimal === undefined ? null : (
               <>
-                <Link href={animalHref(sireAnimal)} className="text-action underline">
-                  {displayName(sireAnimal)}
+                <Link
+                  href={animalHref(sireAnimal)}
+                  className="relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] text-action underline"
+                >
+                  {ownedName(sireAnimal, undefined)}
                 </Link>
                 {" · "}
               </>
             )}
             {damAnimal === undefined ? null : (
-              <Link href={animalHref(damAnimal)} className="text-action underline">
-                {displayName(damAnimal)}
+              <Link
+                href={animalHref(damAnimal)}
+                className="relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] text-action underline"
+              >
+                {ownedName(damAnimal, undefined)}
               </Link>
             )}
           </p>
@@ -658,7 +868,10 @@ function PunnettTable({
         <thead>
           <tr>
             <th scope="col" className="p-2 text-sm font-normal text-muted">
-              sire ↓ dam →
+              <span className="inline-flex items-center gap-1">
+                sire <ArrowDown aria-hidden focusable="false" size="1em" /> dam{" "}
+                <ArrowRight aria-hidden focusable="false" size="1em" />
+              </span>
             </th>
             {dam.map((allele, index) => (
               <th key={`${allele}-${index}`} scope="col" className="p-2 text-ink">

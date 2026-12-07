@@ -143,7 +143,7 @@ export function Tabs({ tabs, children, defaultTab, activeTab, onTabChange, label
               // the tab order, and the arrows do the rest.
               tabIndex={selected ? 0 : -1}
               onClick={() => select(tab.id)}
-              className={segmentClass(selected)}
+              className={`${segmentClass(selected)} min-w-target sm:min-w-0`}
             >
               {tab.label}
               {tab.adornment === undefined ? null : (

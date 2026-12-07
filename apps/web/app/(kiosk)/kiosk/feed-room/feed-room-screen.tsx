@@ -149,18 +149,10 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                         aria-label={`${stop.where}, ${time.label.toLowerCase()}: ${
                           done ? "fed" : "not fed yet"
                         }`}
-                        className={`flex w-full items-start gap-3 border-l-4 bg-panel p-3 text-left hover:bg-canvas disabled:opacity-40 ${
-                          done ? "border-calm" : "border-edge"
+                        className={`flex min-h-[4.5rem] w-full items-stretch gap-3 border-l-4 bg-panel p-3 text-left hover:bg-canvas disabled:opacity-40 ${
+                          done ? "border-calm" : "border-action"
                         }`}
                       >
-                        <span
-                          aria-hidden
-                          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 ${
-                            done ? "border-calm bg-calm text-canvas" : "border-edge"
-                          }`}
-                        >
-                          {done ? <Check size={18} weight="bold" /> : null}
-                        </span>
                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <span
                             className={`font-heading text-lg leading-tight ${
@@ -178,8 +170,10 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                                     {group.head > 1 ? ` · ${group.head} head` : ""}
                                   </span>
                                   {group.lines.map((line, index) => (
-                                    <span key={index} className="text-base text-ink">
-                                      <span className="font-semibold">{line.scoop}</span>
+                                    <span key={index} className="text-lg text-ink">
+                                      <span className="font-heading text-2xl font-semibold tabular-nums">
+                                        {line.scoop}
+                                      </span>
                                       {line.forWhom === "" ? null : (
                                         <span className="text-muted"> {line.forWhom}</span>
                                       )}
@@ -200,6 +194,18 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                                   )}
                                 </span>
                               ))}
+                        </span>
+                        {/* The one thing to do, as a word and a box: a big Feed, then Fed. */}
+                        <span
+                          aria-hidden
+                          className={`flex min-h-16 min-w-24 shrink-0 flex-col items-center justify-center gap-1 border-2 px-2 font-heading text-lg font-semibold ${
+                            done
+                              ? "border-calm bg-calm text-canvas"
+                              : "border-action bg-action text-action-ink"
+                          }`}
+                        >
+                          {done ? <Check size={22} weight="bold" /> : null}
+                          {done ? "Fed" : "Feed"}
                         </span>
                       </button>
                     </li>

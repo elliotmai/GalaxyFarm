@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Button, Pill, PlusIcon, type Tone } from "@galaxy-farm/ui";
+import { Button, PlusIcon, StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
 
 /**
  * The small parts every Land screen is built from — pastures, the property
@@ -19,6 +19,15 @@ export interface RowChip {
   readonly tone: Tone;
   readonly label: string;
 }
+
+/** A row's one tone, as the status kind that draws it (word + icon + colour). */
+const CHIP_KIND: Readonly<Record<Tone, StatusKind>> = {
+  danger: "danger",
+  action: "due",
+  calm: "done",
+  neutral: "neutral",
+  identity: "info",
+};
 
 /** The list a run of `LandRow`s sits in: one surface, hairlines between. */
 export function RowList({
@@ -73,7 +82,7 @@ export function LandRow({ title, line, chip, onOpen, openLabel, action, quiet }:
       </span>
       {chip === undefined ? null : (
         <span className="shrink-0">
-          <Pill tone={chip.tone}>{chip.label}</Pill>
+          <StatusChip kind={CHIP_KIND[chip.tone]} label={chip.label} />
         </span>
       )}
     </>

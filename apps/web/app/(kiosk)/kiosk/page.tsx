@@ -4,6 +4,7 @@ import type { Ulid } from "@galaxy-farm/core";
 
 import { KioskHome } from "@/app/(kiosk)/kiosk/_components/kiosk-home";
 import { currentActor } from "@/lib/auth";
+import { AfterMount } from "@/lib/device-clock";
 import { withDeadline } from "@/lib/deadline";
 import { findDevice } from "@/lib/device-store";
 import { hasKioskPin } from "@/lib/kiosk-pin-store";
@@ -69,10 +70,12 @@ export default async function KioskPage() {
   );
 
   return (
-    <KioskHome
-      {...(deviceName === undefined ? {} : { deviceName })}
-      pinSet={pinSet}
-      propertyId={actor.propertyId}
-    />
+    <AfterMount>
+      <KioskHome
+        {...(deviceName === undefined ? {} : { deviceName })}
+        pinSet={pinSet}
+        propertyId={actor.propertyId}
+      />
+    </AfterMount>
   );
 }

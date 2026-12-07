@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { Button, DetailList, EmptyState, Pill } from "@galaxy-farm/ui";
+import { Button, DetailList, EmptyState } from "@galaxy-farm/ui";
 import { formatMoney, type Money } from "@galaxy-farm/core";
 import {
   currentMeter,
@@ -17,6 +17,7 @@ import {
 
 import { KitList, KitRow } from "../../_components/kit-controls";
 import { describeDue, formatDate, line, meterAt, num } from "./equipment-format";
+import { StatusPill } from "../../_components/kit-controls";
 
 /**
  * The tabs of one machine's page, as lists (spec §5.6).
@@ -138,14 +139,9 @@ export function MaintenanceTab({
    * column of green "ok" is a column nobody reads.
    */
   function chipFor(rule: MaintenanceRule, entry: MaintenanceDue | undefined) {
-    if (entry?.overdue === true)
-      return (
-        <Pill tone="danger" dot>
-          Overdue
-        </Pill>
-      );
-    if (!rule.active) return <Pill>Off</Pill>;
-    if (entry === undefined) return <Pill>Waiting on a meter</Pill>;
+    if (entry?.overdue === true) return <StatusPill tone="danger">Overdue</StatusPill>;
+    if (!rule.active) return <StatusPill>Off</StatusPill>;
+    if (entry === undefined) return <StatusPill>Waiting on a meter</StatusPill>;
     return null;
   }
 

@@ -1,10 +1,12 @@
 "use client";
 
+import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import {
   Button,
+  Card,
   Checkbox,
   DetailList,
   EmptyState,
@@ -12,7 +14,8 @@ import {
   optionLabel,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
+  type StatusKind,
   PlusIcon,
   Select,
   TagInput,
@@ -103,13 +106,12 @@ const OPEN_STATUSES: readonly CandidateStatus[] = [
   "offer_made",
 ];
 
-const SOUNDNESS_TONE: Readonly<Record<SoundnessStatus, "calm" | "action" | "danger" | "neutral">> =
-  {
-    sound: "calm",
-    serviceably_sound: "action",
-    unsound: "danger",
-    unknown: "neutral",
-  };
+const SOUNDNESS_KIND: Readonly<Record<SoundnessStatus, StatusKind>> = {
+  sound: "done",
+  serviceably_sound: "due",
+  unsound: "danger",
+  unknown: "neutral",
+};
 
 /**
  * The horse half, read back.
@@ -459,15 +461,16 @@ export function HorseCandidatesScreen({
     // the row that stops being true on its own.
     if (isOpen(candidate) && isExpiring(candidate, now)) {
       return (
-        <Pill tone="danger" dot>
-          closes {daysUntil(candidate.expiresAt as Date, now) === 0 ? "today" : "soon"}
-        </Pill>
+        <StatusChip
+          kind="due"
+          label={`closes ${daysUntil(candidate.expiresAt as Date, now) === 0 ? "today" : "soon"}`}
+        />
       );
     }
     const detail = detailOf(candidate);
-    if (detail?.soundness === "unsound") return <Pill tone="danger">unsound</Pill>;
+    if (detail?.soundness === "unsound") return <StatusChip kind="danger" label="unsound" />;
     const asks = askById.get(candidate.id);
-    if (asks !== undefined) return <Pill tone="action">{asks.length} to ask</Pill>;
+    if (asks !== undefined) return <StatusChip kind="due" label={`${asks.length} to ask`} />;
     return undefined;
   }
 
@@ -595,13 +598,18 @@ export function HorseCandidatesScreen({
           </RowList>
         )}
 
-        <p className="text-sm text-muted">
-          What you are shopping <em>for</em> is on the{" "}
-          <Link href="/admin/horses/roadmap" className="text-action underline underline-offset-4">
-            horse roadmap
-          </Link>
-          .
-        </p>
+        <Card weight="reference">
+          <p className="text-sm text-muted">
+            What you are shopping <em>for</em> is on the{" "}
+            <Link
+              href="/admin/horses/roadmap"
+              className="inline-flex min-h-target items-center text-action underline underline-offset-4"
+            >
+              horse roadmap
+            </Link>
+            .
+          </p>
+        </Card>
       </div>
 
       {looking === undefined ? null : (
@@ -697,10 +705,13 @@ export function HorseCandidatesScreen({
                     "—"
                   ) : (
                     <span className="flex flex-wrap gap-1.5">
-                      <Pill tone={SOUNDNESS_TONE[lookingDetail.soundness]}>
-                        {lookingDetail.soundness.replace(/_/g, " ")}
-                      </Pill>
-                      {lookingDetail.vetCheckDone ? null : <Pill tone="danger">no vet check</Pill>}
+                      <StatusChip
+                        kind={SOUNDNESS_KIND[lookingDetail.soundness]}
+                        label={lookingDetail.soundness.replace(/_/g, " ")}
+                      />
+                      {lookingDetail.vetCheckDone ? null : (
+                        <StatusChip kind="overdue" label="no vet check" />
+                      )}
                     </span>
                   ),
               },
@@ -743,13 +754,15 @@ export function HorseCandidatesScreen({
           {looking.pros.length + looking.cons.length === 0 ? null : (
             <ul className="flex flex-col gap-1 text-sm">
               {looking.pros.map((pro) => (
-                <li key={pro} className="text-ink">
-                  + {pro}
+                <li key={pro} className="flex items-start gap-2 text-ink">
+                  <Plus aria-hidden size={16} weight="bold" className="mt-0.5 shrink-0" />
+                  <span>{pro}</span>
                 </li>
               ))}
               {looking.cons.map((con) => (
-                <li key={con} className="text-muted">
-                  − {con}
+                <li key={con} className="flex items-start gap-2 text-muted">
+                  <Minus aria-hidden size={16} weight="bold" className="mt-0.5 shrink-0" />
+                  <span>{con}</span>
                 </li>
               ))}
             </ul>

@@ -92,11 +92,13 @@ function weekTitle(from: Date): string {
   const to = addCalendarDays(from, 6);
   const sameMonth = from.getMonth() === to.getMonth();
 
+  // Pinned locale: the week heading is server-rendered, and the browser's own
+  // locale formats it differently from the server's (hydration error #418).
   const start = from.toLocaleDateString(
-    undefined,
+    "en-US",
     sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" },
   );
-  const end = to.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const end = to.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 
   return `${start} – ${end}`;
 }

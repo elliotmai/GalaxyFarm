@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
+  AnimalRow,
   Button,
   Callout,
   EmptyState,
@@ -27,6 +28,7 @@ import {
   animalSchema,
   displayName,
   formatMoney,
+  ownedName,
   fromDollars,
   ownershipChangeSchema,
   type Animal,
@@ -453,34 +455,56 @@ function SalesTab({
       {sales.length === 0 ? (
         <EmptyState title="Nothing sold yet" />
       ) : (
-        <Rows label="Sales">
+        <ul aria-label="Sales" className="flex flex-col gap-2">
           {[...sales]
             .sort((a, b) => b.date.getTime() - a.date.getTime())
             .map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : displayName(animal);
+              const name = animal === undefined ? "Unknown animal" : ownedName(animal, undefined);
+              const buyer = contacts.find((contact) => contact.id === record.counterpartyId);
               return (
-                <Row
+                <li
                   key={record.id}
-                  title={name}
-                  line={facts(
-                    formatDate(record.date),
-                    record.type.replace(/_/g, " "),
-                    `price ${money(record.price)}`,
-                  )}
-                  notes={record.notes}
-                  // The number that actually landed, after the barn took its cut.
-                  chip={<Figure>{money(netSaleProceeds(record))}</Figure>}
-                  action={
-                    <DeleteButton
-                      label={`Delete sale of ${name} on ${formatDate(record.date)}`}
-                      onClick={() => void remove(record)}
-                    />
-                  }
-                />
+                  className="rounded-density border border-rule bg-panel p-density"
+                >
+                  <AnimalRow
+                    face={{
+                      name,
+                      coat: animal?.color,
+                      tag:
+                        animal?.tagNumber === undefined
+                          ? undefined
+                          : { number: animal.tagNumber, color: animal.tagColor },
+                    }}
+                    title={name}
+                    owner={buyer?.name}
+                    sub={
+                      <span className="flex flex-col">
+                        <span>
+                          {facts(
+                            formatDate(record.date),
+                            record.type.replace(/_/g, " "),
+                            `price ${money(record.price)}`,
+                          )}
+                        </span>
+                        {record.notes === undefined ? null : (
+                          <span className="text-sm text-muted">{record.notes}</span>
+                        )}
+                      </span>
+                    }
+                    // The number that actually landed, after the barn took its cut.
+                    chip={<Figure>{money(netSaleProceeds(record))}</Figure>}
+                    action={
+                      <DeleteButton
+                        label={`Delete sale of ${name} on ${formatDate(record.date)}`}
+                        onClick={() => void remove(record)}
+                      />
+                    }
+                  />
+                </li>
               );
             })}
-        </Rows>
+        </ul>
       )}
 
       {!open ? null : (

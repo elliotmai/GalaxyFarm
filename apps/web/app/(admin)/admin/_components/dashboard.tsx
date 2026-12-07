@@ -1,6 +1,14 @@
 "use client";
 
-import { CaretRight } from "@phosphor-icons/react/dist/ssr";
+import {
+  Baby,
+  CaretRight,
+  CloudArrowUp,
+  Cow,
+  Envelope,
+  ListChecks,
+  Package,
+} from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -33,6 +41,7 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
+import { expiringSoon, isExpired, type MedInventory } from "@galaxy-farm/module-cattle";
 
 import { AfterMount } from "@/lib/device-clock";
 
@@ -49,7 +58,12 @@ import {
   type PeopleNames,
 } from "@/app/(admin)/admin/_components/chores-card";
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
-import { BreedingGroupCard } from "@/app/(admin)/admin/_components/breeding-group-card";
+import {
+  BreedingGroupEntry,
+  breedingNeeds,
+} from "@/app/(admin)/admin/_components/breeding-group-card";
+import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
+import { useSync } from "@/app/_components/sync-provider";
 import { TodayOffice, type OfficeNotes } from "@/app/(admin)/admin/_components/today-office";
 import { useTodayFocus } from "@/lib/today-focus";
 import {
@@ -264,7 +278,8 @@ function calvingNeed(watch: CalvingWatch): Need | undefined {
 
   return {
     key: "calving",
-    urgency: watch.urgent ? "urgent" : "soon",
+    kind: watch.urgent ? "overdue" : "due",
+    icon: Baby,
     title,
     line: [...signals, names(who, 1)].join(" · "),
     action: watch.urgent ? "Watch tonight" : "Calving watch",
@@ -288,7 +303,8 @@ function weaningNeed(watch: WeaningWatch, propertyId: Ulid, actorId: Ulid): Need
 
   return {
     key: "weaning",
-    urgency: watch.late.length > 0 ? "urgent" : "soon",
+    kind: watch.late.length > 0 ? "overdue" : "due",
+    icon: Cow,
     title: `${calves.length} ${calves.length === 1 ? "calf" : "calves"} to wean`,
     line: [names(calves.map((calf) => calf.calfName)), when].filter(Boolean).join(" · "),
     action: "Wean",
@@ -323,7 +339,8 @@ function asksNeed(asks: OpenAskSummary | undefined): Need | undefined {
   if (asks === undefined || asks.count === 0) return undefined;
   return {
     key: "asks",
-    urgency: "soon",
+    kind: "due",
+    icon: Envelope,
     title: `${asks.count} customer ${asks.count === 1 ? "request" : "requests"} to answer`,
     line: names(asks.lines),
     action: "Open requests",
@@ -352,7 +369,8 @@ function choresNeed(chores: ChoreSheet): Need | undefined {
 
   return {
     key: "chores",
-    urgency: "urgent",
+    kind: "overdue",
+    icon: ListChecks,
     title: `${late.length} chore${late.length === 1 ? "" : "s"} overdue`,
     line: names(late.map((entry) => entry.title)),
     action: "Open chores",
@@ -363,7 +381,7 @@ function choresNeed(chores: ChoreSheet): Need | undefined {
 function Today({
   propertyId,
   actorId,
-  names,
+  names: peopleNamesPromise,
   office,
   asks,
   zones,
@@ -379,11 +397,17 @@ function Today({
   readonly animals: readonly Animal[];
   readonly assignments: readonly ZoneAssignment[];
 }) {
+  const now = new Date();
   const calving = useCalvingWatch(propertyId);
   const weaning = useWeaningWatch(propertyId);
   const chores = useChoreSheet(propertyId, actorId);
+  // The open group is read once here and handed to both its own entry and the
+  // rows it adds to "Needs you" (see breeding-group-card.tsx).
+  const breeding = useGroup(propertyId, actorId, undefined);
+  const medicines = useRecords<MedInventory>("medInventory", { propertyId });
+  const sync = useSync();
   const askSummary = useSettled(asks);
-  // Whose phone this is decides what leads (lib/today-focus.ts).
+  // Whose phone this is decides where the office board sits (lib/today-focus.ts).
   const [focus] = useTodayFocus();
 
   // Pens hold stock, not pets (§5.8). A dog with a placement behind him — a
@@ -395,37 +419,39 @@ function Today({
   // the forecast's verdict on them is read here only for the quiet line.
   const jobs = chores.weather.jobs;
 
-  // Ordered by the clock rather than by domain: a calving is a night's work
-  // decided by the weather, weaning a week's work decided by a date. Urgent
-  // rows rise above soon ones whichever they are.
-  const candidates = [
+  // The order is the order of the audit's list: heats, protocol steps, requests,
+  // medicine, changes not sent, then calving, weaning and overdue chores. A row
+  // exists only when something is owed.
+  const needs = [
+    ...breedingNeeds(breeding, now),
+    asksNeed(askSummary),
+    medicineNeed(medicines.records, now),
+    unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
     choresNeed(chores),
-    asksNeed(askSummary),
   ].filter((need): need is Need => need !== undefined);
-  const needs = [
-    ...candidates.filter((need) => need.urgency === "urgent"),
-    ...candidates.filter((need) => need.urgency === "soon"),
-  ];
 
-  // What was looked at and found fine. Chores are left out: they have their
-  // own lists above, which already say how the day is going.
-  const fine = [
-    calving.cards.length === 0 ? "calving" : undefined,
-    weaning.batches.length === 0 ? "weaning" : undefined,
+  // With nothing owed, one small line says what was checked. Covers are named
+  // only when the forecast has a verdict on them.
+  const checked = [
+    "heats",
+    "protocol steps",
+    "requests",
+    "medicine",
+    "changes",
+    "calving",
+    "weaning",
     coversFine(jobs),
   ].filter((part): part is string => part !== undefined);
-  const clear = fine.length === 0 ? undefined : `${listed(fine)}: nothing due.`;
-  const allClear = clear === undefined ? undefined : clear.charAt(0).toUpperCase() + clear.slice(1);
+  const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
 
-  const now = new Date();
+  const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
   const date = now.toLocaleDateString(undefined, {
     weekday: "short",
     day: "numeric",
     month: "short",
   });
-  const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
 
   // What somebody sending this to the household means by "today": what
   // needs a person, how the chores stand, and what is still to do.
@@ -450,71 +476,169 @@ function Today({
 
   return (
     <PageBody>
-      <TodayHero now={now} weather={weather} chores={chores} />
+      <TodayHeader now={now} weather={weather} />
 
-      {needs.length === 0 ? null : <NeedsYou needs={needs} />}
+      {needs.length === 0 ? <AllClear>{allClear}</AllClear> : <NeedsYou needs={needs} />}
 
-      {focus === "farm" ? null : <BreedingGroupCard propertyId={propertyId} actorId={actorId} />}
+      <BreedingGroupEntry breeding={breeding} />
+
       {focus === "business" && office !== undefined ? <TodayOffice notes={office} open /> : null}
 
-      {chores.progress.total === 0 ? (
-        <p className="rounded-density border border-rule bg-panel px-4 py-3 text-sm text-muted">
-          Nothing on today&apos;s list.{" "}
-          <Link href="/admin/chores" className="text-action underline underline-offset-2">
-            Chores
-          </Link>
-        </p>
-      ) : (
-        /*
-          Side by side on a laptop, stacked on a phone with feeding first.
-          Flex-wrap rather than a breakpoint grid, so the pair breaks onto two
-          rows wherever the column gets too narrow for both — a side panel open
-          beside it included.
-        */
-        <div className="flex flex-wrap items-start gap-6">
-          {chores.feeding.length === 0 ? null : (
-            <div className="min-w-0 flex-[1_1_320px]">
-              <TickList
-                id="today-feeding"
-                title="Feeding"
-                entries={chores.feeding}
-                chores={chores}
-                animals={animals}
-                zones={zones}
-                actorId={actorId}
-                names={names}
-                action={{ href: "/admin/feed", label: "Feed" }}
-              />
-            </div>
-          )}
-          {chores.chores.length === 0 ? null : (
-            <div className="min-w-0 flex-[1_1_320px]">
-              <TickList
-                id="today-chores"
-                title="Chores"
-                entries={chores.chores}
-                chores={chores}
-                animals={animals}
-                zones={zones}
-                actorId={actorId}
-                names={names}
-                action={{ href: "/admin/chores", label: "All chores" }}
-              />
-            </div>
-          )}
-        </div>
+      {chores.progress.total === 0 ? null : (
+        <ChoresBlock
+          chores={chores}
+          animals={animals}
+          zones={zones}
+          actorId={actorId}
+          names={peopleNamesPromise}
+        />
       )}
 
-      {focus === "farm" ? <BreedingGroupCard propertyId={propertyId} actorId={actorId} /> : null}
       {focus !== "business" && office !== undefined ? (
         <TodayOffice notes={office} open={false} />
       ) : null}
 
-      {allClear === undefined ? null : <AllClear>{allClear}</AllClear>}
-
       <AroundThePlace zones={zones} animals={animals} placements={placements} />
     </PageBody>
   );
+}
+
+/**
+ * Feeding and chores: one count and one meter for the day, then the two lists
+ * the barn kiosk ticks, side by side on a laptop and stacked on a phone with
+ * feeding first (flex-wrap, so it breaks wherever the column is too narrow).
+ */
+function ChoresBlock({
+  chores,
+  animals,
+  zones,
+  actorId,
+  names,
+}: {
+  readonly chores: ChoreSheet;
+  readonly animals: readonly Animal[];
+  readonly zones: readonly Zone[];
+  readonly actorId: Ulid;
+  readonly names: Promise<PeopleNames> | undefined;
+}) {
+  const { done, total } = chores.progress;
+  const share = total === 0 ? 0 : done / total;
+
+  return (
+    <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="today-chores" className="gf-label">
+            Today's list
+          </h2>
+          <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
+            {done} of {total} done
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Feeding and chores done today"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          className="h-2 overflow-hidden rounded-full bg-rule"
+        >
+          <div
+            className="h-full rounded-full bg-action transition-[width] duration-500 ease-out"
+            style={{ width: `${Math.round(share * 100)}%` }}
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-start gap-6">
+        {chores.feeding.length === 0 ? null : (
+          <div className="min-w-0 flex-[1_1_320px]">
+            <TickList
+              id="today-feeding"
+              title="Feeding"
+              entries={chores.feeding}
+              chores={chores}
+              animals={animals}
+              zones={zones}
+              actorId={actorId}
+              names={names}
+              action={{ href: "/admin/feed", label: "Feed" }}
+            />
+          </div>
+        )}
+        {chores.chores.length === 0 ? null : (
+          <div className="min-w-0 flex-[1_1_320px]">
+            <TickList
+              id="today-chores-list"
+              title="Chores"
+              entries={chores.chores}
+              chores={chores}
+              animals={animals}
+              zones={zones}
+              actorId={actorId}
+              names={names}
+              action={{ href: "/admin/chores", label: "All chores" }}
+            />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Medicine that is out of date, or will be within the month (expired first). */
+function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefined {
+  const flagged = expiringSoon(items, now, 30);
+  if (flagged.length === 0) return undefined;
+  const expired = flagged.filter((item) => isExpired(item, now)).length;
+  const products = [...new Set(flagged.map((item) => item.product))];
+
+  return {
+    key: "medicine",
+    kind: expired > 0 ? "overdue" : "withheld",
+    icon: Package,
+    title:
+      expired > 0
+        ? expired === 1
+          ? "Medicine out of date"
+          : `${expired} medicines out of date`
+        : flagged.length === 1
+          ? "Medicine expiring soon"
+          : `${flagged.length} medicines expiring soon`,
+    line: names(products),
+    action: "Check",
+    href: "/admin/cattle/supplies",
+  };
+}
+
+/**
+ * Changes this device is holding that the farm has not taken. Shown when they
+ * are refused (set aside) or when there is no connection to send them over;
+ * a change that is merely a second from going is not a thing to read on Today.
+ */
+function unsentNeed(sync: ReturnType<typeof useSync>): Need | undefined {
+  if (sync.stuck > 0) {
+    const count = sync.stuck;
+    return {
+      key: "unsent",
+      kind: "overdue",
+      icon: CloudArrowUp,
+      title: `${count} ${count === 1 ? "change" : "changes"} not sent`,
+      line: "The farm refused them. They are kept on this device.",
+      action: "Try again",
+      onAct: () => void sync.retryStuck(),
+    };
+  }
+  if (sync.offline && sync.pending > 0) {
+    const count = sync.pending;
+    return {
+      key: "unsent",
+      kind: "info",
+      icon: CloudArrowUp,
+      title: `${count} ${count === 1 ? "change" : "changes"} waiting on this phone`,
+      line: "No connection. They send when it is back.",
+    };
+  }
+  return undefined;
 }
 
 function greeting(now: Date): string {
@@ -526,68 +650,28 @@ function greeting(now: Date): string {
 }
 
 /**
- * The top of Today, on the brand-iron band: the day, the weather and how the
- * list stands, as one block somebody can read at a glance from the doorway.
- *
- * The heading is the greeting, but `data-title` keeps "Today" as the page's
- * name for the back link and for sharing.
+ * The top of Today: the greeting on one line, the date and the weather under
+ * it in small type. `data-title` keeps "Today" as the page's name for the back
+ * link and for sharing, so the heading can say hello.
  */
-function TodayHero({
+function TodayHeader({
   now,
   weather,
-  chores,
 }: {
   readonly now: Date;
   readonly weather: string | undefined;
-  readonly chores: ChoreSheet;
 }) {
-  const { done, total } = chores.progress;
   const date = now.toLocaleDateString(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",
   });
-  const share = total === 0 ? 0 : Math.round((done / total) * 100);
-
   return (
-    <header
-      data-theme="flying-iron"
-      className="relative -mx-3 -mt-density flex flex-col gap-4 overflow-hidden bg-panel px-5 pb-5 pt-4 md:mx-0 md:mt-0 md:rounded-density md:px-6 md:pt-5"
-    >
-      <div className="flex flex-col gap-1">
-        <p className="gf-label text-action">{date}</p>
-        <h1 data-title="Today" className="text-ink">
-          {greeting(now)}
-        </h1>
-        {weather === undefined ? null : <p className="text-sm text-muted">{weather}</p>}
-      </div>
-      {total === 0 ? null : (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="sr-only">
-              {done} of {total} done
-            </span>
-            <span aria-hidden className="flex items-baseline gap-2">
-              <span className="gf-figure text-ink">{done}</span>
-              <span className="text-density text-muted">of {total} done today</span>
-            </span>
-            <span className="text-sm text-muted">Same list as the barn kiosk</span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label="Feeding and chores done today"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={done}
-            className="h-2.5 overflow-hidden rounded-full bg-canvas"
-          >
-            <div
-              className="h-full rounded-full bg-action transition-[width] duration-300 ease-out"
-              style={{ width: `${share}%` }}
-            />
-          </div>
-        </div>
-      )}
+    <header className="flex flex-col gap-0.5">
+      <h1 data-title="Today" className="text-density font-semibold text-ink">
+        {greeting(now)}
+      </h1>
+      <p className="text-sm text-muted">{weather === undefined ? date : `${date} · ${weather}`}</p>
     </header>
   );
 }

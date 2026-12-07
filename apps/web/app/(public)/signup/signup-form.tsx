@@ -37,7 +37,7 @@ export function SignUpForm() {
     event.preventDefault();
     setError(undefined);
     if (password !== again) {
-      setError("Those two passwords do not match.");
+      setError("The two passwords do not match. Type the same one in both boxes.");
       return;
     }
     setBusy(true);

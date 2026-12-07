@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import { Button, EmptyState, PlusIcon } from "@galaxy-farm/ui";
+import { Button, EmptyState, HeroStat, PlusIcon } from "@galaxy-farm/ui";
 import type { FeedProjection, FeedType } from "@galaxy-farm/module-feed";
 
 import { formatDate, line } from "./feed-format";
@@ -88,8 +88,25 @@ export function ShedView({
   // The logs mount only once opened. Folded, they were still rendered — every
   // purchase and count, re-rendered on every save — for nobody to see.
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The hero: whichever feed runs out first, read off the projection the
+  // screen already computes for each row. Nothing new is projected here.
+  const next = rows.reduce<ShedRow | undefined>((best, row) => {
+    const at = row.projection.runsOutOn;
+    if (at === undefined) return best;
+    if (best?.projection.runsOutOn === undefined) return row;
+    return at.getTime() < best.projection.runsOutOn.getTime() ? row : best;
+  }, undefined);
+  const nextAt = next?.projection.runsOutOn;
+
   return (
     <div className="flex flex-col gap-density">
+      {next === undefined || nextAt === undefined ? null : (
+        <HeroStat
+          label={`${next.feed.name} runs out first`}
+          value={runsOut(nextAt, now).replace(/^runs out /, "")}
+          sub={`${Math.max(0, daysUntil(nextAt, now))} days of cover at the plans' rate`}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">Bought, less logged, less what the plans ate</p>
         <span className="flex flex-wrap gap-2">
@@ -106,7 +123,7 @@ export function ShedView({
           <span className="block">
             <Button variant="primary" aria-haspopup="dialog" onClick={() => onRestock()}>
               <PlusIcon />
-              Record purchase
+              Put feed in
             </Button>
           </span>
         </span>

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, Select, TextArea, TextInput } from "@galaxy-farm/ui";
+import { Button, TextArea, TextInput } from "@galaxy-farm/ui";
 
 import { MAX_HEAD, SERVICE_KINDS, SERVICE_LABELS, type ServiceKind } from "@/lib/service-requests";
 
@@ -14,6 +14,26 @@ const HINTS: Readonly<Record<ServiceKind, string>> = {
   boarding: "Cattle to keep and feed here.",
   other: "Say what you need in the note.",
 };
+
+/** Quick counts for the usual group. The number box below takes anything else. */
+const QUICK_HEAD = [1, 2, 3, 4, 5, 6] as const;
+
+/** The same checks the server makes, worded the same, so a fix is said before a send. */
+function headProblem(value: string): string | undefined {
+  const count = Number(value);
+  if (value.trim() === "" || !Number.isInteger(count) || count < 1 || count > MAX_HEAD) {
+    return `Say how many head, from 1 to ${MAX_HEAD}.`;
+  }
+  return undefined;
+}
+
+/** One chip: a 44px target, the word in it, a ring when it has focus. Shared by the service and count chips. */
+const CHIP =
+  "inline-flex min-h-target min-w-target cursor-pointer items-center justify-center rounded-full border px-4 text-sm font-semibold";
+const FOCUS_LABEL =
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action";
+const FOCUS_BUTTON =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind }) {
   const router = useRouter();
@@ -27,6 +47,15 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+    const problem = headProblem(head);
+    if (problem !== undefined) {
+      setError(problem);
+      return;
+    }
+    if (kind === "other" && notes.trim() === "") {
+      setError("Say what you need in the note.");
+      return;
+    }
     setBusy(true);
     const result = await sendRequest({ kind, headCount: Number(head), preferredOn: when, notes });
     setBusy(false);
@@ -38,24 +67,67 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-xl flex-col gap-density">
-      <Select
-        label="What do you need?"
-        value={kind}
-        onChange={(event) => setKind(event.target.value as ServiceKind)}
-        options={SERVICE_KINDS.map((value) => ({ value, label: SERVICE_LABELS[value] }))}
-        hint={HINTS[kind]}
-      />
-      <TextInput
-        label="How many head?"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={MAX_HEAD}
-        value={head}
-        onChange={(event) => setHead(event.target.value)}
-        required
-      />
+    <form onSubmit={submit} className="flex max-w-xl flex-col gap-6" noValidate>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-density font-medium text-ink">What do you need?</legend>
+        <div className="flex flex-wrap gap-2">
+          {SERVICE_KINDS.map((value) => (
+            <label key={value} className="relative">
+              <input
+                type="radio"
+                name="kind"
+                value={value}
+                checked={kind === value}
+                onChange={() => setKind(value)}
+                className="peer sr-only"
+              />
+              <span
+                className={`${CHIP} ${FOCUS_LABEL} ${
+                  kind === value
+                    ? "border-action bg-action text-action-ink"
+                    : "border-rule bg-panel text-ink hover:border-action"
+                }`}
+              >
+                {SERVICE_LABELS[value]}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-muted">{HINTS[kind]}</p>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-density font-medium text-ink">How many head?</legend>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick count">
+          {QUICK_HEAD.map((count) => (
+            <button
+              key={count}
+              type="button"
+              aria-pressed={head === String(count)}
+              onClick={() => setHead(String(count))}
+              className={`${CHIP} ${FOCUS_BUTTON} ${
+                head === String(count)
+                  ? "border-action bg-action text-action-ink"
+                  : "border-rule bg-panel text-ink hover:border-action"
+              }`}
+            >
+              {count}
+            </button>
+          ))}
+        </div>
+        <TextInput
+          label="Or type the number"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_HEAD}
+          value={head}
+          onChange={(event) => setHead(event.target.value)}
+          hint={`From 1 to ${MAX_HEAD}. A guess is fine.`}
+          required
+        />
+      </fieldset>
+
       <TextInput
         label="When would you like to drop off?"
         type="date"
@@ -64,7 +136,7 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
         hint="Leave it empty if you are not sure yet."
       />
       <TextArea
-        label="Anything the farm should know"
+        label={kind === "other" ? "What do you need? (required)" : "Anything the farm should know"}
         value={notes}
         onChange={(event) => setNotes(event.target.value)}
         rows={4}

@@ -334,7 +334,7 @@ export function TickList({
         {action === undefined ? null : (
           <Link
             href={action.href}
-            className="text-sm font-medium text-action underline-offset-2 hover:underline"
+            className="-my-3 inline-block py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
           >
             {action.label}
           </Link>

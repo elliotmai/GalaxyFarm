@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight } from "@phosphor-icons/react";
+
 import { legsInOrder, type Trip, type TripLeg } from "@galaxy-farm/module-housesitting";
 
 /**
@@ -123,9 +125,7 @@ export function TripTravel({ trip }: { readonly trip: Trip }) {
 
           <div className="flex items-start gap-density">
             <Endpoint place={leg.from} wallClock={leg.departAt} zone={leg.departTz} align="start" />
-            <span aria-hidden className="pt-1 text-muted">
-              →
-            </span>
+            <ArrowRight aria-hidden size={24} weight="bold" className="mt-1 shrink-0 text-muted" />
             <Endpoint place={leg.to} wallClock={leg.arriveAt} zone={leg.arriveTz} align="end" />
           </div>
 

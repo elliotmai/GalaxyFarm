@@ -315,7 +315,7 @@ export function TripsPanel({
                     <span className="truncate text-sm text-muted">
                       {[
                         trip.whoIsAway,
-                        `${toDateInput(trip.startDate)} → ${toDateInput(trip.endDate)}`,
+                        `${toDateInput(trip.startDate)} to ${toDateInput(trip.endDate)}`,
                         trip.legs.length === 0 ? undefined : `${trip.legs.length} legs`,
                         trip.source === "wander" ? "from Wander" : undefined,
                       ]

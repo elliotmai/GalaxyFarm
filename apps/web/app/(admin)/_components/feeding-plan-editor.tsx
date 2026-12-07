@@ -8,7 +8,7 @@ import {
   Checkbox,
   Modal,
   optionLabel,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -193,9 +193,9 @@ export function PlanRows({
             ]}
             chip={
               !plan.active ? (
-                <Pill tone="neutral">Off</Pill>
+                <StatusChip kind="neutral" label="Off" />
               ) : isTotal(plan) && animalsOf(plan).length + flocksOf(plan).length > 1 ? (
-                <Pill tone="action">Together</Pill>
+                <StatusChip kind="info" label="Together" />
               ) : undefined
             }
             label={`Edit ${plan.name}`}

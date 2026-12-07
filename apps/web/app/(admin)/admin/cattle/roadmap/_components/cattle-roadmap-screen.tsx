@@ -11,10 +11,10 @@ import {
   Modal,
   PageBody,
   PageHeader,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  StatusChip,
   TextInput,
   toOptions,
   useConfirmDelete,
@@ -277,13 +277,16 @@ export function CattleRoadmapScreen({
                       ]}
                       chip={
                         plan.planStatus === "realized" ? (
-                          <Pill tone="calm">
-                            {plan.realizedAt === undefined
-                              ? "Bred"
-                              : `Bred ${formatDate(plan.realizedAt)}`}
-                          </Pill>
+                          <StatusChip
+                            kind="done"
+                            label={
+                              plan.realizedAt === undefined
+                                ? "Bred"
+                                : `Bred ${formatDate(plan.realizedAt)}`
+                            }
+                          />
                         ) : plan.planStatus === "abandoned" ? (
-                          <Pill tone="neutral">Set aside</Pill>
+                          <StatusChip kind="neutral" label="Set aside" />
                         ) : undefined
                       }
                     >

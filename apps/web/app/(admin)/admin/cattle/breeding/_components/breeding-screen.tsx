@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 
+import type { Icon } from "@phosphor-icons/react";
+import { ArrowClockwise, CheckCircle, XCircle } from "@phosphor-icons/react/dist/ssr";
+
 import {
+  AnimalRow,
   Button,
   type Column,
   DataTable,
@@ -13,6 +17,7 @@ import {
   PageHeader,
   Pill,
   PlusIcon,
+  StatusChip,
   type SearchOption,
   SearchSelect,
   Section,
@@ -21,11 +26,12 @@ import {
   Tabs,
   TextInput,
   Tile,
+  optionLabel,
   toOptions,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { asDate, displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { asDate, displayName, ownedName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
   predictCalfColor,
@@ -43,7 +49,6 @@ import {
   serviceGroups,
   producedLiveCalf,
   PREG_CHECK_METHODS,
-  PREG_CHECK_RESULTS,
   pregCheckDue,
   projectedDueDate,
   semenInventorySchema,
@@ -59,6 +64,7 @@ import {
   type SexVerdict,
 } from "@galaxy-farm/module-cattle";
 
+import { BullPicker } from "@/app/(admin)/admin/cattle/_shared/bull-picker";
 import { PairingPlanner } from "@/app/(admin)/admin/cattle/breeding/_components/pairing-planner";
 import { animalHref } from "@/lib/animal-slug";
 import { coatResolver } from "@/lib/coat";
@@ -71,6 +77,7 @@ import {
   bullOptions,
   parseSire,
   sireDisplay,
+  sireValue,
   sireValueOf,
   strawOptions,
   type SireLookup,
@@ -117,8 +124,10 @@ function ordinal(place: number): string {
   return `${place}${suffix}`;
 }
 
+// inline-block with a 12px pad and matching negative margin: a 44px tap area
+// without moving the text.
 const LINK =
-  "font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+  "-my-3 inline-block py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
 
 export function BreedingScreen({
   propertyId,
@@ -163,6 +172,10 @@ export function BreedingScreen({
   // assuming anything about what to try next.
   const [recording, setRecording] = useState(false);
   const [rebreedFrom, setRebreedFrom] = useState<BreedingRecord | undefined>();
+  // The view on screen, lifted so "Plan with" on the pairing planner can switch
+  // to the log, and the service it was planned as can open pre-filled.
+  const [tab, setTab] = useState("log");
+  const [planned, setPlanned] = useState<PlannedService | undefined>();
   // The service whose preg check is being entered. A panel rather than two
   // selects unfolding inside a table row, which widened the row it was in.
   const [checking, setChecking] = useState<BreedingRecord | undefined>();
@@ -241,9 +254,18 @@ export function BreedingScreen({
     setRecording(true);
   }
 
+  /** Opens the log's service form with the dam and bull the planner was looking at. */
+  function planWith(plan: PlannedService) {
+    setRebreedFrom(undefined);
+    setPlanned(plan);
+    setRecording(true);
+    setTab("log");
+  }
+
   function stopRecording() {
     setRecording(false);
     setRebreedFrom(undefined);
+    setPlanned(undefined);
   }
 
   async function remove(record: BreedingRecord) {
@@ -314,7 +336,7 @@ export function BreedingScreen({
               <span className="text-muted">Unknown</span>
             ) : (
               <Link href={animalHref(dam)} className={LINK}>
-                {displayName(dam)}
+                {ownedName(dam, undefined)}
               </Link>
             )}
             {place === undefined || attempt === undefined ? null : (
@@ -373,21 +395,23 @@ export function BreedingScreen({
         // window, the preg check and the day count are all history.
         const calving = attempt?.calving;
         if (calving !== undefined && attempt?.standing.id === record.id) {
-          return <Pill tone="calm">Calved</Pill>;
+          return <StatusChip kind="done" label="Calved" />;
         }
         // Answered by breeding her again. It keeps its place in the history
         // and loses its future: no due date, no window, no preg check.
         if (attempt !== undefined && attempt.standing.id !== record.id) {
-          return <Pill tone="neutral">Re-bred</Pill>;
+          return <StatusChip kind="neutral" label="Re-bred" />;
         }
-        if (record.pregCheck?.result === "open") return <Pill tone="danger">Open</Pill>;
+        if (record.pregCheck?.result === "open") return <StatusChip kind="overdue" label="Open" />;
         if (isInCalvingWindow(record, now, { defaultGestationDays: gestationDays })) {
-          return <Pill tone="danger">Calving window</Pill>;
+          return <StatusChip kind="due" label="Calving window" />;
         }
-        if (record.pregCheck?.result === "bred") return <Pill tone="calm">Confirmed bred</Pill>;
+        if (record.pregCheck?.result === "bred")
+          return <StatusChip kind="done" label="Confirmed bred" />;
         const due = pregCheckDue(record);
-        if (due !== undefined && due <= now) return <Pill tone="action">Preg check due</Pill>;
-        return <Pill tone="neutral">Waiting</Pill>;
+        if (due !== undefined && due <= now)
+          return <StatusChip kind="due" label="Preg check due" />;
+        return <StatusChip kind="neutral" label="Waiting" />;
       },
     },
     {
@@ -471,6 +495,8 @@ export function BreedingScreen({
 
         <Tabs
           label="Breeding views"
+          activeTab={tab}
+          onTabChange={setTab}
           tabs={[
             { id: "log", label: "Log" },
             { id: "plan", label: "Try a pairing" },
@@ -484,7 +510,17 @@ export function BreedingScreen({
                 close these two are, what the pairing could carry — are asked
                 before the straw is pulled, not every time the log is opened.
               */
-              <PairingPlanner animals={animals} propertyId={propertyId} />
+              <PairingPlanner
+                animals={animals}
+                propertyId={propertyId}
+                onPlan={(plan) =>
+                  planWith({
+                    damId: plan.damId,
+                    // The log's own values for a bull on the farm or on the papers.
+                    sire: sireValue(plan.sireKind === "animal" ? "bull" : "external", plan.sireId),
+                  })
+                }
+              />
             ) : (
               <div className="flex flex-col gap-density">
                 <StatRow>
@@ -521,7 +557,7 @@ export function BreedingScreen({
                               <span className="font-semibold text-muted">Unknown</span>
                             ) : (
                               <Link href={animalHref(dam)} className={`${LINK} font-semibold`}>
-                                {displayName(dam)}
+                                {ownedName(dam, undefined)}
                               </Link>
                             )}
                             <span className="text-sm text-muted">
@@ -529,6 +565,57 @@ export function BreedingScreen({
                               {formatDate(projectedDueDate(record, gestationDays))} · window{" "}
                               {formatDate(window.from)} – {formatDate(window.to)} · {record.method}
                             </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Section>
+                )}
+
+                {openChecks.length === 0 ? null : (
+                  <Section
+                    title="Preg checks due"
+                    description="Bred, past the day to check, and no result yet."
+                  >
+                    <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+                      {openChecks.map((record) => {
+                        const dam = damOf(record);
+                        const name = dam === undefined ? "Unknown" : ownedName(dam, undefined);
+                        return (
+                          <li key={record.id} className="px-density py-3">
+                            <AnimalRow
+                              face={{
+                                name,
+                                ...(dam?.color === undefined ? {} : { coat: dam.color }),
+                                ...(dam?.tagNumber === undefined
+                                  ? {}
+                                  : { tag: { number: dam.tagNumber, color: dam.tagColor } }),
+                                size: "md",
+                              }}
+                              title={
+                                dam === undefined ? (
+                                  name
+                                ) : (
+                                  <Link href={animalHref(dam)} className={LINK}>
+                                    {name}
+                                  </Link>
+                                )
+                              }
+                              sub={`Day ${daysBred(record, now)} · bred ${formatDate(record.date)}`}
+                              chip={
+                                <StatusChip
+                                  kind="due"
+                                  label={
+                                    record.pregCheck === undefined ? "Check due" : "Recheck due"
+                                  }
+                                />
+                              }
+                              action={
+                                <Button variant="primary" onClick={() => setChecking(record)}>
+                                  {record.pregCheck === undefined ? "Check" : "Recheck"}
+                                </Button>
+                              }
+                            />
                           </li>
                         );
                       })}
@@ -573,7 +660,13 @@ export function BreedingScreen({
         <AddBreeding
           // A fresh form per service answered, so a re-breed opened straight
           // after another starts from her and nothing left over.
-          key={rebreedFrom?.id ?? "new"}
+          key={
+            planned === undefined
+              ? (rebreedFrom?.id ?? "new")
+              : `plan-${planned.damId}-${planned.sire}`
+          }
+          plannedDamId={planned?.damId}
+          plannedSire={planned?.sire}
           dams={dams}
           sexes={sexes}
           lookup={lookup}
@@ -636,10 +729,15 @@ function AddBreeding({
   profiles,
   gestationDays,
   rebreedFrom,
+  plannedDamId,
+  plannedSire,
   onAnswerNothing,
   onDone,
 }: {
   readonly dams: readonly Animal[];
+  /** From the pairing planner: a dam and sire already chosen there. */
+  readonly plannedDamId?: string | undefined;
+  readonly plannedSire?: string | undefined;
   readonly sexes: ReadonlyMap<Ulid, SexVerdict>;
   /** Everything a sire could be picked from, and matched back out of. */
   readonly lookup: SireLookup;
@@ -657,9 +755,18 @@ function AddBreeding({
 }) {
   const { show } = useToast();
   const formId = useId();
-  const [damId, setDamId] = useState("");
+  // A planned pairing only fills the form when the pick is one this form offers
+  // (a cow on our list, a bull on the list); anything else starts blank.
+  const [damId, setDamId] = useState(() =>
+    plannedDamId !== undefined && dams.some((dam) => dam.id === plannedDamId) ? plannedDamId : "",
+  );
   const [method, setMethod] = useState<BreedingMethod>("AI");
-  const [sire, setSire] = useState("");
+  const [sire, setSire] = useState(() =>
+    plannedSire !== undefined &&
+    sireOptions("AI", lookup, sexes).some((option) => option.value === plannedSire)
+      ? plannedSire
+      : "",
+  );
   const [date, setDate] = useState(() => todayInput());
   const [gestation, setGestation] = useState("");
   const [notes, setNotes] = useState("");
@@ -916,28 +1023,16 @@ function AddBreeding({
           onChange={(event) => setMethod(event.target.value as BreedingMethod)}
           options={toOptions(BREEDING_METHODS)}
         />
-        <SearchSelect
+        {/* The one bull picker (pain 3). The options are the method's (see
+            sireOptions); a typed name is chosen with "Use this bull", never by
+            typing and walking away. */}
+        <BullPicker
           label={method === "natural" ? "Bull" : method === "ET" ? "Sire of the embryo" : "Sire"}
-          hint={
-            method === "natural"
-              ? "A leased or neighbor's bull can be typed in."
-              : method === "ET"
-                ? "Off the embryo's papers. Can be left out."
-                : "A straw, a bull on file, or a name typed in."
-          }
-          value={sire}
-          placeholder={
-            method === "natural" ? "Choose or type a bull" : "Choose a straw, or type a bull"
-          }
+          method={method}
+          typed
           options={options}
-          // The one field where an outside name is genuinely the answer, and
-          // the reason an AI breeding could not be recorded at all until now.
-          // The row still has to be picked, so nothing is recorded by typing
-          // and walking away.
-          allowCustom={(typed) => `Use "${typed}" — not on file`}
+          value={sire}
           onChange={setSire}
-          {...(method === "ET" ? {} : { required: true })}
-          clearLabel={method === "ET" ? "Not recorded" : undefined}
         />
         {/* What the straw does to the tank, said before it happens. */}
         {chosenStraw === undefined ? null : (
@@ -1011,6 +1106,90 @@ function AddBreeding({
   );
 }
 
+/** A pairing the planner was looking at, carried into the log's form. */
+interface PlannedService {
+  readonly damId: string;
+  /** A `bull:` or `external:` sire value, as the log's sire field writes it. */
+  readonly sire: string;
+}
+
+/**
+ * The preg check answers, as big choices rather than a dropdown: one tap each,
+ * the word and the icon always shown, and the picked one says so in shape and
+ * weight as well as color.
+ */
+const RESULT_CHOICES: readonly {
+  readonly value: string;
+  readonly label: string;
+  readonly icon: Icon;
+}[] = [
+  { value: "bred", label: "Bred", icon: CheckCircle },
+  { value: "open", label: "Open", icon: XCircle },
+  { value: "recheck", label: "Recheck", icon: ArrowClockwise },
+];
+
+const METHOD_CHOICES: readonly { readonly value: string; readonly label: string }[] =
+  PREG_CHECK_METHODS.map((value) => ({ value, label: optionLabel(value) }));
+
+/**
+ * A row of native radio buttons drawn as tiles. The input is still a real radio
+ * (arrow keys, the group's name, a label a screen reader reads), it is only
+ * visually hidden behind its label, which is the 48px tap target.
+ */
+function ChoiceGroup({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  readonly legend: string;
+  readonly name: string;
+  readonly value: string;
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly icon?: Icon;
+  }[];
+  readonly onChange: (value: string) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-semibold text-ink">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const Glyph = option.icon;
+          const picked = value === option.value;
+          return (
+            <label
+              key={option.value}
+              className={[
+                "flex min-h-target min-w-[7rem] flex-1 cursor-pointer items-center justify-center gap-2",
+                "rounded-density border px-3 text-density font-semibold",
+                "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action",
+                picked
+                  ? "border-action bg-action/10 text-action"
+                  : "border-edge bg-panel text-ink hover:bg-canvas",
+              ].join(" ")}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={picked}
+                onChange={() => onChange(option.value)}
+                className="sr-only"
+              />
+              {Glyph === undefined ? null : <Glyph aria-hidden size={18} weight="bold" />}
+              {option.label}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
  * Recording the check.
  *
@@ -1030,6 +1209,7 @@ function PregCheckPanel({
   readonly onDone: () => void;
 }) {
   const { show } = useToast();
+  const formId = useId();
   // Nothing preselected: the result is what the vet or scan said, so it is
   // chosen, not assumed. The date is the day of the check, which may not be today.
   const [result, setResult] = useState<PregCheckResult | "">("");
@@ -1078,7 +1258,7 @@ function PregCheckPanel({
       footer={
         <>
           <Button variant="primary" busy={busy} onClick={() => void save()}>
-            Save
+            Save result
           </Button>
           <Button onClick={onDone}>Cancel</Button>
         </>
@@ -1096,18 +1276,19 @@ function PregCheckPanel({
         onChange={(event) => setDate(event.target.value)}
         required
       />
-      <Select
-        label="Result"
+      <ChoiceGroup
+        legend="She is"
+        name={`${formId}-result`}
         value={result}
-        placeholder="Choose a result"
-        onChange={(event) => setResult(event.target.value as PregCheckResult | "")}
-        options={toOptions(PREG_CHECK_RESULTS)}
+        options={RESULT_CHOICES}
+        onChange={(value) => setResult(value as PregCheckResult)}
       />
-      <Select
-        label="Method"
+      <ChoiceGroup
+        legend="Method"
+        name={`${formId}-method`}
         value={method}
-        onChange={(event) => setMethod(event.target.value as PregCheckMethod)}
-        options={toOptions(PREG_CHECK_METHODS)}
+        options={METHOD_CHOICES}
+        onChange={(value) => setMethod(value as PregCheckMethod)}
       />
     </Modal>
   );

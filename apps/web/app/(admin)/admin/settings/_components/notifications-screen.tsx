@@ -117,8 +117,8 @@ export interface NotificationsScreenProps {
   readonly actorId: Ulid;
   /** The VAPID public key, or nothing when push is not configured. */
   readonly publicKey?: string | undefined;
-  /** Why push is unavailable, when it is. Names the variables to set. */
-  readonly pushUnavailable?: string | undefined;
+  /** Push is not set up on the server. The owner is told what to ask for, not how to set it. */
+  readonly pushUnavailable?: boolean | undefined;
   readonly devices: readonly PushDevice[];
   readonly settings: readonly NotificationSetting[];
 }
@@ -243,10 +243,11 @@ export function NotificationsScreen({
     <div className="flex flex-col gap-density">
       <Section title="This device" description="Alerts that arrive with the app closed.">
         {/* One line for whichever reason push cannot work here, not a box. */}
-        {pushUnavailable !== undefined ? (
+        {pushUnavailable === true ? (
           <p className="text-sm text-muted">
-            <strong className="text-ink">Push notifications are not set up for this farm.</strong>{" "}
-            {pushUnavailable}
+            <strong className="text-ink">Phone alerts are not switched on yet.</strong> Email still
+            arrives. To get them on your phone, ask whoever looks after the website to set up push
+            notifications for this farm.
           </p>
         ) : !supported ? (
           <p className="text-sm text-muted">
@@ -295,7 +296,7 @@ export function NotificationsScreen({
               </span>
             ) : null}
             <Button
-              disabled={pending || pushUnavailable !== undefined || devices.length === 0}
+              disabled={pending || pushUnavailable === true || devices.length === 0}
               onClick={() => run(() => sendTestNotification())}
             >
               Send a test

@@ -8,7 +8,7 @@ import {
   EmptyState,
   Modal,
   optionLabel,
-  Pill,
+  StatusChip,
   PlusIcon,
   SafetyBadge,
   Select,
@@ -198,9 +198,9 @@ export function PetPanel({
                   briefing.handleWithCare ? (
                     <SafetyBadge level={pet.safetyLevel} size="compact" />
                   ) : briefing.feeding.length === 0 ? (
-                    <Pill tone="action">No feeding plan</Pill>
+                    <StatusChip kind="due" label="No feeding plan" />
                   ) : briefing.medicines.length > 0 ? (
-                    <Pill tone="neutral">On medication</Pill>
+                    <StatusChip kind="info" label="On medication" />
                   ) : undefined
                 }
                 href={petHref(pet)}

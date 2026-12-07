@@ -260,7 +260,7 @@ export function SitterAccess({
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate font-semibold">{row.user.name}</span>
                       <span className="truncate text-sm text-muted">
-                        {formatDate(row.user.accessFrom)} → {formatDate(row.user.accessTo)} ·{" "}
+                        {formatDate(row.user.accessFrom)} to {formatDate(row.user.accessTo)} ·{" "}
                         {row.user.email}
                       </span>
                     </span>

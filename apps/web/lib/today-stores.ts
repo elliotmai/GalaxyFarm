@@ -30,4 +30,6 @@ export const TODAY_STORES = [
   "breedingRecords",
   "contacts",
   "semenInventory",
+  // The "Needs you" list shows medicine that is expired or running low.
+  "medInventory",
 ] as const satisfies readonly LocalStoreName[];

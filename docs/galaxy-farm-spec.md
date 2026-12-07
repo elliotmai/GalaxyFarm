@@ -495,6 +495,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/chickens/eggs            logs + trends
 /admin/chickens/coop            the coop's RFID readers, live from Hive: who is on a nest, who is
                                 probably in or out, a week of each hen's visits, tags, reader health
+/admin/garden                    Today in the garden: what to water, plant and pick now
 /admin/garden/layout            visual designer (beds/rows, rotation warnings); a bed's row opens
                                 its record under plantings ?tab=beds&bed=
 /admin/garden/plantings         + beds, care logs, season plan; ?tab=beds|care|plan opens a tab,
@@ -539,6 +540,13 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/housesitter              guide builder + PDF + access management
 /admin/settings                 branding (farm & business names), users/roles, property & zones,
                                 feed types, breeds/gestation, notification prefs, kiosk devices, integrations
+/admin/settings/farm            farm & business names, property and zones, feed types, breeds
+/admin/settings/people          users and roles, invitations
+/admin/settings/devices         kiosk devices
+/admin/settings/apps            connected apps (tokens)
+/admin/settings/notifications   who is told what
+/admin/settings/watch           what Today watches for
+/admin/settings/display         how the app looks on this device
 /admin/settings/trash           deleted records, restore, owner-only purge (§4.5 clause 4)
 
 /account                        customer portal home: their breeding group's CIDR and Lutalyse

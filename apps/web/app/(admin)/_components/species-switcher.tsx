@@ -112,7 +112,7 @@ export function SpeciesSwitcher({
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((was) => !was)}
-          className="inline-flex items-center gap-1.5 rounded-density text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+          className="inline-flex min-h-target items-center gap-1.5 rounded-density text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         >
           {chosen?.label}
           <CaretDown aria-hidden size={14} weight="bold" className="text-muted" />

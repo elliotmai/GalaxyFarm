@@ -1,7 +1,16 @@
 "use client";
 
-import { Callout, Checkbox, optionLabel, Select, TextInput } from "@galaxy-farm/ui";
-import { displayName } from "@galaxy-farm/core";
+import {
+  AnimalRow,
+  Callout,
+  Card,
+  Checkbox,
+  optionLabel,
+  Select,
+  StatusChip,
+  TextInput,
+} from "@galaxy-farm/ui";
+import { ownedName } from "@galaxy-farm/core";
 import { TRANSACTION_TYPES, type TransactionType } from "@galaxy-farm/module-cattle";
 
 import { NEW_BUYER, type SaleForm } from "./use-sale-form";
@@ -10,6 +19,10 @@ import { NEW_BUYER, type SaleForm } from "./use-sale-form";
  * The fields of "Record a sale", drawn from `useSaleForm`. Used inside the
  * sales screen's side panel and inside the Log's sale step. No <form> here:
  * the host supplies one, so the same fields work in either.
+ *
+ * The animal is shown as the row it will be (face, name, tag, withdrawal
+ * chip) and the card under the buyer says what the sale will change, in the
+ * words the code actually does (`recordSale` in lib/cattle-sale.ts).
  */
 
 function formatDate(value: Date | undefined): string {
@@ -28,6 +41,12 @@ export function SaleFields({
 }) {
   const { chosen, withdrawal, clear } = form;
 
+  const buyerName =
+    form.buyerChoice === NEW_BUYER
+      ? form.newBuyerName.trim()
+      : (form.buyers.find((contact) => contact.id === form.buyerChoice)?.name ?? "");
+  const who = buyerName === "" ? "the buyer" : buyerName;
+
   return (
     <>
       {showAnimal ? (
@@ -39,19 +58,45 @@ export function SaleFields({
           hint="Only our own cattle that are still here. A customer's cow is sold by her owner."
           options={form.sellable.map((entry) => ({
             value: entry.id,
-            label: displayName(entry),
+            label: ownedName(entry, undefined),
           }))}
           required
         />
       ) : null}
 
+      {chosen === undefined ? null : (
+        <AnimalRow
+          face={{
+            name: ownedName(chosen, undefined),
+            coat: chosen.color,
+            tag:
+              chosen.tagNumber === undefined
+                ? undefined
+                : { number: chosen.tagNumber, color: chosen.tagColor },
+          }}
+          title={ownedName(chosen, undefined)}
+          sub={chosen.color ?? undefined}
+          chip={
+            clear ? undefined : (
+              <StatusChip
+                kind="withheld"
+                label={`Withdrawal to ${formatDate(withdrawal?.clearsOn)}`}
+              />
+            )
+          }
+        />
+      )}
+
       {clear ? null : (
         <Callout
           tone="danger"
-          title={`${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal${withdrawal === undefined ? "" : ` until ${formatDate(withdrawal.clearsOn)}`}`}
+          title={`${chosen === undefined ? "That animal" : ownedName(chosen, undefined)} is under withdrawal${withdrawal === undefined ? "" : ` until ${formatDate(withdrawal.clearsOn)}`}`}
         >
           <div className="flex flex-col gap-density pt-2">
-            <p>Not for the food chain. A sale to another producer can go ahead, on the record.</p>
+            <p>
+              {withdrawal?.product === undefined ? "" : `${withdrawal.product}. `}Not for the food
+              chain. A sale to another producer can go ahead, on the record.
+            </p>
             <Checkbox
               label="Sell it anyway"
               checked={form.override}
@@ -122,6 +167,28 @@ export function SaleFields({
         onChange={(event) => form.setDate(event.target.value)}
         required
       />
+
+      {chosen === undefined ? null : (
+        <Card title="What this changes" weight="reference">
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-ink">
+            <li>She is marked sold, and the sale is kept with the price and date.</li>
+            <li>
+              She moves to {who}&apos;s herd: {who} becomes her owner, and a change of owner is
+              logged on the sale date.
+            </li>
+            {form.buyerChoice === NEW_BUYER && buyerName !== "" ? (
+              <li>{buyerName} is saved as a buyer in People.</li>
+            ) : null}
+            {clear || !form.override ? null : (
+              <li>The withdrawal is overridden, and your reason is written on the sale.</li>
+            )}
+            <li>
+              Her past records stay with us. Deleting the sale puts her status and owner back as
+              they were.
+            </li>
+          </ul>
+        </Card>
+      )}
     </>
   );
 }

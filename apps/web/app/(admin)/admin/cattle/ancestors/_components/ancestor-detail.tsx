@@ -13,6 +13,8 @@ import {
   Section,
   type Ancestor,
 } from "@galaxy-farm/ui";
+import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
+
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
@@ -193,7 +195,8 @@ export function AncestorDetail({
               className="underline decoration-edge underline-offset-4 hover:decoration-action"
             >
               <Pill tone="identity">
-                {entry.association} {entry.regNumber} ↗
+                {entry.association} {entry.regNumber}
+                <ArrowSquareOut aria-hidden size={14} weight="bold" className="ml-1 inline" />
               </Pill>
             </a>
           );

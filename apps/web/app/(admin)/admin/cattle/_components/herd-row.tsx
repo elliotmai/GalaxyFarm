@@ -5,10 +5,8 @@ import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Pill, SafetyBadge, type Tone } from "@galaxy-farm/ui";
+import { AnimalFace, Pill, SafetyBadge, type Tone } from "@galaxy-farm/ui";
 import { ageInDays, type Animal, type SafetyLevel } from "@galaxy-farm/core";
-
-import { RowTag } from "@/app/_components/ear-tag";
 
 /**
  * One animal in the herd list (spec §7, §8).
@@ -69,7 +67,15 @@ export function HerdRow({
         href={href}
         className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        <RowTag animal={animal} />
+        {/* A face, not a tag: her coat tile, with her ear tag in its color when she has one. */}
+        <AnimalFace
+          name={title}
+          coat={animal.color}
+          size="sm"
+          {...(animal.tagNumber === undefined
+            ? {}
+            : { tag: { number: animal.tagNumber, color: animal.tagColor } })}
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-semibold">{title}</span>
           {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}

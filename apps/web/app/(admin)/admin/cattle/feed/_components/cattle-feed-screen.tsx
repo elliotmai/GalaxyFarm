@@ -8,7 +8,7 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
+  StatusChip,
   PlusIcon,
   Section,
   Select,
@@ -256,11 +256,9 @@ export function CattleFeedScreen({
                     .join(" · ")}
                   chip={
                     plan.active ? (
-                      <Pill tone="calm" dot>
-                        Feeding
-                      </Pill>
+                      <StatusChip kind="done" label="Feeding" />
                     ) : (
-                      <Pill tone="neutral">Off</Pill>
+                      <StatusChip kind="neutral" label="Off" />
                     )
                   }
                 />
@@ -330,7 +328,9 @@ export function CattleFeedScreen({
                       `by the ${feed.unit.replace(/_/g, " ")}`,
                       feed.estWeightLbPerUnit !== undefined && `${feed.estWeightLbPerUnit} lb each`,
                     )}
-                    chip={feed.active ? undefined : <Pill tone="neutral">Not stocked</Pill>}
+                    chip={
+                      feed.active ? undefined : <StatusChip kind="withheld" label="Not stocked" />
+                    }
                   />
                 ))}
               </Rows>

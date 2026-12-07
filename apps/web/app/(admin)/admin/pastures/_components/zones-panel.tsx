@@ -396,7 +396,16 @@ export function ZonesPanel({
     if (isOverCapacity(zone, occupantsOf(zone).length)) {
       return { tone: "danger", label: "Over capacity" };
     }
+    // The handling scale, by its own words: level 5 is the no-go chip, level 4
+    // is owners only. Read from the scale, so a property that renames the
+    // levels still gets the chip in the same place.
+    if (zone.baselineSafetyLevel === 5) {
+      return { tone: "danger", label: SAFETY_LEVEL_DEFAULTS[5].label };
+    }
     if (zone.resting) return { tone: "neutral", label: "Resting" };
+    if (zone.baselineSafetyLevel === 4) {
+      return { tone: "neutral", label: SAFETY_LEVEL_DEFAULTS[4].label };
+    }
     return undefined;
   }
 

@@ -32,11 +32,11 @@ describe("the way up", () => {
     expect(parentOf("/admin/settings")?.href).toBe("/admin");
   });
 
-  it("needs nothing on a room's landing or in the Log, which has its own Close", () => {
+  it("needs nothing on a room's landing; the Log falls back to Today when nothing opened it", () => {
     for (const room of ["/admin", "/admin/animals", "/admin/farm", "/admin/business"]) {
       expect(parentOf(room)).toBeUndefined();
     }
-    expect(parentOf("/admin/log")).toBeUndefined();
+    expect(parentOf("/admin/log")?.href).toBe("/admin");
   });
 
   it("leaves no admin page without a way up", () => {

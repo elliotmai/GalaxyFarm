@@ -1,10 +1,11 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   Button,
+  HeroStat,
   EmptyState,
   Modal,
   PageBody,
@@ -64,7 +65,9 @@ export function InvoicesScreen({
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const { records: groups } = useRecords<BreedingGroup>("breedingGroups", { propertyId });
-  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
+  const dropState = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
+  const dropOffs = dropState.records;
+  const router = useRouter();
   const [openId, setOpenId] = useState<Ulid | undefined>(
     (params.get("draft") as Ulid | null) ?? undefined,
   );
@@ -99,6 +102,25 @@ export function InvoicesScreen({
       setBuildingId(undefined);
     }
   }
+
+  // `?build=<drop-off>` comes from the pick-up sheet's Build invoice: build that
+  // one draft once, when the drop-off has loaded.
+  // Waits until the drafts and drop-offs have loaded, so an existing draft is
+  // found rather than made twice, then clears the param so a refresh cannot
+  // build it again.
+  const buildParam = params.get("build");
+  const askedBuild = useRef(false);
+  const ready = !dropState.loading && !invoicing.loading;
+  useEffect(() => {
+    if (askedBuild.current || buildParam === null || !ready) return;
+    const drop = dropOffs.find((candidate) => candidate.id === buildParam);
+    askedBuild.current = true;
+    if (drop === undefined) {
+      router.replace("/admin/cattle/invoices");
+      return;
+    }
+    void buildFor(drop).finally(() => router.replace("/admin/cattle/invoices"));
+  }, [buildParam, dropOffs, ready, buildFor, router]);
 
   return (
     <PageBody>
@@ -293,16 +315,24 @@ function DraftEditor({
   const openChecks = lines.flatMap((line) =>
     line.source?.check === undefined ? [] : [line.source.check],
   );
-  const flagsOpen = status === "entered" && openChecks.length > 0;
+  const flagsOpen = openChecks.length > 0 && (status === "entered" || flagsAccepted);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    const blocked = enteredProblem(status, number);
+    await persist(status);
+  }
+
+  /**
+   * Writes the draft as GalaxyFarm's own record. Nothing is sent to QuickBooks:
+   * "entered" only says the farm has typed the invoice in there by hand.
+   */
+  async function persist(next: InvoiceStatus) {
+    const blocked = enteredProblem(next, number);
     setProblem(blocked);
     if (blocked !== undefined) return;
     // Marking it entered with the check flags still open is allowed, but only
     // on a second press, after the flags are in view.
-    if (flagsOpen && !flagsAccepted) {
+    if (next === "entered" && openChecks.length > 0 && !flagsAccepted) {
       setFlagsAccepted(true);
       return;
     }
@@ -310,7 +340,7 @@ function DraftEditor({
     try {
       const result = await invoicing.draftApi.update(draft.id, {
         lines: asLines(),
-        status,
+        status: next,
         ...(number.trim() === "" ? {} : { quickbooksNumber: number.trim() }),
       } as Partial<GroupInvoice>);
       if (!result.ok) {
@@ -355,9 +385,14 @@ function DraftEditor({
       onClose={onClose}
       footer={
         <>
-          <Button type="submit" form={formId} variant="primary" busy={busy}>
-            {flagsOpen && flagsAccepted ? "Mark entered anyway" : "Save"}
+          <Button type="submit" form={formId} busy={busy}>
+            Save
           </Button>
+          {status === "entered" ? null : (
+            <Button variant="primary" busy={busy} onClick={() => void persist("entered")}>
+              {flagsOpen && flagsAccepted ? "Mark entered anyway" : "Mark entered"}
+            </Button>
+          )}
           <Button onClick={() => void copy()}>Copy as text</Button>
           <Button variant="ghost" onClick={() => void remove()}>
             Delete draft
@@ -370,6 +405,11 @@ function DraftEditor({
         onSubmit={(event) => void save(event)}
         className="flex flex-col gap-density"
       >
+        <HeroStat
+          label={`Total · ${INVOICE_STATUS_LABELS[status]}`}
+          value={dollars(total)}
+          sub={`${lines.length} ${lines.length === 1 ? "line" : "lines"} · not sent anywhere; type it into QuickBooks`}
+        />
         {checks.length === 0 ? null : (
           <ul className="flex flex-col gap-1 rounded-density border border-rule bg-raised p-density text-sm text-danger">
             {checks.map((check, index) => (

@@ -6,8 +6,10 @@ import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
+  AnimalFace,
   Button,
   DetailList,
+  Meter,
   EmptyState,
   Modal,
   PageBody,
@@ -65,7 +67,6 @@ import {
 import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 
 import { AnimalEditor } from "@/app/_components/animal-editor";
-import { RowTag } from "@/app/_components/ear-tag";
 import { AnimalActions } from "@/app/(admin)/admin/cattle/[id]/_components/animal-actions";
 import {
   AnimalHeader,
@@ -289,7 +290,14 @@ export function AnimalScreen({
           line. The badge is the ear tag — what somebody at the chute reads. */}
       <AnimalHeader
         badge={tag}
-        mark={<RowTag animal={animal} size="lg" />}
+        mark={
+          <AnimalFace
+            name={title}
+            coat={animal.color}
+            {...(tag === undefined ? {} : { tag: { number: tag, color: animal.tagColor } })}
+            size="md"
+          />
+        }
         title={title}
         chip={
           flag === undefined ? undefined : flag.kind === "safety" ? (
@@ -313,9 +321,17 @@ export function AnimalScreen({
         animal.safetyNotes !== "" ? (
           <p className="text-sm text-danger">{animal.safetyNotes}</p>
         ) : null}
+        {due === undefined ? null : (
+          <PregnancyMeter due={due} gestationDays={gestationDays} asOf={asOf} />
+        )}
       </AnimalHeader>
 
-      <AnimalActions animal={animal} propertyId={propertyId} actorId={actorId} />
+      <AnimalActions
+        animal={animal}
+        propertyId={propertyId}
+        actorId={actorId}
+        state={{ cattleClass: kind, bred: due !== undefined }}
+      />
 
       {editing ? (
         <Modal
@@ -358,6 +374,41 @@ export function AnimalScreen({
         actorId={actorId}
       />
     </PageBody>
+  );
+}
+
+/**
+ * How far along a bred cow is, from the calving date the breeding records
+ * already project (`projectedDueDate`) and the gestation length on file.
+ */
+function PregnancyMeter({
+  due,
+  gestationDays,
+  asOf,
+}: {
+  readonly due: Date;
+  readonly gestationDays: number;
+  readonly asOf: Date;
+}) {
+  const DAY = 86_400_000;
+  const start = due.getTime() - gestationDays * DAY;
+  const day = Math.floor((asOf.getTime() - start) / DAY);
+  const left = Math.round((due.getTime() - asOf.getTime()) / DAY);
+  const detail =
+    left < 0
+      ? `Due ${-left} days ago`
+      : left === 0
+        ? "Due today"
+        : `Day ${Math.max(day, 0)} of ${gestationDays} · due ${due.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+  return (
+    <div className="max-w-md">
+      <Meter
+        value={gestationDays <= 0 ? 0 : day / gestationDays}
+        tone="action"
+        label="Pregnancy"
+        detail={detail}
+      />
+    </div>
   );
 }
 

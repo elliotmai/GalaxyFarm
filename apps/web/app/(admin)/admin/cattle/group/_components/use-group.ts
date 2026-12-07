@@ -36,6 +36,8 @@ import {
   type CattleProfile,
   type GroupDropOff,
   type GroupFacts,
+  GROUP_SERVICES,
+  type GroupCowPlan,
   type GroupService,
   type HeatRecord,
   type ProtocolStepKey,
@@ -151,7 +153,11 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
   const group =
     groups.records.find((candidate) => candidate.id === chosenId) ??
     currentGroup(groups.records, now);
-  const groupDrops = dropOffs.records.filter((drop) => drop.groupId === group?.id);
+  // A drop-off with no cow list reads as none, so one odd record cannot take the
+  // whole group screen down.
+  const groupDrops = dropOffs.records
+    .filter((drop) => drop.groupId === group?.id)
+    .map(sanitizeDrop);
   const plan = plans.records.find((candidate) => candidate.id === group?.feedingPlanId);
 
   const facts: GroupFacts<Animal> | undefined =
@@ -334,6 +340,13 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
      * An owner coming with how many head (Eli, 2026-12-01): a contact (new or
      * existing) and the drop-off. Which cows they are is settled at the trailer.
      */
+    /**
+     * The one drop-off writer for the walk-in path. It takes the union of the
+     * request path's fields (cows with sire, semen, straw and calf; the service;
+     * CIDR pulled by them; the drop, pick-up and breeding days; the site), and
+     * the walk-in's head count. Cows that went home earlier come back as the
+     * same animals, expected again, as the request path does.
+     */
     async addDropOff(input: {
       ownerId?: Ulid | undefined;
       ownerName: string;
@@ -342,8 +355,13 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       pickUpOn?: Date | undefined;
       /** How many head they are bringing. */
       head: number;
-      /** What the farm does for them; the request path's choice, defaulting to full service. */
+      /** What the farm does for them; defaults to full service. */
       service?: GroupService | undefined;
+      ownerPullsCidrs?: boolean | undefined;
+      breedingOn?: Date | undefined;
+      site?: string | undefined;
+      /** Cows of theirs on the drop-off, each with her plan. */
+      cows?: readonly GroupCowPlan[] | undefined;
     }) {
       if (group === undefined) throw new Error("No group");
       let ownerId = input.ownerId;
@@ -362,15 +380,38 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         if (!made.ok) return made;
         ownerId = made.value.id;
       }
-      return dropApi.create({
+      const cows = input.cows ?? [];
+      const onSite = input.service === "on_site";
+      const result = await dropApi.create({
         groupId: group.id,
         ownerId,
-        droppedOffOn: input.droppedOffOn,
-        ...(input.pickUpOn === undefined ? {} : { pickUpOn: input.pickUpOn }),
-        animalIds: [],
+        // Breeding at their farm: nothing is dropped off, so the day is the visit.
+        droppedOffOn:
+          onSite && input.breedingOn !== undefined ? input.breedingOn : input.droppedOffOn,
+        ...(onSite || input.pickUpOn === undefined ? {} : { pickUpOn: input.pickUpOn }),
+        animalIds: cows.map((cow) => cow.animalId),
         expectedHead: input.head,
         ...(input.service === undefined ? {} : { service: input.service }),
+        ...(input.service === "own_cidr"
+          ? { ownerPullsCidrs: input.ownerPullsCidrs === true }
+          : {}),
+        ...(onSite && input.breedingOn !== undefined
+          ? { breedingOn: input.breedingOn, site: (input.site ?? "").trim() }
+          : {}),
+        ...(cows.length === 0 ? {} : { cows: cows.map((cow) => ({ ...cow })) }),
       });
+      if (!result.ok) return result;
+      // Cows home from an earlier round are expected again until they arrive.
+      const coming = new Set([
+        ...cows.map((cow) => cow.animalId),
+        ...cows.flatMap((cow) => (cow.calfId === undefined ? [] : [cow.calfId])),
+      ]);
+      for (const animal of animals.records) {
+        if (coming.has(animal.id) && animal.status === "departed") {
+          await animalApi.update(animal.id, { status: "expected" });
+        }
+      }
+      return result;
     },
 
     async updateDropOff(id: Ulid, patch: Partial<GroupDropOff>) {
@@ -599,7 +640,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       if (split.leaving.length === 0) return undefined;
       if (split.whole) {
         await markPickedUp(drop, on);
-        return { undo: () => unmarkPickedUp(drop) };
+        return { undo: () => unmarkPickedUp(drop), dropId: drop.id };
       }
       const { leaving, staying, leavingPlans, stayingPlans } = split;
       const plans = drop.cows ?? [];
@@ -627,6 +668,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         await keepPlanCurrent(group, withDrop({ ...drop, animalIds: staying, cows: stayingPlans }));
       }
       return {
+        // The record that now holds the cows that went home, for Build invoice.
+        dropId: gone.value.id,
         undo: async () => {
           for (const id of withCalves(drop, leaving)) {
             const animal = animals.records.find((candidate) => candidate.id === id);
@@ -770,6 +813,20 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
 }
 
 export type GroupApi = ReturnType<typeof useGroup>;
+
+/**
+ * A drop-off as the group's protocol can read it. A record with no cow list
+ * reads as none, and a service the farm does not know reads as the default
+ * (full service): the protocol's step table has no row for it, so it would throw.
+ */
+function sanitizeDrop(drop: GroupDropOff): GroupDropOff {
+  const service = (GROUP_SERVICES as readonly string[]).includes(drop.service ?? "")
+    ? drop.service
+    : undefined;
+  const animalIds = Array.isArray(drop.animalIds) ? drop.animalIds : [];
+  if (service === drop.service && animalIds === drop.animalIds) return drop;
+  return { ...drop, service, animalIds };
+}
 
 /** A calf at side as typed at the trailer: color and sex, the rest if known. */
 export interface CalfAtSide {

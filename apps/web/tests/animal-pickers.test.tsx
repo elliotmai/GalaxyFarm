@@ -266,9 +266,21 @@ describe("Cattle · Breeding", () => {
     view(<BreedingScreen propertyId={PROPERTY} actorId={ACTOR} />);
     await openRecordPanel();
 
-    const sires = (await comboOptions("Sire")).join(" · ");
-    expect(sires).toContain("Orion");
-    for (const name of [...OTHER_SPECIES, "Andromeda"]) expect(sires).not.toContain(name);
+    // The sire is the shared BullPicker: a group headed Sire whose rows are
+    // the buttons that carry aria-pressed. The last one under that name is
+    // the record panel's, as in breeding-sire.test.
+    const groups = screen.getAllByRole("group", { name: named("Sire") });
+    const field = within(groups[groups.length - 1] as HTMLElement);
+    const rows = field
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-pressed"))
+      .map((button) => button.textContent ?? "");
+
+    const shown = rows.join(" · ");
+    expect(shown).toContain("Orion");
+    for (const name of [...OTHER_SPECIES, "Andromeda", "Cassiopeia"]) {
+      expect(shown).not.toContain(name);
+    }
   });
 });
 

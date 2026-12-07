@@ -4,7 +4,7 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 
-import { Pill, SafetyBadge, TagMark, tickBoxClass } from "@galaxy-farm/ui";
+import { AnimalFace, Pill, SafetyBadge, TagMark, tickBoxClass } from "@galaxy-farm/ui";
 
 import type { AnimalEntry } from "@/app/(admin)/admin/animals/_components/animal-entries";
 
@@ -38,7 +38,17 @@ export function AnimalListRow({
       ) : (
         <span aria-hidden="true" className="w-[26px] shrink-0" />
       )}
-      <TagMark tag={entry.badge} />
+      {/* An animal gets her face, named first; a tag shows only if she has one. Flocks keep their headcount badge. */}
+      {entry.selectable ? (
+        <AnimalFace
+          name={entry.title}
+          coat={entry.coat}
+          size="sm"
+          {...(entry.tag === undefined ? {} : { tag: entry.tag })}
+        />
+      ) : (
+        <TagMark tag={entry.badge} />
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-semibold">{entry.title}</span>
         {entry.line === "" ? null : (

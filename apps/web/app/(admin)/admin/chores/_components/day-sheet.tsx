@@ -9,10 +9,10 @@ import {
   Button,
   EmptyState,
   Modal,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  StatusChip,
   TextArea,
   TextInput,
   useConfirmDelete,
@@ -70,6 +70,33 @@ function dateLabel(date: Date): string {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+/**
+ * The part of the day an open chore waits for (audit: "morning/evening
+ * groups"). Read from its due time, which every chore carries: a morning
+ * round is due by the morning deadline, an evening one by the evening
+ * deadline, and a chore written down for the day is due at its end, so it
+ * is listed under "Any time". A carried-over chore is "Owed" above them all.
+ */
+type PartOfDay = "owed" | "morning" | "evening" | "anytime";
+
+const PART_LABEL: Readonly<Record<PartOfDay, string>> = {
+  owed: "Owed from earlier",
+  morning: "Morning",
+  evening: "Evening",
+  anytime: "Any time today",
+};
+
+const PART_ORDER: readonly PartOfDay[] = ["owed", "morning", "evening", "anytime"];
+
+function partOf(entry: ChoreEntry): PartOfDay {
+  if (entry.carriedOver) return "owed";
+  if (entry.dueAt.getHours() === 23) return "anytime";
+  return entry.dueAt.getHours() < 13 ? "morning" : "evening";
+}
+
+/** How long a ticked row stays in its place while it slides out (the .gf-leave run). */
+const LEAVE_MS = 260;
+
 export function DaySheet({
   entries,
   rounds,
@@ -101,6 +128,8 @@ export function DaySheet({
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | undefined>();
+  // Rows ticked moments ago, still drawn in their place while .gf-leave runs.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
 
   /**
    * The open entry has no record behind it.
@@ -120,6 +149,16 @@ export function DaySheet({
   };
 
   async function toggle(entry: ChoreEntry) {
+    if (entry.completedAt === undefined) {
+      setLeaving((was) => new Set(was).add(entry.id));
+      window.setTimeout(() => {
+        setLeaving((was) => {
+          const next = new Set(was);
+          next.delete(entry.id);
+          return next;
+        });
+      }, LEAVE_MS);
+    }
     const round = rounds?.get(entry.id);
     if (round !== undefined) {
       setBusy(entry.id);
@@ -255,22 +294,24 @@ export function DaySheet({
     });
   }
 
-  const open = entries.filter((entry) => entry.completedAt === undefined);
-  const done = entries.filter((entry) => entry.completedAt !== undefined);
+  // A row ticked a moment ago stays in its open place until it has left, so
+  // the slide is seen and the row then arrives in Done.
+  const open = entries.filter((entry) => entry.completedAt === undefined || leaving.has(entry.id));
+  const done = entries.filter((entry) => entry.completedAt !== undefined && !leaving.has(entry.id));
+  const parts = PART_ORDER.map((part) => ({
+    part,
+    items: open.filter((entry) => partOf(entry) === part),
+  })).filter((group) => group.items.length > 0);
 
   /** The one chip a row may carry: the most urgent thing true of it. */
   function chipFor(entry: ChoreEntry) {
     if (entry.completedAt !== undefined) {
-      return <Pill tone="calm">Done {timeLabel(entry.completedAt)}</Pill>;
+      return <StatusChip kind="done" label={`Done ${timeLabel(entry.completedAt)}`} />;
     }
     if (entry.carriedOver) {
-      return (
-        <Pill tone="danger" dot>
-          Owed from {dateLabel(entry.dueAt)}
-        </Pill>
-      );
+      return <StatusChip kind="overdue" label={`Owed from ${dateLabel(entry.dueAt)}`} />;
     }
-    if (entry.overdue) return <Pill tone="danger">Overdue</Pill>;
+    if (entry.overdue) return <StatusChip kind="overdue" />;
     return null;
   }
 
@@ -301,7 +342,10 @@ export function DaySheet({
     const finished = entry.completedAt !== undefined;
 
     return (
-      <li key={entry.id} className="flex items-stretch bg-panel">
+      <li
+        key={entry.id}
+        className={`flex items-stretch bg-panel ${leaving.has(entry.id) ? "gf-leave" : ""}`}
+      >
         {/*
           The tick: the row's full height and a wide column of its own.
           Gloves, a kiosk on a post, and rain — a 16px checkbox is not a thing
@@ -410,7 +454,16 @@ export function DaySheet({
               : {})}
           />
         ) : (
-          list(open, `${dayName} — still to do`)
+          <div className="flex flex-col gap-3">
+            {parts.map((group) => (
+              <div key={group.part} className="flex flex-col gap-1.5">
+                <h3 className="gf-label px-1">
+                  {PART_LABEL[group.part]} · {group.items.length}
+                </h3>
+                {list(group.items, `${dayName} — ${PART_LABEL[group.part].toLowerCase()}`)}
+              </div>
+            ))}
+          </div>
         )}
       </Section>
 

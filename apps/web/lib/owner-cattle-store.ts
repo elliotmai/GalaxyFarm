@@ -154,7 +154,8 @@ function animalFrom(
     // With no tag she is known by how she looks: her color and marks are on
     // her record, and with the owner's last name she reads as said, the
     // Morrison black horned cow (Eli, 2026-12-01).
-    name: optional(input.name) ?? (base?.name === undefined ? undefined : base.name),
+    // A name the form sent (even blank, which clears it) wins; none sent keeps hers.
+    name: input.name === undefined ? base?.name : optional(input.name),
     color: optional(input.color),
     marks: optional(input.identification),
     breed: optional(input.breed),
@@ -278,6 +279,7 @@ export async function ownerCows(
 /** The cattle form's fields as the browser sent them: every one a string. */
 export interface CattleForm {
   readonly tag: string;
+  readonly name?: string | undefined;
   readonly color: string;
   readonly identification: string;
   readonly breed: string;
@@ -291,6 +293,7 @@ export function cattleFromForm(form: CattleForm): OwnerCattleInput {
   const age = text(form?.ageYears).trim();
   return {
     tag: text(form?.tag),
+    ...(typeof form?.name === "string" ? { name: form.name.trim() } : {}),
     color: text(form?.color),
     identification: text(form?.identification),
     breed: text(form?.breed),

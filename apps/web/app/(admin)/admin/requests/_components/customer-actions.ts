@@ -114,6 +114,7 @@ export async function putInGroup(input: {
     readonly semenInventoryId: string;
     readonly calfId: string;
   }[];
+  readonly head: number;
   readonly droppedOffOn: string;
   readonly pickUpOn: string;
   readonly breedingOn: string;
@@ -146,6 +147,9 @@ export async function putInGroup(input: {
         ...(isUlid(cow.semenInventoryId) ? { semenInventoryId: cow.semenInventoryId as Ulid } : {}),
         ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
       })),
+      expectedHead: Number.isFinite(Number(input.head))
+        ? Math.max(0, Math.round(Number(input.head)))
+        : undefined,
       droppedOffOn,
       pickUpOn: day(input.pickUpOn),
       breedingOn: day(input.breedingOn),

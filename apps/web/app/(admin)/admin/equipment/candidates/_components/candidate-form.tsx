@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { X } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -519,7 +520,7 @@ export function CandidateForm({
                     })
                   }
                 >
-                  <span aria-hidden="true">×</span>
+                  <X aria-hidden size={16} />
                 </Button>
               </div>
             ))}

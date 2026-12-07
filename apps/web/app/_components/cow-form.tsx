@@ -19,6 +19,7 @@ export interface CowFormInput {
 }
 
 export interface Fields {
+  name: string;
   tag: string;
   color: string;
   identification: string;
@@ -34,9 +35,14 @@ function monthOf(date: Date | undefined): string {
 }
 
 function fieldsOf(
-  animal: Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> | undefined,
+  animal:
+    | (Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> & {
+        readonly name?: string | undefined;
+      })
+    | undefined,
 ): Fields {
   return {
+    name: animal?.name ?? "",
     tag: animal === undefined || animal.tag === "No tag" ? "" : animal.tag,
     color: animal?.color ?? "",
     identification: animal?.identification ?? "",
@@ -59,6 +65,15 @@ function CattleFields({
   const set = (patch: Partial<Fields>) => onChange({ ...value, ...patch });
   return (
     <div className="grid gap-density sm:grid-cols-2">
+      {who === "cow" ? (
+        <TextInput
+          label="Name (optional)"
+          value={value.name}
+          onChange={(event) => set({ name: event.target.value })}
+          maxLength={80}
+          hint="What you call her."
+        />
+      ) : null}
       <TextInput
         label="Color"
         value={value.color}

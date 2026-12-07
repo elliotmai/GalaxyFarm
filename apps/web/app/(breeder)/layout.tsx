@@ -8,6 +8,7 @@ import { PwaShell } from "@/app/_components/pwa-shell";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { currentActor } from "@/lib/auth";
 import { snapshotScope } from "@/lib/open-snapshot";
+import { SurfaceUp } from "@/app/(account)/_components/surface-up";
 
 /** The same browser chrome as the other phone surfaces, following the device. */
 export const viewport: Viewport = {
@@ -38,7 +39,10 @@ export default async function BreederLayout({ children }: { children: React.Reac
           <Wordmark farmName={farmName} size="small" />
         </div>
       </header>
-      <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">{children}</main>
+      <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">
+        <SurfaceUp />
+        {children}
+      </main>
       {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
           parts are asked for again on open and on coming back. */}
       <RefreshOnOpen />

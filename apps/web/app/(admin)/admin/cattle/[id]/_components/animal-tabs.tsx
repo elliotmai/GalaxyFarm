@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "@phosphor-icons/react/dist/ssr";
 import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -309,7 +310,7 @@ export function BreedComposition({
                 onClick={() => void drop(share)}
                 className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
               >
-                <span aria-hidden="true">×</span>
+                <X aria-hidden="true" size={16} />
               </button>
             </div>
           ))}

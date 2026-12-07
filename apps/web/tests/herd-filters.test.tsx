@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -167,7 +167,9 @@ describe("the herd list", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: /^Cattle/ })).toBeInTheDocument();
-    expect(screen.getByText("2 head")).toBeInTheDocument();
+    // The head is said once in the header and again over the group it is
+    // listed under (a "Needs attention" group shows its own count now).
+    expect(screen.getAllByText("2 head").length).toBeGreaterThan(0);
 
     // Two add buttons are drawn — the header one for a laptop, the floating
     // one for a phone — and CSS decides which shows. Either opens the same.
@@ -175,16 +177,35 @@ describe("the herd list", () => {
     expect(screen.getByRole("dialog", { name: "Add animal" })).toBeInTheDocument();
   });
 
-  it("toggles a class from the chip row and back", async () => {
+  it("narrows the herd to one class from Filters, and back again", async () => {
+    // A bull makes the class worth choosing: the two cows are heifers by
+    // age, so on their own they would all fall in one class.
+    const ORION = { ...animal("Orion"), sex: "male" } as Animal;
+    stored.current = { ...stored.current, animals: [ANDROMEDA, CASSIOPEIA, ORION] };
     view();
 
-    const heifers = screen.getByRole("button", { name: /^Heifers/ });
-    await userEvent.click(heifers);
-    expect(heifers).toHaveAttribute("aria-pressed", "true");
+    // The class is a select inside the Filters panel, with each class's count.
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    const cls = screen.getByLabelText("Class");
+    const bulls = within(cls).getByRole("option", { name: /^Bull/ }).getAttribute("value") ?? "";
+    await userEvent.selectOptions(cls, bulls);
+    await userEvent.click(screen.getByRole("button", { name: "Show 1" }));
 
-    // Pressing the one already on goes back to the whole herd.
-    await userEvent.click(heifers);
-    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Andromeda/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
+
+    // Back to every class: the panel's own Clear filters, as the placeholder
+    // row is only the empty state and cannot be picked once a class is on.
+    await userEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show 3" }));
+
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 });
 

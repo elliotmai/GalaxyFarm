@@ -10,10 +10,11 @@ import {
   optionLabel,
   PageBody,
   PageHeader,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
+  StatusChip,
   TextInput,
   useConfirmDelete,
   useToast,
@@ -171,10 +172,12 @@ export function CattleCandidatesScreen({
     if (on === undefined) return undefined;
     const days = daysUntil(on, now);
     if (days < 0) return undefined;
+    // The word says how long is left; the chip's kind says how urgent it is.
     return (
-      <Pill tone={days <= 3 ? "danger" : days <= 14 ? "action" : "neutral"} dot={days <= 3}>
-        {days === 0 ? "today" : `${days} d`}
-      </Pill>
+      <StatusChip
+        kind={days <= 3 ? "overdue" : days <= 14 ? "due" : "neutral"}
+        label={days === 0 ? "Today" : `${days} d left`}
+      />
     );
   };
 
@@ -280,7 +283,7 @@ export function CattleCandidatesScreen({
           )}
 
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonScreen stats={0} rows={4} />
           ) : shown.length === 0 ? (
             <EmptyState
               title={candidates.length === 0 ? "Nothing under consideration" : "None here"}

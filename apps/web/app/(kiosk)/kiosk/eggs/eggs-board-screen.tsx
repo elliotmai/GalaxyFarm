@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import { PageBody, Select, useToast } from "@galaxy-farm/ui";
 import { dayKey, type Ulid } from "@galaxy-farm/core";
@@ -72,6 +73,11 @@ export function EggsBoardScreen({
     .filter((log) => dayKey(log.collectedOn) === today)
     .filter((log) => selected === undefined || log.flockId === selected)
     .reduce((sum, log) => sum + log.total, 0);
+  const weekStart = dayKey(new Date(Date.now() - 6 * 86_400_000));
+  const weekTotal = logs
+    .filter((log) => dayKey(log.collectedOn) >= weekStart)
+    .filter((log) => selected === undefined || log.flockId === selected)
+    .reduce((sum, log) => sum + log.total, 0);
 
   const adjust = (by: number) =>
     setCount((current) => Math.min(MAX_KIOSK_EGG_COUNT, Math.max(0, current + by)));
@@ -102,7 +108,7 @@ export function EggsBoardScreen({
         back={returnTo !== undefined && returnTo !== "hive"}
         {...(returnTo === undefined || returnTo === "hive" ? {} : { backTo: returnTo })}
         title="Egg Quick-Entry"
-        fact={logsLoading ? "…" : `${todayTotal} collected today`}
+        fact={logsLoading ? "…" : `${todayTotal} collected today · ${weekTotal} in the last 7 days`}
       />
 
       {flocksLoading || store === undefined ? (
@@ -121,9 +127,7 @@ export function EggsBoardScreen({
           ) : null}
 
           <div className="gf-kiosk-egg-count" aria-live="polite">
-            <p className="gf-kiosk-egg-count__n" aria-label={`${count} eggs`}>
-              {count}
-            </p>
+            <p className="gf-kiosk-egg-count__n">{count}</p>
             <p className="text-muted">{count === 1 ? "egg" : "eggs"} in this collection</p>
           </div>
 
@@ -135,7 +139,9 @@ export function EggsBoardScreen({
               aria-label="One fewer"
               className="gf-kiosk-egg-button"
             >
-              <span className="gf-kiosk-egg-button__plus">−1</span>
+              <span className="gf-kiosk-egg-button__plus">
+                <Minus aria-hidden size={36} weight="bold" />1
+              </span>
             </button>
             {STEPS.map((step) => (
               <button
@@ -146,7 +152,10 @@ export function EggsBoardScreen({
                 aria-label={`Add ${step}`}
                 className="gf-kiosk-egg-button"
               >
-                <span className="gf-kiosk-egg-button__plus">+{step}</span>
+                <span className="gf-kiosk-egg-button__plus">
+                  <Plus aria-hidden size={36} weight="bold" />
+                  {step}
+                </span>
               </button>
             ))}
           </div>

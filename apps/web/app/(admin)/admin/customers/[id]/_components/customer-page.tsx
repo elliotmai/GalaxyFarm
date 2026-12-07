@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
 
 import { Button, EmptyState, PageBody, PageHeader, buttonClass } from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
@@ -43,10 +43,10 @@ type Tab = "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "r
 const PAGE = 60;
 
 const shortDate = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 const dateWords = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 function Fact({
   label,
@@ -128,7 +128,7 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
               aria-hidden="true"
               className="text-muted transition-transform group-open:rotate-90"
             >
-              ›
+              <CaretRight aria-hidden focusable="false" size="1em" weight="bold" />
             </span>
           </summary>
           <ul className="flex flex-col gap-1.5 px-3 pb-3">
@@ -237,7 +237,9 @@ export function CustomerPage({
   );
   const [tab, setTab] = useState<Tab>("herd");
   const [editing, setEditing] = useState(false);
-  const now = useMemo(() => new Date(), []);
+  // The clock is read after mount, so server and first client render agree.
+  const [now, setNow] = useState<Date>(() => new Date(0));
+  useEffect(() => setNow(new Date()), []);
 
   const contact = contacts.find((held) => held.id === contactId && held.deletedAt === undefined);
   const profile = useMemo(
@@ -317,12 +319,14 @@ export function CustomerPage({
     .join(" · ");
 
   const tabs: readonly { key: Tab; label: string; count?: number }[] = [
-    { key: "herd", label: "Herd", count: profile.herd.length },
-    { key: "visits", label: "Visits", count: of("visit").length },
+    // The four that matter first: their cattle, breeding, invoices and semen.
+    // Visits, health, to-check and notes follow, unchanged.
+    { key: "herd", label: "Cattle", count: profile.herd.length },
     { key: "breeding", label: "Breeding", count: of("breeding").length },
-    { key: "health", label: "Health", count: of("health").length },
-    { key: "semen", label: "Semen", count: profile.semen.length + of("semen").length },
     { key: "invoices", label: "Invoices", count: mine.length },
+    { key: "semen", label: "Semen", count: profile.semen.length + of("semen").length },
+    { key: "visits", label: "Visits", count: of("visit").length },
+    { key: "health", label: "Health", count: of("health").length },
     ...(profile.reviews.length === 0
       ? []
       : [{ key: "review" as const, label: "To check", count: profile.reviews.length }]),
@@ -369,20 +373,21 @@ export function CustomerPage({
 
       <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
         <Fact
-          label="Herd on file"
-          value={`${profile.herd.length} head`}
-          hint={profile.headHere === 0 ? "None here now" : `${profile.headHere} here now`}
+          label="Head here now"
+          value={`${profile.headHere}`}
+          hint={`${profile.herd.length} on file`}
         />
         <Fact
           label="Picking up"
           value={profile.nextPickUp === undefined ? "—" : dateWords(profile.nextPickUp)}
         />
         <Fact
-          label="Invoices to enter"
+          label="Not entered in QuickBooks"
           value={profile.toEnterCount === 0 ? "None" : dollars(profile.toEnterCents)}
+          hint={profile.toEnterCount === 0 ? undefined : `${profile.toEnterCount} to enter`}
           warn={profile.toEnterCount > 0}
         />
-        <Fact label="Semen in our tank" value={`${profile.straws} straws`} />
+        <Fact label="Straws stored" value={`${profile.straws}`} hint="In our tank" />
       </div>
 
       <div

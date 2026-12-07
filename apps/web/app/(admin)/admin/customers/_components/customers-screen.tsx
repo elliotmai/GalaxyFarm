@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
@@ -38,8 +38,8 @@ type Filter = "all" | "here" | "bill" | "review" | "none" | "blocked";
 
 const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "here", label: "On the farm now" },
-  { key: "bill", label: "Invoice to enter" },
+  { key: "here", label: "Here" },
+  { key: "bill", label: "To enter" },
   { key: "review", label: "To check" },
   { key: "none", label: "No cattle yet" },
   { key: "blocked", label: "Do not book" },
@@ -67,13 +67,22 @@ function herdLine(profile: CustomerProfile): string {
 }
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** The jump key for a sort key: its first letter, or "other" for a name that starts with a digit or symbol. */
+const OTHER_LETTER = "other";
+function letterKey(sortKey: string): string {
+  const first = sortKey.trim().charAt(0).toUpperCase();
+  return /[A-Z]/.test(first) ? first : OTHER_LETTER;
 }
 
 interface Row {
   readonly contact: Contact;
   readonly profile: CustomerProfile;
   readonly animals: readonly Animal[];
+  /** The letter the list is sorted under (last name), for the letter jumps. */
+  readonly letter: string;
 }
 
 export function CustomersScreen({
@@ -95,7 +104,9 @@ export function CustomersScreen({
   const { records: reviews } = useRecords<HistoryReviewItem>("historyReviewItems", query);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const now = useMemo(() => new Date(), []);
+  // The clock is read after mount, so server and first client render agree.
+  const [now, setNow] = useState<Date>(() => new Date(0));
+  useEffect(() => setNow(new Date()), []);
 
   const rows = useMemo<readonly Row[]>(() => {
     const ids = new Set(zntCustomerIds({ dropOffs, semen, animals }));
@@ -108,6 +119,7 @@ export function CustomersScreen({
       .filter((contact) => contact.deletedAt === undefined)
       .filter((contact) => contact.tags.includes("customer") || ids.has(contact.id))
       .map((contact) => ({
+        letter: letterKey(sortKey(contact)),
         contact,
         animals: animals.filter(
           (animal) => animal.ownerId === contact.id && animal.deletedAt === undefined,
@@ -156,6 +168,13 @@ export function CustomersScreen({
     (key === "blocked" && row.contact.doNotBook === true);
 
   const shown = rows.filter((row) => matches(row) && passes(row, filter));
+  // Letter jumps: only the letters the list has, and the first row under each.
+  const letters = [...new Set(shown.map((row) => row.letter))];
+  const firstRow = new Map<Ulid, string>();
+  for (const letter of letters) {
+    const first = shown.find((row) => row.letter === letter);
+    if (first !== undefined) firstRow.set(first.contact.id, letter);
+  }
   const hereCount = rows.filter((row) => row.profile.headHere > 0).length;
   // Every open item, including any with no owner, which no customer's row can
   // carry: the count says what is waiting, the rows say whose it is.
@@ -211,6 +230,20 @@ export function CustomersScreen({
         })}
       </div>
 
+      {letters.length > 1 ? (
+        <nav aria-label="Jump to a letter" className="flex flex-wrap gap-1">
+          {letters.map((letter) => (
+            <a
+              key={letter}
+              href={`#customers-${letter}`}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-density px-2 font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+            >
+              {letter === OTHER_LETTER ? "#" : letter}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+
       {loading ? (
         <p className="text-muted">Loading customers…</p>
       ) : shown.length === 0 ? (
@@ -233,7 +266,11 @@ export function CustomersScreen({
               ...new Set(theirs.map((a) => a.tagColor).filter((c) => c !== undefined)),
             ].slice(0, 4);
             return (
-              <li key={contact.id} className="flex items-center bg-panel">
+              <li
+                key={contact.id}
+                id={firstRow.has(contact.id) ? `customers-${firstRow.get(contact.id)}` : undefined}
+                className="flex scroll-mt-20 items-center bg-panel"
+              >
                 <Link
                   href={`/admin/customers/${contact.id}`}
                   className="flex min-h-[76px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"

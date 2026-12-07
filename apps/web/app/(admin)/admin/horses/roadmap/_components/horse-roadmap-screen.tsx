@@ -11,7 +11,7 @@ import {
   optionLabel,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -378,13 +378,11 @@ export function HorseRoadmapScreen({
                     ]}
                     chip={
                       overBudget === true ? (
-                        <Pill tone="danger">Over budget</Pill>
+                        <StatusChip kind="overdue" label="Over budget" />
                       ) : overdue ? (
-                        <Pill tone="danger" dot>
-                          Overdue
-                        </Pill>
+                        <StatusChip kind="overdue" label="Overdue" />
                       ) : live.length === 0 ? (
-                        <Pill tone="action">Not started</Pill>
+                        <StatusChip kind="due" label="Not started" />
                       ) : undefined
                     }
                   />
@@ -425,9 +423,10 @@ export function HorseRoadmapScreen({
                   ]}
                   chip={
                     item.status === "open" ? undefined : (
-                      <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                        {capitalize(item.status.replace(/_/g, " "))}
-                      </Pill>
+                      <StatusChip
+                        kind={item.status === "achieved" ? "done" : "neutral"}
+                        label={capitalize(item.status.replace(/_/g, " "))}
+                      />
                     )
                   }
                 />
@@ -454,9 +453,10 @@ export function HorseRoadmapScreen({
                   onOpen={() => setLooked(item.id)}
                   line={[TYPE_LABEL[item.type], item.detail]}
                   chip={
-                    <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                      {capitalize(item.status)}
-                    </Pill>
+                    <StatusChip
+                      kind={item.status === "achieved" ? "done" : "neutral"}
+                      label={capitalize(item.status)}
+                    />
                   }
                 />
               ))}

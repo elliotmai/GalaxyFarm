@@ -12,9 +12,9 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
   Section,
   Select,
+  StatusChip,
   TextArea,
   useToast,
 } from "@galaxy-farm/ui";
@@ -163,11 +163,11 @@ export function FlockRecordScreen({
 
   // The flock row's one chip, worked out the same way.
   const chip = !flock.active ? (
-    <Pill tone="neutral">Switched off</Pill>
+    <StatusChip kind="neutral" label="Switched off" />
   ) : count === 0 ? (
-    <Pill tone="danger">Empty</Pill>
+    <StatusChip kind="overdue" label="Empty" />
   ) : coop === undefined ? (
-    <Pill tone="danger">No coop</Pill>
+    <StatusChip kind="due" label="No coop" />
   ) : undefined;
 
   const peak = trend.days.reduce((most, day) => Math.max(most, day.total), 0);
@@ -368,7 +368,14 @@ function FlockItem({ row }: { readonly row: FlockRow }) {
       }
       line={row.line}
       notes={row.notes}
-      chip={row.chip === undefined ? undefined : <Pill tone={row.chip.tone}>{row.chip.label}</Pill>}
+      chip={
+        row.chip === undefined ? undefined : (
+          <StatusChip
+            kind={row.chip.tone === "danger" ? "overdue" : "info"}
+            label={row.chip.label}
+          />
+        )
+      }
     />
   );
 }

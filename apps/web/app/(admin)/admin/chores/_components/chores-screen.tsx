@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { Button, Meter, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   choreDaySheet,
@@ -110,16 +111,18 @@ export function ChoresScreen({
     { id: "templates", label: "Templates" },
   ];
 
-  // The tiles and the progress bar this used to carry, said as the header's
-  // one line of facts. Overdue only when there is some: "0 overdue" on a
-  // good day is a number that teaches people to skip the line.
+  // The header says the day; the meter says how far through it the list is.
+  // Overdue only when there is some: "0 overdue" on a good day is a number
+  // that teaches people to skip the line.
   const facts = [
-    date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
-    progress.total === 0 ? "Nothing on the list" : `${progress.done} of ${progress.total} done`,
+    // Pinned locale: the header is server-rendered, and a browser that formats
+    // differently from the server (Mon, 7 Dec vs Mon, Dec 7) throws a hydration error.
+    date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }),
     progress.overdue === 0 ? undefined : `${progress.overdue} overdue`,
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
+  const share = progress.total === 0 ? 0 : progress.done / progress.total;
 
   return (
     <PageBody>
@@ -133,17 +136,28 @@ export function ChoresScreen({
               onClick={() => setOffset(offset - 1)}
               disabled={loading}
             >
-              ‹
+              <CaretLeft aria-hidden size={18} weight="bold" />
             </Button>
             <Button onClick={() => setOffset(0)} disabled={offset === 0}>
               Today
             </Button>
             <Button aria-label="Next day" onClick={() => setOffset(offset + 1)} disabled={loading}>
-              ›
+              <CaretRight aria-hidden size={18} weight="bold" />
             </Button>
           </div>
         }
       />
+
+      {progress.total === 0 ? null : (
+        <div className="pt-density">
+          <Meter
+            label={`${day}, feeding and chores`}
+            detail={`${progress.done} of ${progress.total} done`}
+            value={share}
+            tone={progress.overdue > 0 ? "danger" : "action"}
+          />
+        </div>
+      )}
 
       <Tabs tabs={tabs} label="Chores">
         {(active) => (
