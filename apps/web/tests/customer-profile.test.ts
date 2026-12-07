@@ -145,7 +145,9 @@ describe("breedings", () => {
     const records = {
       ...empty,
       animals: [cow("a1")],
-      breedings: [{ ...base, id: "b1", damId: "a1", method: "AI", date: new Date("2026-02-15T00:00:00Z") }] as never,
+      breedings: [
+        { ...base, id: "b1", damId: "a1", method: "AI", date: new Date("2026-02-15T00:00:00Z") },
+      ] as never,
       history: [
         {
           ...base,
