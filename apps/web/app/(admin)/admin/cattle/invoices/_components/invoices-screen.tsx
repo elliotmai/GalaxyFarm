@@ -16,6 +16,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { fromDollars, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -71,7 +72,11 @@ export function InvoicesScreen({
   const [openId, setOpenId] = useState<Ulid | undefined>(
     (params.get("draft") as Ulid | null) ?? undefined,
   );
-  const [statusFilter, setStatusFilter] = useState<"all" | InvoiceStatus>("all");
+  const [statusFilter, setStatusFilter] = useHashTab<"all" | InvoiceStatus>(
+    "status",
+    ["all", ...INVOICE_STATUSES],
+    "all",
+  );
   const nameOf = (id: Ulid) => contacts.find((contact) => contact.id === id)?.name ?? "Owner";
   const drafts = invoicing.drafts
     .filter((draft) => draft.deletedAt === undefined)

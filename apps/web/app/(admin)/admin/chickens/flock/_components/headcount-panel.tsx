@@ -12,6 +12,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { endOfDay, type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -353,7 +354,11 @@ export function HeadcountPanel({
   const [editing, setEditing] = useState<FlockAdjustment | undefined>();
   const [editDraft, setEditDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<string>(focusedFlockId ?? "all");
+  const [filter, setFilter] = useHashTab<string>(
+    "flock",
+    ["all", ...flocks.map((flock) => flock.id as string)],
+    focusedFlockId ?? "all",
+  );
 
   const flockName = (id: Ulid) => flocks.find((flock) => flock.id === id)?.name ?? "Unknown flock";
 

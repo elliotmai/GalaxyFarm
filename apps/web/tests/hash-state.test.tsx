@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,8 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HASH_EVENT,
   readHashValue,
+  SEARCH_HASH_LIMIT,
+  SEARCH_WRITE_DELAY_MS,
   setHashValue,
   Tabs,
+  useHashFlag,
+  useHashSearch,
   useHashTab,
   writeHashValue,
 } from "@galaxy-farm/ui";
@@ -281,5 +285,132 @@ describe("the Tabs strip", () => {
     );
     expect(html).toMatch(/aria-selected="true"[^>]*>Cattle</);
     expect(html).not.toContain("breeding</p>");
+  });
+});
+
+describe("writing a value", () => {
+  it("encodes the value, so a search with separators cannot split the hash", () => {
+    const body = writeHashValue("", "q", "tom & jerry = 1#2", []);
+    expect(body).toBe("q=tom%20%26%20jerry%20%3D%201%232");
+    expect(readHashValue(`#${body}`, "q")).toBe("tom & jerry = 1#2");
+  });
+
+  it("leaves plain ids as they are", () => {
+    expect(writeHashValue("", "status", "passed", [])).toBe("status=passed");
+    expect(writeHashValue("", undefined, "breeding", [])).toBe("breeding");
+  });
+});
+
+describe("useHashFlag", () => {
+  function Switch({ name }: { name: string }) {
+    const [on, set] = useHashFlag(name);
+    return (
+      <button type="button" aria-pressed={on} onClick={() => set(!on)}>
+        archived {on ? "on" : "off"}
+      </button>
+    );
+  }
+
+  it("writes key=on when switched on, and no part at all when switched off", async () => {
+    go("/admin/animals");
+    render(<Switch name="archived" />);
+    await userEvent.click(screen.getByRole("button", { name: "archived off" }));
+    expect(window.location.hash).toBe("#archived=on");
+    expect(screen.getByRole("button", { name: "archived on" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "archived on" }));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("opens on for a link that carries the switch", () => {
+    go("/admin/animals#archived=on");
+    render(<Switch name="archived" />);
+    expect(screen.getByRole("button", { name: "archived on" })).toBeInTheDocument();
+  });
+});
+
+describe("useHashSearch", () => {
+  function Search({ name = "q" }: { name?: string }) {
+    const [text, setText] = useHashSearch(name);
+    return (
+      <>
+        <label>
+          Find
+          <input value={text} onChange={(event) => setText(event.target.value)} />
+        </label>
+        <p>shown:{text}</p>
+      </>
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("narrows as you type, but writes the hash only after a pause", () => {
+    vi.useFakeTimers();
+    go("/admin/cattle");
+    render(<Search />);
+    const input = screen.getByLabelText("Find");
+    fireEvent.change(input, { target: { value: "Cas" } });
+    fireEvent.change(input, { target: { value: "Cass" } });
+    expect(screen.getByText("shown:Cass")).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_WRITE_DELAY_MS);
+    });
+    expect(window.location.hash).toBe("#q=Cass");
+  });
+
+  it("is seeded from the hash after mount, and clears its part when emptied", () => {
+    vi.useFakeTimers();
+    go("/admin/cattle#q=Orion");
+    render(<Search />);
+    expect(screen.getByText("shown:Orion")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "" } });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_WRITE_DELAY_MS);
+    });
+    expect(window.location.hash).toBe("");
+  });
+
+  it("removes its part rather than hold text longer than the limit", () => {
+    vi.useFakeTimers();
+    go("/admin/cattle#q=short");
+    render(<Search />);
+    const long = "x".repeat(SEARCH_HASH_LIMIT + 1);
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: long } });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_WRITE_DELAY_MS);
+    });
+    expect(window.location.hash).toBe("");
+    expect(screen.getByText(`shown:${long}`)).toBeInTheDocument();
+  });
+
+  it("follows Back, but leaves a foreign token alone", () => {
+    vi.useFakeTimers();
+    go("/x#token=abc&q=one");
+    render(<Search />);
+    expect(screen.getByText("shown:one")).toBeInTheDocument();
+    act(() => {
+      go("/x#token=abc&q=two");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(screen.getByText("shown:two")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "" } });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_WRITE_DELAY_MS);
+    });
+    expect(window.location.hash).toBe("#token=abc");
+  });
+
+  it("renders the empty box on the server, whatever the hash says", () => {
+    go("/x#q=Orion");
+    const html = renderToString(<Search />);
+    expect(html).toContain("shown:</p>");
   });
 });

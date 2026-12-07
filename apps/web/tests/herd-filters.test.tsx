@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import type { CattleProfile } from "@galaxy-farm/module-cattle";
@@ -272,6 +272,47 @@ describe("the customers' side", () => {
     expect(screen.getByRole("link", { name: /Edit in Butch Haney's herd/ })).toHaveAttribute(
       "href",
       `/admin/contacts?open=${OWNER}`,
+    );
+  });
+});
+
+describe("the herd in the hash", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("opens on the search the hash names, and writes what is typed after a pause", async () => {
+    window.history.replaceState(null, "", "/admin/cattle#q=Andromeda");
+    view();
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
+
+    const box = screen.getByPlaceholderText("Name, tag, color, owner, or notes");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Cass");
+    await waitFor(() => expect(window.location.hash).toBe("#q=Cass"));
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+  });
+
+  it("shows every pen when the hash names a pen this farm does not have", () => {
+    window.history.replaceState(null, "", "/admin/cattle#pen=01ARZ3NDEKTSV4RRFFQ69GNOPE");
+    view();
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+  });
+
+  it("sorts the papers table from the hash, and writes the sort on a header press", async () => {
+    window.history.replaceState(null, "", "/admin/cattle#layout=papers&sort=color&dir=desc");
+    view();
+    // The sorted column carries an arrow in its name, so match the start only.
+    const header = screen.getByRole("button", { name: /^Color/ });
+    expect(header).toHaveAttribute("aria-sort", "descending");
+
+    await userEvent.click(header);
+    expect(window.location.hash).toBe("#layout=papers&sort=color");
+    expect(screen.getByRole("button", { name: /^Color/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
     );
   });
 });

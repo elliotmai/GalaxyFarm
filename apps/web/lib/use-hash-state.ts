@@ -6,6 +6,9 @@
 export {
   readHashValue,
   setHashValue,
+  SEARCH_HASH_LIMIT,
+  useHashFlag,
+  useHashSearch,
   useHashTab,
   useHashValue,
   writeHashValue,

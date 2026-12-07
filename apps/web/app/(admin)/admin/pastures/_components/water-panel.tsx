@@ -13,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   coversToFit,
@@ -333,7 +334,7 @@ export function WaterPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>("water", ["", "out", "stowed", "cover"], "");
 
   /** The one line under a tank's name: what it is, its cover, what it serves. */
   function lineFor(source: WaterSource): string {

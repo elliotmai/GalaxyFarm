@@ -17,6 +17,9 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  useHashFlag,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -210,16 +213,19 @@ export function HerdScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // Everything that narrows the herd lives in the hash: `q` (search), `whose`,
+  // `layout`, and the filter fields `pen`, `status`, `sex`, `class`, `safety`,
+  // `withdrawn`, `unplaced`. Breed is the one left in memory: it is a name, and
+  // names never go in the address.
+  const [search, setSearch] = useHashSearch("q");
   /**
    * Our own cattle or the customers' boarded and bred ones. They are run as
    * two different jobs, so the herd is shown one side at a time. A pen is the
    * exception: whoever is standing in it is in it, so a pen shows both.
    */
-  const [whose, setWhose] = useState<Whose>("ours");
+  const [whose, setWhose] = useHashTab<Whose>("whose", ["ours", "customers"], "ours");
   /** The list, or the papers table (desktop; the list is what a phone shows). */
-  const [layout, setLayout] = useState<"list" | "papers">("list");
+  const [layout, setLayout] = useHashTab<"list" | "papers">("layout", ["list", "papers"], "list");
   // The search is done here, not in the store: it has to find a name with its
   // accents, a tag written as "tag 75", an owner, and cattle that have left.
   const searching = search.trim() !== "";
@@ -228,6 +234,55 @@ export function HerdScreen({
   // count that shrank while somebody typed a name would stop being a count.
   const { records: everyone } = useRecords<Animal>("animals", { propertyId });
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
+  const [breed, setBreed] = useState("");
+  const [zoneId, setZoneId] = useHashTab<string>(
+    "pen",
+    ["", ...zones.map((zone) => zone.id as string)],
+    "",
+  );
+  const [status, setStatus] = useHashTab<string>(
+    "status",
+    ["", ...STATUS_OPTIONS.map((option) => option.value)],
+    "",
+  );
+  const [sex, setSex] = useHashTab<string>(
+    "sex",
+    ["", ...SEX_OPTIONS.map((option) => option.value)],
+    "",
+  );
+  const [classKey, setClassKey] = useHashTab<string>(
+    "class",
+    ["", ...Object.keys(CATTLE_CLASS_LABELS)],
+    "",
+  );
+  const [safetyLevel, setSafetyLevel] = useHashTab<string>(
+    "safety",
+    ["", ...SAFETY_OPTIONS.map((option) => option.value)],
+    "",
+  );
+  const [withdrawnOnly, setWithdrawnOnly] = useHashFlag("withdrawn");
+  const [unplacedOnly, setUnplacedOnly] = useHashFlag("unplaced");
+  const filters: Filters = {
+    zoneId,
+    status,
+    sex,
+    cattleClass: classKey,
+    breed,
+    safetyLevel,
+    withdrawnOnly,
+    unplacedOnly,
+  };
+  /** The filter modal and the chips write through here, as they always did. */
+  function setFilters(next: Filters) {
+    setZoneId(next.zoneId);
+    setStatus(next.status);
+    setSex(next.sex);
+    setClassKey(next.cattleClass);
+    setBreed(next.breed);
+    setSafetyLevel(next.safetyLevel);
+    setWithdrawnOnly(next.withdrawnOnly);
+    setUnplacedOnly(next.unplacedOnly);
+  }
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   // Needed to see past a recipient to the donor: a donor whose every calf came

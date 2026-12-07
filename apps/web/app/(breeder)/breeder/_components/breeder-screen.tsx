@@ -5,7 +5,7 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentProps } from "react";
 
-import { Button, StatusChip } from "@galaxy-farm/ui";
+import { Button, StatusChip, useHashSearch } from "@galaxy-farm/ui";
 
 import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breeder/_actions";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
@@ -73,7 +73,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
 
   const cow = view.cows.find((candidate) => candidate.id === picked);
   // Ours first, then each owner's bunch: two owners can both have a 12.
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   const byOwner = new Map<string, BreederView["cows"][number][]>();
   for (const c of view.cows) {
     if (

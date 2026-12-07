@@ -11,6 +11,7 @@ import {
   Tabs,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   DEFAULT_RETENTION_DAYS,
@@ -169,7 +170,11 @@ export function TrashScreen({
   readonly propertyId: Ulid;
   readonly canPurge: boolean;
 }) {
-  const [scope, setScope] = useState<TrashScope>("animals");
+  const [scope, setScope] = useHashTab<TrashScope>(
+    "scope",
+    ["everything", "animals", "birds", "sales", "chores"],
+    "animals",
+  );
   const { store: local, syncNow } = useSyncEngine();
   // The deleted rows of every store in the chosen scope, read live: each store
   // reports on its own, and the list is the sum of what has reported so far.

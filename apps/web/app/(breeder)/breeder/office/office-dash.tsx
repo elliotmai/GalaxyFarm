@@ -23,7 +23,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import type { Unit } from "@galaxy-farm/core";
 import { BREEDING_DAYS, STEP_DAYS, groupDay, tankName } from "@galaxy-farm/module-cattle";
-import { Button, Modal, StatusChip, type StatusKind } from "@galaxy-farm/ui";
+import { Button, Modal, StatusChip, type StatusKind, useHashSearch } from "@galaxy-farm/ui";
 
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 import { EarTag } from "@/app/_components/ear-tag";
@@ -986,7 +986,7 @@ function TankSheet({
 }) {
   const tanks = useMemo(() => tanksOf(tank), [tank]);
   const [which, setWhich] = useState<string | undefined>(first);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const lines = tank
     .filter(

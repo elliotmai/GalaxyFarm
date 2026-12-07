@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import {
   displayNameOr,
@@ -25,7 +25,7 @@ import {
   type PapersRecord,
   type PapersSortKey,
 } from "@galaxy-farm/module-cattle";
-import { Button } from "@galaxy-farm/ui";
+import { Button, useHashTab } from "@galaxy-farm/ui";
 
 import { ownerNamesById } from "@/lib/cattle-names";
 import { animalHref } from "@/lib/animal-slug";
@@ -85,8 +85,13 @@ export function PapersTable({
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const owners = useMemo(() => ownerNamesById(contacts), [contacts]);
-  const [sortKey, setSortKey] = useState<PapersSortKey>("herdId");
-  const [direction, setDirection] = useState<"asc" | "desc">("asc");
+  // The sort lives in the hash as `sort` and `dir`; the defaults write nothing.
+  const [sortKey, setSortKey] = useHashTab<PapersSortKey>(
+    "sort",
+    COLUMNS.map((column) => column.key),
+    "herdId",
+  );
+  const [direction, setDirection] = useHashTab<"asc" | "desc">("dir", ["asc", "desc"], "asc");
 
   const rows: PapersRecord[] = useMemo(() => {
     const calved = damsThatHaveCalved(calvings, breedings);
@@ -141,7 +146,7 @@ export function PapersTable({
 
   function sortBy(key: PapersSortKey) {
     if (key === sortKey) {
-      setDirection((current) => (current === "asc" ? "desc" : "asc"));
+      setDirection(direction === "asc" ? "desc" : "asc");
     } else {
       setSortKey(key);
       setDirection("asc");

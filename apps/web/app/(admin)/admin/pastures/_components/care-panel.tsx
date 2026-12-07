@@ -14,6 +14,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   careHistoryFor,
@@ -136,7 +137,11 @@ export function CarePanel({
   const [editDraft, setEditDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useHashTab<string>(
+    "zone",
+    ["all", ...zones.map((zone) => zone.id as string)],
+    "all",
+  );
   /** Whether the log panel is open. The draft outlives it, on purpose — see `record`. */
   const [logging, setLogging] = useState(false);
   const formId = useId();

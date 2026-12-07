@@ -13,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -266,7 +267,11 @@ export function PlantsPanel({
   const [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<PlantPick | undefined>();
   const [note, setNote] = useState<string | undefined>();
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "crop",
+    ["", ...crops.map((crop) => crop.id as string)],
+    "",
+  );
 
   const cropById = useMemo(() => byId(crops), [crops]);
 

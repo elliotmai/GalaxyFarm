@@ -13,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -162,7 +163,11 @@ export function PlantingsPanel({
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** A chip from the row above the list; "" is everything not finished or failed. */
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "stage",
+    ["", "planned", "growing", "harvesting", "closed"],
+    "",
+  );
 
   const bedName = (id: Ulid | undefined) =>
     id === undefined ? "Indoors" : (byId(beds).get(id)?.name ?? "Unknown bed");

@@ -13,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -362,7 +363,11 @@ export function ZonesPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "zones",
+    ["", "alone", "resting", ...groupedZones(zones).map((entry) => entry.group?.id ?? "")],
+    "",
+  );
 
   const typeLabel = (zone: Pick<Zone, "type">) => zone.type.replace(/_/g, " ");
 

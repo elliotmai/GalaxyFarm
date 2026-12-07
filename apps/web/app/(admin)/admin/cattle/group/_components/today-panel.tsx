@@ -10,6 +10,7 @@ import {
   StatusChip,
   useToast,
   type StatusKind,
+  useHashSearch,
 } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
@@ -87,7 +88,7 @@ export function TodayPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
 function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now: Date }) {
   const { show } = useToast();
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   const heading =
     job.kind === "steps"
       ? `${job.label}${job.late ? " (overdue)" : ""}`

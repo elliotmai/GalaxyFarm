@@ -19,6 +19,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -150,7 +151,7 @@ export function CattleCandidatesScreen({
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<Ulid | undefined>();
   const opened = candidates.find((candidate) => candidate.id === openId);
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useHashTab<View>("status", VIEW_IDS, "all");
 
   const cheapest = open
     .map((candidate) => totalAcquisitionCost(candidate))
@@ -394,6 +395,9 @@ const LIST =
 
 /** The status views offered as chips; pressing the one that is on goes back to all. */
 type View = "all" | "open" | "purchased" | "passed";
+
+/** The `status` key in the hash; the default (all) writes nothing. */
+const VIEW_IDS: readonly View[] = ["all", "open", "purchased", "passed"];
 
 const VIEWS: readonly { readonly key: View; readonly label: string }[] = [
   { key: "open", label: "Open" },

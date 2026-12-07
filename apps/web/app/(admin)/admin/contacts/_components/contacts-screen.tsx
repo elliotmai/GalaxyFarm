@@ -19,6 +19,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
 } from "@galaxy-farm/ui";
 import {
   CONTACT_TAGS,
@@ -179,7 +180,7 @@ export function ContactsScreen({
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHashSearch("q");
   const [tagFilter, setTagFilter] = useState<string>("");
   const [draft, setDraft] = useState<ContactDraft | undefined>();
   const [editing, setEditing] = useState<Contact | undefined>();

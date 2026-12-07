@@ -3,7 +3,7 @@
 import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, Pill, Section, useToast, useHashSearch } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
@@ -44,7 +44,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const [choosing, setChoosing] = useState(false);
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   // The text, shown to select by hand when the browser would not copy it.
   const [unsent, setUnsent] = useState<string | undefined>(undefined);
   // The card opens above the whole tag grid, so a "Mark bred" tapped far down

@@ -54,6 +54,13 @@ describe("the link back", () => {
     );
   });
 
+  it("carries filters and searches in the hash too, encoded as they sit in the address", () => {
+    expect(shareUrl({ ...here, hash: "#stock=stale&q=tom%20jerry&sort=color&dir=desc" })).toBe(
+      "https://farm.test/admin/garden/seeds?q=1&shared=1#stock=stale&q=tom%20jerry&sort=color" +
+        "&dir=desc",
+    );
+  });
+
   it("has no hash when the page is on its default view", () => {
     expect(shareUrl({ ...here, hash: "" })).toBe(
       "https://farm.test/admin/garden/seeds?q=1&shared=1",

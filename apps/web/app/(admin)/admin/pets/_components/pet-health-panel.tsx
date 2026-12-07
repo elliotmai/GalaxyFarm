@@ -14,6 +14,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -152,7 +153,11 @@ export function PetHealthPanel({
   readonly actorId: Ulid;
 }) {
   const [editing, setEditing] = useState<HealthRecord | undefined>();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useHashTab<string>(
+    "pet",
+    ["all", ...pets.map((pet) => pet.id as string)],
+    "all",
+  );
   /** Whether the visit form is open — a side panel, so the history stays put. */
   const [recording, setRecording] = useState(false);
 

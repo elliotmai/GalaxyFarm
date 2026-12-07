@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * In-page views live in the URL hash (spec, "In-page views live in the URL hash").
@@ -17,8 +17,13 @@ import { useCallback, useSyncExternalStore } from "react";
  * Anything else in the hash (`token=...` for breeder and sign-in links) belongs
  * to somebody else and is never read, rewritten or removed.
  *
- * Values are stable tab ids, never names or tags (URLs use ids only). The
- * default view writes nothing, so the URL stays clean.
+ * Filters and sorts use the same grammar, with their own keys: a status
+ * chip is `status=open`, a sort is `sort=herdId&dir=desc`, a show-archived
+ * switch is `archived=on`, and a search box is `q=<text>`. Values are stable
+ * ids or enum values, never names or tags (URLs use ids only), and they are
+ * encoded on write, so a search with `&` or `=` in it cannot split a part.
+ * The default value writes nothing, so the URL stays clean; a value the
+ * screen does not know falls back to the default.
  */
 
 /** Dispatched after we write, because `replaceState` fires no event itself. */
@@ -69,7 +74,10 @@ export function writeHashValue(
     if (key === undefined) return !ownIds.includes(decode(partValue));
     return false;
   });
-  if (value !== undefined) kept.push(key === undefined ? value : `${key}=${value}`);
+  if (value !== undefined) {
+    const encoded = encodeURIComponent(value);
+    kept.push(key === undefined ? encoded : `${key}=${encoded}`);
+  }
   return kept.join("&");
 }
 
@@ -139,4 +147,71 @@ export function useHashTab<T extends string>(
     [key, fallback, ids.join("\u0000")],
   );
   return [active, select] as const;
+}
+
+/** The longest search text that is written to the hash; longer text is not. */
+export const SEARCH_HASH_LIMIT = 40;
+
+/** Debounce for search writes, so typing does not rewrite the URL per key. */
+export const SEARCH_WRITE_DELAY_MS = 300;
+
+/**
+ * An on/off switch in the hash, such as "show the ones no longer here". On is
+ * `key=on`; off is no part at all.
+ */
+export function useHashFlag(key: string): readonly [boolean, (on: boolean) => void] {
+  const [active, select] = useHashTab(key, ["on"], "off");
+  const set = useCallback((on: boolean) => select(on ? "on" : "off"), [select]);
+  return [active === "on", set] as const;
+}
+
+/**
+ * A search box whose text lives in the hash under `key` (conventionally `q`).
+ *
+ * The input is controlled by local state, so typing is never fought over. The
+ * text narrows the list as it is typed; the hash is written only after a pause
+ * (`SEARCH_WRITE_DELAY_MS`), with `replaceState`. Text longer than
+ * `SEARCH_HASH_LIMIT` is kept on screen but not written, and the part is
+ * removed rather than left holding a stale prefix. The text is seeded from the
+ * hash after mount, and re-read only when the hash changes to something this
+ * box did not write (Back, or a link opened in the same tab), so a write can
+ * never overwrite text that is mid-typing.
+ */
+export function useHashSearch(
+  key: string,
+  limit: number = SEARCH_HASH_LIMIT,
+): readonly [string, (text: string) => void] {
+  const fromHash = useHashValue(key) ?? "";
+  const [text, setText] = useState(fromHash);
+  const lastWritten = useRef<string>("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    if (fromHash === lastWritten.current) return;
+    lastWritten.current = fromHash;
+    setText(fromHash);
+  }, [fromHash]);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const update = useCallback(
+    (next: string) => {
+      setText(next);
+      if (timer.current !== undefined) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        const trimmed = next.trim();
+        const value = trimmed.length > limit ? "" : trimmed;
+        lastWritten.current = value;
+        setHashValue(key, value === "" ? undefined : value);
+      }, SEARCH_WRITE_DELAY_MS);
+    },
+    [key, limit],
+  );
+
+  return [text, update] as const;
 }

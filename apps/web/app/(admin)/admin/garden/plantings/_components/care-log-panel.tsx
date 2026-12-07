@@ -12,6 +12,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -251,7 +252,11 @@ export function CareLogPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "care",
+    ["", ...CARE_ACTION_OPTIONS.map((option) => option.value)],
+    "",
+  );
 
   if (loading) return <p className="text-muted">Loading the care log…</p>;
 

@@ -19,6 +19,7 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -117,7 +118,7 @@ export function HealthScreen({
   const [panel, setPanel] = useState<"closed" | "new" | HealthRecord>(
     prefilledAnimal === "" ? "closed" : "new",
   );
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useHashTab<Filter>("filter", Object.keys(FILTERS) as Filter[], "all");
 
   // Every cow with an unexpired withdrawal, from the domain rather than from a
   // filter written here — the same function the sale screen will ask.

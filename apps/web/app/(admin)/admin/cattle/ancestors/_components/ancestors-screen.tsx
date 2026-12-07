@@ -22,6 +22,8 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -148,7 +150,36 @@ export function AncestorsScreen({
   const source = usePedigreeSource({ animals, profiles, outsiders });
 
   const [editing, setEditing] = useState<ExternalAnimal | undefined>();
-  const [filter, setFilter] = useState<AncestorFilter>(NO_FILTER);
+  // Search, sex, usage and papers live in the hash (`q`, `sex`, `usage`,
+  // `papers`). The association and breed are left in memory: they are codes and
+  // names, and neither goes in the address.
+  const [search, setSearch] = useHashSearch("q");
+  const [sex, setSex] = useHashTab<AncestorFilter["sex"]>(
+    "sex",
+    ["all", "male", "female", "unknown"],
+    "all",
+  );
+  const [usage, setUsage] = useHashTab<AncestorFilter["usage"]>(
+    "usage",
+    ["all", "used", "unused"],
+    "all",
+  );
+  const [papers, setPapers] = useHashTab<AncestorFilter["papers"]>(
+    "papers",
+    ["all", "registered", "multiple", "unregistered"],
+    "all",
+  );
+  const [association, setAssociation] = useState(NO_FILTER.association);
+  const [breed, setBreed] = useState(NO_FILTER.breed);
+  const filter: AncestorFilter = { search, sex, association, breed, usage, papers };
+  function setFilter(next: AncestorFilter) {
+    setSearch(next.search);
+    setSex(next.sex);
+    setAssociation(next.association);
+    setBreed(next.breed);
+    setUsage(next.usage);
+    setPapers(next.papers);
+  }
   /** The one being checked against its association, if any. */
   const [checking, setChecking] = useState<ExternalAnimal | undefined>();
   /** The one being kept, when two records for one animal are being joined. */

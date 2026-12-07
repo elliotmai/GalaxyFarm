@@ -24,6 +24,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -144,6 +145,9 @@ function isOpen(candidate: PurchaseCandidate): boolean {
 /** The status chips: the views of the comparison that get asked for. */
 type View = "all" | "open" | "ask" | "passed";
 
+/** The `status` key in the hash; the default (all) writes nothing. */
+const VIEW_IDS: readonly View[] = ["all", "open", "ask", "passed"];
+
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
@@ -233,7 +237,7 @@ export function HorseCandidatesScreen({
   const [editing, setEditing] = useState<PurchaseCandidate | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useHashTab<View>("status", VIEW_IDS, "all");
   /** The candidate whose panel is open, by id so it reads live. */
   const [looked, setLooked] = useState<Ulid | undefined>();
 

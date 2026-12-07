@@ -16,6 +16,7 @@ import {
   Tile,
   useToast,
   type Column,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -111,7 +112,11 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { show } = useToast();
   const now = new Date();
 
-  const [period, setPeriod] = useState<string>("365");
+  const [period, setPeriod] = useHashTab<string>(
+    "period",
+    PERIODS.map((entry) => entry.value),
+    "365",
+  );
   const [from, setFrom] = useState(() => dateInput(new Date(now.getTime() - 365 * 86_400_000)));
   const [to, setTo] = useState(() => dateInput(now));
 

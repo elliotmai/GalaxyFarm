@@ -5,7 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
-import { EmptyState, PageBody, PageHeader, TextInput, buttonClass } from "@galaxy-farm/ui";
+import {
+  EmptyState,
+  PageBody,
+  PageHeader,
+  TextInput,
+  buttonClass,
+  useHashSearch,
+  useHashTab,
+} from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
@@ -107,8 +115,13 @@ export function CustomersScreen({
   const { records: reviews } = useRecords<HistoryReviewItem>("historyReviewItems", query);
   // Calves on the farm, by the customer who owns them, for the count on each row.
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  // Search text and the chip live in the hash (`q`, `filter`).
+  const [search, setSearch] = useHashSearch("q");
+  const [filter, setFilter] = useHashTab<Filter>(
+    "filter",
+    FILTERS.map(({ key }) => key),
+    "all",
+  );
   // The clock is read after mount, so server and first client render agree.
   const [now, setNow] = useState<Date>(() => new Date(0));
   useEffect(() => setNow(new Date()), []);

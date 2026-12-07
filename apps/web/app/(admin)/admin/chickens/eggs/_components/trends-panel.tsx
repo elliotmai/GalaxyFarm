@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { EmptyState, Meter, StatRow, Tile } from "@galaxy-farm/ui";
+import { EmptyState, Meter, StatRow, Tile, useHashTab } from "@galaxy-farm/ui";
 import { addCalendarDays, endOfDay, startOfDay } from "@galaxy-farm/core";
 import {
   breakdownTotals,
@@ -71,7 +71,11 @@ export function TrendsPanel({
   /** The flock to open on — a flock's page links here with its own id. */
   readonly initialFlockId?: string;
 }) {
-  const [period, setPeriod] = useState<Period>("day");
+  const [period, setPeriod] = useHashTab<Period>(
+    "period",
+    PERIODS.map((entry) => entry.value),
+    "day",
+  );
   const [flockId, setFlockId] = useState(initialFlockId ?? "all");
 
   const chosen = flocks.find((flock) => flock.id === flockId);

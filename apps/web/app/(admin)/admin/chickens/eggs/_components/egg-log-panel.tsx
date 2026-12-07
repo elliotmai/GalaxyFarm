@@ -12,6 +12,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -76,7 +77,12 @@ export function EggLogPanel({
   const [editing, setEditing] = useState<EggLog | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState("all");
+  // `flock` in the hash: "none" is the cows-without-a-flock chip, "all" the default.
+  const [filter, setFilter] = useHashTab<string>(
+    "flock",
+    ["all", "none", ...flocks.map((flock) => flock.id as string)],
+    "all",
+  );
 
   const flockName = (id: Ulid | undefined) =>
     id === undefined ? undefined : flocks.find((flock) => flock.id === id)?.name;

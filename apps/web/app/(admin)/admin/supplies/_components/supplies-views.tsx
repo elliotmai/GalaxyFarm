@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
-import { Button, EmptyState, StatusChip, TextInput } from "@galaxy-farm/ui";
+import { Button, EmptyState, StatusChip, TextInput, useHashSearch } from "@galaxy-farm/ui";
 import {
   displayName,
   formatMoney,
@@ -96,7 +96,7 @@ export function ShelfTab({
   /** The row's Bought button: a purchase, started on this item. */
   readonly onBuy: (item: SupplyItem) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   // `now` is a new Date every render, so these are linear passes rather than
   // memos that would recompute anyway.
   const out = countByItem(currentlyAssigned(assignments, now));

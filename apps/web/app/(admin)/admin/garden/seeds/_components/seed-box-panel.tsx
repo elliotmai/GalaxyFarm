@@ -12,6 +12,8 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -211,9 +213,14 @@ export function SeedBoxPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [cropFilter, setCropFilter] = useState("");
+  // In the hash: `stock` (the chip), `q` (search), `crop` (the crop select).
+  const [filter, setFilter] = useHashTab<string>("stock", ["", "stale", "empty"], "");
+  const [search, setSearch] = useHashSearch("q");
+  const [cropFilter, setCropFilter] = useHashTab<string>(
+    "crop",
+    ["", ...crops.map((crop) => crop.id as string)],
+    "",
+  );
 
   if (loading) return <p className="text-muted">Loading the seed box…</p>;
 
