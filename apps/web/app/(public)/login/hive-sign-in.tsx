@@ -30,6 +30,16 @@ import { releaseSignIn, signInHeld } from "@/lib/sign-out-hold";
  * "Continue with Hive" button, so the form can sign in someone else.
  */
 export const HIVE_ORIGIN = "https://hive.flyingdoublemranch.com";
+// The dev and sandbox Hive (branch deploys of Hive's site) also frame this app and send its pass.
+const HIVE_ORIGINS = [
+  HIVE_ORIGIN,
+  "https://dev--fridge-board-7u23.netlify.app",
+  "https://sandbox--fridge-board-7u23.netlify.app",
+];
+const sayHello = () => {
+  // Only the real Hive (whichever address it is at) receives this; the rest are dropped.
+  for (const o of HIVE_ORIGINS) window.parent.postMessage({ type: "hive:hello", v: 1 }, o);
+};
 const HOPPED = "galaxyfarm.hiveHop";
 const SITE = "https://flyingdoublemranch.com";
 
@@ -123,14 +133,14 @@ export function HiveSignIn({ next }: { readonly next: string }) {
 
     if (window.parent !== window) {
       const onMessage = (event: MessageEvent) => {
-        if (event.origin !== HIVE_ORIGIN || event.source !== window.parent) return;
+        if (!HIVE_ORIGINS.includes(event.origin) || event.source !== window.parent) return;
         const data = event.data as { type?: unknown; pass?: unknown } | null;
         if (data?.type !== "hive:pass" || typeof data.pass !== "string") return;
         if (!held || wanted.current) once(data.pass);
         else setOffer({ kind: "frame", email: emailInPass(data.pass) });
       };
       window.addEventListener("message", onMessage);
-      window.parent.postMessage({ type: "hive:hello", v: 1 }, HIVE_ORIGIN);
+      sayHello();
       return () => window.removeEventListener("message", onMessage);
     }
 
@@ -175,7 +185,7 @@ export function HiveSignIn({ next }: { readonly next: string }) {
         }
         // Passes last two minutes, so ask Hive for a fresh one and use that.
         wanted.current = true;
-        window.parent.postMessage({ type: "hive:hello", v: 1 }, HIVE_ORIGIN);
+        sayHello();
       }}
     >
       {offer.kind === "frame" && offer.email !== undefined

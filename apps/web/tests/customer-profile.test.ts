@@ -87,3 +87,84 @@ describe("ordering by last name", () => {
     expect(rows.map((row) => row.name)).toEqual(["Dana Haney", "Jean Waller", "Mike Waller"]);
   });
 });
+
+describe("breedings", () => {
+  it("shows an imported breeding once, not as a record and again as an invoice event", () => {
+    const day = new Date("2026-06-06T00:00:00Z");
+    const records = {
+      ...empty,
+      animals: [cow("a1")],
+      breedings: [
+        {
+          ...base,
+          id: "b1",
+          damId: "a1",
+          method: "AI",
+          sireName: "Here I Am",
+          date: day,
+          notes: "From QuickBooks invoice 97",
+        },
+      ] as never,
+      history: [
+        {
+          ...base,
+          id: "h1",
+          ownerId: "c1",
+          animalId: "a1",
+          kind: "ai",
+          eventDate: day,
+          invoiceDate: day,
+          details: { sire: "Here I Am" },
+          qbDocNumber: "97",
+          uncertain: false,
+        },
+        {
+          ...base,
+          id: "h2",
+          ownerId: "c1",
+          animalId: "a1",
+          kind: "ai",
+          eventDate: new Date("2025-06-01T00:00:00Z"),
+          invoiceDate: day,
+          details: { sire: "Predator" },
+          qbDocNumber: "41",
+          uncertain: false,
+        },
+      ] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    const [member] = profile.herd;
+    expect(member?.breedings.map((row) => [row.bull, row.source])).toEqual([
+      ["Here I Am", "Invoice 97"],
+      ["Predator", "Invoice 41"],
+    ]);
+    expect(profile.timeline.filter((entry) => entry.kind === "breeding")).toHaveLength(2);
+  });
+
+  it("treats an invoice dated a day off a logged breeding as the same breeding", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1")],
+      breedings: [
+        { ...base, id: "b1", damId: "a1", method: "AI", date: new Date("2026-02-15T00:00:00Z") },
+      ] as never,
+      history: [
+        {
+          ...base,
+          id: "h1",
+          ownerId: "c1",
+          animalId: "a1",
+          kind: "ai",
+          eventDate: new Date("2026-02-14T00:00:00Z"),
+          invoiceDate: new Date("2026-02-14T00:00:00Z"),
+          details: { sire: "Tahoe" },
+          qbDocNumber: "82",
+          uncertain: false,
+        },
+      ] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.herd[0]?.breedings).toHaveLength(1);
+    expect(profile.timeline.filter((entry) => entry.kind === "breeding")).toHaveLength(1);
+  });
+});

@@ -37,10 +37,13 @@ import { useRecords } from "@/lib/local/use-records";
  * guessed. Entries that came from an invoice say which one.
  */
 
-type Tab = "herd" | "visits" | "breeding" | "health" | "invoices" | "review" | "notes";
+type Tab = "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "review" | "notes";
 
 /** Long histories draw this many entries, then offer the rest. */
 const PAGE = 60;
+
+const shortDate = (date: Date) =>
+  new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 const dateWords = (date: Date) =>
   new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -48,10 +51,12 @@ const dateWords = (date: Date) =>
 function Fact({
   label,
   value,
+  hint,
   warn = false,
 }: {
   readonly label: string;
   readonly value: string;
+  readonly hint?: string | undefined;
   readonly warn?: boolean;
 }) {
   return (
@@ -62,50 +67,101 @@ function Fact({
       >
         {value}
       </span>
+      {hint === undefined ? null : <span className="text-sm text-muted">{hint}</span>}
     </div>
   );
 }
 
 function CowCard({ member, label, now }: { member: HerdMember; label: string; now: Date }) {
-  const { animal, where } = member;
+  const { animal, where, breedings } = member;
   const swatch = animal.tagColor === undefined ? undefined : TAG_SWATCH[animal.tagColor];
   const facts = [animal.color, animal.breed, ageLabel(animal, now)]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
+  const away = where.kind === "gone" ? "Went home" : "At home";
   return (
-    <Link
-      href={animalHref(animal)}
-      className="flex min-h-[84px] items-center gap-3 rounded-density border border-rule bg-panel p-2.5 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-    >
-      <span
-        aria-hidden="true"
-        className="flex h-[62px] w-[54px] shrink-0 items-center justify-center rounded-t-md rounded-b-xl border border-ink/25 font-heading text-xl font-bold tabular-nums"
-        style={
-          swatch === undefined
-            ? { backgroundColor: "var(--gf-raised)" }
-            : { backgroundColor: swatch.bg, color: swatch.ink }
-        }
+    <div className="flex flex-col rounded-density border border-rule bg-panel">
+      <Link
+        href={animalHref(animal)}
+        className="flex min-h-[84px] items-center gap-3 rounded-density p-2.5 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        {animal.tagNumber ?? "–"}
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate font-semibold text-ink">{label}</span>
-        {facts === "" ? null : <span className="truncate text-sm text-muted">{facts}</span>}
         <span
-          className={`w-fit rounded-md px-2 py-0.5 text-sm font-semibold ${
-            where.kind === "here" ? "bg-calm/15 text-calm" : "bg-raised text-muted"
-          }`}
+          aria-hidden="true"
+          className="flex h-[62px] w-[54px] shrink-0 items-center justify-center rounded-t-md rounded-b-xl border border-ink/25 font-heading text-xl font-bold tabular-nums"
+          style={
+            swatch === undefined
+              ? { backgroundColor: "var(--gf-raised)" }
+              : { backgroundColor: swatch.bg, color: swatch.ink }
+          }
         >
-          {where.kind === "here"
-            ? "Here now"
-            : where.lastHere === undefined
-              ? where.kind === "gone"
-                ? "Went home"
-                : "At home"
-              : `${where.kind === "gone" ? "Went home" : "At home"}, last seen ${dateWords(where.lastHere)}`}
+          {animal.tagNumber ?? "–"}
         </span>
-      </span>
-    </Link>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate font-semibold text-ink">{label}</span>
+          {facts === "" ? null : <span className="truncate text-sm text-muted">{facts}</span>}
+          <span
+            className={`w-fit rounded-md px-2 py-0.5 text-sm font-semibold ${
+              where.kind === "here" ? "bg-calm/15 text-calm" : "bg-raised text-muted"
+            }`}
+          >
+            {where.kind === "here"
+              ? "Here now"
+              : where.lastHere === undefined
+                ? away
+                : `${away}, last seen ${dateWords(where.lastHere)}`}
+          </span>
+        </span>
+      </Link>
+      {breedings.length === 0 ? null : (
+        <details className="group border-t border-rule">
+          <summary className="flex min-h-target cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-action focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+            <span>
+              Bred {breedings.length} {breedings.length === 1 ? "time" : "times"}
+              <span className="font-normal text-muted">
+                {breedings[0]?.bull === undefined ? "" : `, last to ${breedings[0].bull}`}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="text-muted transition-transform group-open:rotate-90"
+            >
+              ›
+            </span>
+          </summary>
+          <ul className="flex flex-col gap-1.5 px-3 pb-3">
+            {breedings.map((row) => (
+              <li key={row.id} className="text-sm text-ink">
+                <span className="font-semibold tabular-nums">{dateWords(row.date)}</span>
+                {row.bull === undefined ? ", bull not recorded" : `, to ${row.bull}`}
+                {row.uncertain === true ? (
+                  <span className="ml-2 rounded bg-danger/10 px-1.5 text-xs font-semibold text-danger">
+                    Check
+                  </span>
+                ) : null}
+                {row.source === undefined ? null : (
+                  <span className="ml-2 rounded border border-dashed border-muted px-1.5 text-xs text-muted">
+                    {row.source}
+                  </span>
+                )}
+                {row.steps.length === 0 ? null : (
+                  <span className="mt-0.5 block text-muted">
+                    Breeding steps:{" "}
+                    {row.steps
+                      .map(
+                        (step) =>
+                          `${step.drug.replace(/^Other:/, "")}${
+                            step.date === undefined ? "" : ` ${shortDate(step.date)}`
+                          }`,
+                      )
+                      .join(", ")}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -242,7 +298,6 @@ export function CustomerPage({
   const here = sorted.filter((member) => member.where.kind === "here");
   const home = sorted.filter((member) => member.where.kind === "home");
   const gone = sorted.filter((member) => member.where.kind === "gone");
-  const current = profile.herd.length - gone.length;
   const mine = invoices
     .filter((draft) => draft.deletedAt === undefined && draft.ownerId === contact.id)
     .sort((a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime());
@@ -259,10 +314,11 @@ export function CustomerPage({
     .join(" · ");
 
   const tabs: readonly { key: Tab; label: string; count?: number }[] = [
-    { key: "herd", label: "Herd", count: current },
+    { key: "herd", label: "Herd", count: profile.herd.length },
     { key: "visits", label: "Visits", count: of("visit").length },
     { key: "breeding", label: "Breeding", count: of("breeding").length },
     { key: "health", label: "Health", count: of("health").length },
+    { key: "semen", label: "Semen", count: profile.semen.length + of("semen").length },
     { key: "invoices", label: "Invoices", count: mine.length },
     ...(profile.reviews.length === 0
       ? []
@@ -310,10 +366,9 @@ export function CustomerPage({
 
       <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
         <Fact
-          label="On the farm now"
-          value={
-            profile.headHere === 0 ? "None" : `${profile.headHere} of ${profile.herd.length} head`
-          }
+          label="Herd on file"
+          value={`${profile.herd.length} head`}
+          hint={profile.headHere === 0 ? "None here now" : `${profile.headHere} here now`}
         />
         <Fact
           label="Picking up"
@@ -384,7 +439,11 @@ export function CustomerPage({
             ) : profile.herd.length === 0 ? (
               <EmptyState
                 title="No cattle on file"
-                detail="Add their cows, or they appear here when they are put in a breeding group."
+                detail={
+                  profile.timeline.length > 0
+                    ? "Their invoices never name a cow. Their stays and breedings are under Visits and Breeding."
+                    : "Add their cows, or they appear here when they are put in a breeding group."
+                }
                 action={
                   <Button variant="primary" onClick={() => setEditing(true)}>
                     Add a cow
@@ -429,6 +488,60 @@ export function CustomerPage({
         ) : null}
         {tab === "health" ? (
           <Timeline entries={of("health")} empty="No shots or treatments recorded yet" />
+        ) : null}
+
+        {tab === "semen" ? (
+          <>
+            <section className="flex flex-col gap-2">
+              <h2 className="font-heading text-xl font-semibold text-ink">
+                In our tank
+                <span className="ml-2 font-sans text-base font-normal text-muted tabular-nums">
+                  {profile.straws} straws
+                </span>
+              </h2>
+              {profile.semen.length === 0 ? (
+                <EmptyState
+                  title="No straws of theirs in our tank"
+                  detail="Straws we hold for them show here with the tank and canister."
+                />
+              ) : (
+                <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+                  {profile.semen.map((line) => (
+                    <li key={line.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <span className="flex flex-col">
+                        <span className="font-semibold text-ink">{line.sireName}</span>
+                        <span className="text-sm text-muted">
+                          {[
+                            line.tank,
+                            line.canister === undefined ? undefined : `canister ${line.canister}`,
+                          ]
+                            .filter((part) => part !== undefined)
+                            .join(", ") || "Place not recorded"}
+                        </span>
+                      </span>
+                      <span className="font-heading text-xl font-semibold tabular-nums">
+                        {line.strawsOnHand}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="flex flex-col gap-2">
+              <h2 className="font-heading text-xl font-semibold text-ink">Storage charges</h2>
+              <Timeline
+                entries={of("semen").filter((entry) => entry.title === "Semen storage")}
+                empty="No storage charges on their invoices"
+              />
+            </section>
+            <section className="flex flex-col gap-2">
+              <h2 className="font-heading text-xl font-semibold text-ink">Semen bought</h2>
+              <Timeline
+                entries={of("semen").filter((entry) => entry.title !== "Semen storage")}
+                empty="No semen sales on their invoices"
+              />
+            </section>
+          </>
         ) : null}
 
         {tab === "invoices" ? (

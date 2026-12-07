@@ -49,6 +49,30 @@ describe("the way up", () => {
     expect(stuck).toEqual([]);
   });
 
+  it("sends a record back to the page it was opened from, when that is another family", () => {
+    const customer = "/admin/customers/01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    expect(parentOf("/admin/cattle/green-75", customer)).toEqual({
+      href: customer,
+      label: "Customer",
+    });
+    expect(parentOf("/admin/cattle/green-75", "/admin/business")).toEqual({
+      href: "/admin/business",
+      label: "Business",
+    });
+  });
+
+  it("falls back to the parent so Back never loops or strands", () => {
+    // Two cows that lead to each other: same family, so the parent wins.
+    expect(parentOf("/admin/cattle/a", "/admin/cattle/b")?.href).toBe("/admin/cattle");
+    // Itself, the Log, outside the admin, or nothing at all.
+    expect(parentOf("/admin/cattle/a", "/admin/cattle/a")?.href).toBe("/admin/cattle");
+    expect(parentOf("/admin/cattle/a", "/admin/log")?.href).toBe("/admin/cattle");
+    expect(parentOf("/admin/cattle/a", "/login")?.href).toBe("/admin/cattle");
+    expect(parentOf("/admin/cattle/a")?.href).toBe("/admin/cattle");
+    // A listed page (a tab) always goes to its room, wherever it was opened from.
+    expect(parentOf("/admin/cattle/health", "/admin/customers/x")?.href).toBe("/admin/animals");
+  });
+
   it("keeps a long name short", () => {
     expect(backLabel("A very long name for a page that keeps on going", "Back")).toHaveLength(32);
     expect(backLabel(undefined, "Back")).toBe("Back");

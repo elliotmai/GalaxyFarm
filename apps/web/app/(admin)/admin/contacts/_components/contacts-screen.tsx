@@ -42,6 +42,7 @@ import type { FeedPurchase } from "@galaxy-farm/module-feed";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { mergeOwner } from "@/app/(admin)/admin/requests/_components/customer-actions";
+import { byLastName, lastNameKey } from "@/lib/customer-profile";
 
 import { ContactDetail } from "@/app/(admin)/admin/contacts/_components/contact-detail";
 import {
@@ -214,6 +215,14 @@ export function ContactsScreen({
         : { name: "Could not save. Check the fields and try again." },
     );
   }
+
+  // "Add a customer" on the Customers screen lands here with the form open.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add") === "1") {
+      startAdd();
+      setDraft({ ...BLANK_CONTACT, tags: ["customer"] });
+    }
+  }, []);
 
   function startAdd() {
     setEditing(undefined);
@@ -674,8 +683,9 @@ export function ContactsScreen({
                 { value: "", label: "Choose a person" },
                 ...contacts
                   .filter((held) => held.id !== merging.id)
-                  .sort((left, right) => left.name.localeCompare(right.name))
-                  .map((held) => ({
+                  .map((held) => ({ held, key: lastNameKey(held), name: held.name }))
+                  .sort(byLastName)
+                  .map(({ held }) => ({
                     value: held.id,
                     label:
                       held.company === undefined ? held.name : `${held.name} (${held.company})`,

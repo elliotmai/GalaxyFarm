@@ -100,6 +100,19 @@ export function ChoresScreen({
     cattleFeedingKeys(plans, date),
   );
   const progress = choreProgress(sheet);
+  // One-off chores written down for a later day. Without this a chore dated
+  // tomorrow is on no screen today, and looks like it was never saved.
+  const horizon = addCalendarDays(today, 15);
+  const comingUp = tasks
+    .filter(
+      (task) =>
+        task.templateId === undefined &&
+        task.sourceKey === undefined &&
+        task.completedAt === undefined &&
+        startOfDay(task.dueAt) > date &&
+        task.dueAt < horizon,
+    )
+    .sort((left, right) => left.dueAt.getTime() - right.dueAt.getTime());
   const day = dayLabel(date, today);
 
   // The first tab is named for the day it is showing. Stepping back to
@@ -152,17 +165,46 @@ export function ChoresScreen({
               loading ? (
                 <p className="text-muted">Loading the day…</p>
               ) : (
-                <DaySheet
-                  entries={sheet}
-                  rounds={rounds}
-                  templates={templates}
-                  zones={zones}
-                  animals={animals}
-                  date={date}
-                  dayName={day}
-                  propertyId={propertyId}
-                  actorId={actorId}
-                />
+                <>
+                  <DaySheet
+                    entries={sheet}
+                    rounds={rounds}
+                    templates={templates}
+                    zones={zones}
+                    animals={animals}
+                    date={date}
+                    dayName={day}
+                    propertyId={propertyId}
+                    actorId={actorId}
+                  />
+                  {comingUp.length > 0 ? (
+                    <section aria-label="Coming up" className="mt-6">
+                      <h2 className="mb-2 text-sm font-medium text-muted">Coming up</h2>
+                      <ul className="flex flex-col gap-1">
+                        {comingUp.map((task) => {
+                          const taskDay = startOfDay(task.dueAt);
+                          const days = Math.round(
+                            (taskDay.getTime() - today.getTime()) / 86_400_000,
+                          );
+                          return (
+                            <li key={task.id}>
+                              <button
+                                type="button"
+                                className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-raised"
+                                onClick={() => setOffset(days)}
+                              >
+                                <span>{task.title}</span>
+                                <span className="shrink-0 text-sm text-muted">
+                                  {dayLabel(taskDay, today)}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
+                </>
               )
             ) : (
               <TemplatesPanel

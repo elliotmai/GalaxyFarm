@@ -56,7 +56,34 @@ function isTabOf(section: string, pathname: string): boolean {
   );
 }
 
-export function parentOf(pathname: string): Parent | undefined {
+/** The first two segments, `/admin/cattle`: which family of pages an address is in. */
+function familyOf(pathname: string): string {
+  return `/${pathname.split("/").filter(Boolean).slice(0, 2).join("/")}`;
+}
+
+/**
+ * Where Back goes for a record opened from somewhere else (Eli, 2026-12-05: a
+ * cow opened from a customer's page took him to Animals, not back to the
+ * customer). Only a record page (an address the nav does not list) heeds
+ * where it was opened from, and only when that page is in another family: two
+ * cows that each led to the other would otherwise trap Back in a loop. Any
+ * other case falls back to the parent, which is what keeps every page
+ * leavable.
+ */
+export function originFor(pathname: string, origin: string | undefined): Parent | undefined {
+  if (origin === undefined || KNOWN.has(pathname)) return undefined;
+  if (!origin.startsWith("/admin") || origin === pathname) return undefined;
+  if (origin === LOG_HREF || origin.startsWith(`${LOG_HREF}/`)) return undefined;
+  if (familyOf(origin) === familyOf(pathname)) return undefined;
+  const label =
+    LABELS.get(origin) ??
+    (origin.startsWith("/admin/customers/") ? "Customer" : parentOf(origin)?.label);
+  return { href: origin, label: label ?? "Back" };
+}
+
+export function parentOf(pathname: string, origin?: string): Parent | undefined {
+  const opened = originFor(pathname, origin);
+  if (opened !== undefined) return opened;
   if (pathname === LOG_HREF || pathname.startsWith(`${LOG_HREF}/`)) return undefined;
   if (NAV.some((destination) => destination.href === pathname)) return undefined;
 

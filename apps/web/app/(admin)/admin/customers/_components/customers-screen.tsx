@@ -42,6 +42,22 @@ const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "blocked", label: "Do not book" },
 ];
 
+/** "4 here now, pickup Dec 14 · 2 at home · 20 went home". Every cow counts, not just the ones here. */
+function herdLine(profile: CustomerProfile): string {
+  const count = (kind: "home" | "gone") =>
+    profile.herd.filter((member) => member.where.kind === kind).length;
+  const home = count("home");
+  const gone = count("gone");
+  const parts = [
+    profile.headHere > 0
+      ? `${profile.headHere} here now${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
+      : undefined,
+    home > 0 ? `${home} at home` : undefined,
+    gone > 0 ? `${gone} went home for good` : undefined,
+  ].filter((part) => part !== undefined);
+  return parts.length === 0 ? "No cattle on file" : parts.join(" · ");
+}
+
 function day(date: Date): string {
   return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
@@ -71,7 +87,10 @@ export function CustomersScreen({
   const now = useMemo(() => new Date(), []);
 
   const rows = useMemo<readonly Row[]>(() => {
-    const ids = zntCustomerIds({ dropOffs, semen, animals });
+    const ids = new Set(zntCustomerIds({ dropOffs, semen, animals }));
+    // Everyone read from QuickBooks is a customer, even when their invoices
+    // never name a tag and so left no cows.
+    for (const link of qbLinks) ids.add(link.contactId);
     const qbName = new Map(qbLinks.map((link) => [link.contactId, link.qbDisplayName]));
     const sortKey = (contact: Contact) => lastNameKey(contact, qbName.get(contact.id));
     return contacts
@@ -80,10 +99,7 @@ export function CustomersScreen({
       .map((contact) => ({
         contact,
         animals: animals.filter(
-          (animal) =>
-            animal.ownerId === contact.id &&
-            animal.deletedAt === undefined &&
-            animal.status !== "departed",
+          (animal) => animal.ownerId === contact.id && animal.deletedAt === undefined,
         ),
         profile: customerProfile(
           contact,
@@ -128,8 +144,8 @@ export function CustomersScreen({
         title="Customers"
         subtitle={`${rows.length} customers · ${hereCount} on the farm now`}
         actions={
-          <Link href="/admin/contacts" className={buttonClass("secondary")}>
-            Add a customer in People
+          <Link href="/admin/contacts?add=1" className={buttonClass("secondary")}>
+            Add a customer
           </Link>
         }
       />
@@ -221,11 +237,7 @@ export function CustomersScreen({
                     <span
                       className={`text-sm sm:truncate ${profile.headHere > 0 ? "font-medium text-calm" : "text-muted"}`}
                     >
-                      {profile.headHere > 0
-                        ? `${profile.headHere} here now${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
-                        : theirs.length === 0
-                          ? "No cattle on file"
-                          : "At home"}
+                      {herdLine(profile)}
                       {profile.straws > 0 ? ` · ${profile.straws} straws in our tank` : ""}
                     </span>
                     {profile.toEnterCount > 0 ? (
