@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { GardenLayoutScreen } from "@/app/(admin)/admin/garden/layout/_components/garden-layout-screen";
 import { currentActor } from "@/lib/auth";
+import { AfterMount } from "@/lib/device-clock";
 
 export const metadata = { title: "Garden Layout" };
 
@@ -17,5 +18,9 @@ export default async function AdminGardenLayoutPage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin/garden/layout");
 
-  return <GardenLayoutScreen propertyId={actor.propertyId} actorId={actor.id} />;
+  return (
+    <AfterMount>
+      <GardenLayoutScreen propertyId={actor.propertyId} actorId={actor.id} />
+    </AfterMount>
+  );
 }
