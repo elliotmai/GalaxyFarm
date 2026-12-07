@@ -45,6 +45,7 @@ export * from "./domain/parsers/index.js";
 export * from "./domain/refresh.js";
 export * from "./domain/registration-rules.js";
 export * from "./domain/registries.js";
+export * from "./domain/herd-papers.js";
 export * from "./domain/risks.js";
 export * from "./domain/profit-and-loss.js";
 export * from "./domain/semen-inventory.js";

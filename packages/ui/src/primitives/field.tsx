@@ -290,7 +290,8 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
           type="checkbox"
           aria-describedby={describedBy}
           aria-invalid={error !== undefined}
-          className="size-6 shrink-0 accent-[var(--gf-action)]"
+          // The box is 24px; its padding and negative margin make the hit area 44px without moving it.
+          className="box-content size-6 shrink-0 p-2.5 -m-2.5 accent-[var(--gf-action)]"
           {...rest}
         />
         {label}

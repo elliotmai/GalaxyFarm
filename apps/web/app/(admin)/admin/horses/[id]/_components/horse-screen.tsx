@@ -8,6 +8,7 @@ import {
   Button,
   DetailList,
   EmptyState,
+  PageHeader,
   PageBody,
   SafetyBadge,
   Section,
@@ -120,11 +121,15 @@ export function HorseScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that horse" />
         <EmptyState
           title="No horse by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/horses" className="text-action underline">
+            <Link
+              href="/admin/horses"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the herd
             </Link>
           }

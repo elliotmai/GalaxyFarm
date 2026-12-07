@@ -51,6 +51,24 @@ describe("customerProfile", () => {
     expect(profile.nextPickUp).toEqual(new Date("2026-12-14"));
   });
 
+  it("counts a calf at side as here exactly when its dam is", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1"), cow("a2"), cow("a3"), cow("k1"), cow("k2")],
+      groups: [{ ...base, id: "g1", name: "December" }] as never,
+      dropOffs: [
+        drop("d1", { pickUpOn: new Date("2026-12-14"), cows: [{ animalId: "a1", calfId: "k1" }] }),
+      ],
+      // A calf born to a cow who is at home: it is not here.
+      calvings: [{ ...base, id: "cv1", damId: "a3", calfAnimalId: "k2", date: NOW }] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.calvesHere).toBe(1);
+    expect(profile.headHere).toBe(3);
+    expect(profile.herd.some((member) => member.animal.id === "k1")).toBe(false);
+    expect(profile.herd.some((member) => member.animal.id === "k2")).toBe(false);
+  });
+
   it("sends cows home once picked up and remembers when they were last here", () => {
     const records = {
       ...empty,
@@ -81,11 +99,8 @@ describe("customerProfile", () => {
       lastHere: new Date("2026-11-28"),
       wentHome: new Date("2026-12-05"),
     });
-    expect(calfMember?.where).toEqual({
-      kind: "gone",
-      lastHere: undefined,
-      wentHome: new Date("2026-12-05"),
-    });
+    // A calf at side is shown with her dam, not as a head of her own.
+    expect(calfMember).toBeUndefined();
   });
 
   it("does not count an empty straw line in the semen", () => {

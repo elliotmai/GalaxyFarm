@@ -173,7 +173,7 @@ export function ChipGroup({
             aria-pressed={on}
             onClick={() => onChange(on ? "" : chip.key)}
             className={[
-              "inline-flex min-h-target shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm",
+              "inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
               on
                 ? "bg-action/15 font-semibold text-action"

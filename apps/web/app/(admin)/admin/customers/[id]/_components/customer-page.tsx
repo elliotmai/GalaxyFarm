@@ -10,6 +10,10 @@ import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm
 import type {
   BreedingGroup,
   BreedingRecord,
+  CalvingRecord,
+  CattleProfile,
+  ExternalAnimal,
+  WeightRecord,
   GroupDropOff,
   GroupInvoice,
   HealthRecord,
@@ -20,14 +24,25 @@ import type {
 import { dollars, historyReviewItemSchema } from "@galaxy-farm/module-cattle";
 
 import { OwnerHerd } from "@/app/(admin)/admin/contacts/_components/owner-herd";
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { CustomerForms } from "./customer-forms";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { TAG_SWATCH } from "@/app/_components/ear-tag";
 import { animalHref } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
-import { customerProfile, type HerdMember, type TimelineEntry } from "@/lib/customer-profile";
+import { askReplyDraft } from "@/lib/customer-draft";
+import { calvesHere, presentCowIds } from "@/lib/customer-calves";
+import {
+  customerProfile,
+  headHereWords,
+  type HerdMember,
+  type TimelineEntry,
+} from "@/lib/customer-profile";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { SERVICE_LABELS, type ServiceRequest } from "@/lib/service-requests";
+
+import { CalvesHere } from "./calves-here";
 
 /**
  * One customer on one page (Eli, 2026-12-05): who they are, what is here now,
@@ -38,6 +53,7 @@ import { useRecords } from "@/lib/local/use-records";
  * guessed. Entries that came from an invoice say which one.
  */
 
+import { phoneHref } from "@/lib/phone-format";
 type Tab =
   "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
 
@@ -214,10 +230,13 @@ export function CustomerPage({
   contactId,
   propertyId,
   actorId,
+  openAsks = [],
 }: {
   readonly contactId: string;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** This customer's requests the farm still has to act on, read on the server. */
+  readonly openAsks?: readonly ServiceRequest[];
 }) {
   const query = { propertyId };
   const { records: contacts, loading } = useRecords<Contact>("contacts", query);
@@ -230,6 +249,10 @@ export function CustomerPage({
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
   const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", query);
   const { records: reviewItems } = useRecords<HistoryReviewItem>("historyReviewItems", query);
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const { records: calvingRecords } = useRecords<CalvingRecord>("calvingRecords", query);
+  const { records: weightRecords } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: externals } = useRecords<ExternalAnimal>("externalAnimals", query);
   const reviewApi = useMutations<HistoryReviewItem>(
     "historyReviewItems",
     "historyReviewItems",
@@ -253,6 +276,7 @@ export function CustomerPage({
             {
               animals,
               dropOffs,
+              calvings: calvingRecords,
               groups,
               invoices,
               semen,
@@ -267,6 +291,7 @@ export function CustomerPage({
       contact,
       animals,
       dropOffs,
+      calvingRecords,
       groups,
       invoices,
       semen,
@@ -299,6 +324,25 @@ export function CustomerPage({
   }
 
   const label = labelerFor(contacts);
+  const calves = calvesHere({
+    animals,
+    profiles,
+    calvings: calvingRecords,
+    weights: weightRecords,
+    asOf: now,
+    presentIds: presentCowIds(dropOffs, now),
+    ownerId: contact.id,
+    label,
+    sireName: (ref) => externals.find((external) => external.id === ref.id)?.name,
+  });
+  // Any of their cows can have a calf recorded: a female on file, not gone home.
+  const calvingCows = animals.filter(
+    (animal) =>
+      animal.ownerId === contact.id &&
+      animal.deletedAt === undefined &&
+      animal.sex === "female" &&
+      animal.status !== "departed",
+  );
   const sorted = [...profile.herd].sort((a, b) =>
     label(a.animal).localeCompare(label(b.animal), undefined, { numeric: true }),
   );
@@ -345,10 +389,10 @@ export function CustomerPage({
           <div className="flex flex-wrap gap-2">
             {phone === undefined ? null : (
               <>
-                <a href={`tel:${phone}`} className={buttonClass("secondary")}>
+                <a href={phoneHref("tel", phone)} className={buttonClass("secondary")}>
                   <Phone aria-hidden size={18} /> Call
                 </a>
-                <a href={`sms:${phone}`} className={buttonClass("secondary")}>
+                <a href={phoneHref("sms", phone)} className={buttonClass("secondary")}>
                   <ChatCircleText aria-hidden size={18} /> Text
                 </a>
               </>
@@ -377,7 +421,7 @@ export function CustomerPage({
       <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
         <Fact
           label="Head here now"
-          value={`${profile.headHere}`}
+          value={headHereWords(profile)}
           hint={`${profile.herd.length} on file`}
         />
         <Fact
@@ -392,6 +436,41 @@ export function CustomerPage({
         />
         <Fact label="Straws stored" value={`${profile.straws}`} hint="In our tank" />
       </div>
+
+      {openAsks.length === 0 ? null : (
+        <section aria-labelledby="open-asks-heading" className="flex flex-col gap-2">
+          <h2 id="open-asks-heading" className="font-heading text-xl font-semibold text-ink">
+            Open requests
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {openAsks.map((ask) => (
+              <li
+                key={ask.id}
+                className="flex flex-col gap-2 rounded-density border border-rule bg-panel p-density"
+              >
+                <p className="text-density text-ink">
+                  {SERVICE_LABELS[ask.kind]}, about {ask.headCount} head
+                  {ask.preferredOn === undefined ? null : (
+                    <>, would like to start {dateWords(ask.preferredOn)}</>
+                  )}
+                </p>
+                <CustomerDraftButtons
+                  email={email}
+                  draft={askReplyDraft({
+                    ownerName: contact.name,
+                    kind: ask.kind,
+                    headCount: ask.headCount,
+                    startsOn:
+                      ask.preferredOn === undefined ? undefined : dateWords(ask.preferredOn),
+                    service: ask.service,
+                    waiting: ask.status === "requested",
+                  })}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div
         role="tablist"
@@ -429,6 +508,16 @@ export function CustomerPage({
       >
         {tab === "herd" ? (
           <>
+            <CalvesHere
+              calves={calves}
+              animals={animals}
+              label={label}
+              customerName={contact.name}
+              email={email}
+              propertyId={propertyId}
+              actorId={actorId}
+              cows={calvingCows}
+            />
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-muted">Every animal of theirs on file, here or at home.</p>
               <Button

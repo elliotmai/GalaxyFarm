@@ -129,6 +129,28 @@ describe("migrations", () => {
     expect(rows.rows.every((r) => r.indexdef.includes("deleted_at IS NULL"))).toBe(true);
   });
 
+  it("keeps tagged cows unique per owner's herd, and lets untagged cows repeat a color (0066)", async () => {
+    const cow = (id: string, owner: string, tag: string | null, color: string) =>
+      db.query(
+        `insert into animals (id, property_id, created_at, updated_at, species, sex, dob_is_estimate,
+           status, ownership, owner_id, safety_level, photo_keys, tag_number, color)
+         values ($1, 'P1', now(), now(), 'cattle', 'female', true, 'active', 'client', $2, 2, '{}', $3, $4)`,
+        [id, owner, tag, color],
+      );
+
+    await cow("untagged-1", "OWNER-A", null, "Red");
+    await cow("untagged-2", "OWNER-A", null, "Red");
+    await cow("tagged-1", "OWNER-A", "58", "Black");
+    await expect(cow("tagged-2", "OWNER-A", " 58 ", "black")).rejects.toThrow(/duplicate key/);
+    // The same tag in another owner's herd is that owner's own cow.
+    await cow("tagged-3", "OWNER-B", "58", "Black");
+
+    const rows = await db.query<{ n: number }>(
+      `select count(*) as n from animals where owner_id = 'OWNER-A'`,
+    );
+    expect(rows.rows[0]?.n).toBe(3);
+  });
+
   it("is idempotent — running it twice would fail loudly, not silently", async () => {
     // The runner tracks applied files, but if it ever did not, re-applying
     // must error rather than quietly half-succeed.

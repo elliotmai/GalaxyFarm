@@ -11,6 +11,7 @@ import {
   EmptyState,
   optionLabel,
   PageBody,
+  PageHeader,
   PlusIcon,
   SafetyBadge,
   Section,
@@ -172,11 +173,12 @@ export function PetScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="Not found" />
         <EmptyState
           title="No pet by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/animals" className="text-action underline">
+            <Link href="/admin/animals" className="inline-flex min-h-target items-center text-action underline">
               Back to the animals
             </Link>
           }

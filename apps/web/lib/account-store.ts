@@ -3,6 +3,7 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
   GROUP_SERVICE_LABELS,
+  cowsStillHere,
   SEMEN_SOURCE_LABELS,
   STEP_DAYS,
   currentBreeding,
@@ -18,6 +19,7 @@ import {
 
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
+import { isHere } from "@/lib/customer-profile";
 import { ownerCows, type OwnerCow } from "@/lib/owner-cattle-store";
 import { requestsFor, type ServiceRequest } from "@/lib/request-store";
 import { farmTimeZone } from "@/lib/sitter-store";
@@ -102,6 +104,25 @@ export interface CustomerAnimal {
   readonly history: readonly HistoryEntry[];
 }
 
+/** A calf of theirs on the farm or at home, with the cow it is with. */
+export interface CustomerCalf {
+  readonly id: Ulid;
+  /** What it is called: its name, else its tag, else its color. */
+  readonly name: string;
+  readonly tag?: string | undefined;
+  readonly color?: string | undefined;
+  readonly identification?: string | undefined;
+  readonly breed?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly sex: Animal["sex"];
+  readonly bornOn?: Date | undefined;
+  /** The cow it is with, by her tag or name. */
+  readonly damId?: Ulid | undefined;
+  readonly dam?: string | undefined;
+  /** Here with its dam, here on its own, or at home. */
+  readonly status: "with_dam" | "here" | "home";
+}
+
 export interface UpcomingDate {
   readonly label: string;
   readonly from: Date;
@@ -158,6 +179,8 @@ export interface CustomerView {
   readonly accountName?: string | undefined;
   readonly timeZone: string;
   readonly animals: readonly CustomerAnimal[];
+  /** Their calves, each with the cow it is with. Calves are editable from the portal. */
+  readonly calves: readonly CustomerCalf[];
   /** Groups their cows are in now or coming up, soonest first. */
   readonly groups: readonly CustomerGroup[];
   /** Past groups, newest first. */
@@ -165,7 +188,14 @@ export interface CustomerView {
   readonly requests: readonly ServiceRequest[];
 }
 
-const EMPTY = { animals: [], cows: [], groups: [], pastGroups: [], requests: [] } as const;
+const EMPTY = {
+  animals: [],
+  calves: [],
+  cows: [],
+  groups: [],
+  pastGroups: [],
+  requests: [],
+} as const;
 
 /**
  * The days that matter to them. Steps they do at home are labeled theirs; a
@@ -252,7 +282,7 @@ export async function customerView(
     cows,
     contactedOn,
   };
-  if (theirs.length === 0) return { ...base, animals: [], groups: [], pastGroups: [] };
+  if (theirs.length === 0) return { ...base, animals: [], calves: [], groups: [], pastGroups: [] };
 
   const [breedings, steps, calvings, groups, drops] = await Promise.all([
     repositoryFor<BreedingRecord>(db, "breedingRecords").list({ propertyId }),
@@ -266,6 +296,12 @@ export async function customerView(
     id === undefined ? undefined : groupById.get(id)?.name;
   const theirIds = new Set(theirs.map((animal) => animal.id));
   const theirDrops = drops.filter((drop) => drop.ownerId === contactId);
+  // "Here" is the admin's rule (customer-profile.ts): a cow is here only while
+  // she is on a drop-off that is present and she has not been picked up. A cow
+  // the customer added but has not brought is not here; her calf follows her.
+  const presentNow = new Set(
+    theirDrops.filter((drop) => isHere(drop, now)).flatMap((drop) => cowsStillHere(drop)),
+  );
 
   // A calf at side is shown with its mother, not as an animal of its own.
   const calfOfDam = new Map<Ulid, Ulid>();
@@ -274,7 +310,16 @@ export async function customerView(
       if (plan.calfId !== undefined) calfOfDam.set(plan.animalId, plan.calfId);
     }
   }
-  const atSide = new Set(calfOfDam.values());
+  // A calf born through the calving flow is named by its calving record. It is
+  // a calf at side too, not a cow of its own.
+  const calfDamOf = new Map<Ulid, Ulid>();
+  for (const calving of calvings) {
+    if (calving.calfAnimalId === undefined || !theirIds.has(calving.damId)) continue;
+    if (!theirIds.has(calving.calfAnimalId)) continue;
+    calfDamOf.set(calving.calfAnimalId, calving.damId);
+    if (!calfOfDam.has(calving.damId)) calfOfDam.set(calving.damId, calving.calfAnimalId);
+  }
+  const atSide = new Set([...calfOfDam.values(), ...calfDamOf.keys()]);
   const nameOfCalf = (calf: Animal | undefined) =>
     calf === undefined
       ? undefined
@@ -316,13 +361,11 @@ export async function customerView(
         id: animal.id,
         tag: tagOf(animal),
         face: faceOf(animal),
-        here: animal.status === "boarding" || animal.status === "active",
+        here: presentNow.has(animal.id),
         calfAtSide: (() => {
           const calfId = calfOfDam.get(animal.id);
           const calf = calfId === undefined ? undefined : theirs.find((one) => one.id === calfId);
-          return calf !== undefined && (calf.status === "boarding" || calf.status === "active")
-            ? nameOfCalf(calf)
-            : undefined;
+          return calf !== undefined && presentNow.has(animal.id) ? nameOfCalf(calf) : undefined;
         })(),
         notes: animal.notes,
         groups: [...new Set(herGroups.map((group) => group.name))],
@@ -340,6 +383,36 @@ export async function customerView(
   const animalById = new Map(theirs.map((animal) => [animal.id, animal]));
   // A calf put in at the trailer may have no tag yet: its color names it.
   const calfName = (calfId: Ulid) => nameOfCalf(animalById.get(calfId));
+  const calves = theirs
+    .filter(
+      (calf) => atSide.has(calf.id) && calf.status !== "expected" && calf.deletedAt === undefined,
+    )
+    .map((calf): CustomerCalf => {
+      const damId = calfDamOf.get(calf.id) ?? [...calfOfDam].find(([, id]) => id === calf.id)?.[0];
+      const dam = damId === undefined ? undefined : animalById.get(damId);
+      // A calf at side is here exactly when her dam is. A calf with no dam on
+      // the records falls back to its own status.
+      const damHere = damId !== undefined && presentNow.has(damId);
+      const here =
+        damId === undefined ? calf.status === "boarding" || calf.status === "active" : damHere;
+      return {
+        id: calf.id,
+        name: calf.name ?? nameOfCalf(calf) ?? "Calf",
+        ...(calf.tagNumber === undefined ? {} : { tag: calf.tagNumber }),
+        ...(calf.color === undefined ? {} : { color: calf.color }),
+        ...(calf.marks === undefined ? {} : { identification: calf.marks }),
+        ...(calf.breed === undefined ? {} : { breed: calf.breed }),
+        ...(calf.notes === undefined ? {} : { notes: calf.notes }),
+        sex: calf.sex,
+        bornOn: calf.dob,
+        ...(damId === undefined ? {} : { damId }),
+        ...(dam === undefined ? {} : { dam: tagOf(dam) }),
+        status: !here ? "home" : damHere ? "with_dam" : "here",
+      };
+    })
+    .sort(
+      (a, b) => Number(b.status !== "home") - Number(a.status !== "home") || byTag(a.name, b.name),
+    );
   // One card per group, however many trips the trailer made: cows dropped
   // off on Monday and Wednesday are still one group of theirs.
   const dropsByGroup = new Map<Ulid, GroupDropOff[]>();
@@ -418,6 +491,7 @@ export async function customerView(
   return {
     ...base,
     animals: customerAnimals,
+    calves,
     groups: customerGroups
       .filter(isCurrent)
       .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime()),

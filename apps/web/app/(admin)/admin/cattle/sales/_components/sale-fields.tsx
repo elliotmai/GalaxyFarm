@@ -13,6 +13,7 @@ import {
 import { ownedName, type Animal } from "@galaxy-farm/core";
 
 import { ownerNamesOf } from "@/lib/cattle-names";
+import { contactPickerLabels } from "@/lib/contact-duplicates";
 import { TRANSACTION_TYPES, type TransactionType } from "@galaxy-farm/module-cattle";
 
 import { NEW_BUYER, type SaleForm } from "./use-sale-form";
@@ -55,6 +56,8 @@ export function SaleFields({
   };
   const currentOwner = chosen === undefined ? undefined : ownerNamesFor(chosen)?.last;
   const fromWhom = currentOwner === undefined ? "" : ` from ${currentOwner}`;
+  // Two people on file with one name are told apart by a second detail.
+  const buyerLabels = contactPickerLabels(form.buyers);
 
   return (
     <>
@@ -134,7 +137,10 @@ export function SaleFields({
             : "She belongs to the buyer after this. Her past records stay with us."
         }
         options={[
-          ...form.buyers.map((contact) => ({ value: contact.id, label: contact.name })),
+          ...form.buyers.map((contact) => ({
+            value: contact.id,
+            label: buyerLabels.get(contact.id) ?? contact.name,
+          })),
           { value: NEW_BUYER, label: "Someone new…" },
         ]}
         required

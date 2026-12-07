@@ -235,12 +235,28 @@ export function cowsStillHere(
 }
 
 /**
+ * The pick-up count against the whole herd, unidentified head included: how
+ * many of the owner's head went home, and how many are still here.
+ */
+export function pickUpTally(drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">): {
+  readonly picked: number;
+  readonly head: number;
+  readonly here: number;
+} {
+  const picked = drop.animalIds.length - cowsStillHere(drop).length;
+  const head = dropHead(drop);
+  return { picked, head, here: head - picked };
+}
+
+/**
  * The drop-off once `cowIds` have gone home on `on` (Eli, 2026-12-07). Each
  * cow keeps her own date; the drop-off is picked up only when every cow on it
- * has gone, so a partial pick-up keeps one group open for the rest.
+ * has gone, so a partial pick-up keeps one group open for the rest. Head they
+ * said they are bringing that nobody has identified yet keep it open too: it
+ * closes only once every head is identified and home.
  */
 export function markCowsPickedUp(
-  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn">,
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">,
   on: Date,
   cowIds: readonly Ulid[],
 ): { readonly cows: GroupCowPlan[]; readonly pickedUpOn: Date | undefined } {
@@ -256,7 +272,8 @@ export function markCowsPickedUp(
   const everyone = drop.animalIds.every(
     (id) => picked.has(id) || cowPickedUpOn(drop, id) !== undefined,
   );
-  return { cows: plans, pickedUpOn: everyone ? on : undefined };
+  const identified = unidentifiedHead(drop) === 0;
+  return { cows: plans, pickedUpOn: everyone && identified ? on : undefined };
 }
 
 /**

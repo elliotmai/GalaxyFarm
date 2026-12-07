@@ -4,7 +4,7 @@ import { Button, PlusIcon, StatusChip } from "@galaxy-farm/ui";
 import type { HayProjection } from "@galaxy-farm/module-feed";
 import type { Ulid } from "@galaxy-farm/core";
 
-import { hayStatus } from "@/lib/hay-projection";
+import { hayStatus, shownHay } from "@/lib/hay-projection";
 
 import { formatDate, qty } from "./feed-format";
 
@@ -57,10 +57,16 @@ export function HayPanel({
       </div>
 
       {status.line === "" ? null : <p className="text-sm text-muted">{status.line}</p>}
+      {status.note === undefined ? null : (
+        <p className="text-sm font-semibold text-danger">{status.note}</p>
+      )}
       {projection.daysLeft === undefined || projection.runsOutOn === undefined ? null : (
         <p className="text-sm text-ink">
-          About {projection.daysLeft} days at the plans&apos; rate, runs out{" "}
-          {formatDate(projection.runsOutOn)}.
+          About {projection.daysLeft} days at{" "}
+          {projection.lines.some((line) => line.dailyBasis === "past-use")
+            ? "the rate of past use"
+            : "the plans' rate"}
+          , runs out {formatDate(projection.runsOutOn)}.
         </p>
       )}
 
@@ -84,11 +90,11 @@ export function HayPanel({
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-right">
                     <span className="block font-semibold tabular-nums text-ink">
-                      {qty(line.bales)} bales
+                      {qty(shownHay(line.bales))} bales
                     </span>
                     {line.poundsOnHand === undefined ? null : (
                       <span className="block text-sm tabular-nums text-muted">
-                        {Math.round(line.poundsOnHand).toLocaleString("en-US")} lb
+                        {Math.round(shownHay(line.poundsOnHand)).toLocaleString("en-US")} lb
                       </span>
                     )}
                   </span>

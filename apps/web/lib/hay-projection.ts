@@ -88,39 +88,62 @@ export interface HayStatus {
   readonly level: "out" | "low" | "fine" | "unknown";
   readonly title: string;
   readonly line: string;
+  /** Set when the records say more was used than bought: the count is wrong, not the hay. */
+  readonly note?: string | undefined;
 }
 
-/** What Today says about the hay, in words. `fine` and `unknown` raise nothing. */
+/** A stock count is never shown below zero; the books that said so are a note instead. */
+export const COUNT_IT_NOTE = "Count it: more used than bought";
+
+/** Hay on hand as it is shown: a negative count (over-used records) reads as none. */
+export function shownHay(value: number): number {
+  return Math.max(0, value);
+}
+
+/**
+ * What Today says about the hay, in words.
+ *
+ * The same verdict the Feed screen gives (`projection.low`, which is
+ * `isProjectionLow` per feed). When a bale feed has no weight, the line counts
+ * bales and the days come from bales, so a hay feed that Feed calls low is
+ * never silent on Today. `fine` and `unknown` raise nothing.
+ */
 export function hayStatus(projection: HayProjection): HayStatus {
-  const lbs = projection.poundsOnHand;
   if (projection.lines.length === 0) {
     return { level: "unknown", title: "No hay on file", line: "" };
   }
-  if (lbs === undefined) {
-    return {
-      level: "unknown",
-      title: "Hay cannot be counted",
-      line: `${projection.unweighed.length} bale feed${projection.unweighed.length === 1 ? "" : "s"} with no weight`,
-    };
-  }
+  const lbs = projection.poundsOnHand;
+  const bales = projection.lines.reduce((sum, line) => sum + line.bales, 0);
+  const onHand =
+    lbs === undefined
+      ? `${Math.round(shownHay(bales)).toLocaleString("en-US")} bales on hand`
+      : `${Math.round(shownHay(lbs)).toLocaleString("en-US")} lb on hand`;
   const unplanned =
     projection.unplanned.length === 0
       ? ""
       : ` · ${projection.unplanned.length} animal${projection.unplanned.length === 1 ? "" : "s"} on no hay plan`;
-  const pounds = `${Math.round(lbs).toLocaleString("en-US")} lb on hand`;
+  const basis = projection.lines.some((line) => line.dailyBasis === "past-use")
+    ? " · based on past use"
+    : "";
+  const detail = `${onHand}${unplanned}${basis}`;
 
-  if (lbs <= 0 || projection.lines.some((line) => line.bales < 0)) {
-    return { level: "out", title: "Hay is out", line: `${pounds}${unplanned}` };
+  const none = lbs === undefined ? bales <= 0 : lbs <= 0;
+  const overUsed =
+    projection.lines.some((line) => line.bales < 0) || (lbs !== undefined && lbs < 0);
+  const note = overUsed ? COUNT_IT_NOTE : undefined;
+  const out = none || projection.lines.some((line) => line.bales < 0);
+  if (out) {
+    return { level: "out", title: "Hay is out", line: detail, note };
   }
   if (!projection.low) {
-    return { level: "fine", title: "Hay is fine", line: `${pounds}${unplanned}` };
+    return { level: "fine", title: "Hay is fine", line: detail, note };
   }
-  const days = projection.daysLeft;
+  const days = lbs === undefined ? projection.balesDaysLeft : projection.daysLeft;
   const title =
     days === undefined
       ? "Hay is low"
       : days === 0
         ? "Hay runs out today"
         : `Hay runs out in ${days} day${days === 1 ? "" : "s"}`;
-  return { level: "low", title, line: `${pounds}${unplanned}` };
+  return { level: "low", title, line: detail, note };
 }

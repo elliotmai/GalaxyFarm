@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from "react";
 
 import { Button, Checkbox, Select, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 import {
-  displayNameOr,
   encodeUlid,
   moveToZone,
   resolveWatchSettings,
@@ -27,6 +26,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -151,6 +151,12 @@ export function WeaningPanel({
   const [working, setWorking] = useState(false);
 
   const byId = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
+  // Calves and cows named as the farm says them: a customer's, with its owner.
+  const label = useAnimalLabel(propertyId);
+  const calfName = (calfId: Ulid, fallback: string) => {
+    const calf = byId.get(calfId);
+    return calf === undefined ? fallback : label(calf);
+  };
 
   // Which zones are indoor, so `moveToZone` can tell an inside assignment from
   // an outside one and close only the one this move replaces.
@@ -196,17 +202,11 @@ export function WeaningPanel({
         recordName:
           taking.length === 1 ? (taking[0]?.calfName ?? "a calf") : `${taking.length} calves`,
         entity: "weaning",
-        // Not deletions, but what else the action touches — which is what the
-        // dialog exists to show.
-        dependents: taking.map((calf) => ({
-          entity: "Pen assignment",
-          label: `${calf.calfName} — to ${zone.name}`,
-          // Detached, never deleted. Where a calf stood in March survives the
-          // move: closing an assignment is what makes that history free.
-          effect: "detached" as const,
-        })),
+        // The pen each calf leaves is closed, never deleted, so her history
+        // in the old pen survives the move. The sentence below says so.
+        dependents: [],
         bulkCount: taking.length,
-        consequence: `They are marked weaned today and moved to ${zone.name}, off the cows they are on. Putting them back is a move each.`,
+        consequence: `They are weaned today and moved to ${zone.name}, off their mothers.`,
         action: "Wean them",
       });
       if (!agreed) return;
@@ -327,13 +327,13 @@ export function WeaningPanel({
                   return (
                     <li key={calf.calfId} className="flex flex-wrap items-baseline gap-2">
                       <Checkbox
-                        label={calf.calfName}
+                        label={calfName(calf.calfId, calf.calfName)}
                         checked={!excluded.has(calf.calfId)}
                         onChange={() => toggle(calf.calfId)}
                       />
                       <span className="text-sm text-muted">{calf.ageDays} days</span>
                       {dam === undefined ? null : (
-                        <span className="text-sm text-muted">on {displayNameOr(dam, "a cow")}</span>
+                        <span className="text-sm text-muted">on {label(dam)}</span>
                       )}
                       {/* The pen and the papers are different facts on an ET or
                           grafted calf, and following the papers would send
@@ -341,7 +341,7 @@ export function WeaningPanel({
                       {genetic === undefined ? null : (
                         <span className="text-sm text-muted">
                           ({calf.raisedByOther === "grafted" ? "grafted on" : "recipient"}; out of{" "}
-                          {displayNameOr(genetic, "another cow")})
+                          {label(genetic)})
                         </span>
                       )}
                     </li>

@@ -34,8 +34,10 @@ import {
   type InvoiceStatus,
 } from "@galaxy-farm/module-cattle";
 
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { setUpOverride } from "@/app/(admin)/_components/up-override";
-import { pickedUpWithoutDraft } from "@/lib/invoice-queue";
+import { invoiceDraftedDraft } from "@/lib/customer-draft";
+import { pickUpComplete, pickedUpWithoutDraft } from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -223,6 +225,8 @@ export function InvoiceBuilder({
           <InvoiceSheet
             draft={result}
             name={name}
+            email={customer.emails[0]?.address}
+            readyToTell={pickUpComplete(result, dropOffs)}
             onBuildAnother={() => {
               // A fresh start: the next draft must not repeat this one's charges.
               setResult(undefined);
@@ -485,10 +489,15 @@ export function InvoiceBuilder({
 function InvoiceSheet({
   draft,
   name,
+  email,
+  readyToTell,
   onBuildAnother,
 }: {
   readonly draft: GroupInvoice;
   readonly name: string;
+  readonly email: string | undefined;
+  /** True only once the pick-up is complete: the note says the cattle are ready. */
+  readonly readyToTell: boolean;
   readonly onBuildAnother: () => void;
 }) {
   const { show } = useToast();
@@ -501,6 +510,18 @@ function InvoiceSheet({
   // Warnings carried from a records-built draft. Not part of the bill, but they
   // must be seen before the sheet is copied into QuickBooks.
   const checks = draft.lines.flatMap((line) => (line.check === undefined ? [] : [line.check]));
+
+  // The note Eli sends to tell them it is ready. Drafted only; nothing goes out.
+  const note = invoiceDraftedDraft({
+    ownerName: name,
+    total: dollars(total),
+    lines: draft.lines.map((line) => ({
+      item: line.item,
+      description: line.description,
+      quantity: line.quantity,
+      amount: dollars(lineCents(line)),
+    })),
+  });
 
   async function copy() {
     try {
@@ -589,6 +610,15 @@ function InvoiceSheet({
         Nothing is sent to QuickBooks and nobody is messaged. This draft is for you to type into
         QuickBooks by hand.
       </p>
+
+      {readyToTell ? (
+        <section aria-labelledby="note-heading" className="flex flex-col gap-2">
+          <h3 id="note-heading" className="text-base font-semibold text-ink">
+            Tell them it is ready
+          </h3>
+          <CustomerDraftButtons email={email} draft={note} />
+        </section>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => void copy()}>

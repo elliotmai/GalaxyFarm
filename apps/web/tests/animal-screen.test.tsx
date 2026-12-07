@@ -107,7 +107,7 @@ describe("the animal page", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Daisy" })).toBeTruthy();
-    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.getAllByText("42").length).toBeGreaterThan(0);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
 
     // Four tiles lead, chosen by her state; the rest sit under More.

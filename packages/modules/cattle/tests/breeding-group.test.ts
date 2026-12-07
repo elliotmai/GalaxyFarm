@@ -19,6 +19,7 @@ import {
   cowPickedUpOn,
   cowsStillHere,
   markCowsPickedUp,
+  pickUpTally,
   unmarkCowsPickedUp,
   type GroupFacts,
 } from "../src/index.js";
@@ -335,6 +336,23 @@ describe("a pick-up can take some of the cows home", () => {
     const last = markCowsPickedUp({ ...drop, cows: first.cows }, on, [id(12)]);
     expect(last.pickedUpOn).toEqual(on);
     expect(cowsStillHere({ ...drop, cows: last.cows, pickedUpOn: last.pickedUpOn })).toEqual([]);
+  });
+
+  it("counts the pick-up against every head they are bringing, unidentified ones included", () => {
+    // Bringing two, one identified: nothing gone yet, one still to be identified.
+    const bringing = { animalIds: [id(10)], cows: [], pickedUpOn: undefined, expectedHead: 2 };
+    expect(pickUpTally(bringing)).toEqual({ picked: 0, head: 2, here: 2 });
+    // The one identified cow goes home: one of two picked up, one here (the unidentified head).
+    const gone = markCowsPickedUp(bringing, on, [id(10)]);
+    expect(pickUpTally({ ...bringing, cows: gone.cows })).toEqual({ picked: 1, head: 2, here: 1 });
+  });
+
+  it("stays open while a head they said they would bring is not yet identified", () => {
+    // Five head expected, four identified: all four go home, the fifth is still out there.
+    const short = { ...drop, animalIds: [id(10), id(11), id(12), id(13)], expectedHead: 5 };
+    const marked = markCowsPickedUp(short, on, [id(10), id(11), id(12), id(13)]);
+    expect(marked.pickedUpOn).toBeUndefined();
+    expect(cowsStillHere({ ...short, cows: marked.cows })).toEqual([]);
   });
 
   it("puts one cow back without touching the others' days", () => {

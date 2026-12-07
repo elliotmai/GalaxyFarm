@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
@@ -47,6 +47,14 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const [query, setQuery] = useState("");
   // The text, shown to select by hand when the browser would not copy it.
   const [unsent, setUnsent] = useState<string | undefined>(undefined);
+  // The card opens above the whole tag grid, so a "Mark bred" tapped far down
+  // the list (Needs bred) would open it off screen. Bring it into view then.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (choosing && picked !== undefined) {
+      cardRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    }
+  }, [choosing, picked]);
 
   const now = new Date();
   const herd = groupCattle(facts);
@@ -228,34 +236,36 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
       </Section>
 
       {cow === undefined ? null : (
-        <HeatCard
-          cow={{ id: cow.id, label: cowLabel(cow), ownerId: cow.ownerId }}
-          title={ownerCowLabel(cow, api.contacts)}
-          ours={cow.ownership === "own"}
-          signs={openHeat(facts, cow.id, now)}
-          planned={
-            api.plannedFor(cow.id) === undefined
-              ? undefined
-              : {
-                  strawId: api.plannedFor(cow.id)?.semenInventoryId,
-                  sire: api.plannedFor(cow.id)?.sireName,
-                }
-          }
-          tank={tank}
-          busy={busy}
-          when={when}
-          onWhen={setWhen}
-          choosing={choosing}
-          onChoose={() => setChoosing(true)}
-          onCancelChoose={() => setChoosing(false)}
-          onHeat={(kind) => void heat(kind)}
-          onBred={(choice) =>
-            void bred({
-              ...(choice.strawId === undefined ? {} : { strawId: choice.strawId as Ulid }),
-              ...(choice.note === undefined ? {} : { note: choice.note }),
-            })
-          }
-        />
+        <div ref={cardRef} className="scroll-mt-4">
+          <HeatCard
+            cow={{ id: cow.id, label: cowLabel(cow), ownerId: cow.ownerId }}
+            title={ownerCowLabel(cow, api.contacts)}
+            ours={cow.ownership === "own"}
+            signs={openHeat(facts, cow.id, now)}
+            planned={
+              api.plannedFor(cow.id) === undefined
+                ? undefined
+                : {
+                    strawId: api.plannedFor(cow.id)?.semenInventoryId,
+                    sire: api.plannedFor(cow.id)?.sireName,
+                  }
+            }
+            tank={tank}
+            busy={busy}
+            when={when}
+            onWhen={setWhen}
+            choosing={choosing}
+            onChoose={() => setChoosing(true)}
+            onCancelChoose={() => setChoosing(false)}
+            onHeat={(kind) => void heat(kind)}
+            onBred={(choice) =>
+              void bred({
+                ...(choice.strawId === undefined ? {} : { strawId: choice.strawId as Ulid }),
+                ...(choice.note === undefined ? {} : { note: choice.note }),
+              })
+            }
+          />
+        </div>
       )}
 
       <Section

@@ -54,10 +54,13 @@ export interface OwnerCattleInput {
   readonly ageYears?: number | undefined;
   /** TH, PHA and DS as the owner knows them. Left alone when not given. */
   readonly carriers?: HouseDefectCarriers | undefined;
+  /** Notes the owner keeps on a calf. Left alone when not given. */
+  readonly notes?: string | undefined;
 }
 
 export interface OwnerCalfInput extends OwnerCattleInput {
-  readonly sex: "male" | "female";
+  /** A bull, a steer or a heifer, as the owner says it. */
+  readonly sex: "male" | "female" | "steer";
 }
 
 export interface OwnerCow {
@@ -84,6 +87,7 @@ export interface OwnerCalf {
   readonly color?: string | undefined;
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
+  readonly notes?: string | undefined;
   readonly born?: Date | undefined;
   readonly bornIsEstimate: boolean;
   readonly editable: boolean;
@@ -168,6 +172,7 @@ function animalFrom(
     color: optional(input.color),
     marks: optional(input.identification),
     breed: optional(input.breed),
+    notes: input.notes === undefined ? base?.notes : optional(input.notes),
     dob: born?.dob,
     dobIsEstimate: born?.estimate ?? true,
   } as Animal;
@@ -292,6 +297,7 @@ export async function ownerCows(
                 color: calf.color ?? calfProfile?.color,
                 identification: calf.marks ?? calfProfile?.markings,
                 breed: calf.breed ?? calfProfile?.breed?.join(", "),
+                notes: calf.notes,
                 born: calf.dob,
                 bornIsEstimate: calf.dobIsEstimate,
                 editable: calf.status === "expected",
@@ -312,6 +318,26 @@ export interface CattleForm {
   readonly ageYears: string;
   /** TH, PHA and DS: "free", "carrier" or "unknown". Anything else is unknown. */
   readonly carriers?: Partial<Record<string, string>> | undefined;
+  /** A calf's notes. Not sent for a cow. */
+  readonly notes?: string | undefined;
+}
+
+/** The refusal for a second tagged cow with the same tag, color and marks in one herd. */
+export const HERD_CLASH_MESSAGE =
+  "There is already a cow in this herd with that tag and color. Add marks that tell them apart, like a brand or how she is built.";
+
+/**
+ * Why this cow cannot sit in the herd beside the others, in words, if it cannot.
+ * Only tagged cows are kept apart by their tag (animals_herd_key_idx, 0066);
+ * untagged cows may repeat a color.
+ */
+export function herdRefusal(
+  cow: Animal,
+  animals: readonly Animal[],
+  selfId: Ulid,
+): string | undefined {
+  if (herdClash(cow, animals, selfId) !== undefined) return HERD_CLASH_MESSAGE;
+  return undefined;
 }
 
 /** Reads the form's strings, whatever the browser sent; the checks come after. */
@@ -321,6 +347,7 @@ export function cattleFromForm(form: CattleForm): OwnerCattleInput {
   return {
     tag: text(form?.tag),
     ...(typeof form?.name === "string" ? { name: form.name.trim() } : {}),
+    ...(typeof form?.notes === "string" ? { notes: form.notes.trim() } : {}),
     color: text(form?.color),
     identification: text(form?.identification),
     breed: text(form?.breed),
@@ -345,7 +372,8 @@ export function calfFromForm(
 ): OwnerCalfInput | null | undefined {
   if (form === null) return null;
   if (form === undefined) return undefined;
-  return { ...cattleFromForm(form), sex: form.sex === "male" ? "male" : "female" };
+  const sex = CALF_SEXES.find((value) => value === form.sex) ?? "female";
+  return { ...cattleFromForm(form), sex };
 }
 
 /** Whose change it was, as the sync log records it. */
@@ -414,13 +442,8 @@ export async function saveOwnerCow(
     return { ok: false, error: "Those details could not be saved." };
   }
   // One herd, no look-alikes: tag color, tag, color and marks tell them apart.
-  if (herdClash(cow, theirs, cowId) !== undefined) {
-    return {
-      ok: false,
-      error:
-        "There is already a cow in this herd with that tag and color. Add marks that tell them apart, like a brand or how she is built.",
-    };
-  }
+  const clash = herdRefusal(cow, theirs, cowId);
+  if (clash !== undefined) return { ok: false, error: clash };
   writes.push(
     {
       entity: "animals",
@@ -498,9 +521,90 @@ export async function saveOwnerCow(
   return result.ok ? { ok: true, id: cowId } : result;
 }
 
+/**
+ * Change a calf of theirs that is already here, the way a cow of theirs can be
+ * changed: name, tag, color, marks, breed and sex. Its birth date, dam, owner
+ * and sire are the farm's record and stay as they are; a calf that is not
+ * theirs, or has no dam on file, is refused.
+ */
+export async function saveOwnerCalf(
+  input: {
+    readonly propertyId: Ulid;
+    readonly ownerId: Ulid;
+    readonly userId: Ulid;
+    readonly by?: "customer" | "farm" | undefined;
+    readonly id: Ulid;
+    readonly calf: OwnerCalfInput;
+  },
+  now: Date,
+  db: Database = database(),
+): Promise<WriteOutcome & { readonly id?: Ulid }> {
+  const text = (value: string | undefined) => {
+    const trimmed = value?.trim() ?? "";
+    return trimmed === "" ? undefined : trimmed;
+  };
+  if (!CALF_SEXES.includes(input.calf.sex))
+    return { ok: false, error: "Say whether the calf is a bull, a steer or a heifer." };
+
+  const { theirs, profileOf } = await owned(input.propertyId, input.ownerId, db);
+  const before = theirs.find((animal) => animal.id === input.id && animal.deletedAt === undefined);
+  const profileBefore = before === undefined ? undefined : profileOf.get(before.id);
+  const dam = profileBefore?.dam?.kind === "animal" ? profileBefore.dam.id : undefined;
+  if (before === undefined || dam === undefined) {
+    return { ok: false, error: "That calf is not one of yours." };
+  }
+  if (text(input.calf.tag) === undefined && text(input.calf.color) === undefined) {
+    return { ok: false, error: "Give the calf a tag or a color, so it can be told apart." };
+  }
+
+  const calf: Animal = {
+    ...before,
+    updatedAt: now,
+    sex: input.calf.sex,
+    tagNumber: text(input.calf.tag),
+    name: input.calf.name === undefined ? before.name : text(input.calf.name),
+    color: text(input.calf.color),
+    marks: text(input.calf.identification),
+    breed: text(input.calf.breed),
+    notes: input.calf.notes === undefined ? before.notes : text(input.calf.notes),
+  } as Animal;
+  const profile = profileFrom(
+    profileBefore,
+    input.calf,
+    {
+      id: profileBefore?.id ?? (encodeUlid(now.getTime()) as Ulid),
+      propertyId: input.propertyId,
+      animalId: before.id,
+    },
+    undefined,
+    now,
+  );
+  if (!animalSchema.safeParse(calf).success || !cattleProfileSchema.safeParse(profile).success) {
+    return { ok: false, error: "Those details could not be saved." };
+  }
+  const clash = herdRefusal(calf, theirs, calf.id);
+  if (clash !== undefined) return { ok: false, error: clash };
+
+  const writes = [
+    { entity: "animals", operation: "update" as const, recordId: calf.id, before, after: calf },
+    {
+      entity: "cattleProfiles",
+      operation: profileBefore === undefined ? ("create" as const) : ("update" as const),
+      recordId: profile.id,
+      before: profileBefore,
+      after: profile,
+    },
+  ];
+  const result = await writeRecords(db, input.propertyId, device(input), writes, now);
+  return result.ok ? { ok: true, id: calf.id } : result;
+}
+
+/** The sexes a customer can give their calf: a bull, a steer or a heifer. */
+const CALF_SEXES: readonly ("male" | "female" | "steer")[] = ["male", "steer", "female"];
+
 function cattleProblemForCalf(input: OwnerCalfInput, now: Date): string | undefined {
-  if (input.sex !== "male" && input.sex !== "female")
-    return "Say whether the calf is a bull or a heifer.";
+  if (!CALF_SEXES.includes(input.sex))
+    return "Say whether the calf is a bull, a steer or a heifer.";
   const problem = cattleProblem(input, now);
   return problem === undefined ? undefined : `Calf: ${problem.replace("her", "its")}`;
 }

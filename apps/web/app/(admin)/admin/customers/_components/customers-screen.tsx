@@ -9,6 +9,7 @@ import { EmptyState, PageBody, PageHeader, TextInput, buttonClass } from "@galax
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
+  CalvingRecord,
   GroupDropOff,
   GroupInvoice,
   HistoryReviewItem,
@@ -22,10 +23,12 @@ import { zntCustomerIds } from "@/app/(admin)/admin/contacts/_components/contact
 import {
   byLastName,
   customerProfile,
+  headHereWords,
   lastNameKey,
   type CustomerProfile,
 } from "@/lib/customer-profile";
 import { customerMatchesSearch } from "@/lib/customer-search";
+import { phoneHref } from "@/lib/phone-format";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -50,7 +53,7 @@ function customersWord(count: number): string {
   return `${count} ${count === 1 ? "customer" : "customers"}`;
 }
 
-/** "4 here now, pickup Dec 14 · 2 at home · 20 went home". Every cow counts, not just the ones here. */
+/** "6 head here (2 calves), pickup Dec 14 · 2 at home · 20 went home". Every cow counts, not just the ones here. */
 function herdLine(profile: CustomerProfile): string {
   const count = (kind: "home" | "gone") =>
     profile.herd.filter((member) => member.where.kind === kind).length;
@@ -58,7 +61,7 @@ function herdLine(profile: CustomerProfile): string {
   const gone = count("gone");
   const parts = [
     profile.headHere > 0
-      ? `${profile.headHere} here now${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
+      ? `${headHereWords(profile)}${profile.nextPickUp === undefined ? "" : `, pickup ${day(profile.nextPickUp)}`}`
       : undefined,
     home > 0 ? `${home} at home` : undefined,
     gone > 0 ? `${gone} went home` : undefined,
@@ -102,6 +105,8 @@ export function CustomersScreen({
   // Items QuickBooks import could not settle, across every customer: the
   // "To check" queue. Each customer's own page settles them one by one.
   const { records: reviews } = useRecords<HistoryReviewItem>("historyReviewItems", query);
+  // Calves on the farm, by the customer who owns them, for the count on each row.
+  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   // The clock is read after mount, so server and first client render agree.
@@ -129,6 +134,7 @@ export function CustomersScreen({
           {
             animals,
             dropOffs,
+            calvings,
             groups,
             invoices,
             semen,
@@ -145,7 +151,7 @@ export function CustomersScreen({
           { key: sortKey(b.contact), name: b.contact.name },
         ),
       );
-  }, [contacts, animals, dropOffs, groups, invoices, semen, qbLinks, reviews, now]);
+  }, [contacts, animals, dropOffs, calvings, groups, invoices, semen, qbLinks, reviews, now]);
 
   const matches = (row: Row) =>
     customerMatchesSearch(
@@ -322,7 +328,7 @@ export function CustomersScreen({
                   <span aria-hidden="true" className="mr-1 min-w-target" />
                 ) : (
                   <a
-                    href={`tel:${phone}`}
+                    href={phoneHref("tel", phone)}
                     aria-label={`Call ${contact.name}`}
                     className="mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
                   >

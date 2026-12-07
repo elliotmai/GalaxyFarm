@@ -14,6 +14,7 @@ import {
   EmptyState,
   Modal,
   PageBody,
+  PageHeader,
   Pill,
   PlusIcon,
   SafetyBadge,
@@ -21,19 +22,21 @@ import {
   Select,
   TextArea,
   TextInput,
-  toOptions,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
   animalsWithoutOutside,
+  displayNameOr,
   effectiveSlot,
+  formatMoney,
   herdClash,
   openAssignments,
   ownedName,
   type Animal,
   type Contact,
+  type OwnerNames,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -49,21 +52,32 @@ import {
   damsThatHaveCalved,
   describeComposition,
   describeCompositionSource,
-  HORN_STATUSES,
+  breedingHistoryByYear,
+  HORN_CHOICES,
+  HORN_LABELS,
   isPapered,
+  papersRecord,
   projectedDueDate,
   type Association,
   type BreedingRecord,
   type CalvingRecord,
   type CattleProfile,
   type ExternalAnimal,
+  type ParentRef,
   type ResolvedComposition,
   type HealthRecord,
   type HeatRecord,
   type HornStatus,
   type Registration,
+  type SaleRecord,
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
+import {
+  BreedingByYear,
+  PapersCard,
+  type ParentLink,
+} from "@/app/(admin)/admin/cattle/[id]/_components/papers-card";
+import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 
@@ -103,6 +117,7 @@ import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
 import { ownerNamesById } from "@/lib/cattle-names";
 
 /**
@@ -152,6 +167,7 @@ export function AnimalScreen({
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: weights } = useRecords<WeightRecord>("weightRecords", { propertyId });
   const { records: heats } = useRecords<HeatRecord>("heatRecords", { propertyId });
+  const { records: sales } = useRecords<SaleRecord>("saleRecords", { propertyId });
 
   // One clock for the whole render, so the age, the class and the due date
   // cannot disagree with each other on the morning of a birthday.
@@ -180,11 +196,15 @@ export function AnimalScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="Not found" />
         <EmptyState
           title="No animal by that name"
           detail="Nothing on this device answers to that tag, registration, or name."
           action={
-            <Link href="/admin/cattle" className="text-action underline">
+            <Link
+              href="/admin/cattle"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the herd
             </Link>
           }
@@ -282,6 +302,71 @@ export function AnimalScreen({
   const ahead = comingUp(timeline);
   const past = history(timeline);
 
+  // The papers, as the old herd sheets had them (docs/herd-records-mapping.md).
+  // Names are resolved here so the card, the table and the CSV agree. Nothing is
+  // hidden for a customer's cow: she gets the same fields and her owner's name.
+  const parentLinkOf = (ref: ParentRef | undefined): ParentLink | undefined => {
+    if (ref === undefined) return undefined;
+    if (ref.kind === "animal") {
+      const parent = animals.find((entry) => entry.id === ref.id);
+      if (parent === undefined) return undefined;
+      return { label: displayNameOr(parent, "Unnamed"), href: animalHref(parent) };
+    }
+    const outside = outsiders.find((entry) => entry.id === ref.id);
+    if (outside === undefined) return undefined;
+    return {
+      label:
+        outside.regNumber === undefined ? outside.name : `${outside.name} ${outside.regNumber}`,
+    };
+  };
+  const sireLabelOf = (record: BreedingRecord): string => {
+    if (record.bullId !== undefined) {
+      const bull = animals.find((entry) => entry.id === record.bullId);
+      if (bull !== undefined) return displayNameOr(bull, "Unnamed");
+    }
+    if (record.sireExternalId !== undefined) {
+      const outside = outsiders.find((entry) => entry.id === record.sireExternalId);
+      if (outside !== undefined) return outside.name;
+    }
+    if (record.sireName !== undefined && record.sireName.trim() !== "") {
+      return record.sireName.trim();
+    }
+    return record.semenInventoryId === undefined ? "" : "Straw from the tank";
+  };
+  const ownerText = (names: OwnerNames | undefined): string | undefined => {
+    const text = [names?.first, names?.last]
+      .filter((part): part is string => part !== undefined && part.trim() !== "")
+      .join(" ");
+    return text === "" ? undefined : text;
+  };
+  const calfRecord = calvings.find((entry) => entry.calfAnimalId === animal.id);
+  const embryoBreeding =
+    calfRecord?.breedingRecordId === undefined
+      ? undefined
+      : breedings.find(
+          (entry) => entry.id === calfRecord.breedingRecordId && entry.method === "ET",
+        );
+  const lastSale = sales
+    .filter((entry) => entry.animalId === animal.id)
+    .sort((left, right) => right.date.getTime() - left.date.getTime())[0];
+  const papers = papersRecord({
+    animal,
+    profile,
+    classLabel: kind === undefined ? animal.sex : CATTLE_CLASS_SINGULAR[kind],
+    sire: parentLinkOf(profile?.sire)?.label,
+    dam: parentLinkOf(profile?.dam)?.label,
+    owner: animal.ownership === "client" ? ownerText(owner) : undefined,
+    calvingBirthWeightLb: calfRecord?.birthWeightLb,
+    embryoTransferOn: embryoBreeding?.date,
+  });
+  const breedingRows = breedingHistoryByYear({
+    damId: animal.id,
+    breedings,
+    calvings,
+    gestationDays,
+    sireOf: sireLabelOf,
+  });
+
   const tag = animal.tagNumber;
 
   return (
@@ -333,6 +418,43 @@ export function AnimalScreen({
         actorId={actorId}
         state={{ cattleClass: kind, bred: due !== undefined }}
       />
+
+      {animal.ownership !== "client" ||
+      animal.sex !== "female" ||
+      animal.status === "departed" ? null : (
+        <div className="flex flex-wrap gap-2">
+          <CalfBornButton
+            cows={[animal]}
+            label={(cow) => ownedName(cow, owner)}
+            propertyId={propertyId}
+            actorId={actorId}
+            customerName={
+              contacts.find((contact) => contact.id === animal.ownerId)?.name ?? "the customer"
+            }
+            email={contacts.find((contact) => contact.id === animal.ownerId)?.emails[0]?.address}
+            preselect={animal.id}
+          />
+        </div>
+      )}
+
+      <PapersCard
+        record={papers}
+        sire={parentLinkOf(profile?.sire)}
+        dam={parentLinkOf(profile?.dam)}
+        structure={profile?.structure}
+        sale={
+          lastSale === undefined
+            ? undefined
+            : {
+                price: formatMoney(lastSale.price),
+                soldTo:
+                  lastSale.counterpartyId === undefined
+                    ? undefined
+                    : ownerText(owners.get(lastSale.counterpartyId)),
+              }
+        }
+      />
+      <BreedingByYear rows={breedingRows} />
 
       {editing ? (
         <Modal
@@ -970,6 +1092,25 @@ function Description({
   const { show } = useToast();
 
   const [hornStatus, setHornStatus] = useState(profile?.hornStatus ?? "");
+  // Structure and the papers' embryo and birth weight: the same facts the old
+  // herd sheets kept for every cow, ours or a customer's. Each is optional.
+  const [embryo, setEmbryo] = useState(
+    profile?.embryo === undefined ? "" : profile.embryo ? "yes" : "no",
+  );
+  const [embryoOn, setEmbryoOn] = useState(toDateInput(profile?.embryoTransferOn));
+  const [birthWeight, setBirthWeight] = useState(
+    profile?.birthWeightLb === undefined ? "" : String(profile.birthWeightLb),
+  );
+  const [highTailHead, setHighTailHead] = useState(
+    profile?.structure?.highTailHead === undefined
+      ? ""
+      : profile.structure.highTailHead
+        ? "yes"
+        : "no",
+  );
+  const [calfSize, setCalfSize] = useState(profile?.structure?.calfSize ?? "");
+  const [depth, setDepth] = useState(profile?.structure?.depth ?? "");
+  const [length, setLength] = useState(profile?.structure?.length ?? "");
   // Color, marks and breed live on the animal now (0054); the papers' own
   // color is the fallback for a cow described before then.
   const [color, setColor] = useState(animal.color ?? profile?.color ?? "");
@@ -989,8 +1130,19 @@ function Description({
     // Blank clears the field rather than storing an empty string: "" and
     // "nobody has said" read identically on the page but sort and filter
     // differently everywhere else.
+    const structure = {
+      highTailHead: highTailHead === "" ? undefined : highTailHead === "yes",
+      calfSize: calfSize.trim() === "" ? undefined : calfSize.trim(),
+      depth: depth.trim() === "" ? undefined : depth.trim(),
+      length: length.trim() === "" ? undefined : length.trim(),
+    };
+    const hasStructure = Object.values(structure).some((value) => value !== undefined);
     const patch = {
       hornStatus: hornStatus === "" ? undefined : (hornStatus as HornStatus),
+      embryo: embryo === "" ? undefined : embryo === "yes",
+      embryoTransferOn: embryo === "yes" ? fromDateInput(embryoOn) : undefined,
+      birthWeightLb: birthWeight.trim() === "" ? undefined : Number(birthWeight),
+      structure: hasStructure ? structure : undefined,
     };
     const identity = {
       color: color.trim() === "" ? undefined : color.trim(),
@@ -1061,11 +1213,69 @@ function Description({
         className="flex flex-col gap-density"
       >
         <Select
-          label="Horn status"
+          label="H/S/P"
+          hint="Horned, scurred or polled. Dehorned only where a record already says so."
           value={hornStatus}
           placeholder="Not recorded"
           onChange={(event) => setHornStatus(event.target.value as HornStatus | "")}
-          options={toOptions(HORN_STATUSES)}
+          options={[
+            ...HORN_CHOICES,
+            ...(profile?.hornStatus === "dehorned" ? ["dehorned" as const] : []),
+          ].map((value) => ({ value, label: HORN_LABELS[value] }))}
+        />
+        <Select
+          label="Embryo"
+          hint="Born of an embryo transfer, when known."
+          value={embryo}
+          placeholder="Not recorded"
+          onChange={(event) => setEmbryo(event.target.value)}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+        />
+        {embryo === "yes" ? (
+          <TextInput
+            label="Transfer date"
+            type="date"
+            value={embryoOn}
+            onChange={(event) => setEmbryoOn(event.target.value)}
+          />
+        ) : null}
+        <TextInput
+          label="Birth weight (lb)"
+          inputMode="decimal"
+          hint="For a cow not born here. A calf born here reads her calving record."
+          value={birthWeight}
+          onChange={(event) => setBirthWeight(event.target.value)}
+        />
+        <Select
+          label="High tail head"
+          value={highTailHead}
+          placeholder="Not recorded"
+          onChange={(event) => setHighTailHead(event.target.value)}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+        />
+        <TextInput
+          label="Size of calves"
+          hint="Small, average, tall, average/tall."
+          value={calfSize}
+          onChange={(event) => setCalfSize(event.target.value)}
+        />
+        <TextInput
+          label="Depth"
+          hint="Tight, average, deep."
+          value={depth}
+          onChange={(event) => setDepth(event.target.value)}
+        />
+        <TextInput
+          label="Length"
+          hint="Short, average, long."
+          value={length}
+          onChange={(event) => setLength(event.target.value)}
         />
         <TextInput
           label="Color"

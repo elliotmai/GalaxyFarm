@@ -59,6 +59,7 @@ import {
   type BreedingRecord,
   type CalvingRecord,
   type CattleProfile,
+  type GroupDropOff,
   type HealthRecord,
   carrierSummary,
 } from "@galaxy-farm/module-cattle";
@@ -78,11 +79,13 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { animalHref, animalTitle } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
+import { calvesHere, presentCowIds } from "@/lib/customer-calves";
 import { herdMatchesSearch } from "@/lib/herd-search";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 import { ageLabel, flagFor, HerdRow } from "./herd-row";
+import { PapersTable } from "./papers-table";
 
 /**
  * The herd (spec §5.1, §7).
@@ -215,6 +218,8 @@ export function HerdScreen({
    * exception: whoever is standing in it is in it, so a pen shows both.
    */
   const [whose, setWhose] = useState<Whose>("ours");
+  /** The list, or the papers table (desktop; the list is what a phone shows). */
+  const [layout, setLayout] = useState<"list" | "papers">("list");
   // The search is done here, not in the store: it has to find a name with its
   // accents, a tag written as "tag 75", an owner, and cattle that have left.
   const searching = search.trim() !== "";
@@ -233,6 +238,7 @@ export function HerdScreen({
   // Breed lives on the profile rather than the animal, because most of what a
   // profile holds is breeding information and this is the same conversation.
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
+  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
 
   // Which zones are indoor, so an assignment's slot can be read off its zone
   // rather than trusted from the row — a legacy `primary` row has to count
@@ -373,9 +379,30 @@ export function HerdScreen({
    * fixed silently: which pen an animal is in is a fact about the world that
    * only somebody who has looked knows.
    */
+  // A customer's calf at side is here exactly when its dam is, as on their page
+  // and the customers list; it has no pen of its own to be missing.
+  const calfPresence = useMemo(() => {
+    const presence = new Map<Ulid, "here" | "home">();
+    const calves = calvesHere({
+      animals: everyone.filter(isTheirs),
+      profiles,
+      calvings,
+      asOf,
+      presentIds: presentCowIds(dropOffs, asOf),
+      label,
+    });
+    for (const calf of calves) presence.set(calf.id, calf.here ? "here" : "home");
+    return presence;
+  }, [everyone, profiles, calvings, dropOffs, asOf, label]);
+
   const unplaced = useMemo(
-    () => new Set(animalsWithoutOutside(herd, assignments, indoorZoneIds)),
-    [herd, assignments, indoorZoneIds],
+    () =>
+      new Set(
+        animalsWithoutOutside(herd, assignments, indoorZoneIds).filter(
+          (id) => !calfPresence.has(id),
+        ),
+      ),
+    [herd, assignments, indoorZoneIds, calfPresence],
   );
 
   const animals = cattle.filter((animal) => {
@@ -745,6 +772,7 @@ export function HerdScreen({
       animal,
       withdrawn: withheld.has(animal.id),
       unplaced: unplaced.has(animal.id),
+      atSide: calfPresence.get(animal.id),
       due: dueByAnimal.get(animal.id),
       now: asOf,
     });
@@ -869,6 +897,25 @@ export function HerdScreen({
       </nav>
       <CattleGlance propertyId={propertyId} />
 
+      {/* The papers table is for a desktop screen; a phone keeps the list. */}
+      <div role="group" aria-label="Layout" className="hidden gap-1 md:flex">
+        {(
+          [
+            ["list", "List"],
+            ["papers", "Papers"],
+          ] as const
+        ).map(([key, label]) => (
+          <Button
+            key={key}
+            variant={layout === key ? "primary" : "ghost"}
+            aria-pressed={layout === key}
+            onClick={() => setLayout(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+
       {penView ? (
         <p className="text-sm text-muted">Everybody in this pen, ours and customers' together.</p>
       ) : (
@@ -965,7 +1012,9 @@ export function HerdScreen({
         </p>
       )}
 
-      {animals.length === 0 ? (
+      {layout === "papers" ? (
+        <PapersTable propertyId={propertyId} animals={animals} asOf={asOf} />
+      ) : animals.length === 0 ? (
         <EmptyState
           title={
             herd.length === 0
@@ -1055,6 +1104,7 @@ export function HerdScreen({
                       animal,
                       withdrawn: withheld.has(animal.id),
                       unplaced: unplaced.has(animal.id),
+                      atSide: calfPresence.get(animal.id),
                       due: dueByAnimal.get(animal.id),
                       now: asOf,
                     })}

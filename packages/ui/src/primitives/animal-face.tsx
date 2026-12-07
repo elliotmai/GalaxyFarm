@@ -135,7 +135,7 @@ export function AnimalFace({ name, photoUrl, coat, tag, size = "md" }: AnimalFac
       )}
       {tag === undefined ? null : (
         <span
-          className={`gf-numeric absolute bottom-0.5 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full px-1.5 font-semibold leading-tight ${swatch === undefined ? "border border-edge bg-panel text-ink" : ""} ${pillText}`}
+          className={`gf-numeric absolute bottom-0.5 inset-x-0 mx-auto w-fit max-w-[92%] truncate rounded-full px-1.5 font-semibold leading-tight ${swatch === undefined ? "border border-edge bg-panel text-ink" : ""} ${pillText}`}
           style={
             swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }
           }

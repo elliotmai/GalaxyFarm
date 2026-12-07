@@ -274,3 +274,61 @@ describe("unplannedAnimals", () => {
     expect(unplannedAnimals([{ id: COW_A }, { id: COW_B }], plans)).toEqual([COW_B]);
   });
 });
+
+describe("hay with no feeding plan", () => {
+  const DAY = 86_400_000;
+  const usedOn = (daysAgo: number, quantity: number): FeedConsumption =>
+    ({
+      id: id(300 + daysAgo),
+      ...base,
+      feedTypeId: ROUND,
+      quantity,
+      kind: "extra",
+      usedOn: new Date(AT.getTime() - daysAgo * DAY),
+    }) as FeedConsumption;
+
+  it("learns a daily rate from past Used entries and says so", () => {
+    // Ten bales in the shed, and 4 bales logged as used over the last 4 days: one bale a day.
+    const result = run([roundHay], [purchase(ROUND, 10)], [usedOn(4, 2), usedOn(1, 2)], []);
+    const [line] = result.lines;
+    expect(line?.dailyBasis).toBe("past-use");
+    expect(line?.balesPerDay).toBeCloseTo(1, 6);
+    // 10 bought, 4 used: 6 bales left, at one a day.
+    expect(line?.bales).toBe(6);
+    expect(line?.projection.runsOutOn?.getTime()).toBe(AT.getTime() + 6 * DAY);
+    expect(result.balesDaysLeft).toBe(6);
+  });
+
+  it("does not learn a rate when a plan feeds the hay, even with no animals on the place", () => {
+    const result = run([roundHay], [purchase(ROUND, 10)], [usedOn(2, 3)], [plan([], ROUND, 1)], []);
+    expect(result.lines[0]?.dailyBasis).toBe("plan");
+    expect(result.lines[0]?.balesPerDay).toBe(0);
+  });
+
+  it("has no basis and no run-out date when nothing is logged and no plan feeds it", () => {
+    const result = run([roundHay], [purchase(ROUND, 10)], [], []);
+    expect(result.lines[0]?.dailyBasis).toBe("none");
+    expect(result.lines[0]?.projection.runsOutOn).toBeUndefined();
+    expect(result.balesDaysLeft).toBeUndefined();
+  });
+
+  it("is low, with no weights at all, when the learned rate runs out inside the lead time", () => {
+    // Five bales in, one used yesterday: four left at one a day, four days of cover.
+    const bare = feed({ id: SQUARE, unit: "square_bale", name: "Square hay" });
+    const result = run(
+      [bare],
+      [purchase(SQUARE, 5)],
+      [{ ...usedOn(1, 1), feedTypeId: SQUARE, id: id(350) }],
+      [],
+    );
+    expect(result.poundsOnHand).toBeUndefined();
+    expect(result.low).toBe(true);
+    expect(result.balesDaysLeft).toBe(4);
+  });
+
+  it("is low when a bale feed is inside a week of running out, as the Feed shed says", () => {
+    // Twenty bales, eight used yesterday: twelve left at eight a day, about one day of cover.
+    const result = run([roundHay], [purchase(ROUND, 20)], [usedOn(1, 8)], []);
+    expect(result.low).toBe(true);
+  });
+});

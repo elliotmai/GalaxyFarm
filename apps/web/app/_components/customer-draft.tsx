@@ -32,7 +32,7 @@ export function CustomerDraftButtons({
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted">
         {href === undefined
-          ? "Nobody has an email on file for them. Copy the note and send it another way."
+          ? "No email on file. Copy the note and send it another way."
           : "Read it, then open it in your mail app to send. Nothing goes out until you do."}
       </p>
       <div className="flex flex-wrap gap-2">

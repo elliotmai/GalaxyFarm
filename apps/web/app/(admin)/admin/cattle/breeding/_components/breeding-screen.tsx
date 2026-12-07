@@ -126,10 +126,10 @@ function ordinal(place: number): string {
   return `${place}${suffix}`;
 }
 
-// inline-block with a 12px pad and matching negative margin: a 44px tap area
-// without moving the text.
+// A 44px tap area in both directions (a short tag like 601P is narrower than
+// that on its own), with a matching negative margin so the text does not move.
 const LINK =
-  "-my-3 inline-block py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+  "-my-3 inline-flex min-h-target min-w-target items-center py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
 
 export function BreedingScreen({
   propertyId,

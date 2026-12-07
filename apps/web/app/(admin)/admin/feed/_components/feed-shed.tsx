@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Button, EmptyState, HeroStat, PlusIcon } from "@galaxy-farm/ui";
-import type { FeedProjection, FeedType } from "@galaxy-farm/module-feed";
+import { isProjectionLow, type FeedProjection, type FeedType } from "@galaxy-farm/module-feed";
 
 import { formatDate, line } from "./feed-format";
 import { amountWords } from "@/lib/feed-lines";
@@ -46,12 +46,7 @@ export interface ShedRow {
  * point, it runs out within the week, or the records went below zero.
  */
 export function isLow({ projection }: ShedRow, now: Date): boolean {
-  return (
-    projection.onHand < 0 ||
-    projection.orderNow ||
-    projection.belowThreshold ||
-    (projection.runsOutOn !== undefined && daysUntil(projection.runsOutOn, now) <= 7)
-  );
+  return isProjectionLow(projection, now);
 }
 
 /** How full the gauge is: days of cover where the plans eat it, else the reorder point. */

@@ -12,6 +12,7 @@ import {
   Meter,
   Modal,
   PageBody,
+  PageHeader,
   Section,
   StatusChip,
   TextArea,
@@ -147,6 +148,7 @@ export function CalfScreen({
   if (calf === undefined) {
     return (
       <PageBody>
+        <PageHeader title="Not found" />
         <EmptyState
           title="This calf is not on the program"
           detail="She may have been taken off. The show string has everyone who is."

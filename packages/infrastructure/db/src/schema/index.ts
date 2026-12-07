@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   doublePrecision,
@@ -9,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // Extensionless on purpose: drizzle-kit loads this file through a CommonJS
@@ -209,7 +211,23 @@ export const animals = pgTable(
     causeOfDeath: text("cause_of_death"),
     notes: text("notes"),
   },
-  baseIndexes("animals"),
+  (table) => [
+    ...baseIndexes("animals")(table),
+    // The herd key (0054, narrowed to tagged cows in 0066): one tagged cow per
+    // tag, color and marks within an owner's herd. Untagged cows may repeat.
+    uniqueIndex("animals_herd_key_idx")
+      .on(
+        table.propertyId,
+        sql`(CASE WHEN ${table.ownership} = 'client' AND ${table.ownerId} IS NOT NULL THEN ${table.ownerId} ELSE 'own' END)`,
+        sql`lower(btrim(COALESCE(${table.tagColor}, '')))`,
+        sql`lower(btrim(${table.tagNumber}))`,
+        sql`lower(btrim(${table.color}))`,
+        sql`lower(btrim(COALESCE(${table.marks}, '')))`,
+      )
+      .where(
+        sql`${table.deletedAt} IS NULL AND ${table.color} IS NOT NULL AND btrim(${table.color}) <> '' AND ${table.tagNumber} IS NOT NULL AND btrim(${table.tagNumber}) <> ''`,
+      ),
+  ],
 );
 
 /**
@@ -304,6 +322,21 @@ export const cattleProfiles = pgTable(
     /** Sire and dam resolve to an on-farm animal or an ExternalAnimal (§5.2). */
     sire: jsonb("sire").$type<{ kind: string; id: string }>(),
     dam: jsonb("dam").$type<{ kind: string; id: string }>(),
+    /**
+     * Structure notes from the old records (migration 0065): tail head, calf
+     * size, depth, length. Optional, and only written when somebody has looked.
+     */
+    structure: jsonb("structure").$type<{
+      highTailHead?: boolean;
+      calfSize?: string;
+      depth?: string;
+      length?: string;
+    }>(),
+    /** Embryo-transferred, and when. Fallback for animals not born here (0065). */
+    embryo: boolean("embryo"),
+    embryoTransferOn: timestamp("embryo_transfer_on", { withTimezone: true, mode: "date" }),
+    /** Pounds, for animals bought in; a calf born here reads her calving record. */
+    birthWeightLb: doublePrecision("birth_weight_lb"),
   },
   baseIndexes("cattle_profiles"),
 );

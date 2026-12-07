@@ -11,6 +11,7 @@ import {
   Button,
   DetailList,
   EmptyState,
+  PageHeader,
   Modal,
   PageBody,
   Section,
@@ -130,11 +131,15 @@ export function FlockRecordScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that flock" />
         <EmptyState
           title="No flock by that name"
           detail="Nothing on this device answers to that name."
           action={
-            <Link href={BASE} className="text-action underline">
+            <Link
+              href={BASE}
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the flocks
             </Link>
           }

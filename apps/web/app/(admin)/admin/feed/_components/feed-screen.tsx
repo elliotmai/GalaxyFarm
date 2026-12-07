@@ -18,8 +18,8 @@ import {
 } from "@galaxy-farm/core";
 
 import {
+  feedProjectionWithPastUse,
   herdDemand,
-  projectFeed,
   type ConsumptionKind,
   type FeedConsumption,
   type FeedPurchase,
@@ -163,7 +163,16 @@ export function FeedScreen({
       .filter((feed) => feed.active)
       .map((feed) => ({
         feed,
-        projection: projectFeed(feed, purchases, consumption, demand.perDay, at),
+        // Hay with no plan is read off its "Used" entries (see `feedProjectionWithPastUse`),
+        // the same as Today, so the shed and Today agree.
+        projection: feedProjectionWithPastUse(
+          feed,
+          purchases,
+          consumption,
+          demand.perDay,
+          activePlans,
+          at,
+        ).projection,
       }))
       .sort((left, right) => {
         // Soonest problem first: something to order today outranks a bale count
@@ -172,7 +181,7 @@ export function FeedScreen({
         const r = right.projection.orderBy?.getTime() ?? Number.POSITIVE_INFINITY;
         return l - r;
       });
-  }, [feeds, purchases, consumption, demand, minute]);
+  }, [feeds, purchases, consumption, demand, activePlans, minute]);
   const low = shed.filter((row) => isLow(row, now));
   // The hay, read the same way Today reads it (lib/hay-projection.ts).
   const hay = useHayProjection(propertyId, now);

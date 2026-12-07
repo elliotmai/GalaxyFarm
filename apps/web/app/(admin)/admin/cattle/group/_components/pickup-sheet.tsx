@@ -13,6 +13,7 @@ import {
   type GroupDropOff,
 } from "@galaxy-farm/module-cattle";
 
+import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
 import { fromDateInput, todayInput } from "@/lib/date-input";
 
 import { ownerCowLabel } from "./format";
@@ -53,7 +54,7 @@ export function PickUpSheet({
   const [busy, setBusy] = useState(false);
   // Once the pick-up is saved, the sheet offers the invoice when the drop-off is complete.
   const [saved, setSaved] = useState<
-    { dropId: Ulid; complete: boolean; remaining: number } | undefined
+    { dropId: Ulid; complete: boolean; remaining: number; on: string } | undefined
   >(undefined);
   const router = useRouter();
 
@@ -96,6 +97,7 @@ export function PickUpSheet({
       dropId: made.dropId,
       complete: made.complete,
       remaining: still.length - ids.length,
+      on: on.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
     });
   }
 
@@ -139,8 +141,10 @@ export function PickUpSheet({
       {finished ? (
         <p className="text-density text-ink">
           {saved.complete
-            ? `Picked up on ${day}. Build the invoice now, or later from the Money list on Business.`
-            : `Picked up on ${day}. ${saved.remaining} still here: the invoice is built when the last one goes home.`}
+            ? `Picked up on ${saved.on}. Build the invoice now, or later from the Money list on Business.`
+            : saved.remaining === 0
+              ? `Picked up on ${saved.on}. The invoice waits until every head they said they would bring is identified and home.`
+              : `Picked up on ${saved.on}. ${saved.remaining} still here: the invoice is built when the last one goes home.`}
         </p>
       ) : null}
       {finished ? (
@@ -167,13 +171,24 @@ export function PickUpSheet({
           {cows.map((cow) => {
             const calf = calves.get(cow.id);
             return (
-              <Checkbox
-                key={cow.id}
-                label={ownerCowLabel(cow, api.contacts)}
-                hint={calf === undefined ? undefined : "Her calf goes with her"}
-                checked={checked.has(cow.id)}
-                onChange={() => toggle(cow.id)}
-              />
+              <div key={cow.id} className="flex flex-wrap items-center gap-2">
+                <Checkbox
+                  className="min-w-0 flex-1"
+                  label={ownerCowLabel(cow, api.contacts)}
+                  hint={calf === undefined ? undefined : "Her calf goes with her"}
+                  checked={checked.has(cow.id)}
+                  onChange={() => toggle(cow.id)}
+                />
+                <CalfBornButton
+                  cows={[cow]}
+                  label={(animal) => ownerCowLabel(animal, api.contacts)}
+                  propertyId={api.propertyId}
+                  actorId={api.actorId}
+                  customerName={owner?.name ?? "the customer"}
+                  email={owner?.emails[0]?.address}
+                  preselect={cow.id}
+                />
+              </div>
             );
           })}
         </fieldset>
@@ -187,7 +202,7 @@ export function PickUpSheet({
                 {ownerCowLabel(entry.animal, api.contacts)}
                 {entry.on === undefined
                   ? ""
-                  : ` · went home ${entry.on.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}
+                  : ` · went home ${entry.on.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`}
               </span>
               <Button variant="ghost" onClick={() => void undoOne(entry.id)}>
                 Not picked up yet

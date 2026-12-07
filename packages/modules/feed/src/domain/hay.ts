@@ -2,7 +2,9 @@ import { plansForAnimal, type FeedingPlan, type Ulid } from "@galaxy-farm/core";
 
 import { poundsOf, type FeedType, type HayKind } from "./feed-type.js";
 import {
+  isProjectionLow,
   projectFeed,
+  reorderOn,
   runOutDate,
   type FeedConsumption,
   type FeedProjection,
@@ -64,6 +66,15 @@ export function poundsPerBale(
   return poundsOf(feed, 1);
 }
 
+/**
+ * Where a hay line's daily rate came from.
+ *
+ * `plan`: an active feeding plan feeds this feed, so its demand is the rate.
+ * `past-use`: no plan feeds it, so the rate is learned from the "Used" entries
+ * in the ledger (see `learnedDailyUse`). `none`: neither, so no run-out date.
+ */
+export type DailyBasis = "plan" | "past-use" | "none";
+
 export interface HayLine {
   readonly feedTypeId: Ulid;
   readonly name: string;
@@ -72,6 +83,7 @@ export interface HayLine {
   /** Bales on hand after what the plans have eaten since the last count. */
   readonly bales: number;
   readonly balesPerDay: number;
+  readonly dailyBasis: DailyBasis;
   readonly poundsPerBale: number | undefined;
   readonly poundsOnHand: number | undefined;
   readonly poundsPerDay: number | undefined;
@@ -85,6 +97,11 @@ export interface HayProjection {
   readonly poundsPerDay: number;
   /** Days of hay left at the plans' rate; undefined when nothing is eaten or a weight is missing. */
   readonly daysLeft: number | undefined;
+  /**
+   * Days of hay left counted in bales, the least across the lines that are
+   * being eaten. Works without weights, so a count can still say when.
+   */
+  readonly balesDaysLeft: number | undefined;
   readonly runsOutOn: Date | undefined;
   /** The hay feeds with no weight to count them by. */
   readonly unweighed: readonly Ulid[];
@@ -118,16 +135,87 @@ export function unplannedAnimals(
     .map((animal) => animal.id);
 }
 
+/** Days in a ledger day, as the feed module counts them. */
+const DAY_MS = 86_400_000;
+
+/**
+ * The daily use a feed has been running at, learned from its "Used" entries.
+ *
+ * A "Used" entry is feed the plans did not account for (`extra`). With no
+ * feeding plan to say what goes out, the average of what has been logged is
+ * the only evidence there is: the total logged, over the days since the first
+ * entry (at least one day). Zero when nothing has been logged.
+ */
+export function learnedDailyUse(
+  feedTypeId: Ulid,
+  consumption: readonly FeedConsumption[],
+  now: Date,
+): number {
+  let total = 0;
+  let earliest: Date | undefined;
+  for (const entry of consumption) {
+    if (entry.feedTypeId !== feedTypeId || entry.kind !== "extra") continue;
+    if (entry.usedOn.getTime() > now.getTime()) continue;
+    total += entry.quantity;
+    if (earliest === undefined || entry.usedOn.getTime() < earliest.getTime()) {
+      earliest = entry.usedOn;
+    }
+  }
+  if (earliest === undefined || total <= 0) return 0;
+  const days = Math.max(1, (now.getTime() - earliest.getTime()) / DAY_MS);
+  return total / days;
+}
+
+/**
+ * One feed's projection, with the rate the hay line should use.
+ *
+ * Where a plan feeds the feed, this is `projectFeed` as it always was. Where no
+ * plan feeds it and hay has been logged as used, the on-hand is the same
+ * (the logged uses are already taken off in `onHand`) but the rate is the
+ * learned one, so the run-out date and order date follow from that rate.
+ * Shared by `projectHay` and the Feed shed so the two never disagree.
+ */
+export function feedProjectionWithPastUse(
+  feed: FeedType,
+  purchases: readonly FeedPurchase[],
+  consumption: readonly FeedConsumption[],
+  demandPerDay: ReadonlyMap<Ulid, number>,
+  plans: readonly FeedingPlan[],
+  now: Date,
+): { readonly projection: FeedProjection; readonly basis: DailyBasis } {
+  const base = projectFeed(feed, purchases, consumption, demandPerDay, now);
+  const planned = plans.some((plan) => plan.lines.some((line) => line.feedTypeId === feed.id));
+  if (planned) return { projection: base, basis: "plan" };
+  if (!isHayFeed(feed)) return { projection: base, basis: "none" };
+
+  const learned = learnedDailyUse(feed.id, consumption, now);
+  if (learned <= 0) return { projection: base, basis: "none" };
+
+  const runsOutOn = runOutDate(base.onHand, learned, now);
+  const orderBy = reorderOn(feed, runsOutOn);
+  return {
+    projection: {
+      ...base,
+      dailyDemand: learned,
+      runsOutOn,
+      orderBy,
+      orderNow: orderBy !== undefined && now >= orderBy,
+    },
+    basis: "past-use",
+  };
+}
+
 /** The hay on the place, in pounds and days. Pure: every input is passed in. */
 export function projectHay(input: HayInput): HayProjection {
   const hayFeeds = input.feeds.filter((feed) => feed.active && isHayFeed(feed));
 
   const lines: HayLine[] = hayFeeds.map((feed) => {
-    const projection = projectFeed(
+    const { projection, basis } = feedProjectionWithPastUse(
       feed,
       input.purchases,
       input.consumption,
       input.demandPerDay,
+      input.plans,
       input.now,
     );
     const perBale = poundsPerBale(feed, input.purchases);
@@ -139,6 +227,7 @@ export function projectHay(input: HayInput): HayProjection {
       shape: spec.shape,
       bales: projection.onHand,
       balesPerDay: projection.dailyDemand,
+      dailyBasis: basis,
       poundsPerBale: perBale,
       poundsOnHand: perBale === undefined ? undefined : projection.onHand * perBale,
       poundsPerDay: perBale === undefined ? undefined : projection.dailyDemand * perBale,
@@ -159,6 +248,11 @@ export function projectHay(input: HayInput): HayProjection {
     poundsOnHand === undefined || poundsPerDay <= 0
       ? undefined
       : Math.max(0, Math.floor(poundsOnHand / poundsPerDay));
+  const balesDaysLeft = lines.reduce<number | undefined>((least, line) => {
+    if (line.balesPerDay <= 0) return least;
+    const days = Math.max(0, Math.floor(line.bales / line.balesPerDay));
+    return least === undefined ? days : Math.min(least, days);
+  }, undefined);
   const runsOutOn =
     poundsOnHand === undefined ? undefined : runOutDate(poundsOnHand, poundsPerDay, input.now);
 
@@ -167,10 +261,6 @@ export function projectHay(input: HayInput): HayProjection {
       Math.max(max, hayFeeds.find((feed) => feed.id === line.feedTypeId)?.reorderLeadDays ?? 0),
     0,
   );
-  const countLow = lines.some(
-    (line) =>
-      line.projection.orderNow || line.projection.belowThreshold || line.projection.onHand < 0,
-  );
   const runningOut = daysLeft !== undefined && daysLeft <= leadDays;
 
   return {
@@ -178,11 +268,16 @@ export function projectHay(input: HayInput): HayProjection {
     poundsOnHand,
     poundsPerDay,
     daysLeft,
+    balesDaysLeft,
     runsOutOn,
     unweighed,
     unplanned: unplannedAnimals(input.animals, input.plans),
+    // The same rule the Feed shed uses for each feed (`isProjectionLow`), so
+    // Today and the shed cannot disagree about a bale feed being low.
     low:
       lines.length > 0 &&
-      (countLow || runningOut || (weighed && poundsOnHand !== undefined && poundsOnHand <= 0)),
+      (lines.some((line) => isProjectionLow(line.projection, input.now)) ||
+        runningOut ||
+        (weighed && poundsOnHand !== undefined && poundsOnHand <= 0)),
   };
 }

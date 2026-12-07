@@ -552,7 +552,7 @@ export function PropertyMapScreen({
               The map needs to know where the farm is before the first boundary can be drawn.{" "}
               <Link
                 href="/admin/settings"
-                className="font-semibold text-action underline-offset-2 hover:underline"
+                className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
               >
                 Set the location in Settings
               </Link>

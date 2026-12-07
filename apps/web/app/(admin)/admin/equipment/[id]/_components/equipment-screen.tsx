@@ -199,11 +199,15 @@ export function EquipmentScreen({
   if (machine === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that machine" />
         <EmptyState
           title="No machine here"
           detail="Nothing on this device has that id. It may have been deleted — deleted records are restorable from Trash for thirty days."
           action={
-            <Link href="/admin/equipment" className="text-action underline">
+            <Link
+              href="/admin/equipment"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the fleet
             </Link>
           }

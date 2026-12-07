@@ -154,6 +154,8 @@ export interface FlagInput {
   readonly animal: Animal;
   readonly withdrawn: boolean;
   readonly unplaced: boolean;
+  /** A customer's calf at side: here with its dam, or at home. */
+  readonly atSide?: "here" | "home" | undefined;
   readonly due: Date | undefined;
   readonly now: Date;
 }
@@ -173,6 +175,7 @@ export function flagFor({
   animal,
   withdrawn,
   unplaced,
+  atSide,
   due,
   now,
 }: FlagInput): HerdFlag | undefined {
@@ -182,6 +185,9 @@ export function flagFor({
   if (withdrawn) return { kind: "pill", tone: "danger", label: "Withdrawal" };
   if (animal.safetyLevel >= 4) return { kind: "safety", level: animal.safetyLevel };
   if (due !== undefined) return { kind: "pill", tone: "action", label: dueLabel(due, now) };
+  // A calf at side has no pen of its own: it is here with its dam, or at home.
+  if (atSide === "here") return { kind: "pill", tone: "identity", label: "Here now" };
+  if (atSide === "home") return { kind: "pill", tone: "neutral", label: "At home" };
   if (unplaced) return { kind: "pill", tone: "neutral", label: "No pen" };
   // Somebody else's calf, here on purpose — worth knowing, never urgent.
   if (animal.status === "boarding") return { kind: "pill", tone: "identity", label: "Boarding" };

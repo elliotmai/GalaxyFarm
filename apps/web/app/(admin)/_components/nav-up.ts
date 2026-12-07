@@ -74,6 +74,9 @@ export function originFor(pathname: string, origin: string | undefined): Parent 
   if (origin === undefined || KNOWN.has(pathname)) return undefined;
   if (!origin.startsWith("/admin") || origin === pathname) return undefined;
   if (origin === LOG_HREF || origin.startsWith(`${LOG_HREF}/`)) return undefined;
+  // Today is a room a cow is reached from, not a place she was opened from: from
+  // a herd row her way up is her herd, not "Today".
+  if (origin === TODAY.href) return undefined;
   if (familyOf(origin) === familyOf(pathname)) return undefined;
   const label =
     LABELS.get(origin) ??

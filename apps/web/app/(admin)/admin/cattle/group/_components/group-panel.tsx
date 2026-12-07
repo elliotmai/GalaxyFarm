@@ -31,6 +31,7 @@ import {
   calvesAtSide,
   cowsStillHere,
   dropHead,
+  pickUpTally,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
   SEMEN_SOURCE_LABELS,
@@ -47,7 +48,7 @@ import { animalHref } from "@/lib/animal-slug";
 import { ownerNamesOf } from "@/lib/cattle-names";
 import { pickupReadyDraft } from "@/lib/customer-draft";
 import { HeadStepper } from "@/app/_components/head-stepper";
-import { findDuplicateContacts } from "@/lib/contact-duplicates";
+import { contactPickerLabels, findDuplicateContacts } from "@/lib/contact-duplicates";
 import {
   DropOffForm,
   type DropCow,
@@ -74,6 +75,7 @@ import { PickUpSheet } from "./pickup-sheet";
  * Who is in the group: each owner's drop-off and their cattle by tag, the
  * farm's own cows ticked in, and the feeding plan that keeps them all fed.
  */
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup }) {
   const [adding, setAdding] = useState(false);
   const [ourQuery, setOurQuery] = useState("");
@@ -229,8 +231,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
   // Cows already home stay listed on the drop-off, but are not counted as here.
-  const stillHere = cowsStillHere(drop).length;
+  const hereIds = new Set<Ulid>(cowsStillHere(drop));
+  const stillHere = hereIds.size;
   const home = stillHere < drop.animalIds.length;
+  // Head count, unidentified ones included: a cow home is picked up, the rest are here.
+  const tally = pickUpTally(drop);
   const expected = all.filter((animal) => animal.status === "expected");
   const cows = all.filter((animal) => animal.status !== "expected");
   const onSite = drop.service === "on_site";
@@ -271,7 +276,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const known = new Set(
     cows.flatMap((cow) => (cow.tagNumber === undefined ? [] : [cow.tagNumber])),
   );
-  const untagged = cows.filter((cow) => cow.tagNumber === undefined);
+  const untagged = cows.filter((cow) => cow.tagNumber === undefined && hereIds.has(cow.id));
+  // The pick-up note names only the cows still on the place, never one already home.
+  const herePickUp = cows.filter((cow) => hereIds.has(cow.id));
   const taggingCow = cows.find((cow) => cow.id === tagging);
   const editingCow = api.animals.find((animal) => animal.id === editing);
   const onFile = api.returningFor(drop.ownerId).sort(byTag);
@@ -328,8 +335,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           <p className="text-sm text-muted">
             {phone === undefined ? null : (
               <>
-                <a className="text-ink underline" href={`tel:${phone}`}>
-                  {phone}
+                <a
+                  className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-ink underline"
+                  href={phoneHref("tel", phone)}
+                >
+                  {formatPhone(phone)}
                 </a>
                 {" · "}
               </>
@@ -346,7 +356,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   : ""}
             {onSite || drop.pickedUpOn !== undefined || !home
               ? ""
-              : ` · ${drop.animalIds.length - stillHere} of ${drop.animalIds.length} picked up`}
+              : ` · ${tally.picked} of ${tally.head} picked up`}
           </p>
         </div>
         {drop.pickedUpOn === undefined ? (
@@ -369,7 +379,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         )}
       </header>
 
-      {all.length === 0 ? null : (
+      {/* Same gate as the pick-up sheet: the invoice waits until every head is identified and home. */}
+      {all.length === 0 || (existingDraft === undefined && drop.pickedUpOn === undefined) ? null : (
         <div>
           {existingDraft === undefined ? (
             <Button variant="ghost" busy={busy} onClick={() => void buildInvoice()}>
@@ -377,7 +388,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             </Button>
           ) : (
             <Link
-              className="text-sm font-semibold text-action underline underline-offset-2"
+              className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-sm font-semibold text-action underline underline-offset-2"
               href={`/admin/cattle/invoices?draft=${existingDraft.id}`}
             >
               Open invoice draft
@@ -411,11 +422,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {cows.length === 0 ? null : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">
-            <span className="font-semibold text-ink tabular-nums">{cows.length} head</span>
+            <span className="font-semibold text-ink tabular-nums">{tally.here} head</span>
             {untagged.length === 0 ? " here" : ` here, ${untagged.length} still without a tag`}
           </p>
           <ul className="flex flex-wrap gap-2" aria-label={`${owner?.name ?? "Their"} cattle`}>
-            {cows.map((cow) =>
+            {herePickUp.map((cow) =>
               cow.tagNumber === undefined && drop.pickedUpOn === undefined ? (
                 <li key={cow.id}>
                   <button
@@ -438,7 +449,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                     type="button"
                     onClick={() => setEditing(cow.id)}
                     aria-label={`Edit ${cowLabel(cow)}`}
-                    className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                    className="flex min-h-target min-w-target items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
                   >
                     <EarTag animal={cow} />
                   </button>
@@ -715,13 +726,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onClose={() => setCalfSheet(undefined)}
         />
       )}
-      {noting && drop.pickUpOn !== undefined ? (
+      {noting && drop.pickUpOn !== undefined && herePickUp.length > 0 ? (
         <div className="mt-2">
           <CustomerDraftButtons
             email={owner?.emails[0]?.address}
             draft={pickupReadyDraft({
               ownerName: owner?.name ?? "there",
-              cows: cows.map((cow) => cowLabel(cow)),
+              cows: herePickUp.map((cow) => cowLabel(cow)),
               pickUpOn: formatDay(drop.pickUpOn),
             })}
           />
@@ -907,6 +918,7 @@ function AddOwner({
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
+  const customerLabels = contactPickerLabels(customers);
   const existing = api.contacts.find((contact) => contact.id === owner);
   const name = existing?.name ?? owner.trim();
   // A new name, or a phone already on someone's card, may be somebody on file.
@@ -1022,7 +1034,7 @@ function AddOwner({
               value={owner}
               onChange={setOwner}
               placeholder="Choose, or type first and last name"
-              options={customers.map((contact) => ({ value: contact.id, label: contact.name }))}
+              options={customers.map((contact) => ({ value: contact.id, label: customerLabels.get(contact.id) ?? contact.name }))}
               allowCustom={(typed) => `New owner: ${typed}`}
               required
             />

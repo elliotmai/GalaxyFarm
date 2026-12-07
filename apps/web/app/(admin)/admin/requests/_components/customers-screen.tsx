@@ -23,12 +23,14 @@ import {
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { CowForm } from "@/app/_components/cow-form";
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import {
   DropOffForm,
   type DropCow,
   type DropOffValues,
   type DropStraw,
 } from "@/app/(admin)/admin/cattle/_shared/drop-off-form";
+import { askReplyDraft } from "@/lib/customer-draft";
 import { useRecords } from "@/lib/local/use-records";
 import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import type { CustomersBoard, OwnerCard } from "@/lib/customer-flow-store";
@@ -58,6 +60,7 @@ import {
   turnAway,
 } from "./customer-actions";
 
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 const LINK =
   "relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] font-semibold text-action underline-offset-4 hover:underline";
 
@@ -674,10 +677,10 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
       <p className="flex flex-wrap gap-2">
         {owner.phones.map((phone) => (
           <span key={phone} className="flex flex-wrap gap-2">
-            <a className={buttonClass("secondary")} href={`tel:${phone}`}>
-              Call {phone}
+            <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
+              Call {formatPhone(phone)}
             </a>
-            <a className={buttonClass("secondary")} href={`sms:${phone}`}>
+            <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
               Text
             </a>
           </span>
@@ -798,6 +801,31 @@ function MergeCallout({
   );
 }
 
+/**
+ * The reply to an open ask, for Eli to send (drafts only). It names what was
+ * asked, the service chosen for a breeding ask, and what happens next.
+ */
+function AskDraft({ ask }: { readonly ask: Ask }) {
+  const draft = askReplyDraft({
+    ownerName: ask.owner.name,
+    kind: ask.kind,
+    headCount: ask.headCount,
+    startsOn: ask.preferredOn === undefined ? undefined : day(ask.preferredOn),
+    service: ask.service,
+    waiting: ask.status === "requested",
+  });
+  return (
+    <details className="group rounded-density border border-rule">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-action focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+        Draft a reply
+      </summary>
+      <div className="px-3 pb-3">
+        <CustomerDraftButtons email={ask.owner.emails[0]} draft={draft} />
+      </div>
+    </details>
+  );
+}
+
 function AskCard({
   ask,
   board,
@@ -836,6 +864,7 @@ function AskCard({
       )}
       <OwnerDetails owner={ask.owner} />
       <MergeCallout owner={ask.owner} mayMerge={mayMerge} />
+      <AskDraft ask={ask} />
       {tries.length === 0 ? null : (
         <p className="text-sm text-muted">
           {tries.length} {tries.length === 1 ? "try" : "tries"}, last {day(tries[0]!.at)}

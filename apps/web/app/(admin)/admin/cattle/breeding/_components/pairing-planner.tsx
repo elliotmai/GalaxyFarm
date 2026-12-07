@@ -457,6 +457,16 @@ export function PairingPlanner({
                           <StatusChip kind="withheld" label="Close kin" />
                         ) : match.verdict.level === "note" ? (
                           <StatusChip kind="info" label="Line breeding" />
+                        ) : match.defects?.allowed === false ? (
+                          // A carrier pair is never a fit, whatever the pedigree says.
+                          match.blocking ? (
+                            <StatusChip
+                              kind="danger"
+                              label={`Blocked: carries ${match.defects.carried.join(", ")}`}
+                            />
+                          ) : (
+                            <StatusChip kind="withheld" label="Customer's call" />
+                          )
                         ) : (
                           <StatusChip kind="done" label="Good fit" />
                         )}

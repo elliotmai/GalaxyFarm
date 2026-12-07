@@ -29,7 +29,7 @@ vi.mock("@/lib/change-stamp", async () => {
 });
 
 const { signUpCustomer, mergeOwners, repointed, combined } = await import("../lib/portal-store.js");
-const { ownerCows, saveOwnerCow, removeOwnerCow, setOwnerSire } =
+const { HERD_CLASH_MESSAGE, ownerCows, saveOwnerCow, removeOwnerCow, setOwnerSire } =
   await import("../lib/owner-cattle-store.js");
 const { logContact, requestsFor, createRequest, turnAwayRequest } =
   await import("../lib/request-store.js");
@@ -185,6 +185,45 @@ describe("the owner's cattle", () => {
       db,
     );
     expect(saved).toEqual({ ok: false, error: "Give her color." });
+  });
+
+  it("lets two untagged cows of one color in, and still refuses two tagged duplicates", async () => {
+    const { userId, ownerId } = await signUp();
+    const first = await saveOwnerCow(
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "", color: "Red" } },
+      NOW,
+      db,
+    );
+    expect(first.ok).toBe(true);
+    // Untagged cows may repeat a color: no tag means no way to tell them apart in the database.
+    const second = await saveOwnerCow(
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "", color: "red " } },
+      NOW,
+      db,
+    );
+    expect(second.ok).toBe(true);
+    const herd = await repositoryFor<Animal>(db, "animals").list({ propertyId: PROPERTY });
+    const untaggedReds = herd.filter(
+      (animal) =>
+        animal.ownerId === ownerId &&
+        (animal.tagNumber ?? "") === "" &&
+        animal.color?.trim().toLowerCase() === "red",
+    );
+    expect(untaggedReds).toHaveLength(2);
+
+    // Tagged duplicates are still refused, by the app and by the index.
+    const tagged = await saveOwnerCow(
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: "58", color: "Black" } },
+      NOW,
+      db,
+    );
+    expect(tagged.ok).toBe(true);
+    const taggedAgain = await saveOwnerCow(
+      { propertyId: PROPERTY, ownerId, userId, cow: { tag: " 58 ", color: "black" } },
+      NOW,
+      db,
+    );
+    expect(taggedAgain).toEqual({ ok: false, error: HERD_CLASH_MESSAGE });
   });
 });
 

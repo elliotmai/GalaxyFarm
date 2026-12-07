@@ -69,8 +69,10 @@ export interface CalvingInput {
   readonly assisted: boolean;
   readonly assistDetail?: string;
   readonly notes?: string;
-  /** What goes in the ear. `suggestedCalfTag` prefills the form field. */
+  /** What goes in the ear. `suggestedCalfTag` prefills the form field. Blank for a customer's calf with no tag yet. */
   readonly calfTag: string;
+  /** A customer's calf with no tag: her color is what finds her. */
+  readonly calfColor?: string;
 }
 
 export interface CalvingOutcome {
@@ -226,6 +228,7 @@ export function useRecordCalving(
           ownership: context.dam?.ownership === "client" ? "client" : "own",
           ...(context.dam?.ownerId === undefined ? {} : { ownerId: context.dam.ownerId }),
           tagNumber: input.calfTag,
+          ...(input.calfColor === undefined ? {} : { color: input.calfColor }),
         },
       );
 

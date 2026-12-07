@@ -3,7 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Button, Checkbox, Select, TextInput, useConfirmDelete, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  Checkbox,
+  Select,
+  TextArea,
+  TextInput,
+  useConfirmDelete,
+  useToast,
+} from "@galaxy-farm/ui";
 
 import type { OwnerCow } from "@/lib/owner-cattle-store";
 
@@ -41,6 +49,8 @@ export interface Fields {
   ageYears: string;
   /** TH, PHA and DS: "free", "carrier" or "unknown". Only a cow has them. */
   carriers?: Partial<Record<string, string>>;
+  /** A calf's notes. A cow's are the farm's, so the cow form never sends them. */
+  notes?: string;
 }
 
 function monthOf(date: Date | undefined): string {
@@ -54,10 +64,12 @@ function fieldsOf(
     | (Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> & {
         readonly name?: string | undefined;
         readonly carriers?: Partial<Record<string, string>> | undefined;
+        readonly notes?: string | undefined;
       })
     | undefined,
 ): Fields {
   return {
+    notes: animal?.notes ?? "",
     name: animal?.name ?? "",
     tag: animal === undefined || animal.tag === "No tag" ? "" : animal.tag,
     color: animal?.color ?? "",
@@ -128,6 +140,15 @@ function CattleFields({
             />
           ))
         : null}
+      {who === "calf" ? (
+        <TextArea
+          label="Notes (optional)"
+          value={value.notes ?? ""}
+          onChange={(event) => set({ notes: event.target.value })}
+          maxLength={5000}
+          className="sm:col-span-2"
+        />
+      ) : null}
       <TextInput
         label="Born (month and year)"
         type="month"
@@ -180,10 +201,19 @@ export function CowForm({
   const [calfSex, setCalfSex] = useState<string>(cow?.calf?.sex === "male" ? "male" : "female");
   const [error, setError] = useState<string | undefined>();
 
-  function finish() {
-    if (onDone !== undefined) onDone();
-    else if (doneHref !== undefined) router.push(doneHref);
-    router.refresh();
+  // A new cow goes to her own page once saved, so the form does not sit on
+  // with nothing to show it was kept. Edits go back to where they came from.
+  function finish(savedId?: string) {
+    if (onDone !== undefined) {
+      onDone();
+      router.refresh();
+      return;
+    }
+    if (doneHref === undefined) return;
+    // A new cow goes to her edit page, which exists; there is no detail page.
+    const target =
+      cow === undefined && savedId !== undefined ? `${doneHref}/${savedId}/edit` : doneHref;
+    router.push(target);
   }
 
   function submit(event: React.FormEvent) {
@@ -192,7 +222,7 @@ export function CowForm({
     startTransition(async () => {
       const result = await save({
         ...(cow === undefined ? {} : { id: cow.id }),
-        cow: fields,
+        cow: { ...fields, notes: undefined },
         // Unticked on a cow that had a calf listed takes the calf off.
         calf: hasCalf ? { ...calf, sex: calfSex } : cow?.calf === undefined ? undefined : null,
       });
@@ -201,7 +231,7 @@ export function CowForm({
         return;
       }
       show({ message: cow === undefined ? "Cow added" : "Saved", tone: "success" });
-      finish();
+      finish(result.id);
     });
   }
 

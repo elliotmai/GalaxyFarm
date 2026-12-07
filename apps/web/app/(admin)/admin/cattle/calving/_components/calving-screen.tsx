@@ -29,6 +29,7 @@ import {
   animalSchema,
   displayName,
   type Animal,
+  type Contact,
   type SafetyLevel,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -52,6 +53,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { animalHref } from "@/lib/animal-slug";
+import { labelerFor } from "@/lib/cattle-names";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
@@ -82,10 +84,10 @@ function formatDate(value: Date | undefined): string {
     : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
-// inline-block with a 12px pad and matching negative margin: a 44px tap area
-// without moving the text.
+// A 44px tap area in both directions (a short tag like 601P is narrower than
+// that on its own), with a matching negative margin so the text does not move.
 const LINK =
-  "-my-3 inline-block py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+  "-my-3 inline-flex min-h-target min-w-target items-center py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
 
 /** Statuses that mean the farm no longer has the cow: no calving is recorded for her here. */
 const LEFT_THE_FARM: Readonly<Partial<Record<Animal["status"], string>>> = {
@@ -119,6 +121,9 @@ export function CalvingScreen({
   const { records: calvings, loading } = useRecords<CalvingRecord>("calvingRecords", {
     propertyId,
   });
+  const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
+  // Customers' cattle carry their owner's name ("Morrison Green 75"); ours by name and tag.
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
 
   const calvingsApi = useMutations<CalvingRecord>(
     "calvingRecords",
@@ -176,7 +181,7 @@ export function CalvingScreen({
           : [
               {
                 entity: "Calf",
-                label: displayName(calf),
+                label: label(calf),
                 // Detached, not deleted. The calf is a living animal and
                 // deleting its birth record must not delete it — but its
                 // pedigree and birth weight lose the record they came from,
@@ -206,7 +211,7 @@ export function CalvingScreen({
           <span className="text-muted">Unknown</span>
         ) : (
           <Link href={animalHref(dam)} className={LINK}>
-            {displayName(dam)}
+            {label(dam)}
           </Link>
         );
       },
@@ -232,7 +237,7 @@ export function CalvingScreen({
               <span className="text-muted">—</span>
             ) : (
               <Link href={animalHref(calf)} className={LINK}>
-                {displayName(calf)}
+                {label(calf)}
               </Link>
             )}
             {weight}

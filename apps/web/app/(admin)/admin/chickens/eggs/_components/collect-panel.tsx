@@ -17,6 +17,7 @@ import {
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
+import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
 
@@ -56,6 +57,7 @@ export function CollectPanel({
   const { show } = useToast();
 
   const live = flocks.filter((flock) => flock.active);
+  const labels = flockPickerLabels(live);
 
   const [flockId, setFlockId] = useState<string>("");
   const [collectedOn, setCollectedOn] = useState(todayValue);
@@ -173,10 +175,12 @@ export function CollectPanel({
             <Select
               label="Flock"
               value={chosen}
-              placeholder="Whole place"
               options={[
                 { value: "", label: "Whole place" },
-                ...live.map((flock) => ({ value: flock.id, label: flock.name })),
+                ...live.map((flock) => ({
+                  value: flock.id,
+                  label: labels.get(flock.id) ?? flock.name,
+                })),
               ]}
               error={errors["flockId"]}
               onChange={(event) => setFlockId(event.target.value)}

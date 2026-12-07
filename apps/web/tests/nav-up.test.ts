@@ -61,6 +61,17 @@ describe("the way up", () => {
     });
   });
 
+  it("sends a cow opened from a herd row back to her herd, not to Today", () => {
+    expect(parentOf("/admin/cattle/andromeda", "/admin")).toEqual({
+      href: "/admin/cattle",
+      label: "Cattle",
+    });
+    expect(parentOf("/admin/cattle/andromeda", "/admin/animals")).toEqual({
+      href: "/admin/animals",
+      label: "Animals",
+    });
+  });
+
   it("falls back to the parent so Back never loops or strands", () => {
     // Two cows that lead to each other: same family, so the parent wins.
     expect(parentOf("/admin/cattle/a", "/admin/cattle/b")?.href).toBe("/admin/cattle");

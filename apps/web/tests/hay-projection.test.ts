@@ -83,6 +83,7 @@ describe("hayStatus", () => {
     poundsOnHand: undefined,
     poundsPerDay: 0,
     daysLeft: undefined,
+    balesDaysLeft: undefined,
     runsOutOn: undefined,
     unweighed: [],
     unplanned: [],
@@ -93,10 +94,37 @@ describe("hayStatus", () => {
     expect(hayStatus(base).level).toBe("unknown");
   });
 
-  it("says it cannot count when a bale has no weight", () => {
-    expect(hayStatus({ ...base, lines: [{} as never], unweighed: [HAY] }).title).toBe(
-      "Hay cannot be counted",
-    );
+  it("counts bales, not pounds, when a bale has no weight, and still raises the row", () => {
+    const status = hayStatus({
+      ...base,
+      lines: [{ bales: 4, dailyBasis: "plan" } as never],
+      unweighed: [HAY],
+      balesDaysLeft: 0,
+      low: true,
+    });
+    expect(status).toMatchObject({
+      level: "low",
+      title: "Hay runs out today",
+      line: "4 bales on hand",
+    });
+  });
+
+  it("says the days come from past use when no plan feeds the hay", () => {
+    const status = hayStatus({
+      ...base,
+      lines: [{ bales: 6, dailyBasis: "past-use" } as never],
+      unweighed: [HAY],
+      balesDaysLeft: 3,
+      low: true,
+    });
+    expect(status).toMatchObject({ level: "low", title: "Hay runs out in 3 days" });
+    expect(status.line).toContain("based on past use");
+  });
+
+  it("is out when no bales are left, even without weights", () => {
+    expect(
+      hayStatus({ ...base, lines: [{ bales: 0 } as never], unweighed: [HAY], low: true }).level,
+    ).toBe("out");
   });
 
   it("names days left when it is low", () => {
@@ -108,6 +136,39 @@ describe("hayStatus", () => {
       low: true,
     });
     expect(status).toMatchObject({ level: "low", title: "Hay runs out in 3 days" });
+  });
+
+  it("never shows negative hay, and says to count it when more was used than bought", () => {
+    const status = hayStatus({
+      ...base,
+      lines: [{ bales: -2, dailyBasis: "plan" } as never],
+      unweighed: [HAY],
+      low: true,
+    });
+    expect(status).toMatchObject({
+      level: "out",
+      title: "Hay is out",
+      line: "0 bales on hand",
+      note: "Count it: more used than bought",
+    });
+  });
+
+  it("shows a negative pound count as none, with the same note", () => {
+    const status = hayStatus({
+      ...base,
+      lines: [{ bales: 1 } as never],
+      poundsOnHand: -100,
+      daysLeft: 0,
+      low: true,
+    });
+    expect(status.line).toBe("0 lb on hand");
+    expect(status.note).toBe("Count it: more used than bought");
+  });
+
+  it("leaves the note out when the count is not negative", () => {
+    expect(
+      hayStatus({ ...base, lines: [{ bales: 20 } as never], poundsOnHand: 20_000 }).note,
+    ).toBeUndefined();
   });
 
   it("is fine when it is not low", () => {

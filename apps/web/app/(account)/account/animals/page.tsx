@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AnimalRow, Callout, EmptyState, Section, StatusChip, buttonClass } from "@galaxy-farm/ui";
 
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
-import type { CustomerAnimal } from "@/lib/account-store";
+import type { CustomerAnimal, CustomerCalf } from "@/lib/account-store";
 import type { OwnerCow } from "@/lib/owner-cattle-store";
 
 export const metadata = { title: "My Cattle" };
@@ -91,6 +91,61 @@ function listedLine(cow: OwnerCow): string {
   return [look || undefined, cow.identification, born, calf].filter(Boolean).join(" · ");
 }
 
+const CALF_STATUS: Record<CustomerCalf["status"], string> = {
+  with_dam: "Here with her",
+  here: "Here",
+  home: "At home",
+};
+
+/**
+ * Calves they own, each with the cow it is with, its birth date and where it is.
+ * Every calf is a link to its edit page: the name, tag, color and marks are theirs
+ * to change; the birth date and dam are the farm's record.
+ */
+function CalfList({
+  calves,
+  timeZone,
+}: {
+  readonly calves: readonly CustomerCalf[];
+  readonly timeZone: string;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+      {calves.map((calf) => (
+        <li key={calf.id}>
+          <Link
+            href={`/account/animals/${calf.id}/edit`}
+            className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
+          >
+            <AnimalRow
+              face={{
+                name: calf.name,
+                coat: calf.color,
+                tag: calf.tag === undefined ? undefined : { number: calf.tag },
+                size: "md",
+              }}
+              title={calf.name}
+              sub={[
+                calf.dam === undefined ? undefined : `Calf of ${calf.dam}`,
+                calf.bornOn === undefined ? undefined : `born ${formatDay(calf.bornOn, timeZone)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              chip={
+                calf.status === "home" ? (
+                  <StatusChip kind="info" label={CALF_STATUS[calf.status]} />
+                ) : (
+                  <StatusChip kind="done" label={CALF_STATUS[calf.status]} />
+                )
+              }
+            />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The cows they have listed and the farm has not had yet: still theirs to change. */
 function ListedCows({ cows }: { readonly cows: readonly OwnerCow[] }) {
   return (
@@ -163,6 +218,8 @@ export default async function AccountAnimalsPage({
   const here = view.animals.filter((animal) => animal.here);
   const home = view.animals.filter((animal) => !animal.here);
   const listed = view.cows.filter((cow) => cow.editable);
+  const calvesHere = view.calves.filter((calf) => calf.status !== "home");
+  const calvesHome = view.calves.filter((calf) => calf.status === "home");
 
   return (
     <>
@@ -204,6 +261,11 @@ export default async function AccountAnimalsPage({
                   <AnimalList animals={here} timeZone={view.timeZone} />
                 )}
               </Section>
+              {calvesHere.length === 0 ? null : (
+                <Section title={`Calves here (${calvesHere.length})`}>
+                  <CalfList calves={calvesHere} timeZone={view.timeZone} />
+                </Section>
+              )}
               {listed.length === 0 ? null : (
                 <Section
                   title={`Listed, not here yet (${listed.length})`}
@@ -225,16 +287,23 @@ export default async function AccountAnimalsPage({
               ) : null}
             </>
           ) : (
-            <Section title={`At home (${home.length})`}>
-              {home.length === 0 ? (
-                <EmptyState
-                  title="No cows have gone home yet"
-                  detail="Once a cow goes home, her record stays here."
-                />
-              ) : (
-                <AnimalList animals={home} timeZone={view.timeZone} />
+            <>
+              <Section title={`At home (${home.length})`}>
+                {home.length === 0 ? (
+                  <EmptyState
+                    title="No cows have gone home yet"
+                    detail="Once a cow goes home, her record stays here."
+                  />
+                ) : (
+                  <AnimalList animals={home} timeZone={view.timeZone} />
+                )}
+              </Section>
+              {calvesHome.length === 0 ? null : (
+                <Section title={`Calves at home (${calvesHome.length})`}>
+                  <CalfList calves={calvesHome} timeZone={view.timeZone} />
+                </Section>
               )}
-            </Section>
+            </>
           )}
         </>
       )}

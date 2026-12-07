@@ -478,3 +478,33 @@ thead[data-print-part="running"] {
     transform: scale(1);
   }
 }
+
+/*
+ * The route progress line (RoutePendingBar). It fills quickly at first and then
+ * slows, and stops short of the end: it says something is happening, not how
+ * far along it is. Reduced motion shows the same line at a fixed width.
+ */
+@keyframes gf-route-pending {
+  0% {
+    transform: scaleX(0);
+  }
+
+  30% {
+    transform: scaleX(0.55);
+  }
+
+  100% {
+    transform: scaleX(0.9);
+  }
+}
+
+.gf-route-pending {
+  animation: gf-route-pending 9s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-route-pending {
+    animation: none;
+    transform: scaleX(0.5);
+  }
+}

@@ -5,10 +5,10 @@ import { humanizeValidationMessage } from "@/lib/validation-message";
 describe("humanizeValidationMessage", () => {
   it("says a malformed record id in a sentence, not the schema message", () => {
     expect(humanizeValidationMessage("Not a valid ULID")).toBe(
-      "That record is not valid any more. Reload and try again.",
+      "That record looks damaged. Refresh the page and try again. If it still fails, contact support.",
     );
     expect(humanizeValidationMessage("Invalid uuid")).toBe(
-      "That record is not valid any more. Reload and try again.",
+      "That record looks damaged. Refresh the page and try again. If it still fails, contact support.",
     );
   });
 

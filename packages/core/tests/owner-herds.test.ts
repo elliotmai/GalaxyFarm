@@ -53,6 +53,17 @@ describe("the herd key", () => {
     expect(herdClash(again, herd)).toBe(herd[0]);
   });
 
+  it("does not refuse a cow with no tag, even one of a color already in the herd", () => {
+    const herd = [cow({ ownerId: WALLER, tagNumber: "52", tagColor: "green", color: "Red" })];
+    expect(
+      herdClash({ ownership: "client", ownerId: WALLER, color: "Red", tagNumber: " " }, herd),
+    ).toBeUndefined();
+    const untagged = [cow({ ownerId: WALLER, color: "Red" })];
+    expect(
+      herdClash({ ownership: "client", ownerId: WALLER, color: "Red" }, untagged),
+    ).toBeUndefined();
+  });
+
   it("lets look-alikes in when the number or marks differ", () => {
     const herd = [cow({ ownerId: HANEY, tagColor: "green", tagNumber: "58", color: "Black" })];
     expect(
@@ -126,9 +137,13 @@ describe("an untagged cow", () => {
   });
 
   it("goes by her owner and how she looks", () => {
-    expect(ownedName({ ownership: "client", color: "Roan" }, "NWISD")).toBe("NWISD roan");
+    expect(ownedName({ ownership: "client", color: "Roan" }, "NWISD")).toBe("NWISD Roan");
     expect(ownedName({ ownership: "client", color: "Red", marks: "Horned" }, "Morrison")).toBe(
-      "Morrison red horned",
+      "Morrison Red Horned",
+    );
+    // The color is used as typed, with no lowercasing.
+    expect(ownedName({ ownership: "client", color: "ZZ Buckskin" }, "ZZ Test")).toBe(
+      "ZZ Test ZZ Buckskin",
     );
   });
 });

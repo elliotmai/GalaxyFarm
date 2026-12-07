@@ -89,7 +89,7 @@ export function ChipButton({
       onPointerMove={draggable ? onPointerMove : undefined}
       onPointerUp={draggable ? onPointerUp : undefined}
       onClick={onChoose}
-      className="flex items-center gap-1 overflow-hidden rounded-density border px-1 text-xs"
+      className="relative flex items-center gap-1 rounded-density border px-1 text-xs before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
       style={{
         ...position,
         height: CHIP_HEIGHT,
@@ -114,7 +114,7 @@ export function ChipButton({
           }}
         />
       )}
-      <span className="truncate">{chip.label}</span>
+      <span className="min-w-0 truncate">{chip.label}</span>
     </button>
   );
 }

@@ -43,7 +43,10 @@ export default async function AccountFormPage({
   return (
     <>
       <header className="flex flex-col gap-1">
-        <Link href="/account/forms" className="w-fit text-sm font-semibold text-action">
+        <Link
+          href="/account/forms"
+          className="inline-flex min-h-target w-fit items-center text-sm font-semibold text-action"
+        >
           Back to forms
         </Link>
         <h1 className="text-ink">{template.title}</h1>

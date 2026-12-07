@@ -15,7 +15,8 @@
  * for a person (the ones in the forms) is never rewritten.
  */
 
-const RECORD_NOT_VALID = "That record is not valid any more. Reload and try again.";
+const RECORD_NOT_VALID =
+  "That record looks damaged. Refresh the page and try again. If it still fails, contact support.";
 
 const HUMAN_MESSAGES: Readonly<Record<string, string>> = {
   "Not a valid ULID": RECORD_NOT_VALID,

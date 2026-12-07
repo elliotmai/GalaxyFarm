@@ -28,6 +28,7 @@ import {
   sectionFor,
 } from "@/app/(admin)/_components/nav-groups";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
+import { HiveSlot } from "@/app/(admin)/_components/hive-slot";
 import { SyncStatus } from "@/app/(admin)/_components/sync-status";
 import { markWentUp, useUpParent } from "@/app/(admin)/_components/back-link";
 import { useSearchPalette } from "@/app/(admin)/_components/search-palette";
@@ -113,8 +114,9 @@ export function AdminNav({
       <div className="flex items-center justify-between gap-2 px-density py-2 md:pb-3 md:pt-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* Inside Hive: Hive's button goes here and Hive drops its own bar
-              (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise. */}
-          <span data-hive-slot className="empty:hidden" />
+              (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise.
+              Mounted after hydration only; see `HiveSlot`. */}
+          <HiveSlot />
           {up === undefined ? null : (
             <Link
               href={up.href}

@@ -358,3 +358,21 @@ export function projectFeed(
     reconciledOn,
   };
 }
+
+/** Days of cover at which a feed counts as low even when its order date has not come. */
+export const LOW_WITHIN_DAYS = 7;
+
+/**
+ * Is this feed low enough to say so? The one rule the Feed shed and Today both
+ * read: the order-by date has come, it is under the reorder point, it runs out
+ * within the week, or the records went below zero.
+ */
+export function isProjectionLow(projection: FeedProjection, now: Date): boolean {
+  return (
+    projection.onHand < 0 ||
+    projection.orderNow ||
+    projection.belowThreshold ||
+    (projection.runsOutOn !== undefined &&
+      projection.runsOutOn.getTime() - now.getTime() <= LOW_WITHIN_DAYS * 86_400_000)
+  );
+}

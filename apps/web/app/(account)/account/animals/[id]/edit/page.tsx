@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 
 import { Callout } from "@galaxy-farm/ui";
 
-import { removeCow, saveCow } from "@/app/(account)/account/animals/_actions";
+import { removeCow, saveCalf, saveCow } from "@/app/(account)/account/animals/_actions";
+import { CalfForm } from "@/app/_components/calf-form";
 import { CowForm } from "@/app/_components/cow-form";
 import { portalPage } from "@/app/(account)/account/_components/portal";
 
@@ -18,6 +19,38 @@ export default async function EditCowPage({ params }: { params: Promise<{ id: st
       <Callout tone="danger" title="Could not reach the farm">
         Try again in a minute.
       </Callout>
+    );
+  }
+  const calf = view.calves.find((candidate) => candidate.id === id);
+  if (calf !== undefined) {
+    return (
+      <>
+        <h1 className="text-ink">{calf.name}</h1>
+        <CalfForm
+          calf={{
+            id: calf.id,
+            name: calf.name === calf.tag || calf.name === calf.color ? undefined : calf.name,
+            tag: calf.tag,
+            color: calf.color,
+            identification: calf.identification,
+            breed: calf.breed,
+            notes: calf.notes,
+            sex: calf.sex,
+            bornOn:
+              calf.bornOn === undefined
+                ? undefined
+                : calf.bornOn.toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: view.timeZone,
+                  }),
+            dam: calf.dam,
+          }}
+          save={saveCalf}
+          doneHref="/account/animals"
+        />
+      </>
     );
   }
   const cow = view.cows.find((candidate) => candidate.id === id);
