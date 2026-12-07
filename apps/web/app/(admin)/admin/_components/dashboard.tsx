@@ -72,6 +72,8 @@ import {
   type WeaningWatch,
 } from "@/app/(admin)/admin/_components/weaning-card";
 import type { OpenAskSummary } from "@/lib/customer-flow-store";
+import type { HayProjection } from "@galaxy-farm/module-feed";
+import { hayStatus, useHayProjection } from "@/lib/hay-projection";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
@@ -242,11 +244,11 @@ function farmClock(at: Date): Date {
 function arriving(what: string, at: Date | undefined, now: Date): string {
   if (at === undefined) return `${what} on the way`;
   if (at <= now) return `${what} now`;
-  return `${what} from ${at.toLocaleTimeString(undefined, { hour: "numeric" })}`;
+  return `${what} from ${at.toLocaleTimeString("en-US", { hour: "numeric" })}`;
 }
 
 function shortDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 /** "Calving, weaning and tank covers" — the things that were checked and are fine. */
@@ -318,7 +320,7 @@ function weaningNeed(watch: WeaningWatch, propertyId: Ulid, actorId: Ulid): Need
  */
 function freezeNight(freezeOn: Date): string {
   const night = new Date(freezeOn.getTime() - 86_400_000);
-  return `${night.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })} night`;
+  return `${night.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} night`;
 }
 
 /** What the quiet line says about the covers when there is nothing to do. */
@@ -405,6 +407,7 @@ function Today({
   // rows it adds to "Needs you" (see breeding-group-card.tsx).
   const breeding = useGroup(propertyId, actorId, undefined);
   const medicines = useRecords<MedInventory>("medInventory", { propertyId });
+  const hay = useHayProjection(propertyId, now);
   const sync = useSync();
   const askSummary = useSettled(asks);
   // Whose phone this is decides where the office board sits (lib/today-focus.ts).
@@ -426,6 +429,7 @@ function Today({
     ...breedingNeeds(breeding, now),
     asksNeed(askSummary),
     medicineNeed(medicines.records, now),
+    hayNeed(hay),
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
@@ -439,6 +443,7 @@ function Today({
     "protocol steps",
     "requests",
     "medicine",
+    "hay",
     "changes",
     "calving",
     "weaning",
@@ -447,7 +452,7 @@ function Today({
   const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
 
   const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
-  const date = now.toLocaleDateString(undefined, {
+  const date = now.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -610,6 +615,21 @@ function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefin
   };
 }
 
+/** Hay that will run out inside the supplier's lead time, or is already out. */
+function hayNeed(projection: HayProjection): Need | undefined {
+  const status = hayStatus(projection);
+  if (status.level !== "low" && status.level !== "out") return undefined;
+  return {
+    key: "hay",
+    kind: status.level === "out" ? "overdue" : "due",
+    icon: Package,
+    title: status.title,
+    line: status.line,
+    action: "Feed",
+    href: "/admin/feed",
+  };
+}
+
 /**
  * Changes this device is holding that the farm has not taken. Shown when they
  * are refused (set aside) or when there is no connection to send them over;
@@ -661,7 +681,7 @@ function TodayHeader({
   readonly now: Date;
   readonly weather: string | undefined;
 }) {
-  const date = now.toLocaleDateString(undefined, {
+  const date = now.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",

@@ -57,7 +57,7 @@ export function BasketPanel({
               className="flex items-center justify-between gap-3 px-4 py-3"
             >
               <span className="text-ink">
-                {day.date.toLocaleDateString(undefined, {
+                {day.date.toLocaleDateString("en-US", {
                   weekday: "short",
                   month: "short",
                   day: "numeric",

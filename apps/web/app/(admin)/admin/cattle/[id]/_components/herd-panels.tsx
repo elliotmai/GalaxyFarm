@@ -46,7 +46,7 @@ import { useRecords } from "@/lib/local/use-records";
 const OURS = "ours";
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
+  return new Date(date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

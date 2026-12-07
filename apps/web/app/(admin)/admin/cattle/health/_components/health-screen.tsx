@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
@@ -68,7 +69,7 @@ import { toDateInput } from "@/lib/date-input";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function HealthScreen({
@@ -478,7 +479,7 @@ function AddHealth({
     ) {
       setExpiredOk(chosenMed.id);
       setError(
-        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString()}. Check the bottle; press record again to give it anyway.`,
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString("en-US")}. Check the bottle; press record again to give it anyway.`,
       );
       return;
     }
@@ -520,7 +521,7 @@ function AddHealth({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

@@ -41,7 +41,7 @@ import { StatusPill } from "../../_components/kit-controls";
  * which on a list of a few hundred rows, dated twice a row, was most of the
  * time a save spent re-rendering the list behind its panel.
  */
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * What the place still needs (spec §5.6, §7's `/admin/equipment/roadmap`).

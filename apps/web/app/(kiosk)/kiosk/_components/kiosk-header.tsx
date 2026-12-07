@@ -68,7 +68,7 @@ export function KioskBackLink({ href = "/kiosk" }: { readonly href?: string } = 
 
 /** "Wed 28 Oct" — the fact under a board's title when the day is the point. */
 export function kioskDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** The quiet line a board shows instead of a box when there is nothing to show. */

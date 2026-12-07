@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useMemo, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
@@ -559,7 +560,10 @@ export function CalendarScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );

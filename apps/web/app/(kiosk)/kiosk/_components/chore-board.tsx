@@ -73,7 +73,7 @@ function doneBy(entry: ChoreEntry, names: PeopleNames | undefined): string {
   const at =
     entry.completedAt === undefined
       ? ""
-      : entry.completedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      : entry.completedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const name = entry.completedBy === undefined ? undefined : names?.[entry.completedBy];
   return name === undefined ? `Done · ${at}` : `Done by ${name} · ${at}`;
 }

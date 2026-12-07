@@ -146,7 +146,7 @@ export function GuidePreview({
       )
     : [];
 
-  const printed = now.toLocaleDateString(undefined, {
+  const printed = now.toLocaleDateString("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",

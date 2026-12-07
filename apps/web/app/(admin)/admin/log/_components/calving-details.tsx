@@ -48,7 +48,7 @@ const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function CalvingDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {

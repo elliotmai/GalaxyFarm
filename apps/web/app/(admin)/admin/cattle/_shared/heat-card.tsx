@@ -131,5 +131,5 @@ export function HeatCard({
 }
 
 function formatClock(date: Date): string {
-  return date.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+  return date.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
 }

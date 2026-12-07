@@ -344,7 +344,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
 }
 
 function shortDay(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function capitalize(value: string): string {

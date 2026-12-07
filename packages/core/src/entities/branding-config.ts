@@ -16,6 +16,10 @@ export interface BrandingConfig extends BaseRecord {
   readonly businessName?: string | undefined;
   readonly tagline?: string | undefined;
   readonly logoKey?: string | undefined;
+  readonly landingRegion?: string | undefined;
+  readonly landingHeadline?: string | undefined;
+  readonly landingSummary?: string | undefined;
+  readonly landingLocation?: string | undefined;
 }
 
 export const brandingConfigSchema = baseRecordSchema.extend({
@@ -23,6 +27,10 @@ export const brandingConfigSchema = baseRecordSchema.extend({
   businessName: z.string().min(1).max(80).optional(),
   tagline: z.string().max(160).optional(),
   logoKey: z.string().optional(),
+  landingRegion: z.string().max(80).optional(),
+  landingHeadline: z.string().max(160).optional(),
+  landingSummary: z.string().max(400).optional(),
+  landingLocation: z.string().max(80).optional(),
 }) as unknown as z.ZodType<BrandingConfig>;
 
 export const FALLBACK_FARM_NAME = "Flying Double M";

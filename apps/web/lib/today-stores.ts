@@ -17,6 +17,9 @@ export const TODAY_STORES = [
   "choreTemplates",
   "feedingPlans",
   "feedTypes",
+  // Hay on "Needs you" is read from the same ledger the feed screen uses.
+  "feedPurchases",
+  "feedConsumption",
   "flocks",
   "flockAdjustments",
   "waterSources",

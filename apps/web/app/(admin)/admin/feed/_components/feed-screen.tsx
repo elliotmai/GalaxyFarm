@@ -32,12 +32,14 @@ import { toggleChore } from "@/lib/chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
+import { useHayProjection } from "@/lib/hay-projection";
 import { useRecords } from "@/lib/local/use-records";
 
 import { KitHeader } from "../../equipment/_components/kit-controls";
 import { feedUsage, line } from "./feed-format";
 import { PurchaseForm, TypeForm, UseForm, useFeedRemovals } from "./feed-forms";
 import { PlanView } from "./feed-plan";
+import { HayPanel } from "./hay-panel";
 import { isLow, ShedView } from "./feed-shed";
 import { TodayView } from "./feed-today";
 import { CostPerHeadTab, PurchasesTab, TypesTab, UsedTab } from "./feed-views";
@@ -172,6 +174,8 @@ export function FeedScreen({
       });
   }, [feeds, purchases, consumption, demand, minute]);
   const low = shed.filter((row) => isLow(row, now));
+  // The hay, read the same way Today reads it (lib/hay-projection.ts).
+  const hay = useHayProjection(propertyId, now);
 
   /* ------------------------------------------------------------- today */
 
@@ -373,6 +377,19 @@ export function FeedScreen({
                       . Give {demand.unconvertible.length === 1 ? "it" : "each"} its lb each.
                     </p>
                   )}
+                  <HayPanel
+                    projection={hay}
+                    onAddBales={(feedTypeId) =>
+                      restock(feeds.find((feed) => feed.id === feedTypeId))
+                    }
+                    onCount={(feedTypeId) =>
+                      setPanel({ kind: "use", start: { kind: "correction", feedTypeId } })
+                    }
+                    onUse={(feedTypeId) =>
+                      setPanel({ kind: "use", start: { kind: "extra", feedTypeId } })
+                    }
+                    onAddFeed={() => setPanel({ kind: "type" })}
+                  />
                   <ShedView
                     rows={shed}
                     now={now}

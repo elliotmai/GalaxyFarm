@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Trash } from "@phosphor-icons/react/dist/ssr";
 
 import { useId, useMemo, useState } from "react";
@@ -89,7 +90,7 @@ import { todayInput } from "@/lib/date-input";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function money(value: Money | undefined): string {
@@ -517,7 +518,13 @@ function SalesTab({
               formId={formId}
               busy={form.busy}
               disabled={form.blocked}
-              label={form.clear ? "Record sale" : "Record sale under override"}
+              label={
+                form.transfer
+                  ? "Record transfer"
+                  : form.clear
+                    ? "Record sale"
+                    : "Record sale under override"
+              }
               onClose={onClose}
             />
           }
@@ -599,7 +606,7 @@ function AcquisitionsTab({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -811,7 +818,7 @@ function ProcessingTab({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

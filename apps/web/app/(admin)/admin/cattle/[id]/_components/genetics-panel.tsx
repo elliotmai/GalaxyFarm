@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 
-import { Pill, Section, Select, TextInput, useToast } from "@galaxy-farm/ui";
+import { Pill, Section, Select, StatusChip, TextInput, useToast } from "@galaxy-farm/ui";
 import { asDate, type Ulid } from "@galaxy-farm/core";
 import {
+  CARRIER_CONDITION_LABELS,
+  carrierSummary,
   cattleProfileSchema,
   coatName,
   DEFECT_NAMES,
@@ -65,6 +67,7 @@ export function GeneticsPanel({
   outsiders,
   propertyId,
   actorId,
+  customerOwned = false,
 }: {
   readonly profile: CattleProfile | undefined;
   readonly animalId: Ulid;
@@ -73,6 +76,8 @@ export function GeneticsPanel({
   readonly outsiders: readonly ExternalAnimal[];
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** A customer's animal: carriers are information here, not a block. */
+  readonly customerOwned?: boolean;
 }) {
   const api = useMutations<CattleProfile>(
     "cattleProfiles",
@@ -201,10 +206,27 @@ export function GeneticsPanel({
         section under it, and a page of boxes is a page where the one that says
         "carrier" looks like the one that says "free".
       */}
+      <div className="flex flex-wrap gap-1" aria-label="Carrier condition">
+        {carrierSummary(tests).map(({ defect, condition }) => (
+          <StatusChip
+            key={defect}
+            kind={condition === "carrier" ? "danger" : condition === "free" ? "done" : "neutral"}
+            label={`${defect} ${CARRIER_CONDITION_LABELS[condition].toLowerCase()}`}
+          />
+        ))}
+      </div>
       {verdict.carried.length > 0 ? (
-        <p role="status" className="text-sm font-semibold text-danger">
-          Carries {verdict.carried.map((defect) => DEFECT_NAMES[defect]).join(" and ")} — the house
-          rule is no carriers on the place.
+        <p
+          role="alert"
+          className="rounded-md border border-danger px-3 py-2 text-sm font-semibold text-danger"
+        >
+          Blocking: carries {verdict.carried.map((defect) => DEFECT_NAMES[defect]).join(" and ")}.
+          The house rule is no carriers on our place or in our breeding.
+        </p>
+      ) : verdict.carried.length > 0 && customerOwned ? (
+        <p role="status" className="text-sm text-action">
+          Carries {verdict.carried.map((defect) => DEFECT_NAMES[defect]).join(" and ")}. Information
+          only: this is the owner's herd.
         </p>
       ) : verdict.untested.length > 0 ? (
         // Untested is not free. Most of the risk here is an untested animal
@@ -262,7 +284,7 @@ export function GeneticsPanel({
                       where it stood — which React answers by unmounting the
                       app. A card whose date cannot be read still shows.
                     */}
-                    {tested === undefined ? "" : ` · tested ${tested.toLocaleDateString()}`}
+                    {tested === undefined ? "" : ` · tested ${tested.toLocaleDateString("en-US")}`}
                     {record?.lab === undefined ? "" : ` · ${record.lab}`}
                   </span>
                   {deduced?.inherited !== true ? null : (

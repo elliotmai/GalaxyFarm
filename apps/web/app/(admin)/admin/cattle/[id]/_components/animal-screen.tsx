@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -399,7 +400,7 @@ function PregnancyMeter({
       ? `Due ${-left} days ago`
       : left === 0
         ? "Due today"
-        : `Day ${Math.max(day, 0)} of ${gestationDays} · due ${due.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+        : `Day ${Math.max(day, 0)} of ${gestationDays} · due ${due.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`;
   return (
     <div className="max-w-md">
       <Meter
@@ -497,6 +498,7 @@ function Deeper({
           outsiders={outsiders}
           propertyId={propertyId}
           actorId={actorId}
+          customerOwned={animal.ownership === "client"}
         />
       );
     }
@@ -577,7 +579,7 @@ function Overview({
       value:
         animal.dob === undefined
           ? undefined
-          : `${animal.dob.toLocaleDateString()}${animal.dobIsEstimate ? " (estimated)" : ""}`,
+          : `${animal.dob.toLocaleDateString("en-US")}${animal.dobIsEstimate ? " (estimated)" : ""}`,
     },
     { label: "Status", value: animal.status },
     { label: "Ownership", value: animal.ownership === "own" ? "Ours" : "Client" },
@@ -768,7 +770,7 @@ function Registrations({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -1027,7 +1029,7 @@ function Description({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

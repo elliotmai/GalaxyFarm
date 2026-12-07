@@ -15,6 +15,7 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   breedingBatches,
   catchList,
+  cowsStillHere,
   phaseOf,
   protocolTimeline,
   type CatchJob,
@@ -280,7 +281,7 @@ function PickupRows({
 }) {
   const due = new Set(job.cows.map((cow) => cow.id));
   const drops = api.drops.filter(
-    (drop) => drop.pickedUpOn === undefined && drop.animalIds.some((id) => due.has(id)),
+    (drop) => drop.pickedUpOn === undefined && cowsStillHere(drop).some((id) => due.has(id)),
   );
 
   // The drop-off whose pick-up sheet is open, if any.
@@ -291,7 +292,7 @@ function PickupRows({
     <>
       {drops.map((drop) => {
         const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
-        const cows = job.cows.filter((cow) => drop.animalIds.includes(cow.id));
+        const cows = job.cows.filter((cow) => cowsStillHere(drop).includes(cow.id));
         return (
           <li key={drop.id} className="px-density py-2">
             <AnimalRow

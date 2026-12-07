@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -75,7 +76,7 @@ const INTENT_TYPES: readonly RoadmapItemType[] = ["goal", "milestone"];
 function formatDate(value: Date | undefined): string | undefined {
   return value === undefined
     ? undefined
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** The form's state. Kept as strings — an empty box is not a zero. */
@@ -192,7 +193,10 @@ export function HorseRoadmapScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );

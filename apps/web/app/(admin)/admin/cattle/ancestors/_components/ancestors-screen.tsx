@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
@@ -417,7 +418,7 @@ export function AncestorsScreen({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -878,6 +879,7 @@ export function AncestorsScreen({
             hint="Matches any number the animal holds."
             value={filter.association}
             placeholder="Any"
+            placeholderChoosable
             options={ASSOCIATIONS.map((value) => ({ value, label: value }))}
             onChange={(event) => setFilter({ ...filter, association: event.target.value })}
           />
@@ -885,6 +887,7 @@ export function AncestorsScreen({
             label="Breed"
             value={filter.breed}
             placeholder="Any"
+            placeholderChoosable
             options={breedsInUse(outsiders).map((value) => ({ value, label: value }))}
             onChange={(event) => setFilter({ ...filter, breed: event.target.value })}
           />

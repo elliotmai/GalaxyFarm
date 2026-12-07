@@ -32,6 +32,7 @@ import {
   maineProgeny,
   inferAncestorSexes,
   resolveCompositionFor,
+  carrierBlocksPairing,
   matingAllowed,
   matingDefectRisk,
   predictCalfColor,
@@ -239,6 +240,14 @@ export function PairingPlanner({
     sireProfile === undefined || damProfile === undefined
       ? undefined
       : matingAllowed(sireProfile.geneticTests, damProfile.geneticTests);
+  // Ours blocks; a pairing of two customers' cattle is information only.
+  const carrierGate =
+    sireProfile === undefined || damProfile === undefined
+      ? undefined
+      : carrierBlocksPairing(sireProfile.geneticTests, damProfile.geneticTests, {
+          sireCustomer: sireAnimal?.ownership === "client",
+          damCustomer: damAnimal?.ownership === "client",
+        });
   const risks =
     sireProfile === undefined || damProfile === undefined
       ? []
@@ -332,7 +341,24 @@ export function PairingPlanner({
           sireTests === undefined || damTests === undefined
             ? undefined
             : matingAllowed(sireTests, damTests);
-        return { option, face, coefficient: report.inbreedingCoefficient, verdict, defects };
+        const sireIsCustomer =
+          ref.kind === "animal" &&
+          animals.find((animal) => animal.id === ref.id)?.ownership === "client";
+        const blocking =
+          sireTests === undefined || damTests === undefined
+            ? false
+            : carrierBlocksPairing(sireTests, damTests, {
+                sireCustomer: sireIsCustomer,
+                damCustomer: damAnimal?.ownership === "client",
+              }).blocking;
+        return {
+          option,
+          face,
+          coefficient: report.inbreedingCoefficient,
+          verdict,
+          defects,
+          blocking,
+        };
       })
       .sort((a, b) => {
         // Closest to unrelated first, then the too-close ones, and carrier
@@ -419,7 +445,11 @@ export function PairingPlanner({
                       </span>
                       <span className="flex flex-wrap items-center gap-1">
                         {match.defects?.allowed === false ? (
-                          <StatusChip kind="danger" label="Carrier pair" />
+                          match.blocking ? (
+                            <StatusChip kind="danger" label="Carrier pair" />
+                          ) : (
+                            <StatusChip kind="info" label="Carrier (customer)" />
+                          )
                         ) : null}
                         {match.verdict.level === "refuse" ? (
                           <StatusChip kind="danger" label="Too close" />
@@ -454,11 +484,13 @@ export function PairingPlanner({
           */}
           {defects !== undefined && !defects.allowed ? (
             <Callout
-              tone="danger"
+              tone={carrierGate?.blocking === false ? "action" : "danger"}
               title={`This pairing carries ${defects.carried.map((defect) => defect).join(" and ")}`}
             >
               {defects.carried.map((defect) => `${DEFECT_NAMES[defect]} (${defect})`).join(", ")}.
-              No carrier belongs on this place.
+              {carrierGate?.blocking === false
+                ? " Both are customers' cattle: information only, their herd to breed."
+                : " No carrier belongs on this place."}
             </Callout>
           ) : null}
 
@@ -516,7 +548,7 @@ export function PairingPlanner({
               blocked={
                 damAnimal?.ownership === "client"
                   ? "Customers' cows are bred through their breeding group, not this log."
-                  : defects?.allowed === false
+                  : carrierGate?.blocking === true
                     ? "A carrier pair: no carrier belongs on this place."
                     : verdict?.level === "refuse"
                       ? "These two are too close to breed."

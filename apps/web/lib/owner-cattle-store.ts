@@ -9,8 +9,13 @@ import {
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
+  carrierSummary,
+  cowsStillHere,
   cattleProfileSchema,
+  withCarriers,
   type BreedingRecord,
+  type CarrierCondition,
+  type HouseDefectCarriers,
   type CattleProfile,
   type GroupDropOff,
   type GroupCowPlan,
@@ -47,6 +52,8 @@ export interface OwnerCattleInput {
   readonly bornMonth?: string | undefined;
   /** Whole years, when they know the age and not the month. */
   readonly ageYears?: number | undefined;
+  /** TH, PHA and DS as the owner knows them. Left alone when not given. */
+  readonly carriers?: HouseDefectCarriers | undefined;
 }
 
 export interface OwnerCalfInput extends OwnerCattleInput {
@@ -66,6 +73,8 @@ export interface OwnerCow {
   /** Still theirs to change: listed, and not here yet. */
   readonly editable: boolean;
   readonly calf?: OwnerCalf | undefined;
+  /** TH, PHA and DS as recorded: free, carrier or unknown. */
+  readonly carriers: Required<HouseDefectCarriers>;
 }
 
 export interface OwnerCalf {
@@ -187,6 +196,9 @@ function profileFrom(
     color: optional(input.color),
     markings: optional(input.identification),
     breed: breed === undefined ? undefined : [breed],
+    ...(input.carriers === undefined
+      ? {}
+      : { geneticTests: withCarriers(base?.geneticTests ?? [], input.carriers) }),
     ...(dam === undefined ? {} : { dam: { kind: "animal" as const, id: dam } }),
   } as CattleProfile;
 }
@@ -202,6 +214,18 @@ async function owned(propertyId: Ulid, ownerId: Ulid, db: Database) {
   const profileOf = new Map(profiles.map((profile) => [profile.animalId, profile]));
   return { theirs, profileOf };
 }
+
+/** The three house-rule conditions, each read from her tests. */
+function carriersOf(
+  tests: CattleProfile["geneticTests"] | undefined,
+): Required<HouseDefectCarriers> {
+  const summary = carrierSummary(tests ?? []);
+  return Object.fromEntries(
+    summary.map((row) => [row.defect, row.condition]),
+  ) as Required<HouseDefectCarriers>;
+}
+
+const CONDITIONS: readonly CarrierCondition[] = ["free", "carrier", "unknown"];
 
 /** Her tag as the owner typed it; "No tag" when she has none. */
 const tagOf = (animal: Animal) => animal.tagNumber ?? "No tag";
@@ -257,6 +281,7 @@ export async function ownerCows(
         bornIsEstimate: cow.dobIsEstimate,
         status: cow.status,
         editable: cow.status === "expected",
+        carriers: carriersOf(profile?.geneticTests),
         calf:
           calf === undefined
             ? undefined
@@ -285,6 +310,8 @@ export interface CattleForm {
   readonly breed: string;
   readonly bornMonth: string;
   readonly ageYears: string;
+  /** TH, PHA and DS: "free", "carrier" or "unknown". Anything else is unknown. */
+  readonly carriers?: Partial<Record<string, string>> | undefined;
 }
 
 /** Reads the form's strings, whatever the browser sent; the checks come after. */
@@ -299,7 +326,17 @@ export function cattleFromForm(form: CattleForm): OwnerCattleInput {
     breed: text(form?.breed),
     bornMonth: text(form?.bornMonth),
     ageYears: age === "" ? undefined : Number(age),
+    ...(form?.carriers === undefined ? {} : { carriers: carriersFromForm(form.carriers) }),
   };
+}
+
+function carriersFromForm(raw: Partial<Record<string, string>>): HouseDefectCarriers {
+  const out: HouseDefectCarriers = {};
+  for (const defect of ["TH", "PHA", "DS"] as const) {
+    const value = raw[defect];
+    out[defect] = CONDITIONS.find((condition) => condition === value) ?? "unknown";
+  }
+  return out;
 }
 
 /** The calf part of the form: null takes a listed calf off, undefined leaves it. */
@@ -491,7 +528,7 @@ export async function removeOwnerCow(
   const drops = await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({
     propertyId: input.propertyId,
   });
-  if (drops.some((drop) => drop.pickedUpOn === undefined && drop.animalIds.includes(cow.id))) {
+  if (drops.some((drop) => cowsStillHere(drop).includes(cow.id))) {
     return { ok: false, error: "She is planned into a group. Ask the farm to take her off." };
   }
   const calves = theirs.filter(
@@ -540,8 +577,7 @@ export async function setOwnerSire(
     drop.propertyId !== input.propertyId ||
     drop.deletedAt !== undefined ||
     drop.ownerId !== input.ownerId ||
-    !drop.animalIds.includes(input.animalId) ||
-    drop.pickedUpOn !== undefined
+    !cowsStillHere(drop).includes(input.animalId)
   ) {
     return { ok: false, error: "That cow is not in a group of yours now." };
   }

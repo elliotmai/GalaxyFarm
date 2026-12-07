@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -349,7 +350,12 @@ export function PlantingsPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { bedId: "Could not save. Check the fields and try again." },
     );
   }

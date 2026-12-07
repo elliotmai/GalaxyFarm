@@ -89,6 +89,8 @@ export interface DropOffFormProps {
   readonly straws: readonly DropStraw[];
   readonly defaultDrop: string;
   readonly defaultHead: number;
+  /** The service to start on; the farm's usual, "Everything here", when left out. */
+  readonly defaultService?: GroupService | undefined;
   /** Show the reply box (the request path answers the customer). */
   readonly showReply?: boolean | undefined;
   /**
@@ -107,12 +109,13 @@ export function DropOffForm({
   straws,
   defaultDrop,
   defaultHead,
+  defaultService = "full",
   showReply = false,
   requestedHead,
   above,
   onSubmit,
 }: DropOffFormProps) {
-  const [service, setService] = useState<GroupService>("full");
+  const [service, setService] = useState<GroupService>(defaultService);
   const [ownerPulls, setOwnerPulls] = useState(false);
   const [dropOn, setDropOn] = useState(defaultDrop);
   const [pickUpOn, setPickUpOn] = useState("");

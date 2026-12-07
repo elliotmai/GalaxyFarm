@@ -65,6 +65,22 @@ describe("migrations", () => {
     expect(tables.rows.map((r) => r.tablename)).toEqual(expected);
   });
 
+  it("adds the hay columns (0064): a feed's kind, a load's weight and where it is kept", async () => {
+    const rows = await db.query<{ table_name: string; column_name: string }>(
+      `select table_name, column_name from information_schema.columns
+       where table_schema = 'public'
+         and (table_name, column_name) in (
+           ('feed_types', 'hay_kind'),
+           ('feed_purchases', 'weight_lb_per_unit'),
+           ('feed_purchases', 'stored_at'))`,
+    );
+    expect(rows.rows.map((r) => `${r.table_name}.${r.column_name}`).sort()).toEqual([
+      "feed_purchases.stored_at",
+      "feed_purchases.weight_lb_per_unit",
+      "feed_types.hay_kind",
+    ]);
+  });
+
   it("gives every table the base columns §5 requires", async () => {
     // A table that forgets propertyId makes a second location a migration
     // rather than a query filter; one that forgets the tombstone columns

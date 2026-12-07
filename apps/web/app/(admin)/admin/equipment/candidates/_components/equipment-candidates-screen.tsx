@@ -605,6 +605,7 @@ export function EquipmentCandidatesScreen({
             label="Want"
             value={filter}
             placeholder="Everything"
+            placeholderChoosable
             onChange={(event) => setFilter(event.target.value)}
             options={items.map((item) => ({ value: item.id, label: item.title }))}
           />

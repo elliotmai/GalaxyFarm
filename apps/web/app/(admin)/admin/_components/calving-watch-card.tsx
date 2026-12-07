@@ -183,7 +183,7 @@ export function CalvingWatchDetail({ watch }: { readonly watch: CalvingWatch }) 
               label="Gestation"
               marker={(total - window) / total}
               detail={`day ${card.dayOfGestation} of ${total} · due ${card.dueOn.toLocaleDateString(
-                undefined,
+                "en-US",
                 { day: "numeric", month: "short" },
               )}`}
             />

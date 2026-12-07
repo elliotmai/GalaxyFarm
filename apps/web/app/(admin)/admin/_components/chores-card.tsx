@@ -202,7 +202,7 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
 }
 
 function timeOf(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 /** "N of M done", and a bar that fills — the one number the kiosk also shows. */

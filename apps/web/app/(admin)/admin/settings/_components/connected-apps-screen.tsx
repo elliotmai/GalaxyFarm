@@ -37,7 +37,7 @@ import type { ApiToken } from "@/lib/api-token-store";
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleString(undefined, {
+    : value.toLocaleString("en-US", {
         day: "numeric",
         month: "short",
         hour: "numeric",

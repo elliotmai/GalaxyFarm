@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -345,7 +346,10 @@ export function HorseCandidatesScreen({
       setErrors(
         checked.error.kind === "validation"
           ? Object.fromEntries(
-              checked.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              checked.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save that" },
       );
@@ -400,7 +404,10 @@ export function HorseCandidatesScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );
@@ -727,7 +734,12 @@ export function HorseCandidatesScreen({
               },
               ...(looking.expiresAt === undefined
                 ? []
-                : [{ label: "Listing closes", value: looking.expiresAt.toLocaleDateString() }]),
+                : [
+                    {
+                      label: "Listing closes",
+                      value: looking.expiresAt.toLocaleDateString("en-US"),
+                    },
+                  ]),
               ...(looking.listingUrl === undefined
                 ? []
                 : [

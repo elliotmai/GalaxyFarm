@@ -88,6 +88,11 @@ export const brandingConfigs = pgTable(
     businessName: text("business_name"),
     tagline: text("tagline"),
     logoKey: text("logo_key"),
+    /** The landing page's own words, editable in settings (see resolveLandingText in core). */
+    landingRegion: text("landing_region"),
+    landingHeadline: text("landing_headline"),
+    landingSummary: text("landing_summary"),
+    landingLocation: text("landing_location"),
   },
   baseIndexes("branding_configs"),
 );
@@ -532,6 +537,8 @@ export const groupDropOffs = pgTable(
         semenSource?: string;
         semenInventoryId?: string;
         calfId?: string;
+        /** When this cow went home. Kept in this jsonb, so a partial pick-up needs no column migration. */
+        pickedUpOn?: string;
       }[]
     >(),
     notes: text("notes"),
@@ -883,6 +890,8 @@ export const feedTypes = pgTable(
     unit: text("unit").notNull(),
     /** A round bale is 800 to 1,400 lb depending on who baled it. */
     estWeightLbPerUnit: doublePrecision("est_weight_lb_per_unit"),
+    /** Hay feeds only: `hay` or `alfalfa`. Migration 0063. */
+    hayKind: text("hay_kind"),
     currentUnitCost: jsonb("current_unit_cost").$type<{ cents: number }>(),
     reorderLeadDays: integer("reorder_lead_days").notNull(),
     reorderThreshold: doublePrecision("reorder_threshold"),
@@ -946,6 +955,9 @@ export const feedPurchases = pgTable(
     vendorContactId: text("vendor_contact_id"),
     purchasedOn: timestamp("purchased_on", { withTimezone: true }).notNull(),
     notes: text("notes"),
+    /** Migration 0063: a weighed load's pounds per unit, and where it is kept. */
+    weightLbPerUnit: doublePrecision("weight_lb_per_unit"),
+    storedAt: text("stored_at"),
   },
   baseIndexes("feed_purchases"),
 );
@@ -2220,6 +2232,8 @@ export const serviceRequests = pgTable(
     reply: text("reply"),
     contactedAt: timestamp("contacted_at", { withTimezone: true, mode: "date" }),
     groupId: text("group_id"),
+    /** Breeding asks only: the drop-off service the customer chose (decision 60). */
+    service: text("service"),
   },
   (table) => [index("service_requests_property_idx").on(table.propertyId, table.createdAt)],
 );
@@ -2244,6 +2258,29 @@ export const customerContacts = pgTable(
     note: text("note"),
   },
   (table) => [index("customer_contacts_owner_idx").on(table.propertyId, table.contactId, table.at)],
+);
+
+/**
+ * A customer's signed portal form (spec §5.7, §7). Signed records are never
+ * edited or deleted: a new version of a form is a new row. Outside `allTables`
+ * like the requests above, because it carries the customer's own words and a
+ * name, and `apps/web/lib/forms-store.ts` is its only reader and writer.
+ */
+export const formSubmissions = pgTable(
+  "form_submissions",
+  {
+    ...baseColumns,
+    contactId: text("contact_id").notNull(),
+    userId: text("user_id").notNull(),
+    formId: text("form_id").notNull(),
+    formVersion: integer("form_version").notNull(),
+    signedName: text("signed_name").notNull(),
+    acknowledgements: jsonb("acknowledgements").$type<string[]>().notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    index("form_submissions_contact_idx").on(table.propertyId, table.contactId, table.createdAt),
+  ],
 );
 
 /**

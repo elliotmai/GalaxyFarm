@@ -113,10 +113,13 @@ export function EggsBoardScreen({
 
       {flocksLoading || store === undefined ? (
         <p className="text-muted">Loading…</p>
-      ) : activeFlocks.length === 0 ? (
-        <p className="text-muted">No flocks are set up yet. Add one from the admin app first.</p>
       ) : (
         <div className="flex flex-col gap-density">
+          {/* No flock yet (Eli, 2026-12-07): the eggs are still saved, unassigned,
+              and a flock is picked for them later in the admin app. */}
+          {activeFlocks.length === 0 ? (
+            <p className="text-sm text-muted">No flock yet. These eggs are saved unassigned.</p>
+          ) : null}
           {activeFlocks.length > 1 ? (
             <Select
               label="Coop"

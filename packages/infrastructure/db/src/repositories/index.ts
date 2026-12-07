@@ -72,7 +72,7 @@ export const SEARCHABLE_FIELDS = {
   zoneAssignments: [],
   feedTypes: ["name", "notes"],
   fertilityTests: ["vet", "notes"],
-  feedPurchases: ["notes"],
+  feedPurchases: ["notes", "storedAt"],
   feedConsumption: ["notes"],
   feedingPlans: ["name", "specialNotes"],
   flocks: ["name", "breedMix", "notes"],

@@ -88,7 +88,7 @@ const at = (hour: number, minute: number) => {
   return date;
 };
 const clock = (date: Date) =>
-  date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 const base = (n: number) => ({
   id: `01ARZ3NDEKTSV4RRFFQ69G5${String(n).padStart(3, "0")}` as Ulid,

@@ -1,6 +1,6 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
-import { isSellable } from "@/lib/cattle-sale";
+import { saleKind } from "@/lib/cattle-transfer";
 import { canRecordDeath, canTestFertility } from "@/lib/herd-events";
 
 /**
@@ -147,7 +147,8 @@ export function eligible(kind: LogKind, animal: Animal): boolean {
     case "note":
       return onPlace;
     case "sale":
-      return isSellable(animal);
+      // A customer's cow is transferred to her new owner from the same step.
+      return saleKind(animal) !== undefined;
     case "death":
       return canRecordDeath(animal);
     case "fertility":

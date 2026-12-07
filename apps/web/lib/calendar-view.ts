@@ -66,7 +66,7 @@ export function calendarPeriod(view: CalendarView, anchor: Date): CalendarPeriod
       to: addCalendarDays(day, AGENDA_DAYS),
       days: AGENDA_DAYS,
       month: day.getMonth(),
-      title: `${AGENDA_DAYS} days from ${day.toLocaleDateString(undefined, { day: "numeric", month: "long" })}`,
+      title: `${AGENDA_DAYS} days from ${day.toLocaleDateString("en-US", { day: "numeric", month: "long" })}`,
     };
   }
 
@@ -83,7 +83,7 @@ export function calendarPeriod(view: CalendarView, anchor: Date): CalendarPeriod
     to: addCalendarDays(from, days),
     days,
     month: day.getMonth(),
-    title: day.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
+    title: day.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
   };
 }
 

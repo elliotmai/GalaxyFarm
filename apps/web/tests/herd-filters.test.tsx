@@ -196,14 +196,34 @@ describe("the herd list", () => {
     expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
 
-    // Back to every class: the panel's own Clear filters, as the placeholder
-    // row is only the empty state and cannot be picked once a class is on.
+    // Back to every class: the panel's own Clear filters.
     await userEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await userEvent.click(screen.getByRole("button", { name: "Show 3" }));
 
     expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("goes back to every class by choosing Every class in the select itself", async () => {
+    const ORION = { ...animal("Orion"), sex: "male" } as Animal;
+    stored.current = { ...stored.current, animals: [ANDROMEDA, CASSIOPEIA, ORION] };
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    const cls = screen.getByLabelText("Class");
+    const bulls = within(cls).getByRole("option", { name: /^Bull/ }).getAttribute("value") ?? "";
+    await userEvent.selectOptions(cls, bulls);
+    await userEvent.click(screen.getByRole("button", { name: /^Show \d+$/ }));
+    expect(screen.queryByRole("link", { name: /Andromeda/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Class"), "Every class");
+    await userEvent.click(screen.getByRole("button", { name: /^Show \d+$/ }));
+
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });

@@ -196,6 +196,12 @@ export interface SelectProps
   readonly options: readonly SelectOption[];
   /** Shown as a disabled first row when nothing is chosen yet. */
   readonly placeholder?: string;
+  /**
+   * Off by default: the placeholder is a prompt that cannot be picked. A filter
+   * turns it on, so its first row ("Every class", "All") is the way back to no
+   * filter, the same as Clear filters.
+   */
+  readonly placeholderChoosable?: boolean;
 }
 
 export function Select({
@@ -206,6 +212,7 @@ export function Select({
   hideLabel,
   options,
   placeholder,
+  placeholderChoosable = false,
   className,
   ...rest
 }: SelectProps) {
@@ -228,7 +235,7 @@ export function Select({
           {...rest}
         >
           {placeholder === undefined ? null : (
-            <option value="" disabled>
+            <option value="" disabled={!placeholderChoosable}>
               {placeholder}
             </option>
           )}

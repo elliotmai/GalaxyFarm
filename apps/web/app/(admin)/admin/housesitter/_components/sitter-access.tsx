@@ -75,7 +75,7 @@ const dateInput = (value: Date | undefined): string =>
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * The row's one chip. The account's state while it is not usable yet — an

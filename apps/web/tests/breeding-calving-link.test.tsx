@@ -123,7 +123,7 @@ const sireField = () => {
 };
 
 const shown = (value: Date) =>
-  value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /** A cell's text, with the whitespace between JSX nodes collapsed. */
 const flat = (element: HTMLElement) => (element.textContent ?? "").replace(/\s+/g, " ").trim();

@@ -24,6 +24,7 @@ const APP = existsSync(join(process.cwd(), "app"))
 const SAMPLE: Readonly<Record<string, string>> = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   token: "sampletoken",
+  form: "sampleform",
 };
 
 function pagesUnder(dir: string): string[] {

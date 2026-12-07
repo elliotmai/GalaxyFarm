@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 
@@ -52,6 +53,7 @@ import {
   pregCheckDue,
   projectedDueDate,
   semenInventorySchema,
+  sireUnknown,
   type BreedingMethod,
   type BreedingRecord,
   type CalvingRecord,
@@ -113,7 +115,7 @@ function formatDate(value: Date | undefined): string {
   const date = asDate(value);
   return date === undefined
     ? "—"
-    : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "1st", "2nd", "3rd" — how somebody says which try it was. */
@@ -361,6 +363,7 @@ export function BreedingScreen({
             <span className="text-muted">{record.method}</span>
             {sire === undefined ? null : <span>{sire}</span>}
             {record.semenInventoryId === undefined ? null : <Pill tone="neutral">straw</Pill>}
+            {sireUnknown(record) ? <Pill tone="danger">sire unknown</Pill> : null}
           </span>
         );
       },
@@ -916,13 +919,8 @@ function AddBreeding({
       setError("Say what day she was bred");
       return;
     }
-    // ET is the one method that can be recorded without him: the pedigree the
-    // calf gets is the embryo's, and the donor is what identifies it.
-    if (choice === undefined && method !== "ET") {
-      setError("Say who the bull was — pick a straw or a bull, or type his name");
-      return;
-    }
-
+    // No bull picked is saved with the sire unknown (Eli, 2026-12-07); the
+    // row shows it, and the due date stands either way.
     setBusy(true);
     try {
       const result = await api.create({
@@ -937,7 +935,7 @@ function AddBreeding({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

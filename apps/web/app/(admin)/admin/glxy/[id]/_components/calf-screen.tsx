@@ -59,7 +59,7 @@ import { useRecords } from "@/lib/local/use-records";
  */
 
 function shortDay(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 /** Noon today, so a tick belongs to today in every timezone the farm reads it. */

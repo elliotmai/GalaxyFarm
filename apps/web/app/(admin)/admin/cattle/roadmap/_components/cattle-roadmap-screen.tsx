@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { DotsThree, Trash } from "@phosphor-icons/react/dist/ssr";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -56,7 +57,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function CattleRoadmapScreen({
@@ -562,7 +563,7 @@ function AddPlan({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

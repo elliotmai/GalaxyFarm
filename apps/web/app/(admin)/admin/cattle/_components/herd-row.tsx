@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { AnimalFace, Pill, SafetyBadge, type Tone } from "@galaxy-farm/ui";
 import { ageInDays, type Animal, type SafetyLevel } from "@galaxy-farm/core";
+import type { CarrierCondition, GeneticDefect } from "@galaxy-farm/module-cattle";
 
 /**
  * One animal in the herd list (spec §7, §8).
@@ -27,8 +28,33 @@ export type HerdFlag =
   | { readonly kind: "pill"; readonly tone: Tone; readonly label: string }
   | { readonly kind: "safety"; readonly level: SafetyLevel };
 
+/** A house-rule condition that is a carrier, to show as a chip on the row. */
+export interface HerdCarrier {
+  readonly defect: GeneticDefect;
+  readonly condition: CarrierCondition;
+}
+
+/**
+ * The carrier chip's words and tone. Ours is flagged (it blocks breeding);
+ * a customer's is information only, because their herd is theirs to breed.
+ * Undefined when nothing is carried, so an unknown or free animal has no chip.
+ */
+export function carrierChip(
+  carriers: readonly HerdCarrier[],
+  customer: boolean,
+): { readonly tone: Tone; readonly label: string } | undefined {
+  const carried = carriers.filter((row) => row.condition === "carrier");
+  if (carried.length === 0) return undefined;
+  const names = carried.map((row) => row.defect).join(", ");
+  return customer
+    ? { tone: "neutral", label: `${names} carrier (owner)` }
+    : { tone: "danger", label: `${names} carrier` };
+}
+
 export interface HerdRowProps {
   readonly animal: Animal;
+  /** TH, PHA and DS from the animal's profile; the chip is chosen from them. */
+  readonly carriers?: readonly HerdCarrier[] | undefined;
   readonly href: string;
   readonly title: string;
   /** "Cow · 7 yr · Pasture 3" — already joined, so the row stays dumb. */
@@ -45,6 +71,7 @@ export interface HerdRowProps {
 
 export function HerdRow({
   animal,
+  carriers,
   href,
   title,
   line,
@@ -81,6 +108,14 @@ export function HerdRow({
           {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}
         </span>
         {flag === undefined ? null : <span className="shrink-0">{renderFlag(flag)}</span>}
+        {(() => {
+          const chip = carrierChip(carriers ?? [], animal.ownership === "client");
+          return chip === undefined ? null : (
+            <span className="shrink-0">
+              <Pill tone={chip.tone}>{chip.label}</Pill>
+            </span>
+          );
+        })()}
       </Link>
 
       {/*
@@ -168,8 +203,8 @@ export function dueLabel(due: Date, now: Date): string {
   if (days < 0) return `Overdue ${-days}d`;
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
-  if (days < 7) return `Due ${due.toLocaleDateString(undefined, { weekday: "short" })}`;
-  return `Due ${due.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+  if (days < 7) return `Due ${due.toLocaleDateString("en-US", { weekday: "short" })}`;
+  return `Due ${due.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`;
 }
 
 /**

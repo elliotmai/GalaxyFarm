@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -23,6 +24,7 @@ import {
   CONSUMPTION_KINDS,
   categoryOptions,
   FEED_UNITS,
+  HAY_KINDS,
   feedConsumptionSchema,
   feedPurchaseSchema,
   feedTypeSchema,
@@ -32,6 +34,7 @@ import {
   type FeedPurchase,
   type FeedType,
   type FeedUnit,
+  type HayKind,
 } from "@galaxy-farm/module-feed";
 
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
@@ -90,7 +93,7 @@ function validationMessage(error: {
   issues?: readonly { message: string }[];
 }): string {
   return error.kind === "validation"
-    ? (error.issues?.[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 
@@ -133,6 +136,11 @@ export function PurchaseForm({
     editing === undefined ? today() : editing.purchasedOn.toISOString().slice(0, 10),
   );
   const [vendorContactId, setVendorContactId] = useState<string>(editing?.vendorContactId ?? "");
+  // Bales: a weighed load's pounds each, and where the load is kept.
+  const [weightLb, setWeightLb] = useState(
+    editing?.weightLbPerUnit === undefined ? "" : String(editing.weightLbPerUnit),
+  );
+  const [storedAt, setStoredAt] = useState(editing?.storedAt ?? "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -158,6 +166,8 @@ export function PurchaseForm({
         unitCost: cost === undefined ? undefined : fromDollars(cost),
         vendorContactId: vendorContactId === "" ? undefined : (vendorContactId as Ulid),
         purchasedOn: new Date(`${purchasedOn}T12:00:00`),
+        weightLbPerUnit: optionalNumber(weightLb),
+        storedAt: optionalText(storedAt),
         notes: optionalText(notes),
       };
 
@@ -234,6 +244,22 @@ export function PurchaseForm({
         placeholder="Not recorded"
         options={contacts.map((contact) => ({ value: contact.id, label: contact.name }))}
         onChange={(event) => setVendorContactId(event.target.value)}
+      />
+      <TextInput
+        label="Pounds each"
+        hint="From the scale or the ticket. Blank uses the feed's estimate."
+        type="number"
+        inputMode="decimal"
+        min="0"
+        numeric
+        value={weightLb}
+        onChange={(event) => setWeightLb(event.target.value)}
+      />
+      <TextInput
+        label="Where it is kept"
+        hint="The shed, the gate, the north pasture."
+        value={storedAt}
+        onChange={(event) => setStoredAt(event.target.value)}
       />
       <TextInput
         label="Notes"
@@ -417,6 +443,7 @@ const BLANK_TYPE = {
   category: "hay" as FeedCategory,
   unit: "round_bale" as FeedUnit,
   estWeightLbPerUnit: "",
+  hayKind: "" as "" | HayKind,
   reorderLeadDays: "7",
   reorderThreshold: "",
   active: true,
@@ -445,6 +472,7 @@ export function TypeForm({
           unit: editing.unit,
           estWeightLbPerUnit:
             editing.estWeightLbPerUnit === undefined ? "" : String(editing.estWeightLbPerUnit),
+          hayKind: editing.hayKind ?? "",
           reorderLeadDays: String(editing.reorderLeadDays),
           reorderThreshold:
             editing.reorderThreshold === undefined ? "" : String(editing.reorderThreshold),
@@ -466,6 +494,8 @@ export function TypeForm({
         category: draft.category,
         unit: draft.unit,
         estWeightLbPerUnit: optionalNumber(draft.estWeightLbPerUnit),
+        // Only a hay feed has a kind; anything else drops it.
+        hayKind: draft.category === "hay" && draft.hayKind !== "" ? draft.hayKind : undefined,
         reorderLeadDays: optionalNumber(draft.reorderLeadDays) ?? DEFAULT_LEAD_DAYS,
         reorderThreshold: optionalNumber(draft.reorderThreshold),
         active: draft.active,
@@ -518,6 +548,18 @@ export function TypeForm({
         options={FEED_UNITS.map((value) => ({ value, label: unitLabel(value) }))}
         onChange={(event) => setDraft({ ...draft, unit: event.target.value as FeedUnit })}
       />
+      {draft.category === "hay" ? (
+        <Select
+          label="Hay or alfalfa"
+          value={draft.hayKind}
+          placeholder="Hay (grass)"
+          options={HAY_KINDS.map((kind) => ({
+            value: kind,
+            label: kind === "alfalfa" ? "Alfalfa" : "Hay (grass)",
+          }))}
+          onChange={(event) => setDraft({ ...draft, hayKind: event.target.value as "" | HayKind })}
+        />
+      ) : null}
       <TextInput
         label="Pounds per unit"
         hint="Blank when the unit is already a weight."

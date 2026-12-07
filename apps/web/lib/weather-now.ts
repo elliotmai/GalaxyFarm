@@ -33,7 +33,7 @@ function farmClock(at: Date): Date {
 function when(what: string, at: Date | undefined, now: Date): string {
   if (at === undefined) return `${what} by morning`;
   if (at <= now) return `${what} now`;
-  return `${what} from ${at.toLocaleTimeString(undefined, { hour: "numeric" })}`;
+  return `${what} from ${at.toLocaleTimeString("en-US", { hour: "numeric" })}`;
 }
 
 export function weatherNow(

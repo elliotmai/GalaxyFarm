@@ -491,7 +491,7 @@ export function PetScreen({
                 value:
                   pet.dob === undefined
                     ? undefined
-                    : `${pet.dob.toLocaleDateString()}${pet.dobIsEstimate ? " (a guess)" : ""}`,
+                    : `${pet.dob.toLocaleDateString("en-US")}${pet.dobIsEstimate ? " (a guess)" : ""}`,
               },
               { label: "Status", value: optionLabel(pet.status) },
               { label: "Tag", value: pet.tagNumber },

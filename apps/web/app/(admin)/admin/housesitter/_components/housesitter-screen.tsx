@@ -117,7 +117,7 @@ export function HousesitterScreen({
     .filter((trip) => trip.endDate >= now)
     .sort((left, right) => left.startDate.getTime() - right.startDate.getTime())[0];
   const dateOnly = (value: Date) =>
-    value.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    value.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
   return (
     <PageBody>

@@ -9,7 +9,7 @@ import {
 /** Words for the Coop screen, kept apart so each is said one way. */
 
 export function clock(date: Date): string {
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 export function ago(date: Date, now: Date): string {
@@ -29,7 +29,7 @@ export function dayTitle(key: string, now: Date): string {
   const diff = Math.round((today.getTime() - date.getTime()) / 86_400_000);
   if (diff === 0) return "Today";
   if (diff === 1) return "Yesterday";
-  return date.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 }
 
 /** "Nest 2" for `nest-2`, "the door" for `door`. */

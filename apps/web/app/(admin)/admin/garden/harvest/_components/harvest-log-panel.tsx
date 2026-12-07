@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
@@ -186,7 +187,12 @@ export function HarvestLogPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { plantingId: "Could not save. Check the fields and try again." },
     );
   }

@@ -293,3 +293,58 @@ describe("the navigation", () => {
     expect(within(nav).getByRole("link", { name: /First/ })).toBeInTheDocument();
   });
 });
+
+describe("the landing page words, on the Farm page", () => {
+  // The words are BrandingConfig values. The fields start blank so a blank box
+  // visibly means the shipped text, which is shown as the placeholder.
+  it("starts blank, with the shipped words as placeholders", () => {
+    stored.current = { brandingConfigs: [config("Home Place")] };
+    settings(true);
+
+    expect(screen.getByLabelText(/^Headline/)).toHaveValue("");
+    expect(screen.getByLabelText(/^Headline/)).toHaveAttribute(
+      "placeholder",
+      "A family cattle operation, and a place to send a show calf.",
+    );
+  });
+
+  it("shows the words already stored", () => {
+    stored.current = {
+      brandingConfigs: [{ ...config("Home Place"), landingHeadline: "Show calves, daily." }],
+    };
+    settings(true);
+
+    expect(screen.getByLabelText(/^Headline/)).toHaveValue("Show calves, daily.");
+  });
+
+  it("saves the changed headline, and blank fields as blank so the default returns", async () => {
+    stored.current = { brandingConfigs: [config("Home Place")] };
+    const user = userEvent.setup();
+    settings(true);
+
+    await user.type(screen.getByLabelText(/^Headline/), "  Daylight for show calves.  ");
+    await user.click(screen.getByRole("button", { name: "Save landing page" }));
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect(written.updated[0]?.patch).toEqual({
+      landingRegion: "",
+      landingHeadline: "Daylight for show calves.",
+      landingSummary: "",
+      landingLocation: "",
+    });
+  });
+
+  it("has nothing to save until a word is typed", () => {
+    stored.current = { brandingConfigs: [config("Home Place")] };
+    settings(true);
+
+    expect(screen.getByRole("button", { name: "Save landing page" })).toBeDisabled();
+  });
+
+  it("waits for a farm name before the words can be saved", () => {
+    stored.current = {};
+    settings(true);
+
+    expect(screen.getByRole("button", { name: "Save landing page" })).toBeDisabled();
+  });
+});

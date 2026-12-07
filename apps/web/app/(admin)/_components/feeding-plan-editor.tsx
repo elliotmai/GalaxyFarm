@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useId, useMemo, useState } from "react";
 
@@ -499,7 +500,7 @@ export function FeedingPlanEditor({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

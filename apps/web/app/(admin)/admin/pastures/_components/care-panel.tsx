@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useMemo, useState } from "react";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
@@ -56,11 +57,11 @@ import { todayInput } from "@/lib/date-input";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function formatMonth(value: Date): string {
-  return value.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return value.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 const ACTION_LABEL: Readonly<Record<PastureCareAction, string>> = {
@@ -217,7 +218,12 @@ export function CarePanel({
     // §4.5 clause 2: on the field, not in a banner.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { zoneId: "Could not save. Check the fields and try again." },
     );
   }

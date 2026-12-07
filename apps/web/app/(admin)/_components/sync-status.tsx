@@ -169,7 +169,7 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
       "Last synced",
       sync.lastSyncedAt === undefined
         ? "Not yet on this device"
-        : `${ago(sync.lastSyncedAt, now)} · ${sync.lastSyncedAt.toLocaleTimeString(undefined, {
+        : `${ago(sync.lastSyncedAt, now)} · ${sync.lastSyncedAt.toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
           })}`,

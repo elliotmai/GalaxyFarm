@@ -5,7 +5,16 @@ import { useState } from "react";
 
 import { Button, TextArea, TextInput } from "@galaxy-farm/ui";
 
-import { MAX_HEAD, SERVICE_KINDS, SERVICE_LABELS, type ServiceKind } from "@/lib/service-requests";
+import {
+  GROUP_SERVICES,
+  GROUP_SERVICE_LABELS,
+  MAX_HEAD,
+  REQUEST_SERVICE_HINTS,
+  SERVICE_KINDS,
+  SERVICE_LABELS,
+  type GroupService,
+  type ServiceKind,
+} from "@/lib/service-requests";
 
 import { sendRequest } from "../_actions";
 
@@ -38,6 +47,7 @@ const FOCUS_BUTTON =
 export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind }) {
   const router = useRouter();
   const [kind, setKind] = useState<ServiceKind>(initialKind);
+  const [service, setService] = useState<GroupService>("full");
   const [head, setHead] = useState("1");
   const [when, setWhen] = useState("");
   const [notes, setNotes] = useState("");
@@ -57,7 +67,13 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
       return;
     }
     setBusy(true);
-    const result = await sendRequest({ kind, headCount: Number(head), preferredOn: when, notes });
+    const result = await sendRequest({
+      kind,
+      headCount: Number(head),
+      preferredOn: when,
+      notes,
+      service: kind === "breeding" ? service : undefined,
+    });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
@@ -95,6 +111,36 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
         </div>
         <p className="text-sm text-muted">{HINTS[kind]}</p>
       </fieldset>
+
+      {kind === "breeding" ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-density font-medium text-ink">What should the farm do?</legend>
+          <div className="flex flex-wrap gap-2">
+            {GROUP_SERVICES.map((value) => (
+              <label key={value} className="relative">
+                <input
+                  type="radio"
+                  name="service"
+                  value={value}
+                  checked={service === value}
+                  onChange={() => setService(value)}
+                  className="peer sr-only"
+                />
+                <span
+                  className={`${CHIP} ${FOCUS_LABEL} ${
+                    service === value
+                      ? "border-action bg-action text-action-ink"
+                      : "border-rule bg-panel text-ink hover:border-action"
+                  }`}
+                >
+                  {GROUP_SERVICE_LABELS[value]}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-sm text-muted">{REQUEST_SERVICE_HINTS[service]}</p>
+        </fieldset>
+      ) : null}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-density font-medium text-ink">How many head?</legend>

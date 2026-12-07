@@ -79,7 +79,7 @@ const KIND_TONES: Readonly<Record<ContactLinkKind, "neutral" | "action" | "calm"
 };
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function ContactDetail({

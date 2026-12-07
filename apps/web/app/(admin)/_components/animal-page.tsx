@@ -310,7 +310,7 @@ export function noteRows(animal: Pick<Animal, "notes">): TimelineRow[] {
       key: `note:${index}`,
       date,
       title: text ?? "",
-      line: `Note · ${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`,
+      line: `Note · ${date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}`,
     });
   }
   return rows;

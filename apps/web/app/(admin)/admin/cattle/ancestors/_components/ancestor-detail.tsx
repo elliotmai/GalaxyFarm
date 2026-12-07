@@ -254,7 +254,7 @@ export function AncestorDetail({
                     ].join(" · "),
               wide: true,
             },
-            { label: "DOB", value: animal.dob?.toLocaleDateString() },
+            { label: "DOB", value: animal.dob?.toLocaleDateString("en-US") },
             { label: "Horns", value: animal.hornStatus },
             { label: "Class on the papers", value: animal.classification },
             {
@@ -262,7 +262,7 @@ export function AncestorDetail({
               value: animal.coi === undefined ? undefined : `${animal.coi}%`,
             },
             { label: "How it was got", value: animal.serviceType },
-            { label: "Disposed", value: animal.disposedOn?.toLocaleDateString() },
+            { label: "Disposed", value: animal.disposedOn?.toLocaleDateString("en-US") },
             {
               label: "Breed makeup",
               value:

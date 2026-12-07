@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { fromDateInput, todayInput, toDateInput } from "../lib/date-input.js";
+import { fromDateInput, reviveStoredDate, todayInput, toDateInput } from "../lib/date-input.js";
 
 /**
  * The day typed is the day stored (spec §4.2).
@@ -63,5 +63,47 @@ describe("todayInput", () => {
   it("opens a field on the day it is, locally", () => {
     const at = new Date(2026, 7, 20, 22, 15);
     expect(todayInput(at)).toBe("2026-08-20");
+  });
+});
+
+describe("reviveStoredDate", () => {
+  const original = process.env["TZ"];
+
+  beforeEach(() => {
+    // Chicago is UTC-5/-6: the zone where midnight UTC is the evening before.
+    process.env["TZ"] = "America/Chicago";
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  it("reads a date-only value as the day it names in a western zone", () => {
+    const sold = reviveStoredDate("2026-02-14");
+
+    expect(sold.getDate()).toBe(14);
+    expect(sold.toLocaleDateString("en-US")).toBe("2/14/2026");
+    // The explicit-zone reading agrees with the local one, so the answer
+    // does not depend on which zone the runner happens to be in.
+    expect(sold.toLocaleDateString("en-US", { timeZone: "America/Chicago" })).toBe("2/14/2026");
+  });
+
+  it("is not the midnight-UTC instant a bare new Date would give", () => {
+    const bare = new Date("2026-02-14");
+    // Proves the TZ override is live in this process, so the assertions above
+    // are testing a western zone and not UTC.
+    expect(bare.getDate()).toBe(13);
+    expect(bare.toLocaleDateString("en-US", { timeZone: "America/Chicago" })).toBe("2/13/2026");
+    expect(reviveStoredDate("2026-02-14").getTime()).not.toBe(bare.getTime());
+  });
+
+  it("leaves a timestamp as the instant it names", () => {
+    const stamp = "2026-02-14T03:30:00.000Z";
+    expect(reviveStoredDate(stamp).getTime()).toBe(new Date(stamp).getTime());
+  });
+
+  it("gives an Invalid Date for something that is not a date", () => {
+    expect(Number.isNaN(reviveStoredDate("not a date").getTime())).toBe(true);
   });
 });

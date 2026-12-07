@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
@@ -96,7 +97,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /** A record as `healthRecordSchema` wants it, from either form's draft. */
 function fields(source: Draft) {
@@ -119,7 +120,12 @@ function fields(source: Draft) {
 /** §4.5 clause 2: on the field, not in a banner. */
 function fieldErrors(error: CrudError): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { animalId: "Could not save. Check the fields and try again." };
 }
 

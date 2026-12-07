@@ -150,7 +150,7 @@ export function InvoicesScreen({
                       <span className="font-semibold text-ink">{nameOf(drop.ownerId)}</span>
                       <span className="text-sm text-muted">
                         {group?.name ?? "Breeding group"} · picked up{" "}
-                        {drop.pickedUpOn?.toLocaleDateString(undefined, {
+                        {drop.pickedUpOn?.toLocaleDateString("en-US", {
                           day: "numeric",
                           month: "short",
                         })}
@@ -221,7 +221,7 @@ export function InvoicesScreen({
                           {nameOf(draft.ownerId)}
                         </span>
                         <span className="text-sm text-muted">
-                          {draft.invoiceDate.toLocaleDateString(undefined, {
+                          {draft.invoiceDate.toLocaleDateString("en-US", {
                             day: "numeric",
                             month: "short",
                           })}{" "}

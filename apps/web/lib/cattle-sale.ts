@@ -54,14 +54,15 @@ export function whyNotSellable(
 ): string | undefined {
   if (animal.species !== "cattle") return "Only cattle are sold here.";
   if (animal.ownership === "client") {
-    return "She is a customer's cow. Her owner sells her, or she moves to us first.";
+    return "She is a customer's cow. Transfer her to her new owner instead of selling her.";
   }
   if (animal.status === "sold") return "She has already been sold.";
   if (animal.status === "deceased" || animal.status === "processed")
     return "She is no longer alive or on the place.";
   if (animal.status === "departed") return "She has gone home.";
   if (animal.status === "expected") return "She has not arrived yet.";
-  if (animal.status === "boarding") return "She is a customer's cow.";
+  if (animal.status === "boarding")
+    return "She is a customer's cow. Transfer her to her new owner.";
   if (!SELLABLE_STATUSES.includes(animal.status)) return "She cannot be sold from her status.";
   return undefined;
 }
@@ -131,7 +132,7 @@ export function planSale(input: SaleInput): PlanResult {
     const clearsText =
       clears === undefined
         ? ""
-        : ` (clears ${clears.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })})`;
+        : ` (clears ${clears.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })})`;
     // On the record: a year from now the question is "why was she sold on the
     // ninth", and the answer has to be in the sale.
     notes = `Sold under withdrawal${clearsText}. ${reason}`;

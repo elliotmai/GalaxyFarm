@@ -75,9 +75,9 @@ const PHASE_WORDS = {
 
 const md = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 const clock = (date: Date) =>
-  new Date(date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  new Date(date).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const dayShort = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, {
+  new Date(date).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -263,7 +263,7 @@ function OfficeDashBody({
         <div className="flex min-w-0 flex-1 items-baseline gap-x-4 gap-y-1">
           <h1 className="!text-[2.1rem] text-ink">ZNT Office</h1>
           <p className="truncate text-xl font-semibold text-muted" suppressHydrationWarning>
-            {today.toLocaleDateString(undefined, {
+            {today.toLocaleDateString("en-US", {
               weekday: "long",
               month: "long",
               day: "numeric",

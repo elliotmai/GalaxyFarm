@@ -207,7 +207,7 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
   const color = calf.enrollment.halterColor;
   const tag = calf.animal?.tagNumber;
   const endedOn = gone
-    ? new Date(calf.enrollment.endedOn as Date).toLocaleDateString(undefined, {
+    ? new Date(calf.enrollment.endedOn as Date).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
       })

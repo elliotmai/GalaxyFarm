@@ -388,7 +388,7 @@ export function TrashScreen({
                       </span>
                       <span className="truncate text-sm text-muted">
                         {scope === "everything" ? `${LABELS[row.store]} · ` : ""}
-                        Deleted {row.record.deletedAt?.toLocaleDateString() ?? "—"}
+                        Deleted {row.record.deletedAt?.toLocaleDateString("en-US") ?? "—"}
                         {row.record.deletedReason === undefined
                           ? ""
                           : ` · ${row.record.deletedReason}`}

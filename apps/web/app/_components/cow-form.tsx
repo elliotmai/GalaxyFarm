@@ -7,6 +7,19 @@ import { Button, Checkbox, Select, TextInput, useConfirmDelete, useToast } from 
 
 import type { OwnerCow } from "@/lib/owner-cattle-store";
 
+/** The three house-rule conditions, in the order the form shows them. */
+const CARRIER_FIELDS = [
+  { defect: "TH", name: "Tibial hemimelia" },
+  { defect: "PHA", name: "Pulmonary hypoplasia with anasarca" },
+  { defect: "DS", name: "Developmental duplication" },
+] as const;
+
+const CONDITION_OPTIONS = [
+  { value: "unknown", label: "Unknown" },
+  { value: "free", label: "Free" },
+  { value: "carrier", label: "Carrier" },
+];
+
 type Outcome =
   | { readonly ok: true; readonly id?: string | undefined }
   | { readonly ok: false; readonly error: string };
@@ -26,6 +39,8 @@ export interface Fields {
   breed: string;
   bornMonth: string;
   ageYears: string;
+  /** TH, PHA and DS: "free", "carrier" or "unknown". Only a cow has them. */
+  carriers?: Partial<Record<string, string>>;
 }
 
 function monthOf(date: Date | undefined): string {
@@ -38,6 +53,7 @@ function fieldsOf(
   animal:
     | (Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> & {
         readonly name?: string | undefined;
+        readonly carriers?: Partial<Record<string, string>> | undefined;
       })
     | undefined,
 ): Fields {
@@ -49,6 +65,7 @@ function fieldsOf(
     breed: animal?.breed ?? "",
     bornMonth: monthOf(animal?.born),
     ageYears: "",
+    carriers: animal?.carriers,
   };
 }
 
@@ -97,6 +114,20 @@ function CattleFields({
         value={value.breed}
         onChange={(event) => set({ breed: event.target.value })}
       />
+      {who === "cow"
+        ? CARRIER_FIELDS.map(({ defect, name }) => (
+            <Select
+              key={defect}
+              label={`${defect} (${name})`}
+              hint="A hair test says it. Unknown until one is on file."
+              value={value.carriers?.[defect] ?? "unknown"}
+              options={CONDITION_OPTIONS}
+              onChange={(event) =>
+                set({ carriers: { ...value.carriers, [defect]: event.target.value } })
+              }
+            />
+          ))
+        : null}
       <TextInput
         label="Born (month and year)"
         type="month"

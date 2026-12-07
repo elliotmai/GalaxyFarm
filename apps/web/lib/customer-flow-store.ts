@@ -380,13 +380,19 @@ export function customerByHandProblem(input: CustomerByHandInput): string | unde
  * sign-up into this owner, and they then see these cows.
  */
 export async function addCustomerByHand(
-  input: CustomerByHandInput,
+  rawInput: CustomerByHandInput,
   now: Date,
   db: Database = database(),
 ): Promise<
   | { readonly ok: true; readonly ownerId: Ulid; readonly existing: boolean }
   | { readonly ok: false; readonly error: string }
 > {
+  // A breeding ask needs a drop-off service (decision 60). The by-hand form does not
+  // ask for one, so it takes the same default the customer form pre-selects.
+  const input: CustomerByHandInput =
+    rawInput.ask.kind === "breeding" && rawInput.ask.service === undefined
+      ? { ...rawInput, ask: { ...rawInput.ask, service: "full" } }
+      : rawInput;
   const problem = customerByHandProblem(input);
   if (problem !== undefined) return { ok: false, error: problem };
   const name = input.name.trim();

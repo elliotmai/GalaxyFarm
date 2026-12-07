@@ -29,7 +29,7 @@ const PHASE_WORDS = {
 } as const;
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
+  return new Date(date).toLocaleDateString("en-US", {
     weekday: "long",
     month: "short",
     day: "numeric",
@@ -37,7 +37,7 @@ function day(date: Date): string {
 }
 
 function time(date: Date): string {
-  return new Date(date).toLocaleString(undefined, {
+  return new Date(date).toLocaleString("en-US", {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",

@@ -114,7 +114,7 @@ function Glance({ label, children }: { readonly label: string; readonly children
 }
 
 function shortDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 // ── Cattle ──────────────────────────────────────────────────────────────────

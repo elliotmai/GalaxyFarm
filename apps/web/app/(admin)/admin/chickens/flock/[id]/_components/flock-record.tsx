@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
@@ -35,6 +36,7 @@ import {
 
 import { Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
+import { CoopDoorLine } from "@/app/(admin)/admin/chickens/coop/_components/coop-door-line";
 import {
   FlockActions,
   type FlockAction,
@@ -156,7 +158,7 @@ export function FlockRecordScreen({
     `${count} ${flock.species === "quail" ? "quail" : count === 1 ? "bird" : "birds"} today`,
     coop?.name,
     // A flock has no hatch date, so its age is how long it has been on file.
-    `kept since ${flock.createdAt.toLocaleDateString(undefined, { month: "short", year: "numeric" })}`,
+    `kept since ${flock.createdAt.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`,
   ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
@@ -188,6 +190,7 @@ export function FlockRecordScreen({
               {chip}
             </div>
             <p className="text-sm text-muted">{facts}</p>
+            <CoopDoorLine />
           </div>
         </div>
       </header>
@@ -251,7 +254,7 @@ export function FlockRecordScreen({
                 <span className="text-xs text-muted">
                   {dayKey(day.date) === dayKey(asOf)
                     ? "Today"
-                    : day.date.toLocaleDateString(undefined, { weekday: "short" })}
+                    : day.date.toLocaleDateString("en-US", { weekday: "short" })}
                 </span>
               </li>
             ))}
@@ -555,7 +558,7 @@ function MovePanel({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -658,7 +661,7 @@ function NotePanel({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

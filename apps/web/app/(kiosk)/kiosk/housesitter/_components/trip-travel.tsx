@@ -64,7 +64,7 @@ function zoneLabel(wallClock: string, zone: string): string {
 /** `2026-09-15` → `Tue Sep 15`. Built at local noon, so no date can slip. */
 function dayLabel(wallClock: string): string {
   const day = new Date(`${wallClock.slice(0, 10)}T12:00:00`);
-  return day.toLocaleDateString(undefined, {
+  return day.toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",

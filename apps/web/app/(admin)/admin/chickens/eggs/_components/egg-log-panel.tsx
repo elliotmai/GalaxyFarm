@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -44,7 +45,7 @@ import { useMutations } from "@/lib/local/mutations";
  */
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 interface Draft {
@@ -112,7 +113,12 @@ export function EggLogPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { total: "Could not save. Check the fields and try again." },
     );
   }
@@ -182,7 +188,7 @@ export function EggLogPanel({
     { key: "all", label: "Every flock" },
     ...flocks.map((flock) => ({ key: flock.id as string, label: flock.name })),
     ...(logs.some((log) => log.flockId === undefined)
-      ? [{ key: "none", label: "No flock named" }]
+      ? [{ key: "none", label: "No flock yet" }]
       : []),
   ];
 
@@ -216,7 +222,9 @@ export function EggLogPanel({
               lead={log.total}
               title={formatDate(log.collectedOn)}
               line={[
-                flockName(log.flockId) ?? "Whole place",
+                // Logged before a flock existed (Eli, 2026-12-07): flagged, and
+                // assigned later from the edit form.
+                flockName(log.flockId) ?? "No flock yet",
                 log.breakdown.length === 0 ? undefined : describeBreakdown(log.breakdown),
                 log.notes,
               ]}
@@ -261,7 +269,7 @@ export function EggLogPanel({
               label="Flock"
               value={draft.flockId}
               options={[
-                { value: "", label: "Whole place" },
+                { value: "", label: "No flock yet" },
                 ...flocks.map((flock) => ({ value: flock.id, label: flock.name })),
               ]}
               error={errors["flockId"]}

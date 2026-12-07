@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { CaretRight, Minus, PencilSimple, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
@@ -77,7 +78,7 @@ import { bullOptions, parseSire, strawSire, type SireLookup } from "@/lib/sires"
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 type TabId = "semen" | "orders" | "meds" | "protocols";
@@ -319,7 +320,7 @@ function failure(error: {
   readonly issues?: readonly { message: string }[];
 }) {
   return error.kind === "validation"
-    ? (error.issues?.[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 

@@ -2,6 +2,7 @@ import { addDays, ageInDays, displayName, type Animal, type Ulid } from "@galaxy
 import {
   allRegistrations,
   carriedDefects,
+  carrierBlocksPairing,
   DEFAULT_GESTATION_DAYS,
   HOUSE_RULE_DEFECTS,
   isKnownFree,
@@ -21,6 +22,7 @@ import {
   type CalvingLike,
   type GroupCowPlan,
   type GroupDropOff,
+  cowsStillHere,
   type SemenInventory,
   type CattleProfile,
   type CoatInference,
@@ -82,7 +84,7 @@ export interface CowToBreed {
 }
 
 const day = (value: Date): string =>
-  value.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  value.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
 function ageText(animal: Animal, now: Date): string | undefined {
   const days = ageInDays(animal, now);
@@ -284,6 +286,9 @@ export interface PairingInput {
   readonly sireHorn: string | undefined;
   readonly damHorn: string | undefined;
   readonly source: Parameters<typeof relatedness>[2];
+  /** True when that side is a customer's animal: carriers are information, not a block. */
+  readonly sireCustomer?: boolean | undefined;
+  readonly damCustomer?: boolean | undefined;
 }
 
 export interface PairingFact {
@@ -310,25 +315,31 @@ export function analyzePairing(input: PairingInput): PairingResult {
     defect = { label: "Defect risk", value: "No test results on file", tone: "action" };
   } else {
     const allowed = matingAllowed(input.sireTests, input.damTests);
+    // Customers' cattle are information only; our side of the place blocks.
+    const gate = carrierBlocksPairing(input.sireTests, input.damTests, {
+      sireCustomer: input.sireCustomer === true,
+      damCustomer: input.damCustomer === true,
+    });
     const worst = matingDefectRisk(input.sireTests, input.damTests)
       .filter((risk) => risk.affectedChance > 0)
       .sort((left, right) => right.affectedChance - left.affectedChance)[0];
     if (worst !== undefined) {
       defect = {
         label: "Defect risk",
-        value: `${pct(worst.affectedChance)} ${worst.defect} affected — avoid`,
-        tone: "danger",
+        value: `${pct(worst.affectedChance)} ${worst.defect} affected${gate.blocking ? " — avoid" : ""}`,
+        tone: gate.blocking ? "danger" : "action",
       };
-      refusal = `This pairing can throw a ${worst.defect}-affected calf.`;
+      if (gate.blocking) refusal = `This pairing can throw a ${worst.defect}-affected calf.`;
     } else if (carriedDefects(input.sireTests).length > 0) {
       // Any carrier bull is out, whatever the code (Eli, 2026-12-02).
       const his = carriedDefects(input.sireTests);
       defect = {
         label: "Defect risk",
         value: `${his.join(", ")} carriers, none affected`,
-        tone: "danger",
+        tone: gate.blocking ? "danger" : "action",
       };
-      refusal = `This bull carries ${his.join(" and ")}. No carrier bull is used here.`;
+      if (gate.blocking)
+        refusal = `This bull carries ${his.join(" and ")}. No carrier bull is used here.`;
     } else if (!allowed.allowed) {
       // A carrier cow bred to a bull tested free: no affected calves. The
       // planner only lets this through when he is proven free of it.
@@ -458,7 +469,7 @@ export function groupCows({
     }
     for (const drop of drops.filter((entry) => entry.groupId === group.id)) {
       if (drop.pickedUpOn !== undefined) continue;
-      for (const id of drop.animalIds) {
+      for (const id of cowsStillHere(drop)) {
         const animal = byId.get(id);
         if (animal === undefined || animal.status === "departed" || seen.has(id)) continue;
         seen.add(id);

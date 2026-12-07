@@ -157,9 +157,7 @@ function NewGroup({
   const formId = useId();
   const { show } = useToast();
   const start = nextWednesday();
-  const [name, setName] = useState(
-    `${start.toLocaleDateString(undefined, { month: "long" })} group`,
-  );
+  const [name, setName] = useState(`${start.toLocaleDateString("en-US", { month: "long" })} group`);
   const [startsOn, setStartsOn] = useState(toDateInput(start));
   const [busy, setBusy] = useState(false);
 

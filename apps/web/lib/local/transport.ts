@@ -8,6 +8,8 @@ import {
   type SyncTransport,
 } from "@galaxy-farm/core";
 
+import { reviveStoredDate } from "../date-input";
+
 /**
  * The engine's transport, over HTTP (spec §4.2).
  *
@@ -97,7 +99,7 @@ export function isDateField(field: string): boolean {
 function reviveNested(value: unknown, field: string): unknown {
   if (typeof value === "string") {
     if (!isDateField(field)) return value;
-    const date = new Date(value);
+    const date = reviveStoredDate(value);
     return Number.isNaN(date.getTime()) ? value : date;
   }
 
@@ -120,7 +122,7 @@ export function reviveRecord<T extends BaseRecord>(raw: Record<string, unknown>)
 
   for (const [field, value] of Object.entries(raw)) {
     if (value !== null && typeof value === "string" && isDateField(field)) {
-      const date = new Date(value);
+      const date = reviveStoredDate(value);
       // An unparseable timestamp is dropped rather than stored as an Invalid
       // Date. Absent is a state the code already handles; NaN is not.
       record[field] = Number.isNaN(date.getTime()) ? undefined : date;

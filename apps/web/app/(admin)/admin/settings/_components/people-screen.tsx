@@ -142,7 +142,7 @@ const dateInput = (value: Date | undefined): string =>
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 export function PeopleScreen({
   propertyId,

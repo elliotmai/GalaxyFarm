@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -39,7 +40,7 @@ import { useMutations } from "@/lib/local/mutations";
  */
 
 export function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export const SPECIES_LABEL: Readonly<Record<FlockSpecies, string>> = {
@@ -152,7 +153,12 @@ export function FlockEditor({
     // §4.5 clause 2: on the field, not in a banner over the form.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { name: "Could not save. Check the fields and try again." },
     );
   }

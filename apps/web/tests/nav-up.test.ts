@@ -73,6 +73,31 @@ describe("the way up", () => {
     expect(parentOf("/admin/cattle/health", "/admin/customers/x")?.href).toBe("/admin/animals");
   });
 
+  it("takes the map to Pastures, and the equipment goals and buying to the fleet", () => {
+    expect(parentOf("/admin/map")).toEqual({ href: "/admin/pastures", label: "Pastures & pens" });
+    expect(parentOf("/admin/equipment/roadmap")).toEqual({
+      href: "/admin/equipment",
+      label: "Equipment",
+    });
+    expect(parentOf("/admin/equipment/candidates")).toEqual({
+      href: "/admin/equipment",
+      label: "Equipment",
+    });
+  });
+
+  it("takes chores to Today when opened directly, and to Settings when opened from the gear", () => {
+    expect(parentOf("/admin/chores")).toEqual({ href: "/admin", label: "Today" });
+    expect(parentOf("/admin/chores", "/admin")).toEqual({ href: "/admin", label: "Today" });
+    expect(parentOf("/admin/chores", "/admin/settings")).toEqual({
+      href: "/admin/settings",
+      label: "Settings",
+    });
+    expect(parentOf("/admin/chores", "/admin/settings/farm")).toEqual({
+      href: "/admin/settings",
+      label: "Settings",
+    });
+  });
+
   it("keeps a long name short", () => {
     expect(backLabel("A very long name for a page that keeps on going", "Back")).toHaveLength(32);
     expect(backLabel(undefined, "Back")).toBe("Back");

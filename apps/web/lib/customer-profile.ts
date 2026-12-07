@@ -1,6 +1,8 @@
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
+  cowsStillHere,
   calvesAtSide,
+  cowPickedUpOn,
   dropHead,
   draftTotalCents,
   type BreedingGroup,
@@ -143,17 +145,21 @@ export function customerProfile(
   // (a calf at side is on the drop-off's plan, not among its cows).
   const wentHomeOf = new Map<string, Date>();
   for (const drop of drops) {
-    if (drop.pickedUpOn === undefined) continue;
-    for (const id of [...drop.animalIds, ...calvesAtSide(drop).values()]) {
-      const held = wentHomeOf.get(id);
-      if (held === undefined || time(held) < time(drop.pickedUpOn)) {
-        wentHomeOf.set(id, drop.pickedUpOn);
+    // Each cow's own day (Eli, 2026-12-07); a calf goes home the day her dam does.
+    const calves = calvesAtSide(drop);
+    for (const id of drop.animalIds) {
+      const went = cowPickedUpOn(drop, id);
+      if (went === undefined) continue;
+      const calf = calves.get(id);
+      for (const who of calf === undefined ? [id] : [id, calf]) {
+        const held = wentHomeOf.get(who);
+        if (held === undefined || time(held) < time(went)) wentHomeOf.set(who, went);
       }
     }
   }
 
   const herd: HerdMember[] = mine.map((animal) => {
-    const here = drops.find((drop) => isHere(drop, now) && drop.animalIds.includes(animal.id));
+    const here = drops.find((drop) => isHere(drop, now) && cowsStillHere(drop).includes(animal.id));
     const breedings = breedingsOf(animal.id, theirHistory, records.breedings);
     if (here !== undefined) {
       return {
@@ -219,7 +225,7 @@ export function customerProfile(
         groupName(drop.groupId) +
         (drop.pickedUpOn === undefined
           ? ""
-          : `, went home ${new Date(drop.pickedUpOn).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`),
+          : `, went home ${new Date(drop.pickedUpOn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`),
     })),
     ...records.breedings
       .filter((row) => live(row) && mineIds.has(row.damId))
@@ -352,7 +358,7 @@ const shortDay = (value: unknown): string | undefined => {
   const date = new Date(`${raw}T12:00:00`);
   return Number.isNaN(date.getTime())
     ? raw
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 const joined = (...parts: (string | undefined)[]) =>
   parts.filter((part) => part !== undefined).join(", ") || undefined;

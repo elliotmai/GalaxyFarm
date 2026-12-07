@@ -92,15 +92,14 @@ export function EntryList({
  * on the 11th.
  */
 function timeLabel(entry: CalendarEntry): string {
-  const day = (date: Date) =>
-    date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const day = (date: Date) => date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
   if (entry.endAt !== undefined && entry.endAt > entry.at) {
     return `${day(entry.at)} – ${day(entry.endAt)}`;
   }
   if (entry.allDay) return day(entry.at);
 
-  return `${day(entry.at)}, ${entry.at.toLocaleTimeString(undefined, {
+  return `${day(entry.at)}, ${entry.at.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
   })}`;

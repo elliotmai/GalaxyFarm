@@ -29,7 +29,9 @@ import {
   planWithCalf,
   returnStraw,
   semenInventorySchema,
-  splitPickUp,
+  cowsStillHere,
+  markCowsPickedUp,
+  unmarkCowsPickedUp,
   type BreedingGroup,
   type BreedingRecord,
   type CalvingRecord,
@@ -189,7 +191,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     ...new Set(
       drops
         .filter((drop) => drop.pickedUpOn === undefined && drop.service !== "on_site")
-        .flatMap((drop) => drop.animalIds)
+        .flatMap((drop) => cowsStillHere(drop))
         .filter((id) => {
           if (leaving.has(id)) return false;
           if (arriving.has(id)) return true;
@@ -256,32 +258,63 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     return made.length;
   }
 
-  /** The whole drop-off picked up on `on`: its cows and their calves go home. */
-  async function markPickedUp(drop: GroupDropOff, on: Date) {
-    // A calf at side goes home with her.
-    for (const id of withCalves(drop, drop.animalIds)) {
+  /**
+   * These cows went home on `on` (Eli, 2026-12-07). Each keeps her own day and
+   * her calf goes with her; the drop-off stays open until its last cow goes.
+   */
+  async function applyPickUp(drop: GroupDropOff, on: Date, cowIds: readonly Ulid[]) {
+    const marked = markCowsPickedUp(drop, on, cowIds);
+    for (const id of withCalves(drop, cowIds)) {
       const animal = animals.records.find((candidate) => candidate.id === id);
       if (animal?.status === "boarding") await animalApi.update(id, { status: "departed" });
     }
-    const result = await dropApi.update(drop.id, { pickedUpOn: on });
-    if (group !== undefined) await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: on }));
+    const result = await dropApi.update(drop.id, {
+      cows: marked.cows,
+      pickedUpOn: marked.pickedUpOn,
+    });
+    if (group !== undefined) {
+      await keepPlanCurrent(
+        group,
+        withDrop({ ...drop, cows: marked.cows, pickedUpOn: marked.pickedUpOn }),
+        new Set(),
+        new Set(withCalves(drop, cowIds)),
+      );
+    }
     return result;
   }
 
-  async function unmarkPickedUp(drop: GroupDropOff) {
+  /** Puts these cows back on the place, with their calves, and reopens the drop-off. */
+  async function unapplyPickUp(drop: GroupDropOff, cowIds: readonly Ulid[]) {
     const back = new Set<Ulid>();
-    for (const id of withCalves(drop, drop.animalIds)) {
+    for (const id of withCalves(drop, cowIds)) {
       const animal = animals.records.find((candidate) => candidate.id === id);
       if (animal?.status === "departed") {
         const result = await animalApi.update(id, { status: "boarding" });
         if (result.ok) back.add(id);
       }
     }
-    const result = await dropApi.update(drop.id, { pickedUpOn: undefined });
+    const reopened = unmarkCowsPickedUp(drop, cowIds);
+    const result = await dropApi.update(drop.id, {
+      cows: reopened.cows,
+      pickedUpOn: undefined,
+    });
     if (group !== undefined) {
-      await keepPlanCurrent(group, withDrop({ ...drop, pickedUpOn: undefined }), back);
+      await keepPlanCurrent(
+        group,
+        withDrop({ ...drop, cows: reopened.cows, pickedUpOn: undefined }),
+        back,
+      );
     }
     return result;
+  }
+
+  /** The whole drop-off picked up on `on`: every cow still here goes home. */
+  async function markPickedUp(drop: GroupDropOff, on: Date) {
+    return applyPickUp(drop, on, cowsStillHere(drop));
+  }
+
+  async function unmarkPickedUp(drop: GroupDropOff) {
+    return unapplyPickUp(drop, drop.animalIds);
   }
 
   /** The drop-offs as they will be once `drop` is changed. */
@@ -629,58 +662,27 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     /**
-     * The cows checked on the pick-up sheet went home on `on`. Everyone
-     * checked is the whole drop-off picked up, as before. Some left: those
-     * go home on their own picked-up drop-off, and the rest stay on this one
-     * for the next pick-up. Calves at side go home with their dams. The
-     * returned `undo` puts it back as it was.
+     * The cows ticked on the pick-up sheet went home on `on`. The rest stay
+     * on the same drop-off (Eli, 2026-12-07). `complete` says whether that was
+     * the last of them, which is when the invoice can be built. The returned
+     * `undo` puts those cows back.
      */
     async pickUpCows(drop: GroupDropOff, on: Date, cowIds: readonly Ulid[]) {
-      const split = splitPickUp(drop, cowIds);
-      if (split.leaving.length === 0) return undefined;
-      if (split.whole) {
-        await markPickedUp(drop, on);
-        return { undo: () => unmarkPickedUp(drop), dropId: drop.id };
-      }
-      const { leaving, staying, leavingPlans, stayingPlans } = split;
-      const plans = drop.cows ?? [];
-      const gone = await dropApi.create({
-        groupId: drop.groupId,
-        ownerId: drop.ownerId,
-        droppedOffOn: drop.droppedOffOn,
-        ...(drop.pickUpOn === undefined ? {} : { pickUpOn: drop.pickUpOn }),
-        pickedUpOn: on,
-        animalIds: leaving,
-        ...(drop.service === undefined ? {} : { service: drop.service }),
-        ...(drop.ownerPullsCidrs === undefined ? {} : { ownerPullsCidrs: drop.ownerPullsCidrs }),
-        ...(drop.breedingOn === undefined ? {} : { breedingOn: drop.breedingOn }),
-        ...(drop.site === undefined ? {} : { site: drop.site }),
-        ...(drop.notes === undefined ? {} : { notes: drop.notes }),
-        cows: leavingPlans,
-      });
-      if (!gone.ok) return undefined;
-      await dropApi.update(drop.id, { animalIds: staying, cows: stayingPlans });
-      for (const id of withCalves(drop, leaving)) {
-        const animal = animals.records.find((candidate) => candidate.id === id);
-        if (animal?.status === "boarding") await animalApi.update(id, { status: "departed" });
-      }
-      if (group !== undefined) {
-        await keepPlanCurrent(group, withDrop({ ...drop, animalIds: staying, cows: stayingPlans }));
-      }
+      const still = new Set(cowsStillHere(drop));
+      const ids = cowIds.filter((id) => still.has(id));
+      if (ids.length === 0) return undefined;
+      const saved = await applyPickUp(drop, on, ids);
+      if (!saved.ok) return undefined;
       return {
-        // The record that now holds the cows that went home, for Build invoice.
-        dropId: gone.value.id,
-        undo: async () => {
-          for (const id of withCalves(drop, leaving)) {
-            const animal = animals.records.find((candidate) => candidate.id === id);
-            if (animal?.status === "departed") await animalApi.update(id, { status: "boarding" });
-          }
-          await dropApi.update(drop.id, { animalIds: [...drop.animalIds], cows: plans });
-          // crud-guard: allow-unconfirmed — the Undo on the toast for a pick-up just made.
-          await dropApi.remove(gone.value.id, "Undone");
-          if (group !== undefined) await keepPlanCurrent(group, withDrop(drop));
-        },
+        dropId: drop.id,
+        complete: markCowsPickedUp(drop, on, ids).pickedUpOn !== undefined,
+        undo: () => unapplyPickUp(drop, ids),
       };
+    },
+
+    /** One cow who went home by mistake: back on the place, the drop-off open again. */
+    async undoPickUpCows(drop: GroupDropOff, cowIds: readonly Ulid[]) {
+      return unapplyPickUp(drop, cowIds);
     },
 
     async markStep(animalIds: readonly Ulid[], stepKeys: readonly ProtocolStepKey[]) {

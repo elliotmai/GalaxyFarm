@@ -29,6 +29,7 @@ import {
   bredInGroup,
   byTag,
   calvesAtSide,
+  cowsStillHere,
   dropHead,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
@@ -39,10 +40,12 @@ import {
   unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { AnimalEditor } from "@/app/_components/animal-editor";
 import { animalHref } from "@/lib/animal-slug";
 import { ownerNamesOf } from "@/lib/cattle-names";
+import { pickupReadyDraft } from "@/lib/customer-draft";
 import { HeadStepper } from "@/app/_components/head-stepper";
 import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import {
@@ -225,6 +228,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const invoicing = useInvoicing(api.propertyId, api.actorId);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
+  // Cows already home stay listed on the drop-off, but are not counted as here.
+  const stillHere = cowsStillHere(drop).length;
+  const home = stillHere < drop.animalIds.length;
   const expected = all.filter((animal) => animal.status === "expected");
   const cows = all.filter((animal) => animal.status !== "expected");
   const onSite = drop.service === "on_site";
@@ -311,6 +317,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
 
   // The pick-up sheet: the day they went home, and which cows did.
   const [pickingUp, setPickingUp] = useState(false);
+  // A pick-up note the owner can read and send (Eli, 2026-12-07); nothing is sent from here.
+  const [noting, setNoting] = useState(false);
 
   return (
     <article className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
@@ -336,13 +344,23 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 : drop.pickUpOn !== undefined
                   ? ` · pick up ${formatDay(drop.pickUpOn)}`
                   : ""}
+            {onSite || drop.pickedUpOn !== undefined || !home
+              ? ""
+              : ` · ${drop.animalIds.length - stillHere} of ${drop.animalIds.length} picked up`}
           </p>
         </div>
         {drop.pickedUpOn === undefined ? (
           onSite ? (
             <Button onClick={() => void finishVisit()}>Breeding day done</Button>
           ) : cows.length === 0 ? null : (
-            <Button onClick={() => setPickingUp(true)}>Picked up</Button>
+            <>
+              {drop.pickUpOn === undefined || cows.length === 0 ? null : (
+                <Button variant="ghost" onClick={() => setNoting((on) => !on)}>
+                  {noting ? "Hide the note" : "Pick-up note"}
+                </Button>
+              )}
+              <Button onClick={() => setPickingUp(true)}>Picked up</Button>
+            </>
           )
         ) : onSite ? null : (
           <Button variant="ghost" onClick={() => void api.undoPickUp(drop)}>
@@ -697,6 +715,18 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onClose={() => setCalfSheet(undefined)}
         />
       )}
+      {noting && drop.pickUpOn !== undefined ? (
+        <div className="mt-2">
+          <CustomerDraftButtons
+            email={owner?.emails[0]?.address}
+            draft={pickupReadyDraft({
+              ownerName: owner?.name ?? "there",
+              cows: cows.map((cow) => cowLabel(cow)),
+              pickUpOn: formatDay(drop.pickUpOn),
+            })}
+          />
+        </div>
+      ) : null}
       {pickingUp ? <PickUpSheet api={api} drop={drop} onClose={() => setPickingUp(false)} /> : null}
     </article>
   );
@@ -1397,7 +1427,7 @@ function Feeding({ api }: { api: GroupApi }) {
   const head = new Set(
     api.drops
       .filter((drop) => drop.pickedUpOn === undefined && drop.service !== "on_site")
-      .flatMap((drop) => drop.animalIds)
+      .flatMap((drop) => cowsStillHere(drop))
       .filter((id) => {
         const animal = api.animals.find((candidate) => candidate.id === id);
         return animal?.status === "boarding" || animal?.status === "active";

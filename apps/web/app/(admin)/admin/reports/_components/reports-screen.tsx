@@ -91,7 +91,7 @@ const dateInput = (value: Date): string => toDateInput(value);
 const percent = (value: number | undefined): string =>
   value === undefined ? "—" : `${value.toFixed(1)}%`;
 const formatDate = (value: Date): string =>
-  value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const query = { propertyId };

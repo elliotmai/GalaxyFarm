@@ -107,7 +107,7 @@ function leadLine(setting: NotificationSetting | undefined, trigger: Notificatio
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleString(undefined, {
+    : value.toLocaleString("en-US", {
         day: "numeric",
         month: "short",
         year: "numeric",

@@ -13,12 +13,14 @@ import {
   Tabs,
 } from "@galaxy-farm/ui";
 import {
+  doorWords,
   hensNow,
   readerStatus,
   signalWord,
   type CoopEvent,
   type CoopSnapshot,
   type CoopTag,
+  type DoorReading,
   type HenNow,
   type ReaderStatus,
 } from "@galaxy-farm/module-poultry";
@@ -33,6 +35,7 @@ import {
 import { HenSheet } from "@/app/(admin)/admin/chickens/coop/_components/hen-sheet";
 import { TagEditor } from "@/app/(admin)/admin/chickens/coop/_components/tag-editor";
 import { useCoop } from "@/app/(admin)/admin/chickens/coop/_components/use-coop";
+import { useDoor } from "@/app/(admin)/admin/chickens/coop/_components/use-door";
 
 /**
  * The coop, as its RFID readers see it (spec §5.4 "Coop readers").
@@ -55,6 +58,7 @@ const TABS = [
 
 export function CoopScreen({ canEdit }: { readonly canEdit: boolean }) {
   const { state, refresh } = useCoop();
+  const door = useDoor(state);
 
   if (state.status === "loading") return <SkeletonScreen title="Coop" stats={0} rows={5} />;
 
@@ -91,7 +95,7 @@ export function CoopScreen({ canEdit }: { readonly canEdit: boolean }) {
       {snapshot === undefined ? (
         <PageHeader eyebrow="Chickens" title="Coop" />
       ) : (
-        <CoopView snapshot={snapshot} canEdit={canEdit} onSaved={refresh} />
+        <CoopView snapshot={snapshot} canEdit={canEdit} onSaved={refresh} door={door} />
       )}
     </PageBody>
   );
@@ -101,10 +105,12 @@ function CoopView({
   snapshot,
   canEdit,
   onSaved,
+  door,
 }: {
   readonly snapshot: CoopSnapshot;
   readonly canEdit: boolean;
   readonly onSaved: () => Promise<void>;
+  readonly door: { readonly reading: DoorReading | undefined; readonly live: boolean };
 }) {
   const now = snapshot.readAt;
   const hens = useMemo(() => hensNow(snapshot, now), [snapshot, now]);
@@ -151,6 +157,13 @@ function CoopView({
           Hens that pass it aren't being counted, so where they are may be wrong.
         </Callout>
       ) : null}
+
+      {/* Live from Hive when it answers; the last reading kept here otherwise. */}
+      <p className="text-sm text-muted">
+        Pop door:{" "}
+        <span className="font-semibold text-ink">{doorWords(door.reading, new Date())}</span>
+        {door.live ? "" : " · last stored reading"}
+      </p>
 
       <CoopDrawing hens={hens} readers={readers} />
 
@@ -389,12 +402,12 @@ function ActivityPanel({
               </span>
               <time
                 dateTime={event.firstAt.toISOString()}
-                title={event.firstAt.toLocaleString()}
+                title={event.firstAt.toLocaleString("en-US")}
                 className="gf-numeric shrink-0 text-sm text-muted"
               >
                 {now.getTime() - event.firstAt.getTime() < 12 * 3_600_000
                   ? clock(event.firstAt)
-                  : event.firstAt.toLocaleDateString([], { weekday: "short" }) +
+                  : event.firstAt.toLocaleDateString("en-US", { weekday: "short" }) +
                     " " +
                     clock(event.firstAt)}
               </time>

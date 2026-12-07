@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -59,6 +60,7 @@ import {
   type CalvingRecord,
   type CattleProfile,
   type HealthRecord,
+  carrierSummary,
 } from "@galaxy-farm/module-cattle";
 
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
@@ -621,7 +623,10 @@ export function HerdScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { name: "Could not save. Check the fields and try again." },
       );
@@ -1045,6 +1050,7 @@ export function HerdScreen({
                     href={animalHref(animal)}
                     title={titleOf(animal)}
                     line={lineFor(animal)}
+                    carriers={carrierSummary(profileOf(animal.id)?.geneticTests ?? [])}
                     flag={flagFor({
                       animal,
                       withdrawn: withheld.has(animal.id),
@@ -1096,6 +1102,7 @@ export function HerdScreen({
             label="Class"
             value={filters.cattleClass}
             placeholder="Every class"
+            placeholderChoosable
             options={chips.slice(1).map((chip) => ({
               value: chip.key,
               label: `${chip.label}${chip.count === undefined ? "" : ` (${chip.count})`}`,
@@ -1106,6 +1113,7 @@ export function HerdScreen({
             label="Pen"
             value={filters.zoneId}
             placeholder="Any pen"
+            placeholderChoosable
             options={zoneOptions}
             onChange={(event) => setFilters({ ...filters, zoneId: event.target.value })}
           />
@@ -1113,6 +1121,7 @@ export function HerdScreen({
             label="Status"
             value={filters.status}
             placeholder="Any status"
+            placeholderChoosable
             options={STATUS_OPTIONS}
             onChange={(event) => setFilters({ ...filters, status: event.target.value })}
           />
@@ -1120,6 +1129,7 @@ export function HerdScreen({
             label="Sex"
             value={filters.sex}
             placeholder="Any sex"
+            placeholderChoosable
             options={SEX_OPTIONS}
             onChange={(event) => setFilters({ ...filters, sex: event.target.value })}
           />
@@ -1128,6 +1138,7 @@ export function HerdScreen({
             hint="Typed on the animal, or worked out from its makeup."
             value={filters.breed}
             placeholder="Any breed"
+            placeholderChoosable
             options={breedsInUse(profiles).map((value) => ({ value, label: value }))}
             onChange={(event) => setFilters({ ...filters, breed: event.target.value })}
           />
@@ -1135,6 +1146,7 @@ export function HerdScreen({
             label="Handling level"
             value={filters.safetyLevel}
             placeholder="Any level"
+            placeholderChoosable
             options={SAFETY_OPTIONS}
             onChange={(event) => setFilters({ ...filters, safetyLevel: event.target.value })}
           />

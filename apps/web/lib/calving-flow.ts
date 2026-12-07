@@ -185,7 +185,11 @@ export function useRecordCalving(
           ok: false,
           message:
             created.error.kind === "validation"
-              ? humanizeValidationMessage(created.error.issues[0]?.message ?? "That is not valid")
+              ? humanizeValidationMessage(
+                  humanizeValidationMessage(
+                    created.error.issues[0]?.message ?? "That is not valid",
+                  ),
+                )
               : "Could not save the calving",
         };
       }

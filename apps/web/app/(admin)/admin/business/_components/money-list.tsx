@@ -19,7 +19,7 @@ import { useRecords } from "@/lib/local/use-records";
  * Money, in one list (redesign: pain 5). Three states, in the order the bill
  * moves: picked up and not drafted yet, drafted and not entered in QuickBooks,
  * and entered. Read from the local store, so the list never waits on the
- * network. Storage due is not in the spec yet, so it is not listed here.
+ * network. There is no storage-due list: storage is not a due concept.
  */
 export function MoneyList({ propertyId }: { propertyId: Ulid }) {
   const query = { propertyId };

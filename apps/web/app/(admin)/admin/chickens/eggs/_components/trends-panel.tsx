@@ -45,7 +45,7 @@ const BUCKETS = 14;
 function label(key: string, period: Period): string {
   if (period === "month") {
     const [year, month] = key.split("-");
-    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString(undefined, {
+    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
     });
@@ -53,7 +53,7 @@ function label(key: string, period: Period): string {
   if (period === "week") return key.replace("-W", " week ");
 
   const [year, month, day] = key.split("-");
-  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString(undefined, {
+  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
   });

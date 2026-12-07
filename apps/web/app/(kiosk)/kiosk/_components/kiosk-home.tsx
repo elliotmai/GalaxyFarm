@@ -23,15 +23,26 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  type StatusKind,
 } from "@galaxy-farm/ui";
 
-import { choreProgress, dayKey, type Ulid } from "@galaxy-farm/core";
+import {
+  choreProgress,
+  dayKey,
+  type Animal,
+  type FeedingPlan,
+  type Task,
+  type Ulid,
+  type Zone,
+  type ZoneAssignment,
+} from "@galaxy-farm/core";
 import type { EggLog } from "@galaxy-farm/module-poultry";
+import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { checkKioskPin, unpairThisDevice } from "@/app/(kiosk)/kiosk/_actions";
 import { useTodayChores } from "@/app/(kiosk)/kiosk/_components/use-today-chores";
+import { feedRoomDay } from "@/lib/feed-room";
+import { feedStatus, penStatus, type BoardStatus } from "@/lib/kiosk-board-status";
 import { useRecords } from "@/lib/local/use-records";
 import { KIOSK_BOARDS, type KioskBoardSlug } from "@/lib/kiosk-boards";
 
@@ -58,7 +69,7 @@ export function KioskHome({
     <PageBody>
       <KioskHeader
         back={false}
-        title={today.toLocaleDateString(undefined, {
+        title={today.toLocaleDateString("en-US", {
           weekday: "long",
           month: "long",
           day: "numeric",
@@ -105,11 +116,6 @@ export function KioskHome({
   );
 }
 
-interface BoardStatus {
-  readonly kind: StatusKind;
-  readonly text: string;
-}
-
 /**
  * One live line per board that has something to say, from this device's own
  * store — so the picker answers "is there anything to do?" before a tap.
@@ -118,9 +124,29 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
   const { entries, loading } = useTodayChores(propertyId);
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const { records: eggLogs, loading: eggsLoading } = useRecords<EggLog>("eggLogs", query);
+  const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
+  const { records: animals, loading: animalsLoading } = useRecords<Animal>("animals", query);
+  const { records: assignments, loading: assignmentsLoading } = useRecords<ZoneAssignment>(
+    "zoneAssignments",
+    query,
+  );
+  const { records: plans, loading: plansLoading } = useRecords<FeedingPlan>("feedingPlans", query);
+  const { records: feeds, loading: feedsLoading } = useRecords<FeedType>("feedTypes", query);
+  const { records: tasks, loading: tasksLoading } = useRecords<Task>("tasks", query);
+  const now = useMemo(() => new Date(), []);
 
   return useMemo(() => {
     const status: Partial<Record<KioskBoardSlug, BoardStatus>> = {};
+
+    if (!zonesLoading && !animalsLoading && !assignmentsLoading) {
+      const pens = penStatus({ zones, assignments, animals, now });
+      if (pens !== undefined) status["pen-board"] = pens;
+    }
+
+    if (!plansLoading && !feedsLoading && !tasksLoading && !zonesLoading && !animalsLoading) {
+      const feed = feedStatus(feedRoomDay({ plans, zones, feeds, animals, tasks, date: now }));
+      if (feed !== undefined) status["feed-room"] = feed;
+    }
 
     if (!loading && entries.length > 0) {
       const progress = choreProgress(entries);
@@ -141,8 +167,27 @@ function useBoardStatus(propertyId: Ulid): Partial<Record<KioskBoardSlug, BoardS
     }
 
     return status;
-  }, [entries, loading, eggLogs, eggsLoading]);
+  }, [
+    entries,
+    loading,
+    eggLogs,
+    eggsLoading,
+    zones,
+    animals,
+    assignments,
+    plans,
+    feeds,
+    tasks,
+    zonesLoading,
+    animalsLoading,
+    assignmentsLoading,
+    plansLoading,
+    feedsLoading,
+    tasksLoading,
+    now,
+  ]);
 }
+
 const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, Icon>> = {
   "pen-board": SquaresFour,
   "feed-room": Grains,

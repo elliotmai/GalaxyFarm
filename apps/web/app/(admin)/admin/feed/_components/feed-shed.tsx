@@ -32,7 +32,7 @@ function daysUntil(date: Date, now: Date): number {
 function runsOut(date: Date, now: Date): string {
   const days = daysUntil(date, now);
   if (days <= 0) return "runs out today";
-  if (days < 7) return `runs out ${date.toLocaleDateString(undefined, { weekday: "short" })}`;
+  if (days < 7) return `runs out ${date.toLocaleDateString("en-US", { weekday: "short" })}`;
   return `runs out ${formatDate(date)}`;
 }
 

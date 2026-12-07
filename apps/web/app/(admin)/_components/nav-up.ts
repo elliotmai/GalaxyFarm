@@ -138,6 +138,25 @@ export function surfaceParentOf(pathname: string): Parent | undefined {
   return { href: "/", label: "Home" };
 }
 
+/**
+ * Tabs whose way up is their section's own page rather than the room. The
+ * generic rule (a tab goes to its room) is right for most tabs; these three
+ * sit under a section page that is their real home (Eli: a map is a pasture
+ * page, the equipment goals and buying are the fleet's).
+ */
+const TAB_PARENTS: ReadonlyMap<string, string> = new Map([
+  ["/admin/map", "/admin/pastures"],
+  ["/admin/equipment/roadmap", "/admin/equipment"],
+  ["/admin/equipment/candidates", "/admin/equipment"],
+]);
+
+/**
+ * Chores is a board Today links to ("Open chores", "All chores"), and it is
+ * also one of the gear's tabs. Opened from the gear it goes back there; opened
+ * any other way (the link on Today, a bookmark) it goes back to Today.
+ */
+const CHORES_HREF = "/admin/chores";
+
 export function parentOf(pathname: string, origin?: string): Parent | undefined {
   if (!pathname.startsWith("/admin")) return surfaceParentOf(pathname);
   const opened = originFor(pathname, origin);
@@ -147,6 +166,17 @@ export function parentOf(pathname: string, origin?: string): Parent | undefined 
   if (NAV.some((destination) => destination.href === pathname)) return undefined;
 
   if (pathname === SETTINGS_HREF) return TODAY;
+
+  if (pathname === CHORES_HREF) {
+    const fromGear =
+      origin !== undefined && (origin === SETTINGS_HREF || origin.startsWith(`${SETTINGS_HREF}/`));
+    return fromGear ? { href: SETTINGS_HREF, label: "Settings" } : TODAY;
+  }
+
+  const tabParent = TAB_PARENTS.get(pathname);
+  if (tabParent !== undefined) {
+    return { href: tabParent, label: LABELS.get(tabParent) ?? "Back" };
+  }
 
   const destination = destinationFor(pathname);
   const section = sectionFor(pathname);

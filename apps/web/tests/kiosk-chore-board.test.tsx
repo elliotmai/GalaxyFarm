@@ -148,6 +148,12 @@ describe("Today's Chores on a kiosk", () => {
     expect(section("Evening").getByText("1 to do")).toBeInTheDocument();
   });
 
+  it("gives the board a way back to the boards, like every other board", () => {
+    view();
+
+    expect(screen.getByRole("link", { name: "All boards" })).toHaveAttribute("href", "/kiosk");
+  });
+
   it("gives each chore one row rather than a card and a full-width button", () => {
     view();
 

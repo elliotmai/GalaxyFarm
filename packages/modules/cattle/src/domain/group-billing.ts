@@ -3,6 +3,7 @@ import type { Ulid } from "@galaxy-farm/core";
 import type { BreedingRecord } from "./breeding-record.js";
 import {
   calvesAtSide,
+  cowPickedUpOn,
   ownerSteps,
   type GroupDropOff,
   type ProtocolStepLog,
@@ -106,35 +107,54 @@ export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
   const label = (id: Ulid) => labelOf.get(id) ?? "cow";
 
   // Yardage: one line for cows, one for pairs. A pair is one head at the pair rate.
+  // Each cow bills to her own pick-up day (Eli, 2026-12-07): a pick-up can take
+  // some of the cows and keep the rest, so they are grouped by the day they left.
   const calves = calvesAtSide(dropOff);
-  const leftOn = dropOff.pickedUpOn ?? dropOff.pickUpOn ?? input.asOf;
-  const stillHere = dropOff.pickedUpOn === undefined;
-  const days = yardageDays(dropOff.droppedOffOn, leftOn);
-  const pairs = dropOff.animalIds.filter((id) => calves.has(id));
-  const singles = dropOff.animalIds.filter((id) => !calves.has(id));
-  const stay = `arrived on ${shortDate(dropOff.droppedOffOn)}, and ${
-    stillHere ? "still here on" : "picked up on"
-  } ${shortDate(leftOn)}`;
-  const stayCheck = stillHere
-    ? `Not picked up yet, so this runs to ${shortDate(leftOn)}. Check the pick-up day.`
-    : undefined;
-  if (singles.length > 0) {
-    lines.push({
-      item: "Yardage-Cow",
-      description: `${singles.map(label).join(", ")} ${stay}`,
-      quantity: singles.length * days,
-      unitCents: rates.yardageCowCents,
-      check: stayCheck,
-    });
+  const stays = new Map<
+    string,
+    { leftOn: Date; stillHere: boolean; singles: Ulid[]; pairs: Ulid[] }
+  >();
+  for (const id of dropOff.animalIds) {
+    const went = cowPickedUpOn(dropOff, id);
+    const leftOn = went ?? dropOff.pickUpOn ?? input.asOf;
+    const key = `${went === undefined ? "here" : "gone"}:${leftOn.getTime()}`;
+    const stay = stays.get(key) ?? {
+      leftOn,
+      stillHere: went === undefined,
+      singles: [],
+      pairs: [],
+    };
+    (calves.has(id) ? stay.pairs : stay.singles).push(id);
+    stays.set(key, stay);
   }
-  if (pairs.length > 0) {
-    lines.push({
-      item: "Yardage-Cow w/Calf",
-      description: `${pairs.map(label).join(", ")} pair${pairs.length === 1 ? "" : "s"} ${stay}`,
-      quantity: pairs.length * days,
-      unitCents: rates.yardagePairCents,
-      check: stayCheck,
-    });
+  for (const { leftOn, stillHere, singles, pairs } of [...stays.values()].sort(
+    (a, b) => a.leftOn.getTime() - b.leftOn.getTime(),
+  )) {
+    const days = yardageDays(dropOff.droppedOffOn, leftOn);
+    const stay = `arrived on ${shortDate(dropOff.droppedOffOn)}, and ${
+      stillHere ? "still here on" : "picked up on"
+    } ${shortDate(leftOn)}`;
+    const stayCheck = stillHere
+      ? `Not picked up yet, so this runs to ${shortDate(leftOn)}. Check the pick-up day.`
+      : undefined;
+    if (singles.length > 0) {
+      lines.push({
+        item: "Yardage-Cow",
+        description: `${singles.map(label).join(", ")} ${stay}`,
+        quantity: singles.length * days,
+        unitCents: rates.yardageCowCents,
+        check: stayCheck,
+      });
+    }
+    if (pairs.length > 0) {
+      lines.push({
+        item: "Yardage-Cow w/Calf",
+        description: `${pairs.map(label).join(", ")} pair${pairs.length === 1 ? "" : "s"} ${stay}`,
+        quantity: pairs.length * days,
+        unitCents: rates.yardagePairCents,
+        check: stayCheck,
+      });
+    }
   }
 
   // What the farm did, from the steps it logged. The owner's own steps are not the farm's to bill.

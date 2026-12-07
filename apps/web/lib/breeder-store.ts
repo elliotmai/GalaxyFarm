@@ -16,6 +16,7 @@ import {
 import { hashDeviceToken, mintDeviceToken } from "@galaxy-farm/infra-auth";
 import { breederLinks, repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
+  cowsStillHere,
   bredInGroup,
   breedingRecordSchema,
   carrying,
@@ -438,7 +439,7 @@ export async function breederView(
     site: drop.site,
     on: clock.off(drop.breedingOn ?? drop.droppedOffOn),
     cows: facts.animals
-      .filter((animal) => drop.animalIds.includes(animal.id) && animal.sex === "female")
+      .filter((animal) => cowsStillHere(drop).includes(animal.id) && animal.sex === "female")
       .map((cow) => ({
         id: cow.id,
         tag: tagOf(cow),
@@ -525,7 +526,7 @@ async function inGroup(propertyId: Ulid, animalId: Ulid, now: Date, db: Database
   // Cows bred at their owner's farm are never on this one, so they are in
   // the group by their drop-off instead.
   const here = groupCattle(found.facts).some((cow) => cow.id === animalId);
-  const away = openVisits(found.facts).some((drop) => drop.animalIds.includes(animalId));
+  const away = openVisits(found.facts).some((drop) => cowsStillHere(drop).includes(animalId));
   return here || away ? found.group : undefined;
 }
 
@@ -721,7 +722,7 @@ export async function breederPlanBull(
     (entry) =>
       entry.groupId === group.id &&
       entry.pickedUpOn === undefined &&
-      entry.animalIds.includes(input.animalId),
+      cowsStillHere(entry).includes(input.animalId),
   );
   const write =
     drop !== undefined

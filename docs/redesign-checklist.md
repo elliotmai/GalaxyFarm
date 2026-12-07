@@ -52,8 +52,8 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 | `(account)/account/animals/[id]` | none, apply the system | E | built, not yet browser-verified |
 | `(account)/account/animals/[id]/edit` | none, apply the system | E | partly (name field added to CowForm) |
 | `(account)/account/animals/new` | none, apply the system | E | partly (name field added to CowForm) |
-| `(account)/account/forms` | none, apply the system | E | built as 'coming soon' (Phase 5) |
-| `(account)/account/invoices` | PortalBills (Phase 5) | E | built as 'coming soon' (Phase 5) |
+| `(account)/account/forms` | StatusChip, card weights, back paths | E | built: sign-able forms, shown on admin customer page (Phase 5) |
+| `(account)/account/invoices` | PortalBills, stored straws | E | built: drafts and issued invoices, stored straws (Phase 5) |
 | `(account)/account/profile` | none, apply the system | E | built, not yet browser-verified |
 | `(account)/account/requests` | none, apply the system | E | built, not yet browser-verified |
 | `(account)/account/requests/new` | PortalAsk | E | built, not yet browser-verified |
@@ -80,7 +80,7 @@ Owners: **F** foundation (tokens, primitives, nav, icons), **A** Today and Log, 
 | `(admin)/admin/cattle/sales` | Sale | C | built, not yet browser-verified |
 | `(admin)/admin/cattle/supplies` | Meds, Tank | B | built, not yet browser-verified |
 | `(admin)/admin/cattle/weights` | Weights | B | partly (no trend chart) |
-| `(admin)/admin/chickens/coop` | none, apply the system | B | partly (no door state; needs a decision) |
+| `(admin)/admin/chickens/coop` | none, apply the system | B | partly (pop door line: last stored reading, then live; flock page not done) |
 | `(admin)/admin/chickens/eggs` | Eggs | B | built, not yet browser-verified |
 | `(admin)/admin/chickens/flock` | Flock | B | built, not yet browser-verified |
 | `(admin)/admin/chickens/flock/[id]` | none, apply the system | B | built, not yet browser-verified |
@@ -154,14 +154,12 @@ Status words: `built` means finished in code with type, lint and tests passing; 
 ### Open items
 
 - Weights trend chart and pens "Move cattle": need a view decision (sparkline in the row, or its own view; open the existing move flow?).
-- Coop door state on the flock page: live readings (a network wait on every page load) or stored readings.
-- Carrier risk as a stored field, storage-due queue, hay-shed projection, bale screen: not defined in the spec, not built.
-- Phase 5, not built: portal invoices, forms, stored straws, "Build invoice".
-- Landing page and its metadata hard-code the farm's location and breeds; they belong on BrandingConfig (question for Eli).
+- Coop door on the flock page: not shown yet. The coop screen shows it (last stored reading, then live; spec decision 77).
+- Carrier risk, hay projection and bale screen are built (spec decisions 74 and 76). Not done: the add-cow form has no TH/PHA/DS selects (set them on the cow's page), and the herd row has no carrier chips.
+- Phase 5 built (2026-12-07): portal invoices and stored straws, portal forms, "Build invoice" from a customer or drop-off. Not browser-verified yet.
+- Landing page words now come from BrandingConfig (region, headline, summary, location); its metadata is still static.
 - Request form's service choice (decision 60) is not built.
 - Breeding log rows keep Re-breed, Preg check and Delete; the board's "6 of 9 done" header has no grouping data.
-- Select placeholder is disabled, so a class filter cannot be set back to "Every class" except through Clear filters.
-- Kiosk home Pens and Feed tiles have no status line (would need extra reads).
 - Eli's open decisions, not ours to make: automatic customer messages, eggs with no flocks, "Bred her" with no bull, selling customer cows, partial-pickup split.
 - Test commands must run from `C:\GalaxyFarm` (capital C); a lowercase `c:` shell loads React twice.
 

@@ -36,10 +36,13 @@ import type { OwnerCow } from "@/lib/owner-cattle-store";
 import {
   CONTACT_METHOD_LABELS,
   CONTACT_METHODS,
+  GROUP_SERVICES,
+  GROUP_SERVICE_LABELS,
   SERVICE_KINDS,
   SERVICE_LABELS,
   STATUS_LABELS,
   type ContactMethod,
+  type GroupService,
   type ServiceKind,
   type ServiceRequest,
 } from "@/lib/service-requests";
@@ -48,6 +51,7 @@ import {
   addCustomer,
   mergeOwner,
   putInGroup,
+  setAskService,
   recordContact,
   removeCustomerCow,
   saveCustomerCow,
@@ -122,11 +126,18 @@ function daysAgo(date: Date, now: Date): string {
   return `${days} days`;
 }
 
-function cowLine(cow: OwnerCow): string {
+/**
+ * One listed cow on her owner's card. Customer cattle lead with the tag, and
+ * the name she was given follows it ("Tag 12, Bessie"), so a cow just added
+ * shows her name. With no tag, her name leads in the tag's place.
+ */
+export function cowLine(cow: OwnerCow): string {
   const bits = [cow.color, cow.breed].filter(Boolean).join(" ");
   const born = cow.born === undefined ? undefined : `born ${new Date(cow.born).getFullYear()}`;
-  const tag = cow.tag === "No tag" ? "No tag" : `Tag ${cow.tag}`;
-  return [tag, bits || undefined, cow.identification, born].filter(Boolean).join(", ");
+  const untagged = cow.tag === "No tag";
+  const tag = untagged ? (cow.name ?? "No tag") : `Tag ${cow.tag}`;
+  const name = untagged ? undefined : cow.name;
+  return [tag, name, bits || undefined, cow.identification, born].filter(Boolean).join(", ");
 }
 
 type Ask = ServiceRequest & { readonly owner: OwnerCard };
@@ -388,6 +399,7 @@ function AddToGroupSheet({
           straws={straws}
           defaultDrop={field(defaultDrop)}
           defaultHead={Math.max(1, cows.filter((cow) => cow.defaultOn).length)}
+          defaultService={ask.service}
           showReply
           requestedHead={ask.headCount}
           onSubmit={save}
@@ -405,6 +417,39 @@ function AddToGroupSheet({
         />
       )}
     </Modal>
+  );
+}
+
+/**
+ * What a breeding ask is for, changed by the farm after the customer sent it
+ * (decision 60). Putting them in a group starts from this choice.
+ */
+function AskService({ ask }: { readonly ask: Ask }) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [busy, startTransition] = useTransition();
+  if (ask.kind !== "breeding") return null;
+
+  function change(value: GroupService) {
+    startTransition(async () => {
+      const result = await setAskService(ask.id, value);
+      if (!result.ok) {
+        show({ message: result.error, tone: "danger" });
+        return;
+      }
+      show({ message: `Service set to ${GROUP_SERVICE_LABELS[value]}`, tone: "success" });
+      router.refresh();
+    });
+  }
+
+  return (
+    <Select
+      label="Service"
+      value={ask.service ?? "full"}
+      disabled={busy}
+      onChange={(event) => change(event.target.value as GroupService)}
+      options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
+    />
   );
 }
 
@@ -638,7 +683,11 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
           </span>
         ))}
         {owner.emails.map((email) => (
-          <a key={email} className={LINK} href={`mailto:${email}`}>
+          <a
+            key={email}
+            className={`${LINK} inline-flex min-h-11 items-center`}
+            href={`mailto:${email}`}
+          >
             {email}
           </a>
         ))}
@@ -646,8 +695,10 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
       {owner.cows.length === 0 ? (
         <p className="text-sm text-muted">No cows listed yet.</p>
       ) : (
-        <details>
-          <summary className="cursor-pointer text-sm text-muted">
+        // Open while a cow is still expected: the one just added is the thing
+        // to check, and her name is on the line under the count.
+        <details open={owner.cows.some((cow) => cow.status === "expected")}>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-muted">
             {owner.cows.length} {owner.cows.length === 1 ? "cow" : "cows"} listed
           </summary>
           <ul className="mt-1 flex flex-col gap-1 text-sm">
@@ -661,7 +712,7 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
                 {cow.editable ? (
                   <button
                     type="button"
-                    className={`${LINK} inline-flex min-h-target items-center`}
+                    className={`${LINK} inline-flex min-h-11 items-center`}
                     onClick={() => setEditing(cow)}
                   >
                     Change
@@ -779,6 +830,7 @@ function AskCard({
         {SERVICE_LABELS[ask.kind]}, about {ask.headCount} head
         {ask.preferredOn === undefined ? null : <>, would like to start {day(ask.preferredOn)}</>}
       </p>
+      <AskService ask={ask} />
       {ask.notes === undefined ? null : (
         <p className="whitespace-pre-line text-sm text-ink">&ldquo;{ask.notes}&rdquo;</p>
       )}

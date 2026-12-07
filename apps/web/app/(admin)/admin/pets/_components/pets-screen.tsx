@@ -122,7 +122,7 @@ export function PetsScreen({
               <span className="text-muted">
                 {" "}
                 (due{" "}
-                {need.dueOn.toLocaleDateString(undefined, {
+                {need.dueOn.toLocaleDateString("en-US", {
                   day: "numeric",
                   month: "short",
                   year: "numeric",

@@ -298,7 +298,7 @@ export function HorseScreen({
                 value:
                   horse.dob === undefined
                     ? undefined
-                    : `${horse.dob.toLocaleDateString()}${horse.dobIsEstimate ? " (estimated)" : ""}`,
+                    : `${horse.dob.toLocaleDateString("en-US")}${horse.dobIsEstimate ? " (estimated)" : ""}`,
               },
               { label: "Status", value: optionLabel(horse.status) },
               { label: "Ownership", value: horse.ownership === "own" ? "Ours" : "Client" },

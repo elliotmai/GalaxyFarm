@@ -20,6 +20,7 @@ import type {
 import { dollars, historyReviewItemSchema } from "@galaxy-farm/module-cattle";
 
 import { OwnerHerd } from "@/app/(admin)/admin/contacts/_components/owner-herd";
+import { CustomerForms } from "./customer-forms";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { TAG_SWATCH } from "@/app/_components/ear-tag";
 import { animalHref } from "@/lib/animal-slug";
@@ -37,7 +38,8 @@ import { useRecords } from "@/lib/local/use-records";
  * guessed. Entries that came from an invoice say which one.
  */
 
-type Tab = "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "review" | "notes";
+type Tab =
+  "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
 
 /** Long histories draw this many entries, then offer the rest. */
 const PAGE = 60;
@@ -330,6 +332,7 @@ export function CustomerPage({
     ...(profile.reviews.length === 0
       ? []
       : [{ key: "review" as const, label: "To check", count: profile.reviews.length }]),
+    { key: "forms", label: "Forms" },
     { key: "notes", label: "Notes" },
   ];
 
@@ -553,6 +556,17 @@ export function CustomerPage({
         ) : null}
 
         {tab === "invoices" ? (
+          <div className="flex justify-end">
+            <Link
+              href={`/admin/customers/${contact.id}/invoice`}
+              className={buttonClass("primary")}
+            >
+              Build invoice
+            </Link>
+          </div>
+        ) : null}
+
+        {tab === "invoices" ? (
           mine.length === 0 ? (
             <EmptyState
               title="No invoices yet"
@@ -627,6 +641,8 @@ export function CustomerPage({
             ))}
           </ul>
         ) : null}
+
+        {tab === "forms" ? <CustomerForms contactId={contactId} /> : null}
 
         {tab === "notes" ? (
           contact.notes === undefined || contact.notes === "" ? (

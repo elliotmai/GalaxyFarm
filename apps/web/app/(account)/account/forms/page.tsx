@@ -1,30 +1,99 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
-import { EmptyState, buttonClass } from "@galaxy-farm/ui";
+import { Callout, StatusChip, buttonClass } from "@galaxy-farm/ui";
+import { FORM_TEMPLATES, signatureFor, type FormTemplate } from "@galaxy-farm/module-business";
+
+import { formatDay } from "@/app/(account)/account/_components/portal";
+import { customerContact, signedForms } from "@/app/(account)/account/forms/_data";
+import { DEFAULT_TIMEZONE } from "@/lib/board-api";
+import { currentActor } from "@/lib/auth";
+import type { StoredForm } from "@/lib/forms-store";
 
 export const metadata = { title: "Forms" };
+export const dynamic = "force-dynamic";
 
 /**
- * Forms are Phase 5: the signed liability forms are not built yet. The page
- * says so plainly and offers the one thing a customer can do now, rather than
- * a list of forms that do not exist.
+ * The forms the farm asks you to sign, each with where it stands: not signed
+ * yet, or signed on a day, for a given version. A new version of a form shows
+ * as not signed until it is signed again.
  */
-export default function AccountFormsPage() {
+function FormCard({
+  template,
+  signed,
+}: {
+  readonly template: FormTemplate;
+  readonly signed: StoredForm | undefined;
+}) {
+  return (
+    <li className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-heading text-xl font-semibold text-ink">{template.title}</h2>
+        {signed === undefined ? (
+          <StatusChip kind="info" label="Not signed yet" />
+        ) : (
+          <StatusChip kind="done" label="Signed" />
+        )}
+      </div>
+      <p className="text-sm text-muted">
+        {signed === undefined
+          ? `Version ${template.version}. ${template.intro}`
+          : `Signed ${formatDay(signed.signedAt, DEFAULT_TIMEZONE)} as ${signed.signedName}, version ${signed.formVersion}.`}
+      </p>
+      <div>
+        <Link
+          href={`/account/forms/${template.id}`}
+          className={buttonClass(signed === undefined ? "primary" : "secondary")}
+        >
+          {signed === undefined ? "Read and sign" : "View what you signed"}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+export default async function AccountFormsPage() {
+  const actor = await currentActor();
+  if (actor === undefined) redirect("/login?next=/account/forms");
+
+  const who = await customerContact(actor);
+  let forms: StoredForm[] = [];
+  let unavailable = false;
+  if (who !== undefined) {
+    try {
+      forms = await signedForms(who);
+    } catch (error) {
+      console.error("[account:forms]", error);
+      unavailable = true;
+    }
+  }
+
   return (
     <>
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Forms</h1>
         <p className="text-density text-muted">The forms the farm asks you to sign.</p>
       </header>
-      <EmptyState
-        title="Forms are coming soon"
-        detail="Once the farm starts sending forms here, you will sign them on this page. Nothing is waiting on you now."
-        action={
-          <Link href="/account/requests" className={buttonClass("secondary")}>
-            Your requests
-          </Link>
-        }
-      />
+
+      {unavailable ? (
+        <Callout tone="danger" title="Could not load your forms">
+          Try again in a minute.
+        </Callout>
+      ) : who === undefined ? (
+        <Callout tone="action" title="The farm is setting up your account">
+          You can sign forms once the farm has matched your account to your cattle.
+        </Callout>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {FORM_TEMPLATES.map((template) => (
+            <FormCard
+              key={template.id}
+              template={template}
+              signed={signatureFor(template.id, template.version, forms)}
+            />
+          ))}
+        </ul>
+      )}
     </>
   );
 }

@@ -51,11 +51,11 @@ export function ownerSurname(
 }
 
 export function formatDay(date: Date): string {
-  return date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
 export function formatTime(date: Date): string {
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString("en-US", {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
@@ -106,13 +106,13 @@ export function batchLabel(at: Date, late: boolean, now: Date): string {
   if (rounded.getHours() === 0 && rounded.getMinutes() === 0 && days === 1) {
     return "Breed at midnight tonight";
   }
-  const time = rounded.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const time = rounded.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const day =
     days <= 0
       ? "today"
       : days === 1
         ? "tomorrow"
-        : rounded.toLocaleDateString(undefined, { weekday: "long" });
+        : rounded.toLocaleDateString("en-US", { weekday: "long" });
   return `Breed at ${time} ${day}`;
 }
 

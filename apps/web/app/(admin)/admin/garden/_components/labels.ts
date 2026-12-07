@@ -138,7 +138,7 @@ export function quantityLabel(
 }
 
 export function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** An optional number field: blank is "not given", not zero and not an error. */
