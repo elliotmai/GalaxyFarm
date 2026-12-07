@@ -190,7 +190,7 @@ export function ChoresScreen({
                             <li key={task.id}>
                               <button
                                 type="button"
-                                className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-surface-raised"
+                                className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-raised"
                                 onClick={() => setOffset(days)}
                               >
                                 <span>{task.title}</span>
