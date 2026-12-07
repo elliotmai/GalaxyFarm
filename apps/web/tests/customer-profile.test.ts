@@ -140,4 +140,29 @@ describe("breedings", () => {
     ]);
     expect(profile.timeline.filter((entry) => entry.kind === "breeding")).toHaveLength(2);
   });
+
+  it("treats an invoice dated a day off a logged breeding as the same breeding", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1")],
+      breedings: [{ ...base, id: "b1", damId: "a1", method: "AI", date: new Date("2026-02-15T00:00:00Z") }] as never,
+      history: [
+        {
+          ...base,
+          id: "h1",
+          ownerId: "c1",
+          animalId: "a1",
+          kind: "ai",
+          eventDate: new Date("2026-02-14T00:00:00Z"),
+          invoiceDate: new Date("2026-02-14T00:00:00Z"),
+          details: { sire: "Tahoe" },
+          qbDocNumber: "82",
+          uncertain: false,
+        },
+      ] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.herd[0]?.breedings).toHaveLength(1);
+    expect(profile.timeline.filter((entry) => entry.kind === "breeding")).toHaveLength(1);
+  });
 });
