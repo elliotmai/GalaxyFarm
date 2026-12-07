@@ -337,12 +337,18 @@ export function undatedNotes(animal: Pick<Animal, "notes">): string | undefined 
 export function MoreDisclosure({
   label,
   children,
+  openWhen = false,
 }: {
   readonly label: string;
   readonly children: ReactNode;
+  /** Opens it when true, e.g. when the URL names a view inside. */
+  readonly openWhen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  useEffect(() => {
+    if (openWhen) setOpen(true);
+  }, [openWhen]);
 
   return (
     <div className="flex flex-col gap-density">

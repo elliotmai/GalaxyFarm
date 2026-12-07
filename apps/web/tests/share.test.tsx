@@ -14,7 +14,6 @@ import {
   appPathFromLink,
   isAppleMobile,
   MAX_SHARE_LINES,
-  requestedTabs,
   shareMessage,
   shareText,
   shareUrl,
@@ -49,17 +48,22 @@ describe("the words", () => {
 describe("the link back", () => {
   const here = { origin: "https://farm.test", pathname: "/admin/garden/seeds", search: "?q=1" };
 
-  it("keeps the page and its query, and names the open tabs", () => {
-    expect(shareUrl(here, ["catalog"])).toBe(
-      "https://farm.test/admin/garden/seeds?q=1&tab=catalog&shared=1",
+  it("is the current URL, with its hash, so the open view comes along", () => {
+    expect(shareUrl({ ...here, hash: "#catalog" })).toBe(
+      "https://farm.test/admin/garden/seeds?q=1&shared=1#catalog",
     );
   });
 
-  it("replaces tabs a link already carried rather than piling them up", () => {
-    expect(shareUrl({ ...here, search: "?tab=box" }, ["catalog", "plan"])).toBe(
-      "https://farm.test/admin/garden/seeds?tab=catalog&tab=plan&shared=1",
+  it("has no hash when the page is on its default view", () => {
+    expect(shareUrl({ ...here, hash: "" })).toBe(
+      "https://farm.test/admin/garden/seeds?q=1&shared=1",
     );
-    expect(requestedTabs("?tab=catalog&tab=plan")).toEqual(["catalog", "plan"]);
+  });
+
+  it("does not pile up shared marks when a shared link is shared again", () => {
+    expect(shareUrl({ ...here, search: "?q=1&shared=1", hash: "#plan" })).toBe(
+      "https://farm.test/admin/garden/seeds?q=1&shared=1#plan",
+    );
   });
 
   it("opens a tab strip on the tab the link names", () => {
@@ -127,7 +131,7 @@ describe("the button", () => {
     expect(share).toHaveBeenCalledWith({
       title: "Feeding today",
       text: "Feeding today\n☐ Morning feed · Herd ration — 40 lb hay",
-      url: `${window.location.origin}/admin/feed?view=plan&tab=plan&shared=1`,
+      url: `${window.location.origin}/admin/feed?view=plan&shared=1`,
     });
   });
 
@@ -152,7 +156,7 @@ describe("the button", () => {
     await userEvent.click(screen.getByRole("button", { name: "Share this screen" }));
 
     expect(writeText).toHaveBeenCalledWith(
-      `Feed\nHay, grain and what is left\n${window.location.origin}/admin/feed?view=plan&tab=plan&shared=1`,
+      `Feed\nHay, grain and what is left\n${window.location.origin}/admin/feed?view=plan&shared=1`,
     );
     expect(await screen.findByText(/Copied/)).toBeInTheDocument();
   });
@@ -173,6 +177,9 @@ describe("the button", () => {
 
 describe("getting a shared link into the installed app", () => {
   it("reads the screen out of a pasted link, or the whole shared message", () => {
+    expect(appPathFromLink("https://farm.test/admin/customers/c1?shared=1#breeding")).toBe(
+      "/admin/customers/c1#breeding",
+    );
     expect(appPathFromLink("https://farm.test/admin/feed?tab=plan&shared=1")).toBe(
       "/admin/feed?tab=plan",
     );

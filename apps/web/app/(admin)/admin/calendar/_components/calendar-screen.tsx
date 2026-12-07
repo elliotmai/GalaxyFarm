@@ -64,6 +64,7 @@ import {
 } from "@/lib/calendar-view";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useHashTab } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -165,7 +166,7 @@ export function CalendarScreen({
 
   // Week or month (audit: "week/month switch"). The agenda is replaced by the
   // Today and This week lists under the grid.
-  const [view, setView] = useState<CalendarView>("week");
+  const [view, setView] = useHashTab<CalendarView>(undefined, SWITCH_VIEWS, "week");
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
   const [modules, setModules] = useState<readonly CalendarModule[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | undefined>();

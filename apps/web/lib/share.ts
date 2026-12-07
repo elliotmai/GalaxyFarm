@@ -45,29 +45,28 @@ export function shareMessage(summary: ShareSummary, url: string): string {
 }
 
 /**
- * The link back to this spot: the page, its query, and the tab each tab strip
- * is on — as repeated `tab` values, which every strip reads on arrival and
- * takes the one that is its own.
- */
-/**
  * Marks a link as one somebody shared, so an iPhone that opens it in Safari
  * can say how to get it into the installed app (`OpenInAppHint`).
  */
 export const SHARED_MARK = "shared";
 
-export function shareUrl(
-  location: { readonly origin: string; readonly pathname: string; readonly search: string },
-  activeTabs: readonly string[],
-): string {
+/**
+ * The link back to this spot: the page and its open views. The open views
+ * live in the URL hash (`#breeding`), so the link is the current URL with
+ * the shared mark added; the hash comes along with it.
+ */
+export function shareUrl(location: {
+  readonly origin: string;
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}): string {
   const params = new URLSearchParams(location.search);
   // crud-guard: allow-unconfirmed — a query string being rebuilt, nothing persisted
-  params.delete("tab");
-  // crud-guard: allow-unconfirmed — a query string being rebuilt, nothing persisted
   params.delete(SHARED_MARK);
-  for (const tab of activeTabs) if (tab !== "") params.append("tab", tab);
   params.set(SHARED_MARK, "1");
   const query = params.toString();
-  return `${location.origin}${location.pathname}${query === "" ? "" : `?${query}`}`;
+  return `${location.origin}${location.pathname}?${query}${location.hash}`;
 }
 
 /** The tabs a link asked for, in the order it gave them. */
@@ -95,7 +94,7 @@ export function appPathFromLink(text: string): string | undefined {
     // crud-guard: allow-unconfirmed — a query string being cleaned, nothing persisted
     url.searchParams.delete(SHARED_MARK);
     const query = url.searchParams.toString();
-    return `${url.pathname}${query === "" ? "" : `?${query}`}`;
+    return `${url.pathname}${query === "" ? "" : `?${query}`}${url.hash}`;
   } catch {
     return undefined;
   }

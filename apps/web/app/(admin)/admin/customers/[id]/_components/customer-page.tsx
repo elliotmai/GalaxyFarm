@@ -38,6 +38,7 @@ import {
   type HerdMember,
   type TimelineEntry,
 } from "@/lib/customer-profile";
+import { useHashTab } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { SERVICE_LABELS, type ServiceRequest } from "@/lib/service-requests";
@@ -56,6 +57,19 @@ import { CalvesHere } from "./calves-here";
 import { phoneHref } from "@/lib/phone-format";
 type Tab =
   "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
+
+/** Every section, in the order the strip shows them (the open one is in the URL hash). */
+const ALL_TABS: readonly Tab[] = [
+  "herd",
+  "breeding",
+  "invoices",
+  "semen",
+  "visits",
+  "health",
+  "review",
+  "forms",
+  "notes",
+];
 
 /** Long histories draw this many entries, then offer the rest. */
 const PAGE = 60;
@@ -260,7 +274,6 @@ export function CustomerPage({
     propertyId,
     actorId,
   );
-  const [tab, setTab] = useState<Tab>("herd");
   const [editing, setEditing] = useState(false);
   // The clock is read after mount, so server and first client render agree.
   const [now, setNow] = useState<Date>(() => new Date(0));
@@ -302,6 +315,11 @@ export function CustomerPage({
       now,
     ],
   );
+
+  // The open section is in the URL (`#breeding`), so a refresh or a shared
+  // link lands on it. "To check" exists only when there is something to check.
+  const sections = ALL_TABS.filter((key) => key !== "review" || (profile?.reviews.length ?? 0) > 0);
+  const [tab, setTab] = useHashTab<Tab>(undefined, sections, "herd");
 
   if (contact === undefined || profile === undefined) {
     return (

@@ -114,6 +114,7 @@ import {
   resolveAnimalSlug,
 } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
+import { useHashTab, useHashValue } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
@@ -577,7 +578,14 @@ function Deeper({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
-  const [view, setView] = useState<DeeperView>("pedigree");
+  // The view is in the URL (`#papers`), and a link to one opens the section.
+  const [view, setView] = useHashTab<DeeperView>(
+    undefined,
+    DEEPER.map((entry) => entry.id),
+    "pedigree",
+  );
+  const namedInUrl = useHashValue(undefined);
+  const openWhen = DEEPER.some((entry) => entry.id === namedInUrl);
 
   function render(active: DeeperView): ReactNode {
     if (active === "pedigree") {
@@ -651,7 +659,7 @@ function Deeper({
   }
 
   return (
-    <MoreDisclosure label="Pedigree, papers, genetics, money">
+    <MoreDisclosure label="Pedigree, papers, genetics, money" openWhen={openWhen}>
       <ChipRow label="More about this animal">
         {DEEPER.map((entry) => (
           <Chip key={entry.id} on={view === entry.id} onClick={() => setView(entry.id)}>

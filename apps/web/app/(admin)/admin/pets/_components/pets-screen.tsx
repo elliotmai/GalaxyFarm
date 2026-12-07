@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Tabs, readHashValue } from "@galaxy-farm/ui";
 import {
   animalsOf,
   displayName,
@@ -58,6 +58,7 @@ export function PetsScreen({
   // once, so the page needs no Suspense boundary.
   const [tab, setTab] = useState("pets");
   useEffect(() => {
+    if (readHashValue(window.location.hash, undefined) !== undefined) return;
     const asked = new URLSearchParams(window.location.search).get("tab");
     if (asked === "health" || asked === "feeding") setTab(asked);
   }, []);

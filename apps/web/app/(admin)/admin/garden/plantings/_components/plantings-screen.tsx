@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PageBody, PageHeader, Section, Tabs } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Section, Tabs, readHashValue } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
   frostDatesFor,
@@ -89,6 +89,7 @@ export function PlantingsScreen({
   // opens on that tab. Read off `window` once, so the page needs no Suspense
   // boundary — the same convention as the pets screen.
   useEffect(() => {
+    if (readHashValue(window.location.hash, undefined) !== undefined) return;
     const params = new URLSearchParams(window.location.search);
     const asked = params.get("tab");
     if (

@@ -415,7 +415,7 @@ export function FeedScreen({
                       })
                     }
                     history={
-                      <Tabs tabs={HISTORY_TABS} label="Feed history">
+                      <Tabs tabs={HISTORY_TABS} label="Feed history" hashKey="history">
                         {(active) =>
                           active === "purchases" ? (
                             <PurchasesTab
