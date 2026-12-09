@@ -7,7 +7,6 @@ import { Button, EmptyState, Pill, Section, TextInput, useToast } from "@galaxy-
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
-  carrying,
   groupCattle,
   liveHeat,
   needsBred,
@@ -143,9 +142,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
               </h3>
               <div className="flex flex-wrap gap-2">
                 {band.cows.map((candidate) => {
-                  const done =
-                    carrying(facts, candidate.id) ||
-                    bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
+                  const done = bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
                   const hot = liveHeat(facts, candidate.id, now);
                   const chosen = candidate.id === picked;
                   // Said in words as well as color, so it reads in sun glare

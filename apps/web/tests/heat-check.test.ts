@@ -57,27 +57,28 @@ const facts = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("heat-check slots", () => {
-  it("run every 3 hours, 7 AM to 10 PM, from the shot on (Eli, 2026-12-03)", () => {
-    const slots = heatCheckSlots(new Date(2026, 11, 9, 8, 30)).map(
+  it("run every 3 hours, 7 AM to 10 PM, from the morning two days after the shot", () => {
+    const slots = heatCheckSlots(new Date(2026, 11, 9, 16, 30)).map(
       (slot) => `${slot.getDate()} ${slot.getHours()}`,
     );
+    // Shot Wednesday afternoon, first check Friday 7 AM.
     expect(slots.slice(0, 8)).toEqual([
-      "9 10",
-      "9 13",
-      "9 16",
-      "9 19",
-      "9 22",
-      "10 7",
-      "10 10",
-      "10 13",
+      "11 7",
+      "11 10",
+      "11 13",
+      "11 16",
+      "11 19",
+      "11 22",
+      "12 7",
+      "12 10",
     ]);
     // The backstop: two weeks after the shot.
     expect(slots.at(-1)).toBe("23 22");
   });
 
-  it("count from the logged shot, or noon on day 7 when none was logged", () => {
+  it("count from the logged shot only, never from the protocol's day", () => {
     expect(lutalyseGiven(facts())).toEqual(new Date(2026, 11, 9, 8, 30));
-    expect(lutalyseGiven(facts({ steps: [] }))).toEqual(new Date(2026, 11, 9, 12));
+    expect(lutalyseGiven(facts({ steps: [] }))).toBeUndefined();
   });
 });
 
@@ -92,12 +93,14 @@ describe("heat-check reminder", () => {
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 11, 15, 30))).toBeUndefined();
   });
 
-  it("starts on the day of the shot and is quiet overnight", () => {
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 8, 0))).toBeUndefined();
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 10, 5))?.body).toContain(
-      "Lutalyse went in today.",
-    );
-    expect(heatCheckDue(group, facts(), new Date(2026, 11, 10, 2, 0))).toBeUndefined();
+  it("waits for the shot to be marked given, then starts Friday morning, quiet overnight", () => {
+    expect(
+      heatCheckDue(group, facts({ steps: [] }), new Date(2026, 11, 11, 10, 5)),
+    ).toBeUndefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 10, 5))).toBeUndefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 10, 10, 5))).toBeUndefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 11, 7, 5))).toBeDefined();
+    expect(heatCheckDue(group, facts(), new Date(2026, 11, 12, 2, 0))).toBeUndefined();
   });
 
   it("keeps going past the old four days while a cow is left, until the backstop", () => {
