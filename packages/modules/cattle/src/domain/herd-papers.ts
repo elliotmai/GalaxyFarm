@@ -31,18 +31,26 @@ export function hornLabel(status: HornStatus | undefined): string | undefined {
 }
 
 /**
- * The horns as the papers say them, from the profile first and the older
- * kernel field second. `Animal.horns` predates H/S/P and has no scurred, so it
- * only fills in where the profile is silent.
+ * The one answer to "horned, scurred or polled?" for an animal.
+ *
+ * The cattle profile's `hornStatus` is the single source: the editors write
+ * only that field. `Animal.horns` is the older kernel field, kept in the database
+ * and read here as a fallback for rows that were never given a profile value.
+ * The two enums have the same members, so the fallback needs no mapping.
  */
+export function hornsOf(
+  profile: Pick<CattleProfile, "hornStatus"> | undefined,
+  animal: Pick<Animal, "horns">,
+): HornStatus | undefined {
+  return profile?.hornStatus ?? animal.horns;
+}
+
+/** The horns as the papers say them: "Horned", "Scurred", "Polled", or blank. */
 export function papersHorns(
   profile: Pick<CattleProfile, "hornStatus"> | undefined,
   animal: Pick<Animal, "horns">,
 ): string | undefined {
-  const fromProfile = hornLabel(profile?.hornStatus);
-  if (fromProfile !== undefined) return fromProfile;
-  if (animal.horns === undefined) return undefined;
-  return HORN_LABELS[animal.horns];
+  return hornLabel(hornsOf(profile, animal));
 }
 
 /**

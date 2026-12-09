@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, TextArea, TextInput } from "@galaxy-farm/ui";
+import { Button, Callout, TextArea, TextInput } from "@galaxy-farm/ui";
 
 import {
   GROUP_SERVICES,
@@ -53,6 +54,9 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Set once the farm has the request: the form gives way to a confirmation here,
+  // so a send is never left looking as if it did nothing.
+  const [sent, setSent] = useState<{ readonly kind: ServiceKind } | undefined>();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -79,7 +83,22 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
       setError(result.error);
       return;
     }
+    setSent({ kind });
     router.push("/account/requests?sent=1");
+  }
+
+  if (sent !== undefined) {
+    return (
+      <div className="flex max-w-xl flex-col gap-4">
+        <Callout tone="calm" title="Request sent">
+          The farm has your ask for {SERVICE_LABELS[sent.kind].toLowerCase()}. It shows under
+          Requests, with the answer once the farm replies.
+        </Callout>
+        <Link href="/account/requests?sent=1" className="min-h-target w-fit text-action underline">
+          See your requests
+        </Link>
+      </div>
+    );
   }
 
   return (

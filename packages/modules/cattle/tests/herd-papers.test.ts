@@ -8,6 +8,7 @@ import {
   compareHerdIds,
   csvCell,
   hornLabel,
+  hornsOf,
   papersCsv,
   papersHorns,
   papersRecord,
@@ -84,6 +85,22 @@ describe("horn labels", () => {
     expect(papersHorns(profile({ hornStatus: "scurred" }), { horns: "polled" })).toBe("Scurred");
     expect(papersHorns(undefined, { horns: "polled" })).toBe("Polled");
     expect(papersHorns(undefined, { horns: undefined })).toBeUndefined();
+  });
+});
+
+describe("hornsOf", () => {
+  it("is the profile's hornStatus when there is one, whatever the old field says", () => {
+    expect(hornsOf(profile({ hornStatus: "scurred" }), { horns: "polled" })).toBe("scurred");
+    expect(hornsOf(profile({ hornStatus: "horned" }), { horns: undefined })).toBe("horned");
+  });
+
+  it("reads the old kernel field for a row whose profile is silent", () => {
+    expect(hornsOf(profile({ hornStatus: undefined }), { horns: "polled" })).toBe("polled");
+    expect(hornsOf(undefined, { horns: "dehorned" })).toBe("dehorned");
+  });
+
+  it("is undefined when neither says", () => {
+    expect(hornsOf(undefined, { horns: undefined })).toBeUndefined();
   });
 });
 

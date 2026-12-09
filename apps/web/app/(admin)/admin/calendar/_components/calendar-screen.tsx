@@ -17,6 +17,7 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  CALENDAR_MODULES,
   calendarEventSchema,
   dayKey,
   projectEvents,
@@ -64,7 +65,7 @@ import {
 } from "@/lib/calendar-view";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
-import { useHashTab } from "@/lib/use-hash-state";
+import { useHashList, useHashTab } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -166,9 +167,11 @@ export function CalendarScreen({
 
   // Week or month (audit: "week/month switch"). The agenda is replaced by the
   // Today and This week lists under the grid.
+  // The view is the bare part (`#month`); the module chips are one keyed part
+  // (`module=cattle,feed`), so picking one never replaces the other.
   const [view, setView] = useHashTab<CalendarView>(undefined, SWITCH_VIEWS, "week");
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
-  const [modules, setModules] = useState<readonly CalendarModule[]>([]);
+  const [modules, setModules] = useHashList<CalendarModule>("module", CALENDAR_MODULES);
   const [selectedDay, setSelectedDay] = useState<string | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});

@@ -6,9 +6,12 @@ import {
   animalSchema,
   contactSchema,
   feedingPlanSchema,
+  validate,
   type Animal,
   type Contact,
+  type CrudError,
   type FeedingPlan,
+  type Result,
   type SafetyLevel,
   type TagColor,
   type TimeOfDay,
@@ -49,8 +52,19 @@ import {
 } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 
+import { dropOffProblem } from "@/lib/drop-off-problem";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+
+/** What a pick-up of some cows gave back: the saved drop-off and how to undo it, or why it was refused. */
+export type PickUpOutcome =
+  | {
+      readonly ok: true;
+      readonly dropId: Ulid;
+      readonly complete: boolean;
+      readonly undo: () => Promise<unknown>;
+    }
+  | { readonly ok: false; readonly error: string };
 
 /**
  * Everything the breeding-group screens read and write, in one place.
@@ -272,8 +286,21 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
    * These cows went home on `on` (Eli, 2026-12-07). Each keeps her own day and
    * her calf goes with her; the drop-off stays open until its last cow goes.
    */
-  async function applyPickUp(drop: GroupDropOff, on: Date, cowIds: readonly Ulid[]) {
+  async function applyPickUp(
+    drop: GroupDropOff,
+    on: Date,
+    cowIds: readonly Ulid[],
+  ): Promise<Result<GroupDropOff, CrudError>> {
     const marked = markCowsPickedUp(drop, on, cowIds);
+    // Check the drop-off before anything moves. A drop-off the schema refuses
+    // must not leave its cows marked as departed with the pick-up not recorded.
+    const checked = validate(groupDropOffSchema, {
+      ...drop,
+      cows: marked.cows,
+      pickedUpOn: marked.pickedUpOn,
+      updatedAt: new Date(),
+    });
+    if (!checked.ok) return checked;
     for (const id of withCalves(drop, cowIds)) {
       const animal = animals.records.find((candidate) => candidate.id === id);
       if (animal?.status === "boarding") await animalApi.update(id, { status: "departed" });
@@ -677,13 +704,26 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
      * the last of them, which is when the invoice can be built. The returned
      * `undo` puts those cows back.
      */
-    async pickUpCows(drop: GroupDropOff, on: Date, cowIds: readonly Ulid[]) {
+    async pickUpCows(
+      drop: GroupDropOff,
+      on: Date,
+      cowIds: readonly Ulid[],
+    ): Promise<PickUpOutcome> {
       const still = new Set(cowsStillHere(drop));
       const ids = cowIds.filter((id) => still.has(id));
-      if (ids.length === 0) return undefined;
+      if (ids.length === 0) return { ok: false, error: "No cow ticked is still on the place." };
       const saved = await applyPickUp(drop, on, ids);
-      if (!saved.ok) return undefined;
+      if (!saved.ok) {
+        return {
+          ok: false,
+          error:
+            saved.error.kind === "validation"
+              ? dropOffProblem(saved.error.issues)
+              : "The drop-off could not be found. Reload the page and try again.",
+        };
+      }
       return {
+        ok: true,
         dropId: drop.id,
         complete: markCowsPickedUp(drop, on, ids).pickedUpOn !== undefined,
         undo: () => unapplyPickUp(drop, ids),

@@ -24,8 +24,8 @@ const planned = (over: Partial<PlannedPlanting> = {}): PlannedPlanting => ({
   seasonPlanId: id(2),
   varietyId: id(3),
   method: "direct_sow",
-  windowFrom: new Date("2026-03-25T00:00:00Z"),
-  windowTo: new Date("2026-04-08T00:00:00Z"),
+  windowFrom: new Date("2026-03-25T12:00:00"),
+  windowTo: new Date("2026-04-08T12:00:00"),
   planStatus: "open",
   ...over,
 });
@@ -39,8 +39,8 @@ describe("gardenCalendarEntries", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.kind).toBe("planting_window");
     expect(entries[0]?.title).toBe("Direct sow Blue Lake beans");
-    expect(entries[0]?.at).toEqual(new Date("2026-03-25T00:00:00Z"));
-    expect(entries[0]?.endAt).toEqual(new Date("2026-04-08T00:00:00Z"));
+    expect(entries[0]?.at).toEqual(new Date("2026-03-25T12:00:00"));
+    expect(entries[0]?.endAt).toEqual(new Date("2026-04-08T12:00:00"));
   });
 
   it("is idempotent and moves the row when the window is corrected", () => {
@@ -48,11 +48,11 @@ describe("gardenCalendarEntries", () => {
     expect(gardenCalendarEntries({ planned: [planned()] })).toEqual(before);
 
     const after = gardenCalendarEntries({
-      planned: [planned({ windowFrom: new Date("2026-04-01T00:00:00Z") })],
+      planned: [planned({ windowFrom: new Date("2026-04-01T12:00:00") })],
     });
 
     expect(after[0]?.id).toBe(before[0]?.id);
-    expect(after[0]?.at).toEqual(new Date("2026-04-01T00:00:00Z"));
+    expect(after[0]?.at).toEqual(new Date("2026-04-01T12:00:00"));
   });
 
   it("drops a plan already in the ground or given up on", () => {
@@ -78,7 +78,7 @@ describe("gardenCalendarEntries", () => {
     const entries = gardenCalendarEntries({ planned: [planned()] });
     const april = projectEvents(
       { manual: [], projected: entries },
-      { from: new Date("2026-04-01T00:00:00Z"), to: new Date("2026-05-01T00:00:00Z") },
+      { from: new Date("2026-04-01T12:00:00"), to: new Date("2026-05-01T12:00:00") },
       ["garden"],
     );
 
@@ -90,8 +90,8 @@ describe("what the plantings put on the calendar", () => {
   const VARIETY = "01ARZ3NDEKTSV4RRFFQ69G5FV9" as Ulid;
   const base = {
     propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid,
-    createdAt: new Date("2027-01-01T00:00:00Z"),
-    updatedAt: new Date("2027-01-01T00:00:00Z"),
+    createdAt: new Date("2027-01-01T12:00:00"),
+    updatedAt: new Date("2027-01-01T12:00:00"),
     varietyId: VARIETY,
   };
   const facts = { daysToMaturity: 70, startIndoorsWeeks: 10, harvestWeeks: 4 };
@@ -105,7 +105,7 @@ describe("what the plantings put on the calendar", () => {
           id: "01ARZ3NDEKTSV4RRFFQ69G5FQ1" as Ulid,
           method: "indoor_start",
           status: "started",
-          indoorStartedOn: new Date("2027-01-21T00:00:00Z"),
+          indoorStartedOn: new Date("2027-01-21T12:00:00"),
         },
       ],
       varietyNames: names,
@@ -116,7 +116,7 @@ describe("what the plantings put on the calendar", () => {
       "Harden off California Wonder pepper",
       "Transplant California Wonder pepper",
     ]);
-    expect(entries[1]?.at).toEqual(new Date("2027-04-01T00:00:00Z"));
+    expect(entries[1]?.at).toEqual(new Date("2027-04-01T12:00:00"));
   });
 
   it("gives something in the ground its harvest window", () => {
@@ -128,7 +128,7 @@ describe("what the plantings put on the calendar", () => {
           method: "transplant",
           status: "growing",
           bedId: "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid,
-          plantedOn: new Date("2027-04-08T00:00:00Z"),
+          plantedOn: new Date("2027-04-08T12:00:00"),
         },
       ],
       varietyNames: names,
@@ -138,8 +138,8 @@ describe("what the plantings put on the calendar", () => {
     expect(entry).toMatchObject({
       kind: "harvest_window",
       title: "Pick California Wonder pepper",
-      at: new Date("2027-06-17T00:00:00Z"),
-      endAt: new Date("2027-07-15T00:00:00Z"),
+      at: new Date("2027-06-17T12:00:00"),
+      endAt: new Date("2027-07-15T12:00:00"),
     });
   });
 
@@ -153,7 +153,7 @@ describe("what the plantings put on the calendar", () => {
             method: "direct_sow",
             status: "finished",
             bedId: "01ARZ3NDEKTSV4RRFFQ69G5FB1" as Ulid,
-            plantedOn: new Date("2027-04-08T00:00:00Z"),
+            plantedOn: new Date("2027-04-08T12:00:00"),
           },
         ],
         factsFor: () => facts,

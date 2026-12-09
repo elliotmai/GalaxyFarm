@@ -152,6 +152,9 @@ export function AnimalEditor({
   const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const client = animal === undefined ? ownerId !== undefined : animal.ownership === "client";
   const [draft, setDraft] = useState<Draft>(() => draftOf(animal, client));
+  // The horns as the editor opened. Only a change made here is written to the
+  // profile, so a profile that arrives after the form opened is never overwritten.
+  const [hornsAtOpen] = useState(draft.horns);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
   // Her carrier results: the cattle profile holds them. Only the ones changed here
@@ -227,7 +230,6 @@ export function AnimalEditor({
             ? undefined
             : draft.nameParts.filter((part) => part !== "callName")
           : draft.nameParts,
-      horns: draft.horns,
       sex: draft.sex,
       dob: draft.dob === "" ? undefined : new Date(`${draft.dob}T00:00:00Z`),
       dobIsEstimate: draft.dobIsEstimate,
@@ -260,18 +262,26 @@ export function AnimalEditor({
       return;
     }
     const saved = result.value as Animal;
+    // The horns live on the cattle profile (`hornStatus`), the one source. Only
+    // a change made here is written, so a value on file is never overwritten.
     const changed = carriersToSave(carriers);
-    if (Object.keys(changed).length > 0) {
-      const tests = withCarriers(profile?.geneticTests ?? [], changed);
+    const carrierPatch =
+      Object.keys(changed).length > 0
+        ? { geneticTests: withCarriers(profile?.geneticTests ?? [], changed) }
+        : {};
+    const hornPatch = draft.horns === hornsAtOpen ? {} : { hornStatus: draft.horns };
+    if (Object.keys(carrierPatch).length + Object.keys(hornPatch).length > 0) {
       const written =
         profile === undefined
           ? await profileMutations.create({
               animalId: saved.id,
               breedComposition: [],
-              geneticTests: tests,
+              geneticTests: [],
               registrations: [],
+              ...carrierPatch,
+              ...hornPatch,
             })
-          : await profileMutations.update(profile.id, { geneticTests: tests });
+          : await profileMutations.update(profile.id, { ...carrierPatch, ...hornPatch });
       if (!written.ok) {
         setErrors({ carriers: "Her carrier results could not be saved. Try again." });
         return;

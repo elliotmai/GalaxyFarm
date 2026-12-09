@@ -51,6 +51,7 @@ import {
 } from "@/lib/glxy";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { NotFoundTitle } from "@/lib/not-found-title";
 
 /**
  * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
@@ -148,6 +149,7 @@ export function CalfScreen({
   if (calf === undefined) {
     return (
       <PageBody>
+        <NotFoundTitle propertyId={propertyId} />
         <PageHeader title="Not found" />
         <EmptyState
           title="This calf is not on the program"

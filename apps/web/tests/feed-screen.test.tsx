@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import { feedingChoreId, startOfDay, type Ulid } from "@galaxy-farm/core";
@@ -400,5 +400,35 @@ describe("Farm › Feed › Shed", () => {
     expect(within(history).getByRole("tab", { name: "Purchases" })).toBeTruthy();
     expect(within(history).getByRole("tab", { name: "Used and counted" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Feed purchases" })).toBeTruthy();
+  });
+});
+
+describe("Farm › Feed › one part per segment", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin/feed"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("writes one keyed view part for each tap, and never a second bare one", async () => {
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    expect(window.location.hash).toBe("#view=plan");
+    await userEvent.click(screen.getByRole("tab", { name: "Shed" }));
+    expect(window.location.hash).toBe("#view=shed");
+    await userEvent.click(screen.getByRole("tab", { name: "Today" }));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("carries an earlier bare #plan over into the view part, and reads ?tab= too", () => {
+    window.history.replaceState(null, "", "/admin/feed#plan");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    expect(window.location.hash).toBe("#view=plan");
+    expect(screen.getByRole("tab", { name: "Plan" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens on ?tab=shed when the hash names nothing, and takes the query off", () => {
+    window.history.replaceState(null, "", "/admin/feed?tab=shed");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#view=shed");
+    expect(screen.getByRole("tab", { name: "Shed" })).toHaveAttribute("aria-selected", "true");
   });
 });

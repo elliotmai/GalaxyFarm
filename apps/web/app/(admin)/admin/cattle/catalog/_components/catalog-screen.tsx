@@ -51,6 +51,8 @@ import {
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
 
+import { utcDayInput } from "@/lib/date-input";
+import { REGISTRY_NOT_SET_UP, registryAvailable } from "@/lib/registry-availability";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -146,6 +148,8 @@ function extraFilterWords(search: SearchState): string[] {
 interface Found {
   readonly found: readonly RegistryAnimal[];
   readonly total: number;
+  /** False when the catalog is not connected on this server. */
+  readonly available?: boolean;
   /** Matched, but with no papers in the crawl — see the callout below. */
   readonly unpapered?: number;
   /** Matched the words, then removed by the registry or sex filter. */
@@ -180,7 +184,7 @@ async function ask<T>(url: string, signal?: AbortSignal): Promise<T> {
 }
 
 const dayOf = (value: Date | string | undefined): string =>
-  value === undefined ? "—" : new Date(value).toISOString().slice(0, 10);
+  value === undefined ? "—" : utcDayInput(value);
 
 const yearOf = (value: Date | string | undefined): string | undefined =>
   value === undefined ? undefined : String(new Date(value).getUTCFullYear());
@@ -318,6 +322,8 @@ export function CatalogScreen({
   const [result, setResult] = useState<Found | undefined>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The catalog is not connected on this server: a plain notice, not an error. */
+  const [unavailable, setUnavailable] = useState(false);
 
   /** The animal being looked at, with however far back was asked for. */
   const [opened, setOpened] = useState<
@@ -382,6 +388,7 @@ export function CatalogScreen({
 
     setSearching(true);
     setError(undefined);
+    setUnavailable(false);
     if (more === undefined) setOpened(undefined);
 
     const query = new URLSearchParams();
@@ -407,6 +414,11 @@ export function CatalogScreen({
         `/api/registry/search?${query.toString()}`,
         controller.signal,
       );
+      if (!registryAvailable(answer)) {
+        setResult(undefined);
+        setUnavailable(true);
+        return;
+      }
       const found = answer.found.map(reviveRegistryAnimal);
       setResult(
         more === undefined
@@ -432,6 +444,13 @@ export function CatalogScreen({
    * black bulls born 2019" is a question in its own right.
    */
   const browsing = extraFilterWords(search).length > 0;
+  /**
+   * The typing pause still counting down. Pressing Search has to cancel it: the
+   * search it was going to make is the one the press just made. Left running,
+   * it fires a second search 250ms later, and a search clears the plan that is
+   * open, so the bring-across panel vanishes under the person's hand.
+   */
+  const typingPause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     if (search.text.trim().length < MIN_TYPED && !browsing) {
       inFlight.current?.abort();
@@ -439,6 +458,7 @@ export function CatalogScreen({
       return;
     }
     const timer = setTimeout(() => void runSearch(search), TYPING_PAUSE_MS);
+    typingPause.current = timer;
     return () => clearTimeout(timer);
   }, [search, browsing, runSearch]);
 
@@ -451,15 +471,21 @@ export function CatalogScreen({
     async (animal: RegistryAnimal, generations: number) => {
       setOpening(true);
       setError(undefined);
+      setUnavailable(false);
 
       try {
         const detail = await ask<{
+          available?: boolean;
           animal: RegistryAnimal;
           pedigree: (RegistryAnimal & { position: string; generation: number })[];
         }>(
           `/api/registry/animal?association=${encodeURIComponent(animal.association)}` +
             `&regNumber=${encodeURIComponent(animal.regNumber)}&generations=${generations}`,
         );
+        if (!registryAvailable(detail)) {
+          setUnavailable(true);
+          return;
+        }
 
         // Dates back into dates before anything reads them. JSON has no date,
         // so what arrives is a string wearing the type of one.
@@ -635,6 +661,7 @@ export function CatalogScreen({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
+          clearTimeout(typingPause.current);
           if (search.text.trim() !== "" || browsing) void runSearch(search);
         }}
       >
@@ -756,6 +783,9 @@ export function CatalogScreen({
         ) : null}
       </form>
 
+      {unavailable && opened === undefined ? (
+        <p className="text-sm text-muted">{REGISTRY_NOT_SET_UP}</p>
+      ) : null}
       {error === undefined || opened !== undefined ? null : (
         <Callout tone="danger" title="The catalog could not be reached">
           {error}

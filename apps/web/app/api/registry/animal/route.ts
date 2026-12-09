@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { MAX_CATALOG_GENERATIONS } from "@galaxy-farm/module-cattle";
 
 import { currentActor } from "@/lib/auth";
-import { registryGraph, registryNotConfigured } from "@/lib/registry";
+import { registryGraph } from "@/lib/registry";
 
 /**
  * /api/registry/animal — one animal and, on request, what is above it (§5.2).
@@ -23,7 +23,8 @@ export async function GET(request: Request) {
 
   const graph = registryGraph();
   if (graph === undefined) {
-    return NextResponse.json({ error: registryNotConfigured() }, { status: 503 });
+    // Not an error: the screen reads `available: false` as "not set up here".
+    return NextResponse.json({ available: false });
   }
 
   const url = new URL(request.url);

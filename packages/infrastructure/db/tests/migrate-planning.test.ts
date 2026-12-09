@@ -140,6 +140,9 @@ describe("finding the migrations", () => {
     const viaPathname = new URL("../migrations", windowsModule).pathname;
 
     expect(viaPathname).toBe("/C:/GalaxyFarm/packages/infrastructure/db/migrations");
-    expect(isAbsolute(viaPathname)).toBe(process.platform !== "win32");
+    // The trap, asserted the same way on every platform. Whether Node calls
+    // this absolute depends on the OS (on Windows a leading slash counts), so
+    // the drive-letter-after-a-slash shape is what is checked, not isAbsolute.
+    expect(viaPathname).toMatch(/^\/[A-Za-z]:\//);
   });
 });

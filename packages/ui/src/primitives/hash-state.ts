@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * In-page views live in the URL hash (spec, "In-page views live in the URL hash").
@@ -97,7 +97,10 @@ export function setHashValue(
   const next = `${pathname}${search}${body === "" ? "" : `#${body}`}`;
   const current = `${pathname}${search}${hash}`;
   if (next === current) return;
-  window.history.replaceState(window.history.state, "", next);
+  // `null`, not `window.history.state`: Next patches replaceState to sync its router
+  // copy of the URL, but only when the state is not its own. Passing its own state
+  // back leaves the router holding the old hash, and its next update restores it.
+  window.history.replaceState(null, "", next);
   window.dispatchEvent(new Event(HASH_EVENT));
 }
 
@@ -137,9 +140,49 @@ export function adoptLegacyQuery(legacy: readonly LegacyQueryKey[]): string | un
   if (!moved) return undefined;
   const rest = query.toString();
   const next = `${pathname}${rest === "" ? "" : `?${rest}`}${body === "" ? "" : `#${body}`}`;
-  window.history.replaceState(window.history.state, "", next);
+  // `null`, not `window.history.state`: see `setHashValue`.
+  window.history.replaceState(null, "", next);
   window.dispatchEvent(new Event(HASH_EVENT));
   return next;
+}
+
+/**
+ * Earlier builds wrote a strip's choice as a bare part (`#plan`, `#birds`) and
+ * a later one as the keyed part (`view=plan`, `scope=birds`). Once a screen
+ * owns its choice under a key, the bare form is adopted on arrival and then
+ * taken out of the address, so one choice is one part. Only the screen's own
+ * ids are adopted; any other bare token is somebody else's and stays.
+ *
+ * `fallback` is the default, which writes nothing. A keyed part that already
+ * exists wins over the bare one, which is then only removed.
+ *
+ * Returns the address it wrote, or `undefined` when there was nothing to adopt.
+ */
+export function adoptLegacyBare(
+  key: string,
+  ids: readonly string[],
+  fallback: string,
+): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const { pathname, search, hash } = window.location;
+  const body = hash.startsWith("#") ? hash.slice(1) : hash;
+  const bare = hashParts(body)
+    .map(splitPart)
+    .filter((part) => part.key === undefined && ids.includes(decode(part.value)));
+  if (bare.length === 0) return undefined;
+
+  const first = decode(bare[0]?.value ?? "");
+  const withoutBare = writeHashValue(body, undefined, undefined, ids);
+  const next =
+    readHashValue(body, key) === undefined
+      ? writeHashValue(withoutBare, key, first === fallback ? undefined : first)
+      : withoutBare;
+  const address = `${pathname}${search}${next === "" ? "" : `#${next}`}`;
+  if (address === `${pathname}${search}${hash}`) return undefined;
+  // `null`, not `window.history.state`: see `setHashValue`.
+  window.history.replaceState(null, "", address);
+  window.dispatchEvent(new Event(HASH_EVENT));
+  return address;
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -188,6 +231,41 @@ export function useHashTab<T extends string>(
     [key, fallback, ids.join("\u0000")],
   );
   return [active, select] as const;
+}
+
+/**
+ * The chosen members of a fixed list, from a comma-separated part
+ * (`module=cattle,feed`). Unknown names are dropped, duplicates collapse, and
+ * the order is the order of `ids`, so one selection has one spelling.
+ */
+export function parseHashList<T extends string>(
+  raw: string | undefined,
+  ids: readonly T[],
+): readonly T[] {
+  if (raw === undefined) return [];
+  const wanted = new Set(raw.split(","));
+  return ids.filter((id) => wanted.has(id));
+}
+
+/**
+ * A multi-select held in the hash under `key`. The empty selection writes no
+ * part, like every other default. The selection is a pure function of the
+ * hash, so it survives a reload and Back exactly as a single choice does.
+ */
+export function useHashList<T extends string>(
+  key: string,
+  ids: readonly T[],
+): readonly [readonly T[], (next: readonly T[]) => void] {
+  const raw = useHashValue(key);
+  const selected = useMemo(() => parseHashList(raw, ids), [raw, ids]);
+  const set = useCallback(
+    (next: readonly T[]) => {
+      const chosen = ids.filter((id) => next.includes(id));
+      setHashValue(key, chosen.length === 0 ? undefined : chosen.join(","));
+    },
+    [key, ids],
+  );
+  return [selected, set] as const;
 }
 
 /** The longest search text that is written to the hash; longer text is not. */

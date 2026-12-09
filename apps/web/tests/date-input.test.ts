@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { fromDateInput, reviveStoredDate, todayInput, toDateInput } from "../lib/date-input.js";
+import {
+  fromDateInput,
+  reviveStoredDate,
+  todayInput,
+  toDateInput,
+  utcDayInput,
+} from "../lib/date-input.js";
 
 /**
  * The day typed is the day stored (spec §4.2).
@@ -105,5 +111,41 @@ describe("reviveStoredDate", () => {
 
   it("gives an Invalid Date for something that is not a date", () => {
     expect(Number.isNaN(reviveStoredDate("not a date").getTime())).toBe(true);
+  });
+});
+
+/**
+ * Date-only values across timezones. Each case runs in a zone where the bare
+ * `new Date("YYYY-MM-DD")` reading lands on the wrong day, and the guard fails
+ * loudly if the TZ switch did not take (Windows runners sometimes ignore it).
+ */
+describe.each(["America/Chicago", "Pacific/Auckland"])("date-only values in %s", (zone) => {
+  const original = process.env["TZ"];
+
+  beforeEach(() => {
+    process.env["TZ"] = zone;
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).not.toBe(0);
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  it("reads a registry calendar day as the same day in UTC", () => {
+    // The catalog sends a birth day as its UTC-midnight instant. The UTC day is
+    // the day, whatever the viewer's zone.
+    expect(utcDayInput("2001-03-04T00:00:00.000Z")).toBe("2001-03-04");
+    expect(utcDayInput(new Date("2001-03-04T00:00:00.000Z"))).toBe("2001-03-04");
+  });
+
+  it("has nothing to say about a value that is not a date", () => {
+    expect(utcDayInput("not a date")).toBe("");
+  });
+
+  it("reads a typed day as that calendar day, not the one before or after", () => {
+    const bred = reviveStoredDate("2026-02-14");
+    expect(bred.getDate()).toBe(14);
+    expect(bred.getMonth()).toBe(1);
   });
 });

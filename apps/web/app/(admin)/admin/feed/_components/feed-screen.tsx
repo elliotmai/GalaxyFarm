@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { PageBody, Tabs, useHashTab, useToast } from "@galaxy-farm/ui";
-import { useLegacyQuery } from "@/lib/use-hash-state";
+import { useLegacyBare, useLegacyQuery } from "@/lib/use-hash-state";
 import {
   choreDaySheet,
   startOfDay,
@@ -117,14 +117,18 @@ export function FeedScreen({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const label = useAnimalLabel(propertyId);
 
-  // The segment lives in the hash (`view=plan`, decision 79). `?view=plan`, how
-  // Cattle › Feed plans linked here, is carried over on arrival.
-  useLegacyQuery([["view", "view"]]);
-  const [view, setView] = useHashTab<FeedView>(
-    "view",
-    VIEWS.map((entry) => entry.id),
-    "today",
-  );
+  // The segment lives in the hash as one keyed part (`view=plan`, decision 79),
+  // and this hook is its only writer: the Tabs strip below is drawn from it and
+  // leaves the address alone. `?view=plan` (how Cattle › Feed plans linked here),
+  // `?tab=plan`, and a bare `#plan` from an earlier build are carried over on
+  // arrival.
+  const viewIds = VIEWS.map((entry) => entry.id);
+  useLegacyQuery([
+    ["view", "view"],
+    ["tab", "view"],
+  ]);
+  useLegacyBare("view", viewIds, "today");
+  const [view, setView] = useHashTab<FeedView>("view", viewIds, "today");
   const [panel, setPanel] = useState<Panel | undefined>();
 
   const now = new Date();
@@ -322,6 +326,8 @@ export function FeedScreen({
           activeTab={view}
           onTabChange={(id) => choose(id as FeedView)}
           label="Feed"
+          hashKey="view"
+          syncHash={false}
         >
           {() => (
             <div className="flex flex-col gap-density">

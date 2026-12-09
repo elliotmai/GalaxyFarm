@@ -234,8 +234,12 @@ export function frostDatesFor(
       : zone?.firstFall;
   if (lastSpring === undefined || firstFall === undefined) return undefined;
 
-  const lastSpringFrost = new Date(`${year}-${lastSpring}T00:00:00Z`);
-  const firstFallFrost = new Date(`${year}-${firstFall}T00:00:00Z`);
+  // Midday local, not midnight UTC. A bare `...T00:00:00Z` is the previous day
+  // in every zone west of Greenwich, so the frost would show a day early on
+  // this farm, and the planting dates counted back from it with it. Midday
+  // local is the same calendar day everywhere and survives daylight saving.
+  const lastSpringFrost = new Date(`${year}-${lastSpring}T12:00:00`);
+  const firstFallFrost = new Date(`${year}-${firstFall}T12:00:00`);
 
   return {
     lastSpringFrost,

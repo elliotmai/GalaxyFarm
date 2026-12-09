@@ -23,7 +23,7 @@ import {
 
 // Zone 8a: last frost March 25, first frost November 10.
 const FROST = frostDatesFor("8a", 2027)!;
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const day = (iso: string) => new Date(`${iso}T12:00:00`);
 
 describe("plantingSchedule", () => {
   it("starts peppers inside nine weeks before the last frost and sets them out a fortnight after", () => {

@@ -45,6 +45,9 @@ describe("planning from a wish list", () => {
     expect(row).toMatchObject({ method: "indoor_start", season: "spring", bedId: "bed-1" });
     expect(row?.step.kind).toBe("start_indoors");
     expect(row?.step.from).toEqual(new Date(2027, 1, 25));
+    // Still the 25th at local midnight after the clocks go forward in March: an
+    // elapsed-milliseconds offset lands on the 24th at 11pm in Central time.
+    expect(row?.step.from?.getHours()).toBe(0);
     expect(row?.steps.map((step) => step.kind)).toEqual([
       "start_indoors",
       "harden_off",

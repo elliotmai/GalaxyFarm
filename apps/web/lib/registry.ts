@@ -63,18 +63,3 @@ export function registryGraph(): RegistryGraph | undefined {
     database: process.env["NEO4J_DATABASE"] as string,
   });
 }
-
-/** What to tell somebody looking at a catalog that is not there. */
-export function registryNotConfigured(): string {
-  const missing = missingRegistrySettings();
-
-  return (
-    "The association catalog is not connected on this server. Everything else " +
-    "on the site works without it — it is the crawled herdbooks that are " +
-    `missing, not your own records. ${
-      missing.length === NEEDED.length
-        ? `Set ${CATALOG_URL} (or all four of ${NEEDED.join(", ")}) and restart.`
-        : `Set ${missing.join(" and ")} — the rest is already there — and restart.`
-    }`
-  );
-}

@@ -8,6 +8,7 @@ import { type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   breedingGroupSchema,
   groupDropOffSchema,
+  hornsOf,
   pedigreeGaps,
   plannedMatingSchema,
   rankSires,
@@ -231,11 +232,14 @@ export function BreedingWorkspace({
           ? (outsiderOf.get(ref.id)?.geneticTests ?? [])
           : undefined;
 
+  const animalOf = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
+
+  /** A sire's or dam's horns: the cattle profile first, the old kernel field after. */
   const hornOf = (ref: ParentRef | undefined) =>
     ref === undefined
       ? undefined
       : ref.kind === "animal"
-        ? profileOf.get(ref.id)?.hornStatus
+        ? hornsOf(profileOf.get(ref.id), animalOf.get(ref.id) ?? { horns: undefined })
         : outsiderOf.get(ref.id)?.hornStatus;
 
   const source = usePedigreeSource({ animals, profiles, outsiders });

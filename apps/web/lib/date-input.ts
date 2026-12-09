@@ -61,6 +61,20 @@ export function toDateInput(value: Date | undefined): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * The day a registry date names, as `YYYY-MM-DD`, read in UTC.
+ *
+ * The association catalog stores birth dates as calendar days and sends them as
+ * UTC-midnight instants (`2001-03-04T00:00:00.000Z`). That instant is the day,
+ * so it is read in UTC. Reading it in the viewer's zone would hand back the
+ * evening before in every zone west of Greenwich. Not for a value typed into a
+ * local field: those are midday local (`fromDateInput`).
+ */
+export function utcDayInput(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+}
+
 /** Today, as the field wants it. What every date field on the farm opens at. */
 export function todayInput(now: Date = new Date()): string {
   return toDateInput(now);

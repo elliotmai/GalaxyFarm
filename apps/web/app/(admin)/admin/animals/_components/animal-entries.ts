@@ -104,8 +104,58 @@ export interface AnimalEntry {
   readonly sex: string | undefined;
   /** The record's status — active, sold, dead… — or a flock's active/retired. */
   readonly status: string;
-  /** "Cow", "Heifer", "Dog" — what the Class filter and grouping read. */
+  /** "Cow", "Heifer", "Dog" — the words on the Class chips and the group headings. */
   readonly kind: string;
+  /**
+   * The class as the address holds it (`class=cow`): `kind` lower-cased and
+   * hyphenated. Stable across labels, so a link never carries a word that the
+   * screen would have to spell the same way every time.
+   */
+  readonly classKey: string;
+}
+
+/** The class key for a class label: "Quail flock" is `quail-flock`. */
+export function classKeyOf(label: string): string {
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** One Class choice on the list: its key in the address, and what it reads as. */
+export interface ClassChoice {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** The classes present in these entries, by name, each once. */
+export function classChoices(entries: readonly Pick<AnimalEntry, "classKey" | "kind">[]): ClassChoice[] {
+  const byKey = new Map<string, ClassChoice>();
+  for (const entry of entries) {
+    if (!byKey.has(entry.classKey)) byKey.set(entry.classKey, { key: entry.classKey, label: entry.kind });
+  }
+  return [...byKey.values()].sort((left, right) =>
+    left.label.localeCompare(right.label, undefined, { numeric: true }),
+  );
+}
+
+/**
+ * The key a Class value in the address stands for, or "" for all of them.
+ *
+ * The address may hold the key (`class=cow`, the form this screen writes), or
+ * a label from before keys existed (`class=Cow`, `class=Quail%20flock`). Both
+ * are read, case-insensitively. A value that names no class on this list reads
+ * as "" rather than as an empty list.
+ */
+export function resolveClass(raw: string | undefined, choices: readonly ClassChoice[]): string {
+  if (raw === undefined || raw.trim() === "") return "";
+  const label = raw.trim().toLowerCase();
+  const key = classKeyOf(raw);
+  const hit =
+    choices.find((choice) => choice.key === key) ??
+    choices.find((choice) => choice.label.toLowerCase() === label);
+  return hit?.key ?? "";
 }
 
 /** A zone as a row names it. */
@@ -298,6 +348,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       sex: animal.sex,
       status: animal.status,
       kind: what,
+      classKey: classKeyOf(what),
     };
   });
 
@@ -333,6 +384,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       sex: undefined,
       status: flock.active ? "active" : "retired",
       kind: flock.species === "quail" ? "Quail flock" : "Flock",
+      classKey: classKeyOf(flock.species === "quail" ? "Quail flock" : "Flock"),
     });
   }
 
@@ -366,6 +418,7 @@ export interface EntryView {
   readonly sex: string;
   /** A status, or "" for whatever is on the farm. */
   readonly status: string;
+  /** A class key (`cow`, see `classKeyOf`), or "" for any class. */
   readonly kind: string;
   readonly groupBy: GroupBy;
 }
@@ -390,13 +443,18 @@ export function viewFrom(params: { get(name: string): string | null }): EntryVie
     where: params.get("where") ?? "",
     sex: params.get("sex") ?? "",
     status: params.get("status") ?? "",
+    // Raw, as the address has it; the screen resolves it against the list (`resolveClass`).
     kind: params.get("class") ?? "",
     groupBy: (GROUP_BYS as readonly string[]).includes(groupBy) ? (groupBy as GroupBy) : "",
   };
 }
 
 /** The filters in force, as the line under the chips says them. */
-export function viewFacts(view: EntryView, zones: readonly Pick<Zone, "id" | "name">[]): string[] {
+export function viewFacts(
+  view: EntryView,
+  zones: readonly Pick<Zone, "id" | "name">[],
+  classes: readonly ClassChoice[] = [],
+): string[] {
   return [
     view.where === ""
       ? undefined
@@ -405,7 +463,9 @@ export function viewFacts(view: EntryView, zones: readonly Pick<Zone, "id" | "na
         : (zones.find((zone) => zone.id === view.where)?.name ?? "A pen"),
     view.sex === "" ? undefined : capitalize(view.sex),
     view.status === "" ? undefined : capitalize(view.status),
-    view.kind === "" ? undefined : view.kind,
+    view.kind === ""
+      ? undefined
+      : (classes.find((choice) => choice.key === view.kind)?.label ?? view.kind),
   ].filter((part): part is string => part !== undefined);
 }
 
@@ -422,7 +482,7 @@ export function filterEntries(entries: readonly AnimalEntry[], view: EntryView):
     }
     if (view.sex !== "" && entry.sex !== view.sex) return false;
     if (view.status !== "" && entry.status !== view.status) return false;
-    if (view.kind !== "" && entry.kind !== view.kind) return false;
+    if (view.kind !== "" && entry.classKey !== view.kind) return false;
     return true;
   });
 }

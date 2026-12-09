@@ -34,9 +34,8 @@ import {
   type InvoiceStatus,
 } from "@galaxy-farm/module-cattle";
 
-import { CustomerDraftButtons } from "@/app/_components/customer-draft";
+import { ReadyToTellNote } from "@/app/_components/ready-to-tell";
 import { setUpOverride } from "@/app/(admin)/_components/up-override";
-import { invoiceDraftedDraft } from "@/lib/customer-draft";
 import { pickUpComplete, pickedUpWithoutDraft } from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
@@ -511,18 +510,6 @@ function InvoiceSheet({
   // must be seen before the sheet is copied into QuickBooks.
   const checks = draft.lines.flatMap((line) => (line.check === undefined ? [] : [line.check]));
 
-  // The note Eli sends to tell them it is ready. Drafted only; nothing goes out.
-  const note = invoiceDraftedDraft({
-    ownerName: name,
-    total: dollars(total),
-    lines: draft.lines.map((line) => ({
-      item: line.item,
-      description: line.description,
-      quantity: line.quantity,
-      amount: dollars(lineCents(line)),
-    })),
-  });
-
   async function copy() {
     try {
       await navigator.clipboard.writeText(draftAsText(draft, name));
@@ -611,14 +598,7 @@ function InvoiceSheet({
         QuickBooks by hand.
       </p>
 
-      {readyToTell ? (
-        <section aria-labelledby="note-heading" className="flex flex-col gap-2">
-          <h3 id="note-heading" className="text-base font-semibold text-ink">
-            Tell them it is ready
-          </h3>
-          <CustomerDraftButtons email={email} draft={note} />
-        </section>
-      ) : null}
+      {readyToTell ? <ReadyToTellNote draft={draft} ownerName={name} email={email} /> : null}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => void copy()}>

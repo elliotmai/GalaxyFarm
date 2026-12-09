@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import { adoptLegacyQuery, type LegacyQueryKey } from "@galaxy-farm/ui";
+import { adoptLegacyBare, adoptLegacyQuery, type LegacyQueryKey } from "@galaxy-farm/ui";
 
 /**
  * The in-page view hook, for screens that are not a `Tabs` strip (spec: "In-page
@@ -9,10 +9,12 @@ import { adoptLegacyQuery, type LegacyQueryKey } from "@galaxy-farm/ui";
  * `Tabs` primitive can use it too; this is the app's name for it.
  */
 export {
+  parseHashList,
   readHashValue,
   setHashValue,
   SEARCH_HASH_LIMIT,
   useHashFlag,
+  useHashList,
   useHashSearch,
   useHashTab,
   useHashValue,
@@ -32,5 +34,19 @@ export function useLegacyQuery(legacy: readonly LegacyQueryKey[]): void {
     if (next !== undefined) router.replace(next, { scroll: false });
     // Once per arrival: the caller's list is a literal, and a later write must
     // not re-read a query string that no longer has it.
+  }, []);
+}
+
+/**
+ * Earlier bare hash parts (`#plan`) carried into the screen's keyed part
+ * (`view=plan`) once on arrival; see `adoptLegacyBare`. Same router hand-off as
+ * `useLegacyQuery`, for the same reason.
+ */
+export function useLegacyBare(key: string, ids: readonly string[], fallback: string): void {
+  const router = useRouter();
+  useEffect(() => {
+    const next = adoptLegacyBare(key, ids, fallback);
+    if (next !== undefined) router.replace(next, { scroll: false });
+    // Once per arrival, like `useLegacyQuery`.
   }, []);
 }

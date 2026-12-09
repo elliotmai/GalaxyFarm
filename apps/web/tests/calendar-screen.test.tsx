@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, CalendarEvent, ChoreTemplate, Ulid } from "@galaxy-farm/core";
 import type { BreedingRecord } from "@galaxy-farm/module-cattle";
@@ -213,5 +213,34 @@ describe("the unified calendar screen", () => {
     expect(screen.getByRole("button", { name: "Week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Month" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Agenda" })).toBeNull();
+  });
+});
+
+describe("the calendar's view and module chips in the address", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin/calendar"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("keeps the module chip when the view is switched after it, and the reverse", async () => {
+    const first = view();
+    await userEvent.click(screen.getByRole("button", { name: "Month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cattle" }));
+    expect(window.location.hash).toBe("#month&module=cattle");
+    expect(screen.getByRole("button", { name: "Cattle" })).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+
+    // A reload lands on both choices: the view part and the module part.
+    view();
+    expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Cattle" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Week" }));
+    expect(window.location.hash).toBe("#module=cattle");
+  });
+
+  it("clears the module part with Everything and leaves the view alone", async () => {
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "Month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cattle" }));
+    await userEvent.click(screen.getByRole("button", { name: "Everything" }));
+    expect(window.location.hash).toBe("#month");
   });
 });

@@ -30,11 +30,13 @@ import {
   type OwnershipChangeReason,
   type Ulid,
 } from "@galaxy-farm/core";
+import type { SaleRecord } from "@galaxy-farm/module-cattle";
 
 import { dateValue, fromDateValue } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { moveToOwner } from "@/app/_components/herd-move";
 import { labelerFor } from "@/lib/cattle-names";
 import { contactPickerLabels } from "@/lib/contact-duplicates";
+import { ownershipChangeWording } from "@/lib/ownership-wording";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -69,6 +71,7 @@ export function HerdPanels({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: notes } = useRecords<AnimalNote>("animalNotes", query);
   const { records: moves } = useRecords<OwnershipChange>("ownershipChanges", query);
+  const { records: sales } = useRecords<SaleRecord>("saleRecords", query);
 
   const names = useMemo(
     () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
@@ -87,6 +90,7 @@ export function HerdPanels({
         animals={animals}
         contacts={contacts}
         moves={moves.filter((move) => move.deletedAt === undefined && move.animalId === animal.id)}
+        sales={sales.filter((sale) => sale.deletedAt === undefined && sale.animalId === animal.id)}
         ownerName={ownerName}
         propertyId={propertyId}
         actorId={actorId}
@@ -158,6 +162,7 @@ function OwnerSection({
   animals,
   contacts,
   moves,
+  sales,
   ownerName,
   propertyId,
   actorId,
@@ -166,6 +171,7 @@ function OwnerSection({
   readonly animals: readonly Animal[];
   readonly contacts: readonly Contact[];
   readonly moves: readonly OwnershipChange[];
+  readonly sales: readonly SaleRecord[];
   readonly ownerName: (id: Ulid | undefined) => string;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
@@ -193,8 +199,7 @@ function OwnerSection({
           <ul className="flex flex-col gap-1 text-sm text-muted">
             {sorted.map((move) => (
               <li key={move.id}>
-                {day(move.changedOn)}: {ownerName(move.fromOwnerId)} to {ownerName(move.toOwnerId)}{" "}
-                ({OWNERSHIP_CHANGE_REASON_LABELS[move.reason]})
+                {day(move.changedOn)}: {ownershipChangeWording(move, ownerName, sales)}
                 {move.notes === undefined ? "" : `. ${move.notes}`}
               </li>
             ))}

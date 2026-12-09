@@ -67,6 +67,7 @@ import {
   type ResolvedComposition,
   type HealthRecord,
   type HeatRecord,
+  hornsOf,
   type HornStatus,
   type Registration,
   type SaleRecord,
@@ -118,6 +119,7 @@ import { useHashTab, useHashValue } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { NotFoundTitle } from "@/lib/not-found-title";
 import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
 import { ownerNamesById } from "@/lib/cattle-names";
 
@@ -197,6 +199,7 @@ export function AnimalScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <NotFoundTitle propertyId={propertyId} />
         <PageHeader title="Not found" />
         <EmptyState
           title="No animal by that name"
@@ -729,7 +732,7 @@ function Overview({
         ),
     },
     { label: "Papers", value: profile !== undefined && isPapered(profile) ? "Papered" : "None" },
-    { label: "Horns", value: profile?.hornStatus },
+    { label: "Horns", value: hornsOf(profile, animal) },
     { label: "Color", value: animal.color ?? profile?.color },
     { label: "Marks", value: animal.marks ?? profile?.markings, wide: true },
   ].filter((item) => item.value !== undefined && item.value !== "");
@@ -1099,7 +1102,7 @@ function Description({
   const { records: herd } = useRecords<Animal>("animals", { propertyId });
   const { show } = useToast();
 
-  const [hornStatus, setHornStatus] = useState(profile?.hornStatus ?? "");
+  const [hornStatus, setHornStatus] = useState(hornsOf(profile, animal) ?? "");
   // Structure and the papers' embryo and birth weight: the same facts the old
   // herd sheets kept for every cow, ours or a customer's. Each is optional.
   const [embryo, setEmbryo] = useState(

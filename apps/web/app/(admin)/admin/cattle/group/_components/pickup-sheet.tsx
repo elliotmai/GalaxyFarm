@@ -20,11 +20,12 @@ import { ownerCowLabel } from "./format";
 import type { GroupApi } from "./use-group";
 
 /**
- * Picked up: the day they went home, and which of their cows did. Everybody
- * still here is ticked to begin with, so the common case is one tap on Picked
- * up. A cow left unticked stays on the drop-off for the next pick-up, and her
- * calf goes with whichever of them goes (Eli, 2026-12-07: one group, each cow
- * marked on its own day, open until the last one is home).
+ * Picked up: the day they went home, and which of their cows did. A ticked box
+ * means "going home on this day"; nothing is ticked to begin with, so a cow
+ * only goes home when someone ticks her. A cow left unticked stays on the
+ * drop-off for the next pick-up, and her calf goes with whichever of them goes
+ * (Eli, 2026-12-07: one group, each cow marked on its own day, open until the
+ * last one is home).
  */
 export function PickUpSheet({
   api,
@@ -49,7 +50,7 @@ export function PickUpSheet({
     );
   const calves = calvesAtSide(drop);
   const [day, setDay] = useState(() => todayInput());
-  const [checked, setChecked] = useState<ReadonlySet<Ulid>>(() => new Set(still));
+  const [checked, setChecked] = useState<ReadonlySet<Ulid>>(() => new Set<Ulid>());
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   // Once the pick-up is saved, the sheet offers the invoice when the drop-off is complete.
@@ -83,8 +84,8 @@ export function PickUpSheet({
     setBusy(true);
     const made = await api.pickUpCows(drop, on, ids);
     setBusy(false);
-    if (made === undefined) {
-      show({ message: "Could not record the pick-up", tone: "danger" });
+    if (!made.ok) {
+      show({ message: `Could not record the pick-up. ${made.error}`, tone: "danger" });
       return;
     }
     const partial = ids.length === still.length ? "" : ` (${ids.length} of ${still.length})`;
@@ -112,7 +113,7 @@ export function PickUpSheet({
   return (
     <Modal
       title={`Picked up · ${owner?.name ?? "Owner"}`}
-      description="Tick the cows who went home. The rest stay on this drop-off until they go."
+      description="Tick the cows going home on this day. The rest stay on this drop-off until they go."
       placement="side"
       onClose={onClose}
       footer={
@@ -167,7 +168,7 @@ export function PickUpSheet({
       )}
       {finished ? null : (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold text-ink">Still here</legend>
+          <legend className="mb-1 text-sm font-semibold text-ink">Going home on this day</legend>
           {cows.map((cow) => {
             const calf = calves.get(cow.id);
             return (

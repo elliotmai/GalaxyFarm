@@ -183,6 +183,22 @@ describe("Searching as you type", () => {
     expect(searches(fetcher)[0]).toContain("text=MA364424");
   });
 
+  it("a Search press is the search: the typing pause does not fire a second one", async () => {
+    const fetcher = serve(BULL);
+    vi.stubGlobal("fetch", fetcher);
+    const user = userEvent.setup();
+    view();
+
+    await user.type(screen.getByLabelText(/^Name, registration number or tattoo/), "Montego");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("list", { name: /Catalog search results/ });
+    // Longer than the typing pause. The debounce must not still be waiting to
+    // search again, because that search would clear anything opened meanwhile.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(searches(fetcher)).toHaveLength(1);
+  });
+
   it("does not search a lone letter", async () => {
     const fetcher = serve(BULL);
     vi.stubGlobal("fetch", fetcher);

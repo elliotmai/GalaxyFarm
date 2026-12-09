@@ -18,6 +18,7 @@ import {
 import { CHIP, chipState, Pane, PICK_LIST } from "@/app/(admin)/admin/breeding/_components/pane";
 import { onFileMatch, sireFlag } from "@/app/(admin)/admin/breeding/_components/workspace-logic";
 
+import { REGISTRY_NOT_SET_UP, registryAvailable } from "@/lib/registry-availability";
 import { sireValue } from "@/lib/sires";
 
 /**
@@ -46,6 +47,8 @@ const ON_FILE_SHOWN = 5;
 interface Found {
   readonly found: readonly RegistryAnimal[];
   readonly total: number;
+  /** False when the catalog is not connected on this server. */
+  readonly available?: boolean;
 }
 
 function strawText(sire: RankedSire): string {
@@ -166,6 +169,8 @@ export function SirePane({
   const [result, setResult] = useState<Found | undefined>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The catalog is not connected on this server: a plain notice, not an error. */
+  const [unavailable, setUnavailable] = useState(false);
 
   const breeds = breedChoices(ranked);
   const hasUnknown = ranked.some((sire) => sire.candidate.breeds.length === 0);
@@ -185,6 +190,7 @@ export function SirePane({
     if (text.trim() === "") return;
     setSearching(true);
     setError(undefined);
+    setUnavailable(false);
     try {
       // Bulls only, at the source: a cow in a sire list is how a cow ends up
       // in a sire slot.
@@ -192,6 +198,11 @@ export function SirePane({
       const response = await fetch(`/api/registry/search?${query.toString()}`);
       const body = (await response.json()) as Found & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "That search did not work.");
+      if (!registryAvailable(body)) {
+        setResult(undefined);
+        setUnavailable(true);
+        return;
+      }
       setResult({ ...body, found: body.found.map(reviveRegistryAnimal) });
     } catch (caught) {
       setResult(undefined);
@@ -316,6 +327,9 @@ export function SirePane({
                   Search
                 </Button>
               </form>
+              {unavailable ? (
+                <p className="px-4 pb-3 text-sm text-muted">{REGISTRY_NOT_SET_UP}</p>
+              ) : null}
               {error === undefined ? null : (
                 <p role="alert" className="px-4 pb-3 text-sm text-danger">
                   {error}

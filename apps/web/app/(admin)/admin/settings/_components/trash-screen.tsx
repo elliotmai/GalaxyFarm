@@ -29,6 +29,7 @@ import { useSyncEngine } from "@/app/_components/sync-provider";
 import { planSaleRedo } from "@/lib/cattle-sale";
 import { commitRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
+import { useLegacyBare } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -170,11 +171,12 @@ export function TrashScreen({
   readonly propertyId: Ulid;
   readonly canPurge: boolean;
 }) {
-  const [scope, setScope] = useHashTab<TrashScope>(
-    "scope",
-    ["everything", "animals", "birds", "sales", "chores"],
-    "animals",
-  );
+  // The scope is one keyed part (`scope=birds`), and this hook is its only
+  // writer: the Tabs strip below is drawn from it and leaves the address alone.
+  // A bare `#birds` from an earlier build is carried over on arrival.
+  const scopeIds: readonly TrashScope[] = ["everything", "animals", "birds", "sales", "chores"];
+  useLegacyBare("scope", scopeIds, "animals");
+  const [scope, setScope] = useHashTab<TrashScope>("scope", scopeIds, "animals");
   const { store: local, syncNow } = useSyncEngine();
   // The deleted rows of every store in the chosen scope, read live: each store
   // reports on its own, and the list is the sum of what has reported so far.
@@ -360,6 +362,8 @@ export function TrashScreen({
         activeTab={scope}
         onTabChange={(id) => setScope(id as TrashScope)}
         label="What to show"
+        hashKey="scope"
+        syncHash={false}
       >
         {() =>
           looking && rows.length === 0 ? (

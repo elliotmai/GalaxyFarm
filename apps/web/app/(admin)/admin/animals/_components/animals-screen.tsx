@@ -13,9 +13,11 @@ import {
   PlusIcon,
   Select,
   TextInput,
+  setHashValue,
   useHashFlag,
   useHashSearch,
   useHashTab,
+  useHashValue,
 } from "@galaxy-farm/ui";
 import { useLegacyQuery } from "@/lib/use-hash-state";
 import type { Icon } from "@phosphor-icons/react";
@@ -26,12 +28,14 @@ import type { EggLog, Flock, FlockAdjustment } from "@galaxy-farm/module-poultry
 
 import {
   animalEntries,
+  classChoices,
   filterEntries,
   GROUP_BY_LABELS,
   GROUP_BYS,
   GROUP_LABELS,
   GROUPS,
   groupEntries,
+  resolveClass,
   viewFacts,
   type AnimalGroup,
   type EntryView,
@@ -163,7 +167,7 @@ export function AnimalsScreen({
   const group: AnimalGroup | "" = species ?? "";
   const mine = group === "" ? entries : entries.filter((entry) => entry.group === group);
   // What the filters offer: only what exists, so no choice leads to nothing.
-  const kinds = [...new Set(mine.map((entry) => entry.kind))].sort();
+  const classes = classChoices(mine);
   const statuses = [...new Set(mine.map((entry) => entry.status))].sort();
   const places = zones
     .filter((zone) => zone.active)
@@ -179,7 +183,13 @@ export function AnimalsScreen({
   );
   const [sex, setSex] = useHashTab<string>("sex", ["", "female", "male"], "");
   const [status, setStatus] = useHashTab<string>("status", ["", ...statuses], "");
-  const [kind, setKind] = useHashTab<string>("class", ["", ...kinds], "");
+  // The class is written as its key (`class=cow`, the same part /admin/cattle
+  // writes). It is read against this list's own classes, so an old label-cased
+  // link (`class=Cow`) still lands, and a value that names no class shows all.
+  // Not a `useHashTab`: its choices are words, which a label-cased link has to
+  // match case-insensitively, and the key is derived from the list, not fixed.
+  const kind = resolveClass(useHashValue("class"), classes);
+  const setKind = (key: string) => setHashValue("class", key === "" ? undefined : key);
   const [groupBy, setGroupBy] = useHashTab<GroupBy>("by", GROUP_BYS, "");
   const [search, setSearch] = useHashSearch("q");
   const [showGone, setShowGone] = useHashFlag("archived");
@@ -199,13 +209,14 @@ export function AnimalsScreen({
   const needle = search.trim().toLowerCase();
   const shown = viewed.filter((entry) => needle === "" || entry.haystack.includes(needle));
   const sections = groupEntries(shown, view.groupBy);
-  const facts = viewFacts(view, zones);
+  const facts = viewFacts(view, zones, classes);
 
   // On a species page the chips are its classes, counted before the search.
   const kindCounts = new Map(
-    kinds.map((kind) => [
-      kind,
-      filterEntries(pool, { ...view, kind: "" }).filter((entry) => entry.kind === kind).length,
+    classes.map((choice) => [
+      choice.key,
+      filterEntries(pool, { ...view, kind: "" }).filter((entry) => entry.classKey === choice.key)
+        .length,
     ]),
   );
   const title = group === "" ? "Animals" : GROUP_LABELS[group];
@@ -313,7 +324,7 @@ export function AnimalsScreen({
         )}
       </div>
 
-      {group !== "" && kinds.length >= 2 ? (
+      {group !== "" && classes.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>
           <Chip on={view.kind === ""} onClick={() => setKind("")}>
             All{" "}
@@ -321,14 +332,15 @@ export function AnimalsScreen({
               {filterEntries(pool, { ...view, kind: "" }).length}
             </span>
           </Chip>
-          {kinds.map((kind) => (
+          {classes.map((choice) => (
             // Pressing the one already on goes back to all of them.
             <Chip
-              key={kind}
-              on={view.kind === kind}
-              onClick={() => setKind(view.kind === kind ? "" : kind)}
+              key={choice.key}
+              on={view.kind === choice.key}
+              onClick={() => setKind(view.kind === choice.key ? "" : choice.key)}
             >
-              {kind} <span className="gf-numeric text-xs opacity-80">{kindCounts.get(kind)}</span>
+              {choice.label}{" "}
+              <span className="gf-numeric text-xs opacity-80">{kindCounts.get(choice.key)}</span>
             </Chip>
           ))}
         </ChipRow>
@@ -480,7 +492,7 @@ export function AnimalsScreen({
               onChange={(event) => setKind(event.target.value)}
               options={[
                 { value: "", label: "Any" },
-                ...kinds.map((kind) => ({ value: kind, label: kind })),
+                ...classes.map((choice) => ({ value: choice.key, label: choice.label })),
               ]}
             />
             <Select

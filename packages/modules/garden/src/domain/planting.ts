@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import {
-  addDays,
+  addCalendarDays,
   baseRecordSchema,
   ulidSchema,
   type BaseRecord,
@@ -201,7 +201,7 @@ export function expectedHarvestDate(
   const from =
     planting.plantedOn ?? (planting.method === "direct_sow" ? planting.indoorStartedOn : undefined);
   if (from === undefined) return undefined;
-  return addDays(from, days);
+  return addCalendarDays(from, days);
 }
 
 export const DEFAULT_ROTATION_YEARS = 3;

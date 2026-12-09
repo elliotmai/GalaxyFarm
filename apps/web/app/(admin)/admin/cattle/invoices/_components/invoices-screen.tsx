@@ -35,7 +35,13 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { cowLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
-import { enteredProblem, draftTotals, pickedUpWithoutDraft } from "@/lib/invoice-queue";
+import { ReadyToTellNote } from "@/app/_components/ready-to-tell";
+import {
+  enteredProblem,
+  draftTotals,
+  pickUpComplete,
+  pickedUpWithoutDraft,
+} from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -90,18 +96,21 @@ export function InvoicesScreen({
   const building = useRef(new Set<Ulid>());
   const [buildingId, setBuildingId] = useState<Ulid | undefined>();
 
-  async function buildFor(drop: GroupDropOff) {
+  /** Opens the drop-off's draft, building it first if there is none. Returns its id. */
+  async function buildFor(drop: GroupDropOff): Promise<Ulid | undefined> {
     const existing = invoicing.draftFor(drop.id);
     if (existing !== undefined) {
       setOpenId(existing.id);
-      return;
+      return existing.id;
     }
-    if (building.current.has(drop.id)) return;
+    if (building.current.has(drop.id)) return undefined;
     building.current.add(drop.id);
     setBuildingId(drop.id);
     try {
       const made = await invoicing.buildDraft({ drop, animals, contacts });
-      if (made.ok) setOpenId(made.value.id);
+      if (!made.ok) return undefined;
+      setOpenId(made.value.id);
+      return made.value.id;
     } finally {
       building.current.delete(drop.id);
       setBuildingId(undefined);
@@ -124,7 +133,14 @@ export function InvoicesScreen({
       router.replace("/admin/cattle/invoices");
       return;
     }
-    void buildFor(drop).finally(() => router.replace("/admin/cattle/invoices"));
+    // Lands on the new draft, open, so its "Tell them it is ready" note is one
+    // step away; a drop-off that could not be built lands on the list.
+    let next = "/admin/cattle/invoices";
+    void buildFor(drop)
+      .then((id) => {
+        if (id !== undefined) next = `/admin/cattle/invoices?draft=${id}`;
+      })
+      .finally(() => router.replace(next));
   }, [buildParam, dropOffs, ready, buildFor, router]);
 
   return (
@@ -252,6 +268,8 @@ export function InvoicesScreen({
           key={opened.id}
           draft={opened}
           ownerName={nameOf(opened.ownerId)}
+          email={contacts.find((contact) => contact.id === opened.ownerId)?.emails[0]?.address}
+          readyToTell={pickUpComplete(opened, dropOffs)}
           invoicing={invoicing}
           onClose={() => setOpenId(undefined)}
         />
@@ -272,11 +290,16 @@ interface EditLine {
 function DraftEditor({
   draft,
   ownerName,
+  email,
+  readyToTell,
   invoicing,
   onClose,
 }: {
   readonly draft: GroupInvoice;
   readonly ownerName: string;
+  readonly email: string | undefined;
+  /** True once the pick-up is complete: the note says the cattle are ready. */
+  readonly readyToTell: boolean;
   readonly invoicing: ReturnType<typeof useInvoicing>;
   readonly onClose: () => void;
 }) {
@@ -436,6 +459,7 @@ function DraftEditor({
             {problem}
           </p>
         )}
+        {readyToTell ? <ReadyToTellNote draft={draft} ownerName={ownerName} email={email} /> : null}
         {lines.map((line) => (
           <fieldset
             key={line.key}

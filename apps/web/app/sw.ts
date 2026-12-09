@@ -27,6 +27,7 @@ import {
 
 import {
   OFFLINE_ROUTE,
+  drawsFresh,
   mayCacheDocument,
   opensFromDevice,
   parsePushPayload,
@@ -101,6 +102,30 @@ const runtimeCaching: RuntimeCaching[] = [
      */
     matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/api/"),
     handler: new NetworkOnly(),
+  },
+  {
+    /**
+     * What the customer has just changed is asked of the server first.
+     *
+     * A signed form and a sent request are read from the server on every
+     * visit. The stale-while-revalidate rule below would paint the copy from
+     * before the change, so a reload after signing showed Sign again until the
+     * second load. Network first; the cached copy is only the offline fallback.
+     */
+    matcher: ({ request, sameOrigin, url }) =>
+      sameOrigin && request.mode === "navigate" && drawsFresh(url.pathname),
+    handler: new NetworkFirst({
+      cacheName: APP_SHELL_CACHE,
+      networkTimeoutSeconds: 4,
+      plugins: [
+        onlyPlainDocuments,
+        new ExpirationPlugin({
+          maxEntries: 64,
+          maxAgeSeconds: APP_SHELL_MAX_AGE_SECONDS,
+          maxAgeFrom: "last-used",
+        }),
+      ],
+    }),
   },
   {
     /**

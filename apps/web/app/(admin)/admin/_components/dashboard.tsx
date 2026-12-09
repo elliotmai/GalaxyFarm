@@ -123,6 +123,13 @@ export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
  */
 const NEEDS_HEIGHT_KEY = "gf-today-needs-height";
 
+/**
+ * The hold for a device that has never settled the list: room for about two
+ * desktop rows, so the first rows that arrive land in space that is already
+ * there. A phone's rows wrap taller, so the same hold covers fewer of them.
+ */
+const FIRST_VISIT_HOLD_PX = 180;
+
 function readNeedsHeight(): number {
   try {
     const stored = Number(window.localStorage.getItem(NEEDS_HEIGHT_KEY));
@@ -135,7 +142,7 @@ function readNeedsHeight(): number {
 function useNeedsHeight(asksPending: boolean) {
   const forecast = useForecast();
   const settled = !asksPending && forecast.asked;
-  const [held] = useState(readNeedsHeight);
+  const [held] = useState(() => readNeedsHeight() || FIRST_VISIT_HOLD_PX);
   const inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!settled) return;

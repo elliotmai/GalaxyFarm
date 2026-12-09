@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
+import { NotFoundTitle } from "@/lib/not-found-title";
 
 import {
   Button,
@@ -173,6 +174,7 @@ export function PetScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <NotFoundTitle propertyId={propertyId} />
         <PageHeader title="Not found" />
         <EmptyState
           title="No pet by that name"

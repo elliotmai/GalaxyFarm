@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { reviveCursors, reviveDate, reviveOutboxEntries } from "../lib/sync-payload.js";
 
@@ -167,6 +167,33 @@ describe("reviveCursors", () => {
     // both look like a sync bug rather than a bad request.
     expect(() => reviveCursors({ animals: { updatedAt: "never", lastId: "x" } })).toThrow(
       /not a date/,
+    );
+  });
+});
+
+describe("reviveDate with a bare calendar day", () => {
+  const original = process.env["TZ"];
+
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  it.each(["America/Chicago", "Pacific/Auckland"])(
+    "keeps a YYYY-MM-DD on its own day in %s",
+    (zone) => {
+      process.env["TZ"] = zone;
+      expect(new Date(2026, 0, 1).getTimezoneOffset()).not.toBe(0);
+
+      const day = reviveDate("2026-02-14", "at");
+      expect(day.getDate()).toBe(14);
+      expect(day.getMonth()).toBe(1);
+    },
+  );
+
+  it("still reads a timestamp as the instant it names", () => {
+    expect(reviveDate("2026-02-14T03:30:00.000Z", "at").getTime()).toBe(
+      Date.parse("2026-02-14T03:30:00.000Z"),
     );
   });
 });

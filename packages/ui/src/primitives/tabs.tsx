@@ -165,7 +165,8 @@ export function Tabs({
   useEffect(() => {
     if (arrived.current || typeof window === "undefined") return;
     arrived.current = true;
-    if (syncHash && readHashValue(window.location.hash, hashKey) !== undefined) return;
+    // A hash that already names this strip's tab wins, whoever keeps it there.
+    if (readHashValue(window.location.hash, hashKey) !== undefined) return;
     const wanted = new URLSearchParams(window.location.search)
       .getAll("tab")
       .find((id) => tabs.some((tab) => tab.id === id));
