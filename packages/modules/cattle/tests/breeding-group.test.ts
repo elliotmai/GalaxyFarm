@@ -189,6 +189,30 @@ describe("who needs bred", () => {
     expect(needsBred(facts({ steps: shot }), at(9, 6)).watch.length).toBe(4);
   });
 
+  it("watches an owner's cows from the Friday they arrive, with no shot marked, and never ours", () => {
+    const own = facts({
+      dropOffs: [
+        {
+          ...facts().dropOffs[0]!,
+          service: "own_cidr_lutalyse",
+          droppedOffOn: at(9, 14),
+        },
+      ],
+    });
+    // Nothing is marked given, so our cows (40, Andy) are not watched.
+    expect(needsBred(own, at(9, 6)).watch.map((c) => c.tagNumber)).toEqual(["7", "12"]);
+    // Their cows are on neither of the farm's step jobs.
+    const owned = catchList(own, at(9, 9))
+      .filter((job) => job.kind === "steps")
+      .flatMap((job) => job.cows.map((c) => c.tagNumber));
+    expect([...new Set(owned)]).toEqual(["40", "Andy"]);
+    // Dropped off early, they still start on the Friday.
+    const early = facts({
+      dropOffs: [{ ...own.dropOffs[0]!, droppedOffOn: at(5, 14) }],
+    });
+    expect(needsBred(early, at(8, 10)).watch).toEqual([]);
+  });
+
   it("drops a cow bred in this group", () => {
     const breedings = [
       ...facts().breedings,
