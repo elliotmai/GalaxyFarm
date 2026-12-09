@@ -280,6 +280,12 @@ export const STEP_LABELS: Readonly<Record<ProtocolStepKey, string>> = {
   lutalyse: "Lutalyse",
 };
 
+/**
+ * Heat checking starts the morning this many days after the Lutalyse shot day
+ * (Eli, 2026-12-09: shot Wednesday afternoon, heat checks start Friday morning).
+ */
+export const HEAT_CHECK_DAYS_AFTER_SHOT = 2;
+
 /** Days 9 to 11: the cows are bred on heat. */
 export const BREEDING_DAYS = { from: 9, to: 11 } as const;
 
@@ -419,6 +425,30 @@ export function farmSteps(
   return PROTOCOL_STEPS.filter((step) => !theirs.includes(step));
 }
 
+/**
+ * When the Lutalyse went in: the first time it was marked given for this
+ * group. Never assumed from the protocol's day: until somebody marks it, it
+ * has not gone in as far as the app knows.
+ */
+export function lutalyseGivenAt(facts: Pick<GroupFacts, "group" | "steps">): Date | undefined {
+  return facts.steps
+    .filter((log) => log.groupId === facts.group.id && log.step === "lutalyse")
+    .map((log) => log.doneAt)
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+}
+
+/**
+ * The morning heat checking starts: the day two days after the shot day, from
+ * its first morning on. Undefined until the Lutalyse is marked given.
+ */
+export function heatWatchStart(facts: Pick<GroupFacts, "group" | "steps">): Date | undefined {
+  const shot = lutalyseGivenAt(facts);
+  if (shot === undefined) return undefined;
+  const day = startOfDay(shot);
+  day.setDate(day.getDate() + HEAT_CHECK_DAYS_AFTER_SHOT);
+  return day;
+}
+
 export function stepDone(
   facts: Pick<GroupFacts, "group" | "steps">,
   animalId: Ulid,
@@ -526,13 +556,15 @@ export function needsBred<A extends GroupCow>(
     (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
   );
   const { phase } = phaseOf(facts.group, now);
+  const start = heatWatchStart(facts);
+  const watching = start !== undefined && now.getTime() >= start.getTime();
   const inHeat: InHeat<A>[] = [];
   const watch: A[] = [];
   for (const cow of herd) {
     const heat = liveHeat(facts, cow.id, now);
     if (heat !== undefined) {
       inHeat.push({ cow, heat, breedBy: new Date(heat.first.getTime() + BREED_AFTER_HEAT_MS) });
-    } else if (phase === "heat_watch" || phase === "breeding") {
+    } else if ((phase === "heat_watch" || phase === "breeding") && watching) {
       watch.push(cow);
     }
   }

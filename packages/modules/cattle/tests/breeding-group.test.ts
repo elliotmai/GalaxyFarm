@@ -153,10 +153,34 @@ describe("who needs bred", () => {
       { id: id(80), animalId: id(11), observedAt: at(9, 6), intensity: "strong" as const },
       { id: id(81), animalId: id(10), observedAt: at(9, 7), intensity: "standing" as const },
     ];
-    const { inHeat, watch } = needsBred(facts({ heats }), at(9, 10));
+    const shotSteps = [
+      {
+        id: id(79),
+        groupId: GROUP,
+        animalId: id(10),
+        step: "lutalyse" as const,
+        doneAt: at(7, 15),
+      },
+    ];
+    const { inHeat, watch } = needsBred(facts({ heats, steps: shotSteps }), at(9, 10));
     expect(inHeat.map((h) => h.cow.tagNumber)).toEqual(["12", "7"]);
     expect(inHeat[0]?.breedBy).toEqual(at(9, 19));
     expect(watch.map((c) => c.tagNumber)).toEqual(["40", "Andy"]);
+  });
+
+  it("watches nobody until the Lutalyse is marked given, then from the morning two days after", () => {
+    expect(needsBred(facts(), at(9, 10)).watch).toEqual([]);
+    const shot = [
+      {
+        id: id(79),
+        groupId: GROUP,
+        animalId: id(10),
+        step: "lutalyse" as const,
+        doneAt: at(7, 15),
+      },
+    ];
+    expect(needsBred(facts({ steps: shot }), at(8, 10)).watch).toEqual([]);
+    expect(needsBred(facts({ steps: shot }), at(9, 6)).watch.length).toBe(4);
   });
 
   it("drops a cow bred in this group", () => {
@@ -164,11 +188,18 @@ describe("who needs bred", () => {
       ...facts().breedings,
       { id: id(61), damId: id(40), date: at(10), groupId: GROUP, pregCheck: undefined },
     ];
-    expect(needsBred(facts({ breedings }), at(10, 12)).watch.map((c) => c.tagNumber)).toEqual([
-      "7",
-      "12",
-      "Andy",
-    ]);
+    const shot = [
+      {
+        id: id(79),
+        groupId: GROUP,
+        animalId: id(10),
+        step: "lutalyse" as const,
+        doneAt: at(7, 15),
+      },
+    ];
+    expect(
+      needsBred(facts({ breedings, steps: shot }), at(10, 12)).watch.map((c) => c.tagNumber),
+    ).toEqual(["7", "12", "Andy"]);
   });
 });
 
