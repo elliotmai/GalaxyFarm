@@ -201,10 +201,19 @@ describe("help is one tap away", () => {
     );
   });
 
-  it("draws no call bar when there is nobody to call", () => {
-    renderGuide(undefined, { contacts: [] });
+  it("offers no call when there is nobody to call, and says so", () => {
+    const { container } = renderGuide(undefined, { contacts: [] });
 
-    expect(screen.queryByRole("navigation", { name: "Get help" })).not.toBeInTheDocument();
+    // No dead tel: link anywhere on the page, and no control that pretends to dial.
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Call / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /call/i })).toBeNull();
+
+    // The help bar stays, so the place a call would be is still where it is,
+    // and it states the gap honestly rather than going blank.
+    const help = screen.getByRole("navigation", { name: "Get help" });
+    expect(within(help).queryByRole("link")).toBeNull();
+    expect(within(help).getByText(/No number is written down yet/)).toBeInTheDocument();
   });
 });
 

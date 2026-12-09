@@ -1,6 +1,9 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useMemo, useState, type ReactNode } from "react";
+
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -8,7 +11,8 @@ import {
   Modal,
   PageBody,
   PageHeader,
-  Pill,
+  SkeletonScreen,
+  StatusChip,
   PlusIcon,
   SearchSelect,
   Section,
@@ -18,6 +22,8 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -144,7 +150,36 @@ export function AncestorsScreen({
   const source = usePedigreeSource({ animals, profiles, outsiders });
 
   const [editing, setEditing] = useState<ExternalAnimal | undefined>();
-  const [filter, setFilter] = useState<AncestorFilter>(NO_FILTER);
+  // Search, sex, usage and papers live in the hash (`q`, `sex`, `usage`,
+  // `papers`). The association and breed are left in memory: they are codes and
+  // names, and neither goes in the address.
+  const [search, setSearch] = useHashSearch("q");
+  const [sex, setSex] = useHashTab<AncestorFilter["sex"]>(
+    "sex",
+    ["all", "male", "female", "unknown"],
+    "all",
+  );
+  const [usage, setUsage] = useHashTab<AncestorFilter["usage"]>(
+    "usage",
+    ["all", "used", "unused"],
+    "all",
+  );
+  const [papers, setPapers] = useHashTab<AncestorFilter["papers"]>(
+    "papers",
+    ["all", "registered", "multiple", "unregistered"],
+    "all",
+  );
+  const [association, setAssociation] = useState(NO_FILTER.association);
+  const [breed, setBreed] = useState(NO_FILTER.breed);
+  const filter: AncestorFilter = { search, sex, association, breed, usage, papers };
+  function setFilter(next: AncestorFilter) {
+    setSearch(next.search);
+    setSex(next.sex);
+    setAssociation(next.association);
+    setBreed(next.breed);
+    setUsage(next.usage);
+    setPapers(next.papers);
+  }
   /** The one being checked against its association, if any. */
   const [checking, setChecking] = useState<ExternalAnimal | undefined>();
   /** The one being kept, when two records for one animal are being joined. */
@@ -414,7 +449,7 @@ export function AncestorsScreen({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -588,20 +623,17 @@ export function AncestorsScreen({
    */
   const chipFor = (row: ExternalAnimal) => {
     if (sexes.get(row.id)?.conflict === true) {
-      return (
-        <Pill tone="danger" dot>
-          used as both
-        </Pill>
-      );
+      return <StatusChip kind="overdue" label="Used as both" />;
     }
     const carried = (row.geneticTests ?? []).filter(
       (test) => test.status === "carrier" || test.status === "affected",
     );
     if (carried.length > 0) {
       return (
-        <Pill tone="danger" dot>
-          {carried.map((test) => test.defect).join(", ")} carrier
-        </Pill>
+        <StatusChip
+          kind="danger"
+          label={`${carried.map((test) => test.defect).join(", ")} carrier`}
+        />
       );
     }
     return undefined;
@@ -780,7 +812,7 @@ export function AncestorsScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonScreen stats={0} rows={4} />
         ) : outsiders.length === 0 ? (
           <EmptyState
             title="No ancestors on file"
@@ -878,6 +910,7 @@ export function AncestorsScreen({
             hint="Matches any number the animal holds."
             value={filter.association}
             placeholder="Any"
+            placeholderChoosable
             options={ASSOCIATIONS.map((value) => ({ value, label: value }))}
             onChange={(event) => setFilter({ ...filter, association: event.target.value })}
           />
@@ -885,6 +918,7 @@ export function AncestorsScreen({
             label="Breed"
             value={filter.breed}
             placeholder="Any"
+            placeholderChoosable
             options={breedsInUse(outsiders).map((value) => ({ value, label: value }))}
             onChange={(event) => setFilter({ ...filter, breed: event.target.value })}
           />
@@ -963,7 +997,8 @@ export function AncestorsScreen({
           footer={
             trail.length <= 1 ? undefined : (
               <Button variant="ghost" onClick={() => setTrail(trail.slice(0, -1))}>
-                ← Back to{" "}
+                <CaretLeft aria-hidden size={16} weight="bold" className="shrink-0" />
+                Back to{" "}
                 {outsiders.find((entry) => entry.id === trail.at(-2))?.name ?? "the last one"}
               </Button>
             )

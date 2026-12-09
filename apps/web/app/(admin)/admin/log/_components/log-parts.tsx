@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import type { ReactNode } from "react";
 
 import { Button } from "@galaxy-farm/ui";
@@ -48,7 +49,7 @@ export function forCount(count: number): string {
 
 export function errorText(error: CrudError): string {
   return error.kind === "validation"
-    ? (error.issues[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 

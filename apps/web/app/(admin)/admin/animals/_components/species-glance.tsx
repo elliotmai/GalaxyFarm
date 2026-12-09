@@ -30,6 +30,21 @@ import {
   type FlockAdjustment,
 } from "@galaxy-farm/module-poultry";
 
+import {
+  ArrowsLeftRight,
+  Barn,
+  BowlFood,
+  ClipboardText,
+  Egg,
+  Fire,
+  FirstAidKit,
+  ListNumbers,
+  NotePencil,
+  Pill,
+  Scales,
+  TrendUp,
+} from "@phosphor-icons/react/dist/ssr";
+
 import type { QuickAction } from "@/app/(admin)/admin/animals/_components/animals-screen";
 import { useCalvingWatch } from "@/app/(admin)/admin/_components/calving-watch-card";
 import { useWeaningWatch } from "@/app/(admin)/admin/_components/weaning-card";
@@ -99,16 +114,20 @@ function Glance({ label, children }: { readonly label: string; readonly children
 }
 
 function shortDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 // ── Cattle ──────────────────────────────────────────────────────────────────
 
 export const CATTLE_ACTIONS: readonly QuickAction[] = [
-  { label: "Treat", glyph: "✚", href: logHref({ kind: "treatment", from: "/admin/cattle" }) },
-  { label: "Weigh", glyph: "⚖", href: logHref({ kind: "weight", from: "/admin/cattle" }) },
-  { label: "Move", glyph: "→", href: logHref({ kind: "move", from: "/admin/cattle" }) },
-  { label: "Heat", glyph: "♡", href: logHref({ kind: "heat", from: "/admin/cattle" }) },
+  {
+    label: "Treat",
+    icon: FirstAidKit,
+    href: logHref({ kind: "treatment", from: "/admin/cattle" }),
+  },
+  { label: "Weigh", icon: Scales, href: logHref({ kind: "weight", from: "/admin/cattle" }) },
+  { label: "Move", icon: ArrowsLeftRight, href: logHref({ kind: "move", from: "/admin/cattle" }) },
+  { label: "Heat", icon: Fire, href: logHref({ kind: "heat", from: "/admin/cattle" }) },
 ];
 
 export function CattleGlance({ propertyId }: { readonly propertyId: Ulid }) {
@@ -179,10 +198,10 @@ function currentGroup(
 // ── Horses ──────────────────────────────────────────────────────────────────
 
 export const HORSE_ACTIONS: readonly QuickAction[] = [
-  { label: "Move", glyph: "→", href: logHref({ kind: "move", from: "/admin/horses" }) },
-  { label: "Note", glyph: "✎", href: logHref({ kind: "note", from: "/admin/horses" }) },
-  { label: "Feeding", glyph: "●", href: logHref({ kind: "feeding", from: "/admin/horses" }) },
-  { label: "Pens", glyph: "▦", href: "/admin/horses/pens" },
+  { label: "Move", icon: ArrowsLeftRight, href: logHref({ kind: "move", from: "/admin/horses" }) },
+  { label: "Note", icon: NotePencil, href: logHref({ kind: "note", from: "/admin/horses" }) },
+  { label: "Feeding", icon: BowlFood, href: logHref({ kind: "feeding", from: "/admin/horses" }) },
+  { label: "Pens", icon: Barn, href: "/admin/horses/pens" },
 ];
 
 export function HorsesGlance({ propertyId }: { readonly propertyId: Ulid }) {
@@ -222,14 +241,14 @@ export function HorsesGlance({ propertyId }: { readonly propertyId: Ulid }) {
 // ── Chickens ────────────────────────────────────────────────────────────────
 
 export const CHICKEN_ACTIONS: readonly QuickAction[] = [
-  { label: "Eggs", glyph: "◯", href: logHref({ kind: "eggs", from: "/admin/chickens/flock" }) },
-  { label: "Headcount", glyph: "±", href: "/admin/chickens/headcount" },
+  { label: "Eggs", icon: Egg, href: logHref({ kind: "eggs", from: "/admin/chickens/flock" }) },
+  { label: "Headcount", icon: ListNumbers, href: "/admin/chickens/headcount" },
   {
     label: "Feeding",
-    glyph: "●",
+    icon: BowlFood,
     href: logHref({ kind: "feeding", from: "/admin/chickens/flock" }),
   },
-  { label: "Trends", glyph: "↗", href: "/admin/chickens/eggs?tab=trends" },
+  { label: "Trends", icon: TrendUp, href: "/admin/chickens/eggs#trends" },
 ];
 
 export function ChickensGlance({ propertyId }: { readonly propertyId: Ulid }) {
@@ -271,7 +290,7 @@ export function ChickensGlance({ propertyId }: { readonly propertyId: Ulid }) {
         label={
           rate === undefined ? "eggs this week" : `this week · ${rate.toFixed(2)} a bird a day`
         }
-        href="/admin/chickens/eggs?tab=trends"
+        href="/admin/chickens/eggs#trends"
       />
       <Fact value={birds} label="birds" href="/admin/chickens/headcount" />
       <Fact
@@ -296,10 +315,10 @@ const PET_PLURAL: Readonly<Record<PetSpecies, string>> = {
 export function petActions(species: PetSpecies): readonly QuickAction[] {
   const from = `/admin/pets/${PET_PLURAL[species]}`;
   return [
-    { label: "Medicine", glyph: "✚", href: `${from}/care?tab=health` },
-    { label: "Feeding", glyph: "●", href: logHref({ kind: "feeding", from }) },
-    { label: "Note", glyph: "✎", href: logHref({ kind: "note", from }) },
-    { label: "Feeding plans", glyph: "▤", href: `${from}/care?tab=feeding` },
+    { label: "Medicine", icon: Pill, href: `${from}/care?tab=health` },
+    { label: "Feeding", icon: BowlFood, href: logHref({ kind: "feeding", from }) },
+    { label: "Note", icon: NotePencil, href: logHref({ kind: "note", from }) },
+    { label: "Feeding plans", icon: ClipboardText, href: `${from}/care?tab=feeding` },
   ];
 }
 

@@ -2,8 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 
-import { Button, EmptyState, PlusIcon } from "@galaxy-farm/ui";
-import type { FeedProjection, FeedType } from "@galaxy-farm/module-feed";
+import { Button, EmptyState, HeroStat, PlusIcon } from "@galaxy-farm/ui";
+import { isProjectionLow, type FeedProjection, type FeedType } from "@galaxy-farm/module-feed";
 
 import { formatDate, line } from "./feed-format";
 import { amountWords } from "@/lib/feed-lines";
@@ -32,7 +32,7 @@ function daysUntil(date: Date, now: Date): number {
 function runsOut(date: Date, now: Date): string {
   const days = daysUntil(date, now);
   if (days <= 0) return "runs out today";
-  if (days < 7) return `runs out ${date.toLocaleDateString(undefined, { weekday: "short" })}`;
+  if (days < 7) return `runs out ${date.toLocaleDateString("en-US", { weekday: "short" })}`;
   return `runs out ${formatDate(date)}`;
 }
 
@@ -46,12 +46,7 @@ export interface ShedRow {
  * point, it runs out within the week, or the records went below zero.
  */
 export function isLow({ projection }: ShedRow, now: Date): boolean {
-  return (
-    projection.onHand < 0 ||
-    projection.orderNow ||
-    projection.belowThreshold ||
-    (projection.runsOutOn !== undefined && daysUntil(projection.runsOutOn, now) <= 7)
-  );
+  return isProjectionLow(projection, now);
 }
 
 /** How full the gauge is: days of cover where the plans eat it, else the reorder point. */
@@ -88,8 +83,25 @@ export function ShedView({
   // The logs mount only once opened. Folded, they were still rendered — every
   // purchase and count, re-rendered on every save — for nobody to see.
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The hero: whichever feed runs out first, read off the projection the
+  // screen already computes for each row. Nothing new is projected here.
+  const next = rows.reduce<ShedRow | undefined>((best, row) => {
+    const at = row.projection.runsOutOn;
+    if (at === undefined) return best;
+    if (best?.projection.runsOutOn === undefined) return row;
+    return at.getTime() < best.projection.runsOutOn.getTime() ? row : best;
+  }, undefined);
+  const nextAt = next?.projection.runsOutOn;
+
   return (
     <div className="flex flex-col gap-density">
+      {next === undefined || nextAt === undefined ? null : (
+        <HeroStat
+          label={`${next.feed.name} runs out first`}
+          value={runsOut(nextAt, now).replace(/^runs out /, "")}
+          sub={`${Math.max(0, daysUntil(nextAt, now))} days of cover at the plans' rate`}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">Bought, less logged, less what the plans ate</p>
         <span className="flex flex-wrap gap-2">
@@ -106,7 +118,7 @@ export function ShedView({
           <span className="block">
             <Button variant="primary" aria-haspopup="dialog" onClick={() => onRestock()}>
               <PlusIcon />
-              Record purchase
+              Put feed in
             </Button>
           </span>
         </span>

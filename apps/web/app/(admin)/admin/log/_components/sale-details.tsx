@@ -37,7 +37,13 @@ export function SaleDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
       title="Sale"
       who={whoLine(animals)}
       onSubmit={() => void form.submit()}
-      submitLabel={form.clear ? "Record sale" : "Record sale under override"}
+      submitLabel={
+        form.transfer
+          ? "Record transfer"
+          : form.clear
+            ? "Record sale"
+            : "Record sale under override"
+      }
       submitDisabled={form.blocked || sold === undefined}
       busy={form.busy}
       error={form.error}

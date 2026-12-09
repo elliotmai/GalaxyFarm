@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Button, Modal, Pill, Select, optionLabel } from "@galaxy-farm/ui";
+import { Button, Modal, Select, optionLabel } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
   formatMoney,
@@ -15,6 +15,7 @@ import {
 import { concerns } from "@galaxy-farm/module-equipment";
 
 import { detailOf, formatDate } from "./candidate-format";
+import { StatusPill } from "../../_components/kit-controls";
 
 /**
  * One candidate, opened from its row in the comparison.
@@ -125,14 +126,14 @@ export function CandidatePanel({
       {candidate.pros.length === 0 && candidate.cons.length === 0 ? null : (
         <div className="flex flex-wrap gap-1.5">
           {candidate.pros.map((pro) => (
-            <Pill key={pro} tone="calm">
+            <StatusPill key={pro} tone="calm">
               {pro}
-            </Pill>
+            </StatusPill>
           ))}
           {candidate.cons.map((con) => (
-            <Pill key={con} tone="danger">
+            <StatusPill key={con} tone="danger">
               {con}
-            </Pill>
+            </StatusPill>
           ))}
         </div>
       )}
@@ -157,7 +158,7 @@ export function CandidatePanel({
           rel="noreferrer noopener"
           className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
         >
-          Open the listing ↗
+          Open the listing
         </Link>
       )}
     </Modal>

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  carrierBlocksPairing,
+  carrierCondition,
+  carrierSummary,
   carriedDefects,
   herdRuleVerdict,
   matingAllowed,
   matingDefectRisk,
   statusOf,
   untestedDefects,
+  withCarriers,
   type GeneticTest,
 } from "../src/domain/genetics.js";
 
@@ -129,5 +133,71 @@ describe("whether the pairing is allowed", () => {
 
     expect(verdict.allowed).toBe(true);
     expect(verdict.untested).toEqual(["PHA", "DS"]);
+  });
+});
+
+describe("carrier condition (TH, PHA, DS)", () => {
+  const tests: GeneticTest[] = [
+    { defect: "TH", status: "free" },
+    { defect: "PHA", status: "carrier" },
+    { defect: "DS", status: "suspect" },
+  ];
+
+  it("reads free, carrier and unknown from the existing statuses", () => {
+    expect(carrierCondition(tests, "TH")).toBe("free");
+    expect(carrierCondition(tests, "PHA")).toBe("carrier");
+    expect(carrierCondition(tests, "DS")).toBe("unknown");
+    expect(carrierSummary(tests).map((row) => row.condition)).toEqual([
+      "free",
+      "carrier",
+      "unknown",
+    ]);
+  });
+
+  it("treats affected as carrier and free by parentage as free", () => {
+    expect(carrierCondition([{ defect: "TH", status: "affected" }], "TH")).toBe("carrier");
+    expect(carrierCondition([{ defect: "TH", status: "free_by_parentage" }], "TH")).toBe("free");
+  });
+
+  it("blocks any carrier on our side of the place", () => {
+    const ours = { sireCustomer: false, damCustomer: false };
+    expect(carrierBlocksPairing(tests, [], ours)).toEqual({
+      blocking: true,
+      carried: ["PHA"],
+    });
+    // A carrier of ours bred to a customer's free bull is still ours to refuse.
+    expect(
+      carrierBlocksPairing([], tests, { sireCustomer: true, damCustomer: false }).blocking,
+    ).toBe(true);
+  });
+
+  it("is information only when both sides are customers' cattle", () => {
+    const result = carrierBlocksPairing(tests, [], { sireCustomer: true, damCustomer: true });
+    expect(result.blocking).toBe(false);
+    expect(result.carried).toEqual(["PHA"]);
+  });
+
+  it("does not block a clean pairing", () => {
+    expect(
+      carrierBlocksPairing([{ defect: "TH", status: "free" }], [], {
+        sireCustomer: false,
+        damCustomer: false,
+      }).blocking,
+    ).toBe(false);
+  });
+});
+
+describe("withCarriers", () => {
+  it("writes free and carrier, and takes unknown back to untested", () => {
+    const before: GeneticTest[] = [
+      { defect: "TH", status: "carrier" },
+      { defect: "M1", status: "carrier" },
+    ];
+    const after = withCarriers(before, { TH: "unknown", PHA: "free", DS: "carrier" });
+    expect(statusOf(after, "TH")).toBe("untested");
+    expect(statusOf(after, "PHA")).toBe("free");
+    expect(statusOf(after, "DS")).toBe("carrier");
+    // A defect that was not in the form is left alone.
+    expect(statusOf(after, "M1")).toBe("carrier");
   });
 });

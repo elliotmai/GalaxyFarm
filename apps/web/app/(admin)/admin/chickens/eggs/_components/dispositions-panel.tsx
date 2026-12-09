@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
@@ -57,7 +58,7 @@ const KIND_LABEL: Readonly<Record<EggDispositionKind, string>> = {
 const KIND_OPTIONS = EGG_DISPOSITIONS.map((kind) => ({ value: kind, label: KIND_LABEL[kind] }));
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 interface Draft {
@@ -141,7 +142,12 @@ export function DispositionsPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { quantity: "Could not save. Check the fields and try again." },
     );
   }

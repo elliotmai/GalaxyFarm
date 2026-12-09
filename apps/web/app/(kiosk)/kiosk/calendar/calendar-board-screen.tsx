@@ -107,7 +107,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
                 <h2 className="gf-kiosk-day__date">
                   <span className="gf-kiosk-day__name">{dayLabel(date, from)}</span>
                   <span className="gf-kiosk-day__sub">
-                    {date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                   </span>
                 </h2>
                 {dayEntries.length === 0 ? (
@@ -119,7 +119,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
                         <span className="gf-kiosk-day__time">
                           {entry.allDay
                             ? "All day"
-                            : entry.at.toLocaleTimeString(undefined, {
+                            : entry.at.toLocaleTimeString("en-US", {
                                 hour: "numeric",
                                 minute: "2-digit",
                               })}

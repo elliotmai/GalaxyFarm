@@ -1,6 +1,6 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
-import { isSellable } from "@/lib/cattle-sale";
+import { saleKind } from "@/lib/cattle-transfer";
 import { canRecordDeath, canTestFertility } from "@/lib/herd-events";
 
 /**
@@ -41,25 +41,50 @@ export function isLogKind(value: string | null | undefined): value is LogKind {
  * a note and a photo are both "anything else". Each pair shares step 2's
  * animals, and step 3 switches between the two without going back.
  */
+export const LOG_GROUPS = ["Animals", "Breeding", "Stock"] as const;
+export type LogGroup = (typeof LOG_GROUPS)[number];
+
+/**
+ * The tiles, in three groups (Animals, Breeding, Stock; audit flow "Log menu").
+ *
+ * Twelve tiles for fourteen kinds: heat and breeding are one trip to the cow, and
+ * a note and a photo are both "anything else". Each pair shares step 2's
+ * animals, and step 3 switches between the two without going back. The
+ * group is data only; the icons live with the flow so this module, which the
+ * shell imports, carries no markup.
+ */
 export const TILES: readonly {
   readonly kind: LogKind;
+  readonly group: LogGroup;
   readonly label: string;
   readonly hint: string;
   /** The other kinds this tile stands for, so a linked kind lights it. */
   readonly also?: readonly LogKind[];
 }[] = [
-  { kind: "treatment", label: "Treatment", hint: "Shot, drench, pour-on" },
-  { kind: "weight", label: "Weight", hint: "One or a run of animals" },
-  { kind: "feeding", label: "Feeding", hint: "Tick or log amounts" },
-  { kind: "calving", label: "Calving", hint: "Calf, ease, vigor" },
-  { kind: "heat", label: "Heat / breeding", hint: "Seen in heat, AI, bull", also: ["breeding"] },
-  { kind: "move", label: "Move", hint: "To a pen or pasture" },
-  { kind: "eggs", label: "Eggs", hint: "Today’s basket" },
-  { kind: "supplies", label: "Feed or supplies in", hint: "Restock the shed" },
-  { kind: "note", label: "Note or photo", hint: "Anything else", also: ["photo"] },
-  { kind: "sale", label: "Sale", hint: "Sold to a buyer" },
-  { kind: "death", label: "Death", hint: "Died or put down" },
-  { kind: "fertility", label: "Fertility test", hint: "Bull breeding exam" },
+  { kind: "treatment", group: "Animals", label: "Treatment", hint: "Shot, drench, pour-on" },
+  { kind: "weight", group: "Animals", label: "Weight", hint: "One or a run of animals" },
+  { kind: "move", group: "Animals", label: "Move", hint: "To a pen or pasture" },
+  {
+    kind: "note",
+    group: "Animals",
+    label: "Note or photo",
+    hint: "Anything else",
+    also: ["photo"],
+  },
+  { kind: "sale", group: "Animals", label: "Sale", hint: "Sold to a buyer" },
+  { kind: "death", group: "Animals", label: "Death", hint: "Died or put down" },
+  { kind: "calving", group: "Breeding", label: "Calving", hint: "Calf, ease, vigor" },
+  {
+    kind: "heat",
+    group: "Breeding",
+    label: "Heat / breeding",
+    hint: "Seen in heat, AI, bull",
+    also: ["breeding"],
+  },
+  { kind: "fertility", group: "Breeding", label: "Fertility test", hint: "Bull breeding exam" },
+  { kind: "eggs", group: "Stock", label: "Eggs", hint: "Today’s basket" },
+  { kind: "feeding", group: "Stock", label: "Feeding", hint: "Tick or log amounts" },
+  { kind: "supplies", group: "Stock", label: "Feed or supplies in", hint: "Restock the shed" },
 ];
 
 /** The heading for a kind, as step 2 and step 3 say it. */
@@ -122,7 +147,8 @@ export function eligible(kind: LogKind, animal: Animal): boolean {
     case "note":
       return onPlace;
     case "sale":
-      return isSellable(animal);
+      // A customer's cow is transferred to her new owner from the same step.
+      return saleKind(animal) !== undefined;
     case "death":
       return canRecordDeath(animal);
     case "fertility":

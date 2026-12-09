@@ -103,25 +103,32 @@ beforeEach(() => {
 const ZONE = "01ARZ3NDEKTSV4RRFFQ69G5Z01" as Ulid;
 
 describe("the animal page", () => {
-  it("leads with who she is and opens the Log for her from its buttons", () => {
+  it("leads with who she is and opens the Log for her from its buttons", async () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Daisy" })).toBeTruthy();
-    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.getAllByText("42").length).toBeGreaterThan(0);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
 
+    // Four tiles lead, chosen by her state; the rest sit under More.
     const actions = screen.getByRole("navigation", { name: "Log for this animal" });
-    const links = within(actions).getAllByRole("link");
-    // Eight links (Death shows for a live animal) and the camera — Photo goes straight to the photo pipeline.
-    expect(links).toHaveLength(8);
-    expect(within(actions).getByLabelText("Photo")).toBeTruthy();
+    expect(within(actions).getAllByRole("link")).toHaveLength(4);
+    expect(within(actions).getByRole("link", { name: /Heat/ }).getAttribute("href")).toBe(
+      `/admin/log?kind=heat&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this animal" });
+    // Death shows for a live animal; Photo is the camera and is not a link.
+    expect(within(more).getAllByRole("link")).toHaveLength(4);
+    expect(within(more).getByLabelText("Photo")).toBeTruthy();
     expect(
       within(actions)
         .getByRole("link", { name: /Treatment/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=treatment&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);
     expect(
-      within(actions)
+      within(more)
         .getByRole("link", { name: /Calving/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=calving&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);

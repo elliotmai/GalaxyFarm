@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import { Button, Select, TextArea, TextInput, useToast } from "@galaxy-farm/ui";
@@ -16,6 +17,7 @@ import {
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
+import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
 
@@ -33,7 +35,8 @@ import { todayInput } from "@/lib/date-input";
  * one — and both are used to log the same basket.
  */
 
-const STEPS = [1, 2, 6, 12] as const;
+/** The three big steps on the board (redesign: the eggs board, +1 +6 +12). */
+const STEPS = [1, 6, 12] as const;
 
 function todayValue(): string {
   return todayInput();
@@ -54,6 +57,7 @@ export function CollectPanel({
   const { show } = useToast();
 
   const live = flocks.filter((flock) => flock.active);
+  const labels = flockPickerLabels(live);
 
   const [flockId, setFlockId] = useState<string>("");
   const [collectedOn, setCollectedOn] = useState(todayValue);
@@ -138,7 +142,12 @@ export function CollectPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { total: "Could not save that. Check the fields and try again." },
     );
   }
@@ -166,10 +175,12 @@ export function CollectPanel({
             <Select
               label="Flock"
               value={chosen}
-              placeholder="Whole place"
               options={[
                 { value: "", label: "Whole place" },
-                ...live.map((flock) => ({ value: flock.id, label: flock.name })),
+                ...live.map((flock) => ({
+                  value: flock.id,
+                  label: labels.get(flock.id) ?? flock.name,
+                })),
               ]}
               error={errors["flockId"]}
               onChange={(event) => setFlockId(event.target.value)}
@@ -199,24 +210,33 @@ export function CollectPanel({
         </div>
 
         {rows.length > 0 ? null : (
-          <div className="flex flex-wrap items-center gap-2">
+          // Four big targets across the phone: one off, then the steps. Each
+          // is at least 56px tall, well past the 44px touch minimum, so a
+          // basket can be counted with gloves or wet hands.
+          <div className="grid grid-cols-4 gap-2">
+            <Button
+              onClick={() => setTally(Math.max(0, tally - 1))}
+              disabled={tally === 0}
+              aria-label="Take one off"
+              className="h-14 text-xl font-semibold"
+            >
+              −1
+            </Button>
             {STEPS.map((step) => (
               <Button
                 key={step}
                 variant="primary"
                 onClick={() => setTally(tally + step)}
                 aria-label={`Add ${step}`}
+                className="h-14 text-xl font-semibold gf-press"
               >
                 +{step}
               </Button>
             ))}
-            <Button
-              onClick={() => setTally(Math.max(0, tally - 1))}
-              disabled={tally === 0}
-              aria-label="Take one off"
-            >
-              −1
-            </Button>
+          </div>
+        )}
+        {rows.length > 0 ? null : (
+          <div className="flex justify-end">
             <Button variant="ghost" onClick={startOver} disabled={tally === 0}>
               Start over
             </Button>
@@ -251,9 +271,13 @@ export function CollectPanel({
         </details>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" busy={busy} disabled={total === 0}>
+          <Button type="submit" variant="primary" block busy={busy} disabled={total === 0}>
             Log {total} egg{total === 1 ? "" : "s"}
           </Button>
+          {/* A disabled button says why, beside it. */}
+          {total === 0 ? (
+            <span className="text-sm text-muted">Count the eggs first, then log them.</span>
+          ) : null}
           {/* Adds rather than replaces — said, so a second basket is not
               mistaken for a correction of the first. */}
           {alreadyToday === 0 ? null : (

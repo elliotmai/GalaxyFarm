@@ -20,6 +20,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -48,16 +49,36 @@ const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function CalvingDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+export function CalvingDetails({
+  propertyId,
+  actorId,
+  animals,
+  onSaved,
+  onCalved,
+  damLabel,
+  customerCalf = false,
+}: DetailsProps & {
+  /** Told the calf that was created, so a caller can act on it (a customer's note). */
+  readonly onCalved?: ((calf: Animal) => void) | undefined;
+  /** The cow as the screen names her (her owner's name), in place of the bare name. */
+  readonly damLabel?: string | undefined;
+  /**
+   * A customer's calf: no tag is suggested, since ours are a different series.
+   * Tag is optional, and color is asked instead when the calf has no tag yet.
+   */
+  readonly customerCalf?: boolean | undefined;
+}) {
   const query = { propertyId };
   const gestationDays = useGestationDays(propertyId);
   const { records: everyone } = useRecords<Animal>("animals", query);
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const record = useRecordCalving(propertyId, actorId);
+  // A customer's cow reads as her owner names her ("Waller 52"), not bare "Unnamed".
+  const label = useAnimalLabel(propertyId);
   const animalsApi = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const { show } = useToast();
 
@@ -76,6 +97,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
   const [notes, setNotes] = useState("");
   const [tagTouched, setTagTouched] = useState(false);
   const [calfTag, setCalfTag] = useState("");
+  const [calfColor, setCalfColor] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -85,7 +107,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
   // Prefilled, not imposed — the same rule as the calving screen: the tag
   // follows the date until somebody types in it.
   useEffect(() => {
-    if (tagTouched) return;
+    if (tagTouched || customerCalf) return;
     setCalfTag(suggestedCalfTag(tagsInUse, atNoon(date)));
   }, [tagsInUse, date, tagTouched]);
 
@@ -96,8 +118,12 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
       return;
     }
     const liveCalf = vigor !== "stillborn";
-    if (liveCalf && calfTag.trim() === "") {
+    if (liveCalf && !customerCalf && calfTag.trim() === "") {
       setError("Give the calf a tag — an animal with no tag and no name cannot be found later");
+      return;
+    }
+    if (liveCalf && customerCalf && calfTag.trim() === "" && calfColor.trim() === "") {
+      setError("Give her color, or her tag once she has one, so the calf can be found");
       return;
     }
     if (assisted && ease === 1) {
@@ -119,6 +145,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
           ...(assistDetail.trim() === "" ? {} : { assistDetail: assistDetail.trim() }),
           ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
           calfTag: calfTag.trim(),
+          ...(customerCalf && calfColor.trim() !== "" ? { calfColor: calfColor.trim() } : {}),
         },
         { dam, breedings, calvings },
       );
@@ -128,6 +155,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
         return;
       }
 
+      if (result.calf !== undefined) onCalved?.(result.calf);
       onSaved({
         headline: "Saved for 1 animal",
         detail: result.message,
@@ -135,12 +163,13 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
           <AfterCalving
             outcome={result}
             dam={dam}
+            damName={label(dam)}
             onDamLevel={async (level) => {
               await animalsApi.update(dam.id, {
                 safetyLevel: level,
                 safetyNotes: `Calf at side since ${formatDate(new Date())} — protective. Clear this when the calf is weaned.`,
               } as Partial<Animal>);
-              show({ message: `${displayName(dam)} raised to level ${level}` });
+              show({ message: `${label(dam)} raised to level ${level}` });
             }}
           />
         ),
@@ -153,7 +182,7 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
   return (
     <DetailsForm
       title="Calving"
-      who={whoLine(animals)}
+      who={damLabel ?? (dam === undefined ? whoLine(animals) : label(dam))}
       onSubmit={() => void submit()}
       submitLabel="Save calving"
       busy={busy}
@@ -204,14 +233,23 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
               ]}
             />
             <TextInput
-              label="Calf tag"
+              label={customerCalf ? "Calf tag (optional)" : "Calf tag"}
               value={calfTag}
               onChange={(event) => {
                 setTagTouched(true);
                 setCalfTag(event.target.value);
               }}
-              required
+              required={!customerCalf}
+              hint={customerCalf ? "Leave blank until the calf has a tag." : undefined}
             />
+            {customerCalf ? (
+              <TextInput
+                label="Calf color"
+                value={calfColor}
+                onChange={(event) => setCalfColor(event.target.value)}
+                hint="Used to find the calf until it has a tag."
+              />
+            ) : null}
           </>
         )}
         <TextInput
@@ -248,10 +286,13 @@ export function CalvingDetails({ propertyId, actorId, animals, onSaved }: Detail
 function AfterCalving({
   outcome,
   dam,
+  damName,
   onDamLevel,
 }: {
   readonly outcome: CalvingOutcome;
   readonly dam: Animal;
+  /** The cow as the screen names her, with her owner's name for a customer's cow. */
+  readonly damName: string;
   readonly onDamLevel: (level: SafetyLevel) => Promise<void>;
 }) {
   const [done, setDone] = useState(false);
@@ -270,8 +311,8 @@ function AfterCalving({
       {suggested === undefined || suggested <= dam.safetyLevel || done ? null : (
         <div className="flex flex-col gap-3 rounded-density bg-raised p-density">
           <p className="text-sm text-ink">
-            {displayName(dam)} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests
-            level {suggested} until weaning.
+            {damName} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests level{" "}
+            {suggested} until weaning.
           </p>
           <span className="flex flex-wrap gap-2">
             <Button onClick={() => void onDamLevel(suggested).then(() => setDone(true))}>

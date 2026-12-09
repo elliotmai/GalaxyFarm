@@ -20,6 +20,7 @@ import {
   hasCalved,
   isInCalvingWindow,
   namesASire,
+  sireUnknown,
   ourBreedings,
   pregCheckDue,
   projectedDueDate,
@@ -162,13 +163,18 @@ describe("breedingRecordSchema", () => {
     expect(breedingRecordSchema.safeParse(breeding()).success).toBe(true);
   });
 
-  it("refuses a natural service naming no bull at all", () => {
-    const result = breedingRecordSchema.safeParse({
+  it("saves a natural service naming no bull at all, with the sire unknown", () => {
+    // Eli, 2026-12-07: bred with no bull picked is saved and flagged, and the
+    // due date still shows.
+    const record = {
       ...breeding(),
-      method: "natural",
+      method: "natural" as const,
       sireExternalId: undefined,
-    });
-    expect(result.success).toBe(false);
+    };
+    const result = breedingRecordSchema.safeParse(record);
+    expect(result.success).toBe(true);
+    expect(sireUnknown(record)).toBe(true);
+    expect(projectedDueDate(record).getTime()).toBeGreaterThan(record.date.getTime());
   });
 
   it("takes a natural service by a bull who is only named", () => {
@@ -183,15 +189,16 @@ describe("breedingRecordSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("refuses an AI breeding that says nothing about the sire", () => {
-    // Nothing at all, not even a name: the calf cannot be pedigreed and
-    // nobody can say later what it was out of.
-    const result = breedingRecordSchema.safeParse({
+  it("saves an AI breeding that says nothing about the sire, flagged unknown", () => {
+    // Nothing at all, not even a name: the calf is pedigreed later, when the
+    // sire is picked. Refusing it left a cow bred with no due date anywhere.
+    const record = {
       ...breeding(),
       sireExternalId: undefined,
       semenInventoryId: undefined,
-    });
-    expect(result.success).toBe(false);
+    };
+    expect(breedingRecordSchema.safeParse(record).success).toBe(true);
+    expect(sireUnknown(record)).toBe(true);
   });
 
   it("takes an AI breeding whose sire is only a name", () => {
@@ -208,14 +215,14 @@ describe("breedingRecordSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("does not take a blank name as an answer", () => {
-    const result = breedingRecordSchema.safeParse({
+  it("does not count a blank name as an answer", () => {
+    const record = {
       ...breeding(),
       sireExternalId: undefined,
       semenInventoryId: undefined,
       sireName: "   ",
-    });
-    expect(result.success).toBe(false);
+    };
+    expect(sireUnknown(record)).toBe(true);
   });
 
   it("accepts an AI breeding identified by the straw alone", () => {

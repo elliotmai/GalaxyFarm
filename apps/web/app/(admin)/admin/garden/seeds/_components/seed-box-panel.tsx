@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -11,6 +12,8 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -130,7 +133,12 @@ export function SeedBoxPanel({
     // §4.5 clause 2: on the field, not in a banner over the form.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { varietyId: "Could not save. Check the fields and try again." },
     );
   }
@@ -205,9 +213,14 @@ export function SeedBoxPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [cropFilter, setCropFilter] = useState("");
+  // In the hash: `stock` (the chip), `q` (search), `crop` (the crop select).
+  const [filter, setFilter] = useHashTab<string>("stock", ["", "stale", "empty"], "");
+  const [search, setSearch] = useHashSearch("q");
+  const [cropFilter, setCropFilter] = useHashTab<string>(
+    "crop",
+    ["", ...crops.map((crop) => crop.id as string)],
+    "",
+  );
 
   if (loading) return <p className="text-muted">Loading the seed box…</p>;
 

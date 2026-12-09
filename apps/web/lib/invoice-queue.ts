@@ -1,5 +1,5 @@
 import type { GroupDropOff, GroupInvoice, InvoiceStatus } from "@galaxy-farm/module-cattle";
-import { draftTotalCents } from "@galaxy-farm/module-cattle";
+import { cowsStillHere, draftTotalCents } from "@galaxy-farm/module-cattle";
 
 /**
  * The queues on the Invoice drafts screen (Eli, 2026-12-05).
@@ -65,4 +65,15 @@ export function pickedUpWithoutDraft(
     .filter((drop) => drop.deletedAt === undefined)
     .filter((drop) => (drop.pickedUpOn?.getTime() ?? 0) >= oldest && !billed.has(drop.id))
     .sort((a, b) => (a.pickedUpOn?.getTime() ?? 0) - (b.pickedUpOn?.getTime() ?? 0));
+}
+
+/**
+ * Is the pick-up behind this draft complete: its drop-off is picked up and no
+ * cow of it is still on the farm? A customer-only draft has no pick-up behind
+ * it, so it is never ready to tell. Gates "Tell them it is ready".
+ */
+export function pickUpComplete(draft: GroupInvoice, drops: readonly GroupDropOff[]): boolean {
+  if (draft.dropOffId === undefined) return false;
+  const drop = drops.find((candidate) => candidate.id === draft.dropOffId);
+  return drop !== undefined && drop.pickedUpOn !== undefined && cowsStillHere(drop).length === 0;
 }

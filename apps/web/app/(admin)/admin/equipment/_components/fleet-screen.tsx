@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Button, EmptyState, PageBody, Pill, PlusIcon, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PlusIcon, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Money, type Ulid } from "@galaxy-farm/core";
 import {
   latestReadings,
@@ -23,6 +23,7 @@ import { useRecords } from "@/lib/local/use-records";
 import { ChipRow, FilteredLine, KitHeader, KitList, KitRow } from "./kit-controls";
 import { MachineForm } from "./machine-form";
 import { useMachineRemoval } from "./machine-removal";
+import { StatusPill } from "./kit-controls";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -30,7 +31,7 @@ import { useMachineRemoval } from "./machine-removal";
  * which on a list of a few hundred rows, dated twice a row, was most of the
  * time a save spent re-rendering the list behind its panel.
  */
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * The fleet (spec §5.6, §7's `/admin/equipment`).
@@ -176,20 +177,14 @@ export function FleetScreen({
    */
   function chipFor(machine: Equipment) {
     const late = (dueByEquipment.get(machine.id) ?? []).filter((entry) => entry.overdue).length;
-    if (machine.status === "down")
-      return (
-        <Pill tone="danger" dot>
-          Down
-        </Pill>
-      );
+    if (machine.status === "down") return <StatusPill tone="danger">Down</StatusPill>;
     if (machine.status !== "in_service")
-      return <Pill tone={STATUS_TONE[machine.status]}>{machine.status.replace(/_/g, " ")}</Pill>;
-    if (late > 0)
       return (
-        <Pill tone="danger" dot>
-          {late} overdue
-        </Pill>
+        <StatusPill tone={STATUS_TONE[machine.status]}>
+          {machine.status.replace(/_/g, " ")}
+        </StatusPill>
       );
+    if (late > 0) return <StatusPill tone="danger">{`${late} overdue`}</StatusPill>;
     return null;
   }
 

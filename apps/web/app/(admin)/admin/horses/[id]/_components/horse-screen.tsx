@@ -8,9 +8,11 @@ import {
   Button,
   DetailList,
   EmptyState,
+  PageHeader,
   PageBody,
   SafetyBadge,
   Section,
+  StatusChip,
   optionLabel,
 } from "@galaxy-farm/ui";
 import {
@@ -25,6 +27,7 @@ import {
 } from "@galaxy-farm/core";
 import {
   ALL_HEALTH_RECORD_TYPES,
+  boosterDue,
   type HealthRecord,
   type HealthRecordType,
   type WeightRecord,
@@ -118,11 +121,15 @@ export function HorseScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that horse" />
         <EmptyState
           title="No horse by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/horses" className="text-action underline">
+            <Link
+              href="/admin/horses"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the herd
             </Link>
           }
@@ -168,6 +175,13 @@ export function HorseScreen({
     now: asOf,
   };
   const ahead = comingUp(timeline);
+  // The farrier's next visit is the one a horse's record says is due. Two
+  // weeks' lead, so the chip appears before the visit is late.
+  const farrierNext = boosterDue(
+    health.filter((record) => record.animalId === horse.id && record.type === "farrier"),
+    asOf,
+    14,
+  )[0];
   const past = [...history(timeline), ...noteRows(horse)].sort(
     (left, right) => right.date.getTime() - left.date.getTime(),
   );
@@ -185,9 +199,16 @@ export function HorseScreen({
         badge={horse.tagNumber ?? "Horse"}
         title={name}
         chip={
-          horse.safetyLevel >= 4 ? (
-            <SafetyBadge level={horse.safetyLevel} size="compact" />
-          ) : undefined
+          <>
+            {horse.safetyLevel >= 4 ? (
+              <SafetyBadge level={horse.safetyLevel} size="compact" />
+            ) : null}
+            {farrierNext === undefined ? null : farrierNext.overdue ? (
+              <StatusChip kind="overdue" label="Farrier overdue" />
+            ) : (
+              <StatusChip kind="due" label="Farrier due" />
+            )}
+          </>
         }
         facts={line}
       >
@@ -216,32 +237,37 @@ export function HorseScreen({
         </ActionButton>
       </ActionGrid>
 
+      {/* Four tiles for the day-to-day; the rest waits under More. */}
       <ActionGrid label="Health and weight">
-        <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
-          Shot
-        </ActionButton>
-        <ActionButton
-          icon="medicine"
-          onClick={() => setPanel({ kind: "visit", type: "treatment" })}
-        >
-          Medicine
-        </ActionButton>
-        <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
-          Worming
-        </ActionButton>
-        <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
-          Vet visit
-        </ActionButton>
         <ActionButton icon="treatment" onClick={() => setPanel({ kind: "visit", type: "farrier" })}>
           Farrier
         </ActionButton>
-        <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
-          Dental
+        <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
+          Shot
+        </ActionButton>
+        <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
+          Worming
         </ActionButton>
         <ActionButton icon="weight" onClick={() => setPanel({ kind: "weight" })}>
           Weight
         </ActionButton>
       </ActionGrid>
+      <MoreDisclosure label="Medicine, vet visit, dental">
+        <ActionGrid label="More health records">
+          <ActionButton
+            icon="medicine"
+            onClick={() => setPanel({ kind: "visit", type: "treatment" })}
+          >
+            Medicine
+          </ActionButton>
+          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
+            Vet visit
+          </ActionButton>
+          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
+            Dental
+          </ActionButton>
+        </ActionGrid>
+      </MoreDisclosure>
 
       <ComingUpSection rows={ahead} />
 
@@ -277,7 +303,7 @@ export function HorseScreen({
                 value:
                   horse.dob === undefined
                     ? undefined
-                    : `${horse.dob.toLocaleDateString()}${horse.dobIsEstimate ? " (estimated)" : ""}`,
+                    : `${horse.dob.toLocaleDateString("en-US")}${horse.dobIsEstimate ? " (estimated)" : ""}`,
               },
               { label: "Status", value: optionLabel(horse.status) },
               { label: "Ownership", value: horse.ownership === "own" ? "Ours" : "Client" },

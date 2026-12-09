@@ -15,6 +15,7 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -56,6 +57,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
       ? (live[0]?.id ?? "")
       : flockId;
   const chosenFlock = live.find((flock) => flock.id === chosen);
+  const labels = flockPickerLabels(live);
 
   // Once a breakdown exists it *is* the total — never asked for twice.
   const total = rows.length === 0 ? tally : breakdownSum(rows);
@@ -111,7 +113,10 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
             value={chosen}
             options={[
               { value: "", label: "Whole place" },
-              ...live.map((flock) => ({ value: flock.id, label: flock.name })),
+              ...live.map((flock) => ({
+                value: flock.id,
+                label: labels.get(flock.id) ?? flock.name,
+              })),
             ]}
             onChange={(event) => setFlockId(event.target.value)}
           />

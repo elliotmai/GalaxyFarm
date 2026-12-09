@@ -42,6 +42,26 @@ export const HORN_STATUSES = ["polled", "horned", "scurred", "dehorned"] as cons
 export type HornStatus = (typeof HORN_STATUSES)[number];
 
 /**
+ * The structure notes the old records kept per animal (Sheet7): whether she
+ * carries a high tail head, and how her calves size, her depth and her length
+ * are described. Free words for the last three, as the records wrote them
+ * ("Average/Tall", "Tight").
+ */
+export interface CattleStructure {
+  readonly highTailHead?: boolean | undefined;
+  readonly calfSize?: string | undefined;
+  readonly depth?: string | undefined;
+  readonly length?: string | undefined;
+}
+
+export const cattleStructureSchema = z.object({
+  highTailHead: z.boolean().optional(),
+  calfSize: z.string().trim().max(40).optional(),
+  depth: z.string().trim().max(40).optional(),
+  length: z.string().trim().max(40).optional(),
+});
+
+/**
  * One line of a breed makeup.
  *
  * Percentages, not fractions, because "½ Maine ¼ Chi ¼ Shorthorn" is written
@@ -110,6 +130,16 @@ export interface CattleProfile extends BaseRecord {
    * dismiss is one people learn to ignore.
    */
   readonly weanedOn?: Date | undefined;
+  /**
+   * Structure notes from the old records. Optional on every animal, ours and
+   * customers' alike; a blank means nobody has looked yet.
+   */
+  readonly structure?: CattleStructure | undefined;
+  /** Embryo-transferred, when known. Fallback; see `embryoOf` in herd-papers. */
+  readonly embryo?: boolean | undefined;
+  readonly embryoTransferOn?: Date | undefined;
+  /** Birth weight in pounds, for an animal not born here. */
+  readonly birthWeightLb?: number | undefined;
   /**
    * The cow actually raising this calf, when she is not the one who calved it.
    *
@@ -205,6 +235,10 @@ export const cattleProfileSchema = baseRecordSchema
     markings: z.string().max(500).optional(),
     registrations: z.array(registrationSchema),
     weanedOn: z.coerce.date().optional(),
+    structure: cattleStructureSchema.optional(),
+    embryo: z.boolean().optional(),
+    embryoTransferOn: z.coerce.date().optional(),
+    birthWeightLb: z.number().positive().max(200, "That is not a birth weight").optional(),
     raisedById: ulidSchema.optional(),
     sire: parentRefSchema.optional(),
     dam: parentRefSchema.optional(),

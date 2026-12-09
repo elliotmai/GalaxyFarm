@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { DotsThree, Trash } from "@phosphor-icons/react/dist/ssr";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -11,10 +12,10 @@ import {
   Modal,
   PageBody,
   PageHeader,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  StatusChip,
   TextInput,
   toOptions,
   useConfirmDelete,
@@ -56,7 +57,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function CattleRoadmapScreen({
@@ -277,13 +278,16 @@ export function CattleRoadmapScreen({
                       ]}
                       chip={
                         plan.planStatus === "realized" ? (
-                          <Pill tone="calm">
-                            {plan.realizedAt === undefined
-                              ? "Bred"
-                              : `Bred ${formatDate(plan.realizedAt)}`}
-                          </Pill>
+                          <StatusChip
+                            kind="done"
+                            label={
+                              plan.realizedAt === undefined
+                                ? "Bred"
+                                : `Bred ${formatDate(plan.realizedAt)}`
+                            }
+                          />
                         ) : plan.planStatus === "abandoned" ? (
-                          <Pill tone="neutral">Set aside</Pill>
+                          <StatusChip kind="neutral" label="Set aside" />
                         ) : undefined
                       }
                     >
@@ -559,7 +563,7 @@ function AddPlan({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

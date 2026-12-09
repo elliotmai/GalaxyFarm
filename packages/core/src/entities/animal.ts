@@ -110,11 +110,15 @@ export const TAG_COLOR_LABELS: Readonly<Record<TagColor, string>> = {
  * Her horns, as the crew says it: "Horned Brahman" (Eli, 2026-12-03). Left
  * blank when nobody has said.
  */
-export const HORNS = ["horned", "polled", "dehorned"] as const;
+// The same H/S/P words as the cattle profile's hornStatus (horned, scurred,
+// polled), plus dehorned for records that already say so. A text column, so
+// no migration is needed to accept scurred.
+export const HORNS = ["horned", "scurred", "polled", "dehorned"] as const;
 export type Horns = (typeof HORNS)[number];
 
 export const HORNS_LABELS: Readonly<Record<Horns, string>> = {
   horned: "Horned",
+  scurred: "Scurred",
   polled: "Polled",
   dehorned: "Dehorned",
 };
@@ -313,10 +317,19 @@ export const animalSchema = baseRecordSchema
     },
   ) as unknown as z.ZodType<Animal>;
 
-/** Age in whole days, or undefined when the birth date is unknown. */
+/**
+ * Age in whole calendar days, or undefined when the birth date is unknown.
+ *
+ * Counted between calendar dates, not elapsed hours: a date-only birth date is
+ * stored at midday, so an elapsed-time floor reads a calf born the 5th as one
+ * day old at 9 am on the 7th. Both sides are read in local time, as the
+ * kernel's day arithmetic is.
+ */
 export function ageInDays(animal: Pick<Animal, "dob">, now: Date): number | undefined {
   if (animal.dob === undefined) return undefined;
-  return Math.floor((now.getTime() - animal.dob.getTime()) / 86_400_000);
+  const born = Date.UTC(animal.dob.getFullYear(), animal.dob.getMonth(), animal.dob.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((today - born) / 86_400_000);
 }
 
 export function ageInMonths(animal: Pick<Animal, "dob">, now: Date): number | undefined {
@@ -350,14 +363,15 @@ export function displayNameOr(
 
 /**
  * An untagged, unnamed animal by how she looks: "blue tag" when she has a tag
- * with no number on file, otherwise her color and marks ("red horned").
+ * with no number on file, otherwise her color and marks as they were typed
+ * ("Red Horned"). Never lowercased: the color is the farm's word for her.
  */
 function lookName(
   animal: Pick<Animal, "tagColor"> & Partial<Pick<Animal, "color" | "marks">>,
 ): string {
   if (animal.tagColor !== undefined) return `${animal.tagColor} tag`;
   return [animal.color, animal.marks]
-    .map((part) => part?.trim().toLowerCase() ?? "")
+    .map((part) => part?.trim() ?? "")
     .filter((part) => part !== "")
     .join(" ");
 }
@@ -428,11 +442,12 @@ export function composeName(
 
 /**
  * How a customer's animal is named in a list (Eli, 2026-12-03): by the pieces
- * picked for her, or by default her tag color and number, "Green 75". With
- * no tag color on file a bare number says too little, so she goes by her
- * owner's last name first, "Waller 52"; an untagged one by her owner's last
- * name and her tag color or how she looks: "Haney blue tag", "Morrison
- * horned heifer".
+ * picked for her, or by default her owner's last name and her tag color and
+ * number, "Waller Green 75" (customer cattle always carry their owner, so a
+ * tag that repeats across owners still says whose cow it is). With no tag
+ * color on file a bare number says too little, so she goes by her owner's last
+ * name, "Waller 52"; an untagged one by her owner's last name and her tag color
+ * or how she looks: "Haney blue tag", "Morrison horned heifer".
  *
  * Our own animals read as `displayName` does unless pieces were picked for
  * them, and so does a customer's whose owner is not known here. `owner` may
@@ -449,7 +464,8 @@ export function ownedName(animal: NamedAnimal, owner: OwnerNames | string | unde
   const own = displayNameOr(animal, lookName(animal));
   if (animal.ownership !== "client") return own === "" ? "Unnamed" : own;
   if (clean(animal.tagNumber) !== "" && animal.tagColor !== undefined) {
-    return composeName(animal, DEFAULT_NAME_PARTS, names);
+    const tagged = composeName(animal, DEFAULT_NAME_PARTS, undefined);
+    return surname === "" ? tagged : `${surname} ${tagged}`;
   }
   if (clean(animal.callName) !== "" && own === "") return clean(animal.callName);
   if (surname === "") return own === "" ? "Unnamed" : own;
@@ -502,6 +518,9 @@ export function herdClash<T extends HerdKeyFields & Pick<Animal, "id" | "deleted
   selfId?: Ulid,
 ): T | undefined {
   if (keyPart(candidate.color) === "") return undefined;
+  // The tag is what says which cow is meant. Without one, two cows of a color
+  // are not a clash: a cow with no tag yet is not a repeat of anyone.
+  if (keyPart(candidate.tagNumber) === "") return undefined;
   const key = herdKey(candidate);
   return animals.find(
     (animal) =>

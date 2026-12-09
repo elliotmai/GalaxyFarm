@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { Pill, Button, Modal } from "@galaxy-farm/ui";
+import { Pill, Button, Modal, StatusChip } from "@galaxy-farm/ui";
+import type { Ulid } from "@galaxy-farm/core";
 
 import { useSync } from "@/app/_components/sync-provider";
 import { deviceId } from "@/lib/local/device-id";
@@ -42,11 +43,32 @@ function pillFor(state: ReturnType<typeof useSync>): Pill {
   return { label: "Up to date", tone: "calm" };
 }
 
-export function SyncStatus({ quiet = false }: { readonly quiet?: boolean }) {
+/** The dot's colour, by the same tone the pill uses. The word is in the name. */
+const DOT_TEXT: Readonly<Record<Tone, string>> = {
+  calm: "text-calm",
+  action: "text-action",
+  danger: "text-danger",
+  neutral: "text-muted",
+};
+
+/**
+ * `variant="dot"` is the phone bar's: only a coloured dot in a 44px target, with
+ * the full state in its accessible name and in the sheet it opens. The bar has
+ * a back label to show, and a pill would squeeze it to "A…". `quiet` keeps the
+ * old phone behaviour (a dot only while all is well).
+ */
+export function SyncStatus({
+  quiet = false,
+  variant = "pill",
+}: {
+  readonly quiet?: boolean;
+  readonly variant?: "pill" | "dot";
+}) {
   const sync = useSync();
   const [open, setOpen] = useState(false);
   const pill = pillFor(sync);
   const allWell = pill.label === "Up to date";
+  const dot = variant === "dot";
 
   return (
     <>
@@ -55,9 +77,18 @@ export function SyncStatus({ quiet = false }: { readonly quiet?: boolean }) {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Sync: ${pill.label}. Show details`}
-        className="inline-flex min-h-target items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+        className={
+          dot
+            ? "inline-flex min-h-target min-w-target items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+            : "inline-flex min-h-target items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+        }
       >
-        {quiet && allWell ? (
+        {dot ? (
+          <span
+            aria-hidden="true"
+            className={`h-2.5 w-2.5 rounded-full bg-current ${DOT_TEXT[pill.tone]}`}
+          />
+        ) : quiet && allWell ? (
           <span className="flex min-h-target w-8 items-center justify-center">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-calm" />
           </span>
@@ -119,12 +150,26 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
     }
   }
 
+  /**
+   * One row's Try again: put that one change back in line, then send. The
+   * set-aside footer button does the same for every refused change at once.
+   * Photos wait in their own queue, so they are revived there.
+   */
+  async function tryAgain(item: WaitingItem) {
+    if (store === undefined) return;
+    await run(async () => {
+      if (item.how === "photo") await store.photoQueue.revive([item.id as Ulid]);
+      else await store.outbox.revive([item.id as Ulid]);
+      await sync.syncNow();
+    });
+  }
+
   const facts = [
     [
       "Last synced",
       sync.lastSyncedAt === undefined
         ? "Not yet on this device"
-        : `${ago(sync.lastSyncedAt, now)} · ${sync.lastSyncedAt.toLocaleTimeString(undefined, {
+        : `${ago(sync.lastSyncedAt, now)} · ${sync.lastSyncedAt.toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
           })}`,
@@ -152,7 +197,7 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
             disabled={busy || syncing}
             onClick={() => void run(sync.syncNow)}
           >
-            {syncing ? "Syncing…" : "Sync now"}
+            {syncing ? "Sending…" : "Send all now"}
           </Button>
         </div>
       }
@@ -174,8 +219,8 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
         </dl>
 
         {items === undefined || items.length === 0 ? null : (
-          <section aria-label="Waiting on this device" className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-ink">On this device, not yet sent</h3>
+          <section aria-label="Changes not sent" className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-ink">Changes not sent</h3>
             <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
               {items.slice(0, 30).map((item) => (
                 <li key={item.id} className="flex flex-col gap-0.5 px-3 py-2">
@@ -184,7 +229,7 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
                       {item.what}
                       {item.name === undefined ? "" : ` · ${item.name}`}
                     </span>
-                    {item.stuck ? <Pill tone="danger">Set aside</Pill> : null}
+                    {item.stuck ? <StatusChip kind="danger" label="Set aside" /> : null}
                   </span>
                   <span className="text-xs text-muted">
                     {item.how} · {ago(item.queuedAt, now)}
@@ -193,6 +238,17 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
                         nothing the Connection line has not. */}
                     {item.stuck && item.reason !== undefined ? ` · ${item.reason}` : ""}
                   </span>
+                  {item.stuck || item.reason !== undefined ? (
+                    <div className="pt-1">
+                      <Button
+                        disabled={busy || syncing}
+                        onClick={() => void tryAgain(item)}
+                        aria-label={`Try again: ${item.what}${item.name === undefined ? "" : ` ${item.name}`}`}
+                      >
+                        Try again
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -1,8 +1,16 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
-import { Button, DataTable, EmptyState, Pill, Select, type Column } from "@galaxy-farm/ui";
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  Pill,
+  Select,
+  type Column,
+  useHashTab,
+} from "@galaxy-farm/ui";
 import {
   displayName,
   type Animal,
@@ -267,7 +275,13 @@ export function CostPerHeadTab({
   /** Names customers' cattle the way the farm says them. */
   readonly labelOf?: (animal: Animal) => string;
 }) {
-  const [days, setDays] = useState(30);
+  // The window is `days` in the hash: 30 is the default and writes nothing.
+  const [daysValue, setDaysValue] = useHashTab<string>(
+    "days",
+    PERIODS.map((entry) => entry.value),
+    "30",
+  );
+  const days = Number(daysValue);
 
   const allocations = useMemo(
     () => allocateFeedCost({ plans, purchases, feeds, animals: scopes, days }),
@@ -347,9 +361,9 @@ export function CostPerHeadTab({
         <Select
           label="Over"
           hideLabel
-          value={String(days)}
+          value={daysValue}
           options={PERIODS.map((period) => ({ value: period.value, label: period.label }))}
-          onChange={(event) => setDays(Number(event.target.value))}
+          onChange={(event) => setDaysValue(event.target.value)}
         />
       </div>
 

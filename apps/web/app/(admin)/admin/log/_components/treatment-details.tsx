@@ -44,7 +44,7 @@ import {
  */
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
@@ -114,7 +114,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
     if (chosenMed !== undefined && isExpired(chosenMed, new Date()) && expiredOk !== chosenMed.id) {
       setExpiredOk(chosenMed.id);
       setError(
-        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString()}. Check the bottle; save again to give it anyway.`,
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString("en-US")}. Check the bottle; save again to give it anyway.`,
       );
       return;
     }

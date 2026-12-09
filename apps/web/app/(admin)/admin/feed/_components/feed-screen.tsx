@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { PageBody, Tabs, useToast } from "@galaxy-farm/ui";
+import { PageBody, Tabs, useHashTab, useToast } from "@galaxy-farm/ui";
+import { useLegacyQuery } from "@/lib/use-hash-state";
 import {
   choreDaySheet,
   startOfDay,
@@ -18,8 +19,8 @@ import {
 } from "@galaxy-farm/core";
 
 import {
+  feedProjectionWithPastUse,
   herdDemand,
-  projectFeed,
   type ConsumptionKind,
   type FeedConsumption,
   type FeedPurchase,
@@ -32,12 +33,14 @@ import { toggleChore } from "@/lib/chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
+import { useHayProjection } from "@/lib/hay-projection";
 import { useRecords } from "@/lib/local/use-records";
 
 import { KitHeader } from "../../equipment/_components/kit-controls";
 import { feedUsage, line } from "./feed-format";
 import { PurchaseForm, TypeForm, UseForm, useFeedRemovals } from "./feed-forms";
 import { PlanView } from "./feed-plan";
+import { HayPanel } from "./hay-panel";
 import { isLow, ShedView } from "./feed-shed";
 import { TodayView } from "./feed-today";
 import { CostPerHeadTab, PurchasesTab, TypesTab, UsedTab } from "./feed-views";
@@ -99,12 +102,9 @@ type Panel =
 export function FeedScreen({
   propertyId,
   actorId,
-  initialView = "today",
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
-  /** `?view=plan` — how Cattle › Feed plans links straight to the plans. */
-  readonly initialView?: FeedView | undefined;
 }) {
   const query = { propertyId };
   const { records: feeds, loading } = useRecords<FeedType>("feedTypes", query);
@@ -117,7 +117,14 @@ export function FeedScreen({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const label = useAnimalLabel(propertyId);
 
-  const [view, setView] = useState<FeedView>(initialView);
+  // The segment lives in the hash (`view=plan`, decision 79). `?view=plan`, how
+  // Cattle › Feed plans linked here, is carried over on arrival.
+  useLegacyQuery([["view", "view"]]);
+  const [view, setView] = useHashTab<FeedView>(
+    "view",
+    VIEWS.map((entry) => entry.id),
+    "today",
+  );
   const [panel, setPanel] = useState<Panel | undefined>();
 
   const now = new Date();
@@ -161,7 +168,16 @@ export function FeedScreen({
       .filter((feed) => feed.active)
       .map((feed) => ({
         feed,
-        projection: projectFeed(feed, purchases, consumption, demand.perDay, at),
+        // Hay with no plan is read off its "Used" entries (see `feedProjectionWithPastUse`),
+        // the same as Today, so the shed and Today agree.
+        projection: feedProjectionWithPastUse(
+          feed,
+          purchases,
+          consumption,
+          demand.perDay,
+          activePlans,
+          at,
+        ).projection,
       }))
       .sort((left, right) => {
         // Soonest problem first: something to order today outranks a bale count
@@ -170,8 +186,10 @@ export function FeedScreen({
         const r = right.projection.orderBy?.getTime() ?? Number.POSITIVE_INFINITY;
         return l - r;
       });
-  }, [feeds, purchases, consumption, demand, minute]);
+  }, [feeds, purchases, consumption, demand, activePlans, minute]);
   const low = shed.filter((row) => isLow(row, now));
+  // The hay, read the same way Today reads it (lib/hay-projection.ts).
+  const hay = useHayProjection(propertyId, now);
 
   /* ------------------------------------------------------------- today */
 
@@ -285,15 +303,6 @@ export function FeedScreen({
 
   function choose(next: FeedView) {
     setView(next);
-    // Kept in the address so a reload, or a link sent from a phone, lands on
-    // the same segment. Best effort: nothing depends on it.
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("view", next);
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* no history to write to */
-    }
   }
 
   const editingPlan =
@@ -373,6 +382,19 @@ export function FeedScreen({
                       . Give {demand.unconvertible.length === 1 ? "it" : "each"} its lb each.
                     </p>
                   )}
+                  <HayPanel
+                    projection={hay}
+                    onAddBales={(feedTypeId) =>
+                      restock(feeds.find((feed) => feed.id === feedTypeId))
+                    }
+                    onCount={(feedTypeId) =>
+                      setPanel({ kind: "use", start: { kind: "correction", feedTypeId } })
+                    }
+                    onUse={(feedTypeId) =>
+                      setPanel({ kind: "use", start: { kind: "extra", feedTypeId } })
+                    }
+                    onAddFeed={() => setPanel({ kind: "type" })}
+                  />
                   <ShedView
                     rows={shed}
                     now={now}
@@ -389,7 +411,7 @@ export function FeedScreen({
                       })
                     }
                     history={
-                      <Tabs tabs={HISTORY_TABS} label="Feed history">
+                      <Tabs tabs={HISTORY_TABS} label="Feed history" hashKey="history">
                         {(active) =>
                           active === "purchases" ? (
                             <PurchasesTab

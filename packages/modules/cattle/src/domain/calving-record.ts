@@ -253,8 +253,10 @@ export function calfFromCalving(
     readonly propertyId: Ulid;
     readonly ownership: "own" | "client";
     readonly ownerId?: Ulid;
-    /** What goes in the ear. `suggestedCalfTag` prefills the field. */
-    readonly tagNumber: string;
+    /** What goes in the ear. `suggestedCalfTag` prefills the field. Optional for a customer's calf with no tag yet. */
+    readonly tagNumber?: string | undefined;
+    /** Her color, when there is no tag: the calf must be findable by something. */
+    readonly color?: string | undefined;
   },
 ): CalfDraft | undefined {
   if (!producedLiveCalf(record)) return undefined;
@@ -267,7 +269,12 @@ export function calfFromCalving(
     // Tagged, not named. A name at birth produces a herd of "Calf 3"s nobody
     // renames; a tag is what is actually written in the ear, and `animalSchema`
     // requires one or the other for the calf to be findable at all.
-    tagNumber: context.tagNumber,
+    ...(context.tagNumber === undefined || context.tagNumber.trim() === ""
+      ? {}
+      : { tagNumber: context.tagNumber.trim() }),
+    ...(context.color === undefined || context.color.trim() === ""
+      ? {}
+      : { color: context.color.trim() }),
     sex: record.calfSex ?? "unknown",
     dob: record.date,
     dobIsEstimate: false,

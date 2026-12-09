@@ -70,7 +70,7 @@ describe("the sync pill", () => {
     expect(screen.getByText(/waiting to go/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText("Weight record")).toBeTruthy());
 
-    await user.click(screen.getByRole("button", { name: "Sync now" }));
+    await user.click(screen.getByRole("button", { name: "Send all now" }));
     expect(state.synced).toBe(1);
   });
 
@@ -81,7 +81,19 @@ describe("the sync pill", () => {
 
     await user.click(screen.getByRole("button", { name: /Sync: Up to date/ }));
     expect(screen.getByText(/reached the farm/)).toBeTruthy();
-    expect(screen.queryByText("On this device, not yet sent")).toBeNull();
+    expect(screen.queryByText("Changes not sent")).toBeNull();
+  });
+
+  it("is a dot on a phone bar in the failing state, named by its words, and still opens", async () => {
+    const user = userEvent.setup();
+    signedIn([entry()], { problem: "The farm answered but would not take the changes." });
+    render(<SyncStatus variant="dot" />);
+
+    const button = screen.getByRole("button", { name: /Sync failing/ });
+    expect(button.querySelector("[aria-hidden='true']")).not.toBeNull();
+    expect(button.textContent).toBe("");
+    await user.click(button);
+    expect(screen.getByRole("dialog", { name: "Sync" })).toBeTruthy();
   });
 
   it("puts what the server refused first, with its reason", async () => {

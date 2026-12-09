@@ -17,3 +17,4 @@ export * from "./domain/grain-measures.js";
 export * from "./domain/inventory.js";
 export * from "./domain/allocation.js";
 export * from "./domain/creep-plan.js";
+export * from "./domain/hay.js";

@@ -12,23 +12,11 @@ export const metadata = { title: "Eggs" };
  * date that is already today. Everything else on the screen is derived from
  * what those buttons write.
  */
-export default async function AdminChickensEggsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function AdminChickensEggsPage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin/chickens/eggs");
 
-  // `?tab=trends&flock=<id>` is how a flock's page links to its own trend.
-  // Both are only where the screen starts; anything unknown is ignored there.
-  const { tab, flock } = await searchParams;
-  return (
-    <EggsScreen
-      propertyId={actor.propertyId}
-      actorId={actor.id}
-      {...(typeof tab === "string" ? { initialTab: tab } : {})}
-      {...(typeof flock === "string" ? { initialFlockId: flock } : {})}
-    />
-  );
+  // The tab and the trends' flock live in the hash (`#trends&flock=<id>`), read
+  // on the client; a flock's page's old `?tab=trends&flock=` link is carried over.
+  return <EggsScreen propertyId={actor.propertyId} actorId={actor.id} />;
 }

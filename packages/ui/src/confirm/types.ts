@@ -41,6 +41,11 @@ export interface ConfirmRequest {
   readonly pin?: string;
   /** Verb for the confirm button. Defaults to "Delete". */
   readonly action?: string;
+  /**
+   * What happens to the record instead of the Trash line, when the action is
+   * not a delete that Trash can undo (e.g. a request withdrawn in the portal).
+   */
+  readonly undoHint?: string;
 }
 
 export class InvalidConfirmRequestError extends Error {

@@ -1,4 +1,5 @@
 import type { Animal, TagColor } from "@galaxy-farm/core";
+import { TAG_SWATCH } from "@galaxy-farm/ui";
 
 /**
  * An ear tag as it looks on the cow: its number on its color.
@@ -9,19 +10,8 @@ import type { Animal, TagColor } from "@galaxy-farm/core";
  * second's underneath, so both read at a glance and she is still one button.
  */
 
-/** Background and ink per color, each pair at least 4.5:1. */
-export const TAG_SWATCH: Readonly<Record<TagColor, { readonly bg: string; readonly ink: string }>> =
-  {
-    yellow: { bg: "#F2C230", ink: "#1E1A0E" },
-    white: { bg: "#FAF8F2", ink: "#1E1A0E" },
-    orange: { bg: "#EE8A3C", ink: "#1E1A0E" },
-    red: { bg: "#B8322A", ink: "#FFFFFF" },
-    pink: { bg: "#EFA3C2", ink: "#1E1A0E" },
-    purple: { bg: "#6A4598", ink: "#FFFFFF" },
-    blue: { bg: "#2A5FA8", ink: "#FFFFFF" },
-    green: { bg: "#2C7A3D", ink: "#FFFFFF" },
-    black: { bg: "#1F1E1C", ink: "#FFFFFF" },
-  };
+// The palette lives in the design system now, so the face and the ear tag agree.
+export { TAG_SWATCH };
 
 export type EarTagAnimal = Pick<
   Animal,

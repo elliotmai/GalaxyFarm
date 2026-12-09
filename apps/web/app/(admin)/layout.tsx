@@ -17,6 +17,7 @@ import { SyncProvider } from "@/app/_components/sync-provider";
 import { currentActor } from "@/lib/auth";
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
+import { RoutePendingBar } from "@/app/(admin)/_components/route-pending-bar";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { snapshotScope } from "@/lib/open-snapshot";
 
@@ -63,6 +64,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           open shows the farm rather than a skeleton (lib/open-snapshot.ts). */}
       <OpenSnapshotBoot scope={snapshot} />
       <ThemeSync />
+      <RoutePendingBar />
       <RefreshOnOpen />
       <OpenSnapshotKeeper surface="admin" scope={snapshot} />
       <SyncProvider>

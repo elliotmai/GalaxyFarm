@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
-import { parentOf } from "@/app/(admin)/_components/nav-up";
+import { parentOf, type Parent } from "@/app/(admin)/_components/nav-up";
 import { useUpOverride } from "@/app/(admin)/_components/up-override";
 
 /**
@@ -14,6 +15,9 @@ import { useUpOverride } from "@/app/(admin)/_components/up-override";
  * In the layout rather than in each screen, so no page can forget it and every
  * page puts it in the same place. It names the page this one sits under, not
  * the last page visited, so it reads the same however you arrived.
+ *
+ * On a phone the way up lives in the top bar (`AdminNav`), which reads the same
+ * hook, so the link here is for a laptop only and the two never show at once.
  */
 const CURRENT = "gf:trail:current";
 const PREVIOUS = "gf:trail:previous";
@@ -47,29 +51,42 @@ function usePreviousPage(pathname: string): string | undefined {
   return previous;
 }
 
-export function BackLink() {
+/**
+ * The way up for this page, or nothing on a room's own page. Shared by the
+ * laptop link below and the phone's top bar.
+ */
+export function useUpParent(): Parent | undefined {
   const pathname = usePathname();
   const previous = usePreviousPage(pathname);
   // A page that knows better than its address (a pet, by species) has said so.
-  const parent = useUpOverride(pathname) ?? parentOf(pathname, previous);
+  return useUpOverride(pathname) ?? parentOf(pathname, previous);
+}
+
+/**
+ * Records that the way up was taken, so the page it lands on does not point
+ * back down. Called by both the laptop link and the phone's top bar.
+ */
+export function markWentUp(href: string): void {
+  try {
+    sessionStorage.setItem(WENT_UP, href);
+  } catch {
+    // Private mode: the label may point back down; Back still works.
+  }
+}
+
+/** The way up, on the laptop. The phone shows it in its top bar instead. */
+export function BackLink() {
+  const parent = useUpParent();
   if (parent === undefined) return null;
 
   return (
     <Link
       href={parent.href}
       data-up-link
-      onClick={() => {
-        try {
-          sessionStorage.setItem(WENT_UP, parent.href);
-        } catch {
-          // Private mode: the label may point back down; Back still works.
-        }
-      }}
-      className="-ml-1 mb-1 inline-flex min-h-target max-w-full items-center gap-1 self-start rounded-density px-1 text-sm font-medium text-action hover:underline focus-visible:outline-2 focus-visible:outline-action"
+      onClick={() => markWentUp(parent.href)}
+      className="-ml-1 mb-1 hidden min-h-target max-w-full items-center gap-1 self-start rounded-density px-1 text-sm font-medium text-action hover:underline focus-visible:outline-2 focus-visible:outline-action md:inline-flex"
     >
-      <span aria-hidden="true" className="text-lg leading-none">
-        ‹
-      </span>
+      <CaretLeft aria-hidden size={18} weight="bold" className="shrink-0" />
       <span className="truncate">{parent.label}</span>
       <span className="sr-only"> — up</span>
     </Link>

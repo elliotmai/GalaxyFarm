@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useId, useMemo, useState } from "react";
 
@@ -8,7 +9,7 @@ import {
   Checkbox,
   Modal,
   optionLabel,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -193,9 +194,9 @@ export function PlanRows({
             ]}
             chip={
               !plan.active ? (
-                <Pill tone="neutral">Off</Pill>
+                <StatusChip kind="neutral" label="Off" />
               ) : isTotal(plan) && animalsOf(plan).length + flocksOf(plan).length > 1 ? (
-                <Pill tone="action">Together</Pill>
+                <StatusChip kind="info" label="Together" />
               ) : undefined
             }
             label={`Edit ${plan.name}`}
@@ -499,7 +500,7 @@ export function FeedingPlanEditor({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

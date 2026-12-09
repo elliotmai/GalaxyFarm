@@ -2,11 +2,21 @@
 
 import { useState } from "react";
 
-import { Button, EmptyState, Pill, Section, useToast } from "@galaxy-farm/ui";
+import {
+  AnimalRow,
+  Button,
+  EmptyState,
+  Section,
+  StatusChip,
+  useToast,
+  type StatusKind,
+  useHashSearch,
+} from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   breedingBatches,
   catchList,
+  cowsStillHere,
   phaseOf,
   protocolTimeline,
   type CatchJob,
@@ -14,16 +24,18 @@ import {
   STEP_LABELS,
 } from "@galaxy-farm/module-cattle";
 
-import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 
-import { batchLabel, cowLabel, formatDay, formatTime, ownerCowLabel, ownerSurname } from "./format";
+import { batchLabel, formatDay, formatTime, ownerCowLabel } from "./format";
 import { PickUpSheet } from "./pickup-sheet";
 import type { GroupApi } from "./use-group";
 
 /**
- * Who to catch today and what for. One list per catch, so the pen is filled
- * once: tick a cow off as she goes through the chute, or the whole job at once.
+ * The run sheet: one scrolling list for the open group, in the order the day
+ * wants them. Every row is a cow (or an owner to pick up), her face, who she
+ * is, the next thing she needs, and one Done button. Catch pens are no longer
+ * separate lists, so a cow is found once (redesign: pain 2).
  */
 export function TodayPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
   const now = new Date();
@@ -42,7 +54,7 @@ export function TodayPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
           }
         />
       ) : (
-        jobs.map((job) => <Job key={job.key} job={job} api={api} />)
+        jobs.map((job) => <JobRows key={job.key} job={job} api={api} now={now} />)
       )}
 
       <Section title="The protocol">
@@ -68,117 +80,169 @@ export function TodayPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   );
 }
 
-function Job({ job, api }: { job: CatchJob<Animal>; api: GroupApi }) {
-  if (job.kind === "steps") return <StepJob job={job} api={api} />;
-  if (job.kind === "breed") return <BreedJob job={job} api={api} />;
-  return <PickupJob job={job} api={api} />;
-}
-
-function StepJob({
-  job,
-  api,
-}: {
-  job: Extract<CatchJob<Animal>, { kind: "steps" }>;
-  api: GroupApi;
-}) {
+/**
+ * A run-sheet list: one job's rows, under a heading that says what the job is
+ * and, for a protocol step, one button for the whole pen ("All done"), as the
+ * old Today panel had it. A big job gets a tag search above its rows.
+ */
+function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now: Date }) {
   const { show } = useToast();
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
+  const heading =
+    job.kind === "steps"
+      ? `${job.label}${job.late ? " (overdue)" : ""}`
+      : job.kind === "breed"
+        ? "Breed on heat"
+        : "Pick up";
   const ownerOf = (cow: Animal) =>
     cow.ownership === "own"
       ? "ours"
       : (api.contacts.find((contact) => contact.id === cow.ownerId)?.name ?? "");
-  const listed = job.cows.filter((cow) => matchesTag(cow, query, ownerOf(cow)));
+  // Every cow in the job, for the "All done" count and the search.
+  const cows: readonly Animal[] = job.kind === "breed" ? job.cows.map(({ cow }) => cow) : job.cows;
+  const big = cows.length >= SEARCH_FROM;
 
-  async function mark(cows: readonly Animal[]) {
+  async function allDone(list: readonly Animal[]) {
+    if (job.kind !== "steps") return;
     setBusy(true);
     const made: Ulid[] = [];
-    for (const cow of cows) made.push(...(await api.markStep([cow.id], job.left(cow))));
+    for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
     setBusy(false);
-    const who =
-      cows.length === 1 && cows[0] !== undefined
-        ? ownerCowLabel(cows[0], api.contacts)
-        : `${cows.length} head`;
     show({
-      message: `${job.label}: ${who} done`,
+      message: `${job.label}: ${list.length} head done`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.undoSteps(made) },
     });
   }
 
   return (
-    <Section
-      title={job.label}
-      description={
-        <>
-          {job.late ? "Was due " : "Due "}
-          {formatDay(job.dueOn)} · {job.cows.length} to catch
-        </>
-      }
-      actions={
-        <Button variant="primary" busy={busy} onClick={() => void mark(job.cows)}>
-          All done
-        </Button>
-      }
-    >
-      {job.cows.length < SEARCH_FROM ? null : (
-        <div className="mb-3">
-          <TagSearch
-            value={query}
-            onChange={setQuery}
-            count={job.cows.length}
-            shown={listed.length}
-          />
-        </div>
-      )}
+    <section aria-label={heading} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">{heading}</h2>
+        {job.kind === "steps" && cows.length > 0 ? (
+          <Button variant="primary" busy={busy} onClick={() => void allDone(cows)}>
+            All done
+          </Button>
+        ) : null}
+      </div>
+      {big && job.kind !== "pickup" ? (
+        <TagSearch
+          value={query}
+          onChange={setQuery}
+          count={cows.length}
+          shown={cows.filter((cow) => matchesTag(cow, query, ownerOf(cow))).length}
+        />
+      ) : null}
       <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-        {listed.map((cow) => {
-          const left = job.left(cow);
-          return (
-            <li
-              key={cow.id}
-              className="flex items-center justify-between gap-density px-density py-2"
-            >
-              <span className="flex items-center gap-3">
-                <span className="flex overflow-hidden rounded-density border border-rule">
-                  <EarTag animal={cow} />
-                </span>
-                {cow.ownership === "own" ? (
-                  <Pill tone="identity">Ours</Pill>
-                ) : (
-                  // The owner's last name beside the tag: "Waller", for the Waller 52 cow.
-                  <span className="text-sm font-semibold text-ink">
-                    {ownerSurname(cow.ownerId, api.contacts) ?? ""}
-                  </span>
-                )}
-                {left.length < job.steps.length ? (
-                  <span className="text-sm text-muted">
-                    still needs {left.map((step) => STEP_LABELS[step]).join(" and ")}
-                  </span>
-                ) : null}
-              </span>
-              <Button disabled={busy} onClick={() => void mark([cow])}>
-                Done
-              </Button>
-            </li>
-          );
-        })}
+        {job.kind === "steps" ? (
+          cows
+            .filter((cow) => matchesTag(cow, query, ownerOf(cow)))
+            .map((cow) => <StepRow key={`${job.key}-${cow.id}`} job={job} cow={cow} api={api} />)
+        ) : job.kind === "breed" ? (
+          breedBatches(job, now, query, ownerOf, api)
+        ) : (
+          <PickupRows job={job} api={api} />
+        )}
       </ul>
-    </Section>
+    </section>
   );
 }
 
-function BreedJob({
+/**
+ * Heat rows, one batch at a time: the cows whose heats line up are bred in one
+ * go, so each batch gets its own title, as the old Today panel had it.
+ */
+function breedBatches(
+  job: Extract<CatchJob<Animal>, { kind: "breed" }>,
+  now: Date,
+  query: string,
+  ownerOf: (cow: Animal) => string,
+  api: GroupApi,
+) {
+  return breedingBatches(job.cows, now).flatMap((batch) => {
+    const rows = batch.cows.filter(({ cow }) => matchesTag(cow, query, ownerOf(cow)));
+    if (rows.length === 0) return [];
+    return [
+      <li
+        key={`batch-${batch.at.getTime()}`}
+        className="bg-raised px-density py-1 text-sm font-semibold text-ink"
+      >
+        {batchLabel(batch.at, batch.late, now)}: {batch.cows.length}
+      </li>,
+      ...rows.map(({ cow, heat }) => (
+        <BreedRow
+          key={`${batch.at.getTime()}-${cow.id}`}
+          cow={cow}
+          standing={heat.standing}
+          first={heat.first}
+          api={api}
+        />
+      )),
+    ];
+  });
+}
+
+function StepRow({
   job,
+  cow,
   api,
 }: {
-  job: Extract<CatchJob<Animal>, { kind: "breed" }>;
+  job: Extract<CatchJob<Animal>, { kind: "steps" }>;
+  cow: Animal;
   api: GroupApi;
 }) {
   const { show } = useToast();
+  const [busy, setBusy] = useState(false);
+  const left = job.left(cow);
+  const status: StatusKind = job.late ? "overdue" : "due";
 
-  async function bred(cow: Animal) {
+  async function done() {
+    setBusy(true);
+    const made: Ulid[] = await api.markStep([cow.id], left);
+    setBusy(false);
+    show({
+      message: `${job.label}: ${ownerCowLabel(cow, api.contacts)} done`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+    });
+  }
+
+  return (
+    <li className="px-density py-2">
+      <AnimalRow
+        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        title={ownerCowLabel(cow, api.contacts)}
+        sub={
+          left.length < job.steps.length
+            ? `Still needs ${left.map((step) => STEP_LABELS[step]).join(" and ")}`
+            : `Due ${formatDay(job.dueOn)}`
+        }
+        chip={<StatusChip kind={status} label={status === "overdue" ? "Overdue" : "Due"} />}
+        action={<DoneButton busy={busy} onClick={() => void done()} />}
+      />
+    </li>
+  );
+}
+
+function BreedRow({
+  cow,
+  standing,
+  first,
+  api,
+}: {
+  cow: Animal;
+  standing: boolean;
+  first: Date;
+  api: GroupApi;
+}) {
+  const { show } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function bred() {
+    setBusy(true);
     const result = await api.markBred(cow.id, new Date());
+    setBusy(false);
     if (!result.ok) {
       show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
       return;
@@ -190,47 +254,26 @@ function BreedJob({
     });
   }
 
-  const now = new Date();
   return (
-    <>
-      {breedingBatches(job.cows, now).map((batch) => (
-        <Section
-          key={batch.at.getTime()}
-          title={`${batchLabel(batch.at, batch.late, now)}: ${batch.cows.length}`}
-          description="Cows whose heats line up, bred in one go. Every cow is inside her window."
-        >
-          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-            {batch.cows.map(({ cow, heat }) => (
-              <li
-                key={cow.id}
-                className="flex items-center justify-between gap-density px-density py-2"
-              >
-                <span className="flex flex-col">
-                  <span className="flex items-center gap-3">
-                    <span className="flex overflow-hidden rounded-density border border-rule">
-                      <EarTag animal={cow} />
-                    </span>
-                    {heat.standing ? (
-                      <Pill tone="danger">Standing</Pill>
-                    ) : (
-                      <Pill tone="action">Patch</Pill>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
-                </span>
-                <Button variant="primary" onClick={() => void bred(cow)}>
-                  Bred
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
-    </>
+    <li className="px-density py-2">
+      <AnimalRow
+        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        title={ownerCowLabel(cow, api.contacts)}
+        sub={`First seen ${formatTime(first)}`}
+        chip={
+          standing ? (
+            <StatusChip kind="heat" label="Standing" />
+          ) : (
+            <StatusChip kind="info" label="Patch" />
+          )
+        }
+        action={<DoneButton label="Bred" busy={busy} onClick={() => void bred()} />}
+      />
+    </li>
   );
 }
 
-function PickupJob({
+function PickupRows({
   job,
   api,
 }: {
@@ -239,7 +282,7 @@ function PickupJob({
 }) {
   const due = new Set(job.cows.map((cow) => cow.id));
   const drops = api.drops.filter(
-    (drop) => drop.pickedUpOn === undefined && drop.animalIds.some((id) => due.has(id)),
+    (drop) => drop.pickedUpOn === undefined && cowsStillHere(drop).some((id) => due.has(id)),
   );
 
   // The drop-off whose pick-up sheet is open, if any.
@@ -247,30 +290,50 @@ function PickupJob({
   const sheetDrop = drops.find((drop) => drop.id === sheetFor);
 
   return (
-    <Section title="Pick up" description="Owners due back for their cattle.">
-      <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-        {drops.map((drop) => {
-          const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
-          const cows = job.cows.filter((cow) => drop.animalIds.includes(cow.id));
-          return (
-            <li
-              key={drop.id}
-              className="flex items-center justify-between gap-density px-density py-2"
-            >
-              <span className="flex flex-col">
-                <span className="text-density font-semibold">{owner?.name ?? "Owner"}</span>
-                <span className="text-sm text-muted">{cows.map(cowLabel).join(", ")}</span>
-              </span>
-              <Button variant="primary" onClick={() => setSheetFor(drop.id)}>
-                Picked up
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+    <>
+      {drops.map((drop) => {
+        const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
+        const cows = job.cows.filter((cow) => cowsStillHere(drop).includes(cow.id));
+        return (
+          <li key={drop.id} className="px-density py-2">
+            <AnimalRow
+              face={{
+                name: owner?.name ?? "Owner",
+                coat: cows[0]?.color,
+                tag: cows[0] === undefined ? undefined : tagOf(cows[0]),
+              }}
+              title={owner?.name ?? "Owner"}
+              sub={cows.map((cow) => ownerCowLabel(cow, api.contacts)).join(", ")}
+              chip={<StatusChip kind="due" label="Due back" />}
+              action={<DoneButton label="Picked up" onClick={() => setSheetFor(drop.id)} />}
+            />
+          </li>
+        );
+      })}
       {sheetDrop === undefined ? null : (
         <PickUpSheet api={api} drop={sheetDrop} onClose={() => setSheetFor(undefined)} />
       )}
-    </Section>
+    </>
   );
+}
+
+/** The one big button on a run-sheet row: a full touch target, always the same place. */
+function DoneButton({
+  label = "Done",
+  busy,
+  onClick,
+}: {
+  label?: string;
+  busy?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button variant="primary" className="min-h-11 min-w-[6.5rem]" busy={busy} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
+function tagOf(cow: Animal) {
+  return cow.tagNumber === undefined ? undefined : { number: cow.tagNumber, color: cow.tagColor };
 }

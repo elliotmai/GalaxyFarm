@@ -1,21 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import type { Contact, Ulid } from "@galaxy-farm/core";
 import {
-  GROUP_SERVICE_LABELS,
-  GROUP_SERVICES,
-  SEMEN_SOURCE_LABELS,
-  SEMEN_SOURCES,
-  type GroupService,
-  type SemenSource,
-} from "@galaxy-farm/module-cattle";
-import {
   Button,
   Callout,
-  Checkbox,
   EmptyState,
   Modal,
   PageHeader,
@@ -29,7 +20,17 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import { CowForm } from "@/app/_components/cow-form";
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
+import {
+  DropOffForm,
+  type DropCow,
+  type DropOffValues,
+  type DropStraw,
+} from "@/app/(admin)/admin/cattle/_shared/drop-off-form";
+import { askReplyDraft } from "@/lib/customer-draft";
 import { useRecords } from "@/lib/local/use-records";
 import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import type { CustomersBoard, OwnerCard } from "@/lib/customer-flow-store";
@@ -37,10 +38,13 @@ import type { OwnerCow } from "@/lib/owner-cattle-store";
 import {
   CONTACT_METHOD_LABELS,
   CONTACT_METHODS,
+  GROUP_SERVICES,
+  GROUP_SERVICE_LABELS,
   SERVICE_KINDS,
   SERVICE_LABELS,
   STATUS_LABELS,
   type ContactMethod,
+  type GroupService,
   type ServiceKind,
   type ServiceRequest,
 } from "@/lib/service-requests";
@@ -49,16 +53,62 @@ import {
   addCustomer,
   mergeOwner,
   putInGroup,
+  setAskService,
   recordContact,
   removeCustomerCow,
   saveCustomerCow,
   turnAway,
 } from "./customer-actions";
 
-const LINK = "font-semibold text-action underline-offset-4 hover:underline";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
+const LINK =
+  "relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] font-semibold text-action underline-offset-4 hover:underline";
+
+/**
+ * The three steps of one request, in order (redesign: pain 6). Each is true
+ * from the records the screen already has: contacted once the farm has tried
+ * or reached them, matched once the owner is a person on file with cattle or a
+ * return visit, in a group once the ask is approved.
+ */
+const STEPS = ["Contacted", "Matched", "In a group"] as const;
+
+function stepsDone(ask: Ask): readonly boolean[] {
+  // Contacted is the status the buttons move the ask on from, so the bar and
+  // the buttons agree.
+  const contacted = ask.status !== "requested";
+  const matched = ask.owner.cows.length > 0 || ask.owner.returning;
+  const inGroup = ask.status === "approved";
+  return [contacted, matched && contacted, inGroup];
+}
+
+function StepBar({ ask }: { readonly ask: Ask }) {
+  const done = stepsDone(ask);
+  const current = done.lastIndexOf(true) + 1;
+  return (
+    <ol aria-label="Where this request is" className="flex flex-wrap gap-2">
+      {STEPS.map((label, index) => {
+        const on = done[index] === true;
+        return (
+          <li
+            key={label}
+            aria-current={index === current ? "step" : undefined}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold ${
+              on ? "border-ok bg-ok-tint text-ok" : "border-rule text-muted"
+            }`}
+          >
+            <span aria-hidden className="tabular-nums">
+              {on ? <Check weight="bold" aria-hidden focusable="false" /> : index + 1}
+            </span>
+            {label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
+  return new Date(date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -79,11 +129,18 @@ function daysAgo(date: Date, now: Date): string {
   return `${days} days`;
 }
 
-function cowLine(cow: OwnerCow): string {
+/**
+ * One listed cow on her owner's card. Customer cattle lead with the tag, and
+ * the name she was given follows it ("Tag 12, Bessie"), so a cow just added
+ * shows her name. With no tag, her name leads in the tag's place.
+ */
+export function cowLine(cow: OwnerCow): string {
   const bits = [cow.color, cow.breed].filter(Boolean).join(" ");
   const born = cow.born === undefined ? undefined : `born ${new Date(cow.born).getFullYear()}`;
-  const tag = cow.tag === "No tag" ? "No tag" : `Tag ${cow.tag}`;
-  return [tag, bits || undefined, cow.identification, born].filter(Boolean).join(", ");
+  const untagged = cow.tag === "No tag";
+  const tag = untagged ? (cow.name ?? "No tag") : `Tag ${cow.tag}`;
+  const name = untagged ? undefined : cow.name;
+  return [tag, name, bits || undefined, cow.identification, born].filter(Boolean).join(", ");
 }
 
 type Ask = ServiceRequest & { readonly owner: OwnerCard };
@@ -228,14 +285,11 @@ function TurnAwaySheet({ ask, onClose }: { readonly ask: Ask; readonly onClose: 
  * Putting them in a group
  * ---------------------------------------------------------------------- */
 
-interface CowChoice {
-  readonly on: boolean;
-  readonly sireName: string;
-  readonly semenSource: SemenSource | "";
-  readonly semenInventoryId: string;
-  readonly withCalf: boolean;
-}
-
+/**
+ * Putting them in a group (request path of the one drop-off form). The group
+ * is chosen here; the cows, service, CIDR, days, site and reply come from the
+ * shared `DropOffForm`, the same fields the group's Add owner saves.
+ */
 function AddToGroupSheet({
   ask,
   board,
@@ -248,67 +302,56 @@ function AddToGroupSheet({
   const router = useRouter();
   const { show } = useToast();
   const [busy, startTransition] = useTransition();
+  const formId = useId();
   const firstGroup = board.groups[0];
   const [groupId, setGroupId] = useState<string>(firstGroup?.id ?? "");
-  const [service, setService] = useState<GroupService>("full");
-  const [ownerPulls, setOwnerPulls] = useState(false);
   const group = board.groups.find((candidate) => candidate.id === groupId);
   const defaultDrop =
     ask.preferredOn ??
     (group === undefined ? new Date() : new Date(group.startsOn.getTime() - 86_400_000));
-  const [dropOn, setDropOn] = useState(field(defaultDrop));
-  const [pickUpOn, setPickUpOn] = useState("");
-  const [breedingOn, setBreedingOn] = useState("");
-  const [site, setSite] = useState("");
-  const [reply, setReply] = useState("");
-  const [choices, setChoices] = useState<Record<string, CowChoice>>(() =>
-    Object.fromEntries(
-      ask.owner.cows
-        .filter((cow) => cow.status === "expected" || cow.status === "departed")
-        .map((cow) => [
-          cow.id,
-          {
-            // New ones ticked; cows from an earlier round only when picked.
-            on: cow.status === "expected",
-            sireName: "",
-            semenSource: "",
-            semenInventoryId: "",
-            withCalf: cow.calf !== undefined,
-          },
-        ]),
-    ),
-  );
-  const cows = ask.owner.cows.filter((cow) => choices[cow.id] !== undefined);
-  const onSite = service === "on_site";
+  const cows: DropCow[] = ask.owner.cows
+    .filter((cow) => cow.status === "expected" || cow.status === "departed")
+    .map((cow) => ({
+      id: cow.id,
+      label: cowLabelOf(cow),
+      sub: cow.status === "departed" ? `${cowLine(cow)} · here before` : cowLine(cow),
+      // New ones ticked; cows from an earlier round only when picked.
+      defaultOn: cow.status === "expected",
+      calf:
+        cow.calf === undefined
+          ? undefined
+          : {
+              id: cow.calf.id,
+              label: `${cow.calf.tag === "No tag" ? "calf" : `Tag ${cow.calf.tag}`}`,
+            },
+    }));
+  const straws: DropStraw[] = board.straws.map((straw) => ({
+    id: straw.id,
+    sireName: straw.sireName,
+    strawsOnHand: straw.strawsOnHand,
+    ...(straw.ownerName === undefined ? {} : { ownerName: straw.ownerName }),
+  }));
 
-  function update(id: Ulid, patch: Partial<CowChoice>) {
-    setChoices((current) => ({ ...current, [id]: { ...current[id]!, ...patch } }));
-  }
-
-  function save() {
+  function save(values: DropOffValues) {
     startTransition(async () => {
       const result = await putInGroup({
         requestId: ask.id,
         groupId,
-        service,
-        ownerPullsCidrs: ownerPulls,
-        cows: cows
-          .filter((cow) => choices[cow.id]?.on)
-          .map((cow) => {
-            const choice = choices[cow.id]!;
-            return {
-              animalId: cow.id,
-              sireName: choice.sireName,
-              semenSource: choice.semenSource,
-              semenInventoryId: choice.semenSource === "stock" ? choice.semenInventoryId : "",
-              calfId: choice.withCalf && cow.calf !== undefined ? cow.calf.id : "",
-            };
-          }),
-        droppedOffOn: onSite ? "" : dropOn,
-        pickUpOn: onSite ? "" : pickUpOn,
-        breedingOn: onSite ? breedingOn : "",
-        site: onSite ? site : "",
-        reply,
+        service: values.service,
+        ownerPullsCidrs: values.ownerPullsCidrs,
+        cows: values.cows.map((cow) => ({
+          animalId: cow.animalId,
+          sireName: cow.sireName,
+          semenSource: cow.semenSource,
+          semenInventoryId: cow.semenInventoryId,
+          calfId: cow.calfId,
+        })),
+        head: values.head,
+        droppedOffOn: values.droppedOffOn,
+        pickUpOn: values.pickUpOn,
+        breedingOn: values.breedingOn,
+        site: values.site,
+        reply: values.reply,
       });
       if (!result.ok) {
         show({ message: result.error, tone: "danger" });
@@ -336,165 +379,80 @@ function AddToGroupSheet({
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" busy={busy} onClick={save} disabled={groupId === ""}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={groupId === ""}
+          >
             Add to group
           </Button>
         </div>
       }
     >
-      <div className="flex flex-col gap-density">
-        {board.groups.length === 0 ? (
-          <Callout tone="action" title="No open group">
-            Make the next breeding group under Cattle, then come back.
-          </Callout>
-        ) : (
-          <Select
-            label="Group"
-            value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
-            options={board.groups.map((choice) => ({
-              value: choice.id,
-              label: `${choice.name}, CIDRs in ${day(choice.startsOn)} (${choice.headCount} head so far)`,
-            }))}
-          />
-        )}
-        <Select
-          label="What the farm does"
-          value={service}
-          onChange={(event) => setService(event.target.value as GroupService)}
-          options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
+      {board.groups.length === 0 ? (
+        <Callout tone="action" title="No open group">
+          Make the next breeding group under Cattle, then come back.
+        </Callout>
+      ) : (
+        <DropOffForm
+          formId={formId}
+          cows={cows}
+          straws={straws}
+          defaultDrop={field(defaultDrop)}
+          defaultHead={Math.max(1, cows.filter((cow) => cow.defaultOn).length)}
+          defaultService={ask.service}
+          showReply
+          requestedHead={ask.headCount}
+          onSubmit={save}
+          above={
+            <Select
+              label="Group"
+              value={groupId}
+              onChange={(event) => setGroupId(event.target.value)}
+              options={board.groups.map((choice) => ({
+                value: choice.id,
+                label: `${choice.name}, CIDRs in ${day(choice.startsOn)} (${choice.headCount} head so far)`,
+              }))}
+            />
+          }
         />
-        {service === "own_cidr" ? (
-          <Checkbox
-            label="They pull the CIDRs too"
-            checked={ownerPulls}
-            onChange={(event) => setOwnerPulls(event.target.checked)}
-            hint="Leave it off and the farm pulls them with the Lutalyse shot."
-          />
-        ) : null}
-
-        {onSite ? (
-          <div className="grid gap-density sm:grid-cols-2">
-            <TextInput
-              label="Breeding day at their farm"
-              type="date"
-              value={breedingOn}
-              onChange={(event) => setBreedingOn(event.target.value)}
-              required
-            />
-            <TextInput
-              label="Where"
-              value={site}
-              onChange={(event) => setSite(event.target.value)}
-              hint="Their address or directions."
-              required
-            />
-          </div>
-        ) : (
-          <div className="grid gap-density sm:grid-cols-2">
-            <TextInput
-              label="Drop-off"
-              type="date"
-              value={dropOn}
-              onChange={(event) => setDropOn(event.target.value)}
-              required
-            />
-            <TextInput
-              label="Pick-up"
-              type="date"
-              value={pickUpOn}
-              onChange={(event) => setPickUpOn(event.target.value)}
-              hint="If they said."
-            />
-          </div>
-        )}
-
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 font-semibold text-ink">Their cows</legend>
-          {cows.length === 0 ? (
-            <p className="text-density text-muted">
-              No cows listed yet. They can add them from their page, or close this and use Add a cow
-              for them.
-            </p>
-          ) : (
-            cows.map((cow) => {
-              const choice = choices[cow.id]!;
-              return (
-                <div
-                  key={cow.id}
-                  className="flex flex-col gap-2 rounded-density border border-rule p-3"
-                >
-                  <Checkbox
-                    label={
-                      cow.status === "departed" ? `${cowLine(cow)} (here before)` : cowLine(cow)
-                    }
-                    checked={choice.on}
-                    onChange={(event) => update(cow.id, { on: event.target.checked })}
-                  />
-                  {choice.on ? (
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <TextInput
-                        label="Sire"
-                        value={choice.sireName}
-                        onChange={(event) => update(cow.id, { sireName: event.target.value })}
-                        hint="They can change it until she's bred."
-                      />
-                      <Select
-                        label="Semen"
-                        value={choice.semenSource}
-                        onChange={(event) =>
-                          update(cow.id, { semenSource: event.target.value as SemenSource | "" })
-                        }
-                        options={[
-                          { value: "", label: "Not decided" },
-                          ...SEMEN_SOURCES.map((value) => ({
-                            value,
-                            label: SEMEN_SOURCE_LABELS[value],
-                          })),
-                        ]}
-                      />
-                      {choice.semenSource === "stock" ? (
-                        <Select
-                          label="Straw"
-                          value={choice.semenInventoryId}
-                          onChange={(event) =>
-                            update(cow.id, { semenInventoryId: event.target.value })
-                          }
-                          options={[
-                            { value: "", label: "Pick later" },
-                            ...board.straws.map((straw) => ({
-                              value: straw.id,
-                              label: `${straw.sireName} (${
-                                straw.ownerName === undefined ? "" : `${straw.ownerName}'s, `
-                              }${straw.strawsOnHand} on hand)`,
-                            })),
-                          ]}
-                        />
-                      ) : null}
-                      {cow.calf === undefined ? null : (
-                        <Checkbox
-                          label={`Calf at side: ${cow.calf.tag}`}
-                          checked={choice.withCalf}
-                          onChange={(event) => update(cow.id, { withCalf: event.target.checked })}
-                        />
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-        </fieldset>
-
-        <TextArea
-          label="Note to them"
-          value={reply}
-          onChange={(event) => setReply(event.target.value)}
-          rows={2}
-          hint="Optional. They see it with the group's days."
-        />
-      </div>
+      )}
     </Modal>
+  );
+}
+
+/**
+ * What a breeding ask is for, changed by the farm after the customer sent it
+ * (decision 60). Putting them in a group starts from this choice.
+ */
+function AskService({ ask }: { readonly ask: Ask }) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [busy, startTransition] = useTransition();
+  if (ask.kind !== "breeding") return null;
+
+  function change(value: GroupService) {
+    startTransition(async () => {
+      const result = await setAskService(ask.id, value);
+      if (!result.ok) {
+        show({ message: result.error, tone: "danger" });
+        return;
+      }
+      show({ message: `Service set to ${GROUP_SERVICE_LABELS[value]}`, tone: "success" });
+      router.refresh();
+    });
+  }
+
+  return (
+    <Select
+      label="Service"
+      value={ask.service ?? "full"}
+      disabled={busy}
+      onChange={(event) => change(event.target.value as GroupService)}
+      options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
+    />
   );
 }
 
@@ -719,16 +677,20 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
       <p className="flex flex-wrap gap-2">
         {owner.phones.map((phone) => (
           <span key={phone} className="flex flex-wrap gap-2">
-            <a className={buttonClass("secondary")} href={`tel:${phone}`}>
-              Call {phone}
+            <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
+              Call {formatPhone(phone)}
             </a>
-            <a className={buttonClass("secondary")} href={`sms:${phone}`}>
+            <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
               Text
             </a>
           </span>
         ))}
         {owner.emails.map((email) => (
-          <a key={email} className={LINK} href={`mailto:${email}`}>
+          <a
+            key={email}
+            className={`${LINK} inline-flex min-h-11 items-center`}
+            href={`mailto:${email}`}
+          >
             {email}
           </a>
         ))}
@@ -736,8 +698,10 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
       {owner.cows.length === 0 ? (
         <p className="text-sm text-muted">No cows listed yet.</p>
       ) : (
-        <details>
-          <summary className="cursor-pointer text-sm text-muted">
+        // Open while a cow is still expected: the one just added is the thing
+        // to check, and her name is on the line under the count.
+        <details open={owner.cows.some((cow) => cow.status === "expected")}>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-muted">
             {owner.cows.length} {owner.cows.length === 1 ? "cow" : "cows"} listed
           </summary>
           <ul className="mt-1 flex flex-col gap-1 text-sm">
@@ -749,7 +713,11 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
                   {cow.status === "expected" ? null : <> · {cow.status}</>}
                 </span>
                 {cow.editable ? (
-                  <button type="button" className={LINK} onClick={() => setEditing(cow)}>
+                  <button
+                    type="button"
+                    className={`${LINK} inline-flex min-h-11 items-center`}
+                    onClick={() => setEditing(cow)}
+                  >
                     Change
                   </button>
                 ) : null}
@@ -833,6 +801,31 @@ function MergeCallout({
   );
 }
 
+/**
+ * The reply to an open ask, for Eli to send (drafts only). It names what was
+ * asked, the service chosen for a breeding ask, and what happens next.
+ */
+function AskDraft({ ask }: { readonly ask: Ask }) {
+  const draft = askReplyDraft({
+    ownerName: ask.owner.name,
+    kind: ask.kind,
+    headCount: ask.headCount,
+    startsOn: ask.preferredOn === undefined ? undefined : day(ask.preferredOn),
+    service: ask.service,
+    waiting: ask.status === "requested",
+  });
+  return (
+    <details className="group rounded-density border border-rule">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-action focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+        Draft a reply
+      </summary>
+      <div className="px-3 pb-3">
+        <CustomerDraftButtons email={ask.owner.emails[0]} draft={draft} />
+      </div>
+    </details>
+  );
+}
+
 function AskCard({
   ask,
   board,
@@ -860,15 +853,18 @@ function AskCard({
           {waiting ? <Pill tone="action">Waiting {daysAgo(ask.createdAt, now)}</Pill> : null}
         </span>
       </header>
+      <StepBar ask={ask} />
       <p className="text-density text-ink">
         {SERVICE_LABELS[ask.kind]}, about {ask.headCount} head
         {ask.preferredOn === undefined ? null : <>, would like to start {day(ask.preferredOn)}</>}
       </p>
+      <AskService ask={ask} />
       {ask.notes === undefined ? null : (
         <p className="whitespace-pre-line text-sm text-ink">&ldquo;{ask.notes}&rdquo;</p>
       )}
       <OwnerDetails owner={ask.owner} />
       <MergeCallout owner={ask.owner} mayMerge={mayMerge} />
+      <AskDraft ask={ask} />
       {tries.length === 0 ? null : (
         <p className="text-sm text-muted">
           {tries.length} {tries.length === 1 ? "try" : "tries"}, last {day(tries[0]!.at)}
@@ -884,7 +880,19 @@ function AskCard({
           {reached.note ?? "No note."}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      {/* The next step is always the last thing on the card: one primary
+          button and the way out beside it. Turning away sits above, in red
+          words, apart from the buttons that move the request along. */}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setSheet("away")}
+          className="inline-flex min-h-11 items-center px-2 font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+        >
+          Turn away
+        </button>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-rule pt-3">
         {waiting ? (
           <>
             <Button variant="primary" onClick={() => setSheet("contacted")}>
@@ -899,17 +907,6 @@ function AskCard({
             Add to group
           </Button>
         )}
-      </div>
-      {/* Kept apart from the buttons that move them along, and in red words
-          rather than a button, so it is never the one tapped by mistake. */}
-      <div className="flex justify-end border-t border-rule pt-2">
-        <button
-          type="button"
-          onClick={() => setSheet("away")}
-          className="inline-flex min-h-target items-center px-2 font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-        >
-          Turn away
-        </button>
       </div>
       {sheet === "contacted" || sheet === "missed" ? (
         <ContactSheet

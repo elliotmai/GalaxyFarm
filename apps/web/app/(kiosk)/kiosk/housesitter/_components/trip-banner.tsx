@@ -20,17 +20,17 @@ function returnLabel(endDate: Date, daysUntilReturn: number): string {
   if (daysUntilReturn === 0) return "Back today";
   if (daysUntilReturn === 1) return "Back tomorrow";
   if (daysUntilReturn <= 6) {
-    return `Back ${endDate.toLocaleDateString(undefined, { weekday: "long" })}`;
+    return `Back ${endDate.toLocaleDateString("en-US", { weekday: "long" })}`;
   }
-  return `Back ${endDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return `Back ${endDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
 function departureLabel(startDate: Date, daysUntilDeparture: number): string {
   if (daysUntilDeparture === 1) return "Leaving tomorrow";
   if (daysUntilDeparture <= 6) {
-    return `Leaving ${startDate.toLocaleDateString(undefined, { weekday: "long" })}`;
+    return `Leaving ${startDate.toLocaleDateString("en-US", { weekday: "long" })}`;
   }
-  return `Leaving ${startDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return `Leaving ${startDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
 export function TripBanner({ trip, now }: { readonly trip: Trip; readonly now: Date }) {

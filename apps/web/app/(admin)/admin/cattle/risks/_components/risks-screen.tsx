@@ -3,8 +3,18 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Button, buttonClass, EmptyState, Modal, PageBody, Pill } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import {
+  AnimalRow,
+  Button,
+  buttonClass,
+  EmptyState,
+  Modal,
+  PageBody,
+  SkeletonScreen,
+  StatusChip,
+  type StatusKind,
+} from "@galaxy-farm/ui";
+import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   assessRisks,
   RISK_KINDS,
@@ -22,11 +32,10 @@ import {
   ChipRow,
   facts,
   FilteredLine,
-  Row,
-  Rows,
   ScreenHeader,
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -48,9 +57,14 @@ import { useRecords } from "@/lib/local/use-records";
  * screen that looks broken.
  */
 
-const TONE: Record<RiskSeverity, "danger" | "action" | "neutral"> = {
-  serious: "danger",
-  concern: "action",
+/**
+ * A finding's severity as a status chip: the word first, then the icon and the
+ * color. A serious finding is the overdue look (the one that needs a decision
+ * now), a concern is the info look, and a watch is the plain note.
+ */
+const KIND: Record<RiskSeverity, StatusKind> = {
+  serious: "overdue",
+  concern: "info",
   watch: "neutral",
 };
 
@@ -64,6 +78,7 @@ type RiskKind = (typeof RISK_KINDS)[number];
 
 export function RisksScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const query = { propertyId };
+  const label = useAnimalLabel(propertyId);
   const { records: animals, loading } = useRecords<Animal>("animals", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
@@ -115,12 +130,18 @@ export function RisksScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
   const nameOf = (animalId: Ulid) => {
     const animal = byId.get(animalId);
-    return animal === undefined ? "Unknown animal" : displayName(animal);
+    return animal === undefined ? "Unknown animal" : label(animal);
   };
   const openRisks = open === undefined ? undefined : report.byAnimal.get(open);
   const openAnimal = open === undefined ? undefined : byId.get(open);
 
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading) {
+    return (
+      <PageBody>
+        <SkeletonScreen title="Worth a look" stats={0} rows={4} />
+      </PageBody>
+    );
+  }
 
   return (
     <PageBody>
@@ -174,32 +195,44 @@ export function RisksScreen({ propertyId }: { readonly propertyId: Ulid }) {
             />
           )}
 
-          <Rows label="Flagged animals">
+          <ul
+            aria-label="Flagged animals"
+            className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+          >
             {shown.map(({ animalId, risks }) => {
               const worst: RiskSeverity = risks.some((risk) => risk.severity === "serious")
                 ? "serious"
                 : risks.some((risk) => risk.severity === "concern")
                   ? "concern"
                   : "watch";
+              const animal = byId.get(animalId);
+              const title = nameOf(animalId);
               return (
-                <Row
-                  key={animalId}
-                  title={nameOf(animalId)}
-                  onSelect={() => setOpen(animalId)}
-                  selectLabel={`${nameOf(animalId)}: ${risks.length} finding${risks.length === 1 ? "" : "s"}`}
-                  line={facts(
-                    byId.get(animalId)?.tagNumber,
-                    ...[...new Set(risks.map((risk) => RISK_LABELS[risk.kind]))],
-                  )}
-                  chip={
-                    <Pill tone={TONE[worst]} dot={worst === "serious"}>
-                      {SEVERITY_LABEL[worst]}
-                    </Pill>
-                  }
-                />
+                <li key={animalId}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(animalId)}
+                    aria-label={`${title}: ${risks.length} finding${risks.length === 1 ? "" : "s"}`}
+                    className="block w-full min-h-target p-density text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action"
+                  >
+                    <AnimalRow
+                      face={{
+                        name: title,
+                        ...(animal?.color === undefined ? {} : { coat: animal.color }),
+                        ...(animal?.tagNumber === undefined
+                          ? {}
+                          : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
+                        size: "sm",
+                      }}
+                      title={title}
+                      sub={facts(...[...new Set(risks.map((risk) => RISK_LABELS[risk.kind]))])}
+                      chip={<StatusChip kind={KIND[worst]} label={SEVERITY_LABEL[worst]} />}
+                    />
+                  </button>
+                </li>
               );
             })}
-          </Rows>
+          </ul>
 
           <p className="text-sm text-muted">
             {quiet === 0
@@ -239,7 +272,7 @@ export function RisksScreen({ propertyId }: { readonly propertyId: Ulid }) {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-ink">{RISK_LABELS[risk.kind]}</span>
-                  <Pill tone={TONE[risk.severity]}>{SEVERITY_LABEL[risk.severity]}</Pill>
+                  <StatusChip kind={KIND[risk.severity]} label={SEVERITY_LABEL[risk.severity]} />
                 </span>
                 <p className="text-density text-ink">{risk.detail}</p>
                 {risk.measure === undefined ? null : (

@@ -1,4 +1,5 @@
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { SurfaceUp } from "@/app/(account)/_components/surface-up";
 
 /**
  * public surface. Daylight, fixed — not `flying-auto` (spec §8 v0.9).
@@ -10,6 +11,9 @@ import { PwaShell } from "@/app/_components/pwa-shell";
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <div data-surface="public" data-theme="flying-day">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-3 sm:px-6">
+        <SurfaceUp />
+      </div>
       {children}
       {/* The worker is registered here too — the front door is on the same
           origin, and a visitor who signs in should not have to load the app

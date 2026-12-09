@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { StatusChip } from "@galaxy-farm/ui";
+
 import { openBreederLink } from "@/app/(breeder)/breeder/_actions";
 
 export function LinkSignIn() {
@@ -31,9 +33,15 @@ export function LinkSignIn() {
   }, [router]);
 
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-density text-center">
       <h1 className="text-ink">Breeding group</h1>
-      <p className="text-density text-muted">
+      <StatusChip
+        kind={state === "refused" ? "danger" : state === "opening" ? "info" : "neutral"}
+        label={
+          state === "opening" ? "Opening" : state === "refused" ? "Link not working" : "No link"
+        }
+      />
+      <p className="max-w-[45ch] text-density text-muted">
         {state === "opening"
           ? "Opening…"
           : state === "refused"

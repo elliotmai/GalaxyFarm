@@ -17,7 +17,7 @@ import { AfterMount, useMounted } from "@/lib/device-clock";
 const INSTANT = new Date(Date.UTC(2026, 11, 6, 3, 0));
 
 function Clock() {
-  return <p>{INSTANT.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</p>;
+  return <p>{INSTANT.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>;
 }
 
 function GatedClock() {

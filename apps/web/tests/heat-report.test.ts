@@ -97,7 +97,7 @@ describe("heat report", () => {
     const lines = text!.split("\n");
     expect(lines[0]).toMatch(/^CATTLE IN HEAT - /);
     expect(text).toMatch(
-      /Cow: Yellow 52\nOwner: Waller\nHours in Heat: 6\nBreed at: .+\nDetection Log:\n {2}.+ - Heat patch\n {2}.+ - Standing heat \(Riding the 7\)\n/,
+      /Cow: Waller Yellow 52\nOwner: Waller\nHours in Heat: 6\nBreed at: .+\nDetection Log:\n {2}.+ - Heat patch\n {2}.+ - Standing heat \(Riding the 7\)\n/,
     );
     expect(text).toMatch(/Cow: Andromeda\nOwner: ZNT\nHours in Heat: 3\nBreed at: .+\n/);
     // Standing heat first.
@@ -126,7 +126,7 @@ describe("heat report", () => {
       now,
     );
     expect(text).toContain("Cow: Philly\nOwner: Waller\n");
-    expect(text).toContain("Cow: Green 7\nOwner: Waller\n");
+    expect(text).toContain("Cow: Waller Green 7\nOwner: Waller\n");
   });
 
   it("leaves out a cow already bred in the group", () => {

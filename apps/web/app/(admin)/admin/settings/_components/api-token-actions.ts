@@ -61,7 +61,7 @@ export async function addApiToken(label: string): Promise<ApiTokenActionResult> 
     new Date(),
   );
 
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings", "layout");
   return {
     ok: true,
     message: `Token minted for ${apiToken.label}. Copy it now — it is not shown again.`,
@@ -84,6 +84,6 @@ export async function revokeApiTokenAction(id: string): Promise<ApiTokenActionRe
   // client component already showed before calling revokeApiTokenAction.
   // crud-guard: allow-unconfirmed — confirmed client-side before this runs
   await revokeApiToken(token.id, new Date());
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings", "layout");
   return { ok: true, message: `${token.label}'s token revoked. It stops working immediately.` };
 }

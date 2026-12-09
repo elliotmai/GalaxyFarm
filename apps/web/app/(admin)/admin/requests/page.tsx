@@ -1,3 +1,4 @@
+import { AfterMount } from "@/lib/device-clock";
 import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
@@ -30,12 +31,14 @@ export default async function AdminRequestsPage() {
   }
 
   return (
-    <CustomersScreen
-      propertyId={actor.propertyId}
-      board={board}
-      mayMerge={can(actor, "users.manage", now)}
-      unavailable={unavailable}
-      now={now}
-    />
+    <AfterMount>
+      <CustomersScreen
+        propertyId={actor.propertyId}
+        board={board}
+        mayMerge={can(actor, "users.manage", now)}
+        unavailable={unavailable}
+        now={now}
+      />
+    </AfterMount>
   );
 }

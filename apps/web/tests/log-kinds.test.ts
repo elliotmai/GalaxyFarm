@@ -60,10 +60,15 @@ describe("sale, death and fertility kinds", () => {
     expect(singleAnimal("fertility")).toBe(false);
   });
 
-  it("a sale only offers our own cattle that are still here", () => {
+  it("a sale offers our cattle that are still here, and a customer's cow to transfer", () => {
+    // Eli, 2026-12-07: a customer's cow still in her herd is transferred to her
+    // new owner from the same step, not sold (see cattle-transfer.ts).
     expect(eligible("sale", cow)).toBe(true);
     expect(eligible("sale", animal({ status: "sold" }))).toBe(false);
-    expect(eligible("sale", customerCow)).toBe(false);
+    expect(eligible("sale", customerCow)).toBe(true);
+    expect(
+      eligible("sale", animal({ ownership: "client", ownerId: BULL, status: "departed" })),
+    ).toBe(false);
     expect(eligible("sale", hen)).toBe(false);
   });
 
@@ -86,8 +91,15 @@ describe("startFrom with the new kinds", () => {
     expect(start).toEqual({ kind: "sale", animalIds: [COW], step: 3 });
   });
 
-  it("drops an animal that cannot be sold, and opens on who", () => {
+  it("keeps a customer's cow still in her herd for the transfer step", () => {
     const start = startFrom({ kind: "sale", animals: OWNED }, [customerCow]);
+    expect(start.step).toBe(3);
+    expect(start.animalIds).toEqual([OWNED]);
+  });
+
+  it("drops an animal that cannot be sold or transferred, and opens on who", () => {
+    const gone = animal({ id: OWNED, ownership: "client", ownerId: BULL, status: "departed" });
+    const start = startFrom({ kind: "sale", animals: OWNED }, [gone]);
     expect(start.step).toBe(2);
     expect(start.animalIds).toEqual([]);
   });

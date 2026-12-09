@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
+import { Question } from "@phosphor-icons/react/dist/ssr";
 
 /**
  * Structure, as opposed to containers (spec §8).
@@ -60,13 +61,17 @@ export function HelpToggle({
       <summary
         aria-label={`About ${about}`}
         className={[
-          "gf-summary flex h-7 w-7 cursor-pointer list-none items-center justify-center",
-          "rounded-full border border-rule bg-panel text-sm font-semibold text-muted",
+          "gf-summary relative flex h-7 w-7 cursor-pointer list-none items-center justify-center",
+          "rounded-full border border-rule bg-panel text-muted",
           "hover:text-ink group-open:border-action group-open:text-action",
+          // The visible circle stays 28px; the tap area is at least 44px, grown from the
+          // circle by a transparent pseudo-element so the layout does not move. The inset
+          // is measured from the padding box (inside the 1px border), so -10px gives 46px.
+          "before:absolute before:-inset-[10px] before:content-['']",
           "[&::-webkit-details-marker]:hidden",
         ].join(" ")}
       >
-        ?
+        <Question aria-hidden size={16} weight="bold" />
       </summary>
       <div
         className={[

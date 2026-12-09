@@ -1,6 +1,7 @@
 "use client";
 
-import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
+import { humanizeValidationMessage } from "@/lib/validation-message";
+import { CaretRight, Minus, PencilSimple, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -16,6 +17,7 @@ import {
   PlusIcon,
   SearchSelect,
   Select,
+  StatusChip,
   Tabs,
   TextInput,
   toOptions,
@@ -76,7 +78,7 @@ import { bullOptions, parseSire, strawSire, type SireLookup } from "@/lib/sires"
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 type TabId = "semen" | "orders" | "meds" | "protocols";
@@ -318,7 +320,7 @@ function failure(error: {
   readonly issues?: readonly { message: string }[];
 }) {
   return error.kind === "validation"
-    ? (error.issues?.[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 
@@ -387,6 +389,33 @@ function SemenTab({
     show({ message: "Removed from the tank", tone: "danger" });
   }
 
+  // Ours first, then each customer's canes under their name. Each group folds
+  // away, so a tank of two hundred canes is a short list of names until one is
+  // opened (the page was one long run before).
+  const ownerName = (entry: SemenInventory) =>
+    entry.ownerContactId === undefined
+      ? undefined
+      : (owners.find((one) => one.id === entry.ownerContactId)?.name ?? "A customer");
+  const tankGroups = [
+    {
+      key: "ours",
+      title: "Ours",
+      items: straws.filter((entry) => entry.ownerContactId === undefined),
+    },
+    ...[
+      ...straws
+        .filter((entry) => entry.ownerContactId !== undefined)
+        .reduce((byOwner, entry) => {
+          const name = ownerName(entry) ?? "A customer";
+          byOwner.set(name, [...(byOwner.get(name) ?? []), entry]);
+          return byOwner;
+        }, new Map<string, SemenInventory[]>())
+        .entries(),
+    ]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, items]) => ({ key: `owner:${name}`, title: name, items })),
+  ].filter((group) => group.items.length > 0);
+
   return (
     <>
       {straws.length === 0 ? (
@@ -400,94 +429,121 @@ function SemenTab({
           }
         />
       ) : (
-        <ul aria-label="In the tank" className={LIST}>
-          {straws.map((entry) => {
-            const low = isLowSemenInventory(entry);
-            const where = [
-              entry.tank === undefined ? undefined : tankName(entry.tank),
-              entry.canister === undefined ? undefined : `canister ${entry.canister}`,
-              entry.cane === undefined ? undefined : `cane ${entry.cane}`,
-              entry.reorderThreshold === undefined
-                ? undefined
-                : `reorder at ${entry.reorderThreshold}`,
-            ].filter((part): part is string => part !== undefined);
-            const joined = sireOf(entry, lookup);
-            const owner =
-              entry.ownerContactId === undefined
-                ? undefined
-                : (owners.find((one) => one.id === entry.ownerContactId)?.name ?? "A customer");
-            return (
-              <SupplyRow
-                key={entry.id}
-                title={entry.sireName}
-                line={
-                  <>
-                    {[
-                      ...(owner === undefined ? [] : [`${owner}'s`]),
-                      ...(joined === undefined ? [] : [joined.line]),
-                      ...where,
-                    ].join(" · ")}
-                    {joined === undefined ? (
-                      // The one state of a cane worth a control on its row: a
-                      // name only, which a calf can never be pedigreed from.
-                      <span className="flex flex-wrap items-center gap-x-2">
-                        <span>Name only — a calf out of it cannot be pedigreed.</span>
-                        <button
-                          type="button"
-                          onClick={() => setOpen({ id: entry.id, joining: true })}
-                          className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
-                        >
-                          Join to a sire
-                        </button>
-                      </span>
-                    ) : null}
-                    {entry.strawsOnHand === 0 ? (
-                      <span className="block text-danger">
-                        None left to draw. Restock to take one out.
-                      </span>
-                    ) : null}
-                  </>
-                }
-                chip={
-                  <Pill tone={entry.strawsOnHand === 0 || low ? "danger" : "neutral"} dot={low}>
-                    {entry.strawsOnHand} straw{entry.strawsOnHand === 1 ? "" : "s"}
-                  </Pill>
-                }
+        <div className="flex flex-col gap-2">
+          {tankGroups.map((group) => (
+            <details
+              key={group.key}
+              open={group.key === "ours"}
+              className="group rounded-density border border-rule bg-panel"
+            >
+              <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+                <span>{group.title}</span>
+                <span className="flex items-center gap-2 text-sm font-normal text-muted">
+                  <span className="gf-numeric">
+                    {group.items.length} {group.items.length === 1 ? "cane" : "canes"}
+                  </span>
+                  <CaretRight
+                    aria-hidden
+                    size={16}
+                    weight="bold"
+                    className="transition-transform group-open:rotate-90"
+                  />
+                </span>
+              </summary>
+              <ul
+                aria-label={`${group.title} in the tank`}
+                className={`${LIST} border-t border-rule`}
               >
-                <button
-                  type="button"
-                  aria-label={`Draw one straw of ${entry.sireName}`}
-                  title={entry.strawsOnHand === 0 ? "No straws left to draw" : undefined}
-                  onClick={() => void draw(entry, -1)}
-                  disabled={entry.strawsOnHand === 0}
-                  className={ICON_BUTTON}
-                >
-                  <span aria-hidden="true" className="text-lg leading-none">
-                    −
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Add one straw of ${entry.sireName}`}
-                  onClick={() => void draw(entry, 1)}
-                  className={ICON_BUTTON}
-                >
-                  <span aria-hidden="true" className="text-lg leading-none">
-                    +
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Edit ${entry.sireName}`}
-                  onClick={() => setOpen({ id: entry.id, joining: false })}
-                  className={ICON_BUTTON}
-                >
-                  <PencilIcon />
-                </button>
-              </SupplyRow>
-            );
-          })}
-        </ul>
+                {group.items.map((entry) => {
+                  const low = isLowSemenInventory(entry);
+                  const where = [
+                    `${entry.strawsOnHand} straw${entry.strawsOnHand === 1 ? "" : "s"}`,
+                    entry.tank === undefined ? undefined : tankName(entry.tank),
+                    entry.canister === undefined ? undefined : `canister ${entry.canister}`,
+                    entry.cane === undefined ? undefined : `cane ${entry.cane}`,
+                    entry.reorderThreshold === undefined
+                      ? undefined
+                      : `reorder at ${entry.reorderThreshold}`,
+                  ].filter((part): part is string => part !== undefined);
+                  const joined = sireOf(entry, lookup);
+                  const owner =
+                    entry.ownerContactId === undefined
+                      ? undefined
+                      : (owners.find((one) => one.id === entry.ownerContactId)?.name ??
+                        "A customer");
+                  return (
+                    <SupplyRow
+                      key={entry.id}
+                      title={entry.sireName}
+                      line={
+                        <>
+                          {[
+                            ...(owner === undefined ? [] : [`${owner}'s`]),
+                            ...(joined === undefined ? [] : [joined.line]),
+                            ...where,
+                          ].join(" · ")}
+                          {joined === undefined ? (
+                            // The one state of a cane worth a control on its row: a
+                            // name only, which a calf can never be pedigreed from.
+                            <span className="flex flex-wrap items-center gap-x-2">
+                              <span>Name only — a calf out of it cannot be pedigreed.</span>
+                              <button
+                                type="button"
+                                onClick={() => setOpen({ id: entry.id, joining: true })}
+                                className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
+                              >
+                                Join to a sire
+                              </button>
+                            </span>
+                          ) : null}
+                          {entry.strawsOnHand === 0 ? (
+                            <span className="block text-danger">
+                              None left to draw. Restock to take one out.
+                            </span>
+                          ) : null}
+                        </>
+                      }
+                      chip={
+                        entry.strawsOnHand === 0 ? (
+                          <StatusChip kind="overdue" label="None left" />
+                        ) : low ? (
+                          <StatusChip kind="withheld" label="Low" />
+                        ) : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Draw one straw of ${entry.sireName}`}
+                        title={entry.strawsOnHand === 0 ? "No straws left to draw" : undefined}
+                        onClick={() => void draw(entry, -1)}
+                        disabled={entry.strawsOnHand === 0}
+                        className={ICON_BUTTON}
+                      >
+                        <Minus aria-hidden size={18} weight="bold" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Add one straw of ${entry.sireName}`}
+                        onClick={() => void draw(entry, 1)}
+                        className={ICON_BUTTON}
+                      >
+                        <Plus aria-hidden size={18} weight="bold" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${entry.sireName}`}
+                        onClick={() => setOpen({ id: entry.id, joining: false })}
+                        className={ICON_BUTTON}
+                      >
+                        <PencilIcon />
+                      </button>
+                    </SupplyRow>
+                  );
+                })}
+              </ul>
+            </details>
+          ))}
+        </div>
       )}
 
       {adding ? (
@@ -887,6 +943,27 @@ function MedsTab({
     return (left.expiresOn?.getTime() ?? Infinity) - (right.expiresOn?.getTime() ?? Infinity);
   });
 
+  // Out of date first, then low on stock, then everything else: the three
+  // things a fridge check is for, each under its own heading so the list
+  // reads as a status report rather than one run of rows.
+  const fridgeGroups = [
+    {
+      key: "expired",
+      title: "Out of date",
+      items: ordered.filter((entry) => isExpired(entry, now)),
+    },
+    {
+      key: "low",
+      title: "Low",
+      items: ordered.filter((entry) => !isExpired(entry, now) && isLowStock(entry)),
+    },
+    {
+      key: "stocked",
+      title: "Stocked",
+      items: ordered.filter((entry) => !isExpired(entry, now) && !isLowStock(entry)),
+    },
+  ].filter((group) => group.items.length > 0);
+
   async function remove(entry: MedInventory) {
     const confirmed = await confirmDelete({
       tier: "standard",
@@ -933,56 +1010,70 @@ function MedsTab({
           }
         />
       ) : (
-        <ul aria-label="In the fridge" className={LIST}>
-          {ordered.map((entry) => {
-            const out = isExpired(entry, now);
-            const low = isLowStock(entry);
-            const days =
-              entry.expiresOn === undefined
-                ? undefined
-                : Math.ceil((entry.expiresOn.getTime() - now.getTime()) / 86_400_000);
-            const line = [
-              entry.category,
-              `${entry.onHand.amount} ${entry.onHand.unit}`,
-              entry.lowStockAt === undefined
-                ? undefined
-                : `reorder at ${entry.lowStockAt} ${entry.onHand.unit}`,
-              entry.expiresOn === undefined
-                ? undefined
-                : `${out ? "expired" : "expires"} ${formatDate(entry.expiresOn)}`,
-              entry.defaultWithdrawalDays === undefined
-                ? undefined
-                : `${entry.defaultWithdrawalDays} d withdrawal`,
-            ].filter((part): part is string => part !== undefined);
-            return (
-              <SupplyRow
-                key={entry.id}
-                title={entry.product}
-                line={line.join(" · ")}
-                chip={
-                  out ? (
-                    <Pill tone="danger" dot>
-                      Expired
-                    </Pill>
-                  ) : low ? (
-                    <Pill tone="danger" dot>
-                      Low
-                    </Pill>
-                  ) : expiring.has(entry.id) && days !== undefined ? (
-                    <Pill tone="action">{days} d left</Pill>
-                  ) : undefined
-                }
+        <div className="flex flex-col gap-density">
+          {fridgeGroups.map((group) => (
+            <section
+              key={group.key}
+              aria-labelledby={`fridge-${group.key}`}
+              className="flex flex-col gap-2"
+            >
+              <h2
+                id={`fridge-${group.key}`}
+                className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold text-ink"
               >
-                <Button variant="ghost" onClick={() => setEditing(entry)}>
-                  Edit
-                </Button>
-                <Button variant="ghost" onClick={() => void remove(entry)}>
-                  Delete
-                </Button>
-              </SupplyRow>
-            );
-          })}
-        </ul>
+                {group.title}
+                <span className="gf-numeric text-sm font-normal text-muted">
+                  {group.items.length}
+                </span>
+              </h2>
+              <ul aria-label={`${group.title} in the fridge`} className={LIST}>
+                {group.items.map((entry) => {
+                  const out = isExpired(entry, now);
+                  const days =
+                    entry.expiresOn === undefined
+                      ? undefined
+                      : Math.ceil((entry.expiresOn.getTime() - now.getTime()) / 86_400_000);
+                  const line = [
+                    entry.category,
+                    `${entry.onHand.amount} ${entry.onHand.unit}`,
+                    entry.lowStockAt === undefined
+                      ? undefined
+                      : `reorder at ${entry.lowStockAt} ${entry.onHand.unit}`,
+                    entry.expiresOn === undefined
+                      ? undefined
+                      : `${out ? "expired" : "expires"} ${formatDate(entry.expiresOn)}`,
+                    entry.defaultWithdrawalDays === undefined
+                      ? undefined
+                      : `${entry.defaultWithdrawalDays} d withdrawal`,
+                  ].filter((part): part is string => part !== undefined);
+                  return (
+                    <SupplyRow
+                      key={entry.id}
+                      title={entry.product}
+                      line={line.join(" · ")}
+                      chip={
+                        out ? (
+                          <StatusChip kind="overdue" label="Out of date" />
+                        ) : group.key === "low" ? (
+                          <StatusChip kind="withheld" label="Low" />
+                        ) : expiring.has(entry.id) && days !== undefined ? (
+                          <StatusChip kind="due" label={`${days} d left`} />
+                        ) : undefined
+                      }
+                    >
+                      <Button variant="ghost" onClick={() => setEditing(entry)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" onClick={() => void remove(entry)}>
+                        Delete
+                      </Button>
+                    </SupplyRow>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       {adding ? <AddMed api={api} onClose={() => onAdding(false)} /> : null}

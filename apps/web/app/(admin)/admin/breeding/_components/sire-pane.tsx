@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { MagnifyingGlass, Prohibit, SealCheck, Warning } from "@phosphor-icons/react/dist/ssr";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, Pill, TextInput } from "@galaxy-farm/ui";
+import { Button, Pill, StatusChip, TextInput } from "@galaxy-farm/ui";
 import {
   breedChoices,
   matchesBreed,
@@ -60,28 +60,11 @@ function strawText(sire: RankedSire): string {
 }
 
 function StandingChip({ sire }: { readonly sire: RankedSire }) {
-  if (sire.standing === "blocked") {
-    return (
-      <Pill tone="danger">
-        <Prohibit aria-hidden weight="bold" className="h-3.5 w-3.5" />
-        Blocked
-      </Pill>
-    );
-  }
-  if (sire.standing === "pick") {
-    return (
-      <Pill tone="calm">
-        <SealCheck aria-hidden weight="bold" className="h-3.5 w-3.5" />
-        Tested clean
-      </Pill>
-    );
-  }
-  return (
-    <Pill tone="action">
-      <Warning aria-hidden weight="bold" className="h-3.5 w-3.5" />
-      Not proven
-    </Pill>
-  );
+  // The word and the icon come from the status chip; the color is the same as
+  // the stripe on the row, so a sire reads the same wherever he appears.
+  if (sire.standing === "blocked") return <StatusChip kind="danger" label="Blocked" />;
+  if (sire.standing === "pick") return <StatusChip kind="done" label="Tested clean" />;
+  return <StatusChip kind="withheld" label="Not proven" />;
 }
 
 const STRIPE: Record<RankedSire["standing"], string> = {

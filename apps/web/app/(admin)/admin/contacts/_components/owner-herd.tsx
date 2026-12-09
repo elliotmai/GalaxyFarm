@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
-import { Button, PlusIcon, Select, TextInput, useConfirmDelete, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  PlusIcon,
+  Select,
+  TextInput,
+  useConfirmDelete,
+  useToast,
+  useHashSearch,
+} from "@galaxy-farm/ui";
 import {
   animalSchema,
   OWNERSHIP_CHANGE_REASON_LABELS,
@@ -64,7 +72,8 @@ export function OwnerHerd({
   const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const [open, setOpen] = useState<Open>(undefined);
   const [moving, setMoving] = useState<Ulid | undefined>(undefined);
-  const [query, setQuery] = useState("");
+  // Its own box on the owner page, so its text is `herdq`, apart from the list search.
+  const [query, setQuery] = useHashSearch("herdq");
   const surname = surnameOf(contact);
   const owner = ownerNamesOf(contact);
   const now = useMemo(() => new Date(), []);

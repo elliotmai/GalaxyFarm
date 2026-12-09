@@ -50,7 +50,7 @@ import {
  */
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 const SWITCH = [

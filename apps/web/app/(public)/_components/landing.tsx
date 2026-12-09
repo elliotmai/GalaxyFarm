@@ -1,3 +1,4 @@
+import { LANDING_DEFAULTS, type LandingText } from "@galaxy-farm/core";
 import { buttonClass } from "@galaxy-farm/ui";
 import Link from "next/link";
 
@@ -63,9 +64,11 @@ const HOW_IT_WORKS = [
 export function Landing({
   farmName,
   businessName,
+  landing,
 }: {
   readonly farmName: string;
   readonly businessName?: string | undefined;
+  readonly landing: LandingText;
 }) {
   return (
     <div className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col">
@@ -73,14 +76,14 @@ export function Landing({
 
       <main className="flex flex-1 flex-col">
         <section className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-12 sm:px-6 sm:py-20">
-          <p className="gf-label">Wise County, Texas</p>
+          <p className="gf-label">{landing.region}</p>
           <h1 className="max-w-3xl text-4xl leading-tight text-ink sm:text-5xl">
-            A family cattle operation, and a place to send a show calf.
+            {landing.headline}
           </h1>
           <p className="max-w-2xl text-lg text-muted">
-            We raise registered Maine-Anjou, Chianina and Shorthorn cattle north of Fort Worth.{" "}
+            {landing.summary}{" "}
             {businessName === undefined || businessName === ""
-              ? "We are opening for show calf boarding and daily care."
+              ? LANDING_DEFAULTS.openingLine
               : `${businessName} is our show calf boarding and daily care program.`}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
@@ -154,7 +157,7 @@ export function Landing({
       <footer className="border-t border-rule bg-panel">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 text-sm text-muted sm:px-6">
           <span>
-            {farmName} · Rhome, Texas ·{" "}
+            {farmName} · {landing.location} ·{" "}
             <Link
               href="/book"
               className="inline-flex min-h-target items-center underline underline-offset-2 hover:text-ink"

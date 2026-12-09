@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Pill, type Tone } from "@galaxy-farm/ui";
+import { StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
 
 /**
  * The pieces the three panes are built from.
@@ -10,6 +10,15 @@ import { Pill, type Tone } from "@galaxy-farm/ui";
  * chip. The rows are buttons rather than links because picking one changes the
  * pane beside it, not the page.
  */
+
+/** The status word's kind for each tone a pick row can carry. */
+const CHIP_KIND: Record<Tone, StatusKind> = {
+  neutral: "neutral",
+  action: "due",
+  calm: "done",
+  danger: "overdue",
+  identity: "info",
+};
 
 export function Pane({
   label,
@@ -70,7 +79,7 @@ export function PickRow({
         </span>
         {chip === undefined ? null : (
           <span className="shrink-0">
-            <Pill tone={chip.tone}>{chip.label}</Pill>
+            <StatusChip kind={CHIP_KIND[chip.tone]} label={chip.label} />
           </span>
         )}
       </button>

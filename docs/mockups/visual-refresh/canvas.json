@@ -1,0 +1,555 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-06T02:30:00Z"
+ },
+ "title": "GalaxyFarm visual refresh mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "daily",
+   "name": "Core"
+  },
+  {
+   "id": "animals",
+   "name": "Animals"
+  },
+  {
+   "id": "breeding",
+   "name": "Breeding"
+  },
+  {
+   "id": "business",
+   "name": "Business"
+  },
+  {
+   "id": "farm",
+   "name": "Farm"
+  },
+  {
+   "id": "system",
+   "name": "Settings and sitter"
+  },
+  {
+   "id": "portal",
+   "name": "Customer portal"
+  },
+  {
+   "id": "kiosk",
+   "name": "Barn screens"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Today, proposed"
+  },
+  "Cattle.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Cattle, proposed"
+  },
+  "Cow.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Cow page, proposed"
+  },
+  "Log.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Log menu, proposed"
+  },
+  "RunSheet.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Protocol run sheet, proposed"
+  },
+  "DropOff.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Drop-off, proposed"
+  },
+  "Money.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Money list, proposed"
+  },
+  "Sitter.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Sitter, proposed"
+  },
+  "Office.dc.html": {
+   "x": 1410,
+   "y": 964,
+   "w": 1024,
+   "h": 768,
+   "title": "ZNT office tablet, proposed"
+  },
+  "Search.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Find an animal, proposed",
+   "page": "animals"
+  },
+  "AddCow.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Add an animal, proposed",
+   "page": "animals"
+  },
+  "Calving.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Calving, proposed",
+   "page": "animals"
+  },
+  "Treat.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Treatment, proposed",
+   "page": "animals"
+  },
+  "Weights.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Weights, proposed",
+   "page": "animals"
+  },
+  "Meds.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Medicine fridge, proposed",
+   "page": "animals"
+  },
+  "Sale.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Sale, proposed",
+   "page": "animals"
+  },
+  "Horse.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Horse page, proposed",
+   "page": "animals"
+  },
+  "Pet.dc.html": {
+   "x": 1410,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Pet page, proposed",
+   "page": "animals"
+  },
+  "Group.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Breeding group, proposed",
+   "page": "breeding"
+  },
+  "Heat.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Log a heat, proposed",
+   "page": "breeding"
+  },
+  "Bull.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pick the bull, proposed",
+   "page": "breeding"
+  },
+  "Pickup.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pickup, proposed",
+   "page": "breeding"
+  },
+  "Preg.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Preg checks, proposed",
+   "page": "breeding"
+  },
+  "Watch.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Calving watch, proposed",
+   "page": "breeding"
+  },
+  "Mating.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Plan a mating, proposed",
+   "page": "breeding"
+  },
+  "Tank.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Semen tank, proposed",
+   "page": "breeding"
+  },
+  "Customers.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Customers, proposed",
+   "page": "business"
+  },
+  "Customer.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Customer page, proposed",
+   "page": "business"
+  },
+  "Request.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "New request, proposed",
+   "page": "business"
+  },
+  "AddCustomer.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Add a customer, proposed",
+   "page": "business"
+  },
+  "Invoice.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Invoice draft, proposed",
+   "page": "business"
+  },
+  "Check.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "To check, proposed",
+   "page": "business"
+  },
+  "Reports.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Reports, proposed",
+   "page": "business"
+  },
+  "Calf.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Show calf, proposed",
+   "page": "business"
+  },
+  "Chores.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Chores, proposed",
+   "page": "farm"
+  },
+  "Calendar.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Calendar, proposed",
+   "page": "farm"
+  },
+  "Pens.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pens and pasture, proposed",
+   "page": "farm"
+  },
+  "Feed.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Feed, proposed",
+   "page": "farm"
+  },
+  "Hay.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Hay purchase, proposed",
+   "page": "farm"
+  },
+  "Eggs.dc.html": {
+   "x": 0,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Eggs, proposed",
+   "page": "farm"
+  },
+  "Flock.dc.html": {
+   "x": 470,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Flock, proposed",
+   "page": "farm"
+  },
+  "Garden.dc.html": {
+   "x": 940,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Garden, proposed",
+   "page": "farm"
+  },
+  "Equipment.dc.html": {
+   "x": 1410,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Equipment, proposed",
+   "page": "farm"
+  },
+  "Supplies.dc.html": {
+   "x": 1880,
+   "y": 964,
+   "w": 390,
+   "h": 844,
+   "title": "Supplies, proposed",
+   "page": "farm"
+  },
+  "SignIn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sign in, proposed",
+   "page": "system"
+  },
+  "Settings.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Settings, proposed",
+   "page": "system"
+  },
+  "Trash.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Trash, proposed",
+   "page": "system"
+  },
+  "Unsent.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Changes not sent, proposed",
+   "page": "system"
+  },
+  "SitterSetup.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sitter visit, proposed",
+   "page": "system"
+  },
+  "PortalHome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Customer home, proposed",
+   "page": "portal"
+  },
+  "PortalCattle.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "My cattle, proposed",
+   "page": "portal"
+  },
+  "PortalAsk.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ask for breeding, proposed",
+   "page": "portal"
+  },
+  "PortalBills.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Invoices (Phase 5), proposed",
+   "page": "portal"
+  },
+  "KioskHome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1024,
+   "h": 768,
+   "title": "Barn screen, proposed",
+   "page": "kiosk"
+  },
+  "KioskFeed.dc.html": {
+   "x": 1104,
+   "y": 0,
+   "w": 1024,
+   "h": 768,
+   "title": "Feed room, proposed",
+   "page": "kiosk"
+  },
+  "KioskChores.dc.html": {
+   "x": 0,
+   "y": 888,
+   "w": 1024,
+   "h": 768,
+   "title": "Chores, proposed",
+   "page": "kiosk"
+  },
+  "KioskDay.dc.html": {
+   "x": 1104,
+   "y": 888,
+   "w": 1024,
+   "h": 768,
+   "title": "Show calf day, proposed",
+   "page": "kiosk"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Cattle.dc.html",
+  "Cow.dc.html",
+  "Log.dc.html",
+  "RunSheet.dc.html",
+  "DropOff.dc.html",
+  "Money.dc.html",
+  "Sitter.dc.html",
+  "Office.dc.html",
+  "Search.dc.html",
+  "AddCow.dc.html",
+  "Calving.dc.html",
+  "Treat.dc.html",
+  "Weights.dc.html",
+  "Meds.dc.html",
+  "Sale.dc.html",
+  "Horse.dc.html",
+  "Pet.dc.html",
+  "Group.dc.html",
+  "Heat.dc.html",
+  "Bull.dc.html",
+  "Pickup.dc.html",
+  "Preg.dc.html",
+  "Watch.dc.html",
+  "Mating.dc.html",
+  "Tank.dc.html",
+  "Customers.dc.html",
+  "Customer.dc.html",
+  "Request.dc.html",
+  "AddCustomer.dc.html",
+  "Invoice.dc.html",
+  "Check.dc.html",
+  "Reports.dc.html",
+  "Calf.dc.html",
+  "Chores.dc.html",
+  "Calendar.dc.html",
+  "Pens.dc.html",
+  "Feed.dc.html",
+  "Hay.dc.html",
+  "Eggs.dc.html",
+  "Flock.dc.html",
+  "Garden.dc.html",
+  "Equipment.dc.html",
+  "Supplies.dc.html",
+  "SignIn.dc.html",
+  "Settings.dc.html",
+  "Trash.dc.html",
+  "Unsent.dc.html",
+  "SitterSetup.dc.html",
+  "PortalHome.dc.html",
+  "PortalCattle.dc.html",
+  "PortalAsk.dc.html",
+  "PortalBills.dc.html",
+  "KioskHome.dc.html",
+  "KioskFeed.dc.html",
+  "KioskChores.dc.html",
+  "KioskDay.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

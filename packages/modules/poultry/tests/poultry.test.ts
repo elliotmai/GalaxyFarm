@@ -161,6 +161,13 @@ describe("eggLogSchema", () => {
   it("accepts a day with no eggs", () => {
     expect(eggLogSchema.safeParse(log({ total: 0 })).success).toBe(true);
   });
+
+  it("accepts eggs logged before any flock exists, saved unassigned", () => {
+    // Eli, 2026-12-07: no flock yet is allowed, and the log is flagged
+    // "No flock yet" until a flock is assigned from the edit form.
+    const unassigned = log({ flockId: undefined, zoneId: undefined });
+    expect(eggLogSchema.safeParse(unassigned).success).toBe(true);
+  });
 });
 
 describe("eggTotalsByPeriod", () => {

@@ -1,4 +1,5 @@
 "use client";
+import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -111,12 +112,10 @@ export function SpeciesSwitcher({
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((was) => !was)}
-          className="inline-flex items-center gap-1.5 rounded-density text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+          className="inline-flex min-h-target items-center gap-1.5 rounded-density text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         >
           {chosen?.label}
-          <span aria-hidden="true" className="text-[0.6em] text-muted">
-            ▾
-          </span>
+          <CaretDown aria-hidden size={14} weight="bold" className="text-muted" />
           <span className="sr-only">, switch species</span>
         </button>
       </h1>

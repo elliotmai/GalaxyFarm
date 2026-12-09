@@ -186,15 +186,16 @@ describe("proving it actually arrives", () => {
 });
 
 describe("when push is not set up", () => {
-  it("says so, and names what to set rather than failing silently", () => {
-    screenWith({ publicKey: undefined, pushUnavailable: "VAPID_PRIVATE_KEY is not set." });
+  it("says so in owner language, and says what to ask for rather than what to set", () => {
+    screenWith({ publicKey: undefined, pushUnavailable: true });
 
-    expect(screen.getByText(/not set up for this farm/i)).toBeInTheDocument();
-    expect(screen.getByText(/VAPID_PRIVATE_KEY is not set\./)).toBeInTheDocument();
+    expect(screen.getByText(/not switched on yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/ask whoever looks after the website/i)).toBeInTheDocument();
+    expect(screen.queryByText(/VAPID|\.env|environment variable/i)).not.toBeInTheDocument();
   });
 
   it("still offers the preferences, because email is still going out", () => {
-    screenWith({ publicKey: undefined, pushUnavailable: "VAPID_PRIVATE_KEY is not set." });
+    screenWith({ publicKey: undefined, pushUnavailable: true });
 
     expect(screen.getAllByRole("combobox")).toHaveLength(NOTIFICATION_TRIGGERS.length);
   });

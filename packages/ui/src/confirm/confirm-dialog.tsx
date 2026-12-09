@@ -129,7 +129,7 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: ConfirmDialogPro
 
           {request.tier !== "typed" && (
             <p data-testid="undo-hint" className="text-sm text-muted">
-              You can restore this from Trash for 30 days.
+              {request.undoHint ?? "You can restore this from Trash for 30 days."}
             </p>
           )}
         </div>

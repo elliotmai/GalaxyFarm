@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from "react";
 
-import { Checkbox, EmptyState, SEGMENT_TRACK_CLASS, segmentClass } from "@galaxy-farm/ui";
+import {
+  Checkbox,
+  EmptyState,
+  SEGMENT_TRACK_CLASS,
+  segmentClass,
+  useHashTab,
+} from "@galaxy-farm/ui";
 import {
   cropGrowing,
   FROST_TOLERANCE_LABELS,
@@ -62,7 +68,7 @@ export function PlantingCalendarPanel({
 }) {
   const frost = frostFor(now.getFullYear());
   const nextFrost = frostFor(now.getFullYear() + 1);
-  const [range, setRange] = useState<Range>("month");
+  const [range, setRange] = useHashTab<Range>("range", ["month", "next", "year"], "month");
   const [everything, setEverything] = useState(crops.length === 0);
 
   const rows = useMemo<Row[]>(() => {

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useMemo, useState, type ComponentProps } from "react";
 
 import {
+  AnimalRow,
   Button,
   Checkbox,
   EmptyState,
-  HalterSwatch,
   PageBody,
   PlusIcon,
+  StatusChip,
   buttonClass,
   useToast,
 } from "@galaxy-farm/ui";
@@ -152,7 +153,7 @@ function ShowStringScreenBody({
             }
           />
         ) : (
-          <ul className="grid gap-density md:grid-cols-2 xl:grid-cols-3">
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
             {current.map((calf) => (
               <CalfCard key={calf.enrollment.id} calf={calf} />
             ))}
@@ -171,7 +172,7 @@ function ShowStringScreenBody({
         </div>
 
         {showEnded && ended.length > 0 ? (
-          <ul className="grid gap-density md:grid-cols-2 xl:grid-cols-3">
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
             {ended.map((calf) => (
               <CalfCard key={calf.enrollment.id} calf={calf} />
             ))}
@@ -195,65 +196,65 @@ function ShowStringScreenBody({
   );
 }
 
+/**
+ * One calf in the show string, as a record row: the face and the name she goes
+ * by, the owner under it when she is a customer's (ZNT and every other owner),
+ * and the day's routine and the chip that says where she stands.
+ */
 function CalfCard({ calf }: { readonly calf: ShowCalf }) {
   const done = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
   const gone = calf.enrollment.endedOn !== undefined;
   const color = calf.enrollment.halterColor;
-
+  const tag = calf.animal?.tagNumber;
+  const endedOn = gone
+    ? new Date(calf.enrollment.endedOn as Date).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+    : undefined;
   return (
     <li>
       <Link
         href={`/admin/glxy/${calf.enrollment.id}`}
-        className="flex h-full flex-col gap-3 rounded-density border border-rule bg-panel p-density shadow-card hover:bg-canvas"
+        className="block p-density hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        <header className="flex items-start justify-between gap-3">
-          <span className="flex min-w-0 flex-col">
-            <span className="font-heading text-xl leading-tight text-ink">{calf.label}</span>
-            <span className="text-sm text-muted">
-              {calf.owner} · {calf.packages || "No package yet"}
-            </span>
-          </span>
-          <HalterSwatch color={color} name={halterName(color) ?? "Halter"} size="default" />
-        </header>
-
-        {gone ? (
-          <p className="text-density text-muted">
-            Went home{" "}
-            {new Date(calf.enrollment.endedOn as Date).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            })}
-            , after {calf.bill.days} days.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <span className="flex items-baseline justify-between text-sm">
-              <span className="text-ink">Day {calf.day}</span>
-              <span className="tabular-nums text-muted">
-                {done} of {calf.steps.length} done today
+        <AnimalRow
+          face={{
+            name: calf.label,
+            coat: calf.animal?.color,
+            tag: tag === undefined ? undefined : { number: tag, color: calf.animal?.tagColor },
+          }}
+          title={calf.label}
+          owner={calf.ours ? undefined : calf.owner}
+          sub={
+            <span className="flex flex-col">
+              <span>
+                {gone
+                  ? `After ${calf.bill.days} days · ${calf.packages || "No package yet"}`
+                  : `Day ${calf.day} · ${calf.packages || "No package yet"}`}
+                {` · ${halterName(color) ?? "Halter"} halter`}
+              </span>
+              <span className="text-sm text-muted">
+                {calf.milestones.size} of 5 milestones ·{" "}
+                {calf.ours
+                  ? "Ours"
+                  : calf.bill.unpriced
+                    ? "No rates yet"
+                    : formatMoney(calf.bill.total)}
               </span>
             </span>
-            <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-raised">
-              <span
-                className="block h-full bg-calm"
-                style={{
-                  width: `${calf.steps.length === 0 ? 0 : (done / calf.steps.length) * 100}%`,
-                }}
+          }
+          chip={
+            gone ? (
+              <StatusChip kind="done" label={`Went home ${endedOn}`} />
+            ) : (
+              <StatusChip
+                kind={done === calf.steps.length && done > 0 ? "done" : "neutral"}
+                label={`${done} of ${calf.steps.length} done`}
               />
-            </span>
-          </div>
-        )}
-
-        <footer className="mt-auto flex items-baseline justify-between gap-2 border-t border-rule pt-2 text-sm">
-          <span className="text-muted">{calf.milestones.size} of 5 milestones</span>
-          <span className="font-semibold tabular-nums text-ink">
-            {calf.ours
-              ? "Ours"
-              : calf.bill.unpriced
-                ? "No rates yet"
-                : formatMoney(calf.bill.total)}
-          </span>
-        </footer>
+            )
+          }
+        />
       </Link>
     </li>
   );

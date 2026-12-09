@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
@@ -11,6 +12,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { endOfDay, type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -57,7 +59,7 @@ import { todayInput } from "@/lib/date-input";
  */
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "+6" or "−4", with the sign the domain gives the reason. */
@@ -97,7 +99,12 @@ function fields(source: Draft) {
 
 function errorsFrom(error: CrudError): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { quantity: "Could not save. Check the fields and try again." };
 }
 
@@ -347,7 +354,11 @@ export function HeadcountPanel({
   const [editing, setEditing] = useState<FlockAdjustment | undefined>();
   const [editDraft, setEditDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<string>(focusedFlockId ?? "all");
+  const [filter, setFilter] = useHashTab<string>(
+    "flock",
+    ["all", ...flocks.map((flock) => flock.id as string)],
+    focusedFlockId ?? "all",
+  );
 
   const flockName = (id: Ulid) => flocks.find((flock) => flock.id === id)?.name ?? "Unknown flock";
 

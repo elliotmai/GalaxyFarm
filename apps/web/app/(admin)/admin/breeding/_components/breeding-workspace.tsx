@@ -291,6 +291,10 @@ export function BreedingWorkspace({
           sireHorn: hornOf(sireRef),
           damHorn: hornOf(damRef),
           source,
+          sireCustomer:
+            sireRef.kind === "animal" &&
+            animals.find((animal) => animal.id === sireRef.id)?.ownership === "client",
+          damCustomer: cow?.animal.ownership === "client",
         });
 
   // The list's screening is the rule; the pairing's refusal says it in words.

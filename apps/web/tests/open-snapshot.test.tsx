@@ -51,6 +51,8 @@ function runBootScript(): void {
 beforeEach(() => {
   localStorage.clear();
   document.body.innerHTML = "";
+  // The picture mounts on <html>, outside what is cleared above.
+  document.getElementById(SNAPSHOT_OVERLAY_ID)?.remove();
   window.history.replaceState(null, "", "/admin");
 });
 
@@ -155,6 +157,25 @@ describe("what is painted", () => {
     );
     runBootScript();
     expect(document.getElementById(SNAPSHOT_OVERLAY_ID)).toBeNull();
+  });
+
+  it("mounts the picture on <html>, leaving <body>'s children as React rendered them", () => {
+    localStorage.setItem(
+      snapshotKey(scope, "/admin"),
+      JSON.stringify({ path: "/admin", at: Date.now(), html: "<p>Rosie</p>" }),
+    );
+    // What the server rendered: the surface, then the trailing scripts.
+    const react = surface("<p>live</p>");
+    const trailing = document.createElement("script");
+    document.body.appendChild(trailing);
+    const before = [...document.body.children];
+
+    runBootScript();
+
+    const overlay = document.getElementById(SNAPSHOT_OVERLAY_ID);
+    expect(overlay?.parentElement).toBe(document.documentElement);
+    expect([...document.body.children]).toEqual(before);
+    expect(document.body.contains(react)).toBe(true);
   });
 
   it("the inline script survives junk in storage", () => {

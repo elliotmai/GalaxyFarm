@@ -61,7 +61,7 @@ export function heatReport(
   }
 
   const lines = [
-    `CATTLE IN HEAT - ${now.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}`,
+    `CATTLE IN HEAT - ${now.toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" })}`,
     "",
   ];
   for (const { cow, heat } of inHeat) {
@@ -111,7 +111,7 @@ function method(sighting: ReportHeat): string {
 }
 
 function when(date: Date): string {
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString("en-US", {
     weekday: "short",
     month: "numeric",
     day: "numeric",

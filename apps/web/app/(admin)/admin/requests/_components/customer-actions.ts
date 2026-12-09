@@ -16,10 +16,11 @@ import {
   type CattleForm,
 } from "@/lib/owner-cattle-store";
 import { mergeOwners } from "@/lib/portal-store";
-import { logContact, turnAwayRequest } from "@/lib/request-store";
+import { logContact, setRequestService, turnAwayRequest } from "@/lib/request-store";
 import {
   CONTACT_METHODS,
   SERVICE_KINDS,
+  groupServiceOf,
   type ContactMethod,
   type ServiceKind,
 } from "@/lib/service-requests";
@@ -88,6 +89,20 @@ export async function recordContact(input: {
   return saved ? done() : GONE;
 }
 
+/** The farm changes what a breeding ask is for, after the customer sent it (decision 60). */
+export async function setAskService(requestId: string, service: string): Promise<Outcome> {
+  const actor = await worker();
+  if (actor === undefined) return NOT_ALLOWED;
+  if (!isUlid(requestId)) return GONE;
+  const chosen = groupServiceOf(service);
+  if (chosen === undefined) return { ok: false, error: "Choose what the farm does for them." };
+  const saved = await setRequestService(
+    { propertyId: actor.propertyId, id: requestId as Ulid, service: chosen },
+    new Date(),
+  );
+  return saved ? done() : GONE;
+}
+
 export async function turnAway(requestId: string, reply: string): Promise<Outcome> {
   const actor = await worker();
   if (actor === undefined) return NOT_ALLOWED;
@@ -114,6 +129,7 @@ export async function putInGroup(input: {
     readonly semenInventoryId: string;
     readonly calfId: string;
   }[];
+  readonly head: number;
   readonly droppedOffOn: string;
   readonly pickUpOn: string;
   readonly breedingOn: string;
@@ -146,6 +162,9 @@ export async function putInGroup(input: {
         ...(isUlid(cow.semenInventoryId) ? { semenInventoryId: cow.semenInventoryId as Ulid } : {}),
         ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
       })),
+      expectedHead: Number.isFinite(Number(input.head))
+        ? Math.max(0, Math.round(Number(input.head)))
+        : undefined,
       droppedOffOn,
       pickUpOn: day(input.pickUpOn),
       breedingOn: day(input.breedingOn),

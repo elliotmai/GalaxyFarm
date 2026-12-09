@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Callout } from "@galaxy-farm/ui";
 
 import { portalPage } from "@/app/(account)/account/_components/portal";
@@ -24,16 +22,10 @@ export default async function NewRequestPage({
 
   return (
     <>
-      <Link
-        href="/account/requests"
-        className="inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
-      >
-        Your requests
-      </Link>
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Ask the farm</h1>
         <p className="text-density text-muted">
-          The farm gets your request straight away and answers here.
+          The farm gets it straight away, and its answer shows under Requests.
         </p>
       </header>
       {unavailable ? (
@@ -41,7 +33,7 @@ export default async function NewRequestPage({
           Try again in a minute.
         </Callout>
       ) : view.state !== "linked" ? (
-        <Callout tone="action" title="Your account is not approved yet">
+        <Callout tone="action" title="The farm is setting up your account">
           You can send requests once the farm has matched your account to your cattle.
         </Callout>
       ) : (

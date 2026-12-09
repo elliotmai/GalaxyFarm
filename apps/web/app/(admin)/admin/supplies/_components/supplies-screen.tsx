@@ -183,6 +183,7 @@ export function SuppliesScreen({
                   now={now}
                   onUse={(item) => setPanel({ kind: "use", start: item.id })}
                   onAssign={(item) => setPanel({ kind: "durable", start: item.id })}
+                  onBuy={(item) => setPanel({ kind: "purchase", start: item.id })}
                 />
               )
             ) : active === "items" ? (

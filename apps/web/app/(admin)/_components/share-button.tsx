@@ -72,12 +72,6 @@ function fromPage(): ShareSummary {
   };
 }
 
-function openTabs(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')]
-    .map((tab) => tab.dataset["tabId"] ?? "")
-    .filter((id) => id !== "");
-}
-
 function ShareIcon() {
   return <Export aria-hidden size={18} weight="regular" />;
 }
@@ -90,7 +84,7 @@ export function ShareButton({ variant }: { readonly variant: "bar" | "rail" }) {
 
   const share = useCallback(async () => {
     const summary = registry?.current() ?? fromPage();
-    const url = shareUrl(window.location, openTabs());
+    const url = shareUrl(window.location);
     const text = shareText(summary);
 
     if (typeof navigator.share === "function") {
@@ -129,7 +123,7 @@ export function ShareButton({ variant }: { readonly variant: "bar" | "rail" }) {
     <button
       type="button"
       onClick={() => void share()}
-      className="flex h-10 items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted hover:text-ink"
+      className="flex min-h-target items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted hover:text-ink"
     >
       <ShareIcon />
       <span className="flex-1 text-left">Share this screen</span>

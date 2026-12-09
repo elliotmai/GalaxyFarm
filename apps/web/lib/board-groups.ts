@@ -16,6 +16,7 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   breedingGroupSchema,
   currentGroup,
+  cowsStillHere,
   dropHead,
   GROUP_SERVICE_LABELS,
   GROUP_SERVICES,
@@ -141,6 +142,8 @@ export interface BoardGroup {
     readonly cows: readonly BoardGroupCow[];
     /** Head they are bringing or have here, identified or not. */
     readonly head: number;
+    /** The head still on the place: `head`, less any cows already picked up. */
+    readonly headHere: number;
     readonly notes?: string | undefined;
   }[];
   readonly notes?: string | undefined;
@@ -215,6 +218,7 @@ export async function boardGroups(
               : { pickedUpOn: dayIn(drop.pickedUpOn, timeZone) }),
             cows: drop.animalIds.flatMap(cow),
             head: dropHead(drop),
+            headHere: dropHead(drop) - (drop.animalIds.length - cowsStillHere(drop).length),
             ...(drop.notes === undefined ? {} : { notes: drop.notes }),
           }));
         const ours = group.animalIds.flatMap(cow);
@@ -229,7 +233,7 @@ export async function boardGroups(
             ours.length +
             owners
               .filter((owner) => owner.pickedUpOn === undefined)
-              .reduce((sum, owner) => sum + owner.head, 0),
+              .reduce((sum, owner) => sum + owner.headHere, 0),
           ours,
           owners,
           ...(group.notes === undefined ? {} : { notes: group.notes }),

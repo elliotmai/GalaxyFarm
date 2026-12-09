@@ -136,7 +136,27 @@ async function pick(user: ReturnType<typeof userEvent.setup>, label: string, typ
   return screen.findByRole("listbox", { name: named(label) });
 }
 
-async function recordBreeding(typed: string, option: RegExp) {
+/**
+ * The sire picker (`BullPicker`): the group whose heading says Sire. The last
+ * one under that name, like `pick`, so nothing else on the screen is used.
+ */
+function sireField() {
+  const groups = screen.getAllByRole("group", { name: named("Sire") });
+  return within(groups[groups.length - 1] as HTMLElement);
+}
+
+/** A row the picker shows, by the name on it: a straw in the tank, or a bull. */
+async function chooseSire(user: ReturnType<typeof userEvent.setup>, row: RegExp) {
+  await user.click(sireField().getByRole("button", { name: row }));
+}
+
+/** A bull on file nowhere: typed into "Type a bull", then used. */
+async function typeSire(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(sireField().getByRole("textbox", { name: "Type a bull" }), name);
+  await user.click(sireField().getByRole("button", { name: "Use this bull" }));
+}
+
+async function recordBreeding(sire: { readonly row: RegExp } | { readonly typed: string }) {
   const user = userEvent.setup();
   view();
   await openForm(user);
@@ -144,8 +164,8 @@ async function recordBreeding(typed: string, option: RegExp) {
   const dams = await pick(user, "Dam", "Andromeda");
   await user.click(within(dams).getByRole("option", { name: /Andromeda/ }));
 
-  const sires = await pick(user, "Sire", typed);
-  await user.click(within(sires).getByRole("option", { name: option }));
+  if ("typed" in sire) await typeSire(user, sire.typed);
+  else await chooseSire(user, sire.row);
 
   await user.click(screen.getByRole("button", { name: "Record breeding" }));
   return saved.created.filter((write) => write.store === "breedingRecords");
@@ -161,7 +181,7 @@ describe("Recording an AI breeding", () => {
   it("saves one whose sire was only typed in", async () => {
     // The reported bug: no straw of him in the tank, no record of him on file,
     // the cow bred at somebody else's place — and the form refused to save.
-    const written = await recordBreeding("ZNT Bandwagon", /not on file/);
+    const written = await recordBreeding({ typed: "ZNT Bandwagon" });
 
     expect(written).toHaveLength(1);
     expect(written[0]?.input).toMatchObject({ method: "AI", sireName: "ZNT Bandwagon" });
@@ -176,7 +196,7 @@ describe("Recording an AI breeding", () => {
     //
     // Asserted on the local parts, because the fix is that the zone stops
     // mattering: midday local is the 14th wherever this runs.
-    const written = await recordBreeding("ZNT Bandwagon", /not on file/);
+    const written = await recordBreeding({ typed: "ZNT Bandwagon" });
     const stored = written[0]?.input["date"] as Date;
 
     expect(stored.getFullYear()).toBe(TODAY.getFullYear());
@@ -190,17 +210,15 @@ describe("Recording an AI breeding", () => {
     view();
     await openForm(user);
 
-    const list = await pick(user, "Sire", "Montego");
-    expect(within(list).getByRole("option", { name: /ZNT Montego Bay/ }).textContent).toContain(
-      "4 straws",
-    );
-    expect(within(list).getByRole("option", { name: /ZNT Montego Bay/ }).textContent).toContain(
-      "Tank 1",
-    );
+    const row = sireField().getByRole("button", { name: /ZNT Montego Bay/ });
+    expect(row.textContent).toContain("4 straws");
+    expect(row.textContent).toContain("Tank 1");
+    // The tank is listed under its own heading, not mixed in with the bulls.
+    expect(screen.getAllByRole("heading", { name: "In the tank" }).length).toBeGreaterThan(0);
   });
 
   it("links the straw and takes it off the count", async () => {
-    const written = await recordBreeding("Montego", /ZNT Montego Bay/);
+    const written = await recordBreeding({ row: /ZNT Montego Bay/ });
 
     expect(written[0]?.input).toMatchObject({
       semenInventoryId: STRAW_ID,
@@ -216,7 +234,7 @@ describe("Recording an AI breeding", () => {
   it("still records a breeding against a cane already emptied, leaving the count alone", async () => {
     // A service entered a fortnight late is still that cow's service. The
     // count cannot go negative (§4.5), and that is not a reason to lose it.
-    const written = await recordBreeding("Solution", /SULL Solution/);
+    const written = await recordBreeding({ row: /SULL Solution/ });
 
     expect(written[0]?.input).toMatchObject({ semenInventoryId: EMPTY_STRAW_ID });
     expect(saved.updated.filter((write) => write.store === "semenInventory")).toEqual([]);
@@ -226,7 +244,7 @@ describe("Recording an AI breeding", () => {
     // The point of joining a cane to an ancestor in the tank: whoever filled
     // it in did the work of saying who the bull was, and nobody is asked again
     // in the chute. `sireOf` reads this at calving to pedigree the calf.
-    const written = await recordBreeding("Montego", /ZNT Montego Bay/);
+    const written = await recordBreeding({ row: /ZNT Montego Bay/ });
 
     expect(written[0]?.input).toMatchObject({ sireExternalId: MONTEGO_EXTERNAL });
   });
@@ -234,7 +252,7 @@ describe("Recording an AI breeding", () => {
   it("keeps the whole sire question on one field", async () => {
     // Method, sire and date, and nothing to fill in twice: the straw's own
     // sire travels onto the record so the calving flow can pedigree the calf.
-    const written = await recordBreeding("Montego", /ZNT Montego Bay/);
+    const written = await recordBreeding({ row: /ZNT Montego Bay/ });
 
     expect(written[0]?.input).not.toHaveProperty("notes");
   });
@@ -301,8 +319,9 @@ describe("A preg check", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Preg check" })[0] as HTMLElement);
     const panel = screen.getByRole("dialog");
-    await user.selectOptions(within(panel).getByLabelText(/^Result/), "open");
-    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    // The result is one tap: a radio drawn as a tile, not a dropdown.
+    await user.click(within(panel).getByRole("radio", { name: "Open" }));
+    await user.click(within(panel).getByRole("button", { name: "Save result" }));
 
     expect(saved.updated).toContainEqual(
       expect.objectContaining({

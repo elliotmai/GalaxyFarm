@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -185,7 +187,12 @@ export function HarvestLogPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { plantingId: "Could not save. Check the fields and try again." },
     );
   }
@@ -342,7 +349,7 @@ export function HarvestLogPanel({
               onClick={() => onPreserve()}
               className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
             >
-              Put some of it by →
+              Put some of it by
             </button>
             <AddAction label="Record harvest" onClick={startCreate} />
           </div>
@@ -367,9 +374,11 @@ export function HarvestLogPanel({
             <details className="group text-sm">
               <summary className="inline-flex min-h-target cursor-pointer list-none items-center gap-1 font-semibold text-action [&::-webkit-details-marker]:hidden">
                 Totals by planting
-                <span aria-hidden="true" className="transition-transform group-open:rotate-90">
-                  ›
-                </span>
+                <CaretRight
+                  aria-hidden="true"
+                  size={16}
+                  className="transition-transform group-open:rotate-90"
+                />
               </summary>
               <ul className="flex flex-col gap-1 pt-1 text-muted">
                 {yields.map(({ planting, totals }) => (

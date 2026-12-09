@@ -34,7 +34,9 @@ describe("ownedName", () => {
   const client = { ownership: "client" as const };
 
   it("calls a tagged customer cow by her tag color and number by default", () => {
-    expect(ownedName({ ...client, tagNumber: "75", tagColor: "green" }, "Waller")).toBe("Green 75");
+    expect(ownedName({ ...client, tagNumber: "75", tagColor: "green" }, "Waller")).toBe(
+      "Waller Green 75",
+    );
   });
 
   it("puts the owner's last name first when the tag color is not on file", () => {
@@ -107,7 +109,7 @@ describe("names picked per animal (Eli, 2026-12-03)", () => {
         { ...client, tagNumber: "75", tagColor: "green", nameParts: ["ownerFirst", "breed"] },
         owner,
       ),
-    ).toBe("Green 75");
+    ).toBe("Waller Green 75");
     expect(ownedName({ ...client, tagColor: "blue", nameParts: ["tagColor"] }, owner)).toBe(
       "Blue tag",
     );

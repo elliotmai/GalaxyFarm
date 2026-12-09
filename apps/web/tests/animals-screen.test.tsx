@@ -11,6 +11,8 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
  * counts it, a flock is one row counted from its log, rows go to each
  * species' own screen, and Select hands the picked ids to the Log flow in the
  * `?animals=` contract it reads.
+ *
+ * Filters, the sort and the search live in the hash (decision 79).
  */
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -23,35 +25,13 @@ vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
 }));
 
-// The view lives in the address bar, so the router is a little store the
-// screen re-reads when `replace` changes it.
-const address = vi.hoisted(() => ({
-  query: "",
-  listeners: new Set<() => void>(),
+// The legacy-link hand-off goes through the router; here it is a plain address write.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: (href: string) => window.history.replaceState(window.history.state, "", href),
+    push: () => {},
+  }),
 }));
-
-vi.mock("next/navigation", async () => {
-  const { useSyncExternalStore } = await import("react");
-  return {
-    useSearchParams: () =>
-      new URLSearchParams(
-        useSyncExternalStore(
-          (listener: () => void) => {
-            address.listeners.add(listener);
-            return () => address.listeners.delete(listener);
-          },
-          () => address.query,
-        ),
-      ),
-    useRouter: () => ({
-      replace: (href: string) => {
-        address.query = href.split("?")[1] ?? "";
-        for (const listener of address.listeners) listener();
-      },
-      push: () => {},
-    }),
-  };
-});
 
 const { AnimalsScreen } =
   await import("../app/(admin)/admin/animals/_components/animals-screen.js");
@@ -87,7 +67,7 @@ const FLOCK = {
 };
 
 beforeEach(() => {
-  address.query = "";
+  window.history.replaceState(null, "", "/admin/animals");
   stored.current = {
     animals: [ROSIE, BISCUIT, SCOUT, SOLD],
     flocks: [FLOCK],
@@ -252,7 +232,8 @@ describe("filtering and grouping", () => {
 
     await user.click(screen.getByRole("button", { name: /Filter & group/ }));
     await user.selectOptions(screen.getByLabelText("Where"), BARN.id);
-    expect(address.query).toBe(`where=${BARN.id}`);
+    expect(window.location.hash).toBe(`#where=${BARN.id}`);
+    expect(window.location.search).toBe("");
     const list = screen.getByRole("list", { name: "Animals on this property" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Rosie")).toBeTruthy();
@@ -274,5 +255,29 @@ describe("filtering and grouping", () => {
         .map((row) => row.textContent),
     ).toEqual([expect.stringContaining("Duke"), expect.stringContaining("Scout")]);
     expect(screen.getByText(/Grouped by where/)).toBeTruthy();
+  });
+
+  it("opens on a filtered hash, and an old ?-style link lands in the hash once", async () => {
+    window.history.replaceState(null, "", `/admin/animals#where=${BARN.id}`);
+    render(<AnimalsScreen propertyId={PROPERTY} />);
+    const list = screen.getByRole("list", { name: "Animals on this property" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Rosie")).toBeTruthy();
+  });
+
+  it("reads an old ?where= link into the hash and drops it from the query", async () => {
+    window.history.replaceState(null, "", `/admin/animals?where=${BARN.id}&sex=female`);
+    render(<AnimalsScreen propertyId={PROPERTY} />);
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe(`#where=${BARN.id}&sex=female`);
+    const list = screen.getByRole("list", { name: "Animals on this property" });
+    expect(within(list).getByText("Rosie")).toBeTruthy();
+  });
+
+  it("lets a hash that already has the filter win over an old ?-style one", async () => {
+    window.history.replaceState(null, "", "/admin/animals?sex=female#sex=male");
+    render(<AnimalsScreen propertyId={PROPERTY} />);
+    expect(window.location.hash).toBe("#sex=male");
+    expect(window.location.search).toBe("");
   });
 });

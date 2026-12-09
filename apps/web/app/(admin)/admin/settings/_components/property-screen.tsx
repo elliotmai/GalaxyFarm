@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -144,7 +145,7 @@ function GrowingZone({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;
@@ -258,7 +259,7 @@ function GrowingZone({
 
 /** Day and month only — the year is whichever one you are standing in. */
 function formatFrostDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "long", timeZone: "UTC" });
 }
 
 /** The name and the clock — the two fields nothing else could set. */
@@ -300,7 +301,7 @@ function Identity({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;
@@ -443,7 +444,7 @@ function OfflineBackground({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;

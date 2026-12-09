@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
+import { X } from "@phosphor-icons/react/dist/ssr";
 import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -97,7 +99,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function lb(value: number | undefined): string {
@@ -309,7 +311,7 @@ export function BreedComposition({
                 onClick={() => void drop(share)}
                 className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
               >
-                <span aria-hidden="true">×</span>
+                <X aria-hidden="true" size={16} />
               </button>
             </div>
           ))}
@@ -657,7 +659,7 @@ function Parents({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

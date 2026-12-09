@@ -1,18 +1,20 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
   Button,
   EmptyState,
   Modal,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -96,7 +98,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /** A record as `healthRecordSchema` wants it, from either form's draft. */
 function fields(source: Draft) {
@@ -119,7 +121,12 @@ function fields(source: Draft) {
 /** §4.5 clause 2: on the field, not in a banner. */
 function fieldErrors(error: CrudError): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { animalId: "Could not save. Check the fields and try again." };
 }
 
@@ -146,7 +153,11 @@ export function PetHealthPanel({
   readonly actorId: Ulid;
 }) {
   const [editing, setEditing] = useState<HealthRecord | undefined>();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useHashTab<string>(
+    "pet",
+    ["all", ...pets.map((pet) => pet.id as string)],
+    "all",
+  );
   /** Whether the visit form is open — a side panel, so the history stays put. */
   const [recording, setRecording] = useState(false);
 
@@ -194,9 +205,11 @@ export function PetHealthPanel({
                     {need.label} · {formatDate(need.dueOn)}
                   </span>
                 </span>
-                <Pill tone={need.status === "overdue" ? "danger" : "action"} dot>
-                  {need.status === "overdue" ? "overdue" : `in ${need.daysUntil}d`}
-                </Pill>
+                {need.status === "overdue" ? (
+                  <StatusChip kind="overdue" label="overdue" />
+                ) : (
+                  <StatusChip kind="due" label={`in ${need.daysUntil}d`} />
+                )}
               </li>
             ))}
           </ul>

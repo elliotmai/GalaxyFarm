@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import { fromDollars, type PurchaseCandidate, type Ulid } from "@galaxy-farm/core";
@@ -140,5 +140,30 @@ describe("The comparison", () => {
       additionalCosts: [{ label: "Hauling" }],
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the status in the hash", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("writes the status chip into the hash, and clears it on the same chip", async () => {
+    window.history.replaceState(null, "", "/admin/cattle/candidates");
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Passed/ }));
+    expect(window.location.hash).toBe("#status=passed");
+
+    await user.click(screen.getByRole("button", { name: /^Passed/ }));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("opens on the status the hash names", () => {
+    window.history.replaceState(null, "", "/admin/cattle/candidates#status=open");
+    view();
+
+    expect(screen.getByRole("button", { name: /^Open\b/ })).toHaveAttribute("aria-pressed", "true");
   });
 });

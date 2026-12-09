@@ -5,6 +5,7 @@ import {
   KIND_LABELS,
   startOfDay,
   type Animal,
+  type TagColor,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -75,6 +76,10 @@ export interface AnimalEntry {
   readonly group: AnimalGroup;
   /** What the round badge says: the ear tag, a flock's headcount, or a letter. */
   readonly badge: string | undefined;
+  /** The animal's ear tag and its color, when she has a tag. Drives the face. */
+  readonly tag?: { readonly number: string; readonly color?: TagColor | undefined } | undefined;
+  /** Her coat, as the farm says it, for the face when there is no photo. */
+  readonly coat?: string | undefined;
   readonly title: string;
   /** "Cow · 7 yr · Pasture 3" — already joined. */
   readonly line: string;
@@ -279,6 +284,8 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       // dog's row is not a dash in a circle; an untagged calf keeps the dash,
       // which is the herd's way of saying "tag her".
       badge: tag ?? (group === "cattle" ? undefined : what.charAt(0)),
+      tag: tag === undefined ? undefined : { number: tag, color: animal.tagColor },
+      coat: animal.color,
       title,
       line,
       flag,
@@ -337,7 +344,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
 }
 
 function shortDay(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function capitalize(value: string): string {

@@ -124,6 +124,17 @@ export function namesASire(
   );
 }
 
+/**
+ * Saved with no sire at all (Eli, 2026-12-07): "bred her" with no bull picked
+ * is recorded, not refused. The sire is flagged as unknown until somebody
+ * picks or types him; the due date and the calving window do not wait on it.
+ */
+export function sireUnknown(
+  record: Pick<BreedingRecord, "bullId" | "semenInventoryId" | "sireExternalId" | "sireName">,
+): boolean {
+  return !namesASire(record);
+}
+
 export const pregCheckSchema = z.object({
   date: z.coerce.date(),
   result: z.enum(PREG_CHECK_RESULTS),
@@ -149,17 +160,8 @@ export const breedingRecordSchema = baseRecordSchema
     gestationDays: z.number().int().min(MIN_GESTATION_DAYS).max(MAX_GESTATION_DAYS).optional(),
     notes: z.string().max(5000).optional(),
   })
-  .refine((record) => record.method !== "natural" || namesASire(record), {
-    message: "A natural service needs the bull — pick him, or type his name",
-    path: ["bullId"],
-  })
-  .refine(
-    (record) => record.method !== "AI" || record.groupId !== undefined || namesASire(record),
-    {
-      message: "An AI breeding needs the sire — a straw, a bull on file, or his name",
-      path: ["semenInventoryId"],
-    },
-  )
+  // No refine on the sire: a natural or AI service with no bull is saved with
+  // the sire unknown (see `sireUnknown`), not refused.
   .refine((record) => record.pregCheck === undefined || record.pregCheck.date >= record.date, {
     message: "A pregnancy check cannot predate the breeding",
     path: ["pregCheck", "date"],

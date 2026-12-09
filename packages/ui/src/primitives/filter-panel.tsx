@@ -1,4 +1,5 @@
 "use client";
+import { CaretDown, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import { useId, useState, type ReactNode } from "react";
 
@@ -76,7 +77,12 @@ export function FilterPanel({
           >
             {/* A caret rather than a word: this genuinely is a panel opening
                 and closing, unlike the one extra line `Explainer` reveals. */}
-            <span aria-hidden="true">{open ? "▾" : "▸"}</span> {title}
+            {open ? (
+              <CaretDown aria-hidden size={14} weight="bold" className="shrink-0" />
+            ) : (
+              <CaretRight aria-hidden size={14} weight="bold" className="shrink-0" />
+            )}{" "}
+            {title}
             {active === 0 ? "" : ` (${active})`}
           </button>
 

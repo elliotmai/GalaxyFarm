@@ -46,7 +46,7 @@ export function KioskWeather() {
       <p className="text-2xl font-semibold tabular-nums leading-tight text-ink">
         {now === undefined
           ? " "
-          : now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+          : now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
       </p>
       {weather === undefined ? null : weather.temperatureF === undefined ? (
         snapshot.asked ? (

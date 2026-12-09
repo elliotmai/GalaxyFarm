@@ -51,7 +51,7 @@ export interface FlockInputs {
 }
 
 export function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "+6" or "−4", with the sign the domain gives the reason. */

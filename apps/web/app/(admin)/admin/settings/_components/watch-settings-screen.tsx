@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import { Button, Checkbox, Section, TextInput, useToast } from "@galaxy-farm/ui";
@@ -98,7 +99,7 @@ export function WatchSettingsScreen({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save",
         );
         return;

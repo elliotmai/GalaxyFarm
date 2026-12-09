@@ -32,11 +32,11 @@ describe("the way up", () => {
     expect(parentOf("/admin/settings")?.href).toBe("/admin");
   });
 
-  it("needs nothing on a room's landing or in the Log, which has its own Close", () => {
+  it("needs nothing on a room's landing; the Log falls back to Today when nothing opened it", () => {
     for (const room of ["/admin", "/admin/animals", "/admin/farm", "/admin/business"]) {
       expect(parentOf(room)).toBeUndefined();
     }
-    expect(parentOf("/admin/log")).toBeUndefined();
+    expect(parentOf("/admin/log")?.href).toBe("/admin");
   });
 
   it("leaves no admin page without a way up", () => {
@@ -61,6 +61,17 @@ describe("the way up", () => {
     });
   });
 
+  it("sends a cow opened from a herd row back to her herd, not to Today", () => {
+    expect(parentOf("/admin/cattle/andromeda", "/admin")).toEqual({
+      href: "/admin/cattle",
+      label: "Cattle",
+    });
+    expect(parentOf("/admin/cattle/andromeda", "/admin/animals")).toEqual({
+      href: "/admin/animals",
+      label: "Animals",
+    });
+  });
+
   it("falls back to the parent so Back never loops or strands", () => {
     // Two cows that lead to each other: same family, so the parent wins.
     expect(parentOf("/admin/cattle/a", "/admin/cattle/b")?.href).toBe("/admin/cattle");
@@ -71,6 +82,31 @@ describe("the way up", () => {
     expect(parentOf("/admin/cattle/a")?.href).toBe("/admin/cattle");
     // A listed page (a tab) always goes to its room, wherever it was opened from.
     expect(parentOf("/admin/cattle/health", "/admin/customers/x")?.href).toBe("/admin/animals");
+  });
+
+  it("takes the map to Pastures, and the equipment goals and buying to the fleet", () => {
+    expect(parentOf("/admin/map")).toEqual({ href: "/admin/pastures", label: "Pastures & pens" });
+    expect(parentOf("/admin/equipment/roadmap")).toEqual({
+      href: "/admin/equipment",
+      label: "Equipment",
+    });
+    expect(parentOf("/admin/equipment/candidates")).toEqual({
+      href: "/admin/equipment",
+      label: "Equipment",
+    });
+  });
+
+  it("takes chores to Today when opened directly, and to Settings when opened from the gear", () => {
+    expect(parentOf("/admin/chores")).toEqual({ href: "/admin", label: "Today" });
+    expect(parentOf("/admin/chores", "/admin")).toEqual({ href: "/admin", label: "Today" });
+    expect(parentOf("/admin/chores", "/admin/settings")).toEqual({
+      href: "/admin/settings",
+      label: "Settings",
+    });
+    expect(parentOf("/admin/chores", "/admin/settings/farm")).toEqual({
+      href: "/admin/settings",
+      label: "Settings",
+    });
   });
 
   it("keeps a long name short", () => {

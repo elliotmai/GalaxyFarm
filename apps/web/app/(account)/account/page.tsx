@@ -1,32 +1,170 @@
 import Link from "next/link";
 
-import { Callout, EmptyState, Pill, Section, buttonClass } from "@galaxy-farm/ui";
+import {
+  AnimalRow,
+  Callout,
+  Card,
+  EmptyState,
+  Section,
+  StatusChip,
+  buttonClass,
+  type StatusKind,
+} from "@galaxy-farm/ui";
 
-import { EarTag } from "@/app/_components/ear-tag";
 import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
 import { SireForm } from "@/app/(account)/account/_components/sire-form";
-import { SERVICE_LABELS, STATUS_LABELS } from "@/lib/service-requests";
+import type { CustomerAnimal, CustomerGroup, CustomerView } from "@/lib/account-store";
+import { SERVICE_LABELS, STATUS_LABELS, type ServiceRequest } from "@/lib/service-requests";
 
 export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
 
 const LINK = "font-semibold text-action underline-offset-4 hover:underline";
 
-/**
- * The owner's home page: what is happening with their cattle now. The group
- * they are in and its CIDR and Lutalyse dates, the cows here, and where their
- * requests stand.
- */
+/** The next thing the farm does for their cows: the first step not yet done, soonest group first. */
+function nextStep(
+  groups: readonly CustomerGroup[],
+  now: Date,
+):
+  | {
+      readonly group: CustomerGroup;
+      readonly label: string;
+      readonly from: Date;
+      readonly to?: Date | undefined;
+    }
+  | undefined {
+  for (const group of groups) {
+    for (const item of group.schedule) {
+      const ends = item.to ?? item.from;
+      if (item.done === true) continue;
+      if (item.done === undefined && ends.getTime() < now.getTime()) continue;
+      return { group, label: item.label, from: item.from, to: item.to };
+    }
+  }
+  return undefined;
+}
+
+/** A request's place on the farm's way: one chip, the word first. */
+const REQUEST_KIND: Readonly<Record<ServiceRequest["status"], StatusKind>> = {
+  requested: "due",
+  contacted: "info",
+  approved: "done",
+  declined: "withheld",
+  withdrawn: "neutral",
+};
+
+/** The one chip an animal earns on this page, if any. */
+function animalChip(animal: CustomerAnimal) {
+  if (animal.bred !== undefined) {
+    return animal.bred.checked === "bred" ? (
+      <StatusChip kind="done" label="Bred, confirmed" />
+    ) : (
+      <StatusChip kind="info" label="Bred" />
+    );
+  }
+  return undefined;
+}
+
+/** Her name as she is known to them: the name they gave, else her tag. */
+function ownName(animal: CustomerAnimal): string {
+  return animal.face.name ?? animal.tag;
+}
+
+function NextForCows({
+  view,
+  listed,
+  now,
+}: {
+  readonly view: CustomerView;
+  readonly listed: number;
+  readonly now: Date;
+}) {
+  const { timeZone } = view;
+  const step = nextStep(view.groups, now);
+  const asked = view.requests.find((request) => request.status === "requested");
+  const talked = view.requests.find((request) => request.status === "contacted");
+
+  let title: string;
+  let detail: string;
+  let action: { href: string; label: string };
+  if (listed === 0 && view.animals.length === 0) {
+    title = "Add the cows you plan to bring";
+    detail = "Color is enough to start. The farm sees each one you add.";
+    action = { href: "/account/animals/new", label: "Add a cow" };
+  } else if (step !== undefined) {
+    title = step.label;
+    detail = `${step.group.name}, ${formatShort(step.from, timeZone)}${
+      step.to === undefined ? "" : ` to ${formatShort(step.to, timeZone)}`
+    }`;
+    action = { href: "/account/requests/new", label: "Ask the farm" };
+  } else if (talked !== undefined) {
+    title = "The farm got in touch";
+    detail = `About ${SERVICE_LABELS[talked.kind].toLowerCase()}, ${talked.headCount} head${
+      view.contactedOn === undefined ? "" : `, on ${formatDay(view.contactedOn, timeZone)}`
+    }. They will set up your group from here.`;
+    action = { href: "/account/animals", label: "Check your cattle" };
+  } else if (asked !== undefined) {
+    title = "Waiting for the farm to call";
+    detail = "They call or text before any cows go into a group, usually within a day.";
+    action = { href: "/account/animals", label: "Check your cattle" };
+  } else {
+    title = "Nothing needs you right now";
+    detail = "When the farm sets a date for your cows, it shows here.";
+    action = { href: "/account/requests/new", label: "Ask for something" };
+  }
+
+  return (
+    <Card weight="action" aria-labelledby="next-for-cows" className="flex flex-col gap-3">
+      <p id="next-for-cows" className="text-sm font-semibold">
+        Next for your cows
+      </p>
+      <p className="font-heading text-2xl font-semibold leading-tight">{title}</p>
+      <p className="text-density">{detail}</p>
+      <div>
+        <Link href={action.href} className={buttonClass("secondary")}>
+          {action.label}
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+/** Pick-up is shown as a plain record row, not a card: it is a date, not a job. */
+function PickupRow({
+  groups,
+  timeZone,
+}: {
+  readonly groups: readonly CustomerGroup[];
+  readonly timeZone: string;
+}) {
+  const next = groups.find(
+    (group) => group.pickUpOn !== undefined && group.pickedUpOn === undefined,
+  );
+  return (
+    <div className="flex min-h-target flex-wrap items-center justify-between gap-2 border-y border-rule py-3">
+      <div className="flex flex-col">
+        <span className="text-sm text-muted">Pickup</span>
+        <span className="text-density font-semibold text-ink">
+          {next?.pickUpOn === undefined
+            ? "Not set yet"
+            : `About ${formatDay(next.pickUpOn, timeZone)}`}
+        </span>
+      </div>
+      <Link
+        href="/account/requests/new"
+        className={LINK + " inline-flex min-h-target items-center"}
+      >
+        Ask about pickup
+      </Link>
+    </div>
+  );
+}
+
 export default async function AccountHomePage() {
   const { view, unavailable } = await portalPage("/account");
   const { timeZone } = view;
   const now = new Date();
   const here = view.animals.filter((animal) => animal.here);
-  const waiting = view.requests.filter(
-    (request) => request.status === "requested" || request.status === "contacted",
-  );
-  const asked = view.requests.find((request) => request.status === "requested");
-  const talked = view.requests.find((request) => request.status === "contacted");
   const listed = view.cows.filter((cow) => cow.editable);
   const greeting = view.name ?? view.accountName;
 
@@ -46,7 +184,7 @@ export default async function AccountHomePage() {
           <p className="text-density text-muted">
             {here.length === 0
               ? "None of your cattle are here right now."
-              : `${here.length} head with us now.`}
+              : `${here.length} ${here.length === 1 ? "cow" : "cows"} with us now.`}
           </p>
         ) : null}
       </header>
@@ -55,37 +193,6 @@ export default async function AccountHomePage() {
         <Callout tone="danger" title="Could not load your page">
           The farm&apos;s records did not answer. Try again in a minute.
         </Callout>
-      ) : null}
-
-      {view.state === "linked" && asked !== undefined && talked === undefined ? (
-        <Callout tone="action" title="The farm will be in touch">
-          They call or text before any cows go into a group, usually within a day.
-          {listed.length === 0 && view.animals.length === 0
-            ? " Meanwhile, add the cows you plan to bring."
-            : null}
-        </Callout>
-      ) : null}
-
-      {view.state === "linked" && talked !== undefined ? (
-        <Callout tone="calm" title="The farm got in touch">
-          {`About ${SERVICE_LABELS[talked.kind].toLowerCase()}, ${talked.headCount} head`}
-          {view.contactedOn === undefined ? "" : `, on ${formatDay(view.contactedOn, timeZone)}`}.
-          They will set it up from here.
-        </Callout>
-      ) : null}
-
-      {view.state === "linked" && listed.length === 0 && view.animals.length === 0 ? (
-        <Section title="Your cows">
-          <EmptyState
-            title="No cows listed yet"
-            detail="Add each cow you plan to bring, with the calf at her side. Color is enough to start."
-            action={
-              <Link href="/account/animals/new" className={buttonClass("primary")}>
-                Add a cow
-              </Link>
-            }
-          />
-        </Section>
       ) : null}
 
       {view.state === "pending" ? (
@@ -104,18 +211,59 @@ export default async function AccountHomePage() {
 
       {view.state === "linked" ? (
         <>
-          <Section title="Coming up" description="The breeding program for your cattle here.">
-            {view.groups.length === 0 ? (
+          <NextForCows view={view} listed={listed.length} now={now} />
+          {view.groups.length === 0 ? null : <PickupRow groups={view.groups} timeZone={timeZone} />}
+
+          <Section
+            title="With us now"
+            actions={
+              <Link
+                href="/account/animals"
+                className={LINK + " inline-flex min-h-target items-center"}
+              >
+                All your cattle
+              </Link>
+            }
+          >
+            {here.length === 0 ? (
               <EmptyState
-                title="Nothing scheduled"
-                detail="When your cattle join a breeding group, its dates show here."
-                action={
-                  <Link href="/account/requests/new" className={buttonClass("secondary")}>
-                    Ask about breeding
-                  </Link>
-                }
+                title="None here right now"
+                detail="Your cattle show up here once they are dropped off."
               />
             ) : (
+              <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+                {here.map((animal) => (
+                  <li key={animal.id}>
+                    <Link
+                      href={`/account/animals/${animal.id}`}
+                      className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
+                    >
+                      <AnimalRow
+                        face={{
+                          name: ownName(animal),
+                          tag:
+                            animal.face.tagNumber === undefined
+                              ? undefined
+                              : { number: animal.face.tagNumber, color: animal.face.tagColor },
+                          size: "md",
+                        }}
+                        title={ownName(animal)}
+                        sub={
+                          animal.calfAtSide === undefined
+                            ? animal.face.tagNumber
+                            : `Calf at side: ${animal.calfAtSide}`
+                        }
+                        chip={animalChip(animal)}
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          {view.groups.length === 0 ? null : (
+            <Section title="Coming up" description="The breeding program for your cattle here.">
               <div className="flex flex-col gap-4">
                 {view.groups.map((group) => (
                   <article
@@ -141,11 +289,18 @@ export default async function AccountHomePage() {
                       ) : (
                         <ul className="flex flex-wrap gap-2" aria-label="Your cattle in this group">
                           {group.faces.map((face) => (
-                            <li
-                              key={face.id}
-                              className="flex overflow-hidden rounded-density border-2 border-edge"
-                            >
-                              <EarTag animal={face} />
+                            <li key={face.id}>
+                              <AnimalRow
+                                face={{
+                                  name: face.name ?? face.tagNumber ?? "Cow",
+                                  tag:
+                                    face.tagNumber === undefined
+                                      ? undefined
+                                      : { number: face.tagNumber, color: face.tagColor },
+                                  size: "sm",
+                                }}
+                                title={face.name ?? face.tagNumber ?? "Cow"}
+                              />
                             </li>
                           ))}
                         </ul>
@@ -185,47 +340,13 @@ export default async function AccountHomePage() {
                   </article>
                 ))}
               </div>
-            )}
-          </Section>
-
-          <Section
-            title="With us now"
-            actions={
-              <Link href="/account/animals" className={LINK}>
-                All your animals
-              </Link>
-            }
-          >
-            {here.length === 0 ? (
-              <EmptyState
-                title="None here right now"
-                detail="Your cattle show up here once they are dropped off."
-              />
-            ) : (
-              <ul className="flex flex-wrap gap-3">
-                {here.map((animal) => (
-                  <li key={animal.id}>
-                    <Link
-                      href={`/account/animals/${animal.id}`}
-                      className="flex min-w-20 flex-col overflow-hidden rounded-density border-2 border-edge bg-panel text-ink hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                    >
-                      <EarTag animal={animal.face} size="lg" />
-                      {animal.bred === undefined ? null : (
-                        <span className="bg-calm/15 px-2 py-1 text-center text-sm font-semibold text-ink">
-                          {animal.bred.checked === "bred" ? "Bred, confirmed" : "Bred"}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+            </Section>
+          )}
 
           <Section
             title="Your requests"
             actions={
-              <Link href="/account/requests/new" className={buttonClass("primary")}>
+              <Link href="/account/requests/new" className={buttonClass("secondary")}>
                 Ask for something
               </Link>
             }
@@ -240,22 +361,15 @@ export default async function AccountHomePage() {
                 {view.requests.slice(0, 4).map((request) => (
                   <li
                     key={request.id}
-                    className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
                   >
                     <span className="text-density text-ink">
                       {SERVICE_LABELS[request.kind]}, about {request.headCount} head
                     </span>
-                    <Pill
-                      tone={
-                        request.status === "approved"
-                          ? "calm"
-                          : request.status === "declined"
-                            ? "danger"
-                            : "neutral"
-                      }
-                    >
-                      {STATUS_LABELS[request.status]}
-                    </Pill>
+                    <StatusChip
+                      kind={REQUEST_KIND[request.status]}
+                      label={STATUS_LABELS[request.status]}
+                    />
                   </li>
                 ))}
               </ul>
@@ -265,7 +379,7 @@ export default async function AccountHomePage() {
                 href="/account/requests"
                 className={`${LINK} mt-2 inline-flex min-h-target items-center`}
               >
-                {waiting.length > 0 ? `All requests (${waiting.length} waiting)` : "All requests"}
+                All requests
               </Link>
             ) : null}
           </Section>

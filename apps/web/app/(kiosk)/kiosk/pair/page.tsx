@@ -59,7 +59,7 @@ export default async function KioskPairPage({
       {paired ? null : (
         <>
           <p className="max-w-sm text-center text-base text-muted">
-            Codes come from Settings → Kiosk devices. Each works once, for fifteen minutes.
+            Codes come from Settings, under Kiosk devices. Each works once, for fifteen minutes.
           </p>
 
           {/*

@@ -13,6 +13,8 @@ import {
   Section,
   type Ancestor,
 } from "@galaxy-farm/ui";
+import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
+
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
@@ -193,7 +195,8 @@ export function AncestorDetail({
               className="underline decoration-edge underline-offset-4 hover:decoration-action"
             >
               <Pill tone="identity">
-                {entry.association} {entry.regNumber} ↗
+                {entry.association} {entry.regNumber}
+                <ArrowSquareOut aria-hidden size={14} weight="bold" className="ml-1 inline" />
               </Pill>
             </a>
           );
@@ -251,7 +254,7 @@ export function AncestorDetail({
                     ].join(" · "),
               wide: true,
             },
-            { label: "DOB", value: animal.dob?.toLocaleDateString() },
+            { label: "DOB", value: animal.dob?.toLocaleDateString("en-US") },
             { label: "Horns", value: animal.hornStatus },
             { label: "Class on the papers", value: animal.classification },
             {
@@ -259,7 +262,7 @@ export function AncestorDetail({
               value: animal.coi === undefined ? undefined : `${animal.coi}%`,
             },
             { label: "How it was got", value: animal.serviceType },
-            { label: "Disposed", value: animal.disposedOn?.toLocaleDateString() },
+            { label: "Disposed", value: animal.disposedOn?.toLocaleDateString("en-US") },
             {
               label: "Breed makeup",
               value:

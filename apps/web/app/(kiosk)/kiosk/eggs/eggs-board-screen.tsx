@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import { PageBody, Select, useToast } from "@galaxy-farm/ui";
 import { dayKey, type Ulid } from "@galaxy-farm/core";
@@ -72,6 +73,11 @@ export function EggsBoardScreen({
     .filter((log) => dayKey(log.collectedOn) === today)
     .filter((log) => selected === undefined || log.flockId === selected)
     .reduce((sum, log) => sum + log.total, 0);
+  const weekStart = dayKey(new Date(Date.now() - 6 * 86_400_000));
+  const weekTotal = logs
+    .filter((log) => dayKey(log.collectedOn) >= weekStart)
+    .filter((log) => selected === undefined || log.flockId === selected)
+    .reduce((sum, log) => sum + log.total, 0);
 
   const adjust = (by: number) =>
     setCount((current) => Math.min(MAX_KIOSK_EGG_COUNT, Math.max(0, current + by)));
@@ -102,15 +108,18 @@ export function EggsBoardScreen({
         back={returnTo !== undefined && returnTo !== "hive"}
         {...(returnTo === undefined || returnTo === "hive" ? {} : { backTo: returnTo })}
         title="Egg Quick-Entry"
-        fact={logsLoading ? "…" : `${todayTotal} collected today`}
+        fact={logsLoading ? "…" : `${todayTotal} collected today · ${weekTotal} in the last 7 days`}
       />
 
       {flocksLoading || store === undefined ? (
         <p className="text-muted">Loading…</p>
-      ) : activeFlocks.length === 0 ? (
-        <p className="text-muted">No flocks are set up yet. Add one from the admin app first.</p>
       ) : (
         <div className="flex flex-col gap-density">
+          {/* No flock yet (Eli, 2026-12-07): the eggs are still saved, unassigned,
+              and a flock is picked for them later in the admin app. */}
+          {activeFlocks.length === 0 ? (
+            <p className="text-sm text-muted">No flock yet. These eggs are saved unassigned.</p>
+          ) : null}
           {activeFlocks.length > 1 ? (
             <Select
               label="Coop"
@@ -121,9 +130,7 @@ export function EggsBoardScreen({
           ) : null}
 
           <div className="gf-kiosk-egg-count" aria-live="polite">
-            <p className="gf-kiosk-egg-count__n" aria-label={`${count} eggs`}>
-              {count}
-            </p>
+            <p className="gf-kiosk-egg-count__n">{count}</p>
             <p className="text-muted">{count === 1 ? "egg" : "eggs"} in this collection</p>
           </div>
 
@@ -135,7 +142,9 @@ export function EggsBoardScreen({
               aria-label="One fewer"
               className="gf-kiosk-egg-button"
             >
-              <span className="gf-kiosk-egg-button__plus">−1</span>
+              <span className="gf-kiosk-egg-button__plus">
+                <Minus aria-hidden size={36} weight="bold" />1
+              </span>
             </button>
             {STEPS.map((step) => (
               <button
@@ -146,7 +155,10 @@ export function EggsBoardScreen({
                 aria-label={`Add ${step}`}
                 className="gf-kiosk-egg-button"
               >
-                <span className="gf-kiosk-egg-button__plus">+{step}</span>
+                <span className="gf-kiosk-egg-button__plus">
+                  <Plus aria-hidden size={36} weight="bold" />
+                  {step}
+                </span>
               </button>
             ))}
           </div>

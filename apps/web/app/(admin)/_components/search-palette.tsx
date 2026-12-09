@@ -14,13 +14,15 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { Modal } from "@galaxy-farm/ui";
-import type { Animal, BaseRecord, Ulid } from "@galaxy-farm/core";
+import { AnimalFace, Modal } from "@galaxy-farm/ui";
+import type { Animal, BaseRecord, Contact, TagColor, Ulid } from "@galaxy-farm/core";
 import { isPet } from "@galaxy-farm/module-pets";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { NAV, SUB_SECTIONS, UTILITY } from "@/app/(admin)/_components/nav-groups";
 import { animalHref, horseHref, petHref } from "@/lib/animal-slug";
+import { ownerNamesById } from "@/lib/cattle-names";
+import { herdMatchesSearch } from "@/lib/herd-search";
 import { flockHref } from "@/lib/flock-slug";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
@@ -125,6 +127,18 @@ export function SearchPaletteProvider({
   );
 }
 
+/** An animal as the palette shows it: her face, her name, and whose she is. */
+interface AnimalRowHit {
+  readonly key: string;
+  readonly href: string;
+  readonly name: string;
+  readonly tag: string | undefined;
+  readonly tagColor: TagColor | undefined;
+  readonly coat: string | undefined;
+  readonly owner: string | undefined;
+  readonly line: string;
+}
+
 interface Hit {
   readonly key: string;
   readonly href: string;
@@ -176,18 +190,52 @@ function SearchPalette({
   useEffect(() => input.current?.focus(), []);
 
   const label = useAnimalLabel(propertyId);
-  const animals = useHits<Animal>("animals", propertyId, words, (animal) => ({
+  // The animals are searched on every word the herd search reads — name, call
+  // name, tag, color, marks, breed, notes and the owner's name — and split into
+  // ours and customers', so a customer's cow is found by her owner and shown
+  // with that owner, as the herd list shows her.
+  const { records: everyone } = useRecords<Animal>("animals", { propertyId });
+  const { records: people0 } = useRecords<Contact>("contacts", { propertyId });
+  const owners = useMemo(() => ownerNamesById(people0), [people0]);
+  const ownerText = (animal: Animal) => {
+    if (animal.ownerId === undefined) return undefined;
+    const names = owners.get(animal.ownerId);
+    return names === undefined ? undefined : Object.values(names).filter(Boolean).join(" ");
+  };
+  const matched =
+    words === ""
+      ? []
+      : everyone
+          .filter((animal) => herdMatchesSearch(animal, words, ownerText(animal)))
+          .slice(0, 40);
+  const animalRow = (animal: Animal): AnimalRowHit => ({
     key: animal.id,
     href: animalPage(animal),
-    title: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
-    line: [
-      animal.tagNumber === undefined ? undefined : `Tag ${animal.tagNumber}`,
-      animal.species,
-      animal.status,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  }));
+    name: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
+    tag: animal.tagNumber,
+    tagColor: animal.tagColor,
+    coat: animal.color,
+    owner:
+      animal.ownership === "client" && animal.ownerId !== undefined
+        ? owners.get(animal.ownerId)
+          ? Object.values(owners.get(animal.ownerId) ?? {})
+              .filter(Boolean)
+              .join(" ")
+          : undefined
+        : undefined,
+    line: [animal.species, animal.status].filter(Boolean).join(" · "),
+  });
+  const animalGroups = [
+    {
+      label: "Ours",
+      rows: matched.filter((animal) => animal.ownership !== "client").map(animalRow),
+    },
+    {
+      label: "Customers'",
+      rows: matched.filter((animal) => animal.ownership === "client").map(animalRow),
+    },
+  ].filter((group) => group.rows.length > 0);
+
   const flocks = useHits<Flock>("flocks", propertyId, words, (flock) => ({
     key: flock.id,
     href: flockHref(flock),
@@ -250,7 +298,7 @@ function SearchPalette({
           }));
 
   const groups = [
-    { label: "Your animals", hits: [...animals, ...flocks] },
+    { label: "Flocks", hits: flocks },
     { label: "Ancestors", hits: ancestors },
     { label: "People", hits: people },
     { label: "Equipment", hits: kit },
@@ -268,7 +316,7 @@ function SearchPalette({
     });
   }
 
-  const first = groups[0]?.hits[0];
+  const first = animalGroups[0]?.rows[0] ?? groups[0]?.hits[0];
 
   return (
     <Modal title="Search" onClose={onClose}>
@@ -312,10 +360,45 @@ function SearchPalette({
             </Link>
           ))}
         </nav>
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 && animalGroups.length === 0 ? (
         <p className="text-sm text-muted">Nothing on this device is called “{words}”.</p>
       ) : (
         <div className="flex flex-col gap-4">
+          {animalGroups.map((group) => (
+            <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
+              <h3 className="gf-label">{group.label}</h3>
+              <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
+                {group.rows.map((row) => (
+                  <li key={row.key}>
+                    <Link
+                      href={row.href}
+                      onClick={onClose}
+                      className="flex min-h-target items-center gap-3 px-3 py-2 hover:bg-raised"
+                    >
+                      <AnimalFace
+                        name={row.name}
+                        coat={row.coat}
+                        size="sm"
+                        {...(row.tag === undefined
+                          ? {}
+                          : { tag: { number: row.tag, color: row.tagColor } })}
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-density font-semibold text-ink">
+                          {row.name}
+                        </span>
+                        <span className="truncate text-sm text-muted">
+                          {[row.owner === undefined ? undefined : `${row.owner}'s`, row.line]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {groups.map((group) => (
             <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
               <h3 className="gf-label">{group.label}</h3>

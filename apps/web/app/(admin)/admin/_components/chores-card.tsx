@@ -202,7 +202,7 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
 }
 
 function timeOf(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 /** "N of M done", and a bar that fills — the one number the kiosk also shows. */
@@ -334,7 +334,7 @@ export function TickList({
         {action === undefined ? null : (
           <Link
             href={action.href}
-            className="text-sm font-medium text-action underline-offset-2 hover:underline"
+            className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
           >
             {action.label}
           </Link>

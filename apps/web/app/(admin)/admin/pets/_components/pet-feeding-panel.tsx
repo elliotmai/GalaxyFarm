@@ -55,8 +55,8 @@ export function PetFeedingPanel({
     <div className="flex flex-col gap-density">
       {pets.length > 0 && !anyFood ? (
         <p className="text-sm text-danger">
-          No pet food in the catalog yet — add the kibble, wet food or crickets on Farm › Feed ›
-          Shed first.
+          No pet food in the catalog yet. Add the kibble, wet food or crickets under Farm, then
+          Feed, then Shed first.
         </p>
       ) : null}
 

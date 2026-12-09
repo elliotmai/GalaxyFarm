@@ -98,7 +98,7 @@ export function CalendarGrid({
                 {day.getDate()}
                 <span className="sr-only">
                   {" "}
-                  {day.toLocaleDateString(undefined, { month: "long" })} — {entries.length} entries
+                  {day.toLocaleDateString("en-US", { month: "long" })} — {entries.length} entries
                 </span>
               </span>
 

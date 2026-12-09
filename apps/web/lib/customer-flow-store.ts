@@ -193,6 +193,8 @@ export interface AddToGroupInput {
   readonly service: GroupService;
   readonly ownerPullsCidrs?: boolean | undefined;
   readonly cows: readonly GroupCowPlan[];
+  /** How many head they are bringing, as asked on the request. */
+  readonly expectedHead?: number | undefined;
   readonly droppedOffOn: Date;
   readonly pickUpOn?: Date | undefined;
   readonly breedingOn?: Date | undefined;
@@ -286,6 +288,7 @@ export async function addToGroup(
     // Cows only: a calf at side is on her plan below, one head with her, and
     // comes and goes with her (Eli, 2026-12-02).
     animalIds: input.cows.map((cow) => cow.animalId),
+    ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }),
     service: input.service,
     ...(input.service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
     ...(onSite ? { breedingOn: input.breedingOn, site: input.site!.trim() } : {}),
@@ -377,13 +380,19 @@ export function customerByHandProblem(input: CustomerByHandInput): string | unde
  * sign-up into this owner, and they then see these cows.
  */
 export async function addCustomerByHand(
-  input: CustomerByHandInput,
+  rawInput: CustomerByHandInput,
   now: Date,
   db: Database = database(),
 ): Promise<
   | { readonly ok: true; readonly ownerId: Ulid; readonly existing: boolean }
   | { readonly ok: false; readonly error: string }
 > {
+  // A breeding ask needs a drop-off service (decision 60). The by-hand form does not
+  // ask for one, so it takes the same default the customer form pre-selects.
+  const input: CustomerByHandInput =
+    rawInput.ask.kind === "breeding" && rawInput.ask.service === undefined
+      ? { ...rawInput, ask: { ...rawInput.ask, service: "full" } }
+      : rawInput;
   const problem = customerByHandProblem(input);
   if (problem !== undefined) return { ok: false, error: problem };
   const name = input.name.trim();

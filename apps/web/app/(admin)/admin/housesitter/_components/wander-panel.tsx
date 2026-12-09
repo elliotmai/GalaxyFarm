@@ -41,7 +41,7 @@ function when(date: Date | undefined): string {
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function WanderPanel({ connection }: { readonly connection: WanderConnection | undefined }) {
@@ -158,7 +158,7 @@ export function WanderPanel({ connection }: { readonly connection: WanderConnect
                       )}
                     </span>
                     <span className="truncate text-sm text-muted">
-                      {trip.startDate} → {trip.endDate}
+                      {trip.startDate} to {trip.endDate}
                       {trip.isCurrent ? " · on now" : ""}
                     </span>
                   </span>
@@ -214,7 +214,7 @@ export function WanderPanel({ connection }: { readonly connection: WanderConnect
           )}
           <TextInput
             label="Token from Wander"
-            hint="Account → Connected Apps in Wander."
+            hint="Account, then Connected Apps in Wander."
             type="password"
             autoComplete="off"
             value={token}

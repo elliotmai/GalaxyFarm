@@ -4,6 +4,7 @@ import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { ConfirmProvider, Logomark, ToastProvider } from "@galaxy-farm/ui";
 
 import { AccountNav } from "@/app/(account)/_components/account-nav";
+import { SurfaceUp } from "@/app/(account)/_components/surface-up";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
@@ -55,6 +56,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       <ToastProvider>
         <ConfirmProvider>
           <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+            <SurfaceUp />
             {children}
           </main>
         </ConfirmProvider>

@@ -29,6 +29,25 @@ export function fromDateInput(value: string): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+/**
+ * A stored value back to a `Date` (spec §4.2).
+ *
+ * Storage keeps what it was given: a date-only field stays `2026-02-14`, a
+ * timestamp stays an ISO instant. Reading a date-only string with a bare
+ * `new Date(...)` is the same midnight-UTC trap as above, so it goes through
+ * `fromDateInput` instead. Anything with a time in it is still a timestamp and
+ * is read as one. An unparseable value comes back as an Invalid Date, which
+ * the caller already turns into "absent".
+ */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function reviveStoredDate(value: string): Date {
+  if (DATE_ONLY.test(value.trim())) {
+    return fromDateInput(value) ?? new Date(Number.NaN);
+  }
+  return new Date(value);
+}
+
 /** The other direction: a stored day, as the field wants it. */
 export function toDateInput(value: Date | undefined): string {
   if (value === undefined || Number.isNaN(value.getTime())) return "";

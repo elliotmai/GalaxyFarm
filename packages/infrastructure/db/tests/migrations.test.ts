@@ -65,6 +65,22 @@ describe("migrations", () => {
     expect(tables.rows.map((r) => r.tablename)).toEqual(expected);
   });
 
+  it("adds the hay columns (0064): a feed's kind, a load's weight and where it is kept", async () => {
+    const rows = await db.query<{ table_name: string; column_name: string }>(
+      `select table_name, column_name from information_schema.columns
+       where table_schema = 'public'
+         and (table_name, column_name) in (
+           ('feed_types', 'hay_kind'),
+           ('feed_purchases', 'weight_lb_per_unit'),
+           ('feed_purchases', 'stored_at'))`,
+    );
+    expect(rows.rows.map((r) => `${r.table_name}.${r.column_name}`).sort()).toEqual([
+      "feed_purchases.stored_at",
+      "feed_purchases.weight_lb_per_unit",
+      "feed_types.hay_kind",
+    ]);
+  });
+
   it("gives every table the base columns §5 requires", async () => {
     // A table that forgets propertyId makes a second location a migration
     // rather than a query filter; one that forgets the tombstone columns
@@ -111,6 +127,28 @@ describe("migrations", () => {
 
     expect(rows.rows.length).toBe(entityTableCount());
     expect(rows.rows.every((r) => r.indexdef.includes("deleted_at IS NULL"))).toBe(true);
+  });
+
+  it("keeps tagged cows unique per owner's herd, and lets untagged cows repeat a color (0066)", async () => {
+    const cow = (id: string, owner: string, tag: string | null, color: string) =>
+      db.query(
+        `insert into animals (id, property_id, created_at, updated_at, species, sex, dob_is_estimate,
+           status, ownership, owner_id, safety_level, photo_keys, tag_number, color)
+         values ($1, 'P1', now(), now(), 'cattle', 'female', true, 'active', 'client', $2, 2, '{}', $3, $4)`,
+        [id, owner, tag, color],
+      );
+
+    await cow("untagged-1", "OWNER-A", null, "Red");
+    await cow("untagged-2", "OWNER-A", null, "Red");
+    await cow("tagged-1", "OWNER-A", "58", "Black");
+    await expect(cow("tagged-2", "OWNER-A", " 58 ", "black")).rejects.toThrow(/duplicate key/);
+    // The same tag in another owner's herd is that owner's own cow.
+    await cow("tagged-3", "OWNER-B", "58", "Black");
+
+    const rows = await db.query<{ n: number }>(
+      `select count(*) as n from animals where owner_id = 'OWNER-A'`,
+    );
+    expect(rows.rows[0]?.n).toBe(3);
   });
 
   it("is idempotent — running it twice would fail loudly, not silently", async () => {

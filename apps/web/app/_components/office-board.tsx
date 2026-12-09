@@ -15,7 +15,7 @@ import type { OfficeNote } from "@/lib/office-store";
  */
 
 function when(date: Date): string {
-  return new Date(date).toLocaleString(undefined, {
+  return new Date(date).toLocaleString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",

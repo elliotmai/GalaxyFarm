@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { X } from "@phosphor-icons/react/dist/ssr";
 
 import { Button, Select, TextInput } from "@galaxy-farm/ui";
 import {
@@ -129,9 +130,9 @@ export function BreakdownEditor({
                   type="button"
                   aria-label={`Take out ${COLOR_LABEL[row.color].toLowerCase()} ${SIZE_LABEL[row.size]}`}
                   onClick={() => onChange(rows.filter((_, at) => at !== index))}
-                  className="-my-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-full text-muted hover:text-danger"
+                  className="-my-3 inline-flex min-h-target min-w-target items-center justify-center rounded-full text-muted hover:text-danger"
                 >
-                  ×
+                  <X aria-hidden="true" size={16} />
                 </button>
               </span>
             </li>

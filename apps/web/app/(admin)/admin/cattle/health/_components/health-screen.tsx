@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
@@ -9,14 +10,16 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
+  StatusChip,
   TextInput,
   toOptions,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -67,7 +70,7 @@ import { toDateInput } from "@/lib/date-input";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function HealthScreen({
@@ -115,7 +118,7 @@ export function HealthScreen({
   const [panel, setPanel] = useState<"closed" | "new" | HealthRecord>(
     prefilledAnimal === "" ? "closed" : "new",
   );
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useHashTab<Filter>("filter", Object.keys(FILTERS) as Filter[], "all");
 
   // Every cow with an unexpired withdrawal, from the domain rather than from a
   // filter written here — the same function the sale screen will ask.
@@ -209,11 +212,7 @@ export function HealthScreen({
                     title={nameOf(status.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={facts(status.product, `clears ${formatDate(status.clearsOn)}`)}
-                    chip={
-                      <Pill tone="danger" dot>
-                        {status.daysRemaining} d
-                      </Pill>
-                    }
+                    chip={<StatusChip kind="withheld" label={`${status.daysRemaining} d left`} />}
                   />
                 );
               })}
@@ -233,9 +232,10 @@ export function HealthScreen({
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={entry.record.product ?? entry.record.type}
                     chip={
-                      <Pill tone={entry.overdue ? "danger" : "action"} dot={entry.overdue}>
-                        {entry.overdue ? "Overdue" : "Due"} {formatDate(entry.dueOn)}
-                      </Pill>
+                      <StatusChip
+                        kind={entry.overdue ? "overdue" : "due"}
+                        label={`${entry.overdue ? "Overdue" : "Due"} ${formatDate(entry.dueOn)}`}
+                      />
                     }
                   />
                 );
@@ -268,7 +268,7 @@ export function HealthScreen({
           )}
 
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonScreen stats={0} rows={4} />
           ) : shown.length === 0 ? (
             <EmptyState
               title={records.length === 0 ? "Nothing recorded yet" : "None match"}
@@ -307,9 +307,7 @@ export function HealthScreen({
                     )}
                     chip={
                       under ? (
-                        <Pill tone="danger" dot>
-                          Until {formatDate(ends)}
-                        </Pill>
+                        <StatusChip kind="withheld" label={`Withheld until ${formatDate(ends)}`} />
                       ) : undefined
                     }
                   />
@@ -482,7 +480,7 @@ function AddHealth({
     ) {
       setExpiredOk(chosenMed.id);
       setError(
-        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString()}. Check the bottle; press record again to give it anyway.`,
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString("en-US")}. Check the bottle; press record again to give it anyway.`,
       );
       return;
     }
@@ -524,7 +522,7 @@ function AddHealth({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

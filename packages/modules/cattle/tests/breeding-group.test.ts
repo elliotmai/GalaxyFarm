@@ -16,7 +16,11 @@ import {
   openHeat,
   phaseOf,
   pickupsDue,
-  splitPickUp,
+  cowPickedUpOn,
+  cowsStillHere,
+  markCowsPickedUp,
+  pickUpTally,
+  unmarkCowsPickedUp,
   type GroupFacts,
 } from "../src/index.js";
 
@@ -200,7 +204,7 @@ describe("bred, and no longer bred", () => {
 });
 
 describe("the records", () => {
-  it("lets a group breeding leave the sire out, and nothing else", () => {
+  it("lets a breeding leave the sire out, flagged unknown (Eli, 2026-12-07)", () => {
     const base = {
       id: id(62),
       propertyId: id(99),
@@ -211,7 +215,7 @@ describe("the records", () => {
       date: at(10),
     };
     expect(breedingRecordSchema.safeParse({ ...base, groupId: GROUP }).success).toBe(true);
-    expect(breedingRecordSchema.safeParse(base).success).toBe(false);
+    expect(breedingRecordSchema.safeParse(base).success).toBe(true);
   });
 
   it("needs a name for a group", () => {
@@ -312,20 +316,61 @@ describe("a pick-up can take some of the cows home", () => {
   const drop = {
     animalIds: [id(10), id(11), id(12)],
     cows: [{ animalId: id(10), calfId: id(70) }, { animalId: id(11) }],
+    pickedUpOn: undefined,
   };
+  const on = new Date(2026, 11, 9);
 
-  it("is the whole drop-off when every cow is ticked", () => {
-    const split = splitPickUp(drop, [id(10), id(11), id(12)]);
-    expect(split.whole).toBe(true);
-    expect(split.staying).toEqual([]);
+  it("keeps one drop-off open, and marks only the cows ticked, each with its own day", () => {
+    const marked = markCowsPickedUp(drop, on, [id(10)]);
+    expect(marked.pickedUpOn).toBeUndefined();
+    expect(marked.cows.find((plan) => plan.animalId === id(10))).toMatchObject({
+      calfId: id(70),
+      pickedUpOn: on,
+    });
+    expect(marked.cows.find((plan) => plan.animalId === id(11))?.pickedUpOn).toBeUndefined();
+    expect(cowsStillHere({ ...drop, cows: marked.cows })).toEqual([id(11), id(12)]);
   });
 
-  it("takes the ticked cows and their plans, and leaves the rest", () => {
-    const split = splitPickUp(drop, [id(10)]);
-    expect(split.whole).toBe(false);
-    expect(split.leaving).toEqual([id(10)]);
-    expect(split.staying).toEqual([id(11), id(12)]);
-    expect(split.leavingPlans).toEqual([{ animalId: id(10), calfId: id(70) }]);
-    expect(split.stayingPlans).toEqual([{ animalId: id(11) }]);
+  it("is picked up as a whole only when the last cow goes", () => {
+    const first = markCowsPickedUp(drop, on, [id(10), id(11)]);
+    const last = markCowsPickedUp({ ...drop, cows: first.cows }, on, [id(12)]);
+    expect(last.pickedUpOn).toEqual(on);
+    expect(cowsStillHere({ ...drop, cows: last.cows, pickedUpOn: last.pickedUpOn })).toEqual([]);
+  });
+
+  it("counts the pick-up against every head they are bringing, unidentified ones included", () => {
+    // Bringing two, one identified: nothing gone yet, one still to be identified.
+    const bringing = { animalIds: [id(10)], cows: [], pickedUpOn: undefined, expectedHead: 2 };
+    expect(pickUpTally(bringing)).toEqual({ picked: 0, head: 2, here: 2 });
+    // The one identified cow goes home: one of two picked up, one here (the unidentified head).
+    const gone = markCowsPickedUp(bringing, on, [id(10)]);
+    expect(pickUpTally({ ...bringing, cows: gone.cows })).toEqual({ picked: 1, head: 2, here: 1 });
+  });
+
+  it("stays open while a head they said they would bring is not yet identified", () => {
+    // Five head expected, four identified: all four go home, the fifth is still out there.
+    const short = { ...drop, animalIds: [id(10), id(11), id(12), id(13)], expectedHead: 5 };
+    const marked = markCowsPickedUp(short, on, [id(10), id(11), id(12), id(13)]);
+    expect(marked.pickedUpOn).toBeUndefined();
+    expect(cowsStillHere({ ...short, cows: marked.cows })).toEqual([]);
+  });
+
+  it("puts one cow back without touching the others' days", () => {
+    const first = markCowsPickedUp(drop, on, [id(10)]);
+    const later = new Date(2026, 11, 12);
+    const second = markCowsPickedUp({ ...drop, cows: first.cows }, later, [id(11)]);
+    const back = unmarkCowsPickedUp({ ...drop, cows: second.cows }, [id(10)]);
+    expect(back.pickedUpOn).toBeUndefined();
+    expect(cowPickedUpOn({ ...drop, cows: back.cows }, id(10))).toBeUndefined();
+    expect(cowPickedUpOn({ ...drop, cows: back.cows }, id(11))).toEqual(later);
+  });
+
+  it("reads an older whole pick-up as every cow gone that day", () => {
+    const old = { ...drop, pickedUpOn: on, cows: undefined };
+    expect(cowsStillHere(old)).toEqual([]);
+    const back = unmarkCowsPickedUp(old, [id(11)]);
+    expect(cowsStillHere({ ...old, cows: back.cows, pickedUpOn: back.pickedUpOn })).toEqual([
+      id(11),
+    ]);
   });
 });

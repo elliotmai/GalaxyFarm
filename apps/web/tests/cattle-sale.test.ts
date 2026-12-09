@@ -111,7 +111,7 @@ describe("isSellable", () => {
   it("says why, in words, for the picker", () => {
     expect(whyNotSellable(animal({ status: "sold" }))).toBe("She has already been sold.");
     expect(whyNotSellable(animal({ ownership: "client", ownerId: BUYER }))).toMatch(
-      /customer's cow/,
+      /customer's cow.*Transfer her/,
     );
     expect(whyNotSellable(animal())).toBeUndefined();
   });

@@ -1,5 +1,7 @@
 "use client";
 
+import { X } from "@phosphor-icons/react/dist/ssr";
+
 import { Button, Checkbox, TextArea, TextInput } from "@galaxy-farm/ui";
 import { CONTACT_TAGS, fullName, type Contact, type ContactTag } from "@galaxy-farm/core";
 
@@ -298,7 +300,7 @@ function RowEditor({
             // crud-guard: allow-unconfirmed — a row out of an unsaved form
             onClick={() => onChange(rows.filter((_, at) => at !== index))}
           >
-            ×
+            <X aria-hidden size={18} weight="regular" />
           </Button>
         </div>
       ))}
