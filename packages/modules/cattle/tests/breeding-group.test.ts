@@ -131,7 +131,11 @@ describe("the catch list", () => {
     );
     const job = jobs.find((j) => j.key === "cidr_out+lutalyse");
     expect(job?.label).toBe("CIDR out and Lutalyse");
-    expect(job?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual(["7", "40", "Andy"]);
+    expect(job?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual([
+      "7",
+      "40",
+      "Andy",
+    ]);
   });
 
   it("lists a pick-up from its day", () => {
