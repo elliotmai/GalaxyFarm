@@ -730,10 +730,7 @@ export function SpatialEditor({
               ));
             })}
 
-        <div
-          className="absolute right-2 top-2 flex flex-col"
-          style={{ gap: CANVAS_CONTROL_GAP }}
-        >
+        <div className="absolute right-2 top-2 flex flex-col" style={{ gap: CANVAS_CONTROL_GAP }}>
           <CanvasButton onClick={() => zoomBy(1)} label="Zoom in">
             <Plus />
           </CanvasButton>

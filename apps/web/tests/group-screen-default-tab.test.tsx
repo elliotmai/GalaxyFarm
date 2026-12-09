@@ -59,7 +59,8 @@ vi.mock("../app/(admin)/admin/cattle/group/_components/group-panel", () => ({
   },
 }));
 
-const { GroupScreen } = await import("../app/(admin)/admin/cattle/group/_components/group-screen.js");
+const { GroupScreen } =
+  await import("../app/(admin)/admin/cattle/group/_components/group-screen.js");
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
 const ACTOR = "01ARZ3NDEKTSV4RRFFQ69G5FP2" as Ulid;
@@ -140,10 +141,7 @@ describe("the breeding group's default view", () => {
 
     render(view());
 
-    expect(screen.getByRole("tab", { name: "Run sheet" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(screen.getByRole("tab", { name: "Run sheet" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("draws the view the address names on the first render, not the default", () => {

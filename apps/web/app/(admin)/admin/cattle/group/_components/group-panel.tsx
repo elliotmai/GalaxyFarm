@@ -1034,7 +1034,10 @@ function AddOwner({
               value={owner}
               onChange={setOwner}
               placeholder="Choose, or type first and last name"
-              options={customers.map((contact) => ({ value: contact.id, label: customerLabels.get(contact.id) ?? contact.name }))}
+              options={customers.map((contact) => ({
+                value: contact.id,
+                label: customerLabels.get(contact.id) ?? contact.name,
+              }))}
               allowCustom={(typed) => `New owner: ${typed}`}
               required
             />

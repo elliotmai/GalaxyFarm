@@ -174,10 +174,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       */}
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: FRAMED_NO_ZOOM_SCRIPT }} />
-        <Script src="https://hive.flyingdoublemranch.com/hive-track.js" strategy="afterInteractive" />
+        <Script
+          src="https://hive.flyingdoublemranch.com/hive-track.js"
+          strategy="afterInteractive"
+        />
         {/* One header inside Hive: the Hive button in the admin nav's slot (data-hive-slot), and Hive drops its own bar. */}
-        <Script src="https://hive.flyingdoublemranch.com/hive-chrome.js" strategy="afterInteractive" />
-        <Script id="hive-track-start" strategy="afterInteractive" dangerouslySetInnerHTML={{ __html: HIVE_TRACK_START }} />
+        <Script
+          src="https://hive.flyingdoublemranch.com/hive-chrome.js"
+          strategy="afterInteractive"
+        />
+        <Script
+          id="hive-track-start"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{ __html: HIVE_TRACK_START }}
+        />
         {children}
         <DeviceTimeZone />
       </body>

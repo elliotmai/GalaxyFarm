@@ -238,7 +238,9 @@ export function cowsStillHere(
  * The pick-up count against the whole herd, unidentified head included: how
  * many of the owner's head went home, and how many are still here.
  */
-export function pickUpTally(drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">): {
+export function pickUpTally(
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">,
+): {
   readonly picked: number;
   readonly head: number;
   readonly here: number;

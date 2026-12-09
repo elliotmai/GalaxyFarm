@@ -55,4 +55,5 @@ describe("the office board's place on Today", () => {
     expect(container.querySelector("[data-office-slot]")).toBeNull();
     expect(screen.getByText("Nothing up")).toBeTruthy();
     expect(container.querySelector("details")).not.toBeNull();
-  });});
+  });
+});

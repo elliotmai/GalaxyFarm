@@ -31,9 +31,7 @@ describe("chip layout", () => {
   });
 
   it("puts consecutive rows a full hit area apart, for a pen of nine", () => {
-    const points = Array.from({ length: 9 }, (_, index) =>
-      chipPlacement(ANCHOR, index, 9),
-    );
+    const points = Array.from({ length: 9 }, (_, index) => chipPlacement(ANCHOR, index, 9));
     // Three columns, three rows: index 0, 3 and 6 share a column.
     const column = [points[0]!, points[3]!, points[6]!];
     for (let row = 1; row < column.length; row += 1) {
@@ -43,9 +41,7 @@ describe("chip layout", () => {
   });
 
   it("keeps neighbouring chips in a row a chip-width apart, so their targets do not meet", () => {
-    const points = Array.from({ length: 9 }, (_, index) =>
-      chipPlacement(ANCHOR, index, 9),
-    );
+    const points = Array.from({ length: 9 }, (_, index) => chipPlacement(ANCHOR, index, 9));
     const firstRow = points.slice(0, 3);
     for (let column = 1; column < firstRow.length; column += 1) {
       const gap = firstRow[column]!.x - firstRow[column - 1]!.x;
@@ -57,9 +53,7 @@ describe("chip layout", () => {
 
   it("no two chips in a pen of twelve overlap in their touch targets", () => {
     const count = 12;
-    const points = Array.from({ length: count }, (_, index) =>
-      chipPlacement(ANCHOR, index, count),
-    );
+    const points = Array.from({ length: count }, (_, index) => chipPlacement(ANCHOR, index, count));
     for (let a = 0; a < count; a += 1) {
       for (let b = a + 1; b < count; b += 1) {
         const dx = Math.abs(points[a]!.x - points[b]!.x);
