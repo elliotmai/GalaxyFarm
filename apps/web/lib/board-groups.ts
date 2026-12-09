@@ -826,7 +826,7 @@ export async function logBoardBreeding(
     }
     if (todo.some((entry) => entry.id === cow.id)) continue;
     if (input.kind === "bred" && cow.done) {
-      skipped.push(`${cow.tag} (already bred or carrying)`);
+      skipped.push(`${cow.tag} (already bred in this group)`);
       continue;
     }
     if (

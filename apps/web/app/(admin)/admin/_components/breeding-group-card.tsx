@@ -9,6 +9,7 @@ import {
   breedingBatches,
   catchList,
   daysBetween,
+  heatWatchStart,
   phaseOf,
   STEP_DAYS,
   type CatchJob,
@@ -35,10 +36,17 @@ const SHOW_TO_DAY = 21;
 
 export type GroupData = ReturnType<typeof useGroup>;
 
-function stage(day: number, startsOn: Date): string {
+function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Date): string {
   if (day < 0) return `CIDRs go in ${formatDay(startsOn)}`;
   if (day < STEP_DAYS.cidr_out) return `Day ${day}: CIDRs in`;
-  if (day === STEP_DAYS.cidr_out) return `Day ${day}: CIDR out and Lutalyse`;
+  if (watchFrom === undefined && day <= 11) {
+    return day === STEP_DAYS.cidr_out
+      ? `Day ${day}: CIDR out and Lutalyse due`
+      : `Day ${day}: Lutalyse not marked given yet`;
+  }
+  if (watchFrom !== undefined && now.getTime() < watchFrom.getTime()) {
+    return `Lutalyse given. Heat checks start ${formatDay(watchFrom)}`;
+  }
   if (day < 9) return `Day ${day}: watching for heats`;
   if (day <= 11) return `Day ${day}: breeding days`;
   return `Day ${day}: after breeding`;
@@ -147,7 +155,7 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
         </Link>
       }
     >
-      <p className="text-sm opacity-90">{stage(day, group.startsOn)}</p>
+      <p className="text-sm opacity-90">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
       <p className="mt-1 text-sm [font-variant-numeric:tabular-nums]">
         {head} head · {bred} bred
         {comingIn === 0 ? "" : ` · ${comingIn} coming in`}
