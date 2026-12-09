@@ -105,7 +105,7 @@ export function LandScreen({
         actions={
           <Link
             href="/admin/map"
-            className="inline-flex min-h-target min-w-target items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
           >
             Map
           </Link>

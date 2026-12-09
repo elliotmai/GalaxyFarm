@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  adoptLegacyQuery,
   HASH_EVENT,
   readHashValue,
   SEARCH_HASH_LIMIT,
@@ -190,6 +191,62 @@ describe("the Tabs strip", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Cattle" }));
     expect(window.location.hash).toBe("");
     expect(selectedTab()).toBe("Cattle");
+  });
+
+  describe("a default that depends on the data (writeDefault)", () => {
+    // The breeding group opens on Heats while a cow needs breeding, and on the
+    // run sheet otherwise. The default moves with the data, so a tap must land
+    // in the hash even when it is the default of the moment.
+    it("writes the tab a tap chooses, when that tab is the default", async () => {
+      go("/x");
+      render(
+        <Tabs label="Group" tabs={TABS} defaultTab="herd" writeDefault>
+          {(id) => <p>panel {id}</p>}
+        </Tabs>,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Cattle" }));
+      expect(window.location.hash).toBe("#herd");
+      expect(selectedTab()).toBe("Cattle");
+    });
+
+    it("writes the default-of-the-moment too, when the data default is Heats", async () => {
+      go("/x");
+      render(
+        <Tabs label="Group" tabs={TABS} defaultTab="breeding" writeDefault>
+          {(id) => <p>panel {id}</p>}
+        </Tabs>,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Cattle" }));
+      expect(window.location.hash).toBe("#herd");
+      await userEvent.click(screen.getByRole("tab", { name: "Breeding" }));
+      expect(window.location.hash).toBe("#breeding");
+    });
+
+    it("writes a tap after the data default moves on a later render", async () => {
+      go("/x");
+      const { rerender } = render(
+        <Tabs label="Group" tabs={TABS} defaultTab="herd" writeDefault>
+          {(id) => <p>panel {id}</p>}
+        </Tabs>,
+      );
+      rerender(
+        <Tabs label="Group" tabs={TABS} defaultTab="breeding" writeDefault>
+          {(id) => <p>panel {id}</p>}
+        </Tabs>,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Breeding" }));
+      expect(window.location.hash).toBe("#breeding");
+    });
+
+    it("opens on the hash after a reload even when the data default has moved", () => {
+      go("/x#herd");
+      render(
+        <Tabs label="Group" tabs={TABS} defaultTab="breeding" writeDefault>
+          {(id) => <p>panel {id}</p>}
+        </Tabs>,
+      );
+      expect(selectedTab()).toBe("Cattle");
+    });
   });
 
   it("ignores an unknown id in the hash and leaves it in place", () => {
@@ -412,5 +469,41 @@ describe("useHashSearch", () => {
     go("/x#q=Orion");
     const html = renderToString(<Search />);
     expect(html).toContain("shown:</p>");
+  });
+});
+
+describe("old ? links carried into the hash", () => {
+  it("copies a legacy query value into the hash and takes it off the query", () => {
+    go("/admin/animals?where=zone1&sex=female&next=%2Fx");
+    adoptLegacyQuery([
+      ["where", "where"],
+      ["sex", "sex"],
+      ["class", "class"],
+    ]);
+    expect(window.location.pathname).toBe("/admin/animals");
+    expect(window.location.search).toBe("?next=%2Fx");
+    expect(window.location.hash).toBe("#where=zone1&sex=female");
+  });
+
+  it("lets the hash win when it already holds the strip", () => {
+    go("/admin/animals?sex=female#sex=male");
+    adoptLegacyQuery([["sex", "sex"]]);
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#sex=male");
+  });
+
+  it("maps a legacy tab onto the bare strip, and keeps a foreign token", () => {
+    go("/admin/chickens/eggs?tab=trends#token=abc");
+    adoptLegacyQuery([["tab", undefined]]);
+    expect(window.location.search).toBe("");
+    expect(readHashValue(window.location.hash, undefined)).toBe("trends");
+    expect(readHashValue(window.location.hash, "token")).toBe("abc");
+  });
+
+  it("leaves the address alone when there is no legacy name in it", () => {
+    go("/admin/feed?other=1#view=plan");
+    adoptLegacyQuery([["view", "view"]]);
+    expect(window.location.search).toBe("?other=1");
+    expect(window.location.hash).toBe("#view=plan");
   });
 });

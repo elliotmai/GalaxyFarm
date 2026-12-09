@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
@@ -70,6 +70,10 @@ function wrap(children: React.ReactNode) {
     </ToastProvider>,
   );
 }
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
 
 beforeEach(() => {
   saved.created = [];
@@ -227,7 +231,8 @@ describe("The feed shed", () => {
         },
       ],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    window.history.replaceState(null, "", "/admin/feed#view=shed");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
 
     await user.click(screen.getAllByRole("button", { name: /Put feed in/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });

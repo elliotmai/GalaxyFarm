@@ -101,6 +101,47 @@ export function setHashValue(
   window.dispatchEvent(new Event(HASH_EVENT));
 }
 
+/**
+ * One old `?name=value` link, carried over to the hash. `query` is the name the
+ * link used; `hashKey` is the strip it becomes (`undefined` = the bare strip).
+ */
+export type LegacyQueryKey = readonly [query: string, hashKey: string | undefined];
+
+/**
+ * Old `?` links, read once on arrival (decision 79). Each legacy name the query
+ * string holds is copied into the hash, unless the hash already has that strip,
+ * so the hash wins. The copied names are then taken off the query string, so a
+ * reload cannot bring a value back over a later choice. Nothing else in the
+ * query string is touched, and nothing writes a query string back.
+ *
+ * Returns the address it wrote, or `undefined` when there was nothing to carry
+ * over. The app's wrapper also tells Next's router, which keeps its own copy of
+ * the URL and would otherwise put the query string back.
+ */
+export function adoptLegacyQuery(legacy: readonly LegacyQueryKey[]): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const { pathname, search, hash } = window.location;
+  const query = new URLSearchParams(search);
+  let body = hash.startsWith("#") ? hash.slice(1) : hash;
+  let moved = false;
+  for (const [name, hashKey] of legacy) {
+    const value = query.get(name);
+    if (value === null) continue;
+    // crud-guard: allow-unconfirmed — drops a query key from the address bar, nothing persisted
+    query.delete(name);
+    moved = true;
+    if (value !== "" && readHashValue(body, hashKey) === undefined) {
+      body = writeHashValue(body, hashKey, value);
+    }
+  }
+  if (!moved) return undefined;
+  const rest = query.toString();
+  const next = `${pathname}${rest === "" ? "" : `?${rest}`}${body === "" ? "" : `#${body}`}`;
+  window.history.replaceState(window.history.state, "", next);
+  window.dispatchEvent(new Event(HASH_EVENT));
+  return next;
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("hashchange", onChange);
   window.addEventListener("popstate", onChange);

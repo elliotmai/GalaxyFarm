@@ -13,7 +13,12 @@ import {
 
 import type { GeoPoint } from "@galaxy-farm/core";
 
-import { ChipButton, chipPlacement } from "./chip-button.js";
+import {
+  CANVAS_CONTROL_GAP,
+  CANVAS_CONTROL_SIZE,
+  ChipButton,
+  chipPlacement,
+} from "./chip-button.js";
 import { GeoImage } from "./geo-image.js";
 import { Inspector } from "./inspector.js";
 import { type SpatialPalette } from "./palette.js";
@@ -725,7 +730,10 @@ export function SpatialEditor({
               ));
             })}
 
-        <div className="absolute right-2 top-2 flex flex-col gap-1">
+        <div
+          className="absolute right-2 top-2 flex flex-col"
+          style={{ gap: CANVAS_CONTROL_GAP }}
+        >
           <CanvasButton onClick={() => zoomBy(1)} label="Zoom in">
             <Plus />
           </CanvasButton>
@@ -758,7 +766,7 @@ export function SpatialEditor({
       </div>
 
       {unplaced.length === 0 ? null : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-[18px]">
           <span className="text-density text-muted">{`Not on the ${palette.surfaceNoun} (${unplaced.length}):`}</span>
           {unplaced.map((chip) => (
             <ChipButton
@@ -810,7 +818,8 @@ function CanvasButton({
       aria-label={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className="flex h-target w-target items-center justify-center rounded-density border border-edge bg-panel text-ink"
+      className="flex items-center justify-center rounded-density border border-edge bg-panel text-ink"
+      style={{ width: CANVAS_CONTROL_SIZE, height: CANVAS_CONTROL_SIZE }}
     >
       <span aria-hidden="true">{children}</span>
     </button>

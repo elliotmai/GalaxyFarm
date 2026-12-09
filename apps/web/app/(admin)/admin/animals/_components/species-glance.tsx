@@ -248,7 +248,7 @@ export const CHICKEN_ACTIONS: readonly QuickAction[] = [
     icon: BowlFood,
     href: logHref({ kind: "feeding", from: "/admin/chickens/flock" }),
   },
-  { label: "Trends", icon: TrendUp, href: "/admin/chickens/eggs?tab=trends" },
+  { label: "Trends", icon: TrendUp, href: "/admin/chickens/eggs#trends" },
 ];
 
 export function ChickensGlance({ propertyId }: { readonly propertyId: Ulid }) {
@@ -290,7 +290,7 @@ export function ChickensGlance({ propertyId }: { readonly propertyId: Ulid }) {
         label={
           rate === undefined ? "eggs this week" : `this week · ${rate.toFixed(2)} a bird a day`
         }
-        href="/admin/chickens/eggs?tab=trends"
+        href="/admin/chickens/eggs#trends"
       />
       <Fact value={birds} label="birds" href="/admin/chickens/headcount" />
       <Fact

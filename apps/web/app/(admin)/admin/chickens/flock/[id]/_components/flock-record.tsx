@@ -222,7 +222,7 @@ export function FlockRecordScreen({
         description={`${trend.total} in the last ${TREND_DAYS} days`}
         actions={
           <Link
-            href={`/admin/chickens/eggs?tab=trends&flock=${flock.id}`}
+            href={`/admin/chickens/eggs#trends&flock=${flock.id}`}
             className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
           >
             Full trends

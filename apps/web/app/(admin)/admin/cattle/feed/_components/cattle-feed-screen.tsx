@@ -213,7 +213,7 @@ export function CattleFeedScreen({
         {/* Every species' rations, the shed and today's feedings live on
             Farm › Feed; this screen stays the cattle view of the same plans. */}
         <Link
-          href="/admin/feed?view=plan"
+          href="/admin/feed#view=plan"
           className="inline-flex min-h-target items-center self-start text-sm font-medium text-action underline-offset-2 hover:underline"
         >
           All species: Farm › Feed › Plan

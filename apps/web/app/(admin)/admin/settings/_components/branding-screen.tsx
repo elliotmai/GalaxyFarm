@@ -89,7 +89,6 @@ export function BrandingScreen({
   async function saveLanding(event: React.FormEvent) {
     event.preventDefault();
     setLandingError(undefined);
-    if (config === undefined) return;
 
     setLandingBusy(true);
     try {
@@ -99,7 +98,13 @@ export function BrandingScreen({
         landingSummary: landingValue.summary.trim(),
         landingLocation: landingValue.location.trim(),
       };
-      const result = await api.update(config.id, patch as Partial<BrandingConfig>);
+      // No config row yet (a new property): create it with the name the app is
+      // already showing, the same row the farm name form would make, so the
+      // words do not wait on a farm name being typed first.
+      const result =
+        config === undefined
+          ? await api.create({ farmName: stored, ...patch } as never)
+          : await api.update(config.id, patch as Partial<BrandingConfig>);
 
       if (!result.ok) {
         setLandingError(
@@ -299,16 +304,9 @@ export function BrandingScreen({
             )}
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="submit"
-                busy={landingBusy}
-                disabled={!landingDirty || config === undefined}
-              >
+              <Button type="submit" busy={landingBusy} disabled={!landingDirty}>
                 Save landing page
               </Button>
-              {config === undefined ? (
-                <span className="text-sm text-muted">Save the farm name first.</span>
-              ) : null}
             </div>
           </form>
         </Card>

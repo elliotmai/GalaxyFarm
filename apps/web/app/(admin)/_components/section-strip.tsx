@@ -84,10 +84,10 @@ function Strip({
             aria-current={here ? "page" : undefined}
             className={
               quiet
-                ? `flex min-h-target shrink-0 items-center rounded-full px-3 text-sm ${
+                ? `flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-sm ${
                     here ? "bg-action/10 font-semibold text-action" : "text-muted hover:text-ink"
                   }`
-                : `flex min-h-target shrink-0 items-center border-b-2 px-3 text-density ${
+                : `flex min-h-[44px] shrink-0 items-center border-b-2 px-3 text-density ${
                     here
                       ? "border-action font-semibold text-ink"
                       : "border-transparent text-muted hover:text-ink"

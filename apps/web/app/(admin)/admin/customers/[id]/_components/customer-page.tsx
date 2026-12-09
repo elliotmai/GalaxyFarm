@@ -38,7 +38,7 @@ import {
   type HerdMember,
   type TimelineEntry,
 } from "@/lib/customer-profile";
-import { useHashTab } from "@/lib/use-hash-state";
+import { useHashTab, useLegacyQuery } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { SERVICE_LABELS, type ServiceRequest } from "@/lib/service-requests";
@@ -316,6 +316,9 @@ export function CustomerPage({
     ],
   );
 
+  // Old `?tab=` links (`?tab=invoices`) land in the hash once, on arrival; a
+  // hash that already names a section wins (decision 79).
+  useLegacyQuery([["tab", undefined]]);
   // The open section is in the URL (`#breeding`), so a refresh or a shared
   // link lands on it. "To check" exists only when there is something to check.
   const sections = ALL_TABS.filter((key) => key !== "review" || (profile?.reviews.length ?? 0) > 0);

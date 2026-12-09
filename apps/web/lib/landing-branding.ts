@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 
 import {
+  presentText,
   resolveBranding,
   resolveFarmName,
   resolveLandingText,
@@ -33,8 +34,12 @@ export interface LandingBranding {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-function nonBlank(value: string | undefined): string | undefined {
-  return value === undefined || value.trim() === "" ? undefined : value.trim();
+/**
+ * A stored or environment value as a trimmed string, or undefined. Accepts
+ * anything: a null column, a missing key, or a non-string all mean "not set".
+ */
+function nonBlank(value: unknown): string | undefined {
+  return presentText(value);
 }
 
 /**
@@ -70,6 +75,8 @@ async function loadStoredBranding(): Promise<BrandingConfig | undefined> {
         isNull(allTables.brandingConfigs.deletedAt),
       ),
     );
+  // Postgres returns null for every unfilled nullable column; the core
+  // resolvers treat null like undefined, so the row is passed through as read.
   return resolveBranding(rows as unknown as BrandingConfig[]);
 }
 

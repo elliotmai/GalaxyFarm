@@ -11,7 +11,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
 import {
@@ -79,6 +79,7 @@ import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
+import { useForecast } from "@/lib/use-forecast";
 
 /**
  * The admin dashboard — "Today".
@@ -111,6 +112,42 @@ export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
       <DashboardBody {...props} />
     </AfterMount>
   );
+}
+
+/**
+ * Rows that arrive over the network (the customer asks, the forecast's calving,
+ * weaning and weather rows) land after the first draw into "Needs you" and would
+ * push everything below it down. Today never waits for them. Instead the list's
+ * height from the last time it settled is kept on this device and held as a
+ * minimum on the first draw, so late rows fill space that was already there.
+ */
+const NEEDS_HEIGHT_KEY = "gf-today-needs-height";
+
+function readNeedsHeight(): number {
+  try {
+    const stored = Number(window.localStorage.getItem(NEEDS_HEIGHT_KEY));
+    return Number.isFinite(stored) && stored > 0 && stored < 1600 ? stored : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function useNeedsHeight(asksPending: boolean) {
+  const forecast = useForecast();
+  const settled = !asksPending && forecast.asked;
+  const [held] = useState(readNeedsHeight);
+  const inner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!settled) return;
+    const height = inner.current?.offsetHeight ?? 0;
+    if (height <= 0) return;
+    try {
+      window.localStorage.setItem(NEEDS_HEIGHT_KEY, String(Math.round(height)));
+    } catch {
+      // Private mode: the next visit just has nothing held.
+    }
+  }, [settled]);
+  return { held, inner };
 }
 
 function DashboardBody({
@@ -410,8 +447,10 @@ function Today({
   const hay = useHayProjection(propertyId, now);
   const sync = useSync();
   const askSummary = useSettled(asks);
+  const needsHeight = useNeedsHeight(asks !== undefined && askSummary === undefined);
   // Whose phone this is decides where the office board sits (lib/today-focus.ts).
-  const [focus] = useTodayFocus();
+  // Read from the device on the first draw, so the board is never moved after it lands.
+  const [focus] = useTodayFocus({ immediate: true });
 
   // Pens hold stock, not pets (§5.8). A dog with a placement behind him — a
   // mis-drag on the property map writes one — must not put a pen "in use" or
@@ -483,7 +522,11 @@ function Today({
     <PageBody>
       <TodayHeader now={now} weather={weather} />
 
-      {needs.length === 0 ? <AllClear>{allClear}</AllClear> : <NeedsYou needs={needs} />}
+      <div style={{ minHeight: needsHeight.held }}>
+        <div ref={needsHeight.inner}>
+          {needs.length === 0 ? <AllClear>{allClear}</AllClear> : <NeedsYou needs={needs} />}
+        </div>
+      </div>
 
       <BreedingGroupEntry breeding={breeding} />
 

@@ -1,4 +1,4 @@
-import type { BrandingConfig } from "./branding-config.js";
+import { presentText } from "./branding-config.js";
 
 /**
  * The words on the public landing page (Eli, 2026-12-07). They live on
@@ -25,16 +25,15 @@ export interface LandingText {
 /** The landing page's words: the config's own when set, the shipped text otherwise. */
 export function resolveLandingText(
   config:
-    | Partial<
-        Pick<
-          BrandingConfig,
-          "landingRegion" | "landingHeadline" | "landingSummary" | "landingLocation"
-        >
-      >
+    | {
+        readonly landingRegion?: unknown;
+        readonly landingHeadline?: unknown;
+        readonly landingSummary?: unknown;
+        readonly landingLocation?: unknown;
+      }
     | undefined,
 ): LandingText {
-  const pick = (value: string | undefined, fallback: string) =>
-    value !== undefined && value.trim() !== "" ? value.trim() : fallback;
+  const pick = (value: unknown, fallback: string) => presentText(value) ?? fallback;
   return {
     region: pick(config?.landingRegion, LANDING_DEFAULTS.region),
     headline: pick(config?.landingHeadline, LANDING_DEFAULTS.headline),

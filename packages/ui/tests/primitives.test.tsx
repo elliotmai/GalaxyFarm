@@ -359,6 +359,47 @@ describe("Tabs", () => {
     expect(onTabChange).toHaveBeenCalledWith("breeding");
     expect(screen.getByText("Panel: health")).toBeInTheDocument();
   });
+
+  it("draws the tab the address names on its first render, never the default", () => {
+    // A strip that mounts after its data, with the view in the hash, must not
+    // show the default for a frame before the hash effect corrects it.
+    window.history.replaceState(null, "", "#breeding");
+    try {
+      const drawn: string[] = [];
+      render(
+        <Tabs tabs={tabs} label="Animal sections" defaultTab="overview">
+          {(active) => {
+            drawn.push(active);
+            return <p>Panel: {active}</p>;
+          }}
+        </Tabs>,
+      );
+
+      expect(drawn[0]).toBe("breeding");
+      expect(drawn).not.toContain("overview");
+      expect(screen.getByRole("tab", { name: "Breeding" })).toHaveAttribute("aria-selected", "true");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("returns to the default when the address is cleared, and a tap still wins", async () => {
+    window.history.replaceState(null, "", "#health");
+    try {
+      render(
+        <Tabs tabs={tabs} label="Animal sections" defaultTab="overview">
+          {(active) => <p>Panel: {active}</p>}
+        </Tabs>,
+      );
+      expect(screen.getByText("Panel: health")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Breeding" }));
+      expect(screen.getByText("Panel: breeding")).toBeInTheDocument();
+      expect(window.location.hash).toBe("#breeding");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });
 
 describe("toOptions", () => {

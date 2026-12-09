@@ -2,7 +2,7 @@
 
 import { Funnel, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   Button,
@@ -15,6 +15,11 @@ import {
   Pill,
   StatusChip,
   TextInput,
+  setHashValue,
+  useHashFlag,
+  useHashSearch,
+  useHashTab,
+  useHashValue,
   useToast,
   type StatusKind,
 } from "@galaxy-farm/ui";
@@ -36,6 +41,8 @@ import {
   semenInventorySchema,
   STATUS_LABELS,
   DEFECT_NAMES,
+  HORN_CHOICES,
+  HORN_LABELS,
   type CatalogPlan,
   type CatalogRow,
   type ExternalAnimal,
@@ -100,11 +107,12 @@ const EMPTY: SearchState = { text: "", association: "", sex: "", ...NO_FILTERS }
 /** Colors as herdbooks write them. Matched as part of the word, so Black finds Black Baldy. */
 const COLORS = ["Black", "Red", "Gray", "White", "Roan", "Brown", "Dun", "Smoke", "Yellow"];
 
-const HORNS = [
-  { value: "polled", label: "Polled" },
-  { value: "horned", label: "Horned" },
-  { value: "scurred", label: "Scurred" },
-] as const;
+// The same three words, in the same order, as the cow form's H/S/P select.
+const HORNS = HORN_CHOICES.map((value) => ({
+  value: value as "horned" | "scurred" | "polled",
+  label: HORN_LABELS[value],
+}));
+const HORN_IDS = HORNS.map((option) => option.value);
 
 const SHARES = ["25", "50", "75", "100"];
 
@@ -252,7 +260,57 @@ export function CatalogScreen({
 
   const { records: onFile } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
 
-  const [search, setSearch] = useState<SearchState>({ ...EMPTY, text: initialText ?? "" });
+  // The view lives in the URL hash (decision 79): the words (`q`), the sex
+  // (`sex`), horns (`horns`), the clean-tests switch (`clean`) and the birth
+  // years (`from`, `to`). Association, color, breed and share are names and
+  // stay in memory, as the rule says.
+  const [text, setText] = useHashSearch("q");
+  const [sex, setSexHash] = useHashTab<string>("sex", ["male", "female"], "");
+  const [horns, setHornsHash] = useHashTab<SearchState["horns"]>("horns", HORN_IDS, "");
+  const [clean, setCleanHash] = useHashFlag("clean");
+  const bornFrom = useHashValue("from") ?? "";
+  const bornTo = useHashValue("to") ?? "";
+  const [memory, setMemory] = useState({ association: "", color: "", breed: "", percent: "" });
+  const search: SearchState = useMemo(
+    () => ({
+      text,
+      association: memory.association,
+      sex,
+      color: memory.color,
+      horns,
+      bornFrom,
+      bornTo,
+      clean,
+      breed: memory.breed,
+      percent: memory.percent,
+    }),
+    [text, memory, sex, horns, bornFrom, bornTo, clean],
+  );
+
+  /** Writes a whole search into the hash and the memory. Each write is a no-op when unchanged. */
+  const setSearch = useCallback(
+    (next: SearchState): void => {
+      setText(next.text);
+      setSexHash(next.sex);
+      setHornsHash(next.horns);
+      setCleanHash(next.clean);
+      setHashValue("from", next.bornFrom === "" ? undefined : next.bornFrom);
+      setHashValue("to", next.bornTo === "" ? undefined : next.bornTo);
+      setMemory({
+        association: next.association,
+        color: next.color,
+        breed: next.breed,
+        percent: next.percent,
+      });
+    },
+    [setText, setSexHash, setHornsHash, setCleanHash],
+  );
+
+  // Arriving from the global search (`?text=`) seeds the box once.
+  useEffect(() => {
+    if (initialText !== undefined && initialText !== "") setText(initialText);
+    // Once per arrival: a later change to the box is the user's, not the link's.
+  }, []);
   const [helpOpen, setHelpOpen] = useState(false);
   /** The color, horns, birth year, tests and breed share filters, folded away until asked for. */
   const [moreOpen, setMoreOpen] = useState(false);

@@ -209,7 +209,12 @@ export function snapshotBootScript(scope: string): string {
     `d.setAttribute("aria-hidden","true");` +
     `d.style.cssText="position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:var(--gf-canvas);transition:opacity .15s ease-out";` +
     `var i=document.createElement("div");i.setAttribute("inert","");i.style.pointerEvents="none";` +
-    `i.innerHTML=s.html;d.appendChild(i);document.body.appendChild(d);` +
+    // Mounted on <html>, not <body>: this runs while the body is still being
+    // parsed, so a child added to it here lands between React's own body
+    // children (before the trailing RSC scripts) and React hydrates that body
+    // against a node it never rendered. <html> is the element after <body>,
+    // and the overlay is position:fixed, so nothing about how it is drawn changes.
+    `i.innerHTML=s.html;d.appendChild(i);document.documentElement.appendChild(d);` +
     // crud-guard: allow-unconfirmed — a touch lifts the picture of the screen, nothing persisted
     `d.addEventListener("pointerdown",function(){d.remove()},{once:true})}}}catch(e){}`
   );

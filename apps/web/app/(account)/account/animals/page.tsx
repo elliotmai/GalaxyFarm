@@ -191,7 +191,9 @@ function ViewSwitch({ current }: { readonly current: "here" | "home" }) {
           <Link
             key={option.key}
             href={option.href}
-            aria-current={on ? "page" : undefined}
+            // "true", not "page": the page is already "My cattle" in the account
+            // nav, and this is a view within it, so the page has one current marker.
+            aria-current={on ? "true" : undefined}
             className={[
               "inline-flex min-h-target items-center rounded-full border px-4 text-sm font-semibold",
               on

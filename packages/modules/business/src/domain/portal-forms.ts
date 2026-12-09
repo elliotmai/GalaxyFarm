@@ -12,8 +12,7 @@ import { ruleById } from "./rules.js";
  * The statements come from the owner rules in `rules.ts`, so the wording lives
  * in one place. They are not new legal text.
  *
- * TODO(Eli): confirm the wording of every statement and the intro before a
- * real customer signs the boarding agreement. Nothing here is legal advice.
+ * Wording confirmed by Eli (2026-12-07). Nothing here is legal advice.
  */
 
 export interface FormStatement {

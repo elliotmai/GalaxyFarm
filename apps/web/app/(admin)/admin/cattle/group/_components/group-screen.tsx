@@ -100,6 +100,8 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         ) : (
           <Tabs
             label="Breeding group views"
+            // The default depends on the day's data, so every choice is written.
+            writeDefault
             defaultTab={
               // The run sheet opens unless a cow needs breeding right now; then Heats first.
               facts !== undefined &&

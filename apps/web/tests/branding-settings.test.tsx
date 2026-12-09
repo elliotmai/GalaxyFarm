@@ -341,10 +341,53 @@ describe("the landing page words, on the Farm page", () => {
     expect(screen.getByRole("button", { name: "Save landing page" })).toBeDisabled();
   });
 
-  it("waits for a farm name before the words can be saved", () => {
-    stored.current = {};
+  it("enables Save as soon as the region label or headline is typed into", async () => {
+    stored.current = { brandingConfigs: [config("Home Place")] };
+    const user = userEvent.setup();
     settings(true);
 
-    expect(screen.getByRole("button", { name: "Save landing page" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Save landing page" });
+    await user.type(screen.getByLabelText(/^Region label/), "B");
+    expect(save).toBeEnabled();
+  });
+
+  it("enables Save when the headline is typed into, and saves the landing fields", async () => {
+    stored.current = { brandingConfigs: [config("Home Place")] };
+    const user = userEvent.setup();
+    settings(true);
+
+    await user.type(screen.getByLabelText(/^Region label/), "Fort Worth");
+    await user.type(screen.getByLabelText(/^Headline/), "Show calves");
+    await user.click(screen.getByRole("button", { name: "Save landing page" }));
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect(written.updated[0]?.patch).toEqual({
+      landingRegion: "Fort Worth",
+      landingHeadline: "Show calves",
+      landingSummary: "",
+      landingLocation: "",
+    });
+  });
+
+  it("still lets the words be saved before a farm name row exists, creating it with the shown name", async () => {
+    stored.current = {};
+    const user = userEvent.setup();
+    settings(true);
+
+    const save = screen.getByRole("button", { name: "Save landing page" });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByLabelText(/^Headline/), "Show calves");
+    expect(save).toBeEnabled();
+    await user.click(save);
+
+    await waitFor(() => expect(written.created).toHaveLength(1));
+    expect(written.created[0]).toEqual({
+      farmName: "Flying Double M",
+      landingRegion: "",
+      landingHeadline: "Show calves",
+      landingSummary: "",
+      landingLocation: "",
+    });
+    expect(written.updated).toHaveLength(0);
   });
 });

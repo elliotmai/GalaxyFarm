@@ -64,6 +64,13 @@ export interface TabsProps {
   readonly hashKey?: string;
   /** `false` keeps this strip out of the URL. Defaults to `true`. */
   readonly syncHash?: boolean;
+  /**
+   * Write the chosen tab even when it is the default. Use it when the default
+   * depends on the data (a run sheet that opens on Heats only while a cow
+   * needs breeding): the same empty hash would then mean a different tab on
+   * the next visit, so the choice has to be in the address to survive a reload.
+   */
+  readonly writeDefault?: boolean;
 }
 
 export function Tabs({
@@ -75,11 +82,11 @@ export function Tabs({
   label,
   hashKey,
   syncHash = true,
+  writeDefault = false,
 }: TabsProps) {
   const baseId = useId();
   const [internal, setInternal] = useState(defaultTab ?? tabs[0]?.id ?? "");
   const isControlled = activeTab !== undefined;
-  const active = isControlled ? activeTab : internal;
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
   const tabIds = tabs.map((tab) => tab.id);
@@ -89,6 +96,13 @@ export function Tabs({
   const hash = useHashSnapshot();
   const raw = syncHash ? readHashValue(hash, hashKey) : undefined;
   const hashed = raw !== undefined && tabIds.includes(raw) ? raw : undefined;
+  // The tab the state holds, without the address. The hash effect below reconciles
+  // the state to the address after paint; the render takes the address at once, so
+  // a strip that mounts with a tab already named (a late-loading screen, a refresh)
+  // never draws the default for a frame. During hydration the hash reads as empty,
+  // so the server render is still the default.
+  const shown = isControlled ? activeTab : internal;
+  const active = isControlled ? activeTab : (hashed ?? internal);
 
   // Every change of tab, whether from a tap, the keyboard, the hash or Back,
   // goes through here so a strip whose parent holds the state follows too.
@@ -99,14 +113,19 @@ export function Tabs({
 
   const select = (id: string) => {
     apply(id);
-    if (syncHash) setHashValue(hashKey, id === fallbackId ? undefined : id, tabIds);
+    if (syncHash) {
+      const clear = id === fallbackId && !writeDefault;
+      setHashValue(hashKey, clear ? undefined : id, tabIds);
+    }
   };
 
   // The latest tab and handler, for the hash effect below, which runs only
   // when the hash itself changes.
-  const latest = useRef({ active, apply });
+  // `shown`, not `active`: the effect reconciles the held state to the address, and
+  // the address has already been taken by the render above.
+  const latest = useRef({ shown, apply });
   useEffect(() => {
-    latest.current = { active, apply };
+    latest.current = { shown, apply };
   });
 
   // The hash drives the tab: on mount (a link or a refresh), on a manual edit,
@@ -117,7 +136,7 @@ export function Tabs({
     const before = previous.current;
     previous.current = hashed;
     if (hashed !== undefined) {
-      if (hashed !== latest.current.active) latest.current.apply(hashed);
+      if (hashed !== latest.current.shown) latest.current.apply(hashed);
     } else if (before !== undefined) {
       latest.current.apply(fallbackId);
     }

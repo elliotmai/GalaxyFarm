@@ -56,4 +56,21 @@ describe("resolveLandingText", () => {
     expect(resolved.summary).toBe(LANDING_DEFAULTS.summary);
     expect(resolved.location).toBe(LANDING_DEFAULTS.location);
   });
+
+  it("treats null columns and non-strings as the default, not a crash", () => {
+    // Postgres returns null for unfilled nullable columns.
+    const resolved = resolveLandingText({
+      landingRegion: null,
+      landingHeadline: null,
+      landingSummary: 12,
+      landingLocation: null,
+    } as unknown as Parameters<typeof resolveLandingText>[0]);
+
+    expect(resolved).toEqual({
+      region: LANDING_DEFAULTS.region,
+      headline: LANDING_DEFAULTS.headline,
+      summary: LANDING_DEFAULTS.summary,
+      location: LANDING_DEFAULTS.location,
+    });
+  });
 });

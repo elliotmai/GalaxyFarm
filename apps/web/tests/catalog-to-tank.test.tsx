@@ -234,6 +234,17 @@ describe("The breed filter", () => {
 });
 
 describe("More filters", () => {
+  it("offers the same three horns as the cow form, Scurred included", async () => {
+    view();
+    await userEvent.click(screen.getByRole("button", { name: /More filters/ }));
+
+    const horns = screen.getByRole("group", { name: "Horns" });
+    const words = within(horns)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(words).toEqual(["Horned", "Scurred", "Polled"]);
+  });
+
   it("browses by filters alone, with nothing typed", async () => {
     const fetcher = serve(BULL);
     vi.stubGlobal("fetch", fetcher);

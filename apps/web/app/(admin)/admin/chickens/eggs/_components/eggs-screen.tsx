@@ -1,6 +1,7 @@
 "use client";
 
 import { HeroStat, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { useLegacyQuery } from "@/lib/use-hash-state";
 import { addCalendarDays, endOfDay, startOfDay, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   eggsOnHand,
@@ -45,16 +46,16 @@ const TABS = [
 export function EggsScreen({
   propertyId,
   actorId,
-  initialTab,
-  initialFlockId,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
-  /** The tab to open on (`?tab=`), when it names one. */
-  readonly initialTab?: string;
-  /** The flock the trends open on (`?flock=`), from that flock's page. */
-  readonly initialFlockId?: string;
 }) {
+  // Old `?tab=` and `?flock=` links (a flock's page, the species glance) land
+  // in the hash once, on arrival.
+  useLegacyQuery([
+    ["tab", undefined],
+    ["flock", "flock"],
+  ]);
   const query = { propertyId };
   const { records: logs, loading } = useRecords<EggLog>("eggLogs", query);
   const { records: dispositions, loading: goneLoading } = useRecords<EggDisposition>(
@@ -117,13 +118,7 @@ export function EggsScreen({
         <p className="text-sm text-muted">No birds counted, so there is no rate per bird.</p>
       ) : null}
 
-      <Tabs
-        label="Eggs"
-        tabs={TABS}
-        {...(initialTab !== undefined && TABS.some((tab) => tab.id === initialTab)
-          ? { defaultTab: initialTab }
-          : {})}
-      >
+      <Tabs label="Eggs" tabs={TABS}>
         {(active) =>
           active === "collect" ? (
             <>
@@ -139,12 +134,7 @@ export function EggsScreen({
               actorId={actorId}
             />
           ) : active === "trends" ? (
-            <TrendsPanel
-              logs={logs}
-              flocks={flocks}
-              adjustments={adjustments}
-              {...(initialFlockId === undefined ? {} : { initialFlockId })}
-            />
+            <TrendsPanel logs={logs} flocks={flocks} adjustments={adjustments} />
           ) : (
             <DispositionsPanel
               dispositions={dispositions}

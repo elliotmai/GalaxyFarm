@@ -30,6 +30,10 @@ export function CustomerDraftButtons({
 
   return (
     <div className="flex flex-col gap-2">
+      <div className="rounded-density border border-rule bg-panel p-3 text-sm text-ink">
+        <p className="font-semibold">{draft.subject}</p>
+        <p className="mt-2 whitespace-pre-wrap">{draft.body}</p>
+      </div>
       <p className="text-sm text-muted">
         {href === undefined
           ? "No email on file. Copy the note and send it another way."

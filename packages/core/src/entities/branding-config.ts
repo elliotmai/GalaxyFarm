@@ -54,6 +54,21 @@ export function resolveBranding(configs: readonly BrandingConfig[]): BrandingCon
 }
 
 /**
+ * The trimmed value when it is a non-blank string, otherwise undefined.
+ *
+ * Rows come back from Postgres with `null` in every nullable column that was
+ * never filled in, and a column may hold anything the database gives us, so
+ * this accepts `unknown`: `null`, `undefined`, a number, a blank or whitespace
+ * string all mean "not set". Every read of an optional branding word goes
+ * through here rather than calling `.trim()` on the raw column.
+ */
+export function presentText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+/**
  * Resolve the farm name from config, then environment, then a neutral fallback.
  * Exactly one place decides this.
  */
@@ -61,7 +76,9 @@ export function resolveFarmName(
   config: Pick<BrandingConfig, "farmName"> | undefined,
   env: Readonly<Record<string, string | undefined>> = {},
 ): string {
-  return config?.farmName ?? env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
+  return (
+    presentText(config?.farmName) ?? presentText(env["NEXT_PUBLIC_FARM_NAME"]) ?? FALLBACK_FARM_NAME
+  );
 }
 
 export function resolveBusinessName(
@@ -69,9 +86,9 @@ export function resolveBusinessName(
   env: Readonly<Record<string, string | undefined>> = {},
 ): string {
   return (
-    config?.businessName ??
-    env["NEXT_PUBLIC_BUSINESS_NAME"] ??
-    config?.farmName ??
+    presentText(config?.businessName) ??
+    presentText(env["NEXT_PUBLIC_BUSINESS_NAME"]) ??
+    presentText(config?.farmName) ??
     FALLBACK_FARM_NAME
   );
 }

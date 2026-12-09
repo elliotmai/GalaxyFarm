@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { PageBody, Tabs, useToast } from "@galaxy-farm/ui";
+import { PageBody, Tabs, useHashTab, useToast } from "@galaxy-farm/ui";
+import { useLegacyQuery } from "@/lib/use-hash-state";
 import {
   choreDaySheet,
   startOfDay,
@@ -101,12 +102,9 @@ type Panel =
 export function FeedScreen({
   propertyId,
   actorId,
-  initialView = "today",
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
-  /** `?view=plan` — how Cattle › Feed plans links straight to the plans. */
-  readonly initialView?: FeedView | undefined;
 }) {
   const query = { propertyId };
   const { records: feeds, loading } = useRecords<FeedType>("feedTypes", query);
@@ -119,7 +117,14 @@ export function FeedScreen({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const label = useAnimalLabel(propertyId);
 
-  const [view, setView] = useState<FeedView>(initialView);
+  // The segment lives in the hash (`view=plan`, decision 79). `?view=plan`, how
+  // Cattle › Feed plans linked here, is carried over on arrival.
+  useLegacyQuery([["view", "view"]]);
+  const [view, setView] = useHashTab<FeedView>(
+    "view",
+    VIEWS.map((entry) => entry.id),
+    "today",
+  );
   const [panel, setPanel] = useState<Panel | undefined>();
 
   const now = new Date();
@@ -298,15 +303,6 @@ export function FeedScreen({
 
   function choose(next: FeedView) {
     setView(next);
-    // Kept in the address so a reload, or a link sent from a phone, lands on
-    // the same segment. Best effort: nothing depends on it.
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("view", next);
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* no history to write to */
-    }
   }
 
   const editingPlan =

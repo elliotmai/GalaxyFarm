@@ -175,7 +175,17 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
           calvings: calvings.records,
         };
 
-  const loading = groups.loading || animals.loading;
+  // Every store that feeds `facts` (and so the default tab, `catchList`) must have
+  // answered before the screen draws its tabs. The tabs read their default once,
+  // on mount, so a store still loading then would lock in the wrong view.
+  const loading =
+    groups.loading ||
+    dropOffs.loading ||
+    steps.loading ||
+    animals.loading ||
+    heats.loading ||
+    breedings.loading ||
+    calvings.loading;
 
   /**
    * The client cows of the group on the place, for its feeding plan. Cows
