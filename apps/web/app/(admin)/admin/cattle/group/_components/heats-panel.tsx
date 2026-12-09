@@ -32,8 +32,7 @@ import type { BredChoice, GroupApi, HeatKind } from "./use-group";
 
 /**
  * Heat checks: every cow in the group by tag. Tap her tag, then say what was
- * seen, or that she was bred. Cows bred this round, or carrying a calf from
- * before, are grayed out.
+ * seen, or that she was bred. Cows bred this round are grayed out.
  */
 export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
   const { show } = useToast();

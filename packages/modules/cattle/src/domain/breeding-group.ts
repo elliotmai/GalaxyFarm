@@ -640,14 +640,12 @@ export function liveHeat(
 /**
  * The heat a cow is still showing, if she is still open to breeding.
  *
- * A cow bred in this round, or carrying from before, is not in heat for the
- * farm any more, whatever her last sighting said: "Standing" stops the moment
- * she is bred.
+ * A cow bred in this round is not in heat for the farm any more, whatever her
+ * last sighting said: "Standing" stops the moment she is bred. Carrying from
+ * before does not count: a cow in the program is open unless bred in this group.
  */
 export function openHeat(facts: GroupFacts, animalId: Ulid, now: Date): LiveHeat | undefined {
-  if (carrying(facts, animalId) || bredInGroup(facts, animalId, facts.breedings) !== undefined) {
-    return undefined;
-  }
+  if (bredInGroup(facts, animalId, facts.breedings) !== undefined) return undefined;
   return liveHeat(facts, animalId, now);
 }
 
