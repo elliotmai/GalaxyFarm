@@ -97,7 +97,10 @@ export function setHashValue(
   const next = `${pathname}${search}${body === "" ? "" : `#${body}`}`;
   const current = `${pathname}${search}${hash}`;
   if (next === current) return;
-  window.history.replaceState(window.history.state, "", next);
+  // `null`, not `window.history.state`: Next patches replaceState to sync its router
+  // copy of the URL, but only when the state is not its own. Passing its own state
+  // back leaves the router holding the old hash, and its next update restores it.
+  window.history.replaceState(null, "", next);
   window.dispatchEvent(new Event(HASH_EVENT));
 }
 
@@ -137,7 +140,10 @@ export function adoptLegacyQuery(legacy: readonly LegacyQueryKey[]): string | un
   if (!moved) return undefined;
   const rest = query.toString();
   const next = `${pathname}${rest === "" ? "" : `?${rest}`}${body === "" ? "" : `#${body}`}`;
-  window.history.replaceState(window.history.state, "", next);
+  // `null`, not `window.history.state`: Next patches replaceState to sync its router
+  // copy of the URL, but only when the state is not its own. Passing its own state
+  // back leaves the router holding the old hash, and its next update restores it.
+  window.history.replaceState(null, "", next);
   window.dispatchEvent(new Event(HASH_EVENT));
   return next;
 }

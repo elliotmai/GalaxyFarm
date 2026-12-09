@@ -231,7 +231,7 @@ export function ZonesPanel({
     if (url.searchParams.has("zone")) {
       url.searchParams.delete("zone");
       const href = `${url.pathname}${url.search}`;
-      window.history.replaceState(window.history.state, "", href);
+      window.history.replaceState(null, "", href);
     }
   }
 
