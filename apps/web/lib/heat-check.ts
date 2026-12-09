@@ -1,7 +1,6 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
-  carrying,
   daysBetween,
   groupCattle,
   HEAT_CHECK_DAYS_AFTER_SHOT,
@@ -100,7 +99,7 @@ export function heatCheckDue(
   if (slot === undefined) return undefined;
 
   const open = groupCattle(facts).filter(
-    (cow) => !carrying(facts, cow.id) && bredInGroup(facts, cow.id, facts.breedings) === undefined,
+    (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
   );
   if (open.length === 0) return undefined;
   const hot = open.filter((cow) => liveHeat(facts, cow.id, wallNow) !== undefined).length;

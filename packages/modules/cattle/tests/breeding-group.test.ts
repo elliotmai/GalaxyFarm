@@ -61,7 +61,7 @@ const facts = (over: Partial<GroupFacts> = {}): GroupFacts => ({
   animals,
   steps: [],
   heats: [],
-  // Andy was bred last spring and has not calved: she sits this round out.
+  // Andy was bred last spring with no calving logged (calf at side): in the group, she is open.
   breedings: [
     {
       id: id(60),
@@ -105,13 +105,14 @@ describe("who is in the group", () => {
 });
 
 describe("the catch list", () => {
-  it("has CIDR in on day 0 for everybody not carrying", () => {
+  it("has CIDR in on day 0 for everybody in the group, even one bred before", () => {
     const jobs = catchList(facts(), at(0));
     expect(jobs.map((job) => job.label)).toEqual(["CIDR in"]);
     expect(jobs[0]?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual([
       "7",
       "12",
       "40",
+      "Andy",
     ]);
   });
 
@@ -130,7 +131,11 @@ describe("the catch list", () => {
     );
     const job = jobs.find((j) => j.key === "cidr_out+lutalyse");
     expect(job?.label).toBe("CIDR out and Lutalyse");
-    expect(job?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual(["7", "40"]);
+    expect(job?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual([
+      "7",
+      "40",
+      "Andy",
+    ]);
   });
 
   it("lists a pick-up from its day", () => {
@@ -160,7 +165,7 @@ describe("who needs bred", () => {
     const { inHeat, watch } = needsBred(facts({ heats, steps: shotSteps }), at(9, 10));
     expect(inHeat.map((h) => h.cow.tagNumber)).toEqual(["12", "7"]);
     expect(inHeat[0]?.breedBy).toEqual(at(9, 19));
-    expect(watch.map((c) => c.tagNumber)).toEqual(["40"]);
+    expect(watch.map((c) => c.tagNumber)).toEqual(["40", "Andy"]);
   });
 
   it("watches nobody until the Lutalyse is marked given, then from the morning two days after", () => {
@@ -175,7 +180,7 @@ describe("who needs bred", () => {
       },
     ];
     expect(needsBred(facts({ steps: shot }), at(8, 10)).watch).toEqual([]);
-    expect(needsBred(facts({ steps: shot }), at(9, 6)).watch.length).toBe(3);
+    expect(needsBred(facts({ steps: shot }), at(9, 6)).watch.length).toBe(4);
   });
 
   it("drops a cow bred in this group", () => {
@@ -194,7 +199,7 @@ describe("who needs bred", () => {
     ];
     expect(
       needsBred(facts({ breedings, steps: shot }), at(10, 12)).watch.map((c) => c.tagNumber),
-    ).toEqual(["7", "12"]);
+    ).toEqual(["7", "12", "Andy"]);
   });
 });
 

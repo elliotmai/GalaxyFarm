@@ -464,7 +464,9 @@ export function stepDone(
  * ---------------------------------------------------------------------- */
 
 /**
- * Is she carrying, by the records?
+ * Is she carrying, by the records? (Not used to decide who is bred in a group:
+ * a cow in the program is assumed open unless bred in that group's own cycle,
+ * because last year's breeding with a calf at side is rarely logged as a calving.)
  *
  * Her latest breeding counts until a calving after it, or a pregnancy check
  * that found her open. A calving ends it, which is how a cow of ours comes
@@ -495,12 +497,6 @@ export function bredInGroup<B extends Pick<BreedingRecord, "id" | "damId" | "dat
   return breedings
     .filter((breeding) => breeding.damId === animalId && breeding.groupId === facts.group.id)
     .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
-}
-
-/** Bred before the group and not calved since: she sits this round out. */
-export function carrying(facts: GroupFacts, animalId: Ulid): boolean {
-  const breeding = currentBreeding(animalId, facts.breedings, facts.calvings);
-  return breeding !== undefined && breeding.groupId !== facts.group.id;
 }
 
 /* ------------------------------------------------------------------------
@@ -557,7 +553,7 @@ export function needsBred<A extends GroupCow>(
   now: Date,
 ): { readonly inHeat: InHeat<A>[]; readonly watch: A[] } {
   const herd = groupCattle(facts).filter(
-    (cow) => !carrying(facts, cow.id) && bredInGroup(facts, cow.id, facts.breedings) === undefined,
+    (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
   );
   const { phase } = phaseOf(facts.group, now);
   const start = heatWatchStart(facts);
@@ -697,7 +693,7 @@ export function catchList<A extends GroupCow>(facts: GroupFacts<A>, now: Date): 
           (step) => ours.includes(step) && stepDone(facts, cow.id, step) === undefined,
         );
       };
-      const due = herd.filter((cow) => !carrying(facts, cow.id) && left(cow).length > 0);
+      const due = herd.filter((cow) => left(cow).length > 0);
       if (due.length === 0) continue;
       const dueOn = groupDay(facts.group, stepDay);
       jobs.push({
