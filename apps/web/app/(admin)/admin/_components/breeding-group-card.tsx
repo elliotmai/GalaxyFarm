@@ -8,6 +8,7 @@ import {
   breedingBatches,
   catchList,
   daysBetween,
+  heatWatchStart,
   phaseOf,
   STEP_DAYS,
   type CatchJob,
@@ -34,10 +35,17 @@ import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group
 const SHOW_FROM_DAY = -3;
 const SHOW_TO_DAY = 21;
 
-function stage(day: number, startsOn: Date): string {
+function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Date): string {
   if (day < 0) return `CIDRs go in ${formatDay(startsOn)}`;
   if (day < STEP_DAYS.cidr_out) return `Day ${day}: CIDRs in`;
-  if (day === STEP_DAYS.cidr_out) return `Day ${day}: CIDR out and Lutalyse`;
+  if (watchFrom === undefined && day <= 11) {
+    return day === STEP_DAYS.cidr_out
+      ? `Day ${day}: CIDR out and Lutalyse due`
+      : `Day ${day}: Lutalyse not marked given yet`;
+  }
+  if (watchFrom !== undefined && now.getTime() < watchFrom.getTime()) {
+    return `Lutalyse given. Heat checks start ${formatDay(watchFrom)}`;
+  }
   if (day < 9) return `Day ${day}: watching for heats`;
   if (day <= 11) return `Day ${day}: breeding days`;
   return `Day ${day}: after breeding`;
@@ -86,7 +94,7 @@ export function BreedingGroupCard({
           Open the group
         </Link>
       </div>
-      <p className="text-density text-muted">{stage(day, group.startsOn)}</p>
+      <p className="text-density text-muted">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
 
       {jobs.length === 0 && comingIn.length === 0 ? (
         <p className="text-density text-ink">Nobody to catch or breed right now.</p>
