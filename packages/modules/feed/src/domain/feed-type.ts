@@ -161,6 +161,9 @@ export const FEED_UNITS = [
 ] as const;
 export type FeedUnit = (typeof FEED_UNITS)[number];
 
+export const HAY_KINDS = ["hay", "alfalfa"] as const;
+export type HayKind = (typeof HAY_KINDS)[number];
+
 export interface FeedType extends BaseRecord {
   readonly name: string;
   readonly category: FeedCategory;
@@ -173,6 +176,12 @@ export interface FeedType extends BaseRecord {
    * comparable at all.
    */
   readonly estWeightLbPerUnit?: number | undefined;
+  /**
+   * For a hay feed only: whether it is grass hay or alfalfa. The shape is the
+   * unit (round bale or square bale), so the pair says everything the bale
+   * screen records about the stock. Undefined for every other feed.
+   */
+  readonly hayKind?: HayKind | undefined;
   readonly currentUnitCost?: Money | undefined;
   /** How long the supplier takes, which is what the reorder alert leads by. */
   readonly reorderLeadDays: number;
@@ -190,6 +199,7 @@ export const feedTypeSchema = baseRecordSchema.extend({
     "That is not a unit feed is bought in",
   ),
   estWeightLbPerUnit: z.number().positive().max(3000).optional(),
+  hayKind: z.enum(HAY_KINDS).optional(),
   currentUnitCost: moneySchema.optional(),
   reorderLeadDays: z.number().int().min(0).max(180),
   reorderThreshold: z.number().min(0).optional(),

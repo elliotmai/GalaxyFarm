@@ -3,9 +3,30 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { Button, Checkbox, Select, TextInput, useConfirmDelete, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  Checkbox,
+  Select,
+  TextArea,
+  TextInput,
+  useConfirmDelete,
+  useToast,
+} from "@galaxy-farm/ui";
 
 import type { OwnerCow } from "@/lib/owner-cattle-store";
+
+/** The three house-rule conditions, in the order the form shows them. */
+const CARRIER_FIELDS = [
+  { defect: "TH", name: "Tibial hemimelia" },
+  { defect: "PHA", name: "Pulmonary hypoplasia with anasarca" },
+  { defect: "DS", name: "Developmental duplication" },
+] as const;
+
+const CONDITION_OPTIONS = [
+  { value: "unknown", label: "Unknown" },
+  { value: "free", label: "Free" },
+  { value: "carrier", label: "Carrier" },
+];
 
 type Outcome =
   | { readonly ok: true; readonly id?: string | undefined }
@@ -19,12 +40,17 @@ export interface CowFormInput {
 }
 
 export interface Fields {
+  name: string;
   tag: string;
   color: string;
   identification: string;
   breed: string;
   bornMonth: string;
   ageYears: string;
+  /** TH, PHA and DS: "free", "carrier" or "unknown". Only a cow has them. */
+  carriers?: Partial<Record<string, string>>;
+  /** A calf's notes. A cow's are the farm's, so the cow form never sends them. */
+  notes?: string;
 }
 
 function monthOf(date: Date | undefined): string {
@@ -34,15 +60,24 @@ function monthOf(date: Date | undefined): string {
 }
 
 function fieldsOf(
-  animal: Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> | undefined,
+  animal:
+    | (Pick<OwnerCow, "tag" | "color" | "identification" | "breed" | "born"> & {
+        readonly name?: string | undefined;
+        readonly carriers?: Partial<Record<string, string>> | undefined;
+        readonly notes?: string | undefined;
+      })
+    | undefined,
 ): Fields {
   return {
+    notes: animal?.notes ?? "",
+    name: animal?.name ?? "",
     tag: animal === undefined || animal.tag === "No tag" ? "" : animal.tag,
     color: animal?.color ?? "",
     identification: animal?.identification ?? "",
     breed: animal?.breed ?? "",
     bornMonth: monthOf(animal?.born),
     ageYears: "",
+    carriers: animal?.carriers,
   };
 }
 
@@ -59,6 +94,15 @@ function CattleFields({
   const set = (patch: Partial<Fields>) => onChange({ ...value, ...patch });
   return (
     <div className="grid gap-density sm:grid-cols-2">
+      {who === "cow" ? (
+        <TextInput
+          label="Name (optional)"
+          value={value.name}
+          onChange={(event) => set({ name: event.target.value })}
+          maxLength={80}
+          hint="What you call her."
+        />
+      ) : null}
       <TextInput
         label="Color"
         value={value.color}
@@ -82,6 +126,29 @@ function CattleFields({
         value={value.breed}
         onChange={(event) => set({ breed: event.target.value })}
       />
+      {who === "cow"
+        ? CARRIER_FIELDS.map(({ defect, name }) => (
+            <Select
+              key={defect}
+              label={`${defect} (${name})`}
+              hint="A hair test says it. Unknown until one is on file."
+              value={value.carriers?.[defect] ?? "unknown"}
+              options={CONDITION_OPTIONS}
+              onChange={(event) =>
+                set({ carriers: { ...value.carriers, [defect]: event.target.value } })
+              }
+            />
+          ))
+        : null}
+      {who === "calf" ? (
+        <TextArea
+          label="Notes (optional)"
+          value={value.notes ?? ""}
+          onChange={(event) => set({ notes: event.target.value })}
+          maxLength={5000}
+          className="sm:col-span-2"
+        />
+      ) : null}
       <TextInput
         label="Born (month and year)"
         type="month"
@@ -134,10 +201,19 @@ export function CowForm({
   const [calfSex, setCalfSex] = useState<string>(cow?.calf?.sex === "male" ? "male" : "female");
   const [error, setError] = useState<string | undefined>();
 
-  function finish() {
-    if (onDone !== undefined) onDone();
-    else if (doneHref !== undefined) router.push(doneHref);
-    router.refresh();
+  // A new cow goes to her own page once saved, so the form does not sit on
+  // with nothing to show it was kept. Edits go back to where they came from.
+  function finish(savedId?: string) {
+    if (onDone !== undefined) {
+      onDone();
+      router.refresh();
+      return;
+    }
+    if (doneHref === undefined) return;
+    // A new cow goes to her edit page, which exists; there is no detail page.
+    const target =
+      cow === undefined && savedId !== undefined ? `${doneHref}/${savedId}/edit` : doneHref;
+    router.push(target);
   }
 
   function submit(event: React.FormEvent) {
@@ -146,7 +222,7 @@ export function CowForm({
     startTransition(async () => {
       const result = await save({
         ...(cow === undefined ? {} : { id: cow.id }),
-        cow: fields,
+        cow: { ...fields, notes: undefined },
         // Unticked on a cow that had a calf listed takes the calf off.
         calf: hasCalf ? { ...calf, sex: calfSex } : cow?.calf === undefined ? undefined : null,
       });
@@ -155,7 +231,7 @@ export function CowForm({
         return;
       }
       show({ message: cow === undefined ? "Cow added" : "Saved", tone: "success" });
-      finish();
+      finish(result.id);
     });
   }
 

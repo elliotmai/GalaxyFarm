@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import { Button, Checkbox, Modal, Select, TextInput, useToast } from "@galaxy-farm/ui";
@@ -62,7 +63,7 @@ export function TagEditor({
         Object.fromEntries(
           Object.entries(parsed.error.flatten().fieldErrors).map(([field, messages]) => [
             field,
-            messages?.[0] ?? "",
+            humanizeValidationMessage(messages?.[0] ?? ""),
           ]),
         ),
       );

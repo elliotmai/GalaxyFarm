@@ -135,6 +135,30 @@ describe("form controls", () => {
     expect(screen.getByRole("option", { name: "Choose a pen" })).toBeDisabled();
   });
 
+  it("lets a filter's placeholder be chosen, as its way back to no filter", async () => {
+    // Read inside the handler: a controlled select snaps back to "heifer" once
+    // the event has run, so the value is only there while the change is fresh.
+    const chosen: string[] = [];
+    render(
+      <Select
+        label="Class"
+        placeholder="Every class"
+        placeholderChoosable
+        value="heifer"
+        onChange={(event) => chosen.push(event.target.value)}
+        options={[
+          { value: "heifer", label: "Heifer" },
+          { value: "bull", label: "Bull" },
+        ]}
+      />,
+    );
+
+    const every = screen.getByRole("option", { name: "Every class" });
+    expect(every).not.toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText("Class"), every);
+    expect(chosen).toEqual([""]);
+  });
+
   it("hides a label from the eye without hiding it from a screen reader", () => {
     // A table column already headed "Status" does not need the word repeated
     // above every select in it. What it must not do is drop the label —
@@ -334,6 +358,50 @@ describe("Tabs", () => {
     // Reports the change and leaves the decision to the caller.
     expect(onTabChange).toHaveBeenCalledWith("breeding");
     expect(screen.getByText("Panel: health")).toBeInTheDocument();
+  });
+
+  it("draws the tab the address names on its first render, never the default", () => {
+    // A strip that mounts after its data, with the view in the hash, must not
+    // show the default for a frame before the hash effect corrects it.
+    window.history.replaceState(null, "", "#breeding");
+    try {
+      const drawn: string[] = [];
+      render(
+        <Tabs tabs={tabs} label="Animal sections" defaultTab="overview">
+          {(active) => {
+            drawn.push(active);
+            return <p>Panel: {active}</p>;
+          }}
+        </Tabs>,
+      );
+
+      expect(drawn[0]).toBe("breeding");
+      expect(drawn).not.toContain("overview");
+      expect(screen.getByRole("tab", { name: "Breeding" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("returns to the default when the address is cleared, and a tap still wins", async () => {
+    window.history.replaceState(null, "", "#health");
+    try {
+      render(
+        <Tabs tabs={tabs} label="Animal sections" defaultTab="overview">
+          {(active) => <p>Panel: {active}</p>}
+        </Tabs>,
+      );
+      expect(screen.getByText("Panel: health")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Breeding" }));
+      expect(screen.getByText("Panel: breeding")).toBeInTheDocument();
+      expect(window.location.hash).toBe("#breeding");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });
 

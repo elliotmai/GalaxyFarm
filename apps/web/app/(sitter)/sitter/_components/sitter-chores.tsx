@@ -35,7 +35,7 @@ import type { PeopleNames } from "@/lib/people-names";
  * the browser would read as a mistake.
  */
 function timeLabel(date: Date, timeZone: string): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone });
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
 }
 
 /** "Done by Mai · 6:40", once the server has said who Mai is. */

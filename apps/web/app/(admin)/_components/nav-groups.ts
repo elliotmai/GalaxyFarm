@@ -66,7 +66,7 @@ export const NAV: readonly NavDestination[] = [
       { href: "/admin/pastures", label: "Pastures & pens" },
       { href: "/admin/feed", label: "Feed & supplies" },
       { href: "/admin/equipment", label: "Equipment", owns: ["/admin/equipment/"] },
-      { href: "/admin/garden/plantings", label: "Garden" },
+      { href: "/admin/garden", label: "Garden" },
       { href: "/admin/reports", label: "Money" },
     ],
   },
@@ -239,15 +239,26 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/equipment/roadmap", label: "Goals" },
     { href: "/admin/equipment/candidates", label: "Buying" },
   ],
-  "/admin/garden/plantings": [
-    { href: "/admin/garden/plantings", label: "Plantings" },
-    { href: "/admin/garden/seeds", label: "What to grow" },
+  // The garden's sections, in the order a Saturday uses them: today's jobs,
+  // the beds and what is in them, the seed box, the pantry, then the drawing.
+  "/admin/garden": [
+    { href: "/admin/garden", label: "Today" },
+    { href: "/admin/garden/plantings", label: "Beds" },
+    { href: "/admin/garden/seeds", label: "Seeds" },
+    { href: "/admin/garden/harvest", label: "Pantry" },
     { href: "/admin/garden/layout", label: "Layout" },
-    { href: "/admin/garden/harvest", label: "Harvest" },
   ],
   // Behind the gear: the farm's set-up, the sitter, what Today shows.
   [SETTINGS_HREF]: [
     { href: SETTINGS_HREF, label: "Settings" },
+    // The index's own rows, each on its own address.
+    { href: "/admin/settings/farm", label: "Farm" },
+    { href: "/admin/settings/people", label: "People" },
+    { href: "/admin/settings/devices", label: "Devices" },
+    { href: "/admin/settings/apps", label: "Connected apps" },
+    { href: "/admin/settings/notifications", label: "Notifications" },
+    { href: "/admin/settings/watch", label: "Watch list" },
+    { href: "/admin/settings/display", label: "Display" },
     { href: "/admin/housesitter", label: "Sitter" },
     { href: "/admin/chores", label: "Chores and feeding" },
     { href: "/admin/settings/trash", label: "Trash" },

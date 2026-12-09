@@ -100,3 +100,44 @@ export function lifetimeGain(records: readonly WeightRecord[], animalId: Ulid): 
   if (first === undefined || last === undefined || first === last) return undefined;
   return averageDailyGain(first, last);
 }
+
+/**
+ * A weight this far below the one before it is confirmed before it is saved.
+ *
+ * A fifth of the animal's last weight. A cow does not lose 500 lb between
+ * Tuesday and Friday, so a drop that large is far more likely to be a mistyped
+ * digit or the wrong animal than a fact, and it is the one worth a second look.
+ */
+export const LARGE_WEIGHT_DROP_SHARE = 0.2;
+
+/**
+ * The record a new or edited weight is compared against: the latest one for the
+ * animal on or before `on`, leaving out the record being edited.
+ */
+export function weightBefore(
+  records: readonly WeightRecord[],
+  animalId: Ulid,
+  on: Date,
+  excludeId?: Ulid,
+): WeightRecord | undefined {
+  let latest: WeightRecord | undefined;
+  for (const record of records) {
+    if (record.animalId !== animalId || record.id === excludeId) continue;
+    if (record.date.getTime() > on.getTime()) continue;
+    if (latest === undefined || record.date.getTime() >= latest.date.getTime()) latest = record;
+  }
+  return latest;
+}
+
+/**
+ * Whether `weightLb` is a large drop from `previous`, and by how much.
+ * Undefined when it is not a drop worth confirming.
+ */
+export function largeWeightDrop(
+  previous: Pick<WeightRecord, "weightLb"> | undefined,
+  weightLb: number,
+): { readonly share: number } | undefined {
+  if (previous === undefined || previous.weightLb <= 0) return undefined;
+  const share = (previous.weightLb - weightLb) / previous.weightLb;
+  return share > LARGE_WEIGHT_DROP_SHARE ? { share } : undefined;
+}

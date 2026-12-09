@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
@@ -19,13 +20,21 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 import { Button, Checkbox, Select, TextInput } from "@galaxy-farm/ui";
+import {
+  carrierSummary,
+  cattleProfileSchema,
+  withCarriers,
+  type CattleProfile,
+} from "@galaxy-farm/module-cattle";
 
+import { CarrierFields, carriersToSave } from "./carrier-fields";
 import { HerdIdentityFields, identityFields, type HerdIdentity } from "./herd-identity-fields";
 import { NamePicker } from "./name-picker";
 import { SecondTag } from "./second-tag";
 import { TagColorPicker } from "./tag-color-picker";
 
 import { useMutations } from "@/lib/local/mutations";
+import { useRecords } from "@/lib/local/use-records";
 
 /**
  * Who an animal is, edited in one short form (Eli, 2026-12-01): her tags,
@@ -145,6 +154,22 @@ export function AnimalEditor({
   const [draft, setDraft] = useState<Draft>(() => draftOf(animal, client));
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  // Her carrier results: the cattle profile holds them. Only the ones changed here
+  // are written, so a result on file that nobody touched is never overwritten.
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
+  const profileMutations = useMutations<CattleProfile>(
+    "cattleProfiles",
+    "cattleProfiles",
+    cattleProfileSchema,
+    propertyId,
+    actorId,
+  );
+  const profile =
+    animal === undefined ? undefined : profiles.find((entry) => entry.animalId === animal.id);
+  const savedCarriers: Record<string, string | undefined> = Object.fromEntries(
+    carrierSummary(profile?.geneticTests ?? []).map(({ defect, condition }) => [defect, condition]),
+  );
+  const [carriers, setCarriers] = useState<Record<string, string | undefined>>({});
 
   const places = client ? CLIENT_PLACES : OUR_PLACES;
   const placeOptions = places.some((place) => place.value === draft.status)
@@ -225,13 +250,34 @@ export function AnimalEditor({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { color: "Could not save. Check the fields and try again." },
       );
       return;
     }
-    onSaved(result.value as Animal);
+    const saved = result.value as Animal;
+    const changed = carriersToSave(carriers);
+    if (Object.keys(changed).length > 0) {
+      const tests = withCarriers(profile?.geneticTests ?? [], changed);
+      const written =
+        profile === undefined
+          ? await profileMutations.create({
+              animalId: saved.id,
+              breedComposition: [],
+              geneticTests: tests,
+              registrations: [],
+            })
+          : await profileMutations.update(profile.id, { geneticTests: tests });
+      if (!written.ok) {
+        setErrors({ carriers: "Her carrier results could not be saved. Try again." });
+        return;
+      }
+    }
+    onSaved(saved);
   }
 
   return (
@@ -272,6 +318,17 @@ export function AnimalEditor({
           errors={errors}
           onChange={(value) => set("identity", value)}
         />
+        <CarrierFields
+          value={{ ...savedCarriers, ...carriers }}
+          onChange={(defect, condition) =>
+            setCarriers((current) => ({ ...current, [defect]: condition }))
+          }
+        />
+        {errors["carriers"] === undefined ? null : (
+          <p role="alert" className="text-sm font-semibold text-danger sm:col-span-2">
+            {errors["carriers"]}
+          </p>
+        )}
         <TextInput
           label={client ? "Owner's name for her" : "Name"}
           autoComplete="off"

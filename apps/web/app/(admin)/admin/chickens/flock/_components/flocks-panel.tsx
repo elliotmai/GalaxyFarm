@@ -1,8 +1,9 @@
 "use client";
 
+import { PlusMinus } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 
-import { Button, EmptyState, Pill } from "@galaxy-farm/ui";
+import { Button, EmptyState, PlusIcon, StatusChip } from "@galaxy-farm/ui";
 import { endOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   headCountOn,
@@ -113,23 +114,21 @@ export function FlocksPanel({
                     // nowhere to draw these birds.
                     chip={
                       !flock.active ? (
-                        <Pill tone="neutral">Switched off</Pill>
+                        <StatusChip kind="neutral" label="Switched off" />
                       ) : count === 0 ? (
-                        <Pill tone="danger">Empty</Pill>
+                        <StatusChip kind="overdue" label="Empty" />
                       ) : coop === undefined ? (
-                        <Pill tone="danger">No coop</Pill>
+                        <StatusChip kind="due" label="No coop" />
                       ) : undefined
                     }
                     label={`${flock.name}, ${count} bird${count === 1 ? "" : "s"}`}
-                    href={flockHref(flock, flocks)}
+                    href={flockHref(flock)}
                     trailing={
                       <RowIconButton
                         label={`Record a change to ${flock.name}`}
                         onClick={() => onRecordChange(flock)}
                       >
-                        <span aria-hidden="true" className="text-lg font-semibold leading-none">
-                          ±
-                        </span>
+                        <PlusMinus aria-hidden size={20} weight="bold" />
                       </RowIconButton>
                     }
                   />
@@ -138,7 +137,7 @@ export function FlocksPanel({
           </RowList>
           <div>
             <Button variant="ghost" onClick={() => setAdding(true)}>
-              + Add a flock
+              <PlusIcon /> Add a flock
             </Button>
           </div>
         </>

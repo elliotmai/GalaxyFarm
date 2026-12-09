@@ -6,6 +6,7 @@ import {
   Eye,
   Flask,
   Hand,
+  Heart,
   MagnifyingGlass,
   Minus,
   NotePencil,
@@ -18,10 +19,11 @@ import {
 } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
+import type { Unit } from "@galaxy-farm/core";
 import { BREEDING_DAYS, STEP_DAYS, groupDay, tankName } from "@galaxy-farm/module-cattle";
-import { Button, Modal } from "@galaxy-farm/ui";
+import { Button, Modal, StatusChip, type StatusKind, useHashSearch } from "@galaxy-farm/ui";
 
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 import { EarTag } from "@/app/_components/ear-tag";
@@ -37,6 +39,8 @@ import {
 } from "@/app/(breeder)/breeder/_actions";
 import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
+import { amountWords } from "@/lib/feed-lines";
+import { AfterMount } from "@/lib/device-clock";
 import type { OfficeNote, OfficeView, TankLine } from "@/lib/office-store";
 
 /**
@@ -69,16 +73,11 @@ const PHASE_WORDS = {
   after: "Breeding done",
 } as const;
 
-const UNIT_WORDS: Record<string, [string, string]> = {
-  round_bale: ["round bale", "round bales"],
-  square_bale: ["square bale", "square bales"],
-};
-
 const md = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 const clock = (date: Date) =>
-  new Date(date).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  new Date(date).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const dayShort = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, {
+  new Date(date).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -87,7 +86,8 @@ const dayShort = (date: Date) =>
 type Said = { readonly text: string; readonly bad?: boolean; readonly undo?: string };
 
 type Sheet =
-  | { readonly kind: "heat" }
+  /** `picked`: the cow whose tile was tapped, so her choices are already up. */
+  | { readonly kind: "heat"; readonly picked?: string }
   | { readonly kind: "note" }
   | { readonly kind: "tank"; readonly tank?: string }
   | {
@@ -152,7 +152,19 @@ const CHIP =
 const FIELD =
   "min-h-target w-full border-2 border-edge bg-panel px-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
-export function OfficeDash({
+/**
+ * The kiosk office board. Drawn only after the device has mounted: the date,
+ * the clock and the day's batches are read from this device (see `AfterMount`).
+ */
+export function OfficeDash(props: ComponentProps<typeof OfficeDashBody>) {
+  return (
+    <AfterMount>
+      <OfficeDashBody {...props} />
+    </AfterMount>
+  );
+}
+
+function OfficeDashBody({
   group,
   groupUnavailable,
   office,
@@ -251,7 +263,7 @@ export function OfficeDash({
         <div className="flex min-w-0 flex-1 items-baseline gap-x-4 gap-y-1">
           <h1 className="!text-[2.1rem] text-ink">ZNT Office</h1>
           <p className="truncate text-xl font-semibold text-muted" suppressHydrationWarning>
-            {today.toLocaleDateString(undefined, {
+            {today.toLocaleDateString("en-US", {
               weekday: "long",
               month: "long",
               day: "numeric",
@@ -307,7 +319,7 @@ export function OfficeDash({
             current === undefined ? null : (
               <Button
                 variant="primary"
-                className="!min-h-10"
+                className="!min-h-12"
                 disabled={pending}
                 onClick={() => setSheet({ kind: "heat" })}
               >
@@ -324,47 +336,84 @@ export function OfficeDash({
           ) : (
             <>
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-                {batches.length === 0 ? (
-                  <p className="text-density text-muted">Nobody in heat right now.</p>
-                ) : (
-                  batches.map(([heading, hots]) => (
-                    <div key={heading} className="flex flex-col gap-1.5">
-                      <Sub>{heading}</Sub>
-                      <ul className="flex flex-col gap-1.5">
-                        {hots.map((hot) => (
-                          <li
-                            key={hot.id}
-                            className="flex shrink-0 items-center justify-between gap-3 border border-rule bg-canvas pl-3"
-                          >
-                            <span className="flex min-w-0 items-baseline gap-3">
-                              <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
-                                {hot.label}
-                              </span>
-                              <span className="truncate text-base text-muted">
-                                {hot.standing ? "Standing" : "Patch"} {clock(hot.firstSeen)}
-                                {sireFor(hot.id) === undefined ? "" : ` · ${sireFor(hot.id)}`}
-                              </span>
-                            </span>
-                            <Button
-                              variant="primary"
-                              className="shrink-0"
-                              disabled={pending}
-                              onClick={() =>
-                                setSheet({
-                                  kind: "bull",
-                                  id: hot.id,
-                                  mode: "breed",
-                                  tag: hot.label,
-                                })
-                              }
+                {batches.length === 0 ? null : (
+                  // Pinned on top: the one thing that needs a tap right now.
+                  <section
+                    aria-label="Needs bred"
+                    className="flex shrink-0 flex-col gap-2 border-2 border-heat bg-heat-tint p-3"
+                  >
+                    <h3 className="text-lg font-semibold text-ink">
+                      Needs bred <span className="tabular-nums">· {group.needsBred.length}</span>
+                    </h3>
+                    {batches.map(([heading, hots]) => (
+                      <div key={heading} className="flex flex-col gap-1.5">
+                        <Sub>{heading}</Sub>
+                        <ul className="flex flex-col gap-1.5">
+                          {hots.map((hot) => (
+                            <li
+                              key={hot.id}
+                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-3"
                             >
-                              Mark bred
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))
+                              <span className="flex min-w-0 items-baseline gap-3">
+                                <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
+                                  {hot.label}
+                                </span>
+                                <span className="truncate text-base text-muted">
+                                  {hot.standing ? "Standing" : "Patch"} {clock(hot.firstSeen)}
+                                  {sireFor(hot.id) === undefined ? "" : ` · ${sireFor(hot.id)}`}
+                                </span>
+                              </span>
+                              <Button
+                                variant="primary"
+                                className="!min-h-[3.75rem] shrink-0 !px-5 text-lg"
+                                disabled={pending}
+                                aria-label={`Bred: ${hot.label}`}
+                                onClick={() =>
+                                  setSheet({
+                                    kind: "bull",
+                                    id: hot.id,
+                                    mode: "breed",
+                                    tag: hot.label,
+                                  })
+                                }
+                              >
+                                <Heart aria-hidden size={22} weight="bold" />
+                                Bred
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                {/* The whole group, one big tile a cow: tap her to log a heat. */}
+                {group.cows.length === 0 ? (
+                  batches.length === 0 ? (
+                    <p className="text-density text-muted">
+                      Nobody in heat right now, and no cows are in the group yet.
+                    </p>
+                  ) : null
+                ) : (
+                  <section aria-label="The group" className="flex flex-col gap-2">
+                    <Sub>
+                      {batches.length === 0
+                        ? "Nobody in heat right now. Tap a cow to log a heat."
+                        : "The group"}
+                    </Sub>
+                    <ul className="flex flex-col gap-2">
+                      {group.cows.map((cow) => (
+                        <li key={cow.id}>
+                          <RosterTile
+                            cow={cow}
+                            disabled={pending}
+                            onPick={() => setSheet({ kind: "heat", picked: cow.id })}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
 
                 {group.visits.map((visit) => (
@@ -397,7 +446,7 @@ export function OfficeDash({
                               }
                             >
                               {away.label}
-                              <span className="text-action">Mark bred</span>
+                              <span className="text-action">Bred</span>
                             </button>
                           </li>
                         ),
@@ -456,7 +505,7 @@ export function OfficeDash({
           meta={notes.length === 0 ? undefined : `${notes.length}`}
           action={
             <Button
-              className="!min-h-10"
+              className="!min-h-12"
               disabled={pending}
               onClick={() => setSheet({ kind: "note" })}
             >
@@ -548,7 +597,7 @@ export function OfficeDash({
           title="Stock room"
           icon={<Flask size={26} weight="bold" />}
           action={
-            <Button className="!min-h-10" onClick={() => setSheet({ kind: "tank" })}>
+            <Button className="!min-h-12" onClick={() => setSheet({ kind: "tank" })}>
               <MagnifyingGlass aria-hidden size={20} weight="bold" />
               Find a bull
             </Button>
@@ -667,6 +716,7 @@ export function OfficeDash({
       {sheet?.kind === "heat" ? (
         <HeatSheet
           cows={group.cows}
+          initial={sheet.picked}
           pending={pending}
           onClose={() => setSheet(undefined)}
           onStanding={(cow, standing) =>
@@ -829,8 +879,8 @@ function HayStrip({
   const [vendor, setVendor] = useState<string>(
     hay.lastVendorId ?? (hay.vendors.length === 1 ? hay.vendors[0]!.id : ""),
   );
-  const [one, many] = UNIT_WORDS[hay.unit] ?? ["bale", "bales"];
-  const words = (n: number) => `${n} ${n === 1 ? one : many}`;
+  // The same wording as the feed screens: "1 round bale", "10 round bales".
+  const words = (n: number) => amountWords(n, hay.unit as Unit);
   const step = (by: number) => setCount((value) => Math.min(500, Math.max(1, value + by)));
 
   return (
@@ -868,7 +918,7 @@ function HayStrip({
           aria-label="Brought by"
           value={vendor}
           onChange={(event) => setVendor(event.target.value)}
-          className={`${FIELD} !min-h-10 text-base`}
+          className={`${FIELD} !min-h-12 text-base`}
         >
           <option value="">Brought by…</option>
           {hay.vendors.map((one) => (
@@ -905,6 +955,11 @@ function NoteSheet({
         placeholder="Butch picks up the 20th."
         className="w-full border-2 border-edge bg-panel p-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       />
+      {draft.trim() === "" ? (
+        <p className="text-sm text-muted">Type a note to put it up on the board.</p>
+      ) : pending ? (
+        <p className="text-sm text-muted">Putting it up…</p>
+      ) : null}
       <div className="flex gap-3">
         <Button
           variant="primary"
@@ -931,7 +986,7 @@ function TankSheet({
 }) {
   const tanks = useMemo(() => tanksOf(tank), [tank]);
   const [which, setWhich] = useState<string | undefined>(first);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useHashSearch("q");
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const lines = tank
     .filter(
@@ -1005,8 +1060,68 @@ function TankSheet({
 }
 
 /** Tap her tag, then say what you saw. */
+/** The state word and its chip for a cow on the board. */
+function stateOf(cow: BreederCow): { readonly kind: StatusKind; readonly label: string } {
+  if (cow.heat === "standing") return { kind: "heat", label: "Standing" };
+  if (cow.heat === "patch") return { kind: "heat", label: "Heat" };
+  if (cow.done) return { kind: "done", label: "Bred" };
+  return { kind: "neutral", label: "Open" };
+}
+
+/**
+ * One cow on the roster: her ear tag in its color, large, and what the farm
+ * calls her. A customer's cow leads with the owner's name and says her tag
+ * under it; ours lead with our name. Never "Theirs": with no owner on file the
+ * tag is the line.
+ */
+function RosterTile({
+  cow,
+  disabled,
+  onPick,
+}: {
+  readonly cow: BreederCow;
+  readonly disabled: boolean;
+  readonly onPick: () => void;
+}) {
+  const state = stateOf(cow);
+  const hasOwner = !cow.ours && cow.owner !== undefined && cow.owner !== "";
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onPick}
+      aria-label={`${hasOwner ? `${cow.owner}, ${cow.tag}` : cow.label}: ${state.label}. Log a heat`}
+      className="flex min-h-[4.5rem] w-full items-center gap-3 border-2 border-edge bg-canvas px-3 py-2 text-left text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50"
+    >
+      <EarTag
+        animal={{
+          tagNumber: cow.tag,
+          tagColor: cow.tagColor,
+          secondTag: cow.secondTag,
+          secondTagColor: cow.secondTagColor,
+        }}
+        size="md"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        {hasOwner ? (
+          <>
+            <span data-owner className="truncate text-lg font-semibold">
+              {cow.owner}
+            </span>
+            <span className="truncate text-sm text-muted">{cow.tag}</span>
+          </>
+        ) : cow.label === cow.tag ? null : (
+          <span className="truncate text-lg font-semibold">{cow.label}</span>
+        )}
+      </span>
+      <StatusChip kind={state.kind} label={state.label} className="shrink-0" />
+    </button>
+  );
+}
+
 function HeatSheet({
   cows,
+  initial,
   pending,
   onClose,
   onStanding,
@@ -1014,13 +1129,15 @@ function HeatSheet({
   onPlan,
 }: {
   readonly cows: readonly BreederCow[];
+  /** A cow picked before the sheet opened (her tile on the board). */
+  readonly initial?: string | undefined;
   readonly pending: boolean;
   readonly onClose: () => void;
   readonly onStanding: (cow: BreederCow, standing: boolean) => void;
   readonly onBred: (cow: BreederCow) => void;
   readonly onPlan: (cow: BreederCow) => void;
 }) {
-  const [picked, setPicked] = useState<string | undefined>();
+  const [picked, setPicked] = useState<string | undefined>(initial);
   const cow = cows.find((candidate) => candidate.id === picked);
   const bands = useMemo(() => {
     const byOwner = new Map<string, BreederCow[]>();

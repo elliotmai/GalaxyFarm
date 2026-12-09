@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import type { CattleProfile } from "@galaxy-farm/module-cattle";
@@ -167,7 +167,9 @@ describe("the herd list", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: /^Cattle/ })).toBeInTheDocument();
-    expect(screen.getByText("2 head")).toBeInTheDocument();
+    // The head is said once in the header and again over the group it is
+    // listed under (a "Needs attention" group shows its own count now).
+    expect(screen.getAllByText("2 head").length).toBeGreaterThan(0);
 
     // Two add buttons are drawn — the header one for a laptop, the floating
     // one for a phone — and CSS decides which shows. Either opens the same.
@@ -175,16 +177,55 @@ describe("the herd list", () => {
     expect(screen.getByRole("dialog", { name: "Add animal" })).toBeInTheDocument();
   });
 
-  it("toggles a class from the chip row and back", async () => {
+  it("narrows the herd to one class from Filters, and back again", async () => {
+    // A bull makes the class worth choosing: the two cows are heifers by
+    // age, so on their own they would all fall in one class.
+    const ORION = { ...animal("Orion"), sex: "male" } as Animal;
+    stored.current = { ...stored.current, animals: [ANDROMEDA, CASSIOPEIA, ORION] };
     view();
 
-    const heifers = screen.getByRole("button", { name: /^Heifers/ });
-    await userEvent.click(heifers);
-    expect(heifers).toHaveAttribute("aria-pressed", "true");
+    // The class is a select inside the Filters panel, with each class's count.
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    const cls = screen.getByLabelText("Class");
+    const bulls = within(cls).getByRole("option", { name: /^Bull/ }).getAttribute("value") ?? "";
+    await userEvent.selectOptions(cls, bulls);
+    await userEvent.click(screen.getByRole("button", { name: "Show 1" }));
 
-    // Pressing the one already on goes back to the whole herd.
-    await userEvent.click(heifers);
-    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Andromeda/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeInTheDocument();
+
+    // Back to every class: the panel's own Clear filters.
+    await userEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show 3" }));
+
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("goes back to every class by choosing Every class in the select itself", async () => {
+    const ORION = { ...animal("Orion"), sex: "male" } as Animal;
+    stored.current = { ...stored.current, animals: [ANDROMEDA, CASSIOPEIA, ORION] };
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    const cls = screen.getByLabelText("Class");
+    const bulls = within(cls).getByRole("option", { name: /^Bull/ }).getAttribute("value") ?? "";
+    await userEvent.selectOptions(cls, bulls);
+    await userEvent.click(screen.getByRole("button", { name: /^Show \d+$/ }));
+    expect(screen.queryByRole("link", { name: /Andromeda/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Class"), "Every class");
+    await userEvent.click(screen.getByRole("button", { name: /^Show \d+$/ }));
+
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Orion/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
   });
 });
 
@@ -231,6 +272,47 @@ describe("the customers' side", () => {
     expect(screen.getByRole("link", { name: /Edit in Butch Haney's herd/ })).toHaveAttribute(
       "href",
       `/admin/contacts?open=${OWNER}`,
+    );
+  });
+});
+
+describe("the herd in the hash", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("opens on the search the hash names, and writes what is typed after a pause", async () => {
+    window.history.replaceState(null, "", "/admin/cattle#q=Andromeda");
+    view();
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
+
+    const box = screen.getByPlaceholderText("Name, tag, color, owner, or notes");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Cass");
+    await waitFor(() => expect(window.location.hash).toBe("#q=Cass"));
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+  });
+
+  it("shows every pen when the hash names a pen this farm does not have", () => {
+    window.history.replaceState(null, "", "/admin/cattle#pen=01ARZ3NDEKTSV4RRFFQ69GNOPE");
+    view();
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+  });
+
+  it("sorts the papers table from the hash, and writes the sort on a header press", async () => {
+    window.history.replaceState(null, "", "/admin/cattle#layout=papers&sort=color&dir=desc");
+    view();
+    // The sorted column carries an arrow in its name, so match the start only.
+    const header = screen.getByRole("button", { name: /^Color/ });
+    expect(header).toHaveAttribute("aria-sort", "descending");
+
+    await userEvent.click(header);
+    expect(window.location.hash).toBe("#layout=papers&sort=color");
+    expect(screen.getByRole("button", { name: /^Color/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
     );
   });
 });

@@ -6,14 +6,16 @@ import { useEffect, useId, useMemo, useState } from "react";
 
 import {
   Button,
+  Card,
   DetailList,
   EmptyState,
   optionLabel,
   PageBody,
-  Pill,
+  PageHeader,
   PlusIcon,
   SafetyBadge,
   Section,
+  StatusChip,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -30,7 +32,13 @@ import {
 } from "@galaxy-farm/core";
 import type { HealthRecord, HealthRecordType } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import { isPet, outstandingPetCare, petBriefing, petsOnFarm } from "@galaxy-farm/module-pets";
+import {
+  isPet,
+  outstandingPetCare,
+  petBriefing,
+  petsOnFarm,
+  type PetSpecies,
+} from "@galaxy-farm/module-pets";
 
 import {
   ActionButton,
@@ -60,8 +68,11 @@ import {
   petSpeciesLabel,
   petSpeciesOf,
 } from "@/app/(admin)/admin/pets/_components/pet-panel";
+import type { Parent } from "@/app/(admin)/_components/nav-up";
+import { setUpOverride } from "@/app/(admin)/_components/up-override";
 import { PhotoPanel } from "@/app/_components/photo-panel";
-import { PET_SECTION_SEGMENTS, petHref, petSlug, resolveAnimalSlug } from "@/lib/animal-slug";
+import { describePlanLine } from "@/lib/feed-lines";
+import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { careRecordsFor, currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -93,6 +104,13 @@ import { useRecords } from "@/lib/local/use-records";
  * "when is his next rabies shot", and a year answers it.
  */
 const LOOK_AHEAD_DAYS = 365;
+
+/** Each species' own list, the Up link on its pets' pages. */
+const PET_UP: Readonly<Record<PetSpecies, Parent>> = {
+  dog: { href: "/admin/pets/dogs", label: "Dogs" },
+  cat: { href: "/admin/pets/cats", label: "Cats" },
+  reptile: { href: "/admin/pets/reptiles", label: "Reptiles" },
+};
 
 /** The page's own panels: at most one open at a time. */
 type Panel =
@@ -135,24 +153,35 @@ export function PetScreen({
     [slug, pets],
   );
 
-  // An old address moves to the current one, in an effect — navigating while
+  // An old address moves to the id, in an effect — navigating while
   // rendering updates the router mid-render, which React refuses.
-  const canonical = found === undefined ? undefined : petSlug(found.animal);
-  const moveTo = found?.stale === true && canonical !== slug ? found.animal : undefined;
+  const moveTo = found?.stale === true ? found.animal : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(petHref(moveTo));
   }, [moveTo, router]);
+
+  // The address is /admin/pets/<name> whatever the species, so the way up is
+  // the species' own list, said here by the page that knows the species.
+  const up = found === undefined ? undefined : PET_UP[found.animal.species as PetSpecies];
+  useEffect(() => {
+    if (up === undefined) return;
+    return setUpOverride(pathname, up);
+  }, [pathname, up]);
 
   if (loading) return <p className="text-muted">Looking…</p>;
 
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="Not found" />
         <EmptyState
           title="No pet by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/animals" className="text-action underline">
+            <Link
+              href="/admin/animals"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the animals
             </Link>
           }
@@ -188,11 +217,11 @@ export function PetScreen({
   const chip = briefing.handleWithCare ? (
     <SafetyBadge level={pet.safetyLevel} size="compact" />
   ) : overdue ? (
-    <Pill tone="danger">Care overdue</Pill>
+    <StatusChip kind="overdue" label="Care overdue" />
   ) : briefing.feeding.length === 0 ? (
-    <Pill tone="action">No feeding plan</Pill>
+    <StatusChip kind="due" label="No feeding plan" />
   ) : briefing.medicines.length > 0 ? (
-    <Pill tone="neutral">On medication</Pill>
+    <StatusChip kind="info" label="On medication" />
   ) : undefined;
 
   // Where he is: a guardian dog's pasture or a barn cat's barn when one is
@@ -266,6 +295,21 @@ export function PetScreen({
   // it writes another — each is a row in the disclosure to open on its own.
   const onlyRation = rations.length === 1 ? rations[0] : undefined;
 
+  // Today's meal: every daily line of every live plan for him, morning first.
+  // A plan on a weekly or alternate-day cycle is not today's meal, so it is not
+  // listed here; the feeding plans below say when it runs.
+  const DAILY = new Set(["once_daily", "twice_daily", "three_times_daily"]);
+  const TIME_ORDER = { morning: 0, midday: 1, evening: 2, night: 3 } as const;
+  const todaysMeals = rations
+    .filter((plan) => plan.active)
+    .flatMap((plan) => plan.lines.filter((line) => DAILY.has(line.frequency)))
+    .sort((left, right) => TIME_ORDER[left.timeOfDay] - TIME_ORDER[right.timeOfDay])
+    .map((line) => ({
+      key: `${line.feedTypeId}:${line.timeOfDay}:${line.amount.amount}`,
+      time: line.timeOfDay,
+      text: describePlanLine(line, feeds),
+    }));
+
   return (
     <PageBody>
       <AnimalHeader
@@ -275,6 +319,21 @@ export function PetScreen({
         chip={chip}
         facts={line}
       />
+
+      <Card weight="action" title="Today's meal">
+        {todaysMeals.length === 0 ? (
+          <p className="text-sm">No daily meal is written for him. Feeding below sets one.</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {todaysMeals.map((meal) => (
+              <li key={meal.key} className="flex gap-2">
+                <span className="w-20 shrink-0 font-semibold capitalize">{meal.time}</span>
+                <span>{meal.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       {/*
         What a sitter needs, before anything else on the page. Bordered and
@@ -346,23 +405,18 @@ export function PetScreen({
       </section>
 
       <ActionGrid label="Record for this pet">
+        {/* The day-to-day four lead; Medicine waits under the disclosure below. */}
+        <ActionButton icon="food" onClick={() => setPanel({ kind: "ration", plan: onlyRation })}>
+          Feeding
+        </ActionButton>
         <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
           Shot
-        </ActionButton>
-        <ActionButton
-          icon="medicine"
-          onClick={() => setPanel({ kind: "visit", type: "treatment" })}
-        >
-          Medicine
         </ActionButton>
         <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
           Worming
         </ActionButton>
         <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
           Vet visit
-        </ActionButton>
-        <ActionButton icon="food" onClick={() => setPanel({ kind: "ration", plan: onlyRation })}>
-          Feeding
         </ActionButton>
         <ActionLink icon="move" href={logHref({ kind: "move", animals: [pet.id], from: pathname })}>
           Move
@@ -389,6 +443,14 @@ export function PetScreen({
       />
 
       <MoreDisclosure label="Feeding, vet and details">
+        <ActionGrid label="More health records">
+          <ActionButton
+            icon="medicine"
+            onClick={() => setPanel({ kind: "visit", type: "treatment" })}
+          >
+            Medicine
+          </ActionButton>
+        </ActionGrid>
         <Section
           title="Feeding"
           actions={
@@ -434,7 +496,7 @@ export function PetScreen({
                 value:
                   pet.dob === undefined
                     ? undefined
-                    : `${pet.dob.toLocaleDateString()}${pet.dobIsEstimate ? " (a guess)" : ""}`,
+                    : `${pet.dob.toLocaleDateString("en-US")}${pet.dobIsEstimate ? " (a guess)" : ""}`,
               },
               { label: "Status", value: optionLabel(pet.status) },
               { label: "Tag", value: pet.tagNumber },

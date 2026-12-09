@@ -44,7 +44,7 @@ import { atNoon, DetailsForm, errorText, todayValue, type DetailsProps } from ".
  */
 
 function timeOf(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {

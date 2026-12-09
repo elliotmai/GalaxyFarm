@@ -108,7 +108,7 @@ export function notCalvedRecently(input: RiskInput): Risk[] {
       kind: "not_calved",
       animalId: animal.id,
       severity: since >= OPEN_TOO_LONG_DAYS * 1.5 ? "serious" : "concern",
-      detail: `Has not calved since ${last.date.toLocaleDateString()} — ${Math.floor(since / 30)} months.`,
+      detail: `Has not calved since ${last.date.toLocaleDateString("en-US")} — ${Math.floor(since / 30)} months.`,
       measure: `Two years is ${OPEN_TOO_LONG_DAYS} days.`,
     });
   }
@@ -376,7 +376,7 @@ export function missingVaccinations(input: RiskInput): Risk[] {
       kind: "missing_vaccination",
       animalId: record.animalId,
       severity: overdue > 60 ? "serious" : "concern",
-      detail: `${record.product ?? record.type} booster was due ${record.boosterDueOn.toLocaleDateString()} — ${overdue} days ago.`,
+      detail: `${record.product ?? record.type} booster was due ${record.boosterDueOn.toLocaleDateString("en-US")} — ${overdue} days ago.`,
       measure: "From the booster date on the treatment itself.",
     });
   }

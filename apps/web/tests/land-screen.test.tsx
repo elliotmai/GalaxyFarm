@@ -111,6 +111,15 @@ beforeEach(() => {
 });
 
 describe("the header", () => {
+  it("links to the map by its name, with a 44px target at every width", () => {
+    view();
+
+    const map = screen.getByRole("link", { name: "Map" });
+    expect(map).toHaveAttribute("href", "/admin/map");
+    // The touch target is 44px at phone and desktop; the desktop token alone is 36px.
+    expect(map.className).toContain("min-h-[44px]");
+  });
+
   it("says facts beside the title and one line per thing to do", () => {
     view();
 

@@ -226,7 +226,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                               disabled={busy.has(cellId(calf, row.key))}
                               aria-pressed={done}
                               aria-label={`${calf.label}: ${step.label}, ${done ? "done" : "not done"}`}
-                              className={`flex min-h-[3.5rem] w-full items-center gap-2 border-l-4 p-2 text-left disabled:opacity-40 ${
+                              className={`flex min-h-[4rem] w-full items-center gap-2 border-l-4 p-2 text-left disabled:opacity-40 ${
                                 done
                                   ? "border-calm bg-panel"
                                   : "border-edge bg-panel hover:bg-canvas"
@@ -240,11 +240,17 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                               >
                                 {done ? <Check size={20} weight="bold" /> : null}
                               </span>
-                              {own === undefined ? null : (
-                                <span className="text-sm font-semibold leading-tight text-ink">
-                                  {own}
+                              <span className="flex min-w-0 flex-1 flex-col">
+                                {own === undefined ? null : (
+                                  <span className="text-sm font-semibold leading-tight text-ink">
+                                    {own}
+                                  </span>
+                                )}
+                                {/* A word as well as the tick, for sun on the screen. */}
+                                <span className={`text-sm ${done ? "text-calm" : "text-muted"}`}>
+                                  {done ? "Done" : "To do"}
                                 </span>
-                              )}
+                              </span>
                             </button>
                           </td>
                         );

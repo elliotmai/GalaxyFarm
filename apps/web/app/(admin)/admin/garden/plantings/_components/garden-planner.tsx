@@ -112,7 +112,7 @@ interface RowEdit {
 const fold = (value: string) => value.trim().toLowerCase();
 
 function shortDate(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function span(from: Date, to: Date): string {

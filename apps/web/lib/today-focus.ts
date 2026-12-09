@@ -32,8 +32,16 @@ function read(): TodayFocus {
   }
 }
 
-export function useTodayFocus(): [TodayFocus, (focus: TodayFocus) => void] {
-  const [focus, setFocus] = useState<TodayFocus>("both");
+/**
+ * `immediate`: start from the stored choice rather than "both" and correct it
+ * in an effect. Only for a screen that is drawn after mount (Today), where the
+ * first paint is the one that must already be right; a screen that server-renders
+ * would hydrate against "both" and mismatch.
+ */
+export function useTodayFocus(
+  options: { readonly immediate?: boolean } = {},
+): [TodayFocus, (focus: TodayFocus) => void] {
+  const [focus, setFocus] = useState<TodayFocus>(() => (options.immediate ? read() : "both"));
   useEffect(() => {
     setFocus(read());
     const follow = () => setFocus(read());

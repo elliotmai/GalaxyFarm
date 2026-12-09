@@ -20,6 +20,7 @@ import {
   supplyItemSchema,
   supplyPurchaseSchema,
   supplyUsageSchema,
+  usageRefusal,
   type DurableAssignment,
   type DurableCondition,
   type SupplyCategory,
@@ -361,6 +362,7 @@ export function UsageForm({
   items,
   animals,
   zones,
+  onHand,
   editing,
   start,
   propertyId,
@@ -371,6 +373,8 @@ export function UsageForm({
   readonly items: readonly SupplyItem[];
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
+  /** What each item holds now, from the shelf's own count. */
+  readonly onHand: ReadonlyMap<Ulid, number>;
   readonly editing?: SupplyUsage | undefined;
   /** The item a new entry starts on — "used some shavings" from their row. */
   readonly start?: Ulid | undefined;
@@ -401,6 +405,22 @@ export function UsageForm({
 
     if (supplyItemId === "") {
       setError("Choose the item");
+      return;
+    }
+
+    // An entry on the same item being edited gives its old quantity back
+    // first: that stock is still counted in what the shelf holds now.
+    const chosen = items.find((candidate) => candidate.id === supplyItemId);
+    const refusal = usageRefusal(
+      onHand.get(supplyItemId as Ulid) ?? 0,
+      Number(quantity),
+      editing !== undefined && editing.supplyItemId === supplyItemId ? editing.quantity : 0,
+    );
+    if (refusal !== undefined) {
+      const left = chosen === undefined ? "" : ` ${unitLabel(chosen.unit)}`;
+      setError(
+        `Only ${refusal.available}${left} left on the shelf. Record fewer, or buy more first.`,
+      );
       return;
     }
 

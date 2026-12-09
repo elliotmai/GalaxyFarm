@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
+import { X } from "@phosphor-icons/react/dist/ssr";
 
 /**
  * A dialog for anything that is not a confirmation (spec §8).
@@ -145,9 +146,9 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-density px-2 py-1 text-lg text-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-action"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-density text-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-action"
           >
-            ×
+            <X aria-hidden size={20} />
           </button>
         </div>
 

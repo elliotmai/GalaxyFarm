@@ -73,7 +73,9 @@ const ROUTE_TOKEN = /\/[a-z][\w-]*(?:\/[\w\-[\]]+)*/g;
  * Missing the second kind would report genuinely documented routes as
  * undocumented, which trains people to ignore the conformance test.
  */
-export function parseSpecRoutes(markdown = readText(SPEC_PATH)): SpecRoute[] {
+export function parseSpecRoutes(
+  markdown = readText(SPEC_PATH).replace(/\r\n/g, "\n"),
+): SpecRoute[] {
   const section = /^## 7\. Route map\s*$([\s\S]*?)^## /m.exec(markdown);
   if (!section?.[1]) throw new Error("Could not locate section 7 (Route map) in the spec");
 

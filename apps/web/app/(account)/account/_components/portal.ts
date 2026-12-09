@@ -23,6 +23,7 @@ const NOTHING: CustomerView = {
   state: "none",
   timeZone: DEFAULT_TIMEZONE,
   animals: [],
+  calves: [],
   cows: [],
   groups: [],
   pastGroups: [],

@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useMemo, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   coversToFit,
@@ -206,7 +208,10 @@ export function WaterPanel({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { name: "Could not save. Check the fields and try again." },
       );
@@ -329,7 +334,7 @@ export function WaterPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>("water", ["", "out", "stowed", "cover"], "");
 
   /** The one line under a tank's name: what it is, its cover, what it serves. */
   function lineFor(source: WaterSource): string {

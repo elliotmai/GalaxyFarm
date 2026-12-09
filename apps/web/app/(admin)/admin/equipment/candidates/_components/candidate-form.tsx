@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
+import { X } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -258,7 +260,7 @@ export function CandidateForm({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -519,7 +521,7 @@ export function CandidateForm({
                     })
                   }
                 >
-                  <span aria-hidden="true">×</span>
+                  <X aria-hidden size={16} />
                 </Button>
               </div>
             ))}

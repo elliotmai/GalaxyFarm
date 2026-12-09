@@ -220,8 +220,9 @@ describe("the pet page", () => {
   });
 
   it("moves an old address to the current one, and refuses a cow", () => {
-    view(DOG.id);
-    expect(stored.replaced).toEqual(["/admin/pets/biscuit"]);
+    // An old name address moves to the id address (the record's URL rule).
+    view("biscuit");
+    expect(stored.replaced).toEqual([`/admin/pets/${DOG.id}`]);
 
     stored.current = {
       animals: [{ ...DOG, species: "cattle", id: "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid }],

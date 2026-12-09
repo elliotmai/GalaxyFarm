@@ -232,7 +232,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
         label="Inside"
         hint={
           indoors.length === 0
-            ? "No inside pens yet — mark a barn or stall as Inside in Farm › Pastures."
+            ? "No inside pens yet — mark a barn or stall as Inside in Farm, then Pastures."
             : "Optional — a barn or stall for tonight. None takes them out."
         }
         value={insideId}

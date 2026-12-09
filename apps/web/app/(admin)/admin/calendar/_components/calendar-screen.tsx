@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useMemo, useState } from "react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -53,16 +55,16 @@ import { CalendarGrid } from "@/app/(admin)/admin/calendar/_components/calendar-
 import { EntryList } from "@/app/(admin)/admin/calendar/_components/entry-list";
 import { modulesPresent, projectedCalendarEntries } from "@/lib/calendar";
 import {
-  CALENDAR_VIEWS,
   MODULE_LABELS,
   VIEW_LABELS,
   calendarPeriod,
-  groupFromDay,
   groupOverSpan,
   stepPeriod,
   type CalendarView,
 } from "@/lib/calendar-view";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useHashTab } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -88,6 +90,9 @@ import { useRecords } from "@/lib/local/use-records";
  * line says so with a way out. Adding or editing an event is a side panel, so
  * the grid never moves while somebody types.
  */
+
+/** The two views on the switch. The agenda view is gone: its days are the Today and This week lists. */
+const SWITCH_VIEWS: readonly CalendarView[] = ["week", "month"];
 
 /** The pill toggle every chip row on this screen shares. */
 function chipClass(on: boolean): string {
@@ -118,6 +123,7 @@ export function CalendarScreen({
   readonly actorId: Ulid;
 }) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -158,7 +164,9 @@ export function CalendarScreen({
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
-  const [view, setView] = useState<CalendarView>("month");
+  // Week or month (audit: "week/month switch"). The agenda is replaced by the
+  // Today and This week lists under the grid.
+  const [view, setView] = useHashTab<CalendarView>(undefined, SWITCH_VIEWS, "week");
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
   const [modules, setModules] = useState<readonly CalendarModule[]>([]);
   const [selectedDay, setSelectedDay] = useState<string | undefined>();
@@ -182,6 +190,7 @@ export function CalendarScreen({
       projectedCalendarEntries(
         {
           propertyId,
+          defaultGestationDays: gestationDays,
           animals,
           breedings,
           calvings,
@@ -212,6 +221,7 @@ export function CalendarScreen({
       ),
     [
       propertyId,
+      gestationDays,
       animals,
       breedings,
       calvings,
@@ -267,15 +277,10 @@ export function CalendarScreen({
   );
 
   /**
-   * Two groupings, because a grid and an agenda ask different questions.
-   *
-   * The agenda asks what starts on each day — plus whatever is already under
-   * way when it opens. A grid
-   * cell asks what is *happening* on its day, so a calving window fills the
-   * fortnight it covers rather than marking the 10th and leaving the 18th
-   * looking empty.
+   * A grid cell asks what is *happening* on its day, so a calving window fills
+   * the fortnight it covers rather than marking the 10th and leaving the 18th
+   * looking empty. The lists under the grid are read from the same grouping.
    */
-  const byStartDay = useMemo(() => groupFromDay(entries, period.from), [entries, period]);
   const byGridDay = useMemo(
     () => groupOverSpan(entries, period.from, period.days),
     [entries, period],
@@ -283,6 +288,20 @@ export function CalendarScreen({
   const available = useMemo(() => modulesPresent(everything), [everything]);
 
   const dayEntries = selectedDay === undefined ? [] : (byGridDay.get(selectedDay) ?? []);
+
+  // Today and this week are read from the clock, not from the period on
+  // screen, so they say what is true now. They show only while the period
+  // on screen includes today; stepping away from it leaves the grid alone.
+  const todayKey = dayKey(now);
+  const todayInView = todayKey >= dayKey(period.from) && todayKey <= dayKey(period.to);
+  const todayEntries = todayInView ? (byGridDay.get(todayKey) ?? []) : [];
+  const weekEntries = useMemo(() => {
+    const seen = new Map<string, CalendarEntry>();
+    for (const list of groupOverSpan(entries, startOfDay(now), 7).values()) {
+      for (const entry of list) seen.set(entry.id, entry);
+    }
+    return [...seen.values()].sort((left, right) => left.at.getTime() - right.at.getTime());
+  }, [entries, now]);
 
   return (
     <div>
@@ -307,10 +326,10 @@ export function CalendarScreen({
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
             <Button aria-label="Previous" onClick={() => setAnchor(stepPeriod(view, anchor, -1))}>
-              ‹
+              <CaretLeft aria-hidden size={18} weight="bold" />
             </Button>
             <Button aria-label="Next" onClick={() => setAnchor(stepPeriod(view, anchor, 1))}>
-              ›
+              <CaretRight aria-hidden size={18} weight="bold" />
             </Button>
           </div>
           <h2 className="min-w-0 text-ink">{period.title}</h2>
@@ -330,7 +349,7 @@ export function CalendarScreen({
           role="group"
           aria-label="Which view of the calendar"
         >
-          {CALENDAR_VIEWS.map((option) => (
+          {SWITCH_VIEWS.map((option) => (
             <button
               key={option}
               type="button"
@@ -369,8 +388,6 @@ export function CalendarScreen({
 
         {loading ? (
           <p className="text-muted">Loading…</p>
-        ) : view === "agenda" ? (
-          <AgendaDays byDay={byStartDay} onEdit={startEdit} />
         ) : (
           <div className="flex flex-col gap-density">
             <CalendarGrid
@@ -396,6 +413,28 @@ export function CalendarScreen({
                 />
               </section>
             )}
+
+            {todayInView ? (
+              <section aria-labelledby="calendar-today" className="flex flex-col gap-2">
+                <h2 id="calendar-today" className="gf-label">
+                  Today · {longDay(todayKey)}
+                </h2>
+                <EntryList entries={todayEntries} emptyTitle="Nothing today" onEdit={startEdit} />
+              </section>
+            ) : null}
+
+            {todayInView ? (
+              <section aria-labelledby="calendar-week" className="flex flex-col gap-2">
+                <h2 id="calendar-week" className="gf-label">
+                  This week
+                </h2>
+                <EntryList
+                  entries={weekEntries}
+                  emptyTitle="Nothing this week"
+                  onEdit={startEdit}
+                />
+              </section>
+            ) : null}
           </div>
         )}
 
@@ -522,7 +561,10 @@ export function CalendarScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );
@@ -611,37 +653,12 @@ function ModuleFilter({
   );
 }
 
-/** The agenda: a heading per day that has something, and nothing for the rest. */
-function AgendaDays({
-  byDay,
-  onEdit,
-}: {
-  readonly byDay: ReadonlyMap<string, CalendarEntry[]>;
-  readonly onEdit: (entry: CalendarEntry) => void;
-}) {
-  if (byDay.size === 0) {
-    return <EntryList entries={[]} emptyTitle="Nothing ahead" />;
-  }
-
-  // A heading and a list per day, not a card per day: a page of outlines is
-  // a page somebody has to read the boxes of before the days.
-  return (
-    <div className="flex flex-col gap-density">
-      {[...byDay.entries()].map(([day, entries]) => (
-        <section key={day} aria-label={longDay(day)} className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-muted">{longDay(day)}</h2>
-          <EntryList entries={entries} emptyTitle="Nothing on this day" onEdit={onEdit} />
-        </section>
-      ))}
-    </div>
-  );
-}
-
 /** "Tuesday, 11 August" from a `YYYY-MM-DD` key. */
 function longDay(key: string): string {
   // Midday rather than midnight: a `Date` built from a bare key is parsed as
   // UTC, and midnight UTC is the previous evening for everyone west of it.
-  return new Date(`${key}T12:00:00`).toLocaleDateString(undefined, {
+  // Pinned locale: the range heading is server-rendered; see the chores header.
+  return new Date(`${key}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",

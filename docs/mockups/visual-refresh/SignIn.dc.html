@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px;height:844px;display:flex;flex-direction:column;background:#f4eee3;color:#1f1a14;font-family:'IBM Plex Sans',sans-serif;overflow:hidden">
+<header style="background:#17324f;color:#f6f0e4;padding:14px 16px;display:flex;align-items:center;gap:10px"><button aria-label="Back to Farm website" style="width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#244869;color:#f6f0e4;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg></button><div style="flex:1;min-width:0"><div style="font-size:12px;color:#9cc6ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Farm website</div><div style="font-family:'Source Serif 4',serif;font-size:21px;font-weight:600;line-height:1.15">Flying Double M</div></div>
+</header>
+<main style="padding:14px 14px 0;display:flex;flex-direction:column;gap:10px">
+<h1 style="margin:0;font-size:14px;font-weight:500;color:#5a5145">Sign in · sample data</h1><label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600">Email<input value="" style="min-height:48px;border-radius:12px;border:1px solid #857865;background:#fffcf6;padding:0 14px;font-size:16px;font-family:'IBM Plex Sans',sans-serif"></label><label style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600">Password<input value="" style="min-height:48px;border-radius:12px;border:1px solid #857865;background:#fffcf6;padding:0 14px;font-size:16px;font-family:'IBM Plex Sans',sans-serif"></label><button style="min-height:48px;border-radius:12px;background:#1b3a5c;color:#fff;border:0;font:600 15px 'IBM Plex Sans';padding:0 16px;">Sign in</button><button style="min-height:48px;border-radius:12px;background:#fffcf6;color:#1b3a5c;border:1px solid #857865;font:600 15px 'IBM Plex Sans';padding:0 16px;">Make an account for your cattle</button>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

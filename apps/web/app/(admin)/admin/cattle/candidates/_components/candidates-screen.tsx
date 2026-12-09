@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import {
@@ -10,13 +11,15 @@ import {
   optionLabel,
   PageBody,
   PageHeader,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
+  StatusChip,
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -54,7 +57,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function daysUntil(date: Date, now: Date): number {
@@ -148,7 +151,7 @@ export function CattleCandidatesScreen({
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<Ulid | undefined>();
   const opened = candidates.find((candidate) => candidate.id === openId);
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useHashTab<View>("status", VIEW_IDS, "all");
 
   const cheapest = open
     .map((candidate) => totalAcquisitionCost(candidate))
@@ -171,10 +174,12 @@ export function CattleCandidatesScreen({
     if (on === undefined) return undefined;
     const days = daysUntil(on, now);
     if (days < 0) return undefined;
+    // The word says how long is left; the chip's kind says how urgent it is.
     return (
-      <Pill tone={days <= 3 ? "danger" : days <= 14 ? "action" : "neutral"} dot={days <= 3}>
-        {days === 0 ? "today" : `${days} d`}
-      </Pill>
+      <StatusChip
+        kind={days <= 3 ? "overdue" : days <= 14 ? "due" : "neutral"}
+        label={days === 0 ? "Today" : `${days} d left`}
+      />
     );
   };
 
@@ -280,7 +285,7 @@ export function CattleCandidatesScreen({
           )}
 
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonScreen stats={0} rows={4} />
           ) : shown.length === 0 ? (
             <EmptyState
               title={candidates.length === 0 ? "Nothing under consideration" : "None here"}
@@ -391,6 +396,9 @@ const LIST =
 /** The status views offered as chips; pressing the one that is on goes back to all. */
 type View = "all" | "open" | "purchased" | "passed";
 
+/** The `status` key in the hash; the default (all) writes nothing. */
+const VIEW_IDS: readonly View[] = ["all", "open", "purchased", "passed"];
+
 const VIEWS: readonly { readonly key: View; readonly label: string }[] = [
   { key: "open", label: "Open" },
   { key: "purchased", label: "Purchased" },
@@ -484,7 +492,7 @@ function AddCandidate({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Ulid } from "@galaxy-farm/core";
 
 import {
   buildGroupInvoiceLines,
@@ -232,5 +233,41 @@ describe("storage periods", () => {
     expect(iso(lastStoragePeriod(at("2026-12-05")))).toEqual(["2026-04-16", "2026-10-15"]);
     expect(iso(lastStoragePeriod(at("2026-06-01")))).toEqual(["2025-10-16", "2026-04-15"]);
     expect(iso(lastStoragePeriod(at("2027-02-01")))).toEqual(["2026-04-16", "2026-10-15"]);
+  });
+});
+
+describe("yardage follows each cow's own pick-up day", () => {
+  const A = "01ARZ3NDEKTSV4RRFFQ69G5AA1" as Ulid;
+  const B = "01ARZ3NDEKTSV4RRFFQ69G5AA2" as Ulid;
+  const G = "01ARZ3NDEKTSV4RRFFQ69G5AG1" as Ulid;
+  const D = "01ARZ3NDEKTSV4RRFFQ69G5AD1" as Ulid;
+
+  it("bills the cow who went home early to her day, and the other to the end", () => {
+    const lines = buildGroupInvoiceLines({
+      dropOff: {
+        id: D,
+        groupId: G,
+        droppedOffOn: new Date("2026-12-01T12:00:00Z"),
+        pickedUpOn: undefined,
+        pickUpOn: new Date("2026-12-10T12:00:00Z"),
+        animalIds: [A, B],
+        cows: [{ animalId: A, pickedUpOn: new Date("2026-12-05T12:00:00Z") }],
+      },
+      cows: [
+        { id: A, label: "Green 75" },
+        { id: B, label: "Blue 12" },
+      ],
+      steps: [],
+      breedings: [],
+      semen: [],
+      asOf: new Date("2026-12-20T12:00:00Z"),
+    });
+    const yardage = lines.filter((line) => line.item === "Yardage-Cow");
+    expect(yardage.map((line) => line.description)).toEqual([
+      expect.stringContaining("Green 75"),
+      expect.stringContaining("Blue 12"),
+    ]);
+    // Dec 1 to Dec 5 is five days for her; Dec 1 to Dec 10 is ten for the other.
+    expect(yardage.map((line) => line.quantity)).toEqual([5, 10]);
   });
 });

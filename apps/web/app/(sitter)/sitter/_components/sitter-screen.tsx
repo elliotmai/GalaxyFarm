@@ -1,7 +1,7 @@
 import { CaretRight, Phone } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 
-import { Callout, EmptyState, SafetyBadge } from "@galaxy-farm/ui";
+import { AnimalFace, Callout, EmptyState, SafetyBadge } from "@galaxy-farm/ui";
 import type { ChoreEntry, Ulid } from "@galaxy-farm/core";
 import { composeGuide, doNotHandleList } from "@galaxy-farm/module-housesitting";
 import { petBriefings, petsOnFarm } from "@galaxy-farm/module-pets";
@@ -42,7 +42,7 @@ import { guideIncludes, type SitterView } from "@/lib/sitter-store";
 
 /** Formatted in the sitter's zone: this is drawn on a server running in UTC. */
 function formatDay(date: Date, timeZone: string): string {
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -56,7 +56,7 @@ function formatDay(date: Date, timeZone: string): string {
  * show as the 14th.
  */
 const formatDate = (date: Date): string =>
-  date.toLocaleDateString(undefined, {
+  date.toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -172,18 +172,35 @@ function CallBar({ first }: { readonly first: GuideContact & { readonly phone: s
       <div className="mx-auto flex max-w-2xl items-center gap-2">
         <a
           href={`tel:${first.phone}`}
-          className="flex min-h-target min-w-0 flex-1 items-center justify-center gap-2 rounded-density bg-action px-4 font-semibold text-action-ink"
+          className="flex min-h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-2 rounded-density bg-action px-4 text-lg font-semibold text-action-ink"
         >
-          <PhoneIcon />
+          <Phone aria-hidden size={24} weight="bold" className="shrink-0" />
           <span className="truncate">Call {first.name}</span>
         </a>
         <a
           href="#who-to-ring"
-          className="flex min-h-target shrink-0 items-center rounded-density border border-edge px-4 font-semibold text-ink hover:bg-raised"
+          className="flex min-h-[3.75rem] shrink-0 items-center rounded-density border border-edge px-4 font-semibold text-ink hover:bg-raised"
         >
           All numbers
         </a>
       </div>
+    </nav>
+  );
+}
+
+/**
+ * The state with no number to ring: said where the Call button would be, so a
+ * guest is not left looking for it. Pinned like the real one.
+ */
+function NoCallBar() {
+  return (
+    <nav
+      aria-label="Get help"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-panel px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+    >
+      <p className="mx-auto max-w-2xl text-density text-danger">
+        No number is written down yet. Ask whoever asked you to help before you need one.
+      </p>
     </nav>
   );
 }
@@ -199,6 +216,7 @@ export function SitterScreen({
   names,
   closed,
   unavailable,
+  photos = {},
 }: {
   readonly farmName: string;
   /** Records on the sitter's wall clock (`onWallClock`), for judging "today". */
@@ -217,6 +235,8 @@ export function SitterScreen({
   /** Set when the visit window is why the page is empty. */
   readonly closed?: { readonly from: Date; readonly to: Date } | undefined;
   readonly unavailable?: string | undefined;
+  /** Photo addresses by animal id, from `sitter-photos.ts`. Missing means the coat tile. */
+  readonly photos?: Readonly<Record<string, string>>;
 }) {
   if (closed !== undefined) {
     return (
@@ -270,6 +290,8 @@ export function SitterScreen({
       )
     : [];
   const head = composed.pens.reduce((sum, pen) => sum + pen.animals.length, 0);
+  // Faces come from the animal records already on this page: no new read.
+  const animalById = new Map(view.animals.map((animal) => [animal.id, animal] as const));
 
   return (
     <Column callBar={first !== undefined}>
@@ -381,15 +403,31 @@ export function SitterScreen({
                   {pen.animals.length === 0 ? (
                     <p className="text-sm text-muted">Empty</p>
                   ) : (
-                    <ul className="flex flex-col gap-0.5 text-density text-ink">
-                      {pen.animals.map((animal) => (
-                        <li key={animal.id}>
-                          {animal.name}
-                          {animal.safetyNotes === undefined ? null : (
-                            <span className="text-muted"> — {animal.safetyNotes}</span>
-                          )}
-                        </li>
-                      ))}
+                    <ul className="flex flex-col gap-2 text-density text-ink">
+                      {pen.animals.map((animal) => {
+                        const record = animalById.get(animal.id);
+                        return (
+                          <li key={animal.id} className="flex min-w-0 items-center gap-3">
+                            <AnimalFace
+                              name={animal.name}
+                              photoUrl={photos[animal.id]}
+                              coat={record?.color}
+                              tag={
+                                record?.tagNumber === undefined
+                                  ? undefined
+                                  : { number: record.tagNumber, color: record.tagColor }
+                              }
+                              size="sm"
+                            />
+                            <span className="min-w-0">
+                              {animal.name}
+                              {animal.safetyNotes === undefined ? null : (
+                                <span className="text-muted"> — {animal.safetyNotes}</span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                   {pen.instructions.length === 0 ? null : (
@@ -445,11 +483,21 @@ export function SitterScreen({
             <Fold title="The dogs and cats" fact={`${pets.length}`}>
               {pets.map((pet) => (
                 <div key={pet.animalId} className="flex flex-col gap-1">
-                  <h3 className="flex flex-wrap items-center gap-2 text-density text-ink">
-                    <SafetyBadge level={pet.safetyLevel} showLabel size="compact" />
-                    {pet.name}
-                    <span className="font-body text-sm font-normal text-muted">{pet.species}</span>
-                  </h3>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <AnimalFace
+                      name={pet.name}
+                      photoUrl={photos[pet.animalId]}
+                      coat={animalById.get(pet.animalId)?.color}
+                      size="md"
+                    />
+                    <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-density text-ink">
+                      <SafetyBadge level={pet.safetyLevel} showLabel size="compact" />
+                      {pet.name}
+                      <span className="font-body text-sm font-normal text-muted">
+                        {pet.species}
+                      </span>
+                    </h3>
+                  </div>
                   {pet.safetyNotes === undefined ? null : (
                     <p className="text-sm text-ink">{pet.safetyNotes}</p>
                   )}
@@ -497,7 +545,7 @@ export function SitterScreen({
 
       <p className="text-sm text-muted">Not covered here? Ring rather than guess. Thank you.</p>
 
-      {first === undefined ? null : <CallBar first={first} />}
+      {first === undefined ? <NoCallBar /> : <CallBar first={first} />}
     </Column>
   );
 }

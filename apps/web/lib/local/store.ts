@@ -198,7 +198,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   zoneAssignments: [],
   fertilityTests: ["vet", "notes"],
   feedTypes: ["name", "notes"],
-  feedPurchases: ["notes"],
+  feedPurchases: ["notes", "storedAt"],
   feedConsumption: ["notes"],
   feedingPlans: ["name", "specialNotes"],
   flocks: ["name", "breedMix", "notes"],

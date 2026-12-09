@@ -1,20 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Button,
   EmptyState,
   PageBody,
   PageHeader,
-  Pill,
-  Select,
+  StatusChip,
+  Tabs,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
-import { DEFAULT_RETENTION_DAYS, isPurgeable, type BaseRecord, type Ulid } from "@galaxy-farm/core";
+import {
+  DEFAULT_RETENTION_DAYS,
+  isPurgeable,
+  restore as restoreTombstone,
+  type Animal,
+  type BaseRecord,
+  type Contact,
+  type OwnershipChange,
+  type Ulid,
+} from "@galaxy-farm/core";
+import type { SaleRecord } from "@galaxy-farm/module-cattle";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
+import { planSaleRedo } from "@/lib/cattle-sale";
+import { commitRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -35,18 +48,49 @@ import { useRecords } from "@/lib/local/use-records";
  * anybody comes here and it should not be behind a second tap.
  */
 
-/** Human labels for the store names, which are database plurals. */
-const LABELS: Partial<Record<LocalStoreName, string>> = {
-  animals: "Animals",
-  trips: "Trips",
-  zones: "Zones",
+/** What each kind of record is called. Every store, so no database name shows. */
+const LABELS: Record<LocalStoreName, string> = {
+  properties: "Properties",
+  brandingConfigs: "Branding",
   waterSources: "Water sources",
+  zones: "Zones",
+  pastureCareLogs: "Pasture care",
+  animals: "Animals",
+  animalNotes: "Animal notes",
+  ownershipChanges: "Ownership changes",
+  cattleProfiles: "Cattle papers",
+  externalAnimals: "Outside animals",
+  breedingRecords: "Breedings",
+  calvingRecords: "Calvings",
+  weightRecords: "Weights",
+  healthRecords: "Health records",
+  heatRecords: "Heats",
+  breedingGroups: "Breeding groups",
+  groupDropOffs: "Drop-offs",
+  protocolStepLogs: "Protocol steps",
+  programEnrollments: "Program enrollments",
+  trainingLogs: "Training notes",
+  showEntries: "Show entries",
+  medInventory: "Medicine",
+  semenInventory: "Semen",
+  semenOrders: "Semen orders",
+  invoiceDrafts: "Invoice drafts",
+  qbCustomerLinks: "QuickBooks links",
+  herdHistoryEvents: "Herd history",
+  historyReviewItems: "To-check items",
+  qbImportRows: "QuickBooks import rows",
+  syncProtocols: "Sync protocols",
+  processingRecords: "Processing",
+  acquisitionRecords: "Purchases of animals",
+  saleRecords: "Sales",
+  geneticGoals: "Breeding goals",
+  plannedMatings: "Planned matings",
   zoneAssignments: "Zone assignments",
-  contacts: "Contacts",
-  tasks: "Tasks",
-  choreTemplates: "Chore templates",
-  roadmapItems: "Roadmap items",
-  purchaseCandidates: "Purchase candidates",
+  fertilityTests: "Fertility tests",
+  feedTypes: "Feeds",
+  feedPurchases: "Feed purchases",
+  feedConsumption: "Feed used",
+  feedingPlans: "Feeding plans",
   flocks: "Flocks",
   flockAdjustments: "Headcount entries",
   eggLogs: "Egg collections",
@@ -70,9 +114,39 @@ const LABELS: Partial<Record<LocalStoreName, string>> = {
   supplyPurchases: "Supply purchases",
   supplyUsage: "Supply usage",
   durableAssignments: "Durable assignments",
+  contacts: "Contacts",
   attachments: "Attachments",
-  properties: "Properties",
-  brandingConfigs: "Branding",
+  careGuides: "Care guides",
+  guideSections: "Care guide sections",
+  trips: "Trips",
+  choreTemplates: "Chore templates",
+  tasks: "Tasks",
+  calendarEvents: "Calendar events",
+  roadmapItems: "Roadmap items",
+  purchaseCandidates: "Purchase candidates",
+};
+
+/**
+ * The switch at the top: everything deleted on this device, only the animals,
+ * or only the chores. "Everything" reads every store, so it is the one that
+ * costs something; the other two read one or two.
+ */
+type TrashScope = "everything" | "animals" | "birds" | "sales" | "chores";
+
+const SCOPES: readonly { readonly id: TrashScope; readonly label: string }[] = [
+  { id: "everything", label: "Everything" },
+  { id: "animals", label: "Animals" },
+  { id: "birds", label: "Flocks and eggs" },
+  { id: "sales", label: "Sales" },
+  { id: "chores", label: "Chores" },
+];
+
+const SCOPE_STORES: Readonly<Record<TrashScope, readonly LocalStoreName[]>> = {
+  everything: LOCAL_STORES,
+  animals: ["animals"],
+  birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions"],
+  sales: ["saleRecords", "acquisitionRecords", "processingRecords"],
+  chores: ["tasks", "choreTemplates"],
 };
 
 interface TrashRow {
@@ -96,38 +170,155 @@ export function TrashScreen({
   readonly propertyId: Ulid;
   readonly canPurge: boolean;
 }) {
-  const [store, setStore] = useState<LocalStoreName>("animals");
-  const { store: local } = useSyncEngine();
-  const { records, loading } = useRecords<BaseRecord>(store, {
-    propertyId,
-    includeDeleted: true,
-  });
+  const [scope, setScope] = useHashTab<TrashScope>(
+    "scope",
+    ["everything", "animals", "birds", "sales", "chores"],
+    "animals",
+  );
+  const { store: local, syncNow } = useSyncEngine();
+  // The deleted rows of every store in the chosen scope, read live: each store
+  // reports on its own, and the list is the sum of what has reported so far.
+  const [found, setFound] = useState<readonly TrashRow[]>([]);
+  const [looking, setLooking] = useState(true);
+  useEffect(() => {
+    if (local === undefined) return;
+    const stores = SCOPE_STORES[scope];
+    const perStore = new Map<LocalStoreName, readonly TrashRow[]>();
+    setLooking(true);
+    const stops = stores.map((name) =>
+      local
+        .repository<BaseRecord>(name)
+        .observe({ propertyId, includeDeleted: true }, (records) => {
+          perStore.set(
+            name,
+            records
+              .filter((record) => record.deletedAt !== undefined)
+              .map((record) => ({ record, store: name }) as TrashRow),
+          );
+          setFound([...perStore.values()].flat());
+          if (perStore.size === stores.length) setLooking(false);
+        }),
+    );
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [local, propertyId, scope]);
 
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [busy, setBusy] = useState(false);
 
-  const deleted = records.filter((record) => record.deletedAt !== undefined);
+  // A sale coming back has to be checked against the animal, her changes of
+  // owner and the buyer, so those are read here too (tombstones included).
+  const { records: animals } = useRecords<Animal>("animals", { propertyId, includeDeleted: true });
+  const { records: moves } = useRecords<OwnershipChange>("ownershipChanges", {
+    propertyId,
+    includeDeleted: true,
+  });
+  const { records: contacts } = useRecords<Contact>("contacts", {
+    propertyId,
+    includeDeleted: true,
+  });
+  const { records: liveSales } = useRecords<SaleRecord>("saleRecords", { propertyId });
+
   const now = new Date();
 
-  const nameOf = (record: TrashRow["record"]) =>
-    record.name ?? record.title ?? record.label ?? `Untitled ${LABELS[store] ?? store}`;
+  const nameOf = (record: TrashRow["record"], kind: LocalStoreName): string => {
+    const named = record.name ?? record.title ?? record.label;
+    if (named !== undefined) return named;
+    // Most records have no name of their own: they are called by the animal they
+    // are about ("Sale of Andromeda", "Weights · Andromeda"), else by when they
+    // were deleted.
+    const animalId = (record as { animalId?: string }).animalId;
+    const animal = animalId === undefined ? undefined : animals.find((a) => a.id === animalId);
+    const who = animal?.name ?? animal?.tagNumber;
+    if (who !== undefined && who !== "") {
+      return kind === "saleRecords" ? `Sale of ${who}` : `${LABELS[kind]} · ${who}`;
+    }
+    const when = record.deletedAt?.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return when === undefined ? LABELS[kind] : `${LABELS[kind]}, deleted ${when}`;
+  };
+
+  /**
+   * A sale comes back as the three facts it was recorded as: the sale, her
+   * owner-change, and her status and owner. All three or none, checked first.
+   */
+  async function restoreSale(sale: SaleRecord) {
+    if (local === undefined) return;
+    const plan = planSaleRedo({
+      sale,
+      animal: animals.find((animal) => animal.id === sale.animalId),
+      animals: animals.filter((animal) => animal.deletedAt === undefined),
+      moves,
+      sales: liveSales,
+      contacts,
+    });
+    if (!plan.ok) {
+      show({ message: plan.error, tone: "warning" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const saleBefore = await local.repository<SaleRecord>("saleRecords").findById(sale.id);
+      const moveBefore = await local
+        .repository<OwnershipChange>("ownershipChanges")
+        .findById(plan.restoreMove.id);
+      const animalBefore = await local.repository<Animal>("animals").findById(sale.animalId);
+      if (saleBefore === undefined || moveBefore === undefined || animalBefore === undefined) {
+        show({ message: "That sale is no longer on this device", tone: "warning" });
+        return;
+      }
+      const at = new Date();
+      await commitRecord(local, {
+        store: "saleRecords",
+        entity: "saleRecords",
+        before: saleBefore,
+        after: restoreTombstone(saleBefore, at),
+        operation: "update",
+      });
+      await commitRecord(local, {
+        store: "ownershipChanges",
+        entity: "ownershipChanges",
+        before: moveBefore,
+        after: restoreTombstone(moveBefore, at),
+        operation: "update",
+      });
+      await commitRecord(local, {
+        store: "animals",
+        entity: "animals",
+        before: animalBefore,
+        after: { ...animalBefore, ...plan.animal, updatedAt: at },
+        operation: "update",
+      });
+      void syncNow();
+      show({ message: "Sale restored" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function restore(row: TrashRow) {
     if (local === undefined) return;
+    if (row.store === "saleRecords") {
+      await restoreSale(row.record as SaleRecord);
+      return;
+    }
     setBusy(true);
     try {
-      const repository = local.repository(row.store);
-      const current = await repository.findById(row.record.id);
-      if (current === undefined) return;
+      const before = await local.repository(row.store).findById(row.record.id);
+      if (before === undefined) return;
 
-      const revived = { ...current, updatedAt: new Date() } as Record<string, unknown>;
-      delete revived["deletedAt"];
-      delete revived["deletedBy"];
-      delete revived["deletedReason"];
-
-      await repository.save(revived as unknown as BaseRecord);
-      show({ message: `${nameOf(row.record)} restored` });
+      // Through the outbox like any other edit. Saving straight to the device
+      // left the tombstone on the server and on every other screen.
+      await commitRecord(local, {
+        store: row.store,
+        entity: row.store,
+        before,
+        after: restoreTombstone(before, new Date()),
+        operation: "update",
+      });
+      void syncNow();
+      show({ message: `${nameOf(row.record, row.store)} restored` });
     } finally {
       setBusy(false);
     }
@@ -136,10 +327,10 @@ export function TrashScreen({
   async function purge(row: TrashRow) {
     const confirmed = await confirmDelete({
       tier: "typed",
-      recordName: nameOf(row.record),
-      entity: LABELS[row.store]?.toLowerCase() ?? row.store,
+      recordName: nameOf(row.record, row.store),
+      entity: LABELS[row.store].toLowerCase(),
       dependents: [],
-      action: "Purge",
+      action: "Delete for good",
       // The only place in the app where this sentence is true.
       consequence: "This cannot be undone. The record is removed permanently.",
     });
@@ -147,10 +338,14 @@ export function TrashScreen({
     if (!confirmed || local === undefined) return;
 
     await local.repository(row.store).purge(row.record.id);
-    show({ message: `${nameOf(row.record)} purged`, tone: "danger" });
+    show({ message: `${nameOf(row.record, row.store)} deleted for good`, tone: "danger" });
   }
 
-  const rows = deleted.map((record) => ({ record, store }) as TrashRow);
+  const rows = [...found].sort(
+    (left, right) =>
+      (right.record.deletedAt?.getTime() ?? 0) - (left.record.deletedAt?.getTime() ?? 0),
+  );
+  const scopeLabel = SCOPES.find((item) => item.id === scope)?.label ?? "Everything";
 
   return (
     <PageBody>
@@ -160,54 +355,70 @@ export function TrashScreen({
         subtitle={`Kept ${DEFAULT_RETENTION_DAYS} days, then purgeable${canPurge ? "" : " by the owner"}`}
       />
 
-      <div className="max-w-xs">
-        <Select
-          label="Kind of record"
-          options={LOCAL_STORES.map((name) => ({ value: name, label: LABELS[name] ?? name }))}
-          value={store}
-          onChange={(event) => setStore(event.target.value as LocalStoreName)}
-        />
-      </div>
-
-      {loading ? (
-        <p className="text-muted">Looking…</p>
-      ) : rows.length === 0 ? (
-        <EmptyState
-          title="Nothing deleted"
-          detail={`No ${(LABELS[store] ?? store).toLowerCase()} have been deleted.`}
-        />
-      ) : (
-        <ul
-          aria-label={`Deleted ${LABELS[store] ?? store}`}
-          className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
-        >
-          {rows.map((row) => {
-            const purgeable = isPurgeable(row.record, now);
-            return (
-              <li key={row.record.id} className="flex items-center gap-3 py-2 pl-4 pr-2">
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate font-semibold text-ink">{nameOf(row.record)}</span>
-                  <span className="truncate text-sm text-muted">
-                    Deleted {row.record.deletedAt?.toLocaleDateString() ?? "—"}
-                    {row.record.deletedReason === undefined ? "" : ` · ${row.record.deletedReason}`}
-                  </span>
-                </span>
-                {purgeable ? <Pill tone="danger">Past {DEFAULT_RETENTION_DAYS} days</Pill> : null}
-                <span className="flex shrink-0 gap-1">
-                  <Button variant="ghost" busy={busy} onClick={() => void restore(row)}>
-                    Restore
-                  </Button>
-                  {canPurge && purgeable ? (
-                    <Button variant="ghost" onClick={() => void purge(row)}>
-                      Purge
-                    </Button>
-                  ) : null}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <Tabs
+        tabs={SCOPES.map((item) => ({ id: item.id, label: item.label }))}
+        activeTab={scope}
+        onTabChange={(id) => setScope(id as TrashScope)}
+        label="What to show"
+      >
+        {() =>
+          looking && rows.length === 0 ? (
+            <p className="pt-density text-muted">Looking…</p>
+          ) : rows.length === 0 ? (
+            <div className="pt-density">
+              <EmptyState
+                title="Nothing deleted"
+                detail={
+                  scope === "everything"
+                    ? "Nothing on this device has been deleted."
+                    : `No ${scopeLabel.toLowerCase()} have been deleted. Deleted something else? Try Everything.`
+                }
+              />
+            </div>
+          ) : (
+            <ul
+              aria-label={`Deleted, ${scopeLabel}`}
+              className="mt-density flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+            >
+              {rows.map((row) => {
+                const purgeable = isPurgeable(row.record, now);
+                return (
+                  <li
+                    key={`${row.store}:${row.record.id}`}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 pl-4 pr-2"
+                  >
+                    <span className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+                      <span className="truncate font-semibold text-ink">
+                        {nameOf(row.record, row.store)}
+                      </span>
+                      <span className="truncate text-sm text-muted">
+                        {scope === "everything" ? `${LABELS[row.store]} · ` : ""}
+                        Deleted {row.record.deletedAt?.toLocaleDateString("en-US") ?? "—"}
+                        {row.record.deletedReason === undefined
+                          ? ""
+                          : ` · ${row.record.deletedReason}`}
+                      </span>
+                    </span>
+                    {purgeable ? (
+                      <StatusChip kind="neutral" label={`Past ${DEFAULT_RETENTION_DAYS} days`} />
+                    ) : null}
+                    <span className="flex shrink-0 gap-1">
+                      <Button variant="ghost" busy={busy} onClick={() => void restore(row)}>
+                        Restore
+                      </Button>
+                      {canPurge && purgeable ? (
+                        <Button variant="ghost" onClick={() => void purge(row)}>
+                          Delete for good
+                        </Button>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        }
+      </Tabs>
     </PageBody>
   );
 }

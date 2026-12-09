@@ -51,11 +51,13 @@ export interface TimelineInputs {
   readonly breedings: readonly BreedingRecord[];
   readonly calvings: readonly CalvingRecord[];
   readonly heats: readonly HeatRecord[];
+  /** The farm's gestation setting. Optional: horses and pets pass nothing. */
+  readonly gestationDays?: number;
   readonly now: Date;
 }
 
 export function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function capitalize(value: string): string {
@@ -104,12 +106,18 @@ export function comingUp(input: TimelineInputs): TimelineRow[] {
     });
   }
 
-  const pending = awaitingCalving(ourBreedings(input.breedings, [animal]), input.calvings, now)
+  const gestation = input.gestationDays;
+  const pending = awaitingCalving(ourBreedings(input.breedings, [animal]), input.calvings, now, {
+    defaultGestationDays: gestation,
+  })
     .filter((record) => record.damId === animal.id)
-    .sort((left, right) => projectedDueDate(left).getTime() - projectedDueDate(right).getTime());
+    .sort(
+      (left, right) =>
+        projectedDueDate(left, gestation).getTime() - projectedDueDate(right, gestation).getTime(),
+    );
   const service = pending[0];
   if (service !== undefined) {
-    const due = projectedDueDate(service);
+    const due = projectedDueDate(service, gestation);
     const sire = sireOf(service, input);
     rows.push({
       key: `calving:${service.id}`,
@@ -128,7 +136,13 @@ export function comingUp(input: TimelineInputs): TimelineRow[] {
     rows.push({
       key: `booster:${booster.record.id}`,
       date: booster.dueOn,
-      title: `${booster.record.product ?? capitalize(booster.record.type)} booster`,
+      // A farrier's or dentist's visit is named for the visit, not a booster.
+      title:
+        booster.record.type === "farrier"
+          ? "Farrier due"
+          : booster.record.type === "dental"
+            ? "Dental due"
+            : `${booster.record.product ?? capitalize(booster.record.type)} booster`,
       line: facts(
         `${booster.overdue ? "was due" : "due"} ${formatDate(booster.dueOn)}`,
         `first dose ${formatDate(booster.record.date)}`,
@@ -203,7 +217,10 @@ export function history(input: TimelineInputs): TimelineRow[] {
         key: `breeding:${record.id}`,
         date: record.date,
         title: `${record.method === "natural" ? "Bred" : record.method}${sire === undefined ? "" : ` to ${sire}`}`,
-        line: facts(formatDate(record.date), `due ${formatDate(projectedDueDate(record))}`),
+        line: facts(
+          formatDate(record.date),
+          `due ${formatDate(projectedDueDate(record, input.gestationDays))}`,
+        ),
         chip:
           result === undefined
             ? undefined

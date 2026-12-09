@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import {
@@ -12,7 +13,14 @@ import {
   Select,
   TextInput,
 } from "@galaxy-farm/ui";
-import { displayNameOr, type Animal, type Contact, type Money, type Ulid } from "@galaxy-farm/core";
+import {
+  displayNameOr,
+  isOnFarm,
+  type Animal,
+  type Contact,
+  type Money,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   PROGRAM_PACKAGES,
   type ProgramEnrollment,
@@ -103,6 +111,10 @@ export function EnrollForm({
   const [service, setService] = useState(dollarsValue(initial?.dailyServiceRate));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Why Save is off, said beside it. Only the calf is a hard stop before the
+  // form is filled in; every other mistake is still caught on save, as before.
+  const blockedBecause =
+    !editing && animalId === "" ? "Pick the calf to put her on the program." : undefined;
 
   const customers = useMemo(
     () =>
@@ -119,7 +131,7 @@ export function EnrollForm({
     () =>
       animals
         .filter((animal) => animal.species === "cattle" && animal.deletedAt === undefined)
-        .filter((animal) => animal.status === "active" || animal.id === initial?.animalId)
+        .filter((animal) => isOnFarm(animal) || animal.id === initial?.animalId)
         .filter((animal) => !enrolledAnimalIds.has(animal.id) || animal.id === initial?.animalId)
         .map((animal) => ({
           value: animal.id,
@@ -195,37 +207,61 @@ export function EnrollForm({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={() => void save()} busy={busy}>
+          {blockedBecause === undefined ? null : (
+            <p className="mr-auto self-center text-sm text-muted">{blockedBecause}</p>
+          )}
+          <Button
+            variant="primary"
+            onClick={() => void save()}
+            busy={busy}
+            disabled={blockedBecause !== undefined}
+          >
             {editing ? "Save" : "Put her on the program"}
           </Button>
         </div>
       }
     >
       <div className="grid gap-4 md:grid-cols-2">
-        {editing ? null : (
-          <div className="md:col-span-2">
-            <SearchSelect
-              label="Calf"
-              hint="Add a new calf to the herd first if she is not on the list."
-              options={animalOptions}
-              value={animalId}
-              onChange={pickAnimal}
-              placeholder="Type a name or tag"
-              required
-            />
-          </div>
-        )}
+        <fieldset className="grid gap-4 md:col-span-2 md:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold text-ink">The calf</legend>
+          {editing ? null : (
+            <div className="flex flex-col gap-1.5 md:col-span-2">
+              <SearchSelect
+                label="Calf"
+                options={animalOptions}
+                value={animalId}
+                onChange={pickAnimal}
+                placeholder="Type a name or tag"
+                required
+              />
+              <p className="text-sm text-muted">
+                Not on the list?{" "}
+                <Link
+                  href="/admin/cattle?add=1"
+                  className="font-semibold text-action underline underline-offset-2"
+                >
+                  Add a new calf first
+                </Link>
+                .
+              </p>
+              <p className="text-sm text-muted">
+                Only cattle on the farm and not already on a program are listed. A calf that has
+                left, or is not born yet, does not appear.
+              </p>
+            </div>
+          )}
 
-        <Select
-          label="Whose"
-          value={owner}
-          onChange={(event) => setOwner(event.target.value)}
-          options={[
-            { value: OURS, label: "Ours" },
-            ...customers.map((contact) => ({ value: contact.id, label: contact.name })),
-          ]}
-          hint="Owners are the customers in People."
-        />
+          <Select
+            label="Whose"
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            options={[
+              { value: OURS, label: "Ours" },
+              ...customers.map((contact) => ({ value: contact.id, label: contact.name })),
+            ]}
+            hint="Owners are the customers in People."
+          />
+        </fieldset>
 
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-semibold text-ink">Halter</legend>
@@ -263,39 +299,45 @@ export function EnrollForm({
           </div>
         </fieldset>
 
-        <TextInput
-          label="Came on"
-          type="date"
-          value={start}
-          onChange={(event) => setStart(event.target.value)}
-          required
-        />
-        <TextInput
-          label="Going home"
-          type="date"
-          value={pickup}
-          onChange={(event) => setPickup(event.target.value)}
-          hint="Leave blank until it is agreed."
-        />
+        <fieldset className="grid gap-4 md:col-span-2 md:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold text-ink">Her days</legend>
+          <TextInput
+            label="Came on"
+            type="date"
+            value={start}
+            onChange={(event) => setStart(event.target.value)}
+            required
+          />
+          <TextInput
+            label="Going home"
+            type="date"
+            value={pickup}
+            onChange={(event) => setPickup(event.target.value)}
+            hint="Leave blank until it is agreed."
+          />
+        </fieldset>
 
-        <TextInput
-          label="Feed, per day"
-          inputMode="decimal"
-          numeric
-          value={feed}
-          onChange={(event) => setFeed(event.target.value)}
-          placeholder="6.00"
-          hint="Dollars. Leave blank for our own calves."
-        />
-        <TextInput
-          label="Service, per day"
-          inputMode="decimal"
-          numeric
-          value={service}
-          onChange={(event) => setService(event.target.value)}
-          placeholder="25.00"
-          hint="The price for what she is here for."
-        />
+        <fieldset className="grid gap-4 md:col-span-2 md:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold text-ink">Rates per day</legend>
+          <TextInput
+            label="Feed, per day"
+            inputMode="decimal"
+            numeric
+            value={feed}
+            onChange={(event) => setFeed(event.target.value)}
+            placeholder="6.00"
+            hint="Dollars. Leave blank for our own calves."
+          />
+          <TextInput
+            label="Service, per day"
+            inputMode="decimal"
+            numeric
+            value={service}
+            onChange={(event) => setService(event.target.value)}
+            placeholder="25.00"
+            hint="The price for what she is here for."
+          />
+        </fieldset>
 
         <div className="md:col-span-2">
           <Checkbox

@@ -13,10 +13,12 @@ import {
   SERVICE_LABELS,
   type ContactMethod,
   type CustomerContactLog,
+  type GroupService,
   type RequestInput,
   type RequestStatus,
   type ServiceKind,
   type ServiceRequest,
+  groupServiceOf,
 } from "@/lib/service-requests";
 
 export * from "@/lib/service-requests";
@@ -27,6 +29,7 @@ export * from "@/lib/service-requests";
  */
 
 function fromRow(row: typeof serviceRequests.$inferSelect): ServiceRequest {
+  const service = row.kind === "breeding" ? groupServiceOf(row.service) : undefined;
   return {
     id: row.id as Ulid,
     userId: row.userId as Ulid,
@@ -44,6 +47,7 @@ function fromRow(row: typeof serviceRequests.$inferSelect): ServiceRequest {
     ...(row.reply === null ? {} : { reply: row.reply }),
     ...(row.contactedAt === null ? {} : { contactedAt: row.contactedAt }),
     ...(row.groupId === null ? {} : { groupId: row.groupId as Ulid }),
+    ...(service === undefined ? {} : { service }),
     createdAt: row.createdAt,
   };
 }
@@ -74,6 +78,7 @@ export async function createRequest(
       headCount: input.headCount,
       preferredOn: input.preferredOn ?? null,
       notes: input.notes?.trim() || null,
+      service: input.kind === "breeding" ? (input.service ?? null) : null,
       status: "requested",
     })
     .returning();
@@ -127,6 +132,31 @@ export async function allRequests(
     .where(and(eq(serviceRequests.propertyId, propertyId), isNull(serviceRequests.deletedAt)))
     .orderBy(desc(serviceRequests.createdAt));
   return rows.map(fromRow);
+}
+
+/**
+ * The farm changes the service on a breeding ask that is still open (Eli, decision
+ * 60). An ask already in a group keeps the service it was put in with.
+ */
+export async function setRequestService(
+  input: { readonly propertyId: Ulid; readonly id: Ulid; readonly service: GroupService },
+  now: Date,
+  db: Database = database(),
+): Promise<boolean> {
+  const updated = await db
+    .update(serviceRequests)
+    .set({ service: input.service, updatedAt: now })
+    .where(
+      and(
+        eq(serviceRequests.id, input.id),
+        eq(serviceRequests.propertyId, input.propertyId),
+        eq(serviceRequests.kind, "breeding"),
+        isNull(serviceRequests.deletedAt),
+        inArray(serviceRequests.status, [...OPEN_STATUSES]),
+      ),
+    )
+    .returning({ id: serviceRequests.id });
+  return updated.length > 0;
 }
 
 /** The customer takes back a request the farm has not answered yet. */

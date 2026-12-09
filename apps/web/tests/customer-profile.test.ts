@@ -51,6 +51,24 @@ describe("customerProfile", () => {
     expect(profile.nextPickUp).toEqual(new Date("2026-12-14"));
   });
 
+  it("counts a calf at side as here exactly when its dam is", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1"), cow("a2"), cow("a3"), cow("k1"), cow("k2")],
+      groups: [{ ...base, id: "g1", name: "December" }] as never,
+      dropOffs: [
+        drop("d1", { pickUpOn: new Date("2026-12-14"), cows: [{ animalId: "a1", calfId: "k1" }] }),
+      ],
+      // A calf born to a cow who is at home: it is not here.
+      calvings: [{ ...base, id: "cv1", damId: "a3", calfAnimalId: "k2", date: NOW }] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.calvesHere).toBe(1);
+    expect(profile.headHere).toBe(3);
+    expect(profile.herd.some((member) => member.animal.id === "k1")).toBe(false);
+    expect(profile.herd.some((member) => member.animal.id === "k2")).toBe(false);
+  });
+
   it("sends cows home once picked up and remembers when they were last here", () => {
     const records = {
       ...empty,
@@ -59,6 +77,43 @@ describe("customerProfile", () => {
     };
     const [member] = customerProfile({ id: "c1" } as never, records, NOW).herd;
     expect(member?.where).toEqual({ kind: "home", lastHere: new Date("2026-11-28") });
+  });
+
+  it("says when a cow went home on pick-up, calf at side included, not the drop-off day", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1", { status: "departed" }), cow("calf1", { status: "departed" })],
+      dropOffs: [
+        drop("d1", {
+          animalIds: ["a1"],
+          cows: [{ animalId: "a1", calfId: "calf1" }],
+          pickedUpOn: new Date("2026-12-05"),
+        }),
+      ],
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    const cowMember = profile.herd.find((m) => m.animal.id === "a1");
+    const calfMember = profile.herd.find((m) => m.animal.id === "calf1");
+    expect(cowMember?.where).toEqual({
+      kind: "gone",
+      lastHere: new Date("2026-11-28"),
+      wentHome: new Date("2026-12-05"),
+    });
+    // A calf at side is shown with her dam, not as a head of her own.
+    expect(calfMember).toBeUndefined();
+  });
+
+  it("does not count an empty straw line in the semen", () => {
+    const records = {
+      ...empty,
+      semen: [
+        { ...base, id: "s1", ownerContactId: "c1", sireName: "Sam", strawsOnHand: 0 },
+        { ...base, id: "s2", ownerContactId: "c1", sireName: "Rex", strawsOnHand: 3 },
+      ] as never,
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.semen.map((line) => line.sireName)).toEqual(["Rex"]);
+    expect(profile.straws).toBe(3);
   });
 
   it("copes with a customer who has no records at all", () => {

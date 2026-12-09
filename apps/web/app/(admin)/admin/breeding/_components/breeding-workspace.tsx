@@ -40,6 +40,7 @@ import { notHerself, sireCandidates } from "@/lib/sire-candidates";
 
 import { coatResolver } from "@/lib/coat";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { usePedigreeSource } from "@/lib/pedigree-source";
 import { breedingSire, parseSire, sireValue, type SireLookup } from "@/lib/sires";
@@ -116,6 +117,7 @@ export function BreedingWorkspace({
   readonly actorId: Ulid;
 }) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", query);
@@ -153,26 +155,32 @@ export function BreedingWorkspace({
   const { show } = useToast();
 
   const now = useMemo(() => new Date(), []);
-  const season = seasonOf(now);
+  const season = seasonOf(now, gestationDays);
   const label = useMemo(() => labelerFor(contacts), [contacts]);
 
   const rows: CowRow[] = useMemo(() => {
     const inGroups = groupCows({ groups, drops, animals });
     const groupOf = new Map(inGroups.map((entry) => [entry.animal.id, entry]));
-    const season = cowsToBreed({ animals, profiles, breedings, calvings, plans, now }).map(
-      (entry): CowRow => {
-        const grouped = groupOf.get(entry.animal.id);
-        return {
-          animal: entry.animal,
-          name: label(entry.animal),
-          line: grouped === undefined ? entry.line : `${entry.line} · ${grouped.group.name}`,
-          section: "Our cows",
-          plan: entry.plan,
-          group: grouped?.group,
-          plannedKey: planKey(entry.plan) ?? groupPlanKey(grouped?.plan),
-        };
-      },
-    );
+    const season = cowsToBreed({
+      animals,
+      profiles,
+      breedings,
+      calvings,
+      plans,
+      now,
+      defaultGestationDays: gestationDays,
+    }).map((entry): CowRow => {
+      const grouped = groupOf.get(entry.animal.id);
+      return {
+        animal: entry.animal,
+        name: label(entry.animal),
+        line: grouped === undefined ? entry.line : `${entry.line} · ${grouped.group.name}`,
+        section: "Our cows",
+        plan: entry.plan,
+        group: grouped?.group,
+        plannedKey: planKey(entry.plan) ?? groupPlanKey(grouped?.plan),
+      };
+    });
     const ours = new Set(season.map((row) => row.animal.id));
     const customers = inGroups
       .filter((entry) => entry.drop !== undefined && !ours.has(entry.animal.id))
@@ -189,7 +197,7 @@ export function BreedingWorkspace({
         plannedKey: groupPlanKey(entry.plan),
       }));
     return [...season, ...customers];
-  }, [animals, profiles, breedings, calvings, plans, groups, drops, label, now]);
+  }, [animals, profiles, breedings, calvings, plans, groups, drops, label, now, gestationDays]);
 
   const [cowId, setCowId] = useState<Ulid | undefined>();
   // Undefined means "whatever her plan says", so picking a planned cow shows
@@ -283,6 +291,10 @@ export function BreedingWorkspace({
           sireHorn: hornOf(sireRef),
           damHorn: hornOf(damRef),
           source,
+          sireCustomer:
+            sireRef.kind === "animal" &&
+            animals.find((animal) => animal.id === sireRef.id)?.ownership === "client",
+          damCustomer: cow?.animal.ownership === "client",
         });
 
   // The list's screening is the rule; the pairing's refusal says it in words.

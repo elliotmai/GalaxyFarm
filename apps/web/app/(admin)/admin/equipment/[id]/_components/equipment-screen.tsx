@@ -7,9 +7,10 @@ import { useMemo, useState } from "react";
 import {
   Button,
   EmptyState,
+  HeroStat,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
   Tabs,
   useConfirmDelete,
   useToast,
@@ -26,6 +27,7 @@ import {
   meterReadingSchema,
   type Equipment,
   type FuelLog,
+  type MaintenanceDue,
   type MaintenanceLog,
   type MaintenanceRule,
   type MeterReading,
@@ -35,6 +37,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 import { formatDate, line, meterAt, num } from "./equipment-format";
+import { KitList, KitRow } from "../../_components/kit-controls";
 import { MachineForm } from "../../_components/machine-form";
 import { useMachineRemoval } from "../../_components/machine-removal";
 import { FuelForm, MeterForm, RuleForm, ServiceForm } from "./equipment-forms";
@@ -81,6 +84,42 @@ type Panel =
     }
   | { readonly kind: "fuel"; readonly editing?: FuelLog }
   | { readonly kind: "machine" };
+
+/** The hero: the hour meter if the machine has one, else the mileage. */
+function meterHero(
+  readings: readonly MeterReading[],
+  hours: number | undefined,
+  miles: number | undefined,
+): { label: string; value: string; sub: string } | undefined {
+  const kind = hours !== undefined ? "hours" : miles !== undefined ? "miles" : undefined;
+  if (kind === undefined) return undefined;
+  const latest = readings
+    .filter((reading) => reading.kind === kind)
+    .sort((left, right) => right.readOn.getTime() - left.readOn.getTime())[0];
+  return {
+    label: kind === "hours" ? "Hour meter" : "Odometer",
+    value: `${num(kind === "hours" ? (hours ?? 0) : (miles ?? 0), 1)} ${kind === "hours" ? "h" : "mi"}`,
+    sub: latest === undefined ? "Not read yet" : `Last read ${formatDate(latest.readOn)}`,
+  };
+}
+
+/** One service rule's number: what is left, or how far past it is. */
+function serviceLine(entry: MaintenanceDue, hours: number | undefined, miles: number | undefined) {
+  if (entry.reason === "hours" && entry.dueAtHours !== undefined && hours !== undefined) {
+    const diff = entry.dueAtHours - hours;
+    return entry.overdue ? `Overdue by ${num(-diff, 1)} hours` : `${num(diff, 1)} hours to go`;
+  }
+  if (entry.reason === "miles" && entry.dueAtMiles !== undefined && miles !== undefined) {
+    const diff = entry.dueAtMiles - miles;
+    return entry.overdue ? `Overdue by ${num(-diff)} miles` : `${num(diff)} miles to go`;
+  }
+  if (entry.dueAt !== undefined) {
+    return entry.overdue
+      ? `Overdue since ${formatDate(entry.dueAt)}`
+      : `Due ${formatDate(entry.dueAt)}`;
+  }
+  return undefined;
+}
 
 export function EquipmentScreen({
   equipmentId,
@@ -160,11 +199,15 @@ export function EquipmentScreen({
   if (machine === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that machine" />
         <EmptyState
           title="No machine here"
           detail="Nothing on this device has that id. It may have been deleted — deleted records are restorable from Trash for thirty days."
           action={
-            <Link href="/admin/equipment" className="text-action underline">
+            <Link
+              href="/admin/equipment"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the fleet
             </Link>
           }
@@ -295,6 +338,7 @@ export function EquipmentScreen({
     rule === undefined ? undefined : () => record(rule);
 
   const common = { machine, propertyId, actorId, onClose: close };
+  const hoursOrMiles = meterHero(readings, hours, miles);
 
   /** The tiles, said once as facts: only what has been written down. */
   const facts = line(
@@ -322,9 +366,10 @@ export function EquipmentScreen({
               {/* In service is the normal state and says nothing; anything else
                   is the first thing about the machine. */}
               {machine.status === "in_service" ? null : (
-                <Pill tone="danger" dot={machine.status === "down"}>
-                  {machine.status.replace(/_/g, " ")}
-                </Pill>
+                <StatusChip
+                  kind={machine.status === "down" ? "danger" : "withheld"}
+                  label={machine.status.replace(/_/g, " ")}
+                />
               )}
               {facts === "" ? null : <span className="text-sm text-muted">{facts}</span>}
             </span>
@@ -356,6 +401,33 @@ export function EquipmentScreen({
         </ul>
       )}
 
+      {/* The meter that decides when the next service is, read as one number,
+          with the date it was last written down. */}
+      {hoursOrMiles === undefined ? null : (
+        <HeroStat label={hoursOrMiles.label} value={hoursOrMiles.value} sub={hoursOrMiles.sub} />
+      )}
+      {/* Every service rule that has a meter behind it, as the number left to
+          go; late ones say how late, in the danger colour and with the word. */}
+      {due.length === 0 ? null : (
+        <KitList label="Service meters">
+          {due.map((entry) => (
+            <KitRow
+              key={entry.rule.id}
+              title={entry.rule.task}
+              line={serviceLine(entry, hours, miles)}
+              chip={
+                entry.overdue ? (
+                  <StatusChip kind="danger" label="Overdue" />
+                ) : (
+                  <StatusChip kind="due" label="Due" />
+                )
+              }
+              onOpen={() => record(entry.rule)}
+              openLabel={`Record ${entry.rule.task}`}
+            />
+          ))}
+        </KitList>
+      )}
       <Tabs tabs={TABS} label="This machine" activeTab={tab} onTabChange={setTab}>
         {(active) =>
           active === "meters" ? (

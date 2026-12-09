@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useId, useMemo, useState } from "react";
 
@@ -9,7 +9,7 @@ import {
   Checkbox,
   Modal,
   optionLabel,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -56,6 +56,7 @@ import {
 
 import { headCountOn, type Flock, type FlockAdjustment } from "@galaxy-farm/module-poultry";
 
+import { TypeForm } from "@/app/(admin)/admin/feed/_components/feed-forms";
 import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { describeLine, describePlanLine, mixedUnitFeed, nameList } from "@/lib/feed-lines";
 import { useMutations } from "@/lib/local/mutations";
@@ -193,9 +194,9 @@ export function PlanRows({
             ]}
             chip={
               !plan.active ? (
-                <Pill tone="neutral">Off</Pill>
+                <StatusChip kind="neutral" label="Off" />
               ) : isTotal(plan) && animalsOf(plan).length + flocksOf(plan).length > 1 ? (
-                <Pill tone="action">Together</Pill>
+                <StatusChip kind="info" label="Together" />
               ) : undefined
             }
             label={`Edit ${plan.name}`}
@@ -351,6 +352,8 @@ export function FeedingPlanEditor({
   const formId = useId();
   const placesId = useId();
   const editing = plan !== undefined;
+  /** The feed form opened from inside this plan; the plan's draft stays put under it. */
+  const [addingFeed, setAddingFeed] = useState(false);
 
   const firstSpecies: Species =
     plan?.species ??
@@ -497,7 +500,7 @@ export function FeedingPlanEditor({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -690,9 +693,15 @@ export function FeedingPlanEditor({
         {offered.length === 0 ? (
           <p className="text-sm text-danger">
             No feed for {speciesWord} in the catalog yet.{" "}
-            <Link href="/admin/feed?view=shed" className="underline underline-offset-2">
+            {/* Opens the feed form over this one. Leaving for the shed would
+                throw away everything typed into the plan. */}
+            <button
+              type="button"
+              onClick={() => setAddingFeed(true)}
+              className="underline underline-offset-2"
+            >
               Add one in the shed
-            </Link>{" "}
+            </button>{" "}
             — {FEED_CATEGORY_INFO[firstCategoryFor(species)].label.toLowerCase()}, for example.
           </p>
         ) : null}
@@ -816,6 +825,11 @@ export function FeedingPlanEditor({
           </p>
         )}
       </form>
+      {/* Outside the plan's form: a submit in the feed form must not also
+          submit the plan. */}
+      {addingFeed ? (
+        <TypeForm propertyId={propertyId} actorId={actorId} onClose={() => setAddingFeed(false)} />
+      ) : null}
     </Modal>
   );
 }

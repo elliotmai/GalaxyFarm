@@ -5,7 +5,7 @@ import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
-import { Button, Modal } from "@galaxy-farm/ui";
+import { Button, Modal, StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
 
 /**
  * The few pieces every Kit screen is built from (spec §8).
@@ -336,4 +336,27 @@ export function KitGauge({ value, danger }: { readonly value: number; readonly d
       />
     </span>
   );
+}
+
+const TONE_KIND: Readonly<Record<Tone, StatusKind>> = {
+  danger: "danger",
+  action: "due",
+  calm: "done",
+  neutral: "neutral",
+  identity: "info",
+};
+
+/**
+ * A status on a Kit row, drawn as a StatusChip (word, icon and colour). Takes
+ * the old `Pill` tone names so a row can say what it is in one place; the word
+ * is the children, so it stays readable with no colour at all.
+ */
+export function StatusPill({
+  tone = "neutral",
+  children,
+}: {
+  readonly tone?: Tone | undefined;
+  readonly children: string;
+}) {
+  return <StatusChip kind={TONE_KIND[tone]} label={children} />;
 }

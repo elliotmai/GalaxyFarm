@@ -33,6 +33,8 @@ import {
 } from "@/lib/request-store";
 import { writeRecords, type WriteOutcome } from "@/lib/server-write";
 import {
+  OPEN_STATUSES,
+  SERVICE_LABELS,
   requestProblem,
   type ContactMethod,
   type CustomerContactLog,
@@ -73,6 +75,42 @@ export interface OwnerCard {
   /** Has this owner been in a group before? */
   readonly returning: boolean;
   readonly match?: OwnerMatch | undefined;
+}
+
+/** Asks the farm has not answered, for the Today screen's "Needs you". */
+export interface OpenAskSummary {
+  readonly count: number;
+  /** One line per ask: "Pat Test · Breeding, 5 head". Read in the order they came in. */
+  readonly lines: readonly string[];
+  /** The read failed; the screen says nothing rather than "no requests". */
+  readonly unavailable: boolean;
+}
+
+/** Never rejects through the page: a failed read is reported on the summary. */
+export async function openAskSummary(
+  propertyId: Ulid,
+  db: Database = database(),
+): Promise<OpenAskSummary> {
+  try {
+    const [asks, contacts] = await Promise.all([
+      allRequests(propertyId, db),
+      repositoryFor<Contact>(db, "contacts").list({ propertyId }),
+    ]);
+    const open = asks
+      .filter((ask) => (OPEN_STATUSES as readonly string[]).includes(ask.status))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    return {
+      count: open.length,
+      lines: open.map((ask) => {
+        const who = contacts.find((contact) => contact.id === ask.contactId)?.name ?? "A customer";
+        return `${who} · ${SERVICE_LABELS[ask.kind]}, ${ask.headCount} head`;
+      }),
+      unavailable: false,
+    };
+  } catch (error) {
+    console.error("[today:asks]", error);
+    return { count: 0, lines: [], unavailable: true };
+  }
 }
 
 export interface CustomersBoard {
@@ -155,6 +193,8 @@ export interface AddToGroupInput {
   readonly service: GroupService;
   readonly ownerPullsCidrs?: boolean | undefined;
   readonly cows: readonly GroupCowPlan[];
+  /** How many head they are bringing, as asked on the request. */
+  readonly expectedHead?: number | undefined;
   readonly droppedOffOn: Date;
   readonly pickUpOn?: Date | undefined;
   readonly breedingOn?: Date | undefined;
@@ -248,6 +288,7 @@ export async function addToGroup(
     // Cows only: a calf at side is on her plan below, one head with her, and
     // comes and goes with her (Eli, 2026-12-02).
     animalIds: input.cows.map((cow) => cow.animalId),
+    ...(input.expectedHead === undefined ? {} : { expectedHead: input.expectedHead }),
     service: input.service,
     ...(input.service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
     ...(onSite ? { breedingOn: input.breedingOn, site: input.site!.trim() } : {}),
@@ -339,13 +380,19 @@ export function customerByHandProblem(input: CustomerByHandInput): string | unde
  * sign-up into this owner, and they then see these cows.
  */
 export async function addCustomerByHand(
-  input: CustomerByHandInput,
+  rawInput: CustomerByHandInput,
   now: Date,
   db: Database = database(),
 ): Promise<
   | { readonly ok: true; readonly ownerId: Ulid; readonly existing: boolean }
   | { readonly ok: false; readonly error: string }
 > {
+  // A breeding ask needs a drop-off service (decision 60). The by-hand form does not
+  // ask for one, so it takes the same default the customer form pre-selects.
+  const input: CustomerByHandInput =
+    rawInput.ask.kind === "breeding" && rawInput.ask.service === undefined
+      ? { ...rawInput, ask: { ...rawInput.ask, service: "full" } }
+      : rawInput;
   const problem = customerByHandProblem(input);
   if (problem !== undefined) return { ok: false, error: problem };
   const name = input.name.trim();

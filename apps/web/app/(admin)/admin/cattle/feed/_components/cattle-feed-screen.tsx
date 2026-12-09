@@ -8,7 +8,7 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
+  StatusChip,
   PlusIcon,
   Section,
   Select,
@@ -55,6 +55,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+import { amountWords } from "@/lib/feed-lines";
 
 /**
  * What the cattle get fed (spec §5.1, §5.3, issue #18).
@@ -212,7 +213,7 @@ export function CattleFeedScreen({
         {/* Every species' rations, the shed and today's feedings live on
             Farm › Feed; this screen stays the cattle view of the same plans. */}
         <Link
-          href="/admin/feed?view=plan"
+          href="/admin/feed#view=plan"
           className="inline-flex min-h-target items-center self-start text-sm font-medium text-action underline-offset-2 hover:underline"
         >
           All species: Farm › Feed › Plan
@@ -250,16 +251,14 @@ export function CattleFeedScreen({
                   notes={plan.lines
                     .map(
                       (line) =>
-                        `${line.amount.amount} ${line.amount.unit} ${nameOfFeed(line.feedTypeId)}, ${line.frequency.replace(/_/g, " ")}`,
+                        `${amountWords(line.amount.amount, line.amount.unit)} ${nameOfFeed(line.feedTypeId)}, ${line.frequency.replace(/_/g, " ")}`,
                     )
                     .join(" · ")}
                   chip={
                     plan.active ? (
-                      <Pill tone="calm" dot>
-                        Feeding
-                      </Pill>
+                      <StatusChip kind="done" label="Feeding" />
                     ) : (
-                      <Pill tone="neutral">Off</Pill>
+                      <StatusChip kind="neutral" label="Off" />
                     )
                   }
                 />
@@ -329,7 +328,9 @@ export function CattleFeedScreen({
                       `by the ${feed.unit.replace(/_/g, " ")}`,
                       feed.estWeightLbPerUnit !== undefined && `${feed.estWeightLbPerUnit} lb each`,
                     )}
-                    chip={feed.active ? undefined : <Pill tone="neutral">Not stocked</Pill>}
+                    chip={
+                      feed.active ? undefined : <StatusChip kind="withheld" label="Not stocked" />
+                    }
                   />
                 ))}
               </Rows>

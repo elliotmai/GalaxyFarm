@@ -16,3 +16,4 @@ export * from "./domain/entities.js";
 export * from "./domain/schedule.js";
 export * from "./domain/barn-day.js";
 export * from "./domain/billing.js";
+export * from "./domain/portal-forms.js";

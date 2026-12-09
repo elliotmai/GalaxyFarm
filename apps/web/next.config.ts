@@ -9,6 +9,8 @@ import type { NextConfig } from "next";
  * the domain packages stay plain TypeScript with no build step of their own.
  */
 const nextConfig: NextConfig = {
+  // Lets several dev servers share one checkout (each takes its own folder).
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   reactStrictMode: true,
   transpilePackages: [
     "@galaxy-farm/core",

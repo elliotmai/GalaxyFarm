@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import {
   Button,
+  Callout,
   Checkbox,
   EmptyState,
   Modal,
@@ -28,20 +29,32 @@ import {
   bredInGroup,
   byTag,
   calvesAtSide,
+  cowsStillHere,
   dropHead,
+  pickUpTally,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
   SEMEN_SOURCE_LABELS,
   type BreedingGroup,
+  type GroupCowPlan,
   type GroupDropOff,
   unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { AnimalEditor } from "@/app/_components/animal-editor";
 import { animalHref } from "@/lib/animal-slug";
 import { ownerNamesOf } from "@/lib/cattle-names";
+import { pickupReadyDraft } from "@/lib/customer-draft";
 import { HeadStepper } from "@/app/_components/head-stepper";
+import { contactPickerLabels, findDuplicateContacts } from "@/lib/contact-duplicates";
+import {
+  DropOffForm,
+  type DropCow,
+  type DropOffValues,
+  type DropStraw,
+} from "@/app/(admin)/admin/cattle/_shared/drop-off-form";
 import {
   HerdIdentityFields,
   identityFields,
@@ -54,13 +67,15 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
-import { cowLabel, formatDay, ownerCowLabel } from "./format";
+import { cowLabel, cowLabelIn, formatDay, ownerCowLabel } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
+import { PickUpSheet } from "./pickup-sheet";
 
 /**
  * Who is in the group: each owner's drop-off and their cattle by tag, the
  * farm's own cows ticked in, and the feeding plan that keeps them all fed.
  */
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup }) {
   const [adding, setAdding] = useState(false);
   const [ourQuery, setOurQuery] = useState("");
@@ -215,6 +230,12 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const invoicing = useInvoicing(api.propertyId, api.actorId);
   const owner = api.contacts.find((contact) => contact.id === drop.ownerId);
   const all = api.animals.filter((animal) => drop.animalIds.includes(animal.id)).sort(byTag);
+  // Cows already home stay listed on the drop-off, but are not counted as here.
+  const hereIds = new Set<Ulid>(cowsStillHere(drop));
+  const stillHere = hereIds.size;
+  const home = stillHere < drop.animalIds.length;
+  // Head count, unidentified ones included: a cow home is picked up, the rest are here.
+  const tally = pickUpTally(drop);
   const expected = all.filter((animal) => animal.status === "expected");
   const cows = all.filter((animal) => animal.status !== "expected");
   const onSite = drop.service === "on_site";
@@ -255,7 +276,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const known = new Set(
     cows.flatMap((cow) => (cow.tagNumber === undefined ? [] : [cow.tagNumber])),
   );
-  const untagged = cows.filter((cow) => cow.tagNumber === undefined);
+  const untagged = cows.filter((cow) => cow.tagNumber === undefined && hereIds.has(cow.id));
+  // The pick-up note names only the cows still on the place, never one already home.
+  const herePickUp = cows.filter((cow) => hereIds.has(cow.id));
   const taggingCow = cows.find((cow) => cow.id === tagging);
   const editingCow = api.animals.find((animal) => animal.id === editing);
   const onFile = api.returningFor(drop.ownerId).sort(byTag);
@@ -299,14 +322,10 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     else show({ message: "Could not build the invoice", tone: "danger" });
   }
 
-  async function pickUp() {
-    await api.pickUp(drop, new Date());
-    show({
-      message: `${owner?.name ?? "Owner"}'s cattle picked up`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoPickUp(drop) },
-    });
-  }
+  // The pick-up sheet: the day they went home, and which cows did.
+  const [pickingUp, setPickingUp] = useState(false);
+  // A pick-up note the owner can read and send (Eli, 2026-12-07); nothing is sent from here.
+  const [noting, setNoting] = useState(false);
 
   return (
     <article className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
@@ -316,8 +335,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           <p className="text-sm text-muted">
             {phone === undefined ? null : (
               <>
-                <a className="text-ink underline" href={`tel:${phone}`}>
-                  {phone}
+                <a
+                  className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-ink underline"
+                  href={phoneHref("tel", phone)}
+                >
+                  {formatPhone(phone)}
                 </a>
                 {" · "}
               </>
@@ -332,13 +354,23 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 : drop.pickUpOn !== undefined
                   ? ` · pick up ${formatDay(drop.pickUpOn)}`
                   : ""}
+            {onSite || drop.pickedUpOn !== undefined || !home
+              ? ""
+              : ` · ${tally.picked} of ${tally.head} picked up`}
           </p>
         </div>
         {drop.pickedUpOn === undefined ? (
           onSite ? (
             <Button onClick={() => void finishVisit()}>Breeding day done</Button>
           ) : cows.length === 0 ? null : (
-            <Button onClick={() => void pickUp()}>Picked up</Button>
+            <>
+              {drop.pickUpOn === undefined || cows.length === 0 ? null : (
+                <Button variant="ghost" onClick={() => setNoting((on) => !on)}>
+                  {noting ? "Hide the note" : "Pick-up note"}
+                </Button>
+              )}
+              <Button onClick={() => setPickingUp(true)}>Picked up</Button>
+            </>
           )
         ) : onSite ? null : (
           <Button variant="ghost" onClick={() => void api.undoPickUp(drop)}>
@@ -347,7 +379,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         )}
       </header>
 
-      {all.length === 0 ? null : (
+      {/* Same gate as the pick-up sheet: the invoice waits until every head is identified and home. */}
+      {all.length === 0 || (existingDraft === undefined && drop.pickedUpOn === undefined) ? null : (
         <div>
           {existingDraft === undefined ? (
             <Button variant="ghost" busy={busy} onClick={() => void buildInvoice()}>
@@ -355,7 +388,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             </Button>
           ) : (
             <Link
-              className="text-sm font-semibold text-action underline underline-offset-2"
+              className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-sm font-semibold text-action underline underline-offset-2"
               href={`/admin/cattle/invoices?draft=${existingDraft.id}`}
             >
               Open invoice draft
@@ -389,11 +422,11 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {cows.length === 0 ? null : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">
-            <span className="font-semibold text-ink tabular-nums">{cows.length} head</span>
+            <span className="font-semibold text-ink tabular-nums">{tally.here} head</span>
             {untagged.length === 0 ? " here" : ` here, ${untagged.length} still without a tag`}
           </p>
           <ul className="flex flex-wrap gap-2" aria-label={`${owner?.name ?? "Their"} cattle`}>
-            {cows.map((cow) =>
+            {herePickUp.map((cow) =>
               cow.tagNumber === undefined && drop.pickedUpOn === undefined ? (
                 <li key={cow.id}>
                   <button
@@ -416,7 +449,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                     type="button"
                     onClick={() => setEditing(cow.id)}
                     aria-label={`Edit ${cowLabel(cow)}`}
-                    className="flex focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                    className="flex min-h-target min-w-target items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
                   >
                     <EarTag animal={cow} />
                   </button>
@@ -460,7 +493,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                       href={animalHref(animal)}
                       className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                     >
-                      {cowLabel(animal)}
+                      {cowLabelIn(animal, api.animals)}
                     </Link>
                     <span className="text-muted">
                       {" "}
@@ -541,8 +574,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </legend>
           {onFile.length === 0 ? null : (
             <div className="flex flex-col gap-2">
-              <ReturningPicker cows={onFile} chosen={backAgain} onChange={setBackAgain} />
-              <div>
+              <ReturningPicker
+                cows={onFile}
+                herd={api.animals}
+                chosen={backAgain}
+                onChange={setBackAgain}
+              />
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="secondary"
                   busy={busy}
@@ -551,6 +589,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                 >
                   {backAgain.size === 0 ? "These came" : `These ${backAgain.size} came`}
                 </Button>
+                {backAgain.size === 0 ? (
+                  <span className="text-sm text-muted">Tick the cows that have come back.</span>
+                ) : null}
               </div>
             </div>
           )}
@@ -685,6 +726,19 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           onClose={() => setCalfSheet(undefined)}
         />
       )}
+      {noting && drop.pickUpOn !== undefined && herePickUp.length > 0 ? (
+        <div className="mt-2">
+          <CustomerDraftButtons
+            email={owner?.emails[0]?.address}
+            draft={pickupReadyDraft({
+              ownerName: owner?.name ?? "there",
+              cows: herePickUp.map((cow) => cowLabel(cow)),
+              pickUpOn: formatDay(drop.pickUpOn),
+            })}
+          />
+        </div>
+      ) : null}
+      {pickingUp ? <PickUpSheet api={api} drop={drop} onClose={() => setPickingUp(false)} /> : null}
     </article>
   );
 }
@@ -695,10 +749,13 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
  */
 function ReturningPicker({
   cows,
+  herd,
   chosen,
   onChange,
 }: {
   cows: readonly Animal[];
+  /** Every animal on file, so a tag two of them share is told apart by color. */
+  herd: readonly Animal[];
   chosen: ReadonlySet<Ulid>;
   onChange: (next: ReadonlySet<Ulid>) => void;
 }) {
@@ -716,7 +773,7 @@ function ReturningPicker({
         {shown.map((cow) => (
           <Checkbox
             key={cow.id}
-            label={cowLabel(cow)}
+            label={cowLabelIn(cow, herd)}
             checked={chosen.has(cow.id)}
             onChange={(event) => {
               const next = new Set(chosen);
@@ -858,42 +915,101 @@ function AddOwner({
   const { show } = useToast();
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
-  const [droppedOffOn, setDroppedOffOn] = useState(toDateInput(group.startsOn));
-  const [pickUpOn, setPickUpOn] = useState("");
-  const [head, setHead] = useState(1);
   const [busy, setBusy] = useState(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
+  const customerLabels = contactPickerLabels(customers);
   const existing = api.contacts.find((contact) => contact.id === owner);
+  const name = existing?.name ?? owner.trim();
+  // A new name, or a phone already on someone's card, may be somebody on file.
+  const duplicates =
+    existing === undefined && name !== ""
+      ? findDuplicateContacts(
+          { name, phones: phone.trim() === "" ? [] : [phone] },
+          api.contacts.filter((contact) => contact.deletedAt === undefined),
+          (contact) => ({ name: contact.name, phones: contact.phones.map((p) => p.number) }),
+        )
+      : [];
+  // Their cows on file: ticked when they are expected, "Here before" when they went home.
+  const theirCows: DropCow[] =
+    existing === undefined
+      ? []
+      : api.animals
+          .filter(
+            (animal) =>
+              animal.ownerId === existing.id &&
+              animal.ownership === "client" &&
+              animal.deletedAt === undefined,
+          )
+          .map((animal) => ({
+            id: animal.id,
+            label: ownerCowLabel(animal, api.contacts),
+            sub: animal.status === "departed" ? "Here before" : undefined,
+            defaultOn: animal.status === "expected",
+            color: animal.color,
+            tag:
+              animal.tagNumber === undefined
+                ? undefined
+                : { number: animal.tagNumber, color: animal.tagColor },
+          }));
+  const straws: DropStraw[] = api.tank.map((straw) => ({
+    id: straw.id,
+    sireName: straw.sireName,
+    strawsOnHand: straw.strawsOnHand,
+    ...(straw.ownerContactId === undefined
+      ? {}
+      : { ownerName: api.contacts.find((c) => c.id === straw.ownerContactId)?.name ?? "" }),
+  }));
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const name = existing?.name ?? owner.trim();
-    const dropped = fromDateInput(droppedOffOn);
-    if (name === "" || dropped === undefined) return;
+  async function submit(values: DropOffValues) {
+    if (name === "") return;
+    const dropped =
+      values.service === "on_site"
+        ? fromDateInput(values.breedingOn)
+        : fromDateInput(values.droppedOffOn);
+    if (dropped === undefined) {
+      show({ message: "Give the day they come", tone: "danger" });
+      return;
+    }
+    if (existing?.doNotBook === true) return;
+    const cows: GroupCowPlan[] = values.cows.map((cow) => ({
+      animalId: cow.animalId as Ulid,
+      ...(cow.sireName.trim() === "" ? {} : { sireName: cow.sireName.trim() }),
+      ...(cow.semenSource === "" ? {} : { semenSource: cow.semenSource }),
+      ...(cow.semenSource === "stock" && cow.semenInventoryId !== ""
+        ? { semenInventoryId: cow.semenInventoryId as Ulid }
+        : {}),
+      ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
+    }));
     setBusy(true);
     const result = await api.addDropOff({
       ownerId: existing?.id as Ulid | undefined,
       ownerName: name,
       phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
       droppedOffOn: dropped,
-      pickUpOn: fromDateInput(pickUpOn),
-      head,
+      pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
+      head: values.head,
+      service: values.service,
+      ownerPullsCidrs: values.ownerPullsCidrs,
+      breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
+      site: values.service === "on_site" ? values.site.trim() : undefined,
+      cows,
     });
     setBusy(false);
     if (!result.ok) {
       show({ message: "Could not add the owner", tone: "danger" });
       return;
     }
-    show({ message: `${name} bringing ${head} head to ${group.name}`, tone: "success" });
+    show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
     onDone();
   }
 
   return (
     <Modal
       title="Add owner"
-      description="Who is coming and how many head. When they arrive, pick which cattle they brought from their card."
+      description="Who is coming, what the farm does, and which of their cows are coming. Cows they bring who are not on file yet are picked at the trailer."
       onClose={onDone}
+      size="wide"
       footer={
         <>
           <Button type="submit" form={formId} variant="primary" busy={busy}>
@@ -903,50 +1019,58 @@ function AddOwner({
         </>
       }
     >
-      <form
-        id={formId}
-        onSubmit={(event) => void submit(event)}
-        className="flex flex-col gap-density"
-      >
-        <SearchSelect
-          label="Owner"
-          value={owner}
-          onChange={setOwner}
-          placeholder="Choose, or type first and last name"
-          options={customers.map((contact) => ({ value: contact.id, label: contact.name }))}
-          allowCustom={(typed) => `New owner: ${typed}`}
-          required
-        />
-        {existing === undefined ? (
-          <TextInput
-            label="Phone"
-            type="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        ) : existing.doNotBook === true ? (
-          <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
-            {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
-          </p>
-        ) : null}
-        <HeadStepper label="How many head" value={head} min={1} onChange={setHead} />
-        <div className="grid grid-cols-2 gap-density">
-          <TextInput
-            label="Dropping off"
-            type="date"
-            value={droppedOffOn}
-            onChange={(event) => setDroppedOffOn(event.target.value)}
-            required
-          />
-          <TextInput
-            label="Picking up"
-            hint="If they said."
-            type="date"
-            value={pickUpOn}
-            onChange={(event) => setPickUpOn(event.target.value)}
-          />
-        </div>
-      </form>
+      <DropOffForm
+        key={existing?.id ?? "new"}
+        formId={formId}
+        cows={theirCows}
+        straws={straws}
+        defaultDrop={toDateInput(group.startsOn)}
+        defaultHead={Math.max(1, theirCows.filter((cow) => cow.defaultOn).length)}
+        onSubmit={(values) => void submit(values)}
+        above={
+          <>
+            <SearchSelect
+              label="Owner"
+              value={owner}
+              onChange={setOwner}
+              placeholder="Choose, or type first and last name"
+              options={customers.map((contact) => ({
+                value: contact.id,
+                label: customerLabels.get(contact.id) ?? contact.name,
+              }))}
+              allowCustom={(typed) => `New owner: ${typed}`}
+              required
+            />
+            {existing === undefined ? (
+              <>
+                <TextInput
+                  label="Phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+                {duplicates.length === 0 ? null : (
+                  <Callout tone="action" title={`Looks like ${duplicates[0]!.name} is on file`}>
+                    <span className="flex flex-col gap-2">
+                      Same name or phone as someone already on the list. Use their card instead of
+                      making a second one.
+                      {duplicates.map((dup) => (
+                        <Button key={dup.id} onClick={() => setOwner(dup.id)}>
+                          Use {dup.name}
+                        </Button>
+                      ))}
+                    </span>
+                  </Callout>
+                )}
+              </>
+            ) : existing.doNotBook === true ? (
+              <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
+                {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
+              </p>
+            ) : null}
+          </>
+        }
+      />
     </Modal>
   );
 }
@@ -1049,9 +1173,7 @@ function NewCow({
           onChange={(event) => setTag(event.target.value)}
           autoFocus
         />
-        {tag.trim() === "" ? null : (
-          <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
-        )}
+        <TagColorPicker label="Tag color" value={tagColor} onChange={setTagColor} />
         <HerdIdentityFields
           idPrefix={`${formId}-identity`}
           value={identity}
@@ -1320,7 +1442,7 @@ function Feeding({ api }: { api: GroupApi }) {
   const head = new Set(
     api.drops
       .filter((drop) => drop.pickedUpOn === undefined && drop.service !== "on_site")
-      .flatMap((drop) => drop.animalIds)
+      .flatMap((drop) => cowsStillHere(drop))
       .filter((id) => {
         const animal = api.animals.find((candidate) => candidate.id === id);
         return animal?.status === "boarding" || animal?.status === "active";
@@ -1391,7 +1513,7 @@ function Feeding({ api }: { api: GroupApi }) {
               options={TIMES_OF_DAY.map((time) => ({ value: time, label: TIME_WORDS[time] }))}
             />
           </div>
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="primary"
               busy={busy}
@@ -1400,6 +1522,11 @@ function Feeding({ api }: { api: GroupApi }) {
             >
               Feed {head} head, {head * LBS_PER_HEAD} lb a day
             </Button>
+            {zoneId === "" || feedTypeId === "" ? (
+              <span className="text-sm text-muted">
+                Choose where they graze and what they are fed first.
+              </span>
+            ) : null}
           </div>
         </div>
       )}

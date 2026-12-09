@@ -50,6 +50,7 @@ export default async function BusinessPage() {
   const asks = board.value.owners.flatMap((owner) => owner.asks);
   return (
     <BusinessScreen
+      propertyId={actor.propertyId}
       group={group.value}
       groupUnavailable={group.unavailable}
       toContact={asks.filter((ask) => ask.status === "requested").length}

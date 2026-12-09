@@ -1,18 +1,20 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
   Button,
   EmptyState,
   Modal,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -39,6 +41,7 @@ import {
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { careRecordsFor } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Vet and medicine (spec §5.8).
@@ -62,6 +65,8 @@ export const PET_HEALTH_LABELS: Readonly<Record<HealthRecordType, string>> = {
   exam: "Check-up",
   injury: "Injury",
   deworming: "Worming",
+  farrier: "Farrier",
+  dental: "Dental",
 };
 
 interface Draft {
@@ -80,7 +85,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
   return {
     animalId,
     type,
-    date: new Date().toISOString().slice(0, 10),
+    date: todayInput(),
     product: "",
     vetContactId: "",
     administeredBy: "",
@@ -93,7 +98,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /** A record as `healthRecordSchema` wants it, from either form's draft. */
 function fields(source: Draft) {
@@ -116,7 +121,12 @@ function fields(source: Draft) {
 /** §4.5 clause 2: on the field, not in a banner. */
 function fieldErrors(error: CrudError): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { animalId: "Could not save. Check the fields and try again." };
 }
 
@@ -143,7 +153,11 @@ export function PetHealthPanel({
   readonly actorId: Ulid;
 }) {
   const [editing, setEditing] = useState<HealthRecord | undefined>();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useHashTab<string>(
+    "pet",
+    ["all", ...pets.map((pet) => pet.id as string)],
+    "all",
+  );
   /** Whether the visit form is open — a side panel, so the history stays put. */
   const [recording, setRecording] = useState(false);
 
@@ -191,9 +205,11 @@ export function PetHealthPanel({
                     {need.label} · {formatDate(need.dueOn)}
                   </span>
                 </span>
-                <Pill tone={need.status === "overdue" ? "danger" : "action"} dot>
-                  {need.status === "overdue" ? "overdue" : `in ${need.daysUntil}d`}
-                </Pill>
+                {need.status === "overdue" ? (
+                  <StatusChip kind="overdue" label="overdue" />
+                ) : (
+                  <StatusChip kind="due" label={`in ${need.daysUntil}d`} />
+                )}
               </li>
             ))}
           </ul>
@@ -291,6 +307,7 @@ export function RecordVisit({
   contacts,
   petId,
   type,
+  types = HEALTH_RECORD_TYPES,
   propertyId,
   actorId,
   onClose,
@@ -299,6 +316,8 @@ export function RecordVisit({
   readonly contacts: readonly Contact[];
   readonly petId?: Ulid | undefined;
   readonly type?: HealthRecordType | undefined;
+  /** What the visit can be, when a species has its own list (a horse's farrier). */
+  readonly types?: readonly HealthRecordType[] | undefined;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly onClose: () => void;
@@ -406,7 +425,7 @@ export function RecordVisit({
             <Select
               label="What"
               value={draft.type}
-              options={HEALTH_RECORD_TYPES.map((value) => ({
+              options={types.map((value) => ({
                 value,
                 label: PET_HEALTH_LABELS[value],
               }))}
@@ -488,6 +507,7 @@ export function EditVisit({
   entry,
   pets,
   contacts,
+  types = HEALTH_RECORD_TYPES,
   propertyId,
   actorId,
   onClose,
@@ -495,6 +515,7 @@ export function EditVisit({
   readonly entry: HealthRecord;
   readonly pets: readonly Animal[];
   readonly contacts: readonly Contact[];
+  readonly types?: readonly HealthRecordType[] | undefined;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly onClose: () => void;
@@ -606,7 +627,7 @@ export function EditVisit({
         <Select
           label="What"
           value={editDraft.type}
-          options={HEALTH_RECORD_TYPES.map((value) => ({
+          options={types.map((value) => ({
             value,
             label: PET_HEALTH_LABELS[value],
           }))}

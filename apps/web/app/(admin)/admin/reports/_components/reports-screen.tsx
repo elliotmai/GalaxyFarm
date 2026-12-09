@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Button,
@@ -16,6 +16,8 @@ import {
   Tile,
   useToast,
   type Column,
+  useHashTab,
+  useHashValue,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -54,6 +56,7 @@ import {
   type YieldRow,
 } from "@/lib/reports";
 import { useRecords } from "@/lib/local/use-records";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * The reports suite (spec §6, §7).
@@ -86,11 +89,14 @@ const PERIODS = [
  */
 const TABLE_FRAME = "sm:rounded-density sm:border sm:border-rule sm:bg-panel sm:px-density sm:py-2";
 
-const dateInput = (value: Date): string => value.toISOString().slice(0, 10);
+const dateInput = (value: Date): string => toDateInput(value);
 const percent = (value: number | undefined): string =>
   value === undefined ? "—" : `${value.toFixed(1)}%`;
 const formatDate = (value: Date): string =>
-  value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+/** The tabs inside the detail fold, which the hash can name. */
+const DETAIL_TABS: readonly string[] = ["pnl", "feed", "yields", "roadmap", "operating"];
 
 export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const query = { propertyId };
@@ -110,9 +116,20 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { show } = useToast();
   const now = new Date();
 
-  const [period, setPeriod] = useState<string>("365");
+  const [period, setPeriod] = useHashTab<string>(
+    "period",
+    PERIODS.map((entry) => entry.value),
+    "365",
+  );
   const [from, setFrom] = useState(() => dateInput(new Date(now.getTime() - 365 * 86_400_000)));
   const [to, setTo] = useState(() => dateInput(now));
+  // The detail tables mount with the fold, so a closed fold has nothing to click.
+  // A link or a refresh on one of its tabs (`#feed`) opens the fold.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailView = useHashValue(undefined);
+  useEffect(() => {
+    if (detailView !== undefined && DETAIL_TABS.includes(detailView)) setDetailsOpen(true);
+  }, [detailView]);
 
   /**
    * The window every figure on this page is computed over.
@@ -349,283 +366,347 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
         </p>
       )}
 
-      <Tabs
-        label="Reports"
-        tabs={[
-          { id: "pnl", label: "Profit and loss" },
-          { id: "feed", label: "Feed" },
-          { id: "yields", label: "Processing" },
-          { id: "roadmap", label: "Growth and capital" },
-          { id: "operating", label: "Operating cost" },
-        ]}
+      {/* The summary first: where the money went, one accent, each bar
+          labelled with its figure, no grid and no decoration. The detail
+          tables sit behind one fold, so the page is short. */}
+      <SpendBars lines={operating} />
+
+      {/* The strip is mounted only while the details is open. A closed <details>
+          keeps its content laid out outside its box (Chrome skips it for paint
+          and hit-testing), so the tabs looked present but could not be hit:
+          a click on one landed on <main>. */}
+      <details
+        className="group flex flex-col gap-density"
+        open={detailsOpen}
+        onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
       >
-        {(active) =>
-          active === "pnl" ? (
-            <Section
-              title="Per animal, worst first"
-              description="Acquisition, feed, health and processing against sale, cut and packer revenue. Feed is allocated over this window from the plans in force."
-              actions={
-                <Button
-                  onClick={() =>
-                    exportCsv<PnlRow>(
-                      "Herd P&L",
-                      [
-                        { header: "Animal", value: (row) => row.name },
-                        { header: "Status", value: (row) => row.status },
-                        { header: "Acquisition", value: (row) => row.acquisitionCost },
-                        { header: "Feed", value: (row) => row.feedCost },
-                        { header: "Health", value: (row) => row.healthCost },
-                        { header: "Breeding", value: (row) => row.breedingCost },
-                        { header: "Processing", value: (row) => row.processingCost },
-                        { header: "Total cost", value: (row) => row.totalCost },
-                        { header: "Sale revenue", value: (row) => row.saleRevenue },
-                        { header: "Cut revenue", value: (row) => row.cutRevenue },
-                        { header: "Packer revenue", value: (row) => row.packerRevenue },
-                        { header: "Total revenue", value: (row) => row.totalRevenue },
-                        { header: "Net", value: (row) => row.net },
-                        { header: "Fully costed", value: (row) => (row.complete ? "yes" : "no") },
-                      ],
-                      pnl.rows,
-                    )
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-action underline-offset-4 hover:underline">
+          Details: profit and loss, feed, processing, growth, operating cost
+        </summary>
+        {detailsOpen ? (
+          <Tabs
+            label="Reports"
+            tabs={[
+              { id: "pnl", label: "Profit and loss" },
+              { id: "feed", label: "Feed" },
+              { id: "yields", label: "Processing" },
+              { id: "roadmap", label: "Growth and capital" },
+              { id: "operating", label: "Operating cost" },
+            ]}
+          >
+            {(active) =>
+              active === "pnl" ? (
+                <Section
+                  title="Per animal, worst first"
+                  description="Acquisition, feed, health and processing against sale, cut and packer revenue. Feed is allocated over this window from the plans in force."
+                  actions={
+                    <Button
+                      onClick={() =>
+                        exportCsv<PnlRow>(
+                          "Herd P&L",
+                          [
+                            { header: "Animal", value: (row) => row.name },
+                            { header: "Status", value: (row) => row.status },
+                            { header: "Acquisition", value: (row) => row.acquisitionCost },
+                            { header: "Feed", value: (row) => row.feedCost },
+                            { header: "Health", value: (row) => row.healthCost },
+                            { header: "Breeding", value: (row) => row.breedingCost },
+                            { header: "Processing", value: (row) => row.processingCost },
+                            { header: "Total cost", value: (row) => row.totalCost },
+                            { header: "Sale revenue", value: (row) => row.saleRevenue },
+                            { header: "Cut revenue", value: (row) => row.cutRevenue },
+                            { header: "Packer revenue", value: (row) => row.packerRevenue },
+                            { header: "Total revenue", value: (row) => row.totalRevenue },
+                            { header: "Net", value: (row) => row.net },
+                            {
+                              header: "Fully costed",
+                              value: (row) => (row.complete ? "yes" : "no"),
+                            },
+                          ],
+                          pnl.rows,
+                        )
+                      }
+                    >
+                      Export CSV
+                    </Button>
                   }
                 >
-                  Export CSV
-                </Button>
-              }
-            >
-              <div className={TABLE_FRAME}>
-                <DataTable
-                  caption="Per-animal profit and loss"
-                  columns={pnlColumns}
-                  rows={pnl.rows}
-                  rowKey={(row) => row.animalId}
-                  empty={<EmptyState title="No cattle in this window" />}
-                />
-              </div>
-            </Section>
-          ) : active === "feed" ? (
-            <Section
-              title="Feed spend"
-              description="Bought, average unit cost, and pounds where known."
-              actions={
-                <Button
-                  onClick={() =>
-                    exportCsv<FeedSpendRow>(
-                      "Feed spend",
-                      [
-                        { header: "Feed", value: (row) => row.name },
-                        { header: "Category", value: (row) => row.category },
-                        { header: "Unit", value: (row) => row.unit },
-                        { header: "Purchases", value: (row) => row.purchases },
-                        { header: "Quantity", value: (row) => row.quantity },
-                        { header: "Pounds", value: (row) => row.pounds },
-                        { header: "Average unit cost", value: (row) => row.averageUnitCost },
-                        { header: "Spend", value: (row) => row.spend },
-                      ],
-                      feedRows,
-                    )
-                  }
-                >
-                  Export CSV
-                </Button>
-              }
-            >
-              <div className={TABLE_FRAME}>
-                <DataTable
-                  caption="Feed spend by feed"
-                  columns={feedColumns}
-                  rows={feedRows}
-                  rowKey={(row) => row.feedTypeId}
-                  empty={
-                    <EmptyState
-                      title="No feed bought in this window"
-                      detail="Purchases are recorded on the Feed inventory screen."
+                  <div className={TABLE_FRAME}>
+                    <DataTable
+                      caption="Per-animal profit and loss"
+                      columns={pnlColumns}
+                      rows={pnl.rows}
+                      rowKey={(row) => row.animalId}
+                      empty={<EmptyState title="No cattle in this window" />}
                     />
-                  }
-                />
-              </div>
-            </Section>
-          ) : active === "yields" ? (
-            <Section
-              title="Processing yields"
-              description="Dressing against the rail, cutting yield against the box, and what a pound realized. 60–64% is an ordinary dressing range for finished beef."
-              actions={
-                <Button
-                  onClick={() =>
-                    exportCsv<YieldRow>(
-                      "Processing yields",
-                      [
-                        { header: "Animal", value: (row) => row.name },
-                        { header: "Delivered", value: (row) => row.deliveredOn },
-                        { header: "Live lb", value: (row) => row.liveWeightLb },
-                        { header: "Hanging lb", value: (row) => row.hangingWeightLb },
-                        { header: "Dressing %", value: (row) => row.dressingPercent?.toFixed(1) },
-                        {
-                          header: "Cutting yield %",
-                          value: (row) => row.cuttingYieldPercent?.toFixed(1),
-                        },
-                        { header: "Kept lb", value: (row) => row.poundsKept },
-                        { header: "Sold lb", value: (row) => row.poundsSold },
-                        { header: "$/lb realized", value: (row) => row.pricePerLbSold },
-                        { header: "Revenue", value: (row) => row.revenue },
-                      ],
-                      yields,
-                    )
+                  </div>
+                </Section>
+              ) : active === "feed" ? (
+                <Section
+                  title="Feed spend"
+                  description="Bought, average unit cost, and pounds where known."
+                  actions={
+                    <Button
+                      onClick={() =>
+                        exportCsv<FeedSpendRow>(
+                          "Feed spend",
+                          [
+                            { header: "Feed", value: (row) => row.name },
+                            { header: "Category", value: (row) => row.category },
+                            { header: "Unit", value: (row) => row.unit },
+                            { header: "Purchases", value: (row) => row.purchases },
+                            { header: "Quantity", value: (row) => row.quantity },
+                            { header: "Pounds", value: (row) => row.pounds },
+                            { header: "Average unit cost", value: (row) => row.averageUnitCost },
+                            { header: "Spend", value: (row) => row.spend },
+                          ],
+                          feedRows,
+                        )
+                      }
+                    >
+                      Export CSV
+                    </Button>
                   }
                 >
-                  Export CSV
-                </Button>
-              }
-            >
-              <div className={TABLE_FRAME}>
-                <DataTable
-                  caption="Processing yields"
-                  columns={yieldColumns}
-                  rows={yields}
-                  rowKey={(row) => row.recordId}
-                  empty={
-                    <EmptyState
-                      title="Nothing processed in this window"
-                      detail="Processing records are entered on the Sales screen."
+                  <div className={TABLE_FRAME}>
+                    <DataTable
+                      caption="Feed spend by feed"
+                      columns={feedColumns}
+                      rows={feedRows}
+                      rowKey={(row) => row.feedTypeId}
+                      empty={
+                        <EmptyState
+                          title="No feed bought in this window"
+                          detail="Purchases are recorded on the Feed inventory screen."
+                        />
+                      }
                     />
+                  </div>
+                </Section>
+              ) : active === "yields" ? (
+                <Section
+                  title="Processing yields"
+                  description="Dressing against the rail, cutting yield against the box, and what a pound realized. 60–64% is an ordinary dressing range for finished beef."
+                  actions={
+                    <Button
+                      onClick={() =>
+                        exportCsv<YieldRow>(
+                          "Processing yields",
+                          [
+                            { header: "Animal", value: (row) => row.name },
+                            { header: "Delivered", value: (row) => row.deliveredOn },
+                            { header: "Live lb", value: (row) => row.liveWeightLb },
+                            { header: "Hanging lb", value: (row) => row.hangingWeightLb },
+                            {
+                              header: "Dressing %",
+                              value: (row) => row.dressingPercent?.toFixed(1),
+                            },
+                            {
+                              header: "Cutting yield %",
+                              value: (row) => row.cuttingYieldPercent?.toFixed(1),
+                            },
+                            { header: "Kept lb", value: (row) => row.poundsKept },
+                            { header: "Sold lb", value: (row) => row.poundsSold },
+                            { header: "$/lb realized", value: (row) => row.pricePerLbSold },
+                            { header: "Revenue", value: (row) => row.revenue },
+                          ],
+                          yields,
+                        )
+                      }
+                    >
+                      Export CSV
+                    </Button>
                   }
-                />
-              </div>
-            </Section>
-          ) : active === "roadmap" ? (
-            <div className="flex flex-col gap-density">
-              <Section
-                title="Herd growth against the roadmap"
-                description="Head at each milestone's year, against its target."
-                actions={
-                  <Button
-                    onClick={() =>
-                      exportCsv<GrowthRow>(
-                        "Herd growth",
-                        [
-                          { header: "Year", value: (row) => row.year },
-                          { header: "Milestone", value: (row) => row.title },
-                          { header: "Target", value: (row) => row.target },
-                          { header: "Head", value: (row) => row.actual },
-                        ],
-                        growth,
-                      )
+                >
+                  <div className={TABLE_FRAME}>
+                    <DataTable
+                      caption="Processing yields"
+                      columns={yieldColumns}
+                      rows={yields}
+                      rowKey={(row) => row.recordId}
+                      empty={
+                        <EmptyState
+                          title="Nothing processed in this window"
+                          detail="Processing records are entered on the Sales screen."
+                        />
+                      }
+                    />
+                  </div>
+                </Section>
+              ) : active === "roadmap" ? (
+                <div className="flex flex-col gap-density">
+                  <Section
+                    title="Herd growth against the roadmap"
+                    description="Head at each milestone's year, against its target."
+                    actions={
+                      <Button
+                        onClick={() =>
+                          exportCsv<GrowthRow>(
+                            "Herd growth",
+                            [
+                              { header: "Year", value: (row) => row.year },
+                              { header: "Milestone", value: (row) => row.title },
+                              { header: "Target", value: (row) => row.target },
+                              { header: "Head", value: (row) => row.actual },
+                            ],
+                            growth,
+                          )
+                        }
+                      >
+                        Export CSV
+                      </Button>
                     }
                   >
-                    Export CSV
-                  </Button>
-                }
-              >
-                <div className={TABLE_FRAME}>
-                  <DataTable
-                    caption="Herd growth against target"
-                    columns={growthColumns}
-                    rows={growth}
-                    rowKey={(row) => `${row.year}-${row.title ?? ""}`}
-                    empty={
-                      <EmptyState
-                        title="No milestones set"
-                        detail="Add a herd-size milestone with a year and a head count on the cattle roadmap."
+                    <div className={TABLE_FRAME}>
+                      <DataTable
+                        caption="Herd growth against target"
+                        columns={growthColumns}
+                        rows={growth}
+                        rowKey={(row) => `${row.year}-${row.title ?? ""}`}
+                        empty={
+                          <EmptyState
+                            title="No milestones set"
+                            detail="Add a herd-size milestone with a year and a head count on the cattle roadmap."
+                          />
+                        }
                       />
-                    }
-                  />
-                </div>
-              </Section>
+                    </div>
+                  </Section>
 
-              <Section
-                title="Capital planning"
-                description="Open wants against budget, and the cheapest true cost still in the running — hauling, inspection and repairs included."
-                actions={
-                  <Button
-                    onClick={() =>
-                      exportCsv<CapitalRow>(
-                        "Capital planning",
-                        [
-                          { header: "Want", value: (row) => row.title },
-                          { header: "For", value: (row) => row.domain },
-                          { header: "Priority", value: (row) => row.priority },
-                          { header: "Budget", value: (row) => row.budget },
-                          { header: "Candidates", value: (row) => row.candidates },
-                          { header: "Cheapest true cost", value: (row) => row.best },
-                          {
-                            header: "Over budget",
-                            value: (row) => (row.overBudget ? "yes" : "no"),
-                          },
-                        ],
-                        capital,
-                      )
+                  <Section
+                    title="Capital planning"
+                    description="Open wants against budget, and the cheapest true cost still in the running — hauling, inspection and repairs included."
+                    actions={
+                      <Button
+                        onClick={() =>
+                          exportCsv<CapitalRow>(
+                            "Capital planning",
+                            [
+                              { header: "Want", value: (row) => row.title },
+                              { header: "For", value: (row) => row.domain },
+                              { header: "Priority", value: (row) => row.priority },
+                              { header: "Budget", value: (row) => row.budget },
+                              { header: "Candidates", value: (row) => row.candidates },
+                              { header: "Cheapest true cost", value: (row) => row.best },
+                              {
+                                header: "Over budget",
+                                value: (row) => (row.overBudget ? "yes" : "no"),
+                              },
+                            ],
+                            capital,
+                          )
+                        }
+                      >
+                        Export CSV
+                      </Button>
                     }
                   >
-                    Export CSV
-                  </Button>
-                }
-              >
-                <div className={TABLE_FRAME}>
-                  <DataTable
-                    caption="Open wants and what is being looked at"
-                    columns={capitalColumns}
-                    rows={capital}
-                    rowKey={(row) => row.itemId}
-                    empty={
-                      <EmptyState
-                        title="Nothing on the wishlist"
-                        detail="Wants live on the cattle, horse and equipment roadmaps."
+                    <div className={TABLE_FRAME}>
+                      <DataTable
+                        caption="Open wants and what is being looked at"
+                        columns={capitalColumns}
+                        rows={capital}
+                        rowKey={(row) => row.itemId}
+                        empty={
+                          <EmptyState
+                            title="Nothing on the wishlist"
+                            detail="Wants live on the cattle, horse and equipment roadmaps."
+                          />
+                        }
                       />
-                    }
-                  />
+                    </div>
+                  </Section>
                 </div>
-              </Section>
-            </div>
-          ) : (
-            <Section
-              title="What the place cost to run"
-              description="Every category with a record in this window. Records with no figure are counted, not treated as free, so a total beside an unpriced count is a floor."
-              actions={
-                <Button
-                  onClick={() =>
-                    exportCsv<OperatingLine>(
-                      "Operating cost",
-                      [
-                        { header: "Category", value: (row) => row.category },
-                        { header: "Records", value: (row) => row.records },
-                        { header: "Spend", value: (row) => row.spend },
-                        { header: "Unpriced records", value: (row) => row.unpriced },
-                      ],
-                      operating,
-                    )
+              ) : (
+                <Section
+                  title="What the place cost to run"
+                  description="Every category with a record in this window. Records with no figure are counted, not treated as free, so a total beside an unpriced count is a floor."
+                  actions={
+                    <Button
+                      onClick={() =>
+                        exportCsv<OperatingLine>(
+                          "Operating cost",
+                          [
+                            { header: "Category", value: (row) => row.category },
+                            { header: "Records", value: (row) => row.records },
+                            { header: "Spend", value: (row) => row.spend },
+                            { header: "Unpriced records", value: (row) => row.unpriced },
+                          ],
+                          operating,
+                        )
+                      }
+                    >
+                      Export CSV
+                    </Button>
                   }
                 >
-                  Export CSV
-                </Button>
-              }
-            >
-              <div className={TABLE_FRAME}>
-                <DataTable
-                  caption="Operating cost by category"
-                  columns={operatingColumns}
-                  rows={operating}
-                  rowKey={(row) => row.category}
-                  empty={<EmptyState title="Nothing spent in this window" />}
-                />
-              </div>
+                  <div className={TABLE_FRAME}>
+                    <DataTable
+                      caption="Operating cost by category"
+                      columns={operatingColumns}
+                      rows={operating}
+                      rowKey={(row) => row.category}
+                      empty={<EmptyState title="Nothing spent in this window" />}
+                    />
+                  </div>
 
-              {/* Named rather than left as a gap, but folded: it is read once. */}
-              <details className="mt-density text-sm text-muted">
-                <summary className="inline-flex min-h-target cursor-pointer items-center font-medium text-ink">
-                  {REPORTS_AWAITING_MODULES.length} reports waiting on other modules
-                </summary>
-                <ul className="mt-1 flex flex-col gap-1">
-                  {REPORTS_AWAITING_MODULES.map((entry) => (
-                    <li key={entry.report}>
-                      <span className="text-ink">{entry.report}</span> — {entry.waitingOn}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </Section>
-          )
-        }
-      </Tabs>
+                  {/* Named rather than left as a gap, but folded: it is read once. */}
+                  <details className="mt-density text-sm text-muted">
+                    <summary className="inline-flex min-h-target cursor-pointer items-center font-medium text-ink">
+                      {REPORTS_AWAITING_MODULES.length} reports waiting on other modules
+                    </summary>
+                    <ul className="mt-1 flex flex-col gap-1">
+                      {REPORTS_AWAITING_MODULES.map((entry) => (
+                        <li key={entry.report}>
+                          <span className="text-ink">{entry.report}</span> — {entry.waitingOn}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </Section>
+              )
+            }
+          </Tabs>
+        ) : null}
+      </details>
     </PageBody>
+  );
+}
+
+/**
+ * Spend by category as horizontal bars: the largest first, the figure written
+ * beside each bar, a single accent. Lengths are relative to the largest
+ * category, so the chart reads in the same proportions as the table below it.
+ */
+function SpendBars({ lines }: { readonly lines: readonly OperatingLine[] }) {
+  const rows = [...lines]
+    .filter((line) => line.spend.cents > 0)
+    .sort((a, b) => b.spend.cents - a.spend.cents)
+    .slice(0, 8);
+  if (rows.length === 0) return null;
+  const largest = rows[0]?.spend.cents ?? 1;
+  return (
+    <section aria-labelledby="spend-bars" className="flex flex-col gap-3">
+      <h2 id="spend-bars" className="text-ink">
+        Where the money went
+      </h2>
+      <ol className="flex flex-col gap-2">
+        {rows.map((line) => (
+          <li
+            key={line.category}
+            className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm"
+          >
+            <span className="truncate text-ink">{line.category}</span>
+            <span className="h-3 overflow-hidden rounded-full bg-raised" aria-hidden>
+              <span
+                className="block h-full rounded-full bg-action"
+                style={{ width: `${Math.max(2, (line.spend.cents / largest) * 100)}%` }}
+              />
+            </span>
+            <span className="tabular-nums text-ink">{formatMoney(line.spend)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

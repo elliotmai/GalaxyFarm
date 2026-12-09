@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -11,7 +12,7 @@ import {
   optionLabel,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
   PlusIcon,
   Select,
   TextArea,
@@ -75,7 +76,7 @@ const INTENT_TYPES: readonly RoadmapItemType[] = ["goal", "milestone"];
 function formatDate(value: Date | undefined): string | undefined {
   return value === undefined
     ? undefined
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** The form's state. Kept as strings — an empty box is not a zero. */
@@ -192,7 +193,10 @@ export function HorseRoadmapScreen({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );
@@ -378,13 +382,11 @@ export function HorseRoadmapScreen({
                     ]}
                     chip={
                       overBudget === true ? (
-                        <Pill tone="danger">Over budget</Pill>
+                        <StatusChip kind="overdue" label="Over budget" />
                       ) : overdue ? (
-                        <Pill tone="danger" dot>
-                          Overdue
-                        </Pill>
+                        <StatusChip kind="overdue" label="Overdue" />
                       ) : live.length === 0 ? (
-                        <Pill tone="action">Not started</Pill>
+                        <StatusChip kind="due" label="Not started" />
                       ) : undefined
                     }
                   />
@@ -425,9 +427,10 @@ export function HorseRoadmapScreen({
                   ]}
                   chip={
                     item.status === "open" ? undefined : (
-                      <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                        {capitalize(item.status.replace(/_/g, " "))}
-                      </Pill>
+                      <StatusChip
+                        kind={item.status === "achieved" ? "done" : "neutral"}
+                        label={capitalize(item.status.replace(/_/g, " "))}
+                      />
                     )
                   }
                 />
@@ -454,9 +457,10 @@ export function HorseRoadmapScreen({
                   onOpen={() => setLooked(item.id)}
                   line={[TYPE_LABEL[item.type], item.detail]}
                   chip={
-                    <Pill tone={item.status === "achieved" ? "calm" : "neutral"}>
-                      {capitalize(item.status)}
-                    </Pill>
+                    <StatusChip
+                      kind={item.status === "achieved" ? "done" : "neutral"}
+                      label={capitalize(item.status)}
+                    />
                   }
                 />
               ))}

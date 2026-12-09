@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -161,7 +163,11 @@ export function PlantingsPanel({
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** A chip from the row above the list; "" is everything not finished or failed. */
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "stage",
+    ["", "planned", "growing", "harvesting", "closed"],
+    "",
+  );
 
   const bedName = (id: Ulid | undefined) =>
     id === undefined ? "Indoors" : (byId(beds).get(id)?.name ?? "Unknown bed");
@@ -349,7 +355,12 @@ export function PlantingsPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { bedId: "Could not save. Check the fields and try again." },
     );
   }

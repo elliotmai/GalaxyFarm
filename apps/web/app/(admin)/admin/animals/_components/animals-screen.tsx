@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import {
   ACTION_TILE_CLASS,
@@ -14,7 +13,13 @@ import {
   PlusIcon,
   Select,
   TextInput,
+  useHashFlag,
+  useHashSearch,
+  useHashTab,
 } from "@galaxy-farm/ui";
+import { useLegacyQuery } from "@/lib/use-hash-state";
+import type { Icon } from "@phosphor-icons/react";
+
 import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 import type { BreedingRecord, CalvingRecord, HealthRecord } from "@galaxy-farm/module-cattle";
 import type { EggLog, Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
@@ -28,8 +33,9 @@ import {
   GROUPS,
   groupEntries,
   viewFacts,
-  viewFrom,
   type AnimalGroup,
+  type EntryView,
+  type GroupBy,
 } from "@/app/(admin)/admin/animals/_components/animal-entries";
 import { HerdCards } from "@/app/(admin)/admin/animals/_components/herd-cards";
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
@@ -37,6 +43,7 @@ import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { AnimalListRow } from "@/app/(admin)/admin/animals/_components/animal-list-row";
 import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -61,8 +68,8 @@ import { useRecords } from "@/lib/local/use-records";
 export interface QuickAction {
   readonly label: string;
   readonly href: string;
-  /** A character, not an icon set — read before the word is. */
-  readonly glyph: string;
+  /** A Phosphor icon, drawn in the action color beside the word. */
+  readonly icon: Icon;
 }
 
 /** How a species page adds one: a link elsewhere, or its own form in place. */
@@ -86,7 +93,7 @@ export function AnimalsScreen({
   readonly propertyId: Ulid;
   /** One species' page rather than every animal on the place. */
   readonly species?: AnimalGroup;
-  /** Where this list lives, for the address its filters are kept in. */
+  /** Where this list lives: the switcher and the Log's way back. */
   readonly basePath?: string;
   readonly add?: AddAction;
   /** The species' own at-a-glance panel, under the title. */
@@ -95,6 +102,7 @@ export function AnimalsScreen({
   readonly actions?: readonly QuickAction[];
 }) {
   const query = { propertyId };
+  const gestationDays = useGestationDays(propertyId);
   const { records: animals, loading } = useRecords<Animal>("animals", query);
   const { records: flocks, loading: flocksLoading } = useRecords<Flock>("flocks", query);
   const { records: adjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
@@ -105,35 +113,15 @@ export function AnimalsScreen({
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const { records: eggLogs } = useRecords<EggLog>("eggLogs", query);
 
-  const router = useRouter();
-  const params = useSearchParams();
-  const view = viewFrom(params);
-  const group: AnimalGroup | "" = species ?? "";
-
-  // The address as last asked for. The router applies a replace in a
-  // transition, so two changes in a row — Sex, then Group by — would each start
-  // from the address before either landed, and the second would undo the first.
-  const asking = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    asking.current = undefined;
-  }, [params]);
-
-  /** Change the view in the address, replacing rather than stacking history. */
-  function setView(changes: Readonly<Record<string, string>>) {
-    const next = new URLSearchParams(asking.current ?? params.toString());
-    for (const [key, value] of Object.entries(changes)) {
-      // crud-guard: allow-unconfirmed — drops a key from the address bar, nothing persisted
-      if (value === "") next.delete(key);
-      else next.set(key, value);
-    }
-    const query = next.toString();
-    asking.current = query;
-    const href = query === "" ? basePath : `${basePath}?${query}`;
-    router.replace(href, { scroll: false });
-  }
-
-  const [search, setSearch] = useState("");
-  const [showGone, setShowGone] = useState(false);
+  // Every filter, the sort and the search live in the hash (decision 79). The
+  // names are the ones this list's `?` links always used, so an old link lands.
+  useLegacyQuery([
+    ["where", "where"],
+    ["sex", "sex"],
+    ["status", "status"],
+    ["class", "class"],
+    ["by", "by"],
+  ]);
   const [filtering, setFiltering] = useState(false);
   const [adding, setAdding] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -154,12 +142,49 @@ export function AnimalsScreen({
         breedings,
         calvings,
         eggLogs,
+        defaultGestationDays: gestationDays,
         now,
       }),
-    [animals, flocks, adjustments, zones, assignments, health, breedings, calvings, eggLogs, now],
+    [
+      animals,
+      flocks,
+      adjustments,
+      zones,
+      assignments,
+      health,
+      breedings,
+      calvings,
+      eggLogs,
+      gestationDays,
+      now,
+    ],
   );
 
+  const group: AnimalGroup | "" = species ?? "";
   const mine = group === "" ? entries : entries.filter((entry) => entry.group === group);
+  // What the filters offer: only what exists, so no choice leads to nothing.
+  const kinds = [...new Set(mine.map((entry) => entry.kind))].sort();
+  const statuses = [...new Set(mine.map((entry) => entry.status))].sort();
+  const places = zones
+    .filter((zone) => zone.active)
+    .sort(
+      (left, right) =>
+        Number(left.indoor) - Number(right.indoor) || left.name.localeCompare(right.name),
+    );
+
+  const [where, setWhere] = useHashTab<string>(
+    "where",
+    ["", "none", ...places.map((zone) => zone.id as string)],
+    "",
+  );
+  const [sex, setSex] = useHashTab<string>("sex", ["", "female", "male"], "");
+  const [status, setStatus] = useHashTab<string>("status", ["", ...statuses], "");
+  const [kind, setKind] = useHashTab<string>("class", ["", ...kinds], "");
+  const [groupBy, setGroupBy] = useHashTab<GroupBy>("by", GROUP_BYS, "");
+  const [search, setSearch] = useHashSearch("q");
+  const [showGone, setShowGone] = useHashFlag("archived");
+  const view: EntryView = { where, sex, status, kind, groupBy };
+
   const here = mine.filter((entry) => entry.onFarm);
   const gone = mine.length - here.length;
   // Asking for a status — sold, dead — is asking to see the ones no longer here.
@@ -176,9 +201,6 @@ export function AnimalsScreen({
   const sections = groupEntries(shown, view.groupBy);
   const facts = viewFacts(view, zones);
 
-  // What the filters offer: only what exists, so no choice leads to nothing.
-  const kinds = [...new Set(mine.map((entry) => entry.kind))].sort();
-  const statuses = [...new Set(mine.map((entry) => entry.status))].sort();
   // On a species page the chips are its classes, counted before the search.
   const kindCounts = new Map(
     kinds.map((kind) => [
@@ -187,13 +209,6 @@ export function AnimalsScreen({
     ]),
   );
   const title = group === "" ? "Animals" : GROUP_LABELS[group];
-  const places = zones
-    .filter((zone) => zone.active)
-    .sort(
-      (left, right) =>
-        Number(left.indoor) - Number(right.indoor) || left.name.localeCompare(right.name),
-    );
-
   function toggle(id: Ulid) {
     setSelected((was) => (was.includes(id) ? was.filter((held) => held !== id) : [...was, id]));
   }
@@ -219,7 +234,7 @@ export function AnimalsScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      <header className="flex items-center justify-between gap-density">
+      <header className="flex flex-wrap items-center justify-between gap-density">
         {group === "" ? (
           // The room's own page: a plain title. The herd cards below are the
           // way to each species, so it needs no switcher of its own.
@@ -236,7 +251,7 @@ export function AnimalsScreen({
             detail={`${here.length} here`}
           />
         )}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
           <Button
             variant={selecting ? "primary" : "secondary"}
             aria-pressed={selecting}
@@ -263,9 +278,7 @@ export function AnimalsScreen({
         >
           {actions.map((action) => (
             <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
-              <span aria-hidden="true" className="text-xl leading-none">
-                {action.glyph}
-              </span>
+              <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
               {action.label}
             </Link>
           ))}
@@ -302,7 +315,7 @@ export function AnimalsScreen({
 
       {group !== "" && kinds.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>
-          <Chip on={view.kind === ""} onClick={() => setView({ class: "" })}>
+          <Chip on={view.kind === ""} onClick={() => setKind("")}>
             All{" "}
             <span className="gf-numeric text-xs opacity-80">
               {filterEntries(pool, { ...view, kind: "" }).length}
@@ -313,7 +326,7 @@ export function AnimalsScreen({
             <Chip
               key={kind}
               on={view.kind === kind}
-              onClick={() => setView({ class: view.kind === kind ? "" : kind })}
+              onClick={() => setKind(view.kind === kind ? "" : kind)}
             >
               {kind} <span className="gf-numeric text-xs opacity-80">{kindCounts.get(kind)}</span>
             </Chip>
@@ -330,7 +343,10 @@ export function AnimalsScreen({
           <button
             type="button"
             onClick={() => {
-              setView({ where: "", sex: "", status: "", class: "" });
+              setWhere("");
+              setSex("");
+              setStatus("");
+              setKind("");
               setSearch("");
             }}
             className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
@@ -408,7 +424,13 @@ export function AnimalsScreen({
               {facts.length === 0 && view.groupBy === "" ? null : (
                 <Button
                   variant="ghost"
-                  onClick={() => setView({ where: "", sex: "", status: "", class: "", by: "" })}
+                  onClick={() => {
+                    setWhere("");
+                    setSex("");
+                    setStatus("");
+                    setKind("");
+                    setGroupBy("");
+                  }}
                 >
                   Clear all
                 </Button>
@@ -423,7 +445,7 @@ export function AnimalsScreen({
             <Select
               label="Where"
               value={view.where}
-              onChange={(event) => setView({ where: event.target.value })}
+              onChange={(event) => setWhere(event.target.value)}
               options={[
                 { value: "", label: "Anywhere" },
                 ...places.map((zone) => ({
@@ -436,7 +458,7 @@ export function AnimalsScreen({
             <Select
               label="Sex"
               value={view.sex}
-              onChange={(event) => setView({ sex: event.target.value })}
+              onChange={(event) => setSex(event.target.value)}
               options={[
                 { value: "", label: "Either" },
                 { value: "female", label: "Female" },
@@ -446,7 +468,7 @@ export function AnimalsScreen({
             <Select
               label="Status"
               value={view.status}
-              onChange={(event) => setView({ status: event.target.value })}
+              onChange={(event) => setStatus(event.target.value)}
               options={[
                 { value: "", label: "On the farm" },
                 ...statuses.map((status) => ({ value: status, label: optionLabel(status) })),
@@ -455,7 +477,7 @@ export function AnimalsScreen({
             <Select
               label="Class"
               value={view.kind}
-              onChange={(event) => setView({ class: event.target.value })}
+              onChange={(event) => setKind(event.target.value)}
               options={[
                 { value: "", label: "Any" },
                 ...kinds.map((kind) => ({ value: kind, label: kind })),
@@ -464,7 +486,7 @@ export function AnimalsScreen({
             <Select
               label="Group by"
               value={view.groupBy}
-              onChange={(event) => setView({ by: event.target.value })}
+              onChange={(event) => setGroupBy(event.target.value as GroupBy)}
               options={GROUP_BYS.map((by) => ({ value: by, label: GROUP_BY_LABELS[by] }))}
             />
           </div>
@@ -474,7 +496,7 @@ export function AnimalsScreen({
       {gone === 0 ? null : (
         <button
           type="button"
-          onClick={() => setShowGone((was) => !was)}
+          onClick={() => setShowGone(!showGone)}
           className="inline-flex min-h-target items-center self-start text-sm font-semibold text-action underline-offset-2 hover:underline"
         >
           {showGone ? "Hide the ones no longer here" : `Show ${gone} no longer here`}

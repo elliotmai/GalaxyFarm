@@ -18,6 +18,14 @@ import { listFiles, readText } from "./workspace.js";
 
 export const SPEC_PATH = "docs/galaxy-farm-spec.md";
 
+/**
+ * The spec with LF line endings. A Windows checkout can hand it over with CRLF, and
+ * the table and section patterns below match a bare LF.
+ */
+export function readSpec(): string {
+  return readText(SPEC_PATH).replace(/\r\n/g, "\n");
+}
+
 export interface SpecItem {
   /** Subsection it was found under, e.g. `5.1`. */
   readonly section: string;
@@ -68,7 +76,7 @@ export function normalizeLabel(raw: string): string {
  * `SECTION_ONLY_COVERAGE`, because only a human can tell `SeedInventory` from
  * `client enrollments only`.
  */
-export function parseDomainModelItems(markdown: string = readText(SPEC_PATH)): SpecItem[] {
+export function parseDomainModelItems(markdown: string = readSpec()): SpecItem[] {
   const section = topLevelSection(markdown, 5);
   const items: SpecItem[] = [];
   let current = "5";
@@ -92,7 +100,7 @@ export function parseDomainModelItems(markdown: string = readText(SPEC_PATH)): S
  * The default notification triggers from §6, which the spec writes as one
  * middot-separated run of prose.
  */
-export function parseNotificationTriggers(markdown: string = readText(SPEC_PATH)): string[] {
+export function parseNotificationTriggers(markdown: string = readSpec()): string[] {
   const section = topLevelSection(markdown, 6);
   const line = /Default triggers:\s*([\s\S]*?)\.\s*Per-trigger opt-out/.exec(section);
   if (line?.[1] === undefined) throw new Error("Could not locate the §6 trigger list");
@@ -104,7 +112,7 @@ export function parseNotificationTriggers(markdown: string = readText(SPEC_PATH)
 }
 
 /** The §5.7 rule engine table: the left column is the rule. */
-export function parseRuleEngineRules(markdown: string = readText(SPEC_PATH)): string[] {
+export function parseRuleEngineRules(markdown: string = readSpec()): string[] {
   const section = topLevelSection(markdown, 5);
   const table = /\| Rule \| Enforcement \|\n\|[-| ]+\|\n([\s\S]*?)\n\n/.exec(section);
   if (table?.[1] === undefined) throw new Error("Could not locate the §5.7 rule table");
@@ -117,7 +125,7 @@ export function parseRuleEngineRules(markdown: string = readText(SPEC_PATH)): st
 }
 
 /** The preset boards named in §4.4. */
-export function parseKioskBoards(markdown: string = readText(SPEC_PATH)): string[] {
+export function parseKioskBoards(markdown: string = readSpec()): string[] {
   const section = topLevelSection(markdown, 4);
   const paragraph = /### 4\.4 Kiosk mode\s*\n([\s\S]*?)\n\n/.exec(section);
   if (paragraph?.[1] === undefined) throw new Error("Could not locate §4.4");
@@ -131,7 +139,7 @@ export function parseKioskBoards(markdown: string = readText(SPEC_PATH)): string
 }
 
 /** The build phases named in §11, e.g. `Phase 1`. */
-export function parsePhases(markdown: string = readText(SPEC_PATH)): string[] {
+export function parsePhases(markdown: string = readSpec()): string[] {
   const section = topLevelSection(markdown, 11);
   return [...section.matchAll(/^\*\*(Phase \d+)\s*—/gm)].map((match) => match[1] ?? "");
 }

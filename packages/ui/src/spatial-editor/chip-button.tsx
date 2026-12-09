@@ -21,6 +21,26 @@ import type { SpatialChip } from "./types.js";
 export const CHIP_WIDTH = 96;
 export const CHIP_HEIGHT = 26;
 const CHIP_GAP = 4;
+/**
+ * The touch target of a chip: the `before:h-11` pseudo-element in the button's
+ * class, 44px centred on the chip. Two rows of chips must sit at least this far
+ * apart, or each row's target reaches into the next row's chips.
+ */
+export const CHIP_HIT_AREA = 44;
+/** Vertical distance between rows of chips: at least the hit area, never less than the chip. */
+export const CHIP_ROW_PITCH = Math.max(CHIP_HEIGHT + CHIP_GAP, CHIP_HIT_AREA);
+
+/**
+ * The map's own controls (zoom in, zoom out, fit, snap): squares that are a
+ * full touch target on every density, not the laptop's 36px token. They stack
+ * with a gap that keeps each target's edge clear of the next one, so the stack
+ * pitch is at least the target size. The density token made these 36px at a
+ * 40px pitch on desktop, which is a row of targets on top of each other once
+ * each one is held to 44.
+ */
+export const CANVAS_CONTROL_SIZE = 44;
+export const CANVAS_CONTROL_GAP = 8;
+export const CANVAS_CONTROL_PITCH = CANVAS_CONTROL_SIZE + CANVAS_CONTROL_GAP;
 
 /**
  * Where one chip sits relative to its shape's middle.
@@ -37,7 +57,7 @@ export function chipPlacement(anchor: ScreenPoint, index: number, total: number)
 
   return {
     x: anchor.x + (column - (columns - 1) / 2) * (CHIP_WIDTH + CHIP_GAP),
-    y: anchor.y + 14 + row * (CHIP_HEIGHT + CHIP_GAP),
+    y: anchor.y + 14 + row * CHIP_ROW_PITCH,
   };
 }
 
@@ -89,7 +109,7 @@ export function ChipButton({
       onPointerMove={draggable ? onPointerMove : undefined}
       onPointerUp={draggable ? onPointerUp : undefined}
       onClick={onChoose}
-      className="flex items-center gap-1 overflow-hidden rounded-density border px-1 text-xs"
+      className="relative flex items-center gap-1 rounded-density border px-1 text-xs before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
       style={{
         ...position,
         height: CHIP_HEIGHT,
@@ -114,7 +134,7 @@ export function ChipButton({
           }}
         />
       )}
-      <span className="truncate">{chip.label}</span>
+      <span className="min-w-0 truncate">{chip.label}</span>
     </button>
   );
 }

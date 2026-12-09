@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -8,7 +9,7 @@ import {
   EmptyState,
   Modal,
   optionLabel,
-  Pill,
+  StatusChip,
   PlusIcon,
   SafetyBadge,
   Select,
@@ -198,9 +199,9 @@ export function PetPanel({
                   briefing.handleWithCare ? (
                     <SafetyBadge level={pet.safetyLevel} size="compact" />
                   ) : briefing.feeding.length === 0 ? (
-                    <Pill tone="action">No feeding plan</Pill>
+                    <StatusChip kind="due" label="No feeding plan" />
                   ) : briefing.medicines.length > 0 ? (
-                    <Pill tone="neutral">On medication</Pill>
+                    <StatusChip kind="info" label="On medication" />
                   ) : undefined
                 }
                 href={petHref(pet)}
@@ -292,7 +293,12 @@ export function PetEditor({
     // §4.5 clause 2: on the field, not in a banner.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { name: "Could not save. Check the fields and try again." },
     );
   }

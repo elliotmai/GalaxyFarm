@@ -1,3 +1,4 @@
+import { AfterMount } from "@/lib/device-clock";
 import { redirect } from "next/navigation";
 
 import { CustomersScreen } from "@/app/(admin)/admin/customers/_components/customers-screen";
@@ -9,5 +10,9 @@ export const metadata = { title: "Customers" };
 export default async function CustomersPage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin/customers");
-  return <CustomersScreen propertyId={actor.propertyId} actorId={actor.id} />;
+  return (
+    <AfterMount>
+      <CustomersScreen propertyId={actor.propertyId} actorId={actor.id} />
+    </AfterMount>
+  );
 }

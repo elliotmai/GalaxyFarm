@@ -34,6 +34,7 @@ import {
 import { dateValue, fromDateValue } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { moveToOwner } from "@/app/_components/herd-move";
 import { labelerFor } from "@/lib/cattle-names";
+import { contactPickerLabels } from "@/lib/contact-duplicates";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -46,7 +47,7 @@ import { useRecords } from "@/lib/local/use-records";
 const OURS = "ours";
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
+  return new Date(date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -259,17 +260,21 @@ function MoveOwner({
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
+  const owners = contacts
+    .filter(
+      (contact) =>
+        contact.deletedAt === undefined &&
+        contact.tags.includes("customer") &&
+        contact.id !== current,
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const ownerLabels = contactPickerLabels(owners);
   const options = [
     ...(current === undefined ? [] : [{ value: OURS, label: "Ours" }]),
-    ...contacts
-      .filter(
-        (contact) =>
-          contact.deletedAt === undefined &&
-          contact.tags.includes("customer") &&
-          contact.id !== current,
-      )
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((contact) => ({ value: contact.id, label: contact.name })),
+    ...owners.map((contact) => ({
+      value: contact.id,
+      label: ownerLabels.get(contact.id) ?? contact.name,
+    })),
   ];
 
   async function submit(event: React.FormEvent) {

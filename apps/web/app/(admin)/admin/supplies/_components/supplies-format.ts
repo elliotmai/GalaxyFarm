@@ -1,5 +1,7 @@
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { fromDollars, type Money, type Ulid, type Unit } from "@galaxy-farm/core";
 import type { DurableAssignment, SupplyPurchase, SupplyUsage } from "@galaxy-farm/module-supplies";
+import { todayInput } from "@/lib/date-input";
 
 /** The formatting the supplies screen, its lists and its forms share. */
 
@@ -9,7 +11,7 @@ import type { DurableAssignment, SupplyPurchase, SupplyUsage } from "@galaxy-far
  * which on a list of a few hundred rows, dated twice a row, was most of the
  * time a save spent re-rendering the list behind its panel.
  */
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 export function formatDate(value: Date | undefined): string {
   return value === undefined ? "—" : DAY.format(value);
@@ -24,7 +26,7 @@ export function unitLabel(unit: Unit): string {
 }
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 export function atNoon(day: string): Date {
@@ -36,7 +38,7 @@ export function errorMessage(error: {
   issues?: readonly { message: string }[];
 }): string {
   return error.kind === "validation"
-    ? (error.issues?.[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 

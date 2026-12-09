@@ -1,11 +1,13 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import type { ReactNode } from "react";
 
 import { Button } from "@galaxy-farm/ui";
 import { displayName, type Animal, type CrudError, type Ulid } from "@galaxy-farm/core";
 
 import type { LogKind } from "./log-kinds";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * The pieces every step-3 form shares: the heading, the "For …" line, the
@@ -47,7 +49,7 @@ export function forCount(count: number): string {
 
 export function errorText(error: CrudError): string {
   return error.kind === "validation"
-    ? (error.issues[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 
@@ -60,7 +62,7 @@ export function atNoon(value: string): Date {
 }
 
 export function todayValue(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 export function DetailsForm({

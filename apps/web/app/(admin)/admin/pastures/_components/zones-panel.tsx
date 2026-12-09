@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -229,7 +231,7 @@ export function ZonesPanel({
     if (url.searchParams.has("zone")) {
       url.searchParams.delete("zone");
       const href = `${url.pathname}${url.search}`;
-      window.history.replaceState(window.history.state, "", href);
+      window.history.replaceState(null, "", href);
     }
   }
 
@@ -285,7 +287,10 @@ export function ZonesPanel({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { name: "Could not save. Check the fields and try again." },
       );
@@ -358,7 +363,11 @@ export function ZonesPanel({
     });
   }
 
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "zones",
+    ["", "alone", "resting", ...groupedZones(zones).map((entry) => entry.group?.id ?? "")],
+    "",
+  );
 
   const typeLabel = (zone: Pick<Zone, "type">) => zone.type.replace(/_/g, " ");
 
@@ -396,7 +405,16 @@ export function ZonesPanel({
     if (isOverCapacity(zone, occupantsOf(zone).length)) {
       return { tone: "danger", label: "Over capacity" };
     }
+    // The handling scale, by its own words: level 5 is the no-go chip, level 4
+    // is owners only. Read from the scale, so a property that renames the
+    // levels still gets the chip in the same place.
+    if (zone.baselineSafetyLevel === 5) {
+      return { tone: "danger", label: SAFETY_LEVEL_DEFAULTS[5].label };
+    }
     if (zone.resting) return { tone: "neutral", label: "Resting" };
+    if (zone.baselineSafetyLevel === 4) {
+      return { tone: "neutral", label: SAFETY_LEVEL_DEFAULTS[4].label };
+    }
     return undefined;
   }
 

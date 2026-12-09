@@ -66,7 +66,7 @@ export function calendarPeriod(view: CalendarView, anchor: Date): CalendarPeriod
       to: addCalendarDays(day, AGENDA_DAYS),
       days: AGENDA_DAYS,
       month: day.getMonth(),
-      title: `${AGENDA_DAYS} days from ${day.toLocaleDateString(undefined, { day: "numeric", month: "long" })}`,
+      title: `${AGENDA_DAYS} days from ${day.toLocaleDateString("en-US", { day: "numeric", month: "long" })}`,
     };
   }
 
@@ -83,7 +83,7 @@ export function calendarPeriod(view: CalendarView, anchor: Date): CalendarPeriod
     to: addCalendarDays(from, days),
     days,
     month: day.getMonth(),
-    title: day.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
+    title: day.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
   };
 }
 
@@ -92,11 +92,13 @@ function weekTitle(from: Date): string {
   const to = addCalendarDays(from, 6);
   const sameMonth = from.getMonth() === to.getMonth();
 
+  // Pinned locale: the week heading is server-rendered, and the browser's own
+  // locale formats it differently from the server's (hydration error #418).
   const start = from.toLocaleDateString(
-    undefined,
+    "en-US",
     sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" },
   );
-  const end = to.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const end = to.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 
   return `${start} – ${end}`;
 }

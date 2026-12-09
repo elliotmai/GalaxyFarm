@@ -29,7 +29,7 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
     setError(undefined);
 
     if (password !== again) {
-      setError("Those two do not match.");
+      setError("The two passwords do not match. Type the same one in both boxes.");
       return;
     }
 

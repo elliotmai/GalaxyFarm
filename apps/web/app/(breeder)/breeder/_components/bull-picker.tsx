@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { Button } from "@galaxy-farm/ui";
 
@@ -109,7 +110,14 @@ export function BullPicker({
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="text-density font-semibold text-ink">
-                        {on ? "✓ " : ""}
+                        {on ? (
+                          <Check
+                            aria-hidden
+                            size={18}
+                            weight="bold"
+                            className="mr-1 inline-block align-[-0.15em]"
+                          />
+                        ) : null}
                         {straw.sireName}
                         {straw.id === cow.strawId ? (
                           <span className="font-normal text-muted"> (planned)</span>

@@ -5,6 +5,7 @@ import {
   KIND_LABELS,
   startOfDay,
   type Animal,
+  type TagColor,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -75,6 +76,10 @@ export interface AnimalEntry {
   readonly group: AnimalGroup;
   /** What the round badge says: the ear tag, a flock's headcount, or a letter. */
   readonly badge: string | undefined;
+  /** The animal's ear tag and its color, when she has a tag. Drives the face. */
+  readonly tag?: { readonly number: string; readonly color?: TagColor | undefined } | undefined;
+  /** Her coat, as the farm says it, for the face when there is no photo. */
+  readonly coat?: string | undefined;
   readonly title: string;
   /** "Cow · 7 yr · Pasture 3" — already joined. */
   readonly line: string;
@@ -120,6 +125,8 @@ export interface EntryInputs {
   readonly calvings: readonly CalvingRecord[];
   /** For a flock row's eggs today. Optional: only the lists that show it read it. */
   readonly eggLogs?: readonly EggLog[];
+  /** The farm's gestation setting. Optional: the default when a list does not pass it. */
+  readonly defaultGestationDays?: number;
   readonly now: Date;
 }
 
@@ -165,12 +172,14 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
   const unplaced = new Set(animalsWithoutOutside(cattle, input.assignments, indoorZoneIds));
 
   const dueByAnimal = new Map<Ulid, Date>();
+  const gestation = { defaultGestationDays: input.defaultGestationDays };
   for (const record of awaitingCalving(
     ourBreedings(input.breedings, animals),
     input.calvings,
     now,
+    gestation,
   )) {
-    const due = projectedDueDate(record);
+    const due = projectedDueDate(record, gestation.defaultGestationDays);
     const was = dueByAnimal.get(record.damId);
     if (was === undefined || due < was) dueByAnimal.set(record.damId, due);
   }
@@ -275,6 +284,8 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       // dog's row is not a dash in a circle; an untagged calf keeps the dash,
       // which is the herd's way of saying "tag her".
       badge: tag ?? (group === "cattle" ? undefined : what.charAt(0)),
+      tag: tag === undefined ? undefined : { number: tag, color: animal.tagColor },
+      coat: animal.color,
       title,
       line,
       flag,
@@ -310,7 +321,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       title: flock.name,
       line,
       flag: undefined,
-      href: flockHref(flock, input.flocks),
+      href: flockHref(flock),
       selectable: false,
       onFarm: flock.active,
       haystack: [flock.name, line].join(" ").toLowerCase(),
@@ -333,7 +344,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
 }
 
 function shortDay(date: Date): string {
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 }
 
 function capitalize(value: string): string {

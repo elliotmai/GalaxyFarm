@@ -63,7 +63,7 @@ export function LoginForm({ next }: { readonly next: string }) {
         <TextInput
           label="Email"
           type="email"
-          autoComplete="username"
+          autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -79,12 +79,14 @@ export function LoginForm({ next }: { readonly next: string }) {
 
         {failed === "credentials" ? (
           <p role="alert" className="text-sm text-danger">
-            That email and password do not match an account.
+            That email and password do not match. Check for typos, or use the password you chose
+            when you made the account.
           </p>
         ) : null}
         {failed === "unavailable" ? (
           <p role="alert" className="text-sm text-danger">
-            Sign-in is down on our end — your password is fine. Try again in a few minutes.
+            Sign-in is not answering on our end, so your password is not the problem. Try again in a
+            few minutes.
           </p>
         ) : null}
 

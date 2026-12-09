@@ -107,17 +107,19 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
             );
 
             return (
-              <Card key={zone.id} className="gf-kiosk-zone flex flex-col gap-2">
+              <Card key={zone.id} weight="record" className="gf-kiosk-zone flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <h2>{zone.name}</h2>
                   <SafetyBadge
                     level={level}
+                    showLabel
                     {...(raisedBy?.name === undefined ? {} : { raisedBy: raisedBy.name })}
                   />
                 </div>
-                {occupants.length === 0 ? (
-                  <p className="text-muted">Empty</p>
-                ) : (
+                <p className="text-density tabular-nums text-muted">
+                  {occupants.length === 0 ? "Empty" : `${occupants.length} head`}
+                </p>
+                {occupants.length === 0 ? null : (
                   <ul className="flex flex-col gap-1">
                     {occupants.map((animal) => (
                       <li key={animal.id}>
