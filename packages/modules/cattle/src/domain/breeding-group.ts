@@ -462,7 +462,7 @@ export interface GroupFacts<A extends GroupCow = GroupCow> {
     GroupDropOff,
     "id" | "groupId" | "ownerId" | "animalIds" | "pickUpOn" | "pickedUpOn"
   > &
-    Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs" | "cows">>)[];
+    Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs" | "cows" | "droppedOffOn">>)[];
   readonly animals: readonly A[];
   readonly steps: readonly Pick<
     ProtocolStepLog,
@@ -535,6 +535,41 @@ export function lutalyseGivenAt(facts: Pick<GroupFacts, "group" | "steps">): Dat
     .filter((log) => log.groupId === facts.group.id && log.step === "lutalyse")
     .map((log) => log.doneAt)
     .sort((a, b) => a.getTime() - b.getTime())[0];
+}
+
+/**
+ * The day an owner who does their own CIDRs and Lutalyse is due to bring cows:
+ * the Friday, the first heat-check morning (Eli, 2026-12-09). Their shot is
+ * the owner's business, so it is never marked here; the drop-off is what says
+ * the cows are in the program. A drop-off dated before that day still starts
+ * on it, since no heat can be checked sooner than the protocol allows.
+ */
+export function ownerDropDay(group: Pick<BreedingGroup, "startsOn">): Date {
+  return startOfDay(groupDay(group, STEP_DAYS.lutalyse + HEAT_CHECK_DAYS_AFTER_SHOT));
+}
+
+/**
+ * The morning heat checking starts for one cow. A cow whose owner did her
+ * Lutalyse at home starts the morning she arrives (never before the Friday);
+ * any other starts two days after the farm's shot, and not at all until that
+ * shot is marked given.
+ */
+export function heatWatchStartFor(
+  facts: Pick<GroupFacts, "group" | "steps" | "dropOffs">,
+  animalId: Ulid,
+): Date | undefined {
+  const drop = facts.dropOffs.find(
+    (candidate) =>
+      candidate.groupId === facts.group.id &&
+      candidate.animalIds.includes(animalId) &&
+      cowPickedUpOn(candidate, animalId) === undefined,
+  );
+  if (drop !== undefined && ownerSteps(drop).includes("lutalyse")) {
+    const friday = ownerDropDay(facts.group);
+    const arrived = drop.droppedOffOn === undefined ? friday : startOfDay(drop.droppedOffOn);
+    return arrived.getTime() > friday.getTime() ? arrived : friday;
+  }
+  return heatWatchStart(facts);
 }
 
 /**
@@ -655,6 +690,10 @@ export interface InHeat<A> {
   readonly breedBy: Date;
 }
 
+function isWatched(start: Date | undefined, now: Date): boolean {
+  return start !== undefined && now.getTime() >= start.getTime();
+}
+
 /**
  * Who needs bred, best first: in heat now (standing first, then the earliest
  * seen, since she is due first), then during the breeding days the rest of
@@ -668,15 +707,16 @@ export function needsBred<A extends GroupCow>(
     (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
   );
   const { phase } = phaseOf(facts.group, now);
-  const start = heatWatchStart(facts);
-  const watching = start !== undefined && now.getTime() >= start.getTime();
   const inHeat: InHeat<A>[] = [];
   const watch: A[] = [];
   for (const cow of herd) {
     const heat = liveHeat(facts, cow.id, now);
     if (heat !== undefined) {
       inHeat.push({ cow, heat, breedBy: new Date(heat.first.getTime() + BREED_AFTER_HEAT_MS) });
-    } else if ((phase === "heat_watch" || phase === "breeding") && watching) {
+    } else if (
+      (phase === "heat_watch" || phase === "breeding") &&
+      isWatched(heatWatchStartFor(facts, cow.id), now)
+    ) {
       watch.push(cow);
     }
   }

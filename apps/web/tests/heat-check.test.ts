@@ -103,6 +103,19 @@ describe("heat-check reminder", () => {
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 12, 2, 0))).toBeUndefined();
   });
 
+  it("starts for an owner's own-shot cows the Friday they arrive, with no shot marked", () => {
+    const own = facts({
+      steps: [],
+      dropOffs: facts().dropOffs.map((drop) => ({
+        ...drop,
+        service: "own_cidr_lutalyse" as const,
+        droppedOffOn: new Date(2026, 11, 11, 14),
+      })),
+    });
+    expect(heatCheckDue(group, own, new Date(2026, 11, 10, 10, 5))).toBeUndefined();
+    expect(heatCheckDue(group, own, new Date(2026, 11, 11, 7, 5))).toBeDefined();
+  });
+
   it("keeps going past the old four days while a cow is left, until the backstop", () => {
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 16, 19, 1))).toBeDefined();
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 24, 10, 1))).toBeUndefined();

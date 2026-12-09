@@ -88,6 +88,11 @@ export interface DropOffFormProps {
   readonly cows: readonly DropCow[];
   readonly straws: readonly DropStraw[];
   readonly defaultDrop: string;
+  /**
+   * The Friday, for an owner who does their own CIDRs and Lutalyse: the day
+   * their cows arrive for breeding (Eli, 2026-12-09).
+   */
+  readonly ownerDropDay?: string | undefined;
   readonly defaultHead: number;
   /** The service to start on; the farm's usual, "Everything here", when left out. */
   readonly defaultService?: GroupService | undefined;
@@ -108,6 +113,7 @@ export function DropOffForm({
   cows,
   straws,
   defaultDrop,
+  ownerDropDay,
   defaultHead,
   defaultService = "full",
   showReply = false,
@@ -174,9 +180,28 @@ export function DropOffForm({
       <Select
         label="What the farm does"
         value={service}
-        onChange={(event) => setService(event.target.value as GroupService)}
+        onChange={(event) => {
+          const next = event.target.value as GroupService;
+          setService(next);
+          // They do the shots at home and just bring the cows for breeding:
+          // the drop-off is the Friday, unless somebody already picked a day.
+          if (
+            next === "own_cidr_lutalyse" &&
+            ownerDropDay !== undefined &&
+            dropOn === defaultDrop
+          ) {
+            setDropOn(ownerDropDay);
+          }
+        }}
         options={GROUP_SERVICES.map((value) => ({ value, label: GROUP_SERVICE_LABELS[value] }))}
       />
+      {service === "own_cidr_lutalyse" ? (
+        <p className="text-sm text-ink">
+          They give the CIDRs and the Lutalyse at home and bring the cows on the Friday to be bred.
+          We do not do or log either shot, and heat checks for their cows start the morning they
+          arrive.
+        </p>
+      ) : null}
       {service === "own_cidr" ? (
         <Checkbox
           label="They pull the CIDRs too"
