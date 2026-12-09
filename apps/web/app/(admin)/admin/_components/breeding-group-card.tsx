@@ -94,7 +94,9 @@ export function BreedingGroupCard({
           Open the group
         </Link>
       </div>
-      <p className="text-density text-muted">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
+      <p className="text-density text-muted">
+        {stage(day, group.startsOn, heatWatchStart(facts), now)}
+      </p>
 
       {jobs.length === 0 && comingIn.length === 0 ? (
         <p className="text-density text-ink">Nobody to catch or breed right now.</p>

@@ -94,7 +94,9 @@ describe("heat-check reminder", () => {
   });
 
   it("waits for the shot to be marked given, then starts Friday morning, quiet overnight", () => {
-    expect(heatCheckDue(group, facts({ steps: [] }), new Date(2026, 11, 11, 10, 5))).toBeUndefined();
+    expect(
+      heatCheckDue(group, facts({ steps: [] }), new Date(2026, 11, 11, 10, 5)),
+    ).toBeUndefined();
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 9, 10, 5))).toBeUndefined();
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 10, 10, 5))).toBeUndefined();
     expect(heatCheckDue(group, facts(), new Date(2026, 11, 11, 7, 5))).toBeDefined();
