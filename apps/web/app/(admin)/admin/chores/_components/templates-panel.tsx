@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -184,7 +185,10 @@ export function TemplatesPanel({
       setErrors(
         result.error.kind === "validation"
           ? Object.fromEntries(
-              result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
             )
           : { title: "Could not save. Check the fields and try again." },
       );

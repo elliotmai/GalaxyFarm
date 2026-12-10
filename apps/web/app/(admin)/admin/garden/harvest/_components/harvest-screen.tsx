@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Tabs, readHashValue } from "@galaxy-farm/ui";
 import { addCalendarDays, startOfDay, type Ulid } from "@galaxy-farm/core";
 import type {
   Bed,
@@ -60,6 +60,7 @@ export function HarvestScreen({
   // `?tab=harvest` opens on the log, so a link or a Back lands where it left.
   // Read off `window` once, so the page needs no Suspense boundary.
   useEffect(() => {
+    if (readHashValue(window.location.hash, undefined) !== undefined) return;
     const asked = new URLSearchParams(window.location.search).get("tab");
     if (asked === "harvest" || asked === "pantry") setTab(asked);
   }, []);

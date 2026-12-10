@@ -1,3 +1,4 @@
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import type { CrudError, Divider, GeoPoint, Ulid, Zone } from "@galaxy-farm/core";
 
 /**
@@ -96,7 +97,7 @@ export function fenceErrors(error: CrudError, index: number): Record<string, str
   for (const issue of error.issues) {
     if (issue.path[0] !== "dividers" || issue.path[1] !== index) continue;
     const field = String(issue.path[2] ?? "name");
-    found[field] ??= issue.message;
+    found[field] ??= humanizeValidationMessage(issue.message);
   }
   return Object.keys(found).length === 0 ? { name: "Could not save. Try again." } : found;
 }

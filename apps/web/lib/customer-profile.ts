@@ -1,5 +1,9 @@
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
+  cowsStillHere,
+  calvesAtSide,
+  type CalvingRecord,
+  cowPickedUpOn,
   dropHead,
   draftTotalCents,
   type BreedingGroup,
@@ -11,6 +15,7 @@ import {
   type HistoryReviewItem,
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * What the Customers screens say about one customer, worked out from the
@@ -24,8 +29,15 @@ import {
 export type Where =
   | { readonly kind: "here"; readonly groupName: string; readonly pickUpOn?: Date | undefined }
   | { readonly kind: "home"; readonly lastHere?: Date | undefined }
-  /** Went home for good: sold, died or left, per the records. */
-  | { readonly kind: "gone"; readonly lastHere?: Date | undefined };
+  /**
+   * Went home: sold, died or left, per the records. `wentHome` is the day of
+   * the pick-up that took her (or her calf) home, when one is on file.
+   */
+  | {
+      readonly kind: "gone";
+      readonly lastHere?: Date | undefined;
+      readonly wentHome?: Date | undefined;
+    };
 
 /** One breeding of one cow: when, to which bull, and where we read it. */
 export interface CowBreeding {
@@ -67,7 +79,13 @@ export interface TimelineEntry {
 
 export interface CustomerProfile {
   readonly herd: readonly HerdMember[];
+  /**
+   * Head here now: their cows here, and the calves at side of a cow that is
+   * here (a calf is here exactly when its dam is). Always `calvesHere` of it.
+   */
   readonly headHere: number;
+  /** The calves here now, counted within `headHere`. */
+  readonly calvesHere: number;
   readonly nextPickUp?: Date | undefined;
   readonly toEnterCents: number;
   readonly toEnterCount: number;
@@ -82,6 +100,8 @@ export interface CustomerProfile {
 export interface CustomerRecords {
   readonly animals: readonly Animal[];
   readonly dropOffs: readonly GroupDropOff[];
+  /** Calvings, so a calf born through the calving flow is known to be at side. */
+  readonly calvings?: readonly Pick<CalvingRecord, "damId" | "calfAnimalId">[] | undefined;
   readonly groups: readonly BreedingGroup[];
   readonly invoices: readonly GroupInvoice[];
   readonly semen: readonly SemenInventory[];
@@ -130,28 +150,75 @@ export function customerProfile(
       .filter((id) => id !== undefined),
   );
 
-  const herd: HerdMember[] = mine.map((animal) => {
-    const here = drops.find((drop) => isHere(drop, now) && drop.animalIds.includes(animal.id));
-    const breedings = breedingsOf(animal.id, theirHistory, records.breedings);
-    if (here !== undefined) {
+  // The day each cow went home on a pick-up: her own drop-off's, or her calf's
+  // (a calf at side is on the drop-off's plan, not among its cows).
+  const wentHomeOf = new Map<string, Date>();
+  for (const drop of drops) {
+    // Each cow's own day (Eli, 2026-12-07); a calf goes home the day her dam does.
+    const calves = calvesAtSide(drop);
+    for (const id of drop.animalIds) {
+      const went = cowPickedUpOn(drop, id);
+      if (went === undefined) continue;
+      const calf = calves.get(id);
+      for (const who of calf === undefined ? [id] : [id, calf]) {
+        const held = wentHomeOf.get(who);
+        if (held === undefined || time(held) < time(went)) wentHomeOf.set(who, went);
+      }
+    }
+  }
+
+  // A calf at side is shown with her dam (its "Here now" follows hers), not as a
+  // head of its own in the herd. Known from the drop-off plans and from calvings.
+  const atSide = new Set<Ulid>();
+  for (const drop of drops) {
+    for (const plan of drop.cows ?? []) if (plan.calfId !== undefined) atSide.add(plan.calfId);
+  }
+  for (const calving of records.calvings ?? []) {
+    if (calving.calfAnimalId !== undefined && mineIds.has(calving.damId)) {
+      atSide.add(calving.calfAnimalId);
+    }
+  }
+
+  // Which cow each calf at side is with, from the drop-off plans and the calvings.
+  const damOf = new Map<Ulid, Ulid>();
+  for (const drop of drops) {
+    for (const [dam, calf] of calvesAtSide(drop)) damOf.set(calf, dam);
+  }
+  for (const calving of records.calvings ?? []) {
+    if (calving.calfAnimalId !== undefined && mineIds.has(calving.damId)) {
+      damOf.set(calving.calfAnimalId, calving.damId);
+    }
+  }
+
+  const herd: HerdMember[] = mine
+    .filter((animal) => !atSide.has(animal.id))
+    .map((animal) => {
+      const here = drops.find(
+        (drop) => isHere(drop, now) && cowsStillHere(drop).includes(animal.id),
+      );
+      const breedings = breedingsOf(animal.id, theirHistory, records.breedings);
+      if (here !== undefined) {
+        return {
+          animal,
+          breedings,
+          where: { kind: "here", groupName: groupName(here.groupId), pickUpOn: here.pickUpOn },
+        };
+      }
+      const seen = [
+        ...drops.filter((drop) => drop.animalIds.includes(animal.id)).map((d) => d.droppedOffOn),
+        ...theirHistory
+          .filter((event) => event.animalId === animal.id)
+          .map((event) => event.eventDate ?? event.invoiceDate),
+      ].sort((a, b) => time(b) - time(a))[0];
       return {
         animal,
         breedings,
-        where: { kind: "here", groupName: groupName(here.groupId), pickUpOn: here.pickUpOn },
+        where:
+          animal.status === "departed"
+            ? { kind: "gone", lastHere: seen, wentHome: wentHomeOf.get(animal.id) }
+            : { kind: "home", lastHere: seen },
       };
-    }
-    const seen = [
-      ...drops.filter((drop) => drop.animalIds.includes(animal.id)).map((d) => d.droppedOffOn),
-      ...theirHistory
-        .filter((event) => event.animalId === animal.id)
-        .map((event) => event.eventDate ?? event.invoiceDate),
-    ].sort((a, b) => time(b) - time(a))[0];
-    return {
-      animal,
-      breedings,
-      where: { kind: animal.status === "departed" ? "gone" : "home", lastHere: seen },
-    };
-  });
+    });
 
   const present = drops.filter((drop) => isHere(drop, now));
   const pickUps = present
@@ -162,8 +229,9 @@ export function customerProfile(
   const invoices = records.invoices.filter((draft) => live(draft) && draft.ownerId === contact.id);
   const toEnter = invoices.filter((draft) => draft.status !== "entered");
 
+  // An empty line (no straws left) is not in our tank, so it is not counted.
   const ownSemen = records.semen
-    .filter((line) => live(line) && line.ownerContactId === contact.id)
+    .filter((line) => live(line) && line.ownerContactId === contact.id && line.strawsOnHand > 0)
     .sort((a, b) => b.strawsOnHand - a.strawsOnHand || a.sireName.localeCompare(b.sireName));
 
   const loggedDays = new Set(
@@ -193,7 +261,7 @@ export function customerProfile(
         groupName(drop.groupId) +
         (drop.pickedUpOn === undefined
           ? ""
-          : `, went home ${new Date(drop.pickedUpOn).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`),
+          : `, went home ${new Date(drop.pickedUpOn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`),
     })),
     ...records.breedings
       .filter((row) => live(row) && mineIds.has(row.damId))
@@ -224,9 +292,16 @@ export function customerProfile(
     })),
   ].sort((a, b) => time(b.date) - time(a.date));
 
+  // Only the cows the herd list shows as here, and the calves with them, so the
+  // list, the tile and the customers' line cannot disagree.
+  const herdHere = new Set(
+    herd.filter((member) => member.where.kind === "here").map((member) => member.animal.id),
+  );
+  const calvesHere = [...damOf].filter(([, dam]) => herdHere.has(dam)).length;
   return {
     herd,
-    headHere: present.reduce((sum, drop) => sum + dropHead(drop), 0),
+    headHere: herdHere.size + calvesHere,
+    calvesHere,
     nextPickUp: pickUps[0],
     toEnterCents: toEnter.reduce((sum, draft) => sum + draftTotalCents(draft), 0),
     toEnterCount: toEnter.length,
@@ -239,10 +314,27 @@ export function customerProfile(
   };
 }
 
+/** "6 head here (2 calves)", the same words on the customers list and the customer page. */
+export function headHereWords(profile: Pick<CustomerProfile, "headHere" | "calvesHere">): string {
+  const calves = profile.calvesHere;
+  return calves === 0
+    ? `${profile.headHere} head here`
+    : `${profile.headHere} head here (${calves} ${calves === 1 ? "calf" : "calves"})`;
+}
+
 /** The drugs of a heat-synch protocol: part of breeding, not a health event. */
 const BREEDING_DRUGS = /^(lutalyse|cystorelin|cidr)/i;
 
-const dayKey = (date: Date) => new Date(date).toISOString().slice(0, 10);
+/**
+ * The calendar day a breeding happened on. A bare date (an invoice's) arrives
+ * as midnight UTC and already names its day; anything with a time of day is
+ * read on the farm's clock, so an evening entry is not counted as tomorrow's.
+ */
+const dayKey = (date: Date) => {
+  const value = new Date(date);
+  const bare = value.getTime() % 86_400_000 === 0;
+  return bare ? value.toISOString().slice(0, 10) : toDateInput(value);
+};
 
 /**
  * Is a breeding already logged for this cow on that day, or the day either
@@ -327,7 +419,7 @@ const shortDay = (value: unknown): string | undefined => {
   const date = new Date(`${raw}T12:00:00`);
   return Number.isNaN(date.getTime())
     ? raw
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 const joined = (...parts: (string | undefined)[]) =>
   parts.filter((part) => part !== undefined).join(", ") || undefined;

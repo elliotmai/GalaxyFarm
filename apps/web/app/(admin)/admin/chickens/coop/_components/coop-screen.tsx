@@ -8,17 +8,19 @@ import {
   EmptyState,
   PageBody,
   PageHeader,
-  Pill,
+  StatusChip,
   SkeletonScreen,
   Tabs,
 } from "@galaxy-farm/ui";
 import {
+  doorWords,
   hensNow,
   readerStatus,
   signalWord,
   type CoopEvent,
   type CoopSnapshot,
   type CoopTag,
+  type DoorReading,
   type HenNow,
   type ReaderStatus,
 } from "@galaxy-farm/module-poultry";
@@ -33,6 +35,7 @@ import {
 import { HenSheet } from "@/app/(admin)/admin/chickens/coop/_components/hen-sheet";
 import { TagEditor } from "@/app/(admin)/admin/chickens/coop/_components/tag-editor";
 import { useCoop } from "@/app/(admin)/admin/chickens/coop/_components/use-coop";
+import { useDoor } from "@/app/(admin)/admin/chickens/coop/_components/use-door";
 
 /**
  * The coop, as its RFID readers see it (spec §5.4 "Coop readers").
@@ -55,6 +58,7 @@ const TABS = [
 
 export function CoopScreen({ canEdit }: { readonly canEdit: boolean }) {
   const { state, refresh } = useCoop();
+  const door = useDoor(state);
 
   if (state.status === "loading") return <SkeletonScreen title="Coop" stats={0} rows={5} />;
 
@@ -91,7 +95,7 @@ export function CoopScreen({ canEdit }: { readonly canEdit: boolean }) {
       {snapshot === undefined ? (
         <PageHeader eyebrow="Chickens" title="Coop" />
       ) : (
-        <CoopView snapshot={snapshot} canEdit={canEdit} onSaved={refresh} />
+        <CoopView snapshot={snapshot} canEdit={canEdit} onSaved={refresh} door={door} />
       )}
     </PageBody>
   );
@@ -101,10 +105,12 @@ function CoopView({
   snapshot,
   canEdit,
   onSaved,
+  door,
 }: {
   readonly snapshot: CoopSnapshot;
   readonly canEdit: boolean;
   readonly onSaved: () => Promise<void>;
+  readonly door: { readonly reading: DoorReading | undefined; readonly live: boolean };
 }) {
   const now = snapshot.readAt;
   const hens = useMemo(() => hensNow(snapshot, now), [snapshot, now]);
@@ -151,6 +157,13 @@ function CoopView({
           Hens that pass it aren't being counted, so where they are may be wrong.
         </Callout>
       ) : null}
+
+      {/* Live from Hive when it answers; the last reading kept here otherwise. */}
+      <p className="text-sm text-muted">
+        Pop door:{" "}
+        <span className="font-semibold text-ink">{doorWords(door.reading, new Date())}</span>
+        {door.live ? "" : " · last stored reading"}
+      </p>
 
       <CoopDrawing hens={hens} readers={readers} />
 
@@ -285,7 +298,7 @@ function CoopDrawing({
   );
 }
 
-const WHERE_TONE = { nest: "identity", in: "calm", out: "action", unknown: "neutral" } as const;
+const WHERE_KIND = { nest: "info", in: "neutral", out: "neutral", unknown: "neutral" } as const;
 
 function HensPanel({
   hens,
@@ -335,11 +348,14 @@ function HensPanel({
                   : ""}
               </span>
             </span>
-            <Pill tone={WHERE_TONE[hen.where.state]} dot={hen.where.state === "nest"}>
-              {hen.where.state === "nest"
-                ? `On ${readerName(hen.where.reader)}`
-                : whereWords(hen.where)}
-            </Pill>
+            <StatusChip
+              kind={WHERE_KIND[hen.where.state]}
+              label={
+                hen.where.state === "nest"
+                  ? `On ${readerName(hen.where.reader)}`
+                  : whereWords(hen.where)
+              }
+            />
           </button>
         </li>
       ))}
@@ -386,12 +402,12 @@ function ActivityPanel({
               </span>
               <time
                 dateTime={event.firstAt.toISOString()}
-                title={event.firstAt.toLocaleString()}
+                title={event.firstAt.toLocaleString("en-US")}
                 className="gf-numeric shrink-0 text-sm text-muted"
               >
                 {now.getTime() - event.firstAt.getTime() < 12 * 3_600_000
                   ? clock(event.firstAt)
-                  : event.firstAt.toLocaleDateString([], { weekday: "short" }) +
+                  : event.firstAt.toLocaleDateString("en-US", { weekday: "short" }) +
                     " " +
                     clock(event.firstAt)}
               </time>
@@ -447,7 +463,7 @@ function TagsPanel({
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                {tag.active ? null : <Pill>Retired</Pill>}
+                {tag.active ? null : <StatusChip kind="neutral" label="Retired" />}
                 {canEdit ? (
                   <Button variant="secondary" onClick={() => onEdit(tag)}>
                     Edit
@@ -461,6 +477,8 @@ function TagsPanel({
     </div>
   );
 }
+
+const HEALTH_KIND = { ok: "done", quiet: "due", restarting: "due", never: "overdue" } as const;
 
 const HEALTH_WORDS = {
   ok: "Working",
@@ -501,9 +519,7 @@ function ReadersPanel({
                 : ""}
             </span>
           </span>
-          <Pill tone={health === "ok" ? "calm" : "danger"} dot>
-            {HEALTH_WORDS[health]}
-          </Pill>
+          <StatusChip kind={HEALTH_KIND[health]} label={HEALTH_WORDS[health]} />
         </li>
       ))}
     </ul>

@@ -142,7 +142,7 @@ const dateInput = (value: Date | undefined): string =>
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 export function PeopleScreen({
   propertyId,
@@ -659,6 +659,11 @@ export function PeopleScreen({
                   >
                     Test email
                   </Button>
+                  {editing.user.id === actorId ? (
+                    <span className="self-center text-sm text-muted">
+                      That is your own account, so it cannot be switched off here.
+                    </span>
+                  ) : null}
                   <Button
                     disabled={pending || editing.user.id === actorId}
                     onClick={() =>

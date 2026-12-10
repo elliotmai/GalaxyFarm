@@ -1,105 +1,83 @@
 "use client";
 
-import { CaretRight, Check } from "@phosphor-icons/react/dist/ssr";
-
 import Link from "next/link";
+import { Check } from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 import { useId, useState, type ReactNode } from "react";
 
+import { NeedRow, type StatusKind } from "@galaxy-farm/ui";
+
 /**
- * The "Needs you" list on the Today screen.
+ * The "Needs you" list on the Today screen (audit pain 1).
  *
- * Status by exception: a row exists only when something is owed, so an empty
- * list is the good news and says so in one green line rather than a stack of
- * cards each reading "nothing due". A row is a dot, a title, one line of
- * facts and one action — the detail behind it is a tap away, not on screen.
+ * One ordered list of what is owed: heats to breed, protocol steps, customer
+ * requests, medicine, changes not sent, calving, weaning, overdue chores. A
+ * row exists only when something is owed. Each row carries its own action
+ * (a link, or a button that opens the detail in place), so the reader never
+ * has to find the screen the thing lives on. When nothing is owed the list is
+ * replaced by one small line.
  */
 
 export interface Need {
   readonly key: string;
-  /** `urgent` is today or already late; `soon` is this week's work. */
-  readonly urgency: "soon" | "urgent";
+  /** The status the row is in: its icon tile and the chip-like tint. The title says it too. */
+  readonly kind: StatusKind;
+  readonly icon: Icon;
   readonly title: string;
   /** One line of facts. Not a sentence about why. */
   readonly line: string;
-  /** The verb on the desktop button, and the accessible name's last word. */
-  readonly action: string;
+  /** The verb on the row's button. Left out when the row has nothing to press (a change waiting for signal). */
+  readonly action?: string;
   /** Where the row goes, for a need dealt with on another screen. */
   readonly href?: string;
-  /** What the row opens onto in place, for a need dealt with right here. */
+  /** Runs when the button is pressed, for a need dealt with right here. */
+  readonly onAct?: () => void;
+  /** What the button opens in place, for a need with a panel to read. */
   readonly detail?: ReactNode;
 }
 
-// Amber is not in the palette, which keeps color to three meanings. It is
-// here only as a dot beside words that already say "soon", and the dot is
-// named for screen readers, so it never carries the meaning on its own.
-const DOT = {
-  soon: "bg-[#b26b00]",
-  urgent: "bg-danger",
-} as const;
+/** The row's one button. A link when it leaves the page; a button otherwise. */
+const ACTION =
+  "inline-flex min-h-target shrink-0 items-center whitespace-nowrap rounded-density bg-action px-3.5 text-sm font-semibold text-action-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
-const SPOKEN = { soon: "Soon", urgent: "Urgent" } as const;
-
-/** The row's face — shared by the link and the disclosure button. */
-function Face({ need, open }: { readonly need: Need; readonly open?: boolean }) {
-  return (
-    <>
-      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[need.urgency]}`} />
-      <span className="sr-only">{SPOKEN[need.urgency]}: </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span className="text-density font-semibold text-ink">{need.title}</span>
-        <span className="text-sm text-muted">{need.line}</span>
-      </span>
-      {/*
-        One action on a wide screen, a chevron on a phone. Both are the same
-        control — the whole row — so there is never a button inside a button.
-      */}
-      <span
-        aria-hidden
-        className="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-density border border-action px-3.5 text-sm font-semibold text-action sm:inline-flex"
-      >
-        {need.action}
-      </span>
-      <CaretRight
-        aria-hidden
-        size={18}
-        weight="bold"
-        className={`shrink-0 text-muted transition-transform sm:hidden ${open === true ? "rotate-90" : ""}`}
-      />
-    </>
-  );
-}
-
-const ROW =
-  "flex min-h-[64px] w-full items-center gap-3.5 px-4 py-3 hover:bg-canvas " +
-  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action";
-
-function NeedRow({ need }: { readonly need: Need }) {
+function NeedItem({ need }: { readonly need: Need }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
+  const Glyph = need.icon;
 
-  if (need.detail === undefined) {
-    return (
-      <li>
-        <Link href={need.href ?? "#"} className={ROW}>
-          <Face need={need} />
-        </Link>
-      </li>
-    );
-  }
-
-  return (
-    <li>
+  const label = need.action;
+  const action =
+    label === undefined ? undefined : need.href !== undefined ? (
+      <Link href={need.href} className={ACTION}>
+        {label}
+      </Link>
+    ) : need.detail !== undefined ? (
       <button
         type="button"
-        className={`${ROW} cursor-pointer`}
+        className={ACTION}
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen((was) => !was)}
       >
-        <Face need={need} open={open} />
+        {label}
       </button>
-      {open ? (
-        <div id={panel} className="border-t border-rule bg-canvas/60 px-4 py-density">
+    ) : need.onAct !== undefined ? (
+      <button type="button" className={ACTION} onClick={need.onAct}>
+        {label}
+      </button>
+    ) : undefined;
+
+  return (
+    <li>
+      <NeedRow
+        icon={<Glyph aria-hidden size={22} weight="regular" />}
+        kind={need.kind}
+        title={need.title}
+        sub={need.line === "" ? undefined : need.line}
+        action={action}
+      />
+      {open && need.detail !== undefined ? (
+        <div id={panel} className="border-t border-rule py-density">
           {need.detail}
         </div>
       ) : null}
@@ -107,39 +85,27 @@ function NeedRow({ need }: { readonly need: Need }) {
   );
 }
 
-/** The one green line that stands in for every card with nothing to say. */
+/** The one small line that stands in for the list when nothing is owed. */
 export function AllClear({ children }: { readonly children: ReactNode }) {
   return (
-    <p className="flex items-center gap-2.5 rounded-density bg-calm/15 px-4 py-3 text-sm text-calm">
-      <Check aria-hidden size={18} weight="bold" className="shrink-0" />
+    <p className="flex items-center gap-2 text-sm text-muted">
+      <Check aria-hidden size={16} weight="bold" className="shrink-0 text-ok" />
       <span>{children}</span>
     </p>
   );
 }
 
-export function NeedsYou({
-  needs,
-  allClear,
-}: {
-  readonly needs: readonly Need[];
-  /** What was checked and found fine, already phrased. */
-  readonly allClear?: string | undefined;
-}) {
+export function NeedsYou({ needs }: { readonly needs: readonly Need[] }) {
   return (
-    <section aria-labelledby="today-needs" className="flex min-w-0 flex-col gap-2.5">
+    <section aria-labelledby="today-needs" className="flex min-w-0 flex-col gap-2">
       <h2 id="today-needs" className="gf-label">
-        Needs you{needs.length === 0 ? "" : ` · ${needs.length}`}
+        Needs you · {needs.length}
       </h2>
-
-      {needs.length === 0 ? null : (
-        <ul className="divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-          {needs.map((need) => (
-            <NeedRow key={need.key} need={need} />
-          ))}
-        </ul>
-      )}
-
-      {allClear === undefined ? null : <AllClear>{allClear}</AllClear>}
+      <ul className="rounded-density border border-rule bg-panel px-4">
+        {needs.map((need) => (
+          <NeedItem key={need.key} need={need} />
+        ))}
+      </ul>
     </section>
   );
 }

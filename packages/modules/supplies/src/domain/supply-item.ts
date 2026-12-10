@@ -179,6 +179,24 @@ export function stockOnHand(
   return item.openingQty + bought - used;
 }
 
+/**
+ * How much of an item can still be taken off the shelf for one entry.
+ *
+ * Refuses (returns what is left) when `quantity` is more than the shelf holds.
+ * `previous` is the quantity of the entry being edited when it is on the same
+ * item: that stock is still counted in `onHand`, so it is put back first.
+ * Stock never goes below zero, because a negative shelf is a count that is
+ * wrong, not a fact about the barn.
+ */
+export function usageRefusal(
+  onHand: number,
+  quantity: number,
+  previous = 0,
+): { readonly available: number } | undefined {
+  const available = onHand + previous;
+  return quantity > available ? { available } : undefined;
+}
+
 /** At or below the threshold. Durables never raise it — see the schema. */
 export function isLowStock(
   item: Pick<SupplyItem, "kind" | "reorderThreshold">,

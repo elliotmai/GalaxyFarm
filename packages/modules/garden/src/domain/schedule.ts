@@ -1,3 +1,5 @@
+import { addCalendarDays } from "@galaxy-farm/core";
+
 import type { GrowingFacts } from "./growing.js";
 import type { FrostDates } from "./season-plan.js";
 
@@ -22,8 +24,12 @@ import type { FrostDates } from "./season-plan.js";
  * in in the fall and is the year's first harvest.
  */
 
-const DAY = 86_400_000;
-const addDays = (date: Date, days: number) => new Date(date.getTime() + Math.round(days) * DAY);
+/**
+ * Whole calendar days, so a date stays on its day across a daylight-saving
+ * change. Adding milliseconds moves a 25 February start to 11pm on the 24th
+ * once the clocks have gone forward, and the planner then shows it a day early.
+ */
+const addDays = (date: Date, days: number) => addCalendarDays(date, Math.round(days));
 
 /** How a planting starts — from seed indoors, from seed in the ground, or a bought start. */
 export type StartFrom = "indoor_start" | "direct_sow" | "transplant";

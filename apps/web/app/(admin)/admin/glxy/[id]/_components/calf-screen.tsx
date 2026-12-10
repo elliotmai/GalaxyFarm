@@ -9,15 +9,18 @@ import {
   Checkbox,
   EmptyState,
   HalterSwatch,
+  Meter,
   Modal,
   PageBody,
+  PageHeader,
   Section,
+  StatusChip,
   TextArea,
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
-import type { CattleProfile } from "@galaxy-farm/module-cattle";
+import type { CattleProfile, WeightRecord } from "@galaxy-farm/module-cattle";
 import {
   BARN_PARTS,
   BARN_PART_LABELS,
@@ -48,6 +51,7 @@ import {
 } from "@/lib/glxy";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { NotFoundTitle } from "@/lib/not-found-title";
 
 /**
  * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
@@ -57,7 +61,7 @@ import { useRecords } from "@/lib/local/use-records";
  */
 
 function shortDay(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 /** Noon today, so a tick belongs to today in every timezone the farm reads it. */
@@ -85,6 +89,7 @@ export function CalfScreen({
   const { records: logs } = useRecords<TrainingLog>("trainingLogs", query);
   const { records: shows } = useRecords<ShowEntry>("showEntries", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const { records: weights } = useRecords<WeightRecord>("weightRecords", query);
   const animalMutations = useMutations<Animal>(
     "animals",
     "animals",
@@ -144,6 +149,8 @@ export function CalfScreen({
   if (calf === undefined) {
     return (
       <PageBody>
+        <NotFoundTitle propertyId={propertyId} />
+        <PageHeader title="Not found" />
         <EmptyState
           title="This calf is not on the program"
           detail="She may have been taken off. The show string has everyone who is."
@@ -172,6 +179,14 @@ export function CalfScreen({
     .filter((entry) => entry.enrollmentId === enrollment.id && entry.deletedAt === undefined)
     .sort((a, b) => new Date(b.showDate).getTime() - new Date(a.showDate).getTime());
   const color = enrollment.halterColor;
+  // The last weigh, from the weights the farm already keeps for her (no new
+  // record): the newest by date, not by when it was typed.
+  const lastWeigh = weights
+    .filter((entry) => entry.deletedAt === undefined && entry.animalId === enrollment.animalId)
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+  // The routine meter: how many of today's steps are ticked. Counted from the
+  // same ticks the list below shows, so the two cannot disagree.
+  const stepsDone = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
 
   async function toggleStep(key: string) {
     const tick = calf?.ticked.get(key);
@@ -239,7 +254,17 @@ export function CalfScreen({
         />
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-density">
+          {gone ? (
+            <StatusChip kind="done" label={`Went home ${shortDay(enrollment.endedOn as Date)}`} />
+          ) : (
+            <StatusChip kind="info" label="On the program" />
+          )}
           <HalterSwatch color={color} name={halterName(color) ?? "Halter"} showName />
+          <span className="text-muted">
+            {lastWeigh === undefined
+              ? "Not weighed yet"
+              : `Last weighed ${lastWeigh.weightLb.toLocaleString()} lb · ${shortDay(lastWeigh.date)}`}
+          </span>
           <span className="text-muted">
             Came {shortDay(enrollment.startDate)}
             {enrollment.estPickupDate === undefined
@@ -252,7 +277,7 @@ export function CalfScreen({
           {calf.animal === undefined ? null : (
             <Link
               href={`/admin/cattle/${calf.animal.id}`}
-              className="font-semibold text-action underline-offset-4 hover:underline"
+              className="inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
             >
               Her herd record
             </Link>
@@ -266,6 +291,14 @@ export function CalfScreen({
               description="Ticked here or on the barn screen; they are the same ticks."
             >
               <div className="flex flex-col gap-3">
+                {calf.steps.length === 0 ? null : (
+                  <Meter
+                    label="Routine today"
+                    detail={`${stepsDone} of ${calf.steps.length} done`}
+                    value={stepsDone / calf.steps.length}
+                    tone={stepsDone === calf.steps.length ? "calm" : "action"}
+                  />
+                )}
                 {BARN_PARTS.map((part) => {
                   const steps = calf.steps.filter((step) => step.part === part);
                   if (steps.length === 0) return null;

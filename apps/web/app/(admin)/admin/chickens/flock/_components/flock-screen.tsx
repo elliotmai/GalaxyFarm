@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 
-import { Button, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { PlusMinus } from "@phosphor-icons/react/dist/ssr";
+
+import { Button, HeroStat, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import { addCalendarDays, endOfDay, startOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   lossesIn,
@@ -129,23 +131,26 @@ export function FlockScreen({
         <PageHeader
           eyebrow="Chickens"
           title="Headcount"
-          subtitle={[
-            `${birds} bird${birds === 1 ? "" : "s"}`,
-            `${live.length} flock${live.length === 1 ? "" : "s"}`,
-            flocks.length === live.length ? undefined : `${flocks.length - live.length} off`,
-          ]
-            .filter((part) => part !== undefined)
-            .join(" · ")}
           actions={
             // The most-used write on this screen, so it is the one primary
             // action. Hidden on a phone by a wrapper — the button's own
             // `inline-flex` wins over a `hidden` passed in.
             <span className="block">
               <Button variant="primary" onClick={() => setRecording("any")}>
-                <span aria-hidden="true">±</span> Record a change
+                <PlusMinus aria-hidden size={18} weight="bold" /> Record a change
               </Button>
             </span>
           }
+        />
+        <HeroStat
+          label="Birds on the place"
+          value={birds}
+          sub={[
+            `${live.length} flock${live.length === 1 ? "" : "s"}`,
+            flocks.length === live.length ? undefined : `${flocks.length - live.length} off`,
+          ]
+            .filter((part) => part !== undefined)
+            .join(" · ")}
         />
 
         {/*

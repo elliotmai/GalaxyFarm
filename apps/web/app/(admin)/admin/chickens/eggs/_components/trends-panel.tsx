@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
-import { EmptyState, Meter, StatRow, Tile } from "@galaxy-farm/ui";
+import { EmptyState, Meter, StatRow, Tile, useHashTab } from "@galaxy-farm/ui";
 import { addCalendarDays, endOfDay, startOfDay } from "@galaxy-farm/core";
 import {
   breakdownTotals,
@@ -45,7 +43,7 @@ const BUCKETS = 14;
 function label(key: string, period: Period): string {
   if (period === "month") {
     const [year, month] = key.split("-");
-    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString(undefined, {
+    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
     });
@@ -53,7 +51,7 @@ function label(key: string, period: Period): string {
   if (period === "week") return key.replace("-W", " week ");
 
   const [year, month, day] = key.split("-");
-  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString(undefined, {
+  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
   });
@@ -63,16 +61,23 @@ export function TrendsPanel({
   logs,
   flocks,
   adjustments,
-  initialFlockId,
 }: {
   readonly logs: readonly EggLog[];
   readonly flocks: readonly Flock[];
   readonly adjustments: readonly FlockAdjustment[];
-  /** The flock to open on — a flock's page links here with its own id. */
-  readonly initialFlockId?: string;
 }) {
-  const [period, setPeriod] = useState<Period>("day");
-  const [flockId, setFlockId] = useState(initialFlockId ?? "all");
+  const [period, setPeriod] = useHashTab<Period>(
+    "period",
+    PERIODS.map((entry) => entry.value),
+    "day",
+  );
+  // Which flock the trend is for, in the hash (`flock=<id>`); a flock's page
+  // links here with its own id.
+  const [flockId, setFlockId] = useHashTab<string>(
+    "flock",
+    ["all", ...flocks.map((flock) => flock.id as string)],
+    "all",
+  );
 
   const chosen = flocks.find((flock) => flock.id === flockId);
   const shown = flockId === "all" ? logs : logs.filter((log) => log.flockId === flockId);

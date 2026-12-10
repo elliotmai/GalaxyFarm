@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
+import { X } from "@phosphor-icons/react/dist/ssr";
 import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -74,6 +76,7 @@ import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/re
 import { useMutations } from "@/lib/local/mutations";
 import { usePedigreeSource } from "@/lib/pedigree-source";
 import { breedingsOf, type CowBreeding } from "@/lib/customer-profile";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -96,7 +99,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function lb(value: number | undefined): string {
@@ -308,7 +311,7 @@ export function BreedComposition({
                 onClick={() => void drop(share)}
                 className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-action"
               >
-                <span aria-hidden="true">×</span>
+                <X aria-hidden="true" size={16} />
               </button>
             </div>
           ))}
@@ -656,7 +659,7 @@ function Parents({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -762,6 +765,7 @@ export function BreedingTab({
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", { propertyId });
+  const gestationDays = useGestationDays(propertyId);
 
   const hers = breedingsFor(breedings, animal.id);
   // Old invoices carry the breeding drugs and breedings that were never logged
@@ -806,7 +810,7 @@ export function BreedingTab({
                   title={`Bred ${formatDate(record.date)}`}
                   line={facts(
                     record.method,
-                    `due ${formatDate(projectedDueDate(record))}`,
+                    `due ${formatDate(projectedDueDate(record, gestationDays))}`,
                     day !== undefined &&
                       (hasCalved(calvings, record) ? `calved at day ${day}` : `day ${day}`),
                   )}

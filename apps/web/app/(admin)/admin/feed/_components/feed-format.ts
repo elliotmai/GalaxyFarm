@@ -8,7 +8,7 @@ import type { FeedConsumption, FeedPurchase } from "@galaxy-farm/module-feed";
  * every call, and the lists here call it per row on every re-render — it was
  * the costliest frame in a profile of a purchase save.
  */
-const DATE = new Intl.DateTimeFormat(undefined, {
+const DATE = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
   year: "numeric",

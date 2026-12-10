@@ -29,6 +29,25 @@ export function fromDateInput(value: string): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+/**
+ * A stored value back to a `Date` (spec §4.2).
+ *
+ * Storage keeps what it was given: a date-only field stays `2026-02-14`, a
+ * timestamp stays an ISO instant. Reading a date-only string with a bare
+ * `new Date(...)` is the same midnight-UTC trap as above, so it goes through
+ * `fromDateInput` instead. Anything with a time in it is still a timestamp and
+ * is read as one. An unparseable value comes back as an Invalid Date, which
+ * the caller already turns into "absent".
+ */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function reviveStoredDate(value: string): Date {
+  if (DATE_ONLY.test(value.trim())) {
+    return fromDateInput(value) ?? new Date(Number.NaN);
+  }
+  return new Date(value);
+}
+
 /** The other direction: a stored day, as the field wants it. */
 export function toDateInput(value: Date | undefined): string {
   if (value === undefined || Number.isNaN(value.getTime())) return "";
@@ -40,6 +59,20 @@ export function toDateInput(value: Date | undefined): string {
   const month = String(value.getMonth() + 1).padStart(2, "0");
   const day = String(value.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * The day a registry date names, as `YYYY-MM-DD`, read in UTC.
+ *
+ * The association catalog stores birth dates as calendar days and sends them as
+ * UTC-midnight instants (`2001-03-04T00:00:00.000Z`). That instant is the day,
+ * so it is read in UTC. Reading it in the viewer's zone would hand back the
+ * evening before in every zone west of Greenwich. Not for a value typed into a
+ * local field: those are midday local (`fromDateInput`).
+ */
+export function utcDayInput(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
 /** Today, as the field wants it. What every date field on the farm opens at. */

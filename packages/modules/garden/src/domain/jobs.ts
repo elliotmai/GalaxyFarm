@@ -1,4 +1,4 @@
-import type { Ulid } from "@galaxy-farm/core";
+import { addCalendarDays, type Ulid } from "@galaxy-farm/core";
 
 import type { GrowingFacts } from "./growing.js";
 import type { Planting } from "./planting.js";
@@ -33,8 +33,7 @@ export interface GardenJob {
   readonly overdue: boolean;
 }
 
-const DAY = 86_400_000;
-const addDays = (date: Date, days: number) => new Date(date.getTime() + days * DAY);
+const addDays = (date: Date, days: number) => addCalendarDays(date, days);
 
 const PLAN_KIND: Readonly<Record<PlannedPlanting["method"], GardenJobKind>> = {
   indoor_start: "start_indoors",

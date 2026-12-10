@@ -59,7 +59,7 @@ const LABELS: Record<string, string> = {
 
 const show = (value: unknown): string => {
   if (value === undefined || value === null) return "—";
-  if (value instanceof Date) return value.toLocaleDateString();
+  if (value instanceof Date) return value.toLocaleDateString("en-US");
   if (Array.isArray(value)) {
     return value
       .map((entry: unknown) => {

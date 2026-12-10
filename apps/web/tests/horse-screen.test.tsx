@@ -137,8 +137,8 @@ describe("the horses list", () => {
     })
       .map((entry) => entry.href)
       .sort();
-    // "Pens" would be a view of the section, so she gets a word on the end.
-    expect(hrefs).toEqual(["/admin/horses/juniper", "/admin/horses/pens-animal"]);
+    // Links carry the id only, so the name never shapes the URL.
+    expect(hrefs).toEqual([`/admin/horses/${MARE.id}`, `/admin/horses/${HERD.id}`].sort());
   });
 });
 

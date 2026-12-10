@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { systemClock, type Actor } from "@galaxy-farm/core";
 import { signIn as verifyCredentials } from "@galaxy-farm/infra-auth";
 
+import { reviveActor } from "@/lib/actor";
 import { authConfig } from "@/lib/auth.config";
 import { authenticateBreeder } from "@/lib/breeder-store";
 import { credentialStore } from "@/lib/credential-store";
@@ -149,5 +150,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
  */
 export async function currentActor(): Promise<Actor | undefined> {
   const session = await auth();
-  return session?.actor;
+  return session?.actor === undefined ? undefined : reviveActor(session.actor);
 }

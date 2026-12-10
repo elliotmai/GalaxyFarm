@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -12,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -265,7 +267,11 @@ export function PlantsPanel({
   const [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<PlantPick | undefined>();
   const [note, setNote] = useState<string | undefined>();
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useHashTab<string>(
+    "crop",
+    ["", ...crops.map((crop) => crop.id as string)],
+    "",
+  );
 
   const cropById = useMemo(() => byId(crops), [crops]);
 
@@ -877,6 +883,11 @@ export function PlantsPanel({
 /** §4.5 clause 2: the message lands on the field that caused it. */
 function fieldErrors(error: CrudError, fallbackField: string): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { [fallbackField]: "Could not save. Check the fields and try again." };
 }

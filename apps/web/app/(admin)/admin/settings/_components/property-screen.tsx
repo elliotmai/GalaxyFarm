@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
 import {
@@ -144,7 +145,7 @@ function GrowingZone({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;
@@ -235,6 +236,7 @@ function GrowingZone({
             <Button type="submit" busy={busy} disabled={!dirty}>
               Save growing season
             </Button>
+            {dirty ? null : <span className="text-sm text-muted">Change a date to save it.</span>}
             {!dirty ? null : (
               <Button
                 variant="ghost"
@@ -257,7 +259,7 @@ function GrowingZone({
 
 /** Day and month only — the year is whichever one you are standing in. */
 function formatFrostDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "long", timeZone: "UTC" });
 }
 
 /** The name and the clock — the two fields nothing else could set. */
@@ -299,7 +301,7 @@ function Identity({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;
@@ -353,6 +355,7 @@ function Identity({
             <Button type="submit" busy={busy} disabled={!dirty}>
               Save
             </Button>
+            {dirty ? null : <span className="text-sm text-muted">Change a field to save it.</span>}
             {!dirty ? null : (
               <Button
                 variant="ghost"
@@ -441,7 +444,7 @@ function OfflineBackground({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid.")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid.")
             : "Could not save that.",
         );
         return;
@@ -488,6 +491,9 @@ function OfflineBackground({
                 a column of identical buttons says nothing about which one. */}
             Save offline aerial
           </Button>
+          {draft === undefined ? (
+            <p className="text-sm text-muted">Change a corner or the file name to save it.</p>
+          ) : null}
         </form>
       </Card>
     </Section>

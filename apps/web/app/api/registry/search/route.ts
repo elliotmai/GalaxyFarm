@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import type { RegistryQuery } from "@galaxy-farm/module-cattle";
 
 import { currentActor } from "@/lib/auth";
-import { registryGraph, registryNotConfigured } from "@/lib/registry";
+import { registryGraph } from "@/lib/registry";
 
 /**
  * /api/registry/search — find an animal anywhere in the associations (§5.2).
@@ -56,7 +56,8 @@ export async function GET(request: Request) {
 
   const graph = registryGraph();
   if (graph === undefined) {
-    return NextResponse.json({ error: registryNotConfigured() }, { status: 503 });
+    // Not an error: an empty answer the screen reads as "not set up here".
+    return NextResponse.json({ available: false, found: [], total: 0 });
   }
 
   const url = new URL(request.url);

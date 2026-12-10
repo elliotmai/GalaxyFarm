@@ -2,7 +2,7 @@
 
 import { Funnel, MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   Button,
@@ -13,9 +13,15 @@ import {
   PageBody,
   PageHeader,
   Pill,
+  StatusChip,
   TextInput,
+  setHashValue,
+  useHashFlag,
+  useHashSearch,
+  useHashTab,
+  useHashValue,
   useToast,
-  type Tone,
+  type StatusKind,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import {
@@ -35,6 +41,8 @@ import {
   semenInventorySchema,
   STATUS_LABELS,
   DEFECT_NAMES,
+  HORN_CHOICES,
+  HORN_LABELS,
   type CatalogPlan,
   type CatalogRow,
   type ExternalAnimal,
@@ -43,6 +51,8 @@ import {
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
 
+import { utcDayInput } from "@/lib/date-input";
+import { REGISTRY_NOT_SET_UP, registryAvailable } from "@/lib/registry-availability";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -99,11 +109,12 @@ const EMPTY: SearchState = { text: "", association: "", sex: "", ...NO_FILTERS }
 /** Colors as herdbooks write them. Matched as part of the word, so Black finds Black Baldy. */
 const COLORS = ["Black", "Red", "Gray", "White", "Roan", "Brown", "Dun", "Smoke", "Yellow"];
 
-const HORNS = [
-  { value: "polled", label: "Polled" },
-  { value: "horned", label: "Horned" },
-  { value: "scurred", label: "Scurred" },
-] as const;
+// The same three words, in the same order, as the cow form's H/S/P select.
+const HORNS = HORN_CHOICES.map((value) => ({
+  value: value as "horned" | "scurred" | "polled",
+  label: HORN_LABELS[value],
+}));
+const HORN_IDS = HORNS.map((option) => option.value);
 
 const SHARES = ["25", "50", "75", "100"];
 
@@ -137,6 +148,8 @@ function extraFilterWords(search: SearchState): string[] {
 interface Found {
   readonly found: readonly RegistryAnimal[];
   readonly total: number;
+  /** False when the catalog is not connected on this server. */
+  readonly available?: boolean;
   /** Matched, but with no papers in the crawl — see the callout below. */
   readonly unpapered?: number;
   /** Matched the words, then removed by the registry or sex filter. */
@@ -171,7 +184,7 @@ async function ask<T>(url: string, signal?: AbortSignal): Promise<T> {
 }
 
 const dayOf = (value: Date | string | undefined): string =>
-  value === undefined ? "—" : new Date(value).toISOString().slice(0, 10);
+  value === undefined ? "—" : utcDayInput(value);
 
 const yearOf = (value: Date | string | undefined): string | undefined =>
   value === undefined ? undefined : String(new Date(value).getUTCFullYear());
@@ -195,14 +208,14 @@ const lookOf = (animal: RegistryAnimal): string | undefined =>
  */
 function statusChip(
   tests: readonly GeneticTest[] | undefined,
-): { label: string; tone: Tone } | undefined {
+): { label: string; kind: StatusKind } | undefined {
   const all = tests ?? [];
   const carried = all.filter((test) => carries(test.status));
 
   const [first] = carried;
   if (first !== undefined) {
     return {
-      tone: "danger",
+      kind: "danger",
       label:
         carried.length === 1
           ? `${first.defect} ${first.status === "affected" ? "affected" : "carrier"}`
@@ -210,7 +223,7 @@ function statusChip(
     };
   }
   if (all.length > 0 && all.every((test) => isKnownFree(test.status))) {
-    return { tone: "calm", label: "Clean" };
+    return { kind: "done", label: "Clean" };
   }
   return undefined;
 }
@@ -251,7 +264,57 @@ export function CatalogScreen({
 
   const { records: onFile } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
 
-  const [search, setSearch] = useState<SearchState>({ ...EMPTY, text: initialText ?? "" });
+  // The view lives in the URL hash (decision 79): the words (`q`), the sex
+  // (`sex`), horns (`horns`), the clean-tests switch (`clean`) and the birth
+  // years (`from`, `to`). Association, color, breed and share are names and
+  // stay in memory, as the rule says.
+  const [text, setText] = useHashSearch("q");
+  const [sex, setSexHash] = useHashTab<string>("sex", ["male", "female"], "");
+  const [horns, setHornsHash] = useHashTab<SearchState["horns"]>("horns", HORN_IDS, "");
+  const [clean, setCleanHash] = useHashFlag("clean");
+  const bornFrom = useHashValue("from") ?? "";
+  const bornTo = useHashValue("to") ?? "";
+  const [memory, setMemory] = useState({ association: "", color: "", breed: "", percent: "" });
+  const search: SearchState = useMemo(
+    () => ({
+      text,
+      association: memory.association,
+      sex,
+      color: memory.color,
+      horns,
+      bornFrom,
+      bornTo,
+      clean,
+      breed: memory.breed,
+      percent: memory.percent,
+    }),
+    [text, memory, sex, horns, bornFrom, bornTo, clean],
+  );
+
+  /** Writes a whole search into the hash and the memory. Each write is a no-op when unchanged. */
+  const setSearch = useCallback(
+    (next: SearchState): void => {
+      setText(next.text);
+      setSexHash(next.sex);
+      setHornsHash(next.horns);
+      setCleanHash(next.clean);
+      setHashValue("from", next.bornFrom === "" ? undefined : next.bornFrom);
+      setHashValue("to", next.bornTo === "" ? undefined : next.bornTo);
+      setMemory({
+        association: next.association,
+        color: next.color,
+        breed: next.breed,
+        percent: next.percent,
+      });
+    },
+    [setText, setSexHash, setHornsHash, setCleanHash],
+  );
+
+  // Arriving from the global search (`?text=`) seeds the box once.
+  useEffect(() => {
+    if (initialText !== undefined && initialText !== "") setText(initialText);
+    // Once per arrival: a later change to the box is the user's, not the link's.
+  }, []);
   const [helpOpen, setHelpOpen] = useState(false);
   /** The color, horns, birth year, tests and breed share filters, folded away until asked for. */
   const [moreOpen, setMoreOpen] = useState(false);
@@ -259,6 +322,8 @@ export function CatalogScreen({
   const [result, setResult] = useState<Found | undefined>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The catalog is not connected on this server: a plain notice, not an error. */
+  const [unavailable, setUnavailable] = useState(false);
 
   /** The animal being looked at, with however far back was asked for. */
   const [opened, setOpened] = useState<
@@ -323,6 +388,7 @@ export function CatalogScreen({
 
     setSearching(true);
     setError(undefined);
+    setUnavailable(false);
     if (more === undefined) setOpened(undefined);
 
     const query = new URLSearchParams();
@@ -348,6 +414,11 @@ export function CatalogScreen({
         `/api/registry/search?${query.toString()}`,
         controller.signal,
       );
+      if (!registryAvailable(answer)) {
+        setResult(undefined);
+        setUnavailable(true);
+        return;
+      }
       const found = answer.found.map(reviveRegistryAnimal);
       setResult(
         more === undefined
@@ -373,6 +444,13 @@ export function CatalogScreen({
    * black bulls born 2019" is a question in its own right.
    */
   const browsing = extraFilterWords(search).length > 0;
+  /**
+   * The typing pause still counting down. Pressing Search has to cancel it: the
+   * search it was going to make is the one the press just made. Left running,
+   * it fires a second search 250ms later, and a search clears the plan that is
+   * open, so the bring-across panel vanishes under the person's hand.
+   */
+  const typingPause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     if (search.text.trim().length < MIN_TYPED && !browsing) {
       inFlight.current?.abort();
@@ -380,6 +458,7 @@ export function CatalogScreen({
       return;
     }
     const timer = setTimeout(() => void runSearch(search), TYPING_PAUSE_MS);
+    typingPause.current = timer;
     return () => clearTimeout(timer);
   }, [search, browsing, runSearch]);
 
@@ -392,15 +471,21 @@ export function CatalogScreen({
     async (animal: RegistryAnimal, generations: number) => {
       setOpening(true);
       setError(undefined);
+      setUnavailable(false);
 
       try {
         const detail = await ask<{
+          available?: boolean;
           animal: RegistryAnimal;
           pedigree: (RegistryAnimal & { position: string; generation: number })[];
         }>(
           `/api/registry/animal?association=${encodeURIComponent(animal.association)}` +
             `&regNumber=${encodeURIComponent(animal.regNumber)}&generations=${generations}`,
         );
+        if (!registryAvailable(detail)) {
+          setUnavailable(true);
+          return;
+        }
 
         // Dates back into dates before anything reads them. JSON has no date,
         // so what arrives is a string wearing the type of one.
@@ -576,6 +661,7 @@ export function CatalogScreen({
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
+          clearTimeout(typingPause.current);
           if (search.text.trim() !== "" || browsing) void runSearch(search);
         }}
       >
@@ -697,6 +783,9 @@ export function CatalogScreen({
         ) : null}
       </form>
 
+      {unavailable && opened === undefined ? (
+        <p className="text-sm text-muted">{REGISTRY_NOT_SET_UP}</p>
+      ) : null}
       {error === undefined || opened !== undefined ? null : (
         <Callout tone="danger" title="The catalog could not be reached">
           {error}
@@ -905,7 +994,7 @@ function ResultList({
                   {year ?? "—"}
                 </span>
                 <span className="justify-self-end md:justify-self-start">
-                  {chip === undefined ? null : <Pill tone={chip.tone}>{chip.label}</Pill>}
+                  {chip === undefined ? null : <StatusChip kind={chip.kind} label={chip.label} />}
                 </span>
               </button>
             </li>
@@ -1119,13 +1208,14 @@ function BringAcross({
           <Pill tone="neutral">No tests on file</Pill>
         ) : (
           tests.map((test) => (
-            <Pill
-              key={test.defect}
-              tone={carries(test.status) ? "danger" : isKnownFree(test.status) ? "calm" : "neutral"}
-              title={DEFECT_NAMES[test.defect]}
-            >
-              {test.defect} {STATUS_LABELS[test.status].toLowerCase()}
-            </Pill>
+            <span key={test.defect} title={DEFECT_NAMES[test.defect]}>
+              <StatusChip
+                kind={
+                  carries(test.status) ? "danger" : isKnownFree(test.status) ? "done" : "neutral"
+                }
+                label={`${test.defect} ${STATUS_LABELS[test.status].toLowerCase()}`}
+              />
+            </span>
           ))
         )}
       </div>
@@ -1324,6 +1414,9 @@ function MoreFilters({
           aria-labelledby={`${id}-share`}
           className="flex flex-wrap items-center gap-2"
         >
+          {search.breed === "" ? (
+            <span className="text-sm text-muted">Choose a breed first to filter by amount.</span>
+          ) : null}
           <select
             aria-label="At least this much"
             value={search.percent}

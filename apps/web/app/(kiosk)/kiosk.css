@@ -221,20 +221,6 @@
   outline-offset: -3px;
 }
 
-.gf-kiosk-board-status {
-  color: var(--gf-muted);
-  font-size: 0.85em;
-}
-
-.gf-kiosk-board-status[data-tone="danger"] {
-  color: var(--gf-danger);
-  font-weight: 600;
-}
-
-.gf-kiosk-board-link[data-board="pen-board"] .gf-kiosk-board-status {
-  color: inherit;
-}
-
 .gf-kiosk-days {
   display: flex;
   flex-direction: column;
@@ -343,6 +329,9 @@
 }
 
 .gf-kiosk-egg-button__plus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--gf-font-display);
   font-size: 3rem;
   font-weight: 600;

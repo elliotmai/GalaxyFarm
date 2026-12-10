@@ -122,7 +122,11 @@ describe("repairing a cow assigned to one zone twice", () => {
 
     const open = await openRows();
     expect(open[0]?.id).toBe("01KZSMVY1T6B9NPN3W71730JXE");
-    expect(String(open[0]?.period_from)).toContain("Aug 12 2026");
+    // Compared as the instant it is, not as a locale string: String(Date) renders
+    // in the machine's zone, so the same row reads as "Aug 11" in Central time.
+    expect(new Date(open[0]?.period_from ?? Number.NaN).toISOString()).toBe(
+      "2026-08-12T00:10:01.146Z",
+    );
   });
 
   it("tombstones the duplicate with a reason rather than deleting it", async () => {

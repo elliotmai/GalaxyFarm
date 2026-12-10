@@ -1,4 +1,5 @@
 "use client";
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
 import {
   ArrowsLeftRight,
@@ -10,8 +11,10 @@ import {
   Dna,
   Fire,
   FirstAidKit,
+  Microscope,
   NotePencil,
   PencilSimple,
+  Skull,
   Pill as PillIcon,
   Scales,
   Stethoscope,
@@ -167,6 +170,8 @@ export type ActionIconName =
   | "move"
   | "photo"
   | "note"
+  | "death"
+  | "fertility"
   | "shot"
   | "medicine"
   | "worming"
@@ -183,6 +188,8 @@ const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   move: ArrowsLeftRight,
   photo: Camera,
   note: NotePencil,
+  death: Skull,
+  fertility: Microscope,
   // The syringe: a vaccination is a shot whichever animal takes it.
   shot: Syringe,
   medicine: PillIcon,
@@ -303,7 +310,7 @@ export function noteRows(animal: Pick<Animal, "notes">): TimelineRow[] {
       key: `note:${index}`,
       date,
       title: text ?? "",
-      line: `Note · ${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`,
+      line: `Note · ${date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}`,
     });
   }
   return rows;
@@ -330,12 +337,18 @@ export function undatedNotes(animal: Pick<Animal, "notes">): string | undefined 
 export function MoreDisclosure({
   label,
   children,
+  openWhen = false,
 }: {
   readonly label: string;
   readonly children: ReactNode;
+  /** Opens it when true, e.g. when the URL names a view inside. */
+  readonly openWhen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  useEffect(() => {
+    if (openWhen) setOpen(true);
+  }, [openWhen]);
 
   return (
     <div className="flex flex-col gap-density">
@@ -410,7 +423,8 @@ export function AnimalHeader({
             href={back.href}
             className="inline-flex min-h-target items-center hover:text-ink md:min-h-0"
           >
-            <span aria-hidden="true">‹</span>&nbsp;{back.label}
+            <CaretLeft aria-hidden size={16} weight="bold" className="shrink-0" />
+            &nbsp;{back.label}
           </Link>
         </p>
       )}

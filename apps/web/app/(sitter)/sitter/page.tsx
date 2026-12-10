@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { can, choreDaySheet, FALLBACK_FARM_NAME, startOfDay } from "@galaxy-farm/core";
 
 import { SitterScreen } from "@/app/(sitter)/sitter/_components/sitter-screen";
+import { sitterPhotoUrls } from "@/app/(sitter)/sitter/_components/sitter-photos";
 import { currentActor } from "@/lib/auth";
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
@@ -141,10 +142,13 @@ export default async function SitterPage() {
     timeZone,
   );
 
+  // Local signatures only (see sitter-photos.ts): no wait added to the page.
+  const photos = await sitterPhotoUrls(local.animals);
   return (
     <SitterScreen
       farmName={farmName}
       view={local}
+      photos={photos}
       chores={chores}
       day={now}
       timeZone={timeZone}

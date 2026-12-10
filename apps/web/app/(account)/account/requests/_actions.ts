@@ -10,6 +10,7 @@ import {
   createRequest,
   requestProblem,
   withdrawRequest,
+  type GroupService,
   type ServiceKind,
 } from "@/lib/request-store";
 import { findUser } from "@/lib/user-store";
@@ -40,10 +41,12 @@ export async function sendRequest(input: {
   readonly headCount: number;
   readonly preferredOn: string;
   readonly notes: string;
+  /** Breeding only: what the farm does. Other kinds leave it out. */
+  readonly service?: string | undefined;
 }): Promise<Outcome> {
   const who = await customer();
   if (who === undefined) {
-    return { ok: false, error: "You can send requests once the farm has approved your account." };
+    return { ok: false, error: "You can send requests once the farm has set up your account." };
   }
   const preferredOn =
     input.preferredOn === "" ? undefined : new Date(`${input.preferredOn}T12:00:00Z`);
@@ -52,6 +55,11 @@ export async function sendRequest(input: {
     headCount: Number(input.headCount),
     preferredOn,
     notes: String(input.notes ?? "").slice(0, 2000),
+    // requestProblem checks it: breeding needs one, other kinds take none.
+    service:
+      input.service === undefined || input.service === ""
+        ? undefined
+        : (String(input.service) as GroupService),
   };
   const problem = requestProblem(request);
   if (problem !== undefined) return { ok: false, error: problem };

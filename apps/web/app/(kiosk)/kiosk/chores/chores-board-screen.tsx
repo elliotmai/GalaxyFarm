@@ -30,9 +30,8 @@ export function ChoresBoardScreen({
   return (
     <PageBody>
       <KioskHeader
-        back={false}
         title="Today's Chores"
-        fact={today.toLocaleDateString(undefined, {
+        fact={today.toLocaleDateString("en-US", {
           weekday: "long",
           month: "long",
           day: "numeric",

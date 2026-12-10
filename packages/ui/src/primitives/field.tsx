@@ -196,6 +196,12 @@ export interface SelectProps
   readonly options: readonly SelectOption[];
   /** Shown as a disabled first row when nothing is chosen yet. */
   readonly placeholder?: string;
+  /**
+   * Off by default: the placeholder is a prompt that cannot be picked. A filter
+   * turns it on, so its first row ("Every class", "All") is the way back to no
+   * filter, the same as Clear filters.
+   */
+  readonly placeholderChoosable?: boolean;
 }
 
 export function Select({
@@ -206,6 +212,7 @@ export function Select({
   hideLabel,
   options,
   placeholder,
+  placeholderChoosable = false,
   className,
   ...rest
 }: SelectProps) {
@@ -228,7 +235,7 @@ export function Select({
           {...rest}
         >
           {placeholder === undefined ? null : (
-            <option value="" disabled>
+            <option value="" disabled={!placeholderChoosable}>
               {placeholder}
             </option>
           )}
@@ -264,16 +271,27 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
 
   return (
     <div className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}>
+      {/*
+        The whole bordered row is the target, and it is 44px tall on its own:
+        the box is drawn at 24px inside it, so the thing a thumb lands on is
+        the thing the eye sees as a control (it was a 20px box floating in a
+        bare label that looked like text).
+      */}
       <label
         htmlFor={id}
-        className="flex min-h-target cursor-pointer items-center gap-3 text-density text-ink"
+        className={[
+          "flex min-h-target cursor-pointer select-none items-center gap-3 rounded-density border border-edge bg-panel px-3",
+          "text-density text-ink hover:bg-canvas has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action",
+          rest.disabled ? "cursor-not-allowed opacity-50" : "",
+        ].join(" ")}
       >
         <input
           id={id}
           type="checkbox"
           aria-describedby={describedBy}
           aria-invalid={error !== undefined}
-          className="size-5 accent-[var(--gf-action)]"
+          // The box is 24px; its padding and negative margin make the hit area 44px without moving it.
+          className="box-content size-6 shrink-0 p-2.5 -m-2.5 accent-[var(--gf-action)]"
           {...rest}
         />
         {label}

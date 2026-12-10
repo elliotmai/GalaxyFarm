@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useEffect, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -114,7 +116,11 @@ export function PantryPanel({
   const [editing, setEditing] = useState<PreservationLog | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [method, setMethod] = useState<PreservationMethod | "all">("all");
+  const [method, setMethod] = useHashTab<PreservationMethod | "all">(
+    "method",
+    ["all", ...PRESERVATION_METHODS],
+    "all",
+  );
 
   const varietyOfHarvest = (log: HarvestLog) => {
     const planting = byId(plantings).get(log.plantingId);
@@ -180,7 +186,12 @@ export function PantryPanel({
   function reportErrors(error: CrudError) {
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { label: "Could not save. Check the fields and try again." },
     );
   }

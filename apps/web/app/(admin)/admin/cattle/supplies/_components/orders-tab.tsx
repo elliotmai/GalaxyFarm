@@ -20,7 +20,7 @@ const LIST =
   "flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel";
 
 function day(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function OrdersTab({

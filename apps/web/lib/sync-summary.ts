@@ -104,5 +104,5 @@ export function ago(at: Date, now: Date): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} hr ago`;
   if (hours < 48) return "yesterday";
-  return at.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return at.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
 }

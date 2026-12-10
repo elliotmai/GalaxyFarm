@@ -35,6 +35,14 @@ export interface FeedPurchase extends BaseRecord {
    * it is incomplete (`costComplete`) rather than valuing the feed at $0.
    */
   readonly unitCost?: Money | undefined;
+  /**
+   * Pounds in one unit of this load, when it was weighed or the scale ticket
+   * says. Hay bales vary by baler, so a load's own weight beats the feed's
+   * estimate. Undefined when nobody knows; the feed's estimate then applies.
+   */
+  readonly weightLbPerUnit?: number | undefined;
+  /** Where the load is kept: "north shed, round bales by the gate". */
+  readonly storedAt?: string | undefined;
   /** Contact — the feed store or the neighbor with hay. */
   readonly vendorContactId?: Ulid | undefined;
   readonly purchasedOn: Date;
@@ -67,6 +75,8 @@ export const feedPurchaseSchema = baseRecordSchema.extend({
   feedTypeId: ulidSchema,
   quantity: z.number().positive("A purchase has to be more than nothing"),
   unitCost: moneySchema.optional(),
+  weightLbPerUnit: z.number().positive().max(3000).optional(),
+  storedAt: z.string().max(120).optional(),
   vendorContactId: ulidSchema.optional(),
   purchasedOn: z.coerce.date(),
   notes: z.string().max(2000).optional(),
@@ -347,4 +357,22 @@ export function projectFeed(
     plannedConsumed: consumed,
     reconciledOn,
   };
+}
+
+/** Days of cover at which a feed counts as low even when its order date has not come. */
+export const LOW_WITHIN_DAYS = 7;
+
+/**
+ * Is this feed low enough to say so? The one rule the Feed shed and Today both
+ * read: the order-by date has come, it is under the reorder point, it runs out
+ * within the week, or the records went below zero.
+ */
+export function isProjectionLow(projection: FeedProjection, now: Date): boolean {
+  return (
+    projection.onHand < 0 ||
+    projection.orderNow ||
+    projection.belowThreshold ||
+    (projection.runsOutOn !== undefined &&
+      projection.runsOutOn.getTime() - now.getTime() <= LOW_WITHIN_DAYS * 86_400_000)
+  );
 }

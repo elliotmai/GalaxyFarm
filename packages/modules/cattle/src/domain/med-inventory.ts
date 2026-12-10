@@ -41,6 +41,11 @@ export interface MedInventory extends BaseRecord {
   readonly unitCost?: Money | undefined;
   /** Copied onto each treatment; §5.2's `defaultWithdrawalDays`. */
   readonly defaultWithdrawalDays?: number | undefined;
+  /**
+   * The reorder line, in the same unit as `onHand`. At or below it the bottle
+   * is low. Blank means no line, so no flag.
+   */
+  readonly lowStockAt?: number | undefined;
   readonly storageLocation?: string | undefined;
   readonly vendorContactId?: Ulid | undefined;
   readonly notes?: string | undefined;
@@ -54,10 +59,19 @@ export const medInventorySchema = baseRecordSchema.extend({
   lotNumber: z.string().max(80).optional(),
   unitCost: moneySchema.optional(),
   defaultWithdrawalDays: z.number().int().min(0).max(365).optional(),
+  lowStockAt: z.number().min(0).optional(),
   storageLocation: z.string().max(160).optional(),
   vendorContactId: ulidSchema.optional(),
   notes: z.string().max(5000).optional(),
 }) as unknown as z.ZodType<MedInventory>;
+
+/**
+ * At or below the bottle's own low-stock line. A bottle with no line is never
+ * low: the flag is only as good as the number somebody typed.
+ */
+export function isLowStock(item: Pick<MedInventory, "onHand" | "lowStockAt">): boolean {
+  return item.lowStockAt !== undefined && item.onHand.amount <= item.lowStockAt;
+}
 
 /** Already past its date. */
 export function isExpired(item: Pick<MedInventory, "expiresOn">, now: Date): boolean {

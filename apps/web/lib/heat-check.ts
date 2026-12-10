@@ -4,6 +4,7 @@ import {
   daysBetween,
   groupCattle,
   HEAT_CHECK_DAYS_AFTER_SHOT,
+  heatWatchStartFor,
   liveHeat,
   lutalyseGivenAt,
   type BreedingGroup,
@@ -63,11 +64,21 @@ export function lutalyseGiven(facts: ReminderFacts): Date | undefined {
  * Friday 7 AM).
  */
 export function heatCheckSlots(shot: Date): Date[] {
+  const start = new Date(
+    shot.getFullYear(),
+    shot.getMonth(),
+    shot.getDate() + HEAT_CHECK_DAYS_AFTER_SHOT,
+  );
+  return heatCheckSlotsFrom(start);
+}
+
+/** The same slots from a first morning, up to the backstop after the shot day. */
+export function heatCheckSlotsFrom(start: Date): Date[] {
   const slots: Date[] = [];
-  const first = HEAT_CHECK_DAYS_AFTER_SHOT;
-  for (let offset = first; offset <= HEAT_WATCH_MAX_DAYS; offset += 1) {
+  const last = HEAT_WATCH_MAX_DAYS - HEAT_CHECK_DAYS_AFTER_SHOT;
+  for (let offset = 0; offset <= last; offset += 1) {
     for (const hour of HEAT_CHECK_HOURS) {
-      slots.push(new Date(shot.getFullYear(), shot.getMonth(), shot.getDate() + offset, hour));
+      slots.push(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset, hour));
     }
   }
   return slots;
@@ -87,9 +98,15 @@ export function heatCheckDue(
   wallNow: Date,
 ): HeatCheckReminder | undefined {
   if (group.closedOn !== undefined) return undefined;
-  const shot = lutalyseGiven(facts);
-  if (shot === undefined) return undefined;
-  const slot = heatCheckSlots(shot)
+  // Each cow has her own first morning: two days after the farm's shot, or,
+  // when her owner did the Lutalyse at home, the day she arrives. Nothing is
+  // sent before the earliest of them.
+  const starts = groupCattle(facts)
+    .map((cow) => heatWatchStartFor(facts, cow.id))
+    .filter((start): start is Date => start !== undefined);
+  if (starts.length === 0) return undefined;
+  const first = new Date(Math.min(...starts.map((start) => start.getTime())));
+  const slot = heatCheckSlotsFrom(first)
     .filter(
       (candidate) =>
         candidate.getTime() <= wallNow.getTime() &&
@@ -98,13 +115,18 @@ export function heatCheckDue(
     .at(-1);
   if (slot === undefined) return undefined;
 
-  const open = groupCattle(facts).filter(
-    (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
-  );
+  const open = groupCattle(facts).filter((cow) => {
+    const start = heatWatchStartFor(facts, cow.id);
+    return (
+      start !== undefined &&
+      start.getTime() <= slot.getTime() &&
+      bredInGroup(facts, cow.id, facts.breedings) === undefined
+    );
+  });
   if (open.length === 0) return undefined;
   const hot = open.filter((cow) => liveHeat(facts, cow.id, wallNow) !== undefined).length;
 
-  const day = daysBetween(shot, slot);
+  const day = daysBetween(first, slot) + HEAT_CHECK_DAYS_AFTER_SHOT;
   const left = `${open.length} ${open.length === 1 ? "cow" : "cows"} still to breed`;
   const heat = hot === 0 ? "" : `, ${hot} in heat now`;
   return {

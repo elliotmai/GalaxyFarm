@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import { feedingChoreId, startOfDay, type Ulid } from "@galaxy-farm/core";
@@ -137,6 +137,16 @@ function wrap(children: React.ReactNode) {
   );
 }
 
+/** The segment is read from the hash (`view=`), so a test opens on one that way. */
+function openFeed(view: "today" | "plan" | "shed") {
+  window.history.replaceState(
+    null,
+    "",
+    view === "today" ? "/admin/feed" : `/admin/feed#view=${view}`,
+  );
+  return wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+}
+
 beforeEach(() => {
   saved.created = [];
   saved.updated = [];
@@ -234,7 +244,7 @@ describe("Farm › Feed › Plan", () => {
       animals: [...(stored.current["animals"] ?? []), pepper()],
       feedingPlans: [{ ...plans[0], animalIds: [BISCUIT, PEPPER], portion: "total" }],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="plan" />);
+    openFeed("plan");
 
     const card = screen.getByRole("article", { name: "Biscuit's hay" });
     expect(within(card).getByText("Biscuit and Pepper")).toBeTruthy();
@@ -258,7 +268,7 @@ describe("Farm › Feed › Plan", () => {
       ...stored.current,
       animals: [...(stored.current["animals"] ?? []), pepper()],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="plan" />);
+    openFeed("plan");
 
     await user.click(screen.getAllByRole("button", { name: /Add feeding plan/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Add feeding plan" });
@@ -297,7 +307,7 @@ describe("Farm › Feed › Plan", () => {
         },
       ],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="plan" />);
+    openFeed("plan");
 
     await user.click(screen.getAllByRole("button", { name: /Add feeding plan/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Add feeding plan" });
@@ -316,10 +326,10 @@ describe("Farm › Feed › Shed", () => {
   it("says when a low feed runs out and restocks it with the purchase form prefilled", async () => {
     const user = userEvent.setup();
     farm();
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    openFeed("shed");
 
     const shed = screen.getByRole("list", { name: "In the shed" });
-    expect(within(shed).getByText(/2 round bale · runs out/)).toBeTruthy();
+    expect(within(shed).getByText(/2 round bales · runs out/)).toBeTruthy();
 
     await user.click(within(shed).getByRole("button", { name: "Restock Grass hay" }));
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
@@ -329,7 +339,7 @@ describe("Farm › Feed › Shed", () => {
   it("offers Add feed when the shed already has feed in it", async () => {
     const user = userEvent.setup();
     farm();
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    openFeed("shed");
 
     await user.click(screen.getByRole("button", { name: "Add feed" }));
     const panel = screen.getByRole("dialog", { name: "Add feed" });
@@ -344,13 +354,13 @@ describe("Farm › Feed › Shed", () => {
   it("records a purchase with no price as unpriced, not as $0", async () => {
     const user = userEvent.setup();
     farm();
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    openFeed("shed");
 
     await user.click(screen.getByRole("button", { name: "Restock Grass hay" }));
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     expect((within(panel).getByLabelText(/^Cost each/) as HTMLInputElement).required).toBe(false);
     await user.type(within(panel).getByLabelText(/^Quantity/), "3");
-    await user.click(within(panel).getByRole("button", { name: "Record purchase" }));
+    await user.click(within(panel).getByRole("button", { name: "Put it in the shed" }));
 
     expect(saved.created[0]).toMatchObject({ feedTypeId: HAY, quantity: 3 });
     expect(saved.created[0]?.["unitCost"]).toBeUndefined();
@@ -364,7 +374,7 @@ describe("Farm › Feed › Shed", () => {
       ...stored.current,
       feedPurchases: [{ ...purchases[0], unitCost: undefined }],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    openFeed("shed");
 
     const shed = screen.getByRole("list", { name: "In the shed" });
     expect(within(shed).getByText(/2 round bale/)).toBeTruthy();
@@ -383,12 +393,42 @@ describe("Farm › Feed › Shed", () => {
   it("keeps the purchase and count logs behind History", async () => {
     const user = userEvent.setup();
     farm();
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    openFeed("shed");
 
     await user.click(screen.getByText("History"));
     const history = screen.getByRole("tablist", { name: "Feed history" });
     expect(within(history).getByRole("tab", { name: "Purchases" })).toBeTruthy();
     expect(within(history).getByRole("tab", { name: "Used and counted" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Feed purchases" })).toBeTruthy();
+  });
+});
+
+describe("Farm › Feed › one part per segment", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin/feed"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("writes one keyed view part for each tap, and never a second bare one", async () => {
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    expect(window.location.hash).toBe("#view=plan");
+    await userEvent.click(screen.getByRole("tab", { name: "Shed" }));
+    expect(window.location.hash).toBe("#view=shed");
+    await userEvent.click(screen.getByRole("tab", { name: "Today" }));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("carries an earlier bare #plan over into the view part, and reads ?tab= too", () => {
+    window.history.replaceState(null, "", "/admin/feed#plan");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    expect(window.location.hash).toBe("#view=plan");
+    expect(screen.getByRole("tab", { name: "Plan" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens on ?tab=shed when the hash names nothing, and takes the query off", () => {
+    window.history.replaceState(null, "", "/admin/feed?tab=shed");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#view=shed");
+    expect(screen.getByRole("tab", { name: "Shed" })).toHaveAttribute("aria-selected", "true");
   });
 });

@@ -129,3 +129,53 @@ export function lossesIn(
 
   return losses;
 }
+
+/**
+ * The first point at which the running count would be below zero, or
+ * undefined when the log holds.
+ *
+ * Walks the entries in the order they happened, so a loss back-dated before a
+ * gain is still caught. On the same day, gains count before losses: a bird
+ * added and lost on one day is a bird that was there.
+ */
+export function headCountShortfall(
+  flock: Pick<Flock, "id" | "openingCount">,
+  adjustments: readonly Pick<FlockAdjustment, "flockId" | "reason" | "quantity" | "occurredOn">[],
+): { readonly on: Date; readonly count: number } | undefined {
+  const entries = adjustments
+    .filter((entry) => entry.flockId === flock.id)
+    .sort(
+      (left, right) =>
+        left.occurredOn.getTime() - right.occurredOn.getTime() ||
+        ADJUSTMENT_DIRECTION[right.reason] - ADJUSTMENT_DIRECTION[left.reason],
+    );
+
+  let count = flock.openingCount;
+  for (const entry of entries) {
+    count += ADJUSTMENT_DIRECTION[entry.reason] * entry.quantity;
+    if (count < 0) return { on: entry.occurredOn, count };
+  }
+  return undefined;
+}
+
+/**
+ * Why a new or edited entry cannot be written, or undefined when it can.
+ *
+ * Only refuses when this entry is the one that takes the count below zero. A
+ * log that was already short before it (entered earlier, before this check
+ * existed) does not block an unrelated entry from being recorded.
+ *
+ * `available` is the count on the entry's day before it, so the message can
+ * say what the flock actually had.
+ */
+export function headCountRefusal(
+  flock: Pick<Flock, "id" | "openingCount">,
+  adjustments: readonly FlockAdjustment[],
+  entry: Pick<FlockAdjustment, "id" | "flockId" | "reason" | "quantity" | "occurredOn">,
+): { readonly available: number } | undefined {
+  const others = adjustments.filter((existing) => existing.id !== entry.id);
+  if (headCountShortfall(flock, [...others, entry]) === undefined) return undefined;
+  if (headCountShortfall(flock, others) !== undefined) return undefined;
+
+  return { available: headCountOn(flock, others, entry.occurredOn) };
+}

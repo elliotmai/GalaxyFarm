@@ -1,4 +1,4 @@
-import type { Ulid } from "@galaxy-farm/core";
+import { addCalendarDays, type Ulid } from "@galaxy-farm/core";
 
 import { companionship } from "./companions.js";
 import type { GrowingFacts } from "./growing.js";
@@ -98,7 +98,7 @@ export interface PlannerResult {
 }
 
 const DAY = 86_400_000;
-const addDays = (date: Date, days: number) => new Date(date.getTime() + Math.round(days) * DAY);
+const addDays = (date: Date, days: number) => addCalendarDays(date, Math.round(days));
 
 /** When a crop says nothing about its spacing, a foot each is a fair guess. */
 const DEFAULT_SPACING = 12;

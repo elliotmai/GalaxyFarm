@@ -154,3 +154,18 @@ export function opensFromDevice(pathname: string): boolean {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
+
+/**
+ * Pages that show what the customer has just changed: a form they signed, a
+ * request they sent. The device copy of these is the page as it was before the
+ * change, so a reload paints "Sign" or no request for a moment after the
+ * customer has done it. They are answered by the network first; the cached copy
+ * only stands in when the network cannot answer (offline).
+ */
+export const FRESH_PORTAL_SURFACES = ["/account/forms", "/account/requests"] as const;
+
+export function drawsFresh(pathname: string): boolean {
+  return FRESH_PORTAL_SURFACES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

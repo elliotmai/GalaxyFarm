@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-import type { BaseRecord, ListQuery, Ulid } from "@galaxy-farm/core";
+import type { Animal, BaseRecord, ListQuery, Ulid } from "@galaxy-farm/core";
+import type { CattleProfile } from "@galaxy-farm/module-cattle";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
+import { withEffectiveHorns } from "@/lib/cattle-horns";
 import {
   NO_RECORD,
   NO_RECORDS,
@@ -39,9 +41,44 @@ import type { LocalStoreName } from "@/lib/local/store";
 
 export type { RecordState, RecordsState };
 
+/**
+ * Every store, as it is stored.
+ *
+ * Animals are the one exception: their horns come from the cattle profile (see
+ * `withEffectiveHorns`), so the animal list is joined with the profiles here.
+ * The profile read is only subscribed for the animals store, so every other
+ * store still opens exactly one live query.
+ */
 export function useRecords<T extends BaseRecord>(
   store: LocalStoreName,
   query: Omit<ListQuery, "propertyId"> & { readonly propertyId: Ulid },
+): RecordsState<T> {
+  const animals = store === "animals";
+  const stored = useStoredRecords<T>(store, query);
+  const profiles = useStoredRecords<CattleProfile>(
+    "cattleProfiles",
+    { propertyId: query.propertyId },
+    animals,
+  );
+  return useMemo(() => {
+    if (!animals || profiles.loading) return stored;
+    // The `animals` store only, so its records are animals.
+    const joined = withEffectiveHorns(
+      stored.records as unknown as readonly Animal[],
+      profiles.records as readonly CattleProfile[],
+    );
+    return { records: joined as unknown as readonly T[], loading: stored.loading };
+  }, [animals, stored, profiles]);
+}
+
+/**
+ * One live read of a store. `live` false keeps the hook's shape but opens no
+ * subscription, so a read that is not needed costs nothing.
+ */
+function useStoredRecords<T extends BaseRecord>(
+  store: LocalStoreName,
+  query: Omit<ListQuery, "propertyId"> & { readonly propertyId: Ulid },
+  live = true,
 ): RecordsState<T> {
   const { store: local } = useSyncEngine();
   // The key *is* the query, canonically spelled, so everything below depends on
@@ -50,13 +87,13 @@ export function useRecords<T extends BaseRecord>(
 
   const subscribe = useCallback(
     (onChange: () => void) => {
-      if (local === undefined) return () => {};
+      if (local === undefined || !live) return () => {};
       return subscribeRecords(local, key, onChange);
     },
-    [local, key],
+    [local, key, live],
   );
 
-  const snapshot = useCallback(() => snapshotFor(key), [key]);
+  const snapshot = useCallback(() => (live ? snapshotFor(key) : loading()), [key, live]);
 
   // The server has no IndexedDB, so it renders what a device with nothing
   // cached renders: loading. React uses this for the hydrating pass too, which

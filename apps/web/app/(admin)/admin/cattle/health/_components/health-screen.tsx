@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
@@ -9,14 +10,16 @@ import {
   EmptyState,
   Modal,
   PageBody,
-  Pill,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
+  StatusChip,
   TextInput,
   toOptions,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -25,6 +28,7 @@ import {
   drawDose,
   healthRecordSchema,
   HEALTH_RECORD_TYPES,
+  isExpired,
   isUnderWithdrawal,
   medInventorySchema,
   ROUTES,
@@ -47,6 +51,7 @@ import {
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { toDateInput } from "@/lib/date-input";
 
 /**
  * Health, and the withdrawal clock (spec §5.2, issue #17).
@@ -65,7 +70,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function HealthScreen({
@@ -113,7 +118,7 @@ export function HealthScreen({
   const [panel, setPanel] = useState<"closed" | "new" | HealthRecord>(
     prefilledAnimal === "" ? "closed" : "new",
   );
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useHashTab<Filter>("filter", Object.keys(FILTERS) as Filter[], "all");
 
   // Every cow with an unexpired withdrawal, from the domain rather than from a
   // filter written here — the same function the sale screen will ask.
@@ -207,11 +212,7 @@ export function HealthScreen({
                     title={nameOf(status.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={facts(status.product, `clears ${formatDate(status.clearsOn)}`)}
-                    chip={
-                      <Pill tone="danger" dot>
-                        {status.daysRemaining} d
-                      </Pill>
-                    }
+                    chip={<StatusChip kind="withheld" label={`${status.daysRemaining} d left`} />}
                   />
                 );
               })}
@@ -231,9 +232,10 @@ export function HealthScreen({
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={entry.record.product ?? entry.record.type}
                     chip={
-                      <Pill tone={entry.overdue ? "danger" : "action"} dot={entry.overdue}>
-                        {entry.overdue ? "Overdue" : "Due"} {formatDate(entry.dueOn)}
-                      </Pill>
+                      <StatusChip
+                        kind={entry.overdue ? "overdue" : "due"}
+                        label={`${entry.overdue ? "Overdue" : "Due"} ${formatDate(entry.dueOn)}`}
+                      />
                     }
                   />
                 );
@@ -266,7 +268,7 @@ export function HealthScreen({
           )}
 
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonScreen stats={0} rows={4} />
           ) : shown.length === 0 ? (
             <EmptyState
               title={records.length === 0 ? "Nothing recorded yet" : "None match"}
@@ -305,9 +307,7 @@ export function HealthScreen({
                     )}
                     chip={
                       under ? (
-                        <Pill tone="danger" dot>
-                          Until {formatDate(ends)}
-                        </Pill>
+                        <StatusChip kind="withheld" label={`Withheld until ${formatDate(ends)}`} />
                       ) : undefined
                     }
                   />
@@ -418,7 +418,7 @@ function AddHealth({
   const [route, setRoute] = useState<AdministrationRoute>(
     editing?.route ?? lastUsed?.route ?? "subcutaneous",
   );
-  const [date, setDate] = useState((editing?.date ?? new Date()).toISOString().slice(0, 10));
+  const [date, setDate] = useState(toDateInput(editing?.date ?? new Date()));
   const [withdrawal, setWithdrawal] = useState(
     editing?.withdrawalDays === undefined ? "" : String(editing.withdrawalDays),
   );
@@ -430,6 +430,9 @@ function AddHealth({
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The bottle the farmer has been warned is out of date. Pressing record again
+  // with the same bottle keeps it; choosing another asks again.
+  const [expiredOk, setExpiredOk] = useState<string | undefined>();
 
   function chooseMed(id: string) {
     setMedId(id);
@@ -469,6 +472,19 @@ function AddHealth({
      * the record does not carry — so an edit leaves the count alone and says
      * so rather than guessing.
      */
+    if (
+      editing === undefined &&
+      chosenMed !== undefined &&
+      isExpired(chosenMed, new Date()) &&
+      expiredOk !== chosenMed.id
+    ) {
+      setExpiredOk(chosenMed.id);
+      setError(
+        `${chosenMed.product} went out of date on ${chosenMed.expiresOn?.toLocaleDateString("en-US")}. Check the bottle; press record again to give it anyway.`,
+      );
+      return;
+    }
+
     let drawn: MedInventory | undefined;
     if (editing === undefined && chosenMed !== undefined && dose.trim() !== "") {
       const result = drawDose(
@@ -506,7 +522,7 @@ function AddHealth({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

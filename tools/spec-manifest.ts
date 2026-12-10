@@ -211,6 +211,22 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
   },
 
   // ---------------------------------------------------------------- §5.2
+  "The papers, for every animal": {
+    section: "5.2",
+    kind: "derivation",
+    declares: ["papersHorns", "registrationNumberFor", "registeredNameOf"],
+    phase: "Phase 1",
+    status: "built",
+    note: "Herd ID, registrations, sire, dam, embryo, breed percentage, birth weight and H/S/P in one card.",
+  },
+  "Customers' calves": {
+    section: "5.2",
+    kind: "derivation",
+    declares: ["calvesHere", "groupCalvesByDam", "weaningLine"],
+    phase: "Phase 1",
+    status: "built",
+    note: "Calves born to a customer's cow, here with her dam, grouped by dam.",
+  },
   CattleProfile: {
     section: "5.2",
     kind: "entity",

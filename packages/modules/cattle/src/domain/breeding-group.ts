@@ -123,6 +123,12 @@ export interface GroupCowPlan {
   /** The straw in our tank, when the semen comes from our stock. */
   readonly semenInventoryId?: Ulid | undefined;
   readonly calfId?: Ulid | undefined;
+  /**
+   * When this cow went home (Eli, 2026-12-07). A pick-up can take some of an
+   * owner's cows and keep the rest on the same drop-off, so the date is kept
+   * per cow. The drop-off's own `pickedUpOn` is set only when the last one goes.
+   */
+  readonly pickedUpOn?: Date | undefined;
 }
 
 export const groupCowPlanSchema = z.object({
@@ -131,6 +137,7 @@ export const groupCowPlanSchema = z.object({
   semenSource: z.enum(SEMEN_SOURCES).optional(),
   semenInventoryId: ulidSchema.optional(),
   calfId: ulidSchema.optional(),
+  pickedUpOn: z.coerce.date().optional(),
 });
 
 export interface GroupDropOff extends BaseRecord {
@@ -196,6 +203,99 @@ export function calvesAtSide(drop: Pick<GroupDropOff, "cows">): ReadonlyMap<Ulid
     if (plan.calfId !== undefined) calves.set(plan.animalId, plan.calfId);
   }
   return calves;
+}
+
+/** The per-cow plans, with a plan (possibly empty) for every cow on the drop-off. */
+function plansFor(drop: Pick<GroupDropOff, "animalIds" | "cows">): GroupCowPlan[] {
+  const plans = [...(drop.cows ?? [])];
+  for (const id of drop.animalIds) {
+    if (!plans.some((plan) => plan.animalId === id)) plans.push({ animalId: id });
+  }
+  return plans;
+}
+
+/**
+ * When this cow went home, or undefined while she is still here. An older
+ * drop-off picked up whole has only its own `pickedUpOn`, and that is the day
+ * for every cow on it.
+ */
+export function cowPickedUpOn(
+  drop: Pick<GroupDropOff, "cows" | "pickedUpOn">,
+  cowId: Ulid,
+): Date | undefined {
+  const plan = drop.cows?.find((entry) => entry.animalId === cowId);
+  return plan?.pickedUpOn ?? drop.pickedUpOn;
+}
+
+/** The cows on a drop-off who are still on the place, in the drop-off's order. */
+export function cowsStillHere(
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn">,
+): Ulid[] {
+  return drop.animalIds.filter((id) => cowPickedUpOn(drop, id) === undefined);
+}
+
+/**
+ * The pick-up count against the whole herd, unidentified head included: how
+ * many of the owner's head went home, and how many are still here.
+ */
+export function pickUpTally(
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">,
+): {
+  readonly picked: number;
+  readonly head: number;
+  readonly here: number;
+} {
+  const picked = drop.animalIds.length - cowsStillHere(drop).length;
+  const head = dropHead(drop);
+  return { picked, head, here: head - picked };
+}
+
+/**
+ * The drop-off once `cowIds` have gone home on `on` (Eli, 2026-12-07). Each
+ * cow keeps her own date; the drop-off is picked up only when every cow on it
+ * has gone, so a partial pick-up keeps one group open for the rest. Head they
+ * said they are bringing that nobody has identified yet keep it open too: it
+ * closes only once every head is identified and home.
+ */
+export function markCowsPickedUp(
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn" | "expectedHead">,
+  on: Date,
+  cowIds: readonly Ulid[],
+): { readonly cows: GroupCowPlan[]; readonly pickedUpOn: Date | undefined } {
+  const picked = new Set(cowIds.filter((id) => drop.animalIds.includes(id)));
+  // An older whole pick-up is written out cow by cow first, so it can be undone cow by cow.
+  const plans = plansFor(drop).map((plan) => {
+    const known = cowPickedUpOn(drop, plan.animalId);
+    if (picked.has(plan.animalId)) return { ...plan, pickedUpOn: on };
+    return known === undefined || plan.pickedUpOn !== undefined
+      ? plan
+      : { ...plan, pickedUpOn: known };
+  });
+  const everyone = drop.animalIds.every(
+    (id) => picked.has(id) || cowPickedUpOn(drop, id) !== undefined,
+  );
+  const identified = unidentifiedHead(drop) === 0;
+  return { cows: plans, pickedUpOn: everyone && identified ? on : undefined };
+}
+
+/**
+ * The drop-off with `cowIds` back on the place: their pick-up dates taken off,
+ * and the drop-off open again. The other cows keep theirs.
+ */
+export function unmarkCowsPickedUp(
+  drop: Pick<GroupDropOff, "animalIds" | "cows" | "pickedUpOn">,
+  cowIds: readonly Ulid[],
+): { readonly cows: GroupCowPlan[]; readonly pickedUpOn: undefined } {
+  const back = new Set(cowIds);
+  const cows = plansFor(drop).map((plan) => {
+    const known = cowPickedUpOn(drop, plan.animalId);
+    if (!back.has(plan.animalId))
+      return known === undefined ? plan : { ...plan, pickedUpOn: known };
+    const next: GroupCowPlan = { ...plan };
+    delete (next as { pickedUpOn?: Date }).pickedUpOn;
+    return next;
+  });
+  return { cows, pickedUpOn: undefined };
 }
 
 /** These cows and their calves at side: what goes on and off the trailer together. */
@@ -362,7 +462,7 @@ export interface GroupFacts<A extends GroupCow = GroupCow> {
     GroupDropOff,
     "id" | "groupId" | "ownerId" | "animalIds" | "pickUpOn" | "pickedUpOn"
   > &
-    Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs">>)[];
+    Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs" | "cows" | "droppedOffOn">>)[];
   readonly animals: readonly A[];
   readonly steps: readonly Pick<
     ProtocolStepLog,
@@ -394,7 +494,7 @@ export function groupCattle<A extends GroupCow>(facts: GroupFacts<A>): A[] {
   const ids = new Set<Ulid>(facts.group.animalIds);
   for (const drop of facts.dropOffs) {
     if (drop.groupId !== facts.group.id || drop.pickedUpOn !== undefined) continue;
-    for (const id of drop.animalIds) ids.add(id);
+    for (const id of cowsStillHere(drop)) ids.add(id);
   }
   return facts.animals.filter((animal) => ids.has(animal.id) && isOnFarm(animal)).sort(byTag);
 }
@@ -418,8 +518,8 @@ export function farmSteps(
   const drop = facts.dropOffs.find(
     (candidate) =>
       candidate.groupId === facts.group.id &&
-      candidate.pickedUpOn === undefined &&
-      candidate.animalIds.includes(animalId),
+      candidate.animalIds.includes(animalId) &&
+      cowPickedUpOn(candidate, animalId) === undefined,
   );
   const theirs = ownerSteps(drop);
   return PROTOCOL_STEPS.filter((step) => !theirs.includes(step));
@@ -435,6 +535,41 @@ export function lutalyseGivenAt(facts: Pick<GroupFacts, "group" | "steps">): Dat
     .filter((log) => log.groupId === facts.group.id && log.step === "lutalyse")
     .map((log) => log.doneAt)
     .sort((a, b) => a.getTime() - b.getTime())[0];
+}
+
+/**
+ * The day an owner who does their own CIDRs and Lutalyse is due to bring cows:
+ * the Friday, the first heat-check morning (Eli, 2026-12-09). Their shot is
+ * the owner's business, so it is never marked here; the drop-off is what says
+ * the cows are in the program. A drop-off dated before that day still starts
+ * on it, since no heat can be checked sooner than the protocol allows.
+ */
+export function ownerDropDay(group: Pick<BreedingGroup, "startsOn">): Date {
+  return startOfDay(groupDay(group, STEP_DAYS.lutalyse + HEAT_CHECK_DAYS_AFTER_SHOT));
+}
+
+/**
+ * The morning heat checking starts for one cow. A cow whose owner did her
+ * Lutalyse at home starts the morning she arrives (never before the Friday);
+ * any other starts two days after the farm's shot, and not at all until that
+ * shot is marked given.
+ */
+export function heatWatchStartFor(
+  facts: Pick<GroupFacts, "group" | "steps" | "dropOffs">,
+  animalId: Ulid,
+): Date | undefined {
+  const drop = facts.dropOffs.find(
+    (candidate) =>
+      candidate.groupId === facts.group.id &&
+      candidate.animalIds.includes(animalId) &&
+      cowPickedUpOn(candidate, animalId) === undefined,
+  );
+  if (drop !== undefined && ownerSteps(drop).includes("lutalyse")) {
+    const friday = ownerDropDay(facts.group);
+    const arrived = drop.droppedOffOn === undefined ? friday : startOfDay(drop.droppedOffOn);
+    return arrived.getTime() > friday.getTime() ? arrived : friday;
+  }
+  return heatWatchStart(facts);
 }
 
 /**
@@ -537,10 +672,26 @@ export function liveHeat(
   };
 }
 
+/**
+ * The heat a cow is still showing, if she is still open to breeding.
+ *
+ * A cow bred in this round is not in heat for the farm any more, whatever her
+ * last sighting said: "Standing" stops the moment she is bred. Carrying from
+ * before does not count: a cow in the program is open unless bred in this group.
+ */
+export function openHeat(facts: GroupFacts, animalId: Ulid, now: Date): LiveHeat | undefined {
+  if (bredInGroup(facts, animalId, facts.breedings) !== undefined) return undefined;
+  return liveHeat(facts, animalId, now);
+}
+
 export interface InHeat<A> {
   readonly cow: A;
   readonly heat: LiveHeat;
   readonly breedBy: Date;
+}
+
+function isWatched(start: Date | undefined, now: Date): boolean {
+  return start !== undefined && now.getTime() >= start.getTime();
 }
 
 /**
@@ -556,15 +707,16 @@ export function needsBred<A extends GroupCow>(
     (cow) => bredInGroup(facts, cow.id, facts.breedings) === undefined,
   );
   const { phase } = phaseOf(facts.group, now);
-  const start = heatWatchStart(facts);
-  const watching = start !== undefined && now.getTime() >= start.getTime();
   const inHeat: InHeat<A>[] = [];
   const watch: A[] = [];
   for (const cow of herd) {
     const heat = liveHeat(facts, cow.id, now);
     if (heat !== undefined) {
       inHeat.push({ cow, heat, breedBy: new Date(heat.first.getTime() + BREED_AFTER_HEAT_MS) });
-    } else if ((phase === "heat_watch" || phase === "breeding") && watching) {
+    } else if (
+      (phase === "heat_watch" || phase === "breeding") &&
+      isWatched(heatWatchStartFor(facts, cow.id), now)
+    ) {
       watch.push(cow);
     }
   }
@@ -728,7 +880,7 @@ export function pickupsDue<A extends GroupCow>(facts: GroupFacts<A>, now: Date):
       drop.pickUpOn === undefined
     )
       continue;
-    if (daysBetween(drop.pickUpOn, now) >= 0) for (const id of drop.animalIds) due.add(id);
+    if (daysBetween(drop.pickUpOn, now) >= 0) for (const id of cowsStillHere(drop)) due.add(id);
   }
   return groupCattle(facts).filter((cow) => due.has(cow.id));
 }

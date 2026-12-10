@@ -183,7 +183,7 @@ async function emailInvitation(input: {
  * until the person at the gate cannot sign in.
  */
 function revalidated(): void {
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin/settings", "layout");
   revalidatePath("/admin/housesitter");
 }
 

@@ -59,7 +59,7 @@ export function PairForm() {
   }
 
   return (
-    <Card title="Enter the pairing code" className="w-full max-w-sm">
+    <Card title="Enter the pairing code" weight="action" className="w-full max-w-sm">
       {pairedBefore ? (
         // A hint printed where somebody is already standing — see
         // `usePairedBefore` for what it can and cannot tell.

@@ -79,6 +79,8 @@ export interface CalendarSources {
   readonly breedings: readonly BreedingRecord[];
   /** So a cow with a calf at side loses her window, and next year's is hers. */
   readonly calvings: readonly CalvingRecord[];
+  /** The farm's gestation setting, so every projected due date uses it. */
+  readonly defaultGestationDays?: number;
   readonly protocols: readonly SyncProtocol[];
   readonly health: readonly HealthRecord[];
   readonly meds: readonly MedInventory[];
@@ -125,15 +127,22 @@ export function projectedCalendarEntries(
   horizon: CalendarHorizon,
 ): CalendarEntry[] {
   return [
-    ...cattleCalendarEntries({
-      animals: sources.animals,
-      breedings: ourBreedings(sources.breedings, sources.animals),
-      calvings: sources.calvings,
-      protocols: sources.protocols,
-      health: sources.health,
-      meds: sources.meds,
-      candidates: sources.candidates,
-    }),
+    ...cattleCalendarEntries(
+      {
+        animals: sources.animals,
+        breedings: ourBreedings(sources.breedings, sources.animals),
+        calvings: sources.calvings,
+        protocols: sources.protocols,
+        health: sources.health,
+        meds: sources.meds,
+        candidates: sources.candidates,
+      },
+      {
+        ...(sources.defaultGestationDays === undefined
+          ? {}
+          : { defaultGestationDays: sources.defaultGestationDays }),
+      },
+    ),
     ...feedCalendarEntries(
       {
         feedTypes: sources.feeds,

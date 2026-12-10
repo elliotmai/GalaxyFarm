@@ -9,7 +9,7 @@ import { frostDatesFor, type PlannedPlanting } from "../src/domain/season-plan.j
 /** What the garden needs doing soon (§5.5): the plan, the seedlings, the picking, the next sowing. */
 
 const id = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G5J${String(n).padStart(2, "0")}` as Ulid;
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const day = (iso: string) => new Date(`${iso}T12:00:00`);
 const base = { propertyId: id(0), createdAt: day("2027-01-01"), updatedAt: day("2027-01-01") };
 const PEPPER = id(50);
 const LETTUCE = id(51);

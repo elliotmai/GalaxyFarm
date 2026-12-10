@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 
 import { useState } from "react";
@@ -119,7 +120,12 @@ export function GuideBuilder({
     // §4.5 clause 2: on the field, not in a banner.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { title: "Could not save. Check the fields and try again." },
     );
   }

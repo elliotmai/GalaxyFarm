@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
@@ -10,11 +11,12 @@ import {
   Button,
   DetailList,
   EmptyState,
+  PageHeader,
   Modal,
   PageBody,
-  Pill,
   Section,
   Select,
+  StatusChip,
   TextArea,
   useToast,
 } from "@galaxy-farm/ui";
@@ -35,6 +37,7 @@ import {
 
 import { Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
+import { CoopDoorLine } from "@/app/(admin)/admin/chickens/coop/_components/coop-door-line";
 import {
   FlockActions,
   type FlockAction,
@@ -116,10 +119,9 @@ export function FlockRecordScreen({
 
   const found = useMemo(() => resolveFlockSlug(slug, flocks), [slug, flocks]);
 
-  // An old link (by id, or from before a rename) moves to the current one. In
-  // an effect: navigating during render updates the router mid-render.
-  const canonical = found === undefined ? undefined : flockHref(found.flock, flocks);
-  const moveTo = found?.stale === true && canonical !== `${BASE}/${slug}` ? canonical : undefined;
+  // An old address moves to the id. In an effect: navigating during render
+  // updates the router mid-render.
+  const moveTo = found?.stale === true ? flockHref(found.flock) : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
@@ -129,11 +131,15 @@ export function FlockRecordScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that flock" />
         <EmptyState
           title="No flock by that name"
           detail="Nothing on this device answers to that name."
           action={
-            <Link href={BASE} className="text-action underline">
+            <Link
+              href={BASE}
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the flocks
             </Link>
           }
@@ -157,18 +163,18 @@ export function FlockRecordScreen({
     `${count} ${flock.species === "quail" ? "quail" : count === 1 ? "bird" : "birds"} today`,
     coop?.name,
     // A flock has no hatch date, so its age is how long it has been on file.
-    `kept since ${flock.createdAt.toLocaleDateString(undefined, { month: "short", year: "numeric" })}`,
+    `kept since ${flock.createdAt.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`,
   ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
 
   // The flock row's one chip, worked out the same way.
   const chip = !flock.active ? (
-    <Pill tone="neutral">Switched off</Pill>
+    <StatusChip kind="neutral" label="Switched off" />
   ) : count === 0 ? (
-    <Pill tone="danger">Empty</Pill>
+    <StatusChip kind="overdue" label="Empty" />
   ) : coop === undefined ? (
-    <Pill tone="danger">No coop</Pill>
+    <StatusChip kind="due" label="No coop" />
   ) : undefined;
 
   const peak = trend.days.reduce((most, day) => Math.max(most, day.total), 0);
@@ -189,6 +195,7 @@ export function FlockRecordScreen({
               {chip}
             </div>
             <p className="text-sm text-muted">{facts}</p>
+            <CoopDoorLine />
           </div>
         </div>
       </header>
@@ -215,7 +222,7 @@ export function FlockRecordScreen({
         description={`${trend.total} in the last ${TREND_DAYS} days`}
         actions={
           <Link
-            href={`/admin/chickens/eggs?tab=trends&flock=${flock.id}`}
+            href={`/admin/chickens/eggs#trends&flock=${flock.id}`}
             className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
           >
             Full trends
@@ -252,7 +259,7 @@ export function FlockRecordScreen({
                 <span className="text-xs text-muted">
                   {dayKey(day.date) === dayKey(asOf)
                     ? "Today"
-                    : day.date.toLocaleDateString(undefined, { weekday: "short" })}
+                    : day.date.toLocaleDateString("en-US", { weekday: "short" })}
                 </span>
               </li>
             ))}
@@ -369,7 +376,14 @@ function FlockItem({ row }: { readonly row: FlockRow }) {
       }
       line={row.line}
       notes={row.notes}
-      chip={row.chip === undefined ? undefined : <Pill tone={row.chip.tone}>{row.chip.label}</Pill>}
+      chip={
+        row.chip === undefined ? undefined : (
+          <StatusChip
+            kind={row.chip.tone === "danger" ? "overdue" : "info"}
+            label={row.chip.label}
+          />
+        )
+      }
     />
   );
 }
@@ -549,7 +563,7 @@ function MovePanel({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -652,7 +666,7 @@ function NotePanel({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { CaretRight, Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
 
-import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
+import { Card } from "@galaxy-farm/ui";
+import { ownedName, surnameOf, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
-  dropHead,
   breedingBatches,
   catchList,
   daysBetween,
@@ -14,26 +15,26 @@ import {
   type CatchJob,
 } from "@galaxy-farm/module-cattle";
 
-import {
-  batchLabel,
-  formatDay,
-  cowLabel,
-} from "@/app/(admin)/admin/cattle/group/_components/format";
-import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
+import { batchLabel, formatDay } from "@/app/(admin)/admin/cattle/group/_components/format";
+import type { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
+import type { Need } from "@/app/(admin)/admin/_components/needs-you";
 
 /**
- * The breeding group, on Today (spec §5.2, §7).
+ * The open breeding group, on Today (spec §5.2, §7; audit pain 2).
  *
- * While a group runs, its work is the day's work: who to catch and for what,
- * who to breed this evening or tomorrow morning, who is coming in and who is
- * going home. So it sits with the chores rather than two taps away, and each
- * line opens the group screen where it is done. Quiet the rest of the year:
- * nothing shows until three days before the CIDRs go in.
+ * While a group runs, its work is the day's work. Each thing it asks for
+ * (heats to breed, protocol steps due) is a row in "Needs you", and the group
+ * itself is one entry here: its name, where it is in the protocol, the head
+ * and how many are bred, and a link to its run sheet. The link goes by route
+ * only. Nothing shows until three days before the CIDRs go in, and it folds
+ * away three weeks after.
  */
 
 /** From three days before CIDR in to three weeks after it: pick-ups and stragglers. */
 const SHOW_FROM_DAY = -3;
 const SHOW_TO_DAY = 21;
+
+export type GroupData = ReturnType<typeof useGroup>;
 
 function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Date): string {
   if (day < 0) return `CIDRs go in ${formatDay(startsOn)}`;
@@ -51,105 +52,114 @@ function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Da
   return `Day ${day}: after breeding`;
 }
 
-function tags(cows: readonly Pick<Animal, "tagNumber" | "name" | "secondTag">[], max = 10): string {
-  const shown = cows.slice(0, max).map(cowLabel).join(", ");
-  return cows.length > max ? `${shown} and ${cows.length - max} more` : shown;
+/**
+ * How a cow is called here: ours by her name, a customer's by her owner's
+ * last name and what she goes by (decisions 68 and 71, `ownedName`).
+ */
+function calledBy(cow: Animal, owners: ReadonlyMap<Ulid, Contact>): string {
+  const owner =
+    cow.ownership === "client" && cow.ownerId !== undefined ? owners.get(cow.ownerId) : undefined;
+  return ownedName(cow, owner === undefined ? undefined : { last: surnameOf(owner) });
 }
 
-export function BreedingGroupCard({
-  propertyId,
-  actorId,
-}: {
-  readonly propertyId: Ulid;
-  readonly actorId: Ulid;
-}) {
-  const { group, facts, drops, contacts } = useGroup(propertyId, actorId, undefined);
+function names(cows: readonly Animal[], owners: ReadonlyMap<Ulid, Contact>, max = 4): string {
+  const shown = cows.slice(0, max).map((cow) => calledBy(cow, owners));
+  return cows.length > max ? `${shown.join(", ")} and ${cows.length - max} more` : shown.join(", ");
+}
+
+/**
+ * The group's work as rows for "Needs you": one row per batch of heats to
+ * breed, one per protocol step that is due. Empty outside the show window.
+ */
+export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
+  const { group, facts, contacts } = breeding;
+  if (group === undefined || facts === undefined) return [];
+  const { day } = phaseOf(group, now);
+  if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return [];
+
+  const owners = new Map<Ulid, Contact>(contacts.map((contact) => [contact.id, contact]));
+  const rows: Need[] = [];
+  for (const job of catchList(facts, now) as CatchJob<Animal>[]) {
+    if (job.kind === "breed") {
+      for (const batch of breedingBatches(job.cows, now)) {
+        const cows = batch.cows.map((hot) => hot.cow);
+        const when = batchLabel(batch.at, batch.late, now);
+        rows.push({
+          key: `breed-${batch.at.getTime()}`,
+          kind: batch.late ? "overdue" : "heat",
+          icon: Heart,
+          title:
+            cows.length === 1
+              ? `${calledBy(cows[0]!, owners)} is in heat`
+              : `${cows.length} in heat`,
+          line: cows.length === 1 ? when : `${names(cows, owners)} · ${when}`,
+          action: "Breed",
+          href: "/admin/cattle/group",
+        });
+      }
+      continue;
+    }
+    if (job.kind === "pickup") {
+      rows.push({
+        key: "pickup",
+        kind: "due",
+        icon: Truck,
+        title: `${job.label}: ${job.cows.length}`,
+        line: names(job.cows, owners),
+        action: "Run sheet",
+        href: "/admin/cattle/group",
+      });
+      continue;
+    }
+    rows.push({
+      key: `step-${job.key}`,
+      kind: job.late ? "overdue" : "due",
+      icon: Syringe,
+      title: `${job.label}: ${job.cows.length}`,
+      line: [job.late ? "Late" : undefined, names(job.cows, owners)].filter(Boolean).join(" · "),
+      action: "Run sheet",
+      href: "/admin/cattle/group",
+    });
+  }
+  return rows;
+}
+
+/** The group, as one entry: its name, stage, head and bred, and the way into its run sheet. */
+export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData }) {
+  const { group, facts } = breeding;
   if (group === undefined || facts === undefined) return null;
 
   const now = new Date();
   const { day } = phaseOf(group, now);
   if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return null;
 
-  const jobs = catchList(facts, now);
-  const owners = new Map<Ulid, Contact>(contacts.map((contact) => [contact.id, contact]));
-  const comingIn = drops.filter((drop) => {
+  const head = facts.animals.length;
+  const bred = facts.breedings.filter((record) => record.groupId === group.id).length;
+  const comingIn = breeding.drops.filter((drop) => {
     if (drop.droppedOffOn === undefined) return false;
     const away = daysBetween(now, drop.droppedOffOn);
     return away >= 0 && away <= 2;
-  });
+  }).length;
 
   return (
-    <section
-      aria-labelledby="today-group"
-      className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="today-group" className="text-ink">
-          {group.name}
-        </h2>
+    <Card
+      weight="action"
+      title={group.name}
+      actions={
         <Link
           href="/admin/cattle/group"
-          className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+          className="inline-flex min-h-target items-center gap-1 text-sm font-semibold text-action-ink underline-offset-4 hover:underline"
         >
-          Open the group
+          Open run sheet
+          <CaretRight aria-hidden size={16} weight="bold" />
         </Link>
-      </div>
-      <p className="text-density text-muted">
-        {stage(day, group.startsOn, heatWatchStart(facts), now)}
+      }
+    >
+      <p className="text-sm opacity-90">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
+      <p className="mt-1 text-sm [font-variant-numeric:tabular-nums]">
+        {head} head · {bred} bred
+        {comingIn === 0 ? "" : ` · ${comingIn} coming in`}
       </p>
-
-      {jobs.length === 0 && comingIn.length === 0 ? (
-        <p className="text-density text-ink">Nobody to catch or breed right now.</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-rule">
-          {jobs.map((job) => (
-            <JobLine key={job.key} job={job} now={now} />
-          ))}
-          {comingIn.map((drop) => (
-            <li key={drop.id} className="flex flex-col gap-0.5 py-2">
-              <span className="text-density font-semibold text-ink">
-                {owners.get(drop.ownerId)?.name ?? "A customer"} drops off{" "}
-                {daysBetween(now, drop.droppedOffOn!) === 0
-                  ? "today"
-                  : formatDay(drop.droppedOffOn!)}
-              </span>
-              <span className="text-sm text-muted">
-                {dropHead(drop) === 0 ? "No head count yet" : `${dropHead(drop)} head`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function JobLine({ job, now }: { readonly job: CatchJob<Animal>; readonly now: Date }) {
-  if (job.kind === "breed") {
-    return (
-      <>
-        {breedingBatches(job.cows, now).map((batch) => (
-          <li key={batch.at.getTime()} className="flex flex-col gap-0.5 py-2">
-            <span className="text-density font-semibold text-ink">
-              {batchLabel(batch.at, batch.late, now)}: {batch.cows.length}
-            </span>
-            <span className="text-sm text-muted tabular-nums">
-              {tags(batch.cows.map((hot) => hot.cow))}
-            </span>
-          </li>
-        ))}
-      </>
-    );
-  }
-  return (
-    <li className="flex flex-col gap-0.5 py-2">
-      <span className="text-density font-semibold text-ink">
-        {job.label}: {job.cows.length}
-        {job.kind === "steps" && job.late ? (
-          <span className="ml-2 text-sm font-semibold text-danger">late</span>
-        ) : null}
-      </span>
-      <span className="text-sm text-muted tabular-nums">{tags(job.cows)}</span>
-    </li>
+    </Card>
   );
 }

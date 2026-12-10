@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import Link from "next/link";
+
 import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import {
   seasonalCareDue,
@@ -96,7 +98,19 @@ export function LandScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Farm" title="Pastures and water" subtitle={facts} />
+      <PageHeader
+        eyebrow="Farm"
+        title="Pastures and water"
+        subtitle={facts}
+        actions={
+          <Link
+            href="/admin/map"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
+          >
+            Map
+          </Link>
+        }
+      />
 
       {/*
         Status by exception. The old row of four tiles said "All fitted" and
@@ -128,7 +142,7 @@ export function LandScreen({
         activeTab={tab}
         onTabChange={setTab}
         tabs={[
-          { id: "zones", label: "Zones" },
+          { id: "zones", label: "Pens" },
           { id: "water", label: "Water" },
           { id: "care", label: "Care log" },
         ]}

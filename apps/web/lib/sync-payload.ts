@@ -1,5 +1,7 @@
 import type { CursorSet, FieldChange, OutboxEntry, Patch, Ulid } from "@galaxy-farm/core";
 
+import { reviveStoredDate } from "./date-input";
+
 /**
  * Reading a sync payload off the wire (spec §4.2, §4.5 clause 2).
  *
@@ -31,12 +33,18 @@ function asString(value: unknown, what: string): string {
   return value;
 }
 
-/** An ISO string back to a Date, refusing anything that would become NaN. */
+/**
+ * An ISO string back to a Date, refusing anything that would become NaN.
+ *
+ * A timestamp is read as the instant it names. A bare `YYYY-MM-DD` goes through
+ * the shared date reader (`reviveStoredDate`), so it lands on its own day in
+ * every zone rather than on the evening before in the west.
+ */
 export function reviveDate(value: unknown, what: string): Date {
   if (value instanceof Date) return value;
   if (typeof value !== "string") fail(`${what} is not a date`);
 
-  const date = new Date(value);
+  const date = reviveStoredDate(value);
   if (Number.isNaN(date.getTime())) fail(`${what} is not a date`);
   return date;
 }

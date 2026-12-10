@@ -1,17 +1,23 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Trash } from "@phosphor-icons/react/dist/ssr";
 
+import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
 import {
+  AnimalRow,
   Button,
+  Card,
   EmptyState,
+  HeroStat,
   Modal,
   PageBody,
   PlusIcon,
   Section,
   Select,
+  SkeletonScreen,
   TextInput,
   toOptions,
   useConfirmDelete,
@@ -27,6 +33,8 @@ import {
   weightIn,
   WEIGHT_CONTEXTS,
   type WeightContext,
+  largeWeightDrop,
+  weightBefore,
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
 
@@ -40,7 +48,9 @@ import {
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Weights, and what they imply (spec §5.2, issue #20).
@@ -55,7 +65,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function lb(value: number | undefined): string {
@@ -72,6 +82,9 @@ export function WeightsScreen({
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: weights, loading } = useRecords<WeightRecord>("weightRecords", query);
+  // Our cattle by name; a customer's by her owner's last name ("Waller 52"),
+  // the same labeler the pens and the herd use (decisions 68 and 71).
+  const label = useAnimalLabel(propertyId);
 
   const api = useMutations<WeightRecord>(
     "weightRecords",
@@ -159,6 +172,10 @@ export function WeightsScreen({
   const withBirth = growth.filter((row) => row.birth !== undefined).length;
   const bestAdg = growth.length === 0 ? undefined : Math.max(...growth.map((row) => row.adg ?? 0));
   const log = [...weights].sort((a, b) => b.date.getTime() - a.date.getTime());
+  // The hero is the weighing most recently taken: its weight, and the average
+  // gain since the one before it. Both come from the series already loaded.
+  const latestRow = growth[0];
+  const latestGain = latestRow?.recent;
 
   return (
     <PageBody>
@@ -185,6 +202,26 @@ export function WeightsScreen({
           the screen is for, and the weighings themselves, which is where a
           mistyped one gets found and deleted.
         */}
+        {latestRow === undefined ? null : (
+          <Card weight="record">
+            <div className="grid grid-cols-2 gap-density">
+              <HeroStat
+                label="Last weighed"
+                value={lb(latestRow.latest?.weightLb)}
+                sub={facts(
+                  latestRow.animal === undefined ? "Unknown animal" : label(latestRow.animal),
+                  formatDate(latestRow.latest?.date),
+                )}
+              />
+              <HeroStat
+                label="Gain since the one before"
+                value={latestGain === undefined ? "—" : `${latestGain.toFixed(2)} lb/d`}
+                sub={latestGain === undefined ? "Needs two weighings" : "average, per day"}
+              />
+            </div>
+          </Card>
+        )}
+
         <ChipRow label="View">
           <Chip on={view === "growth"} onClick={() => setView("growth")}>
             By animal
@@ -196,7 +233,7 @@ export function WeightsScreen({
         </ChipRow>
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonScreen stats={0} rows={4} />
         ) : weights.length === 0 ? (
           <EmptyState
             title="Nothing weighed yet"
@@ -212,29 +249,61 @@ export function WeightsScreen({
             title="How they are growing"
             description="Average daily gain is first weight to last, not an average of the intervals — the intervals are unevenly spaced. The 205-day weight is unadjusted."
           >
-            <Rows label="Animals weighed">
-              {growth.map((row) => (
-                <Row
-                  key={row.animalId}
-                  title={row.animal === undefined ? "Unknown animal" : displayName(row.animal)}
-                  href={row.animal === undefined ? undefined : animalHref(row.animal)}
-                  line={facts(
-                    `last ${formatDate(row.latest?.date)}`,
-                    row.adg !== undefined && `${row.adg.toFixed(2)} lb/d lifetime`,
-                    row.recent !== undefined && `${row.recent.toFixed(2)} since last`,
-                    // Unadjusted, and said so everywhere it is shown.
-                    row.w205 !== undefined && `205 d ${Math.round(row.w205)} lb unadj.`,
-                  )}
-                  chip={<Weight lb={row.latest?.weightLb} />}
-                />
-              ))}
-            </Rows>
+            <ul
+              aria-label="Animals weighed"
+              className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+            >
+              {growth.map((row) => {
+                const title = row.animal === undefined ? "Unknown animal" : label(row.animal);
+                const line = facts(
+                  `last ${formatDate(row.latest?.date)}`,
+                  row.adg !== undefined && `${row.adg.toFixed(2)} lb/d lifetime`,
+                  row.recent !== undefined && `${row.recent.toFixed(2)} since last`,
+                  // Unadjusted, and said so everywhere it is shown.
+                  row.w205 !== undefined && `205 d ${Math.round(row.w205)} lb unadj.`,
+                );
+                const content = (
+                  <AnimalRow
+                    face={{
+                      name: title,
+                      ...(row.animal?.color === undefined ? {} : { coat: row.animal.color }),
+                      ...(row.animal?.tagNumber === undefined
+                        ? {}
+                        : {
+                            tag: {
+                              number: row.animal.tagNumber,
+                              color: row.animal.tagColor,
+                            },
+                          }),
+                      size: "sm",
+                    }}
+                    title={title}
+                    sub={line}
+                    chip={<Weight lb={row.latest?.weightLb} />}
+                  />
+                );
+                return (
+                  <li key={row.animalId} className="p-density">
+                    {row.animal === undefined ? (
+                      content
+                    ) : (
+                      <Link
+                        href={animalHref(row.animal)}
+                        className="block min-h-target rounded-density text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action"
+                      >
+                        {content}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </Section>
         ) : (
           <Rows label="Weight records">
             {log.map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : displayName(animal);
+              const name = animal === undefined ? "Unknown animal" : label(animal);
               return (
                 <Row
                   key={record.id}
@@ -259,7 +328,9 @@ export function WeightsScreen({
           </Rows>
         )}
 
-        {adding ? <AddWeight cattle={cattle} api={api} onClose={() => setAdding(false)} /> : null}
+        {adding ? (
+          <AddWeight cattle={cattle} weights={weights} api={api} onClose={() => setAdding(false)} />
+        ) : null}
       </div>
     </PageBody>
   );
@@ -283,11 +354,14 @@ function TrashIcon() {
  */
 function AddWeight({
   cattle,
+  weights,
   api,
   onClose,
 }: {
   /** The herd, already narrowed to cattle — never the whole menagerie. */
   readonly cattle: readonly Animal[];
+  /** Every weight on the place, to compare a new one against the last. */
+  readonly weights: readonly WeightRecord[];
   readonly api: ReturnType<typeof useMutations<WeightRecord>>;
   readonly onClose: () => void;
 }) {
@@ -298,10 +372,13 @@ function AddWeight({
   const [animalId, setAnimalId] = useState("");
   const [weight, setWeight] = useState("");
   const [context, setContext] = useState<WeightContext>("other");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The drop the farmer has already been warned about. Saving the same figure
+  // again is the confirmation; changing the figure asks again.
+  const [confirmedDrop, setConfirmedDrop] = useState<number | undefined>();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -312,12 +389,26 @@ function AddWeight({
       return;
     }
 
+    const entered = Number(weight);
+    const when = new Date(`${date}T12:00:00`);
+    const previous = Number.isFinite(entered)
+      ? weightBefore(weights, animalId as Ulid, when)
+      : undefined;
+    const drop = largeWeightDrop(previous, entered);
+    if (drop !== undefined && confirmedDrop !== entered) {
+      setConfirmedDrop(entered);
+      setError(
+        `${entered} lb is ${Math.round(drop.share * 100)}% below the ${previous?.weightLb} lb recorded on ${formatDate(previous?.date)}. Check the figure, then press Record weight again to keep it.`,
+      );
+      return;
+    }
+
     setBusy(true);
     try {
       const result = await api.create({
         animalId: animalId as Ulid,
-        date: new Date(`${date}T12:00:00`),
-        weightLb: Number(weight),
+        date: when,
+        weightLb: entered,
         context,
         ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
       } as never);
@@ -325,7 +416,7 @@ function AddWeight({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -333,6 +424,7 @@ function AddWeight({
 
       setWeight("");
       setNotes("");
+      setConfirmedDrop(undefined);
       show({ message: "Weight recorded", tone: "success" });
     } finally {
       setBusy(false);
@@ -374,16 +466,27 @@ function AddWeight({
           inputMode="decimal"
           numeric
           value={weight}
-          onChange={(event) => setWeight(event.target.value)}
+          onChange={(event) => {
+            setWeight(event.target.value);
+            setConfirmedDrop(undefined);
+          }}
           required
         />
-        <Select
-          label="Context"
-          hint="Birth, weaning and yearling feed a figure."
-          value={context}
-          onChange={(event) => setContext(event.target.value as WeightContext)}
-          options={toOptions(WEIGHT_CONTEXTS)}
-        />
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold text-ink">Context</span>
+          <ChipRow label="Context">
+            {toOptions(WEIGHT_CONTEXTS).map((option) => (
+              <Chip
+                key={option.value}
+                on={context === option.value}
+                onClick={() => setContext(option.value)}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </ChipRow>
+          <p className="text-sm text-muted">Birth, weaning and yearling feed a figure.</p>
+        </div>
         <TextInput
           label="Date"
           type="date"

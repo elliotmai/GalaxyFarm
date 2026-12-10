@@ -42,7 +42,7 @@ export function dayLabel(date: Date, today: Date): string {
   if (isSameDay(date, addCalendarDays(today, -1))) return "Yesterday";
   if (isSameDay(date, addCalendarDays(today, 1))) return "Tomorrow";
 
-  return date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  return date.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" });
 }
 
 export const WEEKDAY_NAMES = [

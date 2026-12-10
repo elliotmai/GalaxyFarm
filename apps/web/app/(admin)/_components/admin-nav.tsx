@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Barn,
   Briefcase,
+  CaretLeft,
   Circle,
   Cow,
   GearSix,
@@ -27,7 +28,9 @@ import {
   sectionFor,
 } from "@/app/(admin)/_components/nav-groups";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
+import { HiveSlot } from "@/app/(admin)/_components/hive-slot";
 import { SyncStatus } from "@/app/(admin)/_components/sync-status";
+import { markWentUp, useUpParent } from "@/app/(admin)/_components/back-link";
 import { useSearchPalette } from "@/app/(admin)/_components/search-palette";
 import { ShareButton } from "@/app/(admin)/_components/share-button";
 import { useFarmName } from "@/lib/branding";
@@ -89,6 +92,7 @@ export function AdminNav({
 }) {
   const pathname = usePathname();
   const current = barDestinationFor(pathname);
+  const up = useUpParent();
   // Read here rather than passed down from the layout: the layout is a server
   // component and cannot see the device, so a name saved in Settings would sit
   // there unread until a deploy.
@@ -99,21 +103,63 @@ export function AdminNav({
 
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-2 px-density pt-3 pb-2 md:pb-3">
-        <div className="flex min-w-0 items-center gap-2">
+      {/*
+        One row, on a phone and a laptop (redesign: visual 5). On a room's own
+        page the left is the mark and the farm's name. Anywhere else it is the
+        way up, "‹ Cattle", on a phone; on a laptop the way up stays in the
+        page (`BackLink`), so the bar keeps the name there. Search is an icon,
+        Log is the one filled thing, Settings is the gear. Nothing else is on
+        the bar, so the page starts higher up the screen.
+      */}
+      <div className="flex items-center justify-between gap-2 px-density py-2 md:pb-3 md:pt-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* Inside Hive: Hive's button goes here and Hive drops its own bar
-              (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise. */}
-          <span data-hive-slot className="empty:hidden" />
-          <Link href="/admin" className="flex min-w-0 items-center gap-2 font-semibold text-ink">
+              (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise.
+              Mounted after hydration only; see `HiveSlot`. */}
+          <HiveSlot />
+          {up === undefined ? null : (
+            <Link
+              href={up.href}
+              data-up-link
+              onClick={() => markWentUp(up.href)}
+              className="-ml-1 flex min-h-target min-w-0 max-w-[12rem] items-center gap-1 rounded-density px-1 text-sm font-medium text-action focus-visible:outline-2 focus-visible:outline-action md:hidden"
+            >
+              <CaretLeft aria-hidden size={18} weight="bold" className="shrink-0" />
+              <span className="truncate">{up.label}</span>
+              <span className="sr-only"> — up</span>
+            </Link>
+          )}
+          <Link
+            href="/admin"
+            className={`${up === undefined ? "flex min-h-target" : "hidden md:flex"} min-w-0 items-center gap-2 font-semibold text-ink`}
+          >
             <Logomark size="small" decorative />
             <span className="truncate">{name}</span>
           </Link>
         </div>
-        {/* On a phone the sync state sits in the bar: a quiet dot when all is
-            well, the pill when it has something to say. */}
-        <div className="flex shrink-0 items-center gap-1 md:hidden">
-          <SyncStatus quiet />
+        {/* On a phone the sync state sits in the bar as a dot only: the bar has
+            the way-up label to show, and the full state is one tap away. The
+            pill is on the rail from tablet width up. */}
+        <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
+          <SyncStatus variant="dot" />
           <ShareButton variant="bar" />
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={search.open}
+            className="flex min-h-target min-w-target items-center justify-center rounded-full text-ink hover:bg-raised"
+          >
+            <MagnifyingGlass aria-hidden size={22} weight="bold" />
+          </button>
+          <Link
+            href={log}
+            prefetch
+            aria-current={pathname === LOG_HREF ? "page" : undefined}
+            className="flex min-h-target shrink-0 items-center gap-1 rounded-density bg-action px-3 text-sm font-semibold text-action-ink"
+          >
+            <Plus aria-hidden size={16} weight="bold" />
+            Log
+          </Link>
           <Link
             href={SETTINGS_HREF}
             aria-label="Settings"
@@ -123,27 +169,6 @@ export function AdminNav({
             <GearSix aria-hidden size={22} weight={settingsHere ? "fill" : "regular"} />
           </Link>
         </div>
-      </div>
-
-      {/* The phone's second row: search, then Log beside it. */}
-      <div className="flex items-center gap-2 px-density pb-3 md:hidden">
-        <button
-          type="button"
-          onClick={search.open}
-          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted"
-        >
-          <MagnifyingGlass aria-hidden size={18} weight="bold" />
-          <span className="truncate">Search animals, people, pages</span>
-        </button>
-        <Link
-          href={log}
-          prefetch
-          aria-current={pathname === LOG_HREF ? "page" : undefined}
-          className="flex h-11 shrink-0 items-center gap-1.5 rounded-density bg-action px-4 text-sm font-semibold text-action-ink"
-        >
-          <Plus aria-hidden size={18} weight="bold" />
-          Log
-        </Link>
       </div>
 
       <div className="hidden min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-density md:flex">
@@ -163,7 +188,7 @@ export function AdminNav({
             href={log}
             prefetch
             aria-current={pathname === LOG_HREF ? "page" : undefined}
-            className="flex min-h-target items-center justify-center gap-2 rounded-density bg-action px-3 text-density font-semibold text-action-ink"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-density bg-action px-3 text-density font-semibold text-action-ink"
           >
             <Plus aria-hidden size={18} weight="bold" />
             Log
@@ -180,7 +205,7 @@ export function AdminNav({
                 // See `next.config.ts`: four rooms is a small set to fetch whole.
                 prefetch
                 aria-current={here ? "page" : undefined}
-                className={`flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
+                className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
                   here ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
                 }`}
               >
@@ -198,7 +223,7 @@ export function AdminNav({
             kiosk's own screen, which has its way back here. */}
         <Link
           href={KIOSK_HREF}
-          className="mt-auto flex min-h-target items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
+          className="mt-auto flex min-h-11 items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
         >
           <span className="text-muted">
             <Monitor aria-hidden size={20} />
@@ -208,7 +233,7 @@ export function AdminNav({
         <Link
           href={SETTINGS_HREF}
           aria-current={settingsHere ? "page" : undefined}
-          className={`flex min-h-target items-center gap-3 rounded-density px-3 text-density ${
+          className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
             settingsHere ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
           }`}
         >

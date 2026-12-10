@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Callout, DetailList, EmptyState, Section } from "@galaxy-farm/ui";
+import { Callout, DetailList, EmptyState, Section, StatusChip } from "@galaxy-farm/ui";
 
 import { EarTag, tagWords } from "@/app/_components/ear-tag";
 import {
@@ -13,8 +12,6 @@ import {
 
 export const metadata = { title: "Animal" };
 export const dynamic = "force-dynamic";
-
-const LINK = "font-semibold text-action underline-offset-4 hover:underline";
 
 /**
  * One of their animals, in full: where she stands, the groups she has been
@@ -46,19 +43,23 @@ export default async function AccountAnimalPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <Link href="/account/animals" className={`${LINK} inline-flex min-h-target items-center`}>
-        <span aria-hidden="true">‹&nbsp;</span>My cattle
-      </Link>
       <header className="flex items-center gap-4">
         <span className="flex shrink-0 overflow-hidden rounded-density border-2 border-edge">
           <EarTag animal={animal.face} size="lg" />
         </span>
-        <span className="flex flex-col gap-1">
-          <h1 className="tabular-nums text-ink">
-            <span className="sr-only">Tag </span>
-            {tagWords(animal.face)}
-          </h1>
-          <span className="text-density text-muted">{animal.here ? "Here now" : "Gone home"}</span>
+        <span className="flex min-w-0 flex-col gap-1">
+          {/* Her name as they give it; her tag is the line under it. */}
+          <h1 className="truncate text-ink">{animal.face.name ?? tagWords(animal.face)}</h1>
+          <span className="flex flex-wrap items-center gap-2 text-density text-muted">
+            {animal.face.name === undefined || animal.face.tagNumber === undefined ? null : (
+              <span className="tabular-nums">Tag {tagWords(animal.face)}</span>
+            )}
+            {animal.here ? (
+              <StatusChip kind="info" label="Here now" />
+            ) : (
+              <StatusChip kind="neutral" label="Gone home" />
+            )}
+          </span>
         </span>
       </header>
 

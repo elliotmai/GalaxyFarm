@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Callout } from "@galaxy-farm/ui";
 
 import { removeCow, saveCow } from "@/app/(account)/account/animals/_actions";
@@ -9,15 +7,10 @@ import { portalPage } from "@/app/(account)/account/_components/portal";
 export const metadata = { title: "Add a cow" };
 export const dynamic = "force-dynamic";
 
-const LINK = "font-semibold text-action underline-offset-4 hover:underline";
-
 export default async function AddCowPage() {
   const { view, unavailable } = await portalPage("/account/animals/new");
   return (
     <>
-      <Link href="/account/animals" className={`${LINK} text-sm`}>
-        Back to my cattle
-      </Link>
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Add a cow</h1>
         <p className="text-density text-muted">

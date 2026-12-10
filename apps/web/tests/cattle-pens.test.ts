@@ -114,6 +114,19 @@ describe("cattlePens", () => {
     expect(heifers?.feeding[1]?.lines[0]).toContain("Show mix");
   });
 
+  it("gives each pen its own head from a plan that feeds cattle in two pens", () => {
+    const result = cattlePens({
+      animals: [ANDROMEDA, VEGA, NOTAG],
+      zones: ZONES,
+      assignments: [at(ANDROMEDA, HEIFER_PEN), at(VEGA, HEIFER_PEN), at(NOTAG, COW_LOT)],
+      plans: [plan("Three head", [ANDROMEDA.id, VEGA.id, NOTAG.id], HAY)],
+      feeds: FEEDS,
+      classOf: (animal) => (animal.id === NOTAG.id ? "cow" : "heifer") as CattleClass,
+    });
+    expect(result[0]?.feeding[0]?.head).toBe(1);
+    expect(result[1]?.feeding[0]?.head).toBe(2);
+  });
+
   it("leaves nobody out: cattle in no pen get a card of their own", () => {
     const loose = pens().at(-1);
     expect(loose?.zone).toBeUndefined();

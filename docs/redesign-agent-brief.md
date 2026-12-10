@@ -1,0 +1,37 @@
+# Redesign: brief every screen agent follows
+
+You are one of six agents rebuilding the screens of GalaxyFarm (c:\GalaxyFarm, Windows, branch `redesign/visual-refresh`, already checked out; never switch branches, never commit, never push, never touch `main`). The foundation is built and committed: read it first.
+
+## Read first
+1. `CLAUDE.md`, `README.md`, `docs/redesign-checklist.md` (your rows, rules, performance baseline, screen glyph list), `docs/ux-audit-2026-12-05.md`, `docs/mockups/visual-refresh/README.md` and the boards for your screens (`docs/mockups/visual-refresh/*.dc.html`, inline-styled HTML: read the markup and copy structure and intent, never the hex values or sample names).
+2. Spec section 8 (design language, updated with decision 72) and the spec sections for your screens (`docs/galaxy-farm-spec.md`, source of truth for product behavior).
+3. The foundation: `packages/ui/src/primitives/{status-chip,animal-face,hero,surfaces,widgets,layout}.tsx` (StatusChip, AnimalFace, AnimalRow, HeroStat, NeedRow, Card `weight`, Meter), `apps/web/app/globals.css` (motion classes `.gf-press`, `.gf-leave`, `.gf-tick`), `apps/web/app/(admin)/_components/{admin-nav,nav-up,back-link}.tsx`, the memory rules below.
+
+## What "done" means for a page
+- Built from the mockup's intent using the foundation primitives and tokens (no raw hex, no new color, no new font, no new dependency, no animation library).
+- Three card weights used on purpose: one action card per view that has a main job, plain record rows for lists, reference content without a card. Not "cards everywhere".
+- Status always a `StatusChip` (word + icon + color). Numbers that matter are `HeroStat`. Lists of animals are `AnimalRow`/`AnimalFace`.
+- **Our cattle go by name** (tag shown only if she has one). **Customer cattle show owner name + tag** (especially ZNT breeding cattle; naming form is owner last name + what she goes by, spec decisions 68 and 71, core `ownedName`). **No species icon** where every animal shown is the same type; icons only in mixed-species lists and nav.
+- **URLs use ids only**, never names or tags.
+- Every page has a way back to its parent (the foundation resolves it; verify yours, and add `parentOf` entries if a route of yours is missing) and the room nav. No Hive bar (Eli: later).
+- All states designed: loading skeleton matching the final layout (no layout shift), empty (teaches, one clear action), error (says how to fix), disabled (says why, visibly), success.
+- Replace text glyphs used as controls in your files (list in `docs/redesign-checklist.md`, "Screen glyphs for owners") with Phosphor icons imported individually from `@phosphor-icons/react/dist/ssr`/the client entry the file already uses (named imports only).
+- Tap targets 44px or more on touch; labels above inputs with real `<label>`; visible focus; text contrast 4.5:1; state never conveyed by color alone; line length 45-75 characters for prose.
+- Motion: only the foundation's classes (transform/opacity, under 300ms, ease-out, off under reduced motion). Never `transition: all`.
+- **Performance is a first-class requirement**: no new dependency; keep server components server components; no data fetching added to render; lists over ~100 rows use letter jumps, collapsed groups or virtualization instead of drawing everything; images sized, lazy, space reserved; do not increase a route's First Load JS (baseline in the checklist). Reads come from the local store, so screens must not add network waits.
+- The data-operations contract (README) still holds: nothing you restyle may lose its create/edit/delete/confirm/restore paths. Keep the `// crud-guard: allow-unconfirmed` annotations where they exist.
+- Restyle and restructure with data that already exists. Anything that needs a new column, migration or new server behavior goes in your report under "Needs a decision or a build" and is NOT built. Customer portal invoices, forms and stored straws are Phase 5: restyle only.
+- Do not decide Eli's open questions: automatic customer messages, eggs with no flocks, "Bred her" with no bull, selling customer cows, partial-pickup split. Keep current behavior.
+- Do not change behavior silently. A flow change the audit calls for (for example one drop-off flow) is allowed; say exactly what changed in your report. Update an existing test only where the change is intended, and list which.
+
+## Test everything interactively as you go (Eli asked for this)
+- Environment helpers: `C:\Users\stock\AppData\Local\Temp\claude\s\499360840899\scratchpad` has `pg/` (local throwaway Postgres on 127.0.0.1:54329, user farm, db galaxy; it is already running, if not start it with `postgres.exe -D <scratchpad>\pg\data -p 54329 -h 127.0.0.1` from `pg\node_modules\@embedded-postgres\windows-x64\native\bin`), `appenv.sh` (env vars for a LOCAL run: DATABASE_URL points ONLY at the throwaway DB, secrets blanked), `lib.mjs`/`a1.mjs` (Playwright patterns; use your own browser context, never the shared Chrome on 9222, and never `BASE` pointing at netlify). Seed script: `apps/web/scripts/seed.mts` (piped stdin; see how the foundation run used it). Local owner account: `zz.owner@local.test` (find or reset the password in the throwaway DB; create more `ZZ Test` records freely; it is throwaway).
+- Run `next dev` from `apps/web` on YOUR port with YOUR build folder so six agents do not collide: `NEXT_DIST_DIR=.next-<letter>` and `-p <port>` (ports: A 3111, B1 3112, B2 3113, C 3114, D 3115, E 3116), AUTH_URL and GALAXYFARM_PUBLIC_URL set to `http://localhost:<port>`. NEVER use port 3101 or 3110, never kill other node processes, never use any `.env.local` DATABASE_URL, never copy production data, never write to production, never touch QuickBooks.
+- Drive pages with Playwright, take screenshots into the scratchpad (not the repo), LOOK at them with the Read tool, fix what is wrong, and re-check. Check each of your screens at 390x844 and at 1366x768 (kiosk/tablet boards at 1024x768): no horizontal overflow, header one row, targets >= 44px, empty/loading/error states, a real write (create a record, edit it, delete and restore it) on the main flows. Delete your screenshots before finishing.
+- Other agents edit other files in the same tree at the same time. Only edit files in YOUR scope below. If you need a change in a shared or foundation file (`packages/ui`, `globals.css`, `admin-nav`, `nav-up`, `back-link`, `layout.tsx` files), do not make it: describe it in your report. If typecheck or a test fails in a file that is not yours, wait a few minutes and re-run; do not fix it.
+
+## Before you report
+Run: `pnpm run typecheck` (ignore errors in files outside your scope that are mid-edit by others; re-run later), `pnpm run lint`, `pnpm exec prettier --check --end-of-line auto <your files>` (files are CRLF; keep them CRLF), and the vitest suites that cover your screens (`pnpm exec vitest run <name filter>` from c:\GalaxyFarm; a full-suite run under load can show false jsdom failures). Six known failures are clock/time-zone/path tests (weather-now, garden planner x2, business rules, repair-duplicate-assignments, migrate-planning).
+
+## Report (final message)
+For each route in your scope: done / partly / not done, with why. Then: what flow changes you made, tests you changed and why, glyphs replaced, the performance effect (First Load JS if you can build it, otherwise what you avoided), what you saw in the browser at 390 and desktop, anything you could not check, "Needs a decision or a build" items, and decisions for Eli. Do not commit.

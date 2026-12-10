@@ -34,6 +34,7 @@ import {
 import { publish } from "@/lib/events";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { humanizeValidationMessage } from "@/lib/validation-message";
 
 /**
  * Recording a calving (spec §5.2, issue #13).
@@ -68,8 +69,10 @@ export interface CalvingInput {
   readonly assisted: boolean;
   readonly assistDetail?: string;
   readonly notes?: string;
-  /** What goes in the ear. `suggestedCalfTag` prefills the form field. */
+  /** What goes in the ear. `suggestedCalfTag` prefills the form field. Blank for a customer's calf with no tag yet. */
   readonly calfTag: string;
+  /** A customer's calf with no tag: her color is what finds her. */
+  readonly calfColor?: string;
 }
 
 export interface CalvingOutcome {
@@ -184,7 +187,11 @@ export function useRecordCalving(
           ok: false,
           message:
             created.error.kind === "validation"
-              ? (created.error.issues[0]?.message ?? "That is not valid")
+              ? humanizeValidationMessage(
+                  humanizeValidationMessage(
+                    created.error.issues[0]?.message ?? "That is not valid",
+                  ),
+                )
               : "Could not save the calving",
         };
       }
@@ -221,6 +228,7 @@ export function useRecordCalving(
           ownership: context.dam?.ownership === "client" ? "client" : "own",
           ...(context.dam?.ownerId === undefined ? {} : { ownerId: context.dam.ownerId }),
           tagNumber: input.calfTag,
+          ...(input.calfColor === undefined ? {} : { color: input.calfColor }),
         },
       );
 

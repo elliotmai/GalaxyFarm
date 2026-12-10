@@ -1,4 +1,6 @@
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import type { MaintenanceDue } from "@galaxy-farm/module-equipment";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -6,7 +8,7 @@ import type { MaintenanceDue } from "@galaxy-farm/module-equipment";
  * which on a list of a few hundred rows, dated twice a row, was most of the
  * time a save spent re-rendering the list behind its panel.
  */
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * The small formatting rules one machine's page is written in.
@@ -27,7 +29,7 @@ export function num(value: number | undefined, decimals = 0): string {
 }
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInput();
 }
 
 /** A date input's value is a day; the record wants an instant inside it. */
@@ -40,7 +42,7 @@ export function errorMessage(error: {
   issues?: readonly { message: string }[];
 }): string {
   return error.kind === "validation"
-    ? (error.issues?.[0]?.message ?? "That is not valid")
+    ? humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid")
     : "Could not save that";
 }
 

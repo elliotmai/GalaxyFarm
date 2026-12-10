@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 
 import { DeviceTimeZone } from "@/app/_components/device-time-zone";
+import { HiveScripts } from "@/app/_components/hive-scripts";
 
 import "./globals.css";
 
@@ -140,26 +141,33 @@ export const viewport: Viewport = {
  */
 const FRAMED_NO_ZOOM_SCRIPT = `if(window.parent!==window){var s=document.createElement("style");s.textContent="html{touch-action:pan-x pan-y}html:root{--safe-top:0px;--safe-right:0px;--safe-bottom:0px;--safe-left:0px}";document.head.appendChild(s);document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false})}`;
 
-/**
- * Hive usage tracking for Insights (Hive's public/hive-track.js): screens,
- * taps and paths, never what anyone types. It only sends from inside Hive's
- * frame, as whoever is signed in to Hive, so customers using the portal on
- * their own are never tracked. Started once the script has loaded.
- */
-const HIVE_TRACK_START = `(function s(n){if(window.hiveTrack)return window.hiveTrack.start({app:"galaxyfarm"});if(n<20)setTimeout(function(){s(n+1)},500)})(0)`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // suppressHydrationWarning: Hive's hive-chrome.js adds `hive-chrome` to this
+    // element's class list when it answers the frame handshake, which can land
+    // before React hydrates. That attribute mismatch is not ours to patch; without
+    // this React re-renders the whole document (React #418 in production).
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${sourceSerif.variable} ${plexSans.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
     >
-      <body>
+      {/*
+        suppressHydrationWarning on <body>: attributes an outside script puts on
+        the body (class, data-*) are reported as warnings, not re-rendered.
+        It does not cover child nodes. React 19 does not tolerate an element
+        out of place among the body's children (the layout's own scripts
+        included), and that mismatch is React #418.
+
+        Hive's scripts are added to <head> after the page has loaded (hive-scripts.tsx),
+        not as children of <body>, so nothing of theirs is among the nodes React
+        hydrates. The Hive slot in the admin nav mounts after hydration too
+        (hive-slot.tsx), so hive-chrome.js finds its slot either way.
+      */}
+      <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: FRAMED_NO_ZOOM_SCRIPT }} />
-        <script src="https://hive.flyingdoublemranch.com/hive-track.js" defer />
-        {/* One header inside Hive: the Hive button in the admin nav's slot (data-hive-slot), and Hive drops its own bar. */}
-        <script src="https://hive.flyingdoublemranch.com/hive-chrome.js" defer />
-        <script dangerouslySetInnerHTML={{ __html: HIVE_TRACK_START }} />
+        {/* Hive's scripts (frame handshake and usage tracking), loaded after the page from <head>; see hive-scripts.tsx. */}
+        <HiveScripts />
         {children}
         <DeviceTimeZone />
       </body>

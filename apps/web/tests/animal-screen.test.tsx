@@ -7,7 +7,7 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
 /**
  * One animal's page (spec §7, V2 Animal).
  *
- * The page is an identity block, eight buttons into the Log flow, Coming up,
+ * The page is an identity block, its buttons into the Log flow, Coming up,
  * one merged History, and a disclosure holding the deeper views. Pinned here:
  * the buttons carry the Log's query contract for *this* animal, History
  * merges every kind of record newest first, and the views behind the
@@ -103,25 +103,32 @@ beforeEach(() => {
 const ZONE = "01ARZ3NDEKTSV4RRFFQ69G5Z01" as Ulid;
 
 describe("the animal page", () => {
-  it("leads with who she is and opens the Log for her from eight buttons", () => {
+  it("leads with who she is and opens the Log for her from its buttons", async () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Daisy" })).toBeTruthy();
-    expect(screen.getByText("42")).toBeTruthy();
+    expect(screen.getAllByText("42").length).toBeGreaterThan(0);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
 
+    // Four tiles lead, chosen by her state; the rest sit under More.
     const actions = screen.getByRole("navigation", { name: "Log for this animal" });
-    const links = within(actions).getAllByRole("link");
-    // Seven links and the camera — Photo goes straight to the photo pipeline.
-    expect(links).toHaveLength(7);
-    expect(within(actions).getByLabelText("Photo")).toBeTruthy();
+    expect(within(actions).getAllByRole("link")).toHaveLength(4);
+    expect(within(actions).getByRole("link", { name: /Heat/ }).getAttribute("href")).toBe(
+      `/admin/log?kind=heat&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this animal" });
+    // Death shows for a live animal; Photo is the camera and is not a link.
+    expect(within(more).getAllByRole("link")).toHaveLength(4);
+    expect(within(more).getByLabelText("Photo")).toBeTruthy();
     expect(
       within(actions)
         .getByRole("link", { name: /Treatment/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=treatment&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);
     expect(
-      within(actions)
+      within(more)
         .getByRole("link", { name: /Calving/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=calving&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);

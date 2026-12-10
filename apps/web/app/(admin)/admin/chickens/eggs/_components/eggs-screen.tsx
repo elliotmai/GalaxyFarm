@@ -1,6 +1,7 @@
 "use client";
 
-import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { HeroStat, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { useLegacyQuery } from "@/lib/use-hash-state";
 import { addCalendarDays, endOfDay, startOfDay, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   eggsOnHand,
@@ -12,6 +13,7 @@ import {
   type FlockAdjustment,
 } from "@galaxy-farm/module-poultry";
 
+import { BasketPanel } from "@/app/(admin)/admin/chickens/eggs/_components/basket-panel";
 import { CollectPanel } from "@/app/(admin)/admin/chickens/eggs/_components/collect-panel";
 import { DispositionsPanel } from "@/app/(admin)/admin/chickens/eggs/_components/dispositions-panel";
 import { EggLogPanel } from "@/app/(admin)/admin/chickens/eggs/_components/egg-log-panel";
@@ -44,16 +46,16 @@ const TABS = [
 export function EggsScreen({
   propertyId,
   actorId,
-  initialTab,
-  initialFlockId,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
-  /** The tab to open on (`?tab=`), when it names one. */
-  readonly initialTab?: string;
-  /** The flock the trends open on (`?flock=`), from that flock's page. */
-  readonly initialFlockId?: string;
 }) {
+  // Old `?tab=` and `?flock=` links (a flock's page, the species glance) land
+  // in the hash once, on arrival.
+  useLegacyQuery([
+    ["tab", undefined],
+    ["flock", "flock"],
+  ]);
   const query = { propertyId };
   const { records: logs, loading } = useRecords<EggLog>("eggLogs", query);
   const { records: dispositions, loading: goneLoading } = useRecords<EggDisposition>(
@@ -94,11 +96,11 @@ export function EggsScreen({
         The four numbers the tiles used to carry, as facts beside the title.
         Each is derived, so correcting a row corrects all of them at once.
       */}
-      <PageHeader
-        eyebrow="Chickens"
-        title="Eggs"
-        subtitle={[
-          `${collectedToday} today`,
+      <PageHeader eyebrow="Chickens" title="Eggs" />
+      <HeroStat
+        label="Collected today"
+        value={collectedToday}
+        sub={[
           `${collectedWeek} in 7 days`,
           rate === undefined ? undefined : `${rate.toFixed(2)} per bird a day`,
           `${basket} in the basket`,
@@ -116,16 +118,13 @@ export function EggsScreen({
         <p className="text-sm text-muted">No birds counted, so there is no rate per bird.</p>
       ) : null}
 
-      <Tabs
-        label="Eggs"
-        tabs={TABS}
-        {...(initialTab !== undefined && TABS.some((tab) => tab.id === initialTab)
-          ? { defaultTab: initialTab }
-          : {})}
-      >
+      <Tabs label="Eggs" tabs={TABS}>
         {(active) =>
           active === "collect" ? (
-            <CollectPanel flocks={flocks} logs={logs} propertyId={propertyId} actorId={actorId} />
+            <>
+              <CollectPanel flocks={flocks} logs={logs} propertyId={propertyId} actorId={actorId} />
+              <BasketPanel logs={logs} basket={basket} />
+            </>
           ) : active === "log" ? (
             <EggLogPanel
               logs={logs}
@@ -135,12 +134,7 @@ export function EggsScreen({
               actorId={actorId}
             />
           ) : active === "trends" ? (
-            <TrendsPanel
-              logs={logs}
-              flocks={flocks}
-              adjustments={adjustments}
-              {...(initialFlockId === undefined ? {} : { initialFlockId })}
-            />
+            <TrendsPanel logs={logs} flocks={flocks} adjustments={adjustments} />
           ) : (
             <DispositionsPanel
               dispositions={dispositions}

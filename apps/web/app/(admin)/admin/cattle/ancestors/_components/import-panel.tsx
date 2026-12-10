@@ -7,6 +7,7 @@ import {
   Callout,
   DetailList,
   Pill,
+  StatusChip,
   Select,
   TextArea,
   TextInput,
@@ -556,9 +557,10 @@ function Row({
         </span>
         <span className="flex flex-wrap items-center gap-2">
           {carries.length === 0 ? null : (
-            <Pill tone="danger" dot>
-              {carries.map((test) => test.defect).join(", ")} carrier
-            </Pill>
+            <StatusChip
+              kind="danger"
+              label={`${carries.map((test) => test.defect).join(", ")} carrier`}
+            />
           )}
           {row.regNumber === undefined ? null : (
             // The registry is named whenever it is not the site being read.

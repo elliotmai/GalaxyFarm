@@ -1,6 +1,8 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useMemo, useState } from "react";
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -12,6 +14,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import {
   careHistoryFor,
@@ -35,6 +38,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 
 import { AddAction, FilteredLine, LandRow, RowList, StatusLine } from "./land-kit";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Pasture care — what has been put on the ground, when, and what it cost
@@ -54,11 +58,11 @@ import { AddAction, FilteredLine, LandRow, RowList, StatusLine } from "./land-ki
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function formatMonth(value: Date): string {
-  return value.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return value.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
 const ACTION_LABEL: Readonly<Record<PastureCareAction, string>> = {
@@ -92,7 +96,7 @@ function blank(zoneId: string): Draft {
   return {
     zoneId,
     action: "overseed",
-    performedOn: new Date().toISOString().slice(0, 10),
+    performedOn: todayInput(),
     product: "",
     rateAmount: "",
     rateUnit: "lb",
@@ -133,7 +137,11 @@ export function CarePanel({
   const [editDraft, setEditDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useHashTab<string>(
+    "zone",
+    ["all", ...zones.map((zone) => zone.id as string)],
+    "all",
+  );
   /** Whether the log panel is open. The draft outlives it, on purpose — see `record`. */
   const [logging, setLogging] = useState(false);
   const formId = useId();
@@ -215,7 +223,12 @@ export function CarePanel({
     // §4.5 clause 2: on the field, not in a banner.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { zoneId: "Could not save. Check the fields and try again." },
     );
   }
@@ -396,9 +409,11 @@ export function CarePanel({
               <details className="group">
                 <summary className="inline-flex min-h-target cursor-pointer list-none items-center gap-1 text-sm font-semibold text-action [&::-webkit-details-marker]:hidden">
                   {soon.length} window{soon.length === 1 ? "" : "s"} ahead or done
-                  <span aria-hidden="true" className="transition-transform group-open:rotate-90">
-                    ›
-                  </span>
+                  <CaretRight
+                    aria-hidden="true"
+                    size={16}
+                    className="transition-transform group-open:rotate-90"
+                  />
                 </summary>
                 <ul className="flex flex-col gap-1 pt-1">
                   {soon.map((item) => (

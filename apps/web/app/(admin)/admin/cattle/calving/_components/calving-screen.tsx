@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 
 import {
+  AnimalFace,
   Button,
   Checkbox,
   type Column,
@@ -13,6 +14,7 @@ import {
   Modal,
   PageBody,
   PageHeader,
+  StatusChip,
   Pill,
   PlusIcon,
   Section,
@@ -23,9 +25,11 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  startOfDay,
   animalSchema,
   displayName,
   type Animal,
+  type Contact,
   type SafetyLevel,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -49,9 +53,12 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { animalHref } from "@/lib/animal-slug";
+import { labelerFor } from "@/lib/cattle-names";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * Calving (spec §5.2, issue #13).
@@ -74,11 +81,23 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
+// A 44px tap area in both directions (a short tag like 601P is narrower than
+// that on its own), with a matching negative margin so the text does not move.
 const LINK =
-  "font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+  "-my-3 inline-flex min-h-target min-w-target items-center py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+
+/** Statuses that mean the farm no longer has the cow: no calving is recorded for her here. */
+const LEFT_THE_FARM: Readonly<Partial<Record<Animal["status"], string>>> = {
+  sold: "sold",
+  deceased: "dead",
+  processed: "processed",
+};
+
+/** The reason Save is off with no day, said in the field and beside Save. */
+const DATE_REASON = "Pick the day she calved.";
 
 const EASE_LABELS: Readonly<Record<CalvingEase, string>> = {
   1: "1 — unassisted",
@@ -96,11 +115,15 @@ export function CalvingScreen({
   readonly actorId: Ulid;
 }) {
   const params = useSearchParams();
+  const gestationDays = useGestationDays(propertyId);
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", { propertyId });
   const { records: calvings, loading } = useRecords<CalvingRecord>("calvingRecords", {
     propertyId,
   });
+  const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
+  // Customers' cattle carry their owner's name ("Morrison Green 75"); ours by name and tag.
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
 
   const calvingsApi = useMutations<CalvingRecord>(
     "calvingRecords",
@@ -136,7 +159,9 @@ export function CalvingScreen({
       animal.species === "cattle" && animal.sex === "female" && animal.status === "active",
   );
 
-  const watching = awaitingCalving(ourBreedings(breedings, animals), calvings, now);
+  const watching = awaitingCalving(ourBreedings(breedings, animals), calvings, now, {
+    defaultGestationDays: gestationDays,
+  });
   const live = calvings.filter((record) => producedLiveCalf(record));
 
   async function remove(record: CalvingRecord) {
@@ -156,7 +181,7 @@ export function CalvingScreen({
           : [
               {
                 entity: "Calf",
-                label: displayName(calf),
+                label: label(calf),
                 // Detached, not deleted. The calf is a living animal and
                 // deleting its birth record must not delete it — but its
                 // pedigree and birth weight lose the record they came from,
@@ -186,7 +211,7 @@ export function CalvingScreen({
           <span className="text-muted">Unknown</span>
         ) : (
           <Link href={animalHref(dam)} className={LINK}>
-            {displayName(dam)}
+            {label(dam)}
           </Link>
         );
       },
@@ -212,7 +237,7 @@ export function CalvingScreen({
               <span className="text-muted">—</span>
             ) : (
               <Link href={animalHref(calf)} className={LINK}>
-                {displayName(calf)}
+                {label(calf)}
               </Link>
             )}
             {weight}
@@ -324,8 +349,20 @@ export function CalvingScreen({
               {watching.map((record) => {
                 const dam = byId.get(record.damId);
                 const name = dam === undefined ? "Unknown" : displayName(dam);
+                const due = projectedDueDate(record, gestationDays);
+                const days = Math.round(
+                  (startOfDay(due).getTime() - startOfDay(new Date()).getTime()) / 86_400_000,
+                );
                 return (
                   <li key={record.id} className="flex items-center gap-3 py-2 pl-density pr-2">
+                    <AnimalFace
+                      name={name}
+                      coat={dam?.color}
+                      size="sm"
+                      {...(dam?.tagNumber === undefined
+                        ? {}
+                        : { tag: { number: dam.tagNumber, color: dam.tagColor } })}
+                    />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       {dam === undefined ? (
                         <span className="font-semibold text-muted">{name}</span>
@@ -334,10 +371,16 @@ export function CalvingScreen({
                           {name}
                         </Link>
                       )}
-                      <span className="text-sm text-muted">
-                        Due {formatDate(projectedDueDate(record))}
-                      </span>
+                      <span className="text-sm text-muted">Due {formatDate(due)}</span>
                     </span>
+                    {days < 0 ? (
+                      <StatusChip kind="overdue" label={`Overdue ${-days} d`} />
+                    ) : (
+                      <StatusChip
+                        kind="due"
+                        label={days === 0 ? "Due today" : `Due in ${days} d`}
+                      />
+                    )}
                     <Button
                       aria-label={`Record ${name}'s calving`}
                       onClick={() => setRecordingFor(record.damId)}
@@ -380,6 +423,8 @@ export function CalvingScreen({
         <RecordCalving
           key={recordingFor}
           dams={dams}
+          animals={animals}
+          gestationDays={gestationDays}
           existingTags={tagsInUse}
           breedings={breedings}
           calvings={calvings}
@@ -415,6 +460,8 @@ export function CalvingScreen({
  */
 function RecordCalving({
   dams,
+  animals,
+  gestationDays,
   existingTags,
   breedings,
   calvings,
@@ -425,6 +472,10 @@ function RecordCalving({
   onDamLevel,
 }: {
   readonly dams: readonly Animal[];
+  /** Every animal on file, so a dam who has left the farm can be named as such. */
+  readonly animals: readonly Animal[];
+  /** The farm's gestation setting, the default for a service with none of its own. */
+  readonly gestationDays: number;
   /** Every tag on the property, so the next calf number skips the ones in use. */
   readonly existingTags: readonly (string | undefined)[];
   readonly breedings: readonly BreedingRecord[];
@@ -441,7 +492,7 @@ function RecordCalving({
   const record = useRecordCalving(propertyId, actorId);
 
   const [damId, setDamId] = useState(defaultDamId);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [ease, setEase] = useState<CalvingEase>(1);
   const [vigor, setVigor] = useState<CalfVigor>("vigorous");
   const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");
@@ -456,6 +507,10 @@ function RecordCalving({
   const [outcome, setOutcome] = useState<CalvingOutcome | undefined>();
 
   const dam = dams.find((animal) => animal.id === damId);
+  // A cow who has left the farm is not on the picker, but a form opened on her
+  // (a link, or a stale pick) must say so rather than save a calving for her.
+  const damOnFile = animals.find((animal) => animal.id === damId);
+  const damLeft = damOnFile === undefined ? undefined : LEFT_THE_FARM[damOnFile.status];
   const service =
     damId === ""
       ? undefined
@@ -474,6 +529,16 @@ function RecordCalving({
 
     if (damId === "") {
       setError("Choose the cow that calved");
+      return;
+    }
+    if (damOnFile !== undefined && LEFT_THE_FARM[damOnFile.status] !== undefined) {
+      setError(
+        `${displayName(damOnFile)} is ${LEFT_THE_FARM[damOnFile.status]}. A calving is only recorded for a cow still on the farm.`,
+      );
+      return;
+    }
+    if (date === "") {
+      setError(DATE_REASON);
       return;
     }
     const liveCalf = vigor !== "stillborn";
@@ -520,6 +585,17 @@ function RecordCalving({
     }
   }
 
+  // Why Save is off, said beside it: the form cannot be saved with no cow, for
+  // a cow who has left the farm, or with no day.
+  const saveBlocked =
+    damId === ""
+      ? "Choose the cow that calved to save."
+      : damOnFile !== undefined && damLeft !== undefined
+        ? `${displayName(damOnFile)} is ${damLeft}, so a calving cannot be saved for her.`
+        : date === ""
+          ? DATE_REASON
+          : undefined;
+
   if (outcome !== undefined) {
     return (
       <Modal
@@ -555,7 +631,13 @@ function RecordCalving({
       footer={
         <>
           {/* Tied to the form by `form`, so it stays pinned while fields scroll. */}
-          <Button type="submit" form={formId} variant="primary" busy={busy}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={saveBlocked !== undefined}
+          >
             Record calving
           </Button>
           <Button onClick={onClose}>Cancel</Button>
@@ -567,87 +649,105 @@ function RecordCalving({
         onSubmit={(event) => void submit(event)}
         className="flex flex-col gap-density"
       >
-        <Select
-          label="Dam"
-          value={damId}
-          onChange={(event) => setDamId(event.target.value)}
-          placeholder="Choose a cow"
-          options={dams.map((animal) => ({ value: animal.id, label: displayName(animal) }))}
-          required
-        />
-        {/* Where the calf's sire will come from, said before it is saved. */}
-        {damId === "" ? null : (
-          <p className="-mt-2 text-sm text-muted">
-            {service === undefined
-              ? "No service on file — the sire stays blank, not guessed."
-              : `Sire from the ${service.method} service on ${formatDate(service.date)}. ` +
-                `${describeGestation(service, new Date(`${date}T12:00:00`))}`}
-          </p>
-        )}
-        <TextInput
-          label="Date calved"
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-          required
-        />
-        <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+        <fieldset className="flex flex-col gap-density">
+          <legend className="gf-label mb-1">Who and when</legend>
           <Select
-            label="Calving ease"
-            value={String(ease)}
-            onChange={(event) => setEase(Number(event.target.value) as CalvingEase)}
-            options={CALVING_EASE.map((value) => ({
-              value: String(value),
-              label: EASE_LABELS[value],
-            }))}
+            label="Dam"
+            value={damId}
+            onChange={(event) => setDamId(event.target.value)}
+            placeholder="Choose a cow"
+            options={dams.map((animal) => ({ value: animal.id, label: displayName(animal) }))}
+            required
           />
-          <Select
-            label="Vigor"
-            value={vigor}
-            onChange={(event) => setVigor(event.target.value as CalfVigor)}
-            options={toOptions(CALF_VIGOR)}
-          />
-          {vigor === "stillborn" ? null : (
-            <>
-              <Select
-                label="Calf sex"
-                value={calfSex}
-                onChange={(event) =>
-                  setCalfSex(event.target.value as "male" | "female" | "unknown")
-                }
-                options={[
-                  { value: "unknown", label: "unknown" },
-                  { value: "female", label: "heifer" },
-                  { value: "male", label: "bull" },
-                ]}
-              />
-              <TextInput
-                label="Calf tag"
-                hint="The next one free."
-                value={calfTag}
-                onChange={(event) => {
-                  setTagTouched(true);
-                  setCalfTag(event.target.value);
-                }}
-                required
-              />
-            </>
+          {damOnFile === undefined || damLeft === undefined ? null : (
+            <p role="alert" className="-mt-2 text-sm font-semibold text-danger">
+              {displayName(damOnFile)} is {damLeft}. This calving cannot be saved.
+            </p>
+          )}
+          {damOnFile === undefined || damOnFile.status !== "departed" ? null : (
+            <p className="-mt-2 text-sm text-muted">
+              {displayName(damOnFile)} has gone home. Record her calving here only if she calved on
+              the farm.
+            </p>
+          )}
+          {/* Where the calf's sire will come from, said before it is saved. */}
+          {damId === "" ? null : (
+            <p className="-mt-2 text-sm text-muted">
+              {service === undefined
+                ? "No service on file — the sire stays blank, not guessed."
+                : `Sire from the ${service.method} service on ${formatDate(service.date)}. ` +
+                  `${describeGestation(service, new Date(`${date}T12:00:00`), gestationDays)}`}
+            </p>
           )}
           <TextInput
-            label="Birth weight (lb)"
-            hint="Filed as a weight record."
-            type="number"
-            value={birthWeight}
-            onChange={(event) => setBirthWeight(event.target.value)}
+            label="Date calved"
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            error={date === "" ? DATE_REASON : undefined}
+            required
           />
-          <TextInput
-            label="Notes"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-3">
+        </fieldset>
+        <fieldset className="flex flex-col gap-density">
+          <legend className="gf-label mb-1">The calf</legend>
+          <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+            <Select
+              label="Calving ease"
+              value={String(ease)}
+              onChange={(event) => setEase(Number(event.target.value) as CalvingEase)}
+              options={CALVING_EASE.map((value) => ({
+                value: String(value),
+                label: EASE_LABELS[value],
+              }))}
+            />
+            <Select
+              label="Vigor"
+              value={vigor}
+              onChange={(event) => setVigor(event.target.value as CalfVigor)}
+              options={toOptions(CALF_VIGOR)}
+            />
+            {vigor === "stillborn" ? null : (
+              <>
+                <Select
+                  label="Calf sex"
+                  value={calfSex}
+                  onChange={(event) =>
+                    setCalfSex(event.target.value as "male" | "female" | "unknown")
+                  }
+                  options={[
+                    { value: "unknown", label: "unknown" },
+                    { value: "female", label: "heifer" },
+                    { value: "male", label: "bull" },
+                  ]}
+                />
+                <TextInput
+                  label="Calf tag"
+                  hint="The next one free."
+                  value={calfTag}
+                  onChange={(event) => {
+                    setTagTouched(true);
+                    setCalfTag(event.target.value);
+                  }}
+                  required
+                />
+              </>
+            )}
+            <TextInput
+              label="Birth weight (lb)"
+              hint="Filed as a weight record."
+              type="number"
+              value={birthWeight}
+              onChange={(event) => setBirthWeight(event.target.value)}
+            />
+            <TextInput
+              label="Notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="gf-label mb-1">How it went</legend>
           <Checkbox
             label="Assisted"
             checked={assisted}
@@ -660,8 +760,9 @@ function RecordCalving({
               onChange={(event) => setAssistDetail(event.target.value)}
             />
           ) : null}
-        </div>
+        </fieldset>
 
+        {saveBlocked === undefined ? null : <p className="text-sm text-muted">{saveBlocked}</p>}
         {error === undefined ? null : (
           <p role="alert" className="text-sm text-danger">
             {error}

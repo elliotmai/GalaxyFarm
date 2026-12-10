@@ -25,6 +25,8 @@ import {
   type CalvingRecord,
 } from "@galaxy-farm/module-cattle";
 
+import type { AnimalLabel } from "@/lib/cattle-names";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import { useForecast } from "@/lib/use-forecast";
 
@@ -52,6 +54,8 @@ export interface CalvingWatch {
   /** One entry per cow in her window, soonest first as the domain orders them. */
   readonly cards: readonly WatchCard[];
   readonly byId: ReadonlyMap<Ulid, Animal>;
+  /** Names a cow as the farm says it, with her owner's name when she is a customer's. */
+  readonly label?: AnimalLabel | undefined;
   readonly settings: WatchSettings;
   /** Why there is no forecast, when there is none. */
   readonly unavailable?: string | undefined;
@@ -67,10 +71,12 @@ export interface CalvingWatch {
 /** The dam's name, or a stand-in when her record has not synced yet. */
 export function damName(watch: CalvingWatch, card: WatchCard): string {
   const dam = watch.byId.get(card.damId);
-  return dam === undefined ? "A cow" : displayName(dam);
+  if (dam === undefined) return "A cow";
+  return watch.label === undefined ? displayName(dam) : watch.label(dam);
 }
 
 export function useCalvingWatch(propertyId: Ulid): CalvingWatch {
+  const label = useAnimalLabel(propertyId);
   const { records: everyBreeding } = useRecords<BreedingRecord>("breedingRecords", {
     propertyId,
   });
@@ -113,6 +119,7 @@ export function useCalvingWatch(propertyId: Ulid): CalvingWatch {
   return {
     cards,
     byId,
+    label,
     settings,
     unavailable: snapshot.unavailable,
     forecast: snapshot.forecast,
@@ -183,7 +190,7 @@ export function CalvingWatchDetail({ watch }: { readonly watch: CalvingWatch }) 
               label="Gestation"
               marker={(total - window) / total}
               detail={`day ${card.dayOfGestation} of ${total} · due ${card.dueOn.toLocaleDateString(
-                undefined,
+                "en-US",
                 { day: "numeric", month: "short" },
               )}`}
             />

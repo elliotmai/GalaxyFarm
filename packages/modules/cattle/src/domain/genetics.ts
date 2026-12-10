@@ -279,3 +279,85 @@ export function matingAllowed(
 
   return { allowed: carried.length === 0, carried, untested };
 }
+
+/**
+ * The three conditions the house rule tracks, as the place reads them.
+ *
+ * A view over `geneticTests`, not a second store: `free` is a known-free
+ * status, `carrier` is anything that passes the gene on (carrier or affected),
+ * and `unknown` is everything else (untested or a possible carrier). Nothing is
+ * stored twice, so the hair card stays the only answer.
+ */
+export type CarrierCondition = "free" | "carrier" | "unknown";
+
+export const CARRIER_CONDITION_LABELS: Record<CarrierCondition, string> = {
+  free: "Free",
+  carrier: "Carrier",
+  unknown: "Unknown",
+};
+
+export function carrierCondition(
+  tests: readonly GeneticTest[],
+  defect: GeneticDefect,
+): CarrierCondition {
+  const status = statusOf(tests, defect);
+  if (carries(status)) return "carrier";
+  return isKnownFree(status) ? "free" : "unknown";
+}
+
+/** TH, PHA and DS in the house-rule order, each with its condition. */
+export function carrierSummary(
+  tests: readonly GeneticTest[],
+  required: readonly GeneticDefect[] = HOUSE_RULE_DEFECTS,
+): { readonly defect: GeneticDefect; readonly condition: CarrierCondition }[] {
+  return required.map((defect) => ({ defect, condition: carrierCondition(tests, defect) }));
+}
+
+/**
+ * Whether a pairing is a blocking warning for this place.
+ *
+ * Our own animals follow the house rule: any carrier of a covered condition,
+ * on either side, blocks, and so does a carrier of ours entering our breeding
+ * (a bull from outside, a straw, an ancestor's semen, bred to one of our
+ * cows). A pairing where both sides are customers' cattle is information only:
+ * customers may breed what they like in their own herds.
+ */
+export function carrierBlocksPairing(
+  sireTests: readonly GeneticTest[],
+  damTests: readonly GeneticTest[],
+  scope: { readonly sireCustomer: boolean; readonly damCustomer: boolean },
+  required: readonly GeneticDefect[] = HOUSE_RULE_DEFECTS,
+): { readonly blocking: boolean; readonly carried: readonly GeneticDefect[] } {
+  const carried = required.filter(
+    (defect) => carries(statusOf(sireTests, defect)) || carries(statusOf(damTests, defect)),
+  );
+  const customerOnly = scope.sireCustomer && scope.damCustomer;
+  return { blocking: carried.length > 0 && !customerOnly, carried };
+}
+
+/** The carrier conditions a person can pick for the house-rule defects. */
+export type HouseDefectCarriers = Partial<
+  Record<(typeof HOUSE_RULE_DEFECTS)[number], CarrierCondition>
+>;
+
+/**
+ * Writes the three house-rule conditions into an animal's tests.
+ *
+ * `free` and `carrier` become the matching status; `unknown` takes the result
+ * off the card, so it reads as untested again. Every other defect is left as it
+ * was. Only the conditions given are changed.
+ */
+export function withCarriers(
+  tests: readonly GeneticTest[],
+  carriers: HouseDefectCarriers,
+): GeneticTest[] {
+  const changed = new Set(Object.keys(carriers));
+  const kept = tests.filter((test) => !changed.has(test.defect));
+  const written: GeneticTest[] = [];
+  for (const defect of HOUSE_RULE_DEFECTS) {
+    const condition = carriers[defect];
+    if (condition === undefined || condition === "unknown") continue;
+    written.push({ defect, status: condition === "carrier" ? "carrier" : "free" });
+  }
+  return [...kept, ...written];
+}

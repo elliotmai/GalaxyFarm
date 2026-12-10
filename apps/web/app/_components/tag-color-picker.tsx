@@ -1,4 +1,5 @@
 "use client";
+import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { TAG_COLORS, TAG_COLOR_LABELS, type TagColor } from "@galaxy-farm/core";
 
@@ -40,7 +41,7 @@ export function TagColorPicker({
               style={{ backgroundColor: swatch.bg, color: swatch.ink }}
             >
               <span className="sr-only">{TAG_COLOR_LABELS[color]}</span>
-              {on ? <span aria-hidden="true">✓</span> : null}
+              {on ? <Check aria-hidden size={18} weight="bold" /> : null}
             </button>
           );
         })}

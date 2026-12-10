@@ -19,3 +19,4 @@ export * from "./notification.js";
 export * from "./roadmap.js";
 export * from "./purchase-candidate.js";
 export * from "./user.js";
+export * from "./landing-text.js";

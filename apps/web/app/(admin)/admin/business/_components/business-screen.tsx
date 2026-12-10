@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 
-import { PageHeader, buttonClass } from "@galaxy-farm/ui";
-import { formatMoney } from "@galaxy-farm/core";
+import { HeroStat, PageHeader, buttonClass } from "@galaxy-farm/ui";
+import { formatMoney, type Ulid } from "@galaxy-farm/core";
 
 import { BUSINESS_TABS } from "@/app/(admin)/_components/nav-groups";
 import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
+import { MoneyList } from "./money-list";
 import { OfficeBoard } from "@/app/_components/office-board";
 import type { BreederView } from "@/lib/breeder-store";
 import type { ShowStringSummary } from "@/lib/glxy-portal-store";
@@ -28,7 +29,7 @@ const PHASE_WORDS = {
 } as const;
 
 function day(date: Date): string {
-  return new Date(date).toLocaleDateString(undefined, {
+  return new Date(date).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -78,6 +79,7 @@ function Figure({ value, label, warn = false }: { value: number; label: string; 
 }
 
 export function BusinessScreen({
+  propertyId,
   group,
   groupUnavailable,
   toContact,
@@ -90,6 +92,7 @@ export function BusinessScreen({
   showString,
   showStringUnavailable,
 }: {
+  readonly propertyId: Ulid;
   readonly group: BreederView;
   readonly groupUnavailable: boolean;
   readonly toContact: number;
@@ -117,6 +120,20 @@ export function BusinessScreen({
           </Link>
         }
       />
+
+      <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+        <HeroStat
+          label="Need bred now"
+          value={group.group === undefined ? "–" : group.needsBred.length}
+          sub={group.group === undefined ? "No group running" : "In the running group"}
+        />
+        <HeroStat
+          label="To get in touch with"
+          value={toContact}
+          sub={customersUnavailable ? "Could not be loaded just now" : "New asks to call"}
+        />
+        <HeroStat label="Ready for a group" value={ready} sub="Talked to, waiting on a group" />
+      </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <Block
@@ -188,6 +205,8 @@ export function BusinessScreen({
             </>
           )}
         </Block>
+
+        <MoneyList propertyId={propertyId} />
 
         <Block title="Requests" href="/admin/requests" action="Open requests">
           {customersUnavailable ? (

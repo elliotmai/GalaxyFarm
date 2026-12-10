@@ -9,6 +9,7 @@ import {
   stockOnHand,
   supplySpend,
   supplyItemSchema,
+  usageRefusal,
   supplyPurchaseSchema,
   supplyUsageSchema,
   usageCostFor,
@@ -259,5 +260,23 @@ describe("goneByItem", () => {
 
     expect(gone.get(id(2))).toBe(3);
     expect(24 - (gone.get(id(2)) ?? 0)).toBe(inService(id(2), 24, [assignment(), scrapped, lost]));
+  });
+});
+
+describe("usageRefusal", () => {
+  it("allows a use that the shelf covers, down to exactly zero", () => {
+    expect(usageRefusal(5, 5)).toBeUndefined();
+    expect(usageRefusal(5, 2)).toBeUndefined();
+  });
+
+  it("refuses a use the shelf cannot cover, and says what is left", () => {
+    expect(usageRefusal(0, 5)).toEqual({ available: 0 });
+    expect(usageRefusal(3, 5)).toEqual({ available: 3 });
+  });
+
+  it("puts an edited entry's old quantity back before judging the new one", () => {
+    // Shelf holds 2 after a use of 4; editing that use up to 6 needs 4 more than is left.
+    expect(usageRefusal(2, 6, 4)).toBeUndefined();
+    expect(usageRefusal(2, 7, 4)).toEqual({ available: 6 });
   });
 });

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
@@ -70,6 +70,10 @@ function wrap(children: React.ReactNode) {
     </ToastProvider>,
   );
 }
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
 
 beforeEach(() => {
   saved.created = [];
@@ -227,14 +231,15 @@ describe("The feed shed", () => {
         },
       ],
     };
-    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} initialView="shed" />);
+    window.history.replaceState(null, "", "/admin/feed#view=shed");
+    wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
 
-    await user.click(screen.getAllByRole("button", { name: /Record purchase/ })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: /Put feed in/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     await user.selectOptions(within(panel).getByLabelText(/^Feed/), hay);
     await user.type(within(panel).getByLabelText(/^Quantity/), "12");
     await user.type(within(panel).getByLabelText(/^Cost each/), "65");
-    await user.click(within(panel).getByRole("button", { name: "Record purchase" }));
+    await user.click(within(panel).getByRole("button", { name: "Put it in the shed" }));
 
     expect(saved.created[0]).toMatchObject({ feedTypeId: hay, quantity: 12 });
     expect(screen.queryByRole("dialog")).toBeNull();

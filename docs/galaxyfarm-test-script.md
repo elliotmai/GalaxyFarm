@@ -113,7 +113,7 @@ Expected: the draft totals match what Eli would have typed; a straw is never bil
 
 ### A13. Billing queue and money overview (Eli; laptop)
 Start: Business, ZNT, Invoices. Steps: list all drafts by status; open the oldest; see total outstanding in drafts; find "who still needs an invoice" (picked up but no draft).
-Expected: a single list of "owners with cattle picked up and no invoice" plus "storage due". Log MISSING if absent. Edge: drafts for closed groups; draft marked entered with no number.
+Expected: a single list of "owners with cattle picked up and no invoice". There is no "storage due" list: storage is not a due concept. Log MISSING if absent. Edge: drafts for closed groups; draft marked entered with no number.
 
 ### A14. GLXY halter breaking and show prep (Eli, owner; phone, barn kiosk)
 Start: Business, GLXY tab; `/kiosk/program-day` (currently a placeholder). Steps: 1) enroll a ZZ calf (owner, package, start day); 2) log a day's routine items (halter on, rinse, brush, tie, Revive, walk) from the barn kiosk; 3) add a progress note and a photo; 4) log a show entry and result; 5) see the per-day bill (feed + service by package) and an invoice draft; 6) the owner opens `/account/shows` and sees notes, photos and results.
@@ -268,7 +268,7 @@ Four ways in: Log eggs, `/admin/chickens/eggs` collect buttons, `/kiosk/eggs`, H
 1. Customer page Semen tab and an owner on every tank row (Eli's rule).
 2. Portal Invoices page (customers see nothing today).
 3. Request to group to drop-off in one tap; customer sees status.
-4. "Needs an invoice" and "storage due" queue; storage-only invoice.
+4. "Needs an invoice" queue; storage-only invoice.
 5. Global To-check queue with a badge on Customers.
 6. Sale, death and status as one action; Log kinds for sale, death, fertility test.
 7. Add a customer inside Customers; reorder customer pickers by last name.

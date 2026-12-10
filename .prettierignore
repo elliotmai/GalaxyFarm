@@ -29,3 +29,4 @@ tools/webfonts.css
 # Saved animal pages, copied out of a browser as they were printed. Reformatting
 # them would stop them matching the page a parser was written against.
 packages/modules/cattle/tests/fixtures/*.html
+.next-*

@@ -122,7 +122,10 @@ export function cattlePens({
       )
       .map((plan) => ({
         name: plan.name,
-        head: plan.animalIds.filter((animalId) => herd.has(animalId)).length,
+        // The head this pen feeds from the plan: the plan's animals that are in
+        // this pen now, not every animal on it. A plan that feeds cattle in
+        // three pens reads as each pen's own share.
+        head: plan.animalIds.filter((animalId) => ids.has(animalId)).length,
         lines: plan.lines.map((line) => describePlanLine(line, feeds)),
       }));
     return { zone, name, animals: penAnimals, makeup: makeupOf(penAnimals), feeding };

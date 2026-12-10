@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  CaretRight,
   Circle,
   CurrencyDollar,
   Grains,
@@ -28,7 +29,7 @@ const HINTS: Readonly<Record<string, string>> = {
   "/admin/pastures": "Who is in each pen, water, and what was seeded. The map is one tap in.",
   "/admin/feed": "What is on hand, how long it lasts, what each pen is fed, and the shelf.",
   "/admin/equipment": "Tractors and trailers, service by hours or by date.",
-  "/admin/garden/plantings": "What is planted, what to grow, and the harvest.",
+  "/admin/garden": "Today's jobs, the beds, the seed box, the pantry and the layout.",
   "/admin/reports": "What the place spent and sold, by month and by year.",
 };
 
@@ -36,7 +37,7 @@ const ICONS: Readonly<Record<string, Icon>> = {
   "/admin/pastures": Plant,
   "/admin/feed": Grains,
   "/admin/equipment": Tractor,
-  "/admin/garden/plantings": PottedPlant,
+  "/admin/garden": PottedPlant,
   "/admin/reports": CurrencyDollar,
 };
 
@@ -67,9 +68,7 @@ export default function FarmPage() {
                     <span className="text-sm leading-snug text-muted">{HINTS[section.href]}</span>
                   )}
                 </span>
-                <span aria-hidden className="text-muted">
-                  ›
-                </span>
+                <CaretRight aria-hidden size={20} className="shrink-0 text-muted" />
               </Link>
             </li>
           );

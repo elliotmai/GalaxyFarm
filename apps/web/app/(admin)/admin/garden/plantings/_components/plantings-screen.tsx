@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PageBody, PageHeader, Section, Tabs } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Section, Tabs, readHashValue } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
   frostDatesFor,
@@ -89,6 +89,7 @@ export function PlantingsScreen({
   // opens on that tab. Read off `window` once, so the page needs no Suspense
   // boundary — the same convention as the pets screen.
   useEffect(() => {
+    if (readHashValue(window.location.hash, undefined) !== undefined) return;
     const params = new URLSearchParams(window.location.search);
     const asked = params.get("tab");
     if (
@@ -106,6 +107,18 @@ export function PlantingsScreen({
     if (bed !== null && bed !== "") {
       setTab("beds");
       setOpenBed(bed as Ulid);
+    }
+    // Today's jobs hand a planting or a sowing over by address, the same way
+    // Up next does in place.
+    const planting = params.get("planting");
+    if (planting !== null && planting !== "") {
+      setTab("plantings");
+      setHandoff({ openPlantingId: planting as Ulid });
+    }
+    const variety = params.get("variety");
+    if (variety !== null && variety !== "") {
+      setTab("plantings");
+      setHandoff({ newVarietyId: variety as Ulid });
     }
   }, []);
 

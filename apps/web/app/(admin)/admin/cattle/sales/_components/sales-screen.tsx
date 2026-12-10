@@ -1,14 +1,15 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Trash } from "@phosphor-icons/react/dist/ssr";
 
 import { useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
+  AnimalRow,
   Button,
   Callout,
-  Checkbox,
   EmptyState,
   Modal,
   optionLabel,
@@ -25,11 +26,16 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  animalSchema,
   displayName,
   formatMoney,
+  ownedName,
   fromDollars,
+  ownershipChangeSchema,
   type Animal,
+  type Contact,
   type Money,
+  type OwnershipChange,
   type Ulid,
 } from "@galaxy-farm/core";
 import {
@@ -57,8 +63,12 @@ import {
   ScreenHeader,
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
+import { planSaleUndo } from "@/lib/cattle-sale";
 import { useMutations } from "@/lib/local/mutations";
+import { SaleFields } from "./sale-fields";
+import { useSaleForm } from "./use-sale-form";
 import { useRecords } from "@/lib/local/use-records";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * What animals cost, what they brought, and what is left (spec §5.2).
@@ -80,7 +90,7 @@ import { useRecords } from "@/lib/local/use-records";
 function formatDate(value: Date | undefined): string {
   return value === undefined
     ? "—"
-    : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function money(value: Money | undefined): string {
@@ -120,6 +130,7 @@ export function SalesScreen({
   const { records: sales } = useRecords<SaleRecord>("saleRecords", query);
   const { records: acquisitions } = useRecords<AcquisitionRecord>("acquisitionRecords", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: processing } = useRecords<ProcessingRecord>("processingRecords", query);
 
   const [tab, setTab] = useState<TabId>("pl");
@@ -269,7 +280,13 @@ export function SalesScreen({
                 </Section>
               </div>
             ) : active === "sales" ? (
-              <SalesTab {...shared} sales={sales} health={health} now={now} />
+              <SalesTab
+                {...shared}
+                sales={sales}
+                health={health}
+                animals={animals}
+                contacts={contacts}
+              />
             ) : active === "acquisitions" ? (
               <AcquisitionsTab {...shared} acquisitions={acquisitions} />
             ) : (
@@ -342,19 +359,21 @@ function PanelFooter({
 }
 
 function SalesTab({
-  cattle,
   sales,
   health,
   byId,
-  now,
+  animals,
+  contacts,
   propertyId,
   actorId,
   open,
   onClose,
-}: PanelProps & {
+}: Omit<PanelProps, "cattle"> & {
   readonly sales: readonly SaleRecord[];
   readonly health: readonly HealthRecord[];
-  readonly now: Date;
+  /** Every animal on the place: a buyer's herd is checked against all of them. */
+  readonly animals: readonly Animal[];
+  readonly contacts: readonly Contact[];
 }) {
   const formId = useId();
   const api = useMutations<SaleRecord>(
@@ -364,108 +383,71 @@ function SalesTab({
     propertyId,
     actorId,
   );
+  const { records: ownershipChanges } = useRecords<OwnershipChange>("ownershipChanges", {
+    propertyId,
+  });
+  const moveApi = useMutations<OwnershipChange>(
+    "ownershipChanges",
+    "ownershipChanges",
+    ownershipChangeSchema,
+    propertyId,
+    actorId,
+  );
+  const animalApi = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
-  const [animalId, setAnimalId] = useState("");
-  const [price, setPrice] = useState("");
-  const [commission, setCommission] = useState("");
-  const [type, setType] = useState<TransactionType>("private");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  /**
-   * The override (#17).
-   *
-   * A withdrawal bars an animal from the *food chain*, not from every sale —
-   * a bred heifer sold private treaty to another producer during one is legal
-   * and ordinary. So the block is a block until somebody says otherwise in
-   * writing, and what they say is stored on the record: "why" is required,
-   * because a sale that gets questioned later is questioned about the reason
-   * and not about the checkbox.
-   */
-  const [override, setOverride] = useState(false);
-  const [overrideReason, setOverrideReason] = useState("");
-
-  const chosen = cattle.find((entry) => entry.id === animalId);
-  const clear = animalId === "" || isClearForSale(health, animalId as Ulid, now);
-  const withdrawal =
-    animalId === ""
-      ? undefined
-      : animalsUnderWithdrawal(health, now).find((entry) => entry.animalId === animalId);
-  const blocked = !clear && !(override && overrideReason.trim() !== "");
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError(undefined);
-
-    if (animalId === "") {
-      setError("Choose the animal");
-      return;
-    }
-    if (blocked) {
-      // Not a warning that scrolls past. The withdrawal flag is the one
-      // derived value here with a legal edge on it, and a screen that let
-      // somebody save straight past it would make the flag decorative.
-      setError(
-        `${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal and is not clear for slaughter. To sell it anyway, tick the override and say why.`,
-      );
-      return;
-    }
-
-    setBusy(true);
-    try {
-      const result = await api.create({
-        animalId: animalId as Ulid,
-        date: new Date(`${date}T12:00:00`),
-        price: fromDollars(Number(price)),
-        type,
-        ...(commission === "" ? {} : { commission: fromDollars(Number(commission)) }),
-        // The override lands in the notes rather than in a boolean nobody
-        // reads. A year from now the question will be "why was she sold on the
-        // ninth", and the answer has to be in the record.
-        ...(clear || !override
-          ? {}
-          : {
-              notes: `Sold under withdrawal (clears ${formatDate(withdrawal?.clearsOn)}). ${overrideReason.trim()}`,
-            }),
-      } as never);
-
-      if (!result.ok) {
-        setError(
-          result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
-            : "Could not save that",
-        );
-        return;
-      }
-      setPrice("");
-      setCommission("");
-      setOverride(false);
-      setOverrideReason("");
-      show({
-        message: clear ? "Sale recorded" : "Sale recorded under a withdrawal override",
-        tone: clear ? "success" : "warning",
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
+  // One sale is recorded in one go: the sale, her status and her new owner.
+  // The form closes once it has landed, as the Log's sale step does.
+  const form = useSaleForm({
+    propertyId,
+    actorId,
+    animals,
+    sales,
+    health,
+    contacts,
+    onSaved: ({ headline, detail }) => {
+      show({ message: `${headline}. ${detail}`, tone: "success" });
+      onClose();
+    },
+  });
 
   async function remove(record: SaleRecord) {
     const animal = byId.get(record.animalId);
+    // Worked out before the dialog, so the dialog can say what will happen to her.
+    const plan = planSaleUndo({ sale: record, animal, moves: ownershipChanges });
     const confirmed = await confirmDelete({
       tier: "elevated",
       recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
       entity: "sale",
       dependents: [
         { entity: "Profit and loss", label: "for this animal", effect: "deleted" as const },
+        ...(plan.retire === undefined
+          ? []
+          : [{ entity: "Change of owner", label: "to the buyer", effect: "deleted" as const }]),
+        ...(plan.animal === undefined
+          ? []
+          : [
+              {
+                entity: "Her status and owner",
+                label: `put back to ${plan.animal.status}, ours`,
+                effect: "detached" as const,
+              },
+            ]),
       ],
       action: "Delete",
     });
     if (!confirmed) return;
 
     await api.remove(record.id, "Removed from the sales log");
+    if (plan.retire !== undefined) await moveApi.remove(plan.retire.id, "Sale deleted");
+    if (plan.animal !== undefined && animal !== undefined) {
+      await animalApi.update(animal.id, plan.animal);
+    }
+    if (plan.leftAlone !== undefined) {
+      show({ message: `Sale deleted. ${plan.leftAlone}`, tone: "warning" });
+      return;
+    }
     show({ message: "Sale deleted", tone: "danger" });
   }
 
@@ -474,34 +456,56 @@ function SalesTab({
       {sales.length === 0 ? (
         <EmptyState title="Nothing sold yet" />
       ) : (
-        <Rows label="Sales">
+        <ul aria-label="Sales" className="flex flex-col gap-2">
           {[...sales]
             .sort((a, b) => b.date.getTime() - a.date.getTime())
             .map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : displayName(animal);
+              const name = animal === undefined ? "Unknown animal" : ownedName(animal, undefined);
+              const buyer = contacts.find((contact) => contact.id === record.counterpartyId);
               return (
-                <Row
+                <li
                   key={record.id}
-                  title={name}
-                  line={facts(
-                    formatDate(record.date),
-                    record.type.replace(/_/g, " "),
-                    `price ${money(record.price)}`,
-                  )}
-                  notes={record.notes}
-                  // The number that actually landed, after the barn took its cut.
-                  chip={<Figure>{money(netSaleProceeds(record))}</Figure>}
-                  action={
-                    <DeleteButton
-                      label={`Delete sale of ${name} on ${formatDate(record.date)}`}
-                      onClick={() => void remove(record)}
-                    />
-                  }
-                />
+                  className="rounded-density border border-rule bg-panel p-density"
+                >
+                  <AnimalRow
+                    face={{
+                      name,
+                      coat: animal?.color,
+                      tag:
+                        animal?.tagNumber === undefined
+                          ? undefined
+                          : { number: animal.tagNumber, color: animal.tagColor },
+                    }}
+                    title={name}
+                    owner={buyer?.name}
+                    sub={
+                      <span className="flex flex-col">
+                        <span>
+                          {facts(
+                            formatDate(record.date),
+                            record.type.replace(/_/g, " "),
+                            `price ${money(record.price)}`,
+                          )}
+                        </span>
+                        {record.notes === undefined ? null : (
+                          <span className="text-sm text-muted">{record.notes}</span>
+                        )}
+                      </span>
+                    }
+                    // The number that actually landed, after the barn took its cut.
+                    chip={<Figure>{money(netSaleProceeds(record))}</Figure>}
+                    action={
+                      <DeleteButton
+                        label={`Delete sale of ${name} on ${formatDate(record.date)}`}
+                        onClick={() => void remove(record)}
+                      />
+                    }
+                  />
+                </li>
               );
             })}
-        </Rows>
+        </ul>
       )}
 
       {!open ? null : (
@@ -512,94 +516,32 @@ function SalesTab({
           footer={
             <PanelFooter
               formId={formId}
-              busy={busy}
-              disabled={blocked}
-              label={clear ? "Record sale" : "Record sale under override"}
+              busy={form.busy}
+              disabled={form.blocked}
+              label={
+                form.transfer
+                  ? "Record transfer"
+                  : form.clear
+                    ? "Record sale"
+                    : "Record sale under override"
+              }
               onClose={onClose}
             />
           }
         >
           <form
             id={formId}
-            onSubmit={(event) => void submit(event)}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void form.submit();
+            }}
             className="flex flex-col gap-density"
           >
-            <Select
-              label="Animal"
-              value={animalId}
-              onChange={(event) => setAnimalId(event.target.value)}
-              placeholder="Choose an animal"
-              options={cattle.map((entry) => ({
-                value: entry.id,
-                label: `${displayName(entry)}${isClearForSale(health, entry.id, now) ? "" : " · under withdrawal"}`,
-              }))}
-              required
-            />
+            <SaleFields form={form} />
 
-            {clear ? null : (
-              <Callout
-                tone="danger"
-                title={`${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal${withdrawal === undefined ? "" : ` until ${formatDate(withdrawal.clearsOn)}`}`}
-              >
-                <div className="flex flex-col gap-density pt-2">
-                  <p>
-                    Not for the food chain. A sale to another producer can go ahead, on the record.
-                  </p>
-                  <Checkbox
-                    label="Sell it anyway"
-                    checked={override}
-                    onChange={(event) => setOverride(event.target.checked)}
-                  />
-                  {override ? (
-                    <TextInput
-                      label="Why this is not a slaughter sale"
-                      value={overrideReason}
-                      onChange={(event) => setOverrideReason(event.target.value)}
-                      required
-                    />
-                  ) : null}
-                </div>
-              </Callout>
-            )}
-
-            <TextInput
-              label="Price ($)"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-              required
-            />
-            <Select
-              label="How"
-              value={type}
-              onChange={(event) => setType(event.target.value as TransactionType)}
-              options={TRANSACTION_TYPES.map((value) => ({
-                value,
-                label: optionLabel(value),
-              }))}
-            />
-            <TextInput
-              label="Commission ($)"
-              hint="What the barn took, so the net is what landed."
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={commission}
-              onChange={(event) => setCommission(event.target.value)}
-            />
-            <TextInput
-              label="Date"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-            />
-
-            {error === undefined ? null : (
+            {form.error === undefined ? null : (
               <p role="alert" className="text-sm text-danger">
-                {error}
+                {form.error}
               </p>
             )}
           </form>
@@ -639,7 +581,7 @@ function AcquisitionsTab({
   const [animalId, setAnimalId] = useState("");
   const [price, setPrice] = useState("");
   const [type, setType] = useState<TransactionType>("private");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -664,7 +606,7 @@ function AcquisitionsTab({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -826,7 +768,7 @@ function ProcessingTab({
   const { show } = useToast();
 
   const [animalId, setAnimalId] = useState("");
-  const [delivered, setDelivered] = useState(() => new Date().toISOString().slice(0, 10));
+  const [delivered, setDelivered] = useState(() => todayInput());
   const [live, setLive] = useState("");
   const [hanging, setHanging] = useState("");
   const [cost, setCost] = useState("");
@@ -876,7 +818,7 @@ function ProcessingTab({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, StatusChip, Tabs } from "@galaxy-farm/ui";
 import {
   emergencyContacts,
   type Animal,
@@ -111,6 +111,13 @@ export function HousesitterScreen({
     const to = row.user.accessTo;
     return row.user.active && to !== undefined && to >= now;
   });
+  // The visit the setup is for: the next trip on the calendar, and whether the
+  // guide a sitter would be handed is ready (audit: sitter setup).
+  const nextTrip = trips
+    .filter((trip) => trip.endDate >= now)
+    .sort((left, right) => left.startDate.getTime() - right.startDate.getTime())[0];
+  const dateOnly = (value: Date) =>
+    value.toLocaleDateString("en-US", { day: "numeric", month: "short" });
 
   return (
     <PageBody>
@@ -124,6 +131,22 @@ export function HousesitterScreen({
           ...(mayManagePeople ? [`${open.length} with access`] : []),
         ].join(" · ")}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-density border border-rule bg-panel px-density py-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="gf-label">Next trip</span>
+          <span className="font-semibold text-ink">
+            {nextTrip === undefined
+              ? "No trip planned"
+              : `${dateOnly(nextTrip.startDate)} to ${dateOnly(nextTrip.endDate)}`}
+          </span>
+        </div>
+        {live.length > 0 ? (
+          <StatusChip kind="done" label="Guide ready" />
+        ) : (
+          <StatusChip kind="withheld" label="No guide yet" />
+        )}
+      </div>
 
       {/*
         The one gap worth saying, as one line. The guide takes its emergency

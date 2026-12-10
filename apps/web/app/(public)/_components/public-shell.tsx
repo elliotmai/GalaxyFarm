@@ -82,7 +82,7 @@ export function AuthShell({
         <span aria-hidden className="h-1 w-12 rounded-full bg-action" />
       </div>
 
-      <div className="-mt-8 flex flex-1 flex-col items-center gap-6 px-4 pb-10 md:mt-0 md:justify-center md:py-10">
+      <div className="relative -mt-8 flex flex-1 flex-col items-center gap-6 px-4 pb-10 md:mt-0 md:justify-center md:py-10">
         <div className="flex w-full max-w-sm flex-col gap-4">{children}</div>
 
         {footer === undefined ? null : (

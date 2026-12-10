@@ -1,5 +1,6 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
 import {
@@ -11,12 +12,14 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashTab,
 } from "@galaxy-farm/ui";
 import { endOfDay, type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
   ADJUSTMENT_DIRECTION,
   flockAdjustmentSchema,
   headCountOn,
+  headCountRefusal,
   type AdjustmentReason,
   type Flock,
   type FlockAdjustment,
@@ -34,6 +37,7 @@ import {
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 
 /**
  * The headcount log (spec §4.5, §5.4).
@@ -55,7 +59,7 @@ import { useMutations } from "@/lib/local/mutations";
  */
 
 function formatDate(value: Date): string {
-  return value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** "+6" or "−4", with the sign the domain gives the reason. */
@@ -76,7 +80,7 @@ function blank(flockId: string): Draft {
     flockId,
     reason: "died",
     quantity: "1",
-    occurredOn: new Date().toISOString().slice(0, 10),
+    occurredOn: todayInput(),
     notes: "",
   };
 }
@@ -95,8 +99,31 @@ function fields(source: Draft) {
 
 function errorsFrom(error: CrudError): Record<string, string> {
   return error.kind === "validation"
-    ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+    ? Object.fromEntries(
+        error.issues.map((issue) => [
+          String(issue.path[0]),
+          humanizeValidationMessage(issue.message),
+        ]),
+      )
     : { quantity: "Could not save. Check the fields and try again." };
+}
+
+/**
+ * The sentence that says why a loss cannot be written, or undefined when it can.
+ *
+ * `fields` is the entry as it would be written. Shared by the new-entry form
+ * and the edit form so both refuse the same things in the same words.
+ */
+function refusalFor(
+  flock: Flock | undefined,
+  adjustments: readonly FlockAdjustment[],
+  entry: Pick<FlockAdjustment, "id" | "flockId" | "reason" | "quantity" | "occurredOn">,
+): string | undefined {
+  if (flock === undefined || Number.isNaN(entry.quantity)) return undefined;
+  const refusal = headCountRefusal(flock, adjustments, entry);
+  if (refusal === undefined) return undefined;
+  const birds = `${refusal.available} bird${refusal.available === 1 ? "" : "s"}`;
+  return `${flock.name} had ${birds} on ${formatDate(entry.occurredOn)}, so ${entry.quantity} cannot leave it. Record fewer, or correct the count first.`;
 }
 
 /**
@@ -164,9 +191,22 @@ export function RecordChange({
       return;
     }
 
+    const entry = fields({ ...draft, flockId: chosen });
+    const refused = refusalFor(chosenFlock, adjustments, {
+      id: "" as Ulid,
+      flockId: entry.flockId,
+      reason: entry.reason,
+      quantity: entry.quantity,
+      occurredOn: entry.occurredOn,
+    });
+    if (refused !== undefined) {
+      setErrors({ quantity: refused });
+      return;
+    }
+
     setBusy(true);
     try {
-      const result = await mutations.create(fields({ ...draft, flockId: chosen }) as never);
+      const result = await mutations.create(entry as never);
       if (!result.ok) {
         setErrors(errorsFrom(result.error));
         return;
@@ -314,7 +354,11 @@ export function HeadcountPanel({
   const [editing, setEditing] = useState<FlockAdjustment | undefined>();
   const [editDraft, setEditDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState<string>(focusedFlockId ?? "all");
+  const [filter, setFilter] = useHashTab<string>(
+    "flock",
+    ["all", ...flocks.map((flock) => flock.id as string)],
+    focusedFlockId ?? "all",
+  );
 
   const flockName = (id: Ulid) => flocks.find((flock) => flock.id === id)?.name ?? "Unknown flock";
 
@@ -344,7 +388,18 @@ export function HeadcountPanel({
   async function saveEdit() {
     if (editing === undefined || editDraft === undefined) return;
 
-    const result = await mutations.update(editing.id, fields(editDraft));
+    const entry = fields(editDraft);
+    const refused = refusalFor(
+      flocks.find((flock) => flock.id === entry.flockId),
+      adjustments,
+      { id: editing.id, ...entry },
+    );
+    if (refused !== undefined) {
+      setErrors({ quantity: refused });
+      return;
+    }
+
+    const result = await mutations.update(editing.id, entry);
     if (!result.ok) {
       setErrors(errorsFrom(result.error));
       return;

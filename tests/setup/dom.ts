@@ -19,6 +19,18 @@ if (typeof document !== "undefined") {
   afterEach(cleanup);
 
   /**
+   * jsdom keeps one address bar for the whole file. Tabs now write the URL
+   * hash (`#breeding`), so a tap in one test would leave the next test
+   * opening on the wrong tab. Each test starts on a clean path, no hash.
+   */
+  afterEach(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "" || window.location.search !== "") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  });
+
+  /**
    * jsdom ships `<dialog>` as an element but not as a dialog: `showModal` and
    * `close` are simply absent, so any component built on the platform dialog
    * throws the moment it mounts.

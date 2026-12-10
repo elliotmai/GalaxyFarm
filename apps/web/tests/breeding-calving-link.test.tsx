@@ -116,8 +116,14 @@ const CALVING = {
 const IN_WINDOW = new Date("2026-11-23T08:00:00Z");
 
 /** The same words the screens print, so the assertion is not locale-bound. */
+/** The sire picker: the group whose heading says Sire (the last one, as the form is). */
+const sireField = () => {
+  const groups = screen.getAllByRole("group", { name: /^Sire\b/ });
+  return within(groups[groups.length - 1] as HTMLElement);
+};
+
 const shown = (value: Date) =>
-  value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
 /** A cell's text, with the whitespace between JSX nodes collapsed. */
 const flat = (element: HTMLElement) => (element.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -287,8 +293,10 @@ describe("A cow that came back open", () => {
     const dams = screen.getAllByRole("combobox", { name: /^Dam\b/ });
     expect((dams[dams.length - 1] as HTMLInputElement).value).toContain("Andromeda");
 
-    const sires = screen.getAllByRole("combobox", { name: /^Sire\b/ });
-    expect((sires[sires.length - 1] as HTMLInputElement).value).toBe("");
+    // Nothing is picked: no row is pressed and no name is carried over.
+    const sire = sireField();
+    expect(sire.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(sire.queryByRole("status")).toBeNull();
 
     // What failed is named, so nobody has to go and look it up. (The bull's
     // name is also down in the log, hence the callout rather than the page.)
@@ -306,7 +314,10 @@ describe("A cow that came back open", () => {
     await user.click(screen.getAllByRole("button", { name: "Re-breed" })[0] as HTMLElement);
     await user.click(screen.getByRole("button", { name: "Same bull and method" }));
 
-    const sires = screen.getAllByRole("combobox", { name: /^Sire\b/ });
-    expect((sires[sires.length - 1] as HTMLInputElement).value).toBe("ZNT Montego Bay");
+    // The same name, carried over as typed: it is on file nowhere here, so the
+    // picker says so rather than showing a row as picked.
+    expect(sireField().getByRole("status")).toHaveTextContent(
+      "Using ZNT Montego Bay, not on file.",
+    );
   });
 });

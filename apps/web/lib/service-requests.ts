@@ -1,4 +1,9 @@
 import type { Ulid } from "@galaxy-farm/core";
+import {
+  GROUP_SERVICES,
+  GROUP_SERVICE_LABELS,
+  type GroupService,
+} from "@galaxy-farm/module-cattle";
 
 /**
  * What a customer can ask the farm for, shared by the portal's form, the
@@ -81,6 +86,8 @@ export interface ServiceRequest {
   readonly contactedAt?: Date | undefined;
   /** The group this ask was added to. */
   readonly groupId?: Ulid | undefined;
+  /** What the customer asked the farm to do: breeding asks only (decision 60). */
+  readonly service?: GroupService | undefined;
   readonly createdAt: Date;
 }
 
@@ -89,7 +96,27 @@ export type RequestInput = {
   readonly headCount: number;
   readonly preferredOn?: Date | undefined;
   readonly notes?: string | undefined;
+  /** Breeding asks only: one of the drop-off services. */
+  readonly service?: GroupService | undefined;
 };
+
+/** The customer's choice in the form, with a hint each, in the order they are offered. */
+export const REQUEST_SERVICE_HINTS: Readonly<Record<GroupService, string>> = {
+  full: "The farm does everything here.",
+  own_cidr: "You do the CIDRs. Who pulls them is picked per drop-off.",
+  own_cidr_lutalyse: "You do the CIDRs and the Lutalyse.",
+  on_site: "You do all the setup, and the farm breeds at your place on one day.",
+};
+
+export { GROUP_SERVICES, GROUP_SERVICE_LABELS };
+export type { GroupService };
+
+/** A stored service read back as one the farm offers, or nothing. */
+export function groupServiceOf(value: unknown): GroupService | undefined {
+  return (GROUP_SERVICES as readonly unknown[]).includes(value)
+    ? (value as GroupService)
+    : undefined;
+}
 
 /** Checks a request the way the form does, whatever the browser sent. */
 export function requestProblem(input: RequestInput): string | undefined {
@@ -103,6 +130,11 @@ export function requestProblem(input: RequestInput): string | undefined {
   if ((input.notes?.length ?? 0) > 2000) return "Keep the note under 2,000 characters.";
   if (input.kind === "other" && (input.notes?.trim() ?? "") === "") {
     return "Say what you need in the note.";
+  }
+  if (input.kind === "breeding") {
+    if (groupServiceOf(input.service) === undefined) return "Choose what the farm does for them.";
+  } else if (input.service !== undefined) {
+    return "Only breeding asks take a service.";
   }
   return undefined;
 }

@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
 
 import { Button, EmptyState, PageBody, PageHeader, buttonClass } from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
   BreedingRecord,
+  CalvingRecord,
+  CattleProfile,
+  ExternalAnimal,
+  WeightRecord,
   GroupDropOff,
   GroupInvoice,
   HealthRecord,
@@ -20,13 +24,26 @@ import type {
 import { dollars, historyReviewItemSchema } from "@galaxy-farm/module-cattle";
 
 import { OwnerHerd } from "@/app/(admin)/admin/contacts/_components/owner-herd";
+import { CustomerDraftButtons } from "@/app/_components/customer-draft";
+import { CustomerForms } from "./customer-forms";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { TAG_SWATCH } from "@/app/_components/ear-tag";
 import { animalHref } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
-import { customerProfile, type HerdMember, type TimelineEntry } from "@/lib/customer-profile";
+import { askReplyDraft } from "@/lib/customer-draft";
+import { calvesHere, presentCowIds } from "@/lib/customer-calves";
+import {
+  customerProfile,
+  headHereWords,
+  type HerdMember,
+  type TimelineEntry,
+} from "@/lib/customer-profile";
+import { useHashTab, useLegacyQuery } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { SERVICE_LABELS, type ServiceRequest } from "@/lib/service-requests";
+
+import { CalvesHere } from "./calves-here";
 
 /**
  * One customer on one page (Eli, 2026-12-05): who they are, what is here now,
@@ -37,16 +54,31 @@ import { useRecords } from "@/lib/local/use-records";
  * guessed. Entries that came from an invoice say which one.
  */
 
-type Tab = "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "review" | "notes";
+import { phoneHref } from "@/lib/phone-format";
+type Tab =
+  "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
+
+/** Every section, in the order the strip shows them (the open one is in the URL hash). */
+const ALL_TABS: readonly Tab[] = [
+  "herd",
+  "breeding",
+  "invoices",
+  "semen",
+  "visits",
+  "health",
+  "review",
+  "forms",
+  "notes",
+];
 
 /** Long histories draw this many entries, then offer the rest. */
 const PAGE = 60;
 
 const shortDate = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 const dateWords = (date: Date) =>
-  new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 function Fact({
   label,
@@ -79,6 +111,7 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
   const away = where.kind === "gone" ? "Went home" : "At home";
+  const wentHome = where.kind === "gone" ? where.wentHome : undefined;
   return (
     <div className="flex flex-col rounded-density border border-rule bg-panel">
       <Link
@@ -106,9 +139,11 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
           >
             {where.kind === "here"
               ? "Here now"
-              : where.lastHere === undefined
-                ? away
-                : `${away}, last seen ${dateWords(where.lastHere)}`}
+              : wentHome !== undefined
+                ? `Went home ${dateWords(wentHome)}`
+                : where.lastHere === undefined
+                  ? away
+                  : `${away}, last seen ${dateWords(where.lastHere)}`}
           </span>
         </span>
       </Link>
@@ -125,7 +160,7 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
               aria-hidden="true"
               className="text-muted transition-transform group-open:rotate-90"
             >
-              ›
+              <CaretRight aria-hidden focusable="false" size="1em" weight="bold" />
             </span>
           </summary>
           <ul className="flex flex-col gap-1.5 px-3 pb-3">
@@ -209,10 +244,13 @@ export function CustomerPage({
   contactId,
   propertyId,
   actorId,
+  openAsks = [],
 }: {
   readonly contactId: string;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** This customer's requests the farm still has to act on, read on the server. */
+  readonly openAsks?: readonly ServiceRequest[];
 }) {
   const query = { propertyId };
   const { records: contacts, loading } = useRecords<Contact>("contacts", query);
@@ -225,6 +263,10 @@ export function CustomerPage({
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
   const { records: history } = useRecords<HerdHistoryEvent>("herdHistoryEvents", query);
   const { records: reviewItems } = useRecords<HistoryReviewItem>("historyReviewItems", query);
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const { records: calvingRecords } = useRecords<CalvingRecord>("calvingRecords", query);
+  const { records: weightRecords } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: externals } = useRecords<ExternalAnimal>("externalAnimals", query);
   const reviewApi = useMutations<HistoryReviewItem>(
     "historyReviewItems",
     "historyReviewItems",
@@ -232,9 +274,10 @@ export function CustomerPage({
     propertyId,
     actorId,
   );
-  const [tab, setTab] = useState<Tab>("herd");
   const [editing, setEditing] = useState(false);
-  const now = useMemo(() => new Date(), []);
+  // The clock is read after mount, so server and first client render agree.
+  const [now, setNow] = useState<Date>(() => new Date(0));
+  useEffect(() => setNow(new Date()), []);
 
   const contact = contacts.find((held) => held.id === contactId && held.deletedAt === undefined);
   const profile = useMemo(
@@ -246,6 +289,7 @@ export function CustomerPage({
             {
               animals,
               dropOffs,
+              calvings: calvingRecords,
               groups,
               invoices,
               semen,
@@ -260,6 +304,7 @@ export function CustomerPage({
       contact,
       animals,
       dropOffs,
+      calvingRecords,
       groups,
       invoices,
       semen,
@@ -270,6 +315,14 @@ export function CustomerPage({
       now,
     ],
   );
+
+  // Old `?tab=` links (`?tab=invoices`) land in the hash once, on arrival; a
+  // hash that already names a section wins (decision 79).
+  useLegacyQuery([["tab", undefined]]);
+  // The open section is in the URL (`#breeding`), so a refresh or a shared
+  // link lands on it. "To check" exists only when there is something to check.
+  const sections = ALL_TABS.filter((key) => key !== "review" || (profile?.reviews.length ?? 0) > 0);
+  const [tab, setTab] = useHashTab<Tab>(undefined, sections, "herd");
 
   if (contact === undefined || profile === undefined) {
     return (
@@ -292,6 +345,25 @@ export function CustomerPage({
   }
 
   const label = labelerFor(contacts);
+  const calves = calvesHere({
+    animals,
+    profiles,
+    calvings: calvingRecords,
+    weights: weightRecords,
+    asOf: now,
+    presentIds: presentCowIds(dropOffs, now),
+    ownerId: contact.id,
+    label,
+    sireName: (ref) => externals.find((external) => external.id === ref.id)?.name,
+  });
+  // Any of their cows can have a calf recorded: a female on file, not gone home.
+  const calvingCows = animals.filter(
+    (animal) =>
+      animal.ownerId === contact.id &&
+      animal.deletedAt === undefined &&
+      animal.sex === "female" &&
+      animal.status !== "departed",
+  );
   const sorted = [...profile.herd].sort((a, b) =>
     label(a.animal).localeCompare(label(b.animal), undefined, { numeric: true }),
   );
@@ -314,15 +386,18 @@ export function CustomerPage({
     .join(" · ");
 
   const tabs: readonly { key: Tab; label: string; count?: number }[] = [
-    { key: "herd", label: "Herd", count: profile.herd.length },
-    { key: "visits", label: "Visits", count: of("visit").length },
+    // The four that matter first: their cattle, breeding, invoices and semen.
+    // Visits, health, to-check and notes follow, unchanged.
+    { key: "herd", label: "Cattle", count: profile.herd.length },
     { key: "breeding", label: "Breeding", count: of("breeding").length },
-    { key: "health", label: "Health", count: of("health").length },
-    { key: "semen", label: "Semen", count: profile.semen.length + of("semen").length },
     { key: "invoices", label: "Invoices", count: mine.length },
+    { key: "semen", label: "Semen", count: profile.semen.length + of("semen").length },
+    { key: "visits", label: "Visits", count: of("visit").length },
+    { key: "health", label: "Health", count: of("health").length },
     ...(profile.reviews.length === 0
       ? []
       : [{ key: "review" as const, label: "To check", count: profile.reviews.length }]),
+    { key: "forms", label: "Forms" },
     { key: "notes", label: "Notes" },
   ];
 
@@ -335,10 +410,10 @@ export function CustomerPage({
           <div className="flex flex-wrap gap-2">
             {phone === undefined ? null : (
               <>
-                <a href={`tel:${phone}`} className={buttonClass("secondary")}>
+                <a href={phoneHref("tel", phone)} className={buttonClass("secondary")}>
                   <Phone aria-hidden size={18} /> Call
                 </a>
-                <a href={`sms:${phone}`} className={buttonClass("secondary")}>
+                <a href={phoneHref("sms", phone)} className={buttonClass("secondary")}>
                   <ChatCircleText aria-hidden size={18} /> Text
                 </a>
               </>
@@ -366,21 +441,57 @@ export function CustomerPage({
 
       <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
         <Fact
-          label="Herd on file"
-          value={`${profile.herd.length} head`}
-          hint={profile.headHere === 0 ? "None here now" : `${profile.headHere} here now`}
+          label="Head here now"
+          value={headHereWords(profile)}
+          hint={`${profile.herd.length} on file`}
         />
         <Fact
           label="Picking up"
           value={profile.nextPickUp === undefined ? "—" : dateWords(profile.nextPickUp)}
         />
         <Fact
-          label="Invoices to enter"
+          label="Not entered in QuickBooks"
           value={profile.toEnterCount === 0 ? "None" : dollars(profile.toEnterCents)}
+          hint={profile.toEnterCount === 0 ? undefined : `${profile.toEnterCount} to enter`}
           warn={profile.toEnterCount > 0}
         />
-        <Fact label="Semen in our tank" value={`${profile.straws} straws`} />
+        <Fact label="Straws stored" value={`${profile.straws}`} hint="In our tank" />
       </div>
+
+      {openAsks.length === 0 ? null : (
+        <section aria-labelledby="open-asks-heading" className="flex flex-col gap-2">
+          <h2 id="open-asks-heading" className="font-heading text-xl font-semibold text-ink">
+            Open requests
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {openAsks.map((ask) => (
+              <li
+                key={ask.id}
+                className="flex flex-col gap-2 rounded-density border border-rule bg-panel p-density"
+              >
+                <p className="text-density text-ink">
+                  {SERVICE_LABELS[ask.kind]}, about {ask.headCount} head
+                  {ask.preferredOn === undefined ? null : (
+                    <>, would like to start {dateWords(ask.preferredOn)}</>
+                  )}
+                </p>
+                <CustomerDraftButtons
+                  email={email}
+                  draft={askReplyDraft({
+                    ownerName: contact.name,
+                    kind: ask.kind,
+                    headCount: ask.headCount,
+                    startsOn:
+                      ask.preferredOn === undefined ? undefined : dateWords(ask.preferredOn),
+                    service: ask.service,
+                    waiting: ask.status === "requested",
+                  })}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div
         role="tablist"
@@ -418,6 +529,16 @@ export function CustomerPage({
       >
         {tab === "herd" ? (
           <>
+            <CalvesHere
+              calves={calves}
+              animals={animals}
+              label={label}
+              customerName={contact.name}
+              email={email}
+              propertyId={propertyId}
+              actorId={actorId}
+              cows={calvingCows}
+            />
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-muted">Every animal of theirs on file, here or at home.</p>
               <Button
@@ -455,7 +576,7 @@ export function CustomerPage({
                 {[
                   { title: "On the farm", members: here },
                   { title: "At home", members: home },
-                  { title: "Went home for good", members: gone },
+                  { title: "Went home", members: gone },
                 ]
                   .filter((part) => part.members.length > 0)
                   .map((part) => (
@@ -545,6 +666,17 @@ export function CustomerPage({
         ) : null}
 
         {tab === "invoices" ? (
+          <div className="flex justify-end">
+            <Link
+              href={`/admin/customers/${contact.id}/invoice`}
+              className={buttonClass("primary")}
+            >
+              Build invoice
+            </Link>
+          </div>
+        ) : null}
+
+        {tab === "invoices" ? (
           mine.length === 0 ? (
             <EmptyState
               title="No invoices yet"
@@ -594,20 +726,33 @@ export function CustomerPage({
                     Read from QuickBooks, so it needs a person to settle it.
                   </span>
                 </span>
-                <Button
-                  onClick={() =>
-                    void reviewApi.update(item.id, {
-                      resolvedAt: new Date(),
-                      resolution: "Settled on the customer page",
-                    })
-                  }
-                >
-                  Mark settled
-                </Button>
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {item.animalId === undefined ? null : (
+                    // Correcting the record means going to it: the cow this line was read for.
+                    <Link
+                      href={animalHref({ id: item.animalId })}
+                      className={buttonClass("secondary")}
+                    >
+                      Open the animal
+                    </Link>
+                  )}
+                  <Button
+                    onClick={() =>
+                      void reviewApi.update(item.id, {
+                        resolvedAt: new Date(),
+                        resolution: "Settled on the customer page",
+                      })
+                    }
+                  >
+                    Mark settled
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>
         ) : null}
+
+        {tab === "forms" ? <CustomerForms contactId={contactId} /> : null}
 
         {tab === "notes" ? (
           contact.notes === undefined || contact.notes === "" ? (

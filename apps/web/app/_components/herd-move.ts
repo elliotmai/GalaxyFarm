@@ -7,9 +7,21 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import type { useMutations } from "@/lib/local/mutations";
 
 type Mutations<T extends BaseRecord> = ReturnType<typeof useMutations<T>>;
+
+/** The real cause of a failed save, in plain words (a bad id says the record is damaged). */
+function reasonFor(error: {
+  readonly kind: string;
+  readonly issues?: readonly { readonly message: string }[];
+}): string {
+  if (error.kind === "validation") {
+    return humanizeValidationMessage(error.issues?.[0]?.message ?? "That is not valid.");
+  }
+  return "The record could not be found. Reload the page and try again.";
+}
 
 export type MoveOutcome =
   { readonly ok: true } | { readonly ok: false; readonly clash?: Animal; readonly error: string };
@@ -53,8 +65,12 @@ export async function moveToOwner(
     reason: input.reason,
     notes: input.notes?.trim() === "" ? undefined : input.notes?.trim(),
   });
-  if (!move.ok) return { ok: false, error: "That move could not be saved." };
+  if (!move.ok) {
+    return { ok: false, error: `That move could not be saved. ${reasonFor(move.error)}` };
+  }
   const result = await mutations.animals.update(animal.id, moved);
-  if (!result.ok) return { ok: false, error: "Her owner could not be changed." };
+  if (!result.ok) {
+    return { ok: false, error: `Her owner could not be changed. ${reasonFor(result.error)}` };
+  }
   return { ok: true };
 }

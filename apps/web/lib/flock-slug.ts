@@ -4,70 +4,38 @@ import type { Flock } from "@galaxy-farm/module-poultry";
 import { slugify } from "@/lib/animal-slug";
 
 /**
- * The bit of the URL that names a flock (spec §7 `/admin/chickens/flock/[id]`).
- *
- * The cattle rule, for birds: the segment is what the flock is called on the
- * place — "the big coop" is `/admin/chickens/flock/the-big-coop` — and the id
- * is only the fallback. The id stays the identity; this is an address, so a
- * renamed flock moves its URL and the old one still resolves by id.
- *
- * A flock has no tag, so its name is the only readable candidate. Two flocks
- * that slug the same — "Bantams" and "bantams!" — would share an address, so
- * when the list is given the later one takes its id instead. Earliest-created
- * keeps the name, which is the same tie-break the herd uses.
+ * A flock's address is its id (spec §7 `/admin/chickens/flock/[id]`). Names
+ * are never used to build one (Eli, 2026-12-05); an address saved from before
+ * that still resolves by name and is reported stale, so the page moves.
  */
 
 const BASE = "/admin/chickens/flock";
 
 type Named = Pick<Flock, "id" | "name">;
 
-/** The segment for one flock, made unique against `flocks` when they are given. */
-export function flockSlug(flock: Named, flocks: readonly Named[] = []): string {
-  const slug = slugify(flock.name);
-  if (slug === "") return flock.id.toLowerCase();
-
-  const earlier = flocks.some(
-    (other) => other.id !== flock.id && slugify(other.name) === slug && other.id < flock.id,
-  );
-  return earlier ? flock.id.toLowerCase() : slug;
-}
-
-/**
- * Where a flock's own page is, for a link.
- *
- * Pass every flock on the property when you have them, so two flocks with the
- * same name never point at the same page.
- */
-export function flockHref(flock: Named, flocks: readonly Named[] = []): string {
-  return `${BASE}/${flockSlug(flock, flocks)}`;
+/** Where a flock's own page is, for a link. */
+export function flockHref(flock: Pick<Flock, "id">): string {
+  return `${BASE}/${flock.id}`;
 }
 
 export interface FlockResolution<T> {
   readonly flock: T;
-  /** True when the URL used something other than the flock's current slug. */
+  /** True when the URL was anything but the flock's id. */
   readonly stale: boolean;
 }
 
-/**
- * Find the flock a URL segment refers to: its current slug, then its id.
- *
- * The id pass is what keeps an old link working after a rename, and what
- * answers for the second of two flocks that share a name.
- */
+/** Find the flock a URL segment refers to: its id, or an old name address. */
 export function resolveFlockSlug<T extends Named>(
   segment: string,
   flocks: readonly T[],
 ): FlockResolution<T> | undefined {
-  const wanted = decodeURIComponent(segment).toLowerCase();
+  const raw = decodeURIComponent(segment);
+  const wanted = raw.toLowerCase();
   if (wanted === "") return undefined;
 
-  const current = flocks.find((flock) => flockSlug(flock, flocks) === wanted);
-  if (current !== undefined) return { flock: current, stale: false };
-
   const byId = flocks.find((flock) => flock.id.toLowerCase() === wanted);
-  if (byId !== undefined) return { flock: byId, stale: true };
+  if (byId !== undefined) return { flock: byId, stale: raw !== byId.id };
 
-  // A name typed by hand, or a slug from before a second flock took the name.
   const byName = [...flocks]
     .sort((left, right) => left.id.localeCompare(right.id))
     .find((flock) => slugify(flock.name) === slugify(wanted));
@@ -111,7 +79,7 @@ export function birdHref(
   assignments: readonly ZoneAssignment[],
 ): string {
   const flock = flockOfBird(bird, flocks, assignments);
-  return flock === undefined ? BASE : flockHref(flock, flocks);
+  return flock === undefined ? BASE : flockHref(flock);
 }
 
 /** The named birds standing in a flock's coop, for its page. */

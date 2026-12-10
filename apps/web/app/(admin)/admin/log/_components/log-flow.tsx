@@ -1,10 +1,26 @@
 "use client";
 
-import { Check } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowsLeftRight,
+  Baby,
+  CaretLeft,
+  Check,
+  Egg,
+  Flask,
+  Grains,
+  Heart,
+  NotePencil,
+  Package,
+  Scales,
+  Skull,
+  Syringe,
+  Tag,
+} from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
@@ -12,10 +28,14 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { BreedingDetails } from "./breeding-details";
 import { CalvingDetails } from "./calving-details";
+import { DeathDetails } from "./death-details";
 import { EggsDetails } from "./eggs-details";
+import { FertilityDetails } from "./fertility-details";
 import { FeedingDetails } from "./feeding-details";
 import {
   eligible,
+  isLogKind,
+  LOG_GROUPS,
   needsAnimals,
   partnerOf,
   returnTo,
@@ -29,6 +49,7 @@ import {
 import { StepBody, type DetailsProps, type SavedSummary } from "./log-parts";
 import { MoveDetails } from "./move-details";
 import { NotePhotoDetails } from "./note-photo-details";
+import { SaleDetails } from "./sale-details";
 import { SuppliesDetails } from "./supplies-details";
 import { TreatmentDetails } from "./treatment-details";
 import { WeightDetails } from "./weight-details";
@@ -52,6 +73,55 @@ import { WhoStep } from "./who-step";
  * a place — and on a desk it sits in a centered column.
  */
 
+/** One Phosphor icon per kind. Kept here rather than in log-kinds.ts, which the shell imports. */
+const GLYPH: Readonly<Record<LogKind, Icon>> = {
+  treatment: Syringe,
+  weight: Scales,
+  feeding: Grains,
+  calving: Baby,
+  heat: Heart,
+  breeding: Heart,
+  move: ArrowsLeftRight,
+  photo: NotePencil,
+  note: NotePencil,
+  eggs: Egg,
+  supplies: Package,
+  sale: Tag,
+  death: Skull,
+  fertility: Flask,
+};
+
+/**
+ * The three kinds used most recently, on this device only (localStorage, never
+ * synced). Stored as tile kinds, newest first. A device that refuses storage
+ * simply shows no recents.
+ */
+const RECENT_KEY = "gf.log.recent";
+const RECENT_COUNT = 3;
+
+function readRecent(): readonly LogKind[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((item): item is LogKind => typeof item === "string" && isLogKind(item))
+          .slice(0, RECENT_COUNT)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecent(kind: LogKind): readonly LogKind[] {
+  const next = [kind, ...readRecent().filter((item) => item !== kind)].slice(0, RECENT_COUNT);
+  try {
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // Private browsing or a full store: the Log still works, it just forgets.
+  }
+  return next;
+}
+
 const DETAILS: Readonly<Record<LogKind, ComponentType<DetailsProps>>> = {
   treatment: TreatmentDetails,
   weight: WeightDetails,
@@ -64,6 +134,9 @@ const DETAILS: Readonly<Record<LogKind, ComponentType<DetailsProps>>> = {
   eggs: EggsDetails,
   feeding: FeedingDetails,
   supplies: SuppliesDetails,
+  sale: SaleDetails,
+  death: DeathDetails,
+  fertility: FertilityDetails,
 };
 
 export function LogFlow({
@@ -130,6 +203,12 @@ function Flow({
   const [kind, setKind] = useState<LogKind | undefined>(initial.kind);
   const [selected, setSelected] = useState<readonly Ulid[]>(initial.animalIds);
   const [saved, setSaved] = useState<SavedSummary | undefined>();
+  // Read after mount: the server has no device history, so reading during
+  // render would draw a different first screen from the one the server sent.
+  const [recent, setRecent] = useState<readonly LogKind[]>([]);
+  useEffect(() => {
+    setRecent(readRecent());
+  }, []);
 
   const byId = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
   const chosen = selected
@@ -137,6 +216,7 @@ function Flow({
     .filter((animal): animal is Animal => animal !== undefined);
 
   function pick(next: LogKind) {
+    setRecent(writeRecent(next));
     setKind(next);
     // Keep whoever is already chosen and can take this kind — someone who
     // came from a cow's page and changed their mind about what to log still
@@ -169,20 +249,41 @@ function Flow({
       {step === 1 ? (
         <StepBody>
           <h1 className="text-ink">Log what?</h1>
-          <ul className="grid grid-cols-2 gap-2.5">
-            {TILES.map((tile) => (
-              <li key={tile.kind} className="flex">
-                <button
-                  type="button"
-                  onClick={() => pick(tile.kind)}
-                  className="flex min-h-[92px] w-full flex-col items-start justify-between gap-2.5 rounded-density border border-rule bg-panel p-3.5 text-left font-semibold text-ink hover:border-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                >
-                  {tile.label}
-                  <span className="text-xs font-normal text-muted">{tile.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {recent.length === 0 ? null : (
+            <section aria-labelledby="log-recent" className="flex flex-col gap-2.5">
+              <h2 id="log-recent" className="gf-label">
+                Recent
+              </h2>
+              <ul className="grid grid-cols-3 gap-2">
+                {recent.map((kind) => {
+                  const tile = TILES.find((item) => item.kind === kind);
+                  return tile === undefined ? null : (
+                    <li key={kind} className="flex">
+                      <LogTile tile={tile} compact onPick={pick} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          {LOG_GROUPS.map((group) => (
+            <section
+              key={group}
+              aria-labelledby={`log-group-${group}`}
+              className="flex flex-col gap-2.5"
+            >
+              <h2 id={`log-group-${group}`} className="gf-label">
+                {group}
+              </h2>
+              <ul className="grid grid-cols-2 gap-2.5">
+                {TILES.filter((tile) => tile.group === group).map((tile) => (
+                  <li key={tile.kind} className="flex">
+                    <LogTile tile={tile} onPick={pick} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </StepBody>
       ) : null}
 
@@ -223,6 +324,36 @@ function Flow({
   );
 }
 
+/** One kind on step 1: its icon, its name and what it is for. */
+function LogTile({
+  tile,
+  compact = false,
+  onPick,
+}: {
+  readonly tile: (typeof TILES)[number];
+  readonly compact?: boolean;
+  readonly onPick: (kind: LogKind) => void;
+}) {
+  const Glyph = GLYPH[tile.kind];
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(tile.kind)}
+      className={`flex w-full items-start gap-3 rounded-density border border-rule bg-panel text-left font-semibold text-ink hover:border-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${
+        compact ? "min-h-[84px] flex-col p-2.5" : "min-h-[92px] p-3.5"
+      }`}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-density bg-raised text-action">
+        <Glyph aria-hidden size={22} weight="regular" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className={compact ? "text-sm leading-snug" : ""}>{tile.label}</span>
+        {compact ? null : <span className="text-xs font-normal text-muted">{tile.hint}</span>}
+      </span>
+    </button>
+  );
+}
+
 /** The bar across the top — Back, which step, Close — and the step below it. */
 function Shell({
   step,
@@ -246,7 +377,8 @@ function Shell({
             onClick={onBack}
             className="inline-flex min-h-target items-center px-1.5 font-medium text-action focus-visible:outline-2 focus-visible:outline-action"
           >
-            <span aria-hidden="true">‹&nbsp;</span>Back
+            <CaretLeft aria-hidden size={18} weight="bold" className="mr-0.5" />
+            Back
           </button>
         )}
         <span className="text-sm font-medium text-muted">

@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { fromDateInput, todayInput, toDateInput } from "../lib/date-input.js";
+import {
+  fromDateInput,
+  reviveStoredDate,
+  todayInput,
+  toDateInput,
+  utcDayInput,
+} from "../lib/date-input.js";
 
 /**
  * The day typed is the day stored (spec §4.2).
@@ -63,5 +69,83 @@ describe("todayInput", () => {
   it("opens a field on the day it is, locally", () => {
     const at = new Date(2026, 7, 20, 22, 15);
     expect(todayInput(at)).toBe("2026-08-20");
+  });
+});
+
+describe("reviveStoredDate", () => {
+  const original = process.env["TZ"];
+
+  beforeEach(() => {
+    // Chicago is UTC-5/-6: the zone where midnight UTC is the evening before.
+    process.env["TZ"] = "America/Chicago";
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  it("reads a date-only value as the day it names in a western zone", () => {
+    const sold = reviveStoredDate("2026-02-14");
+
+    expect(sold.getDate()).toBe(14);
+    expect(sold.toLocaleDateString("en-US")).toBe("2/14/2026");
+    // The explicit-zone reading agrees with the local one, so the answer
+    // does not depend on which zone the runner happens to be in.
+    expect(sold.toLocaleDateString("en-US", { timeZone: "America/Chicago" })).toBe("2/14/2026");
+  });
+
+  it("is not the midnight-UTC instant a bare new Date would give", () => {
+    const bare = new Date("2026-02-14");
+    // Proves the TZ override is live in this process, so the assertions above
+    // are testing a western zone and not UTC.
+    expect(bare.getDate()).toBe(13);
+    expect(bare.toLocaleDateString("en-US", { timeZone: "America/Chicago" })).toBe("2/13/2026");
+    expect(reviveStoredDate("2026-02-14").getTime()).not.toBe(bare.getTime());
+  });
+
+  it("leaves a timestamp as the instant it names", () => {
+    const stamp = "2026-02-14T03:30:00.000Z";
+    expect(reviveStoredDate(stamp).getTime()).toBe(new Date(stamp).getTime());
+  });
+
+  it("gives an Invalid Date for something that is not a date", () => {
+    expect(Number.isNaN(reviveStoredDate("not a date").getTime())).toBe(true);
+  });
+});
+
+/**
+ * Date-only values across timezones. Each case runs in a zone where the bare
+ * `new Date("YYYY-MM-DD")` reading lands on the wrong day, and the guard fails
+ * loudly if the TZ switch did not take (Windows runners sometimes ignore it).
+ */
+describe.each(["America/Chicago", "Pacific/Auckland"])("date-only values in %s", (zone) => {
+  const original = process.env["TZ"];
+
+  beforeEach(() => {
+    process.env["TZ"] = zone;
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).not.toBe(0);
+  });
+
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  it("reads a registry calendar day as the same day in UTC", () => {
+    // The catalog sends a birth day as its UTC-midnight instant. The UTC day is
+    // the day, whatever the viewer's zone.
+    expect(utcDayInput("2001-03-04T00:00:00.000Z")).toBe("2001-03-04");
+    expect(utcDayInput(new Date("2001-03-04T00:00:00.000Z"))).toBe("2001-03-04");
+  });
+
+  it("has nothing to say about a value that is not a date", () => {
+    expect(utcDayInput("not a date")).toBe("");
+  });
+
+  it("reads a typed day as that calendar day, not the one before or after", () => {
+    const bred = reviveStoredDate("2026-02-14");
+    expect(bred.getDate()).toBe(14);
+    expect(bred.getMonth()).toBe(1);
   });
 });

@@ -181,6 +181,15 @@ const BAR =
   "items-center justify-between gap-density rounded-density border border-edge " +
   "bg-panel p-density text-ink shadow-overlay";
 
+/**
+ * The install offer, in the page's flow so it never covers what is under it.
+ * It sits after the page, so the bottom margin keeps it clear of the fixed tab
+ * bar on the phone layouts (the tab bar's own height is 5.5rem plus the inset).
+ */
+const INSTALL =
+  "mx-auto mb-24 mt-density flex w-full max-w-2xl flex-wrap items-center justify-between " +
+  "gap-density rounded-density border border-edge bg-panel p-density text-ink";
+
 function UpdateBar({ onReload }: { readonly onReload: () => void }) {
   return (
     <div role="status" className={BAR}>
@@ -246,8 +255,10 @@ function InstallBar() {
 
   if (prompt === undefined) return null;
 
+  // In the page's flow, not floating over it: the offer sits after the page
+  // content rather than on top of the rows and buttons people are using.
   return (
-    <div role="status" className={BAR}>
+    <div role="status" className={INSTALL}>
       <p className="text-sm">
         Install the app
         <span className="block text-muted">

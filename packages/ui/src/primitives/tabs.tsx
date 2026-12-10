@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { SEGMENT_TRACK_CLASS, segmentClass } from "./button-styles.js";
+import { readHashValue, setHashValue, useHashSnapshot } from "./hash-state.js";
 
 /**
  * Tabs (spec §8).
@@ -18,11 +19,16 @@ import { SEGMENT_TRACK_CLASS, segmentClass } from "./button-styles.js";
  * another page; with both underlined, a page like Supplies had two identical
  * rows that did different things. See `SEGMENT_TRACK_CLASS`.
  *
- * **A shared link opens on the tab it was shared from.** The share button
- * puts each strip's open tab in the link as a `tab` value, and a strip
- * arriving at a page reads them once and takes the first that is its own —
- * through `onTabChange` like a tap, so a strip whose parent holds the state
- * follows too. `data-tab-id` is how the button finds the open tabs.
+ * **The open tab lives in the URL hash** (`#breeding`). Selecting a tab writes
+ * the hash with `replaceState`, so tabs never fill the Back stack; the hash
+ * is read after mount, so the first render is always the default tab. The
+ * default tab writes nothing. A strip that shares a page with another strip
+ * passes a `hashKey`, and its part reads `hashKey=tab` (see `hash-state.ts`).
+ * `syncHash={false}` keeps a strip out of the URL, for one inside a modal or
+ * a repeated row.
+ *
+ * A legacy `?tab=` link still opens its tab, read once on arrival and only
+ * when the hash names no tab of its own.
  */
 
 export interface TabDefinition {
@@ -51,21 +57,91 @@ export interface TabsProps {
   readonly activeTab?: string;
   readonly onTabChange?: (id: string) => void;
   readonly label: string;
+  /**
+   * Names this strip in the hash when a page has more than one. Without it
+   * the strip owns the bare part (`#breeding`); with it, `hashKey=breeding`.
+   */
+  readonly hashKey?: string;
+  /** `false` keeps this strip out of the URL. Defaults to `true`. */
+  readonly syncHash?: boolean;
+  /**
+   * Write the chosen tab even when it is the default. Use it when the default
+   * depends on the data (a run sheet that opens on Heats only while a cow
+   * needs breeding): the same empty hash would then mean a different tab on
+   * the next visit, so the choice has to be in the address to survive a reload.
+   */
+  readonly writeDefault?: boolean;
 }
 
-export function Tabs({ tabs, children, defaultTab, activeTab, onTabChange, label }: TabsProps) {
+export function Tabs({
+  tabs,
+  children,
+  defaultTab,
+  activeTab,
+  onTabChange,
+  label,
+  hashKey,
+  syncHash = true,
+  writeDefault = false,
+}: TabsProps) {
   const baseId = useId();
   const [internal, setInternal] = useState(defaultTab ?? tabs[0]?.id ?? "");
-  const active = activeTab ?? internal;
+  const isControlled = activeTab !== undefined;
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
-  const select = useCallback(
-    (id: string) => {
-      if (activeTab === undefined) setInternal(id);
-      onTabChange?.(id);
-    },
-    [activeTab, onTabChange],
-  );
+  const tabIds = tabs.map((tab) => tab.id);
+  const fallbackId = defaultTab ?? tabs[0]?.id ?? "";
+  // The hash names this strip's tab only when it is one of ours; anything else
+  // in the hash is somebody else's and is left alone.
+  const hash = useHashSnapshot();
+  const raw = syncHash ? readHashValue(hash, hashKey) : undefined;
+  const hashed = raw !== undefined && tabIds.includes(raw) ? raw : undefined;
+  // The tab the state holds, without the address. The hash effect below reconciles
+  // the state to the address after paint; the render takes the address at once, so
+  // a strip that mounts with a tab already named (a late-loading screen, a refresh)
+  // never draws the default for a frame. During hydration the hash reads as empty,
+  // so the server render is still the default.
+  const shown = isControlled ? activeTab : internal;
+  const active = isControlled ? activeTab : (hashed ?? internal);
+
+  // Every change of tab, whether from a tap, the keyboard, the hash or Back,
+  // goes through here so a strip whose parent holds the state follows too.
+  const apply = (id: string) => {
+    if (!isControlled) setInternal(id);
+    onTabChange?.(id);
+  };
+
+  const select = (id: string) => {
+    apply(id);
+    if (syncHash) {
+      const clear = id === fallbackId && !writeDefault;
+      setHashValue(hashKey, clear ? undefined : id, tabIds);
+    }
+  };
+
+  // The latest tab and handler, for the hash effect below, which runs only
+  // when the hash itself changes.
+  // `shown`, not `active`: the effect reconciles the held state to the address, and
+  // the address has already been taken by the render above.
+  const latest = useRef({ shown, apply });
+  useEffect(() => {
+    latest.current = { shown, apply };
+  });
+
+  // The hash drives the tab: on mount (a link or a refresh), on a manual edit,
+  // and on Back/Forward. A hash that is cleared returns the strip to its default.
+  const previous = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!syncHash) return;
+    const before = previous.current;
+    previous.current = hashed;
+    if (hashed !== undefined) {
+      if (hashed !== latest.current.shown) latest.current.apply(hashed);
+    } else if (before !== undefined) {
+      latest.current.apply(fallbackId);
+    }
+    // `fallbackId` is derived from the props above; the hash is the trigger.
+  }, [hashed, syncHash]);
 
   // The open tab is always on screen: a strip wider than a phone scrolls it
   // into view rather than leaving "you are here" past the edge. The strip
@@ -83,16 +159,20 @@ export function Tabs({ tabs, children, defaultTab, activeTab, onTabChange, label
     }
   }, [active]);
 
-  // Once, on arrival: the tab a shared link names, if it is one of ours.
+  // Once, on arrival: the tab a legacy `?tab=` link names, if the hash does not
+  // name one. Read straight from the address, and not written back to it.
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current || typeof window === "undefined") return;
     arrived.current = true;
+    // A hash that already names this strip's tab wins, whoever keeps it there.
+    if (readHashValue(window.location.hash, hashKey) !== undefined) return;
     const wanted = new URLSearchParams(window.location.search)
       .getAll("tab")
       .find((id) => tabs.some((tab) => tab.id === id));
-    if (wanted !== undefined && wanted !== active) select(wanted);
-  }, [tabs, active, select]);
+    if (wanted !== undefined && wanted !== active) apply(wanted);
+    // Runs once, on arrival, by design.
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((tab) => tab.id === active);
@@ -143,7 +223,7 @@ export function Tabs({ tabs, children, defaultTab, activeTab, onTabChange, label
               // the tab order, and the arrows do the rest.
               tabIndex={selected ? 0 : -1}
               onClick={() => select(tab.id)}
-              className={segmentClass(selected)}
+              className={`${segmentClass(selected)} min-w-target sm:min-w-0`}
             >
               {tab.label}
               {tab.adornment === undefined ? null : (

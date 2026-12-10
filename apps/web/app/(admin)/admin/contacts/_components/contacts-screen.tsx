@@ -1,11 +1,14 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Phone } from "@phosphor-icons/react/dist/ssr";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   Button,
+  Callout,
   EmptyState,
   Modal,
   PageBody,
@@ -16,12 +19,15 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  useHashSearch,
 } from "@galaxy-farm/ui";
 import {
   CONTACT_TAGS,
   contactSchema,
   emergencyContacts,
+  ownedName,
   primaryPhone,
+  surnameOf,
   type Animal,
   type Contact,
   type ContactTag,
@@ -54,6 +60,7 @@ import {
   type ContactDraft,
 } from "@/app/(admin)/admin/contacts/_components/contact-form";
 import { referenceCount } from "@/lib/contact-links";
+import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -76,6 +83,22 @@ import { useRecords } from "@/lib/local/use-records";
  * The tags people actually filter by, as chips. The rest are one Filters
  * press away — eleven chips in a row is a second list to scan before the first.
  */
+/**
+ * The letter a name is filed under for the jump bar. Anything that does not
+ * start with a letter goes under "#", so nothing is left out of the bar.
+ */
+function letterOf(name: string): string {
+  const first = name.trim().charAt(0).toUpperCase();
+  return first >= "A" && first <= "Z" ? first : "#";
+}
+
+function letterAnchor(letter: string): string {
+  return `people-${letter === "#" ? "other" : letter}`;
+}
+
+/** Shown above this many people; a short list needs no jump bar. */
+const JUMP_FROM = 12;
+
 const CHIP_TAGS: readonly ContactTag[] = ["vet", "emergency", "ai_tech", "hauler", "buyer"];
 
 /** The filter value for "nobody has tagged them yet". */
@@ -129,6 +152,18 @@ export function ContactsScreen({
   const { records: semen } = useRecords<SemenInventory>("semenInventory", { propertyId });
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
   const customers = zntCustomerIds({ dropOffs, semen, animals });
+  // The cattle each person owns, read off the animals this screen already has.
+  // No fetch: a contact's row names their cows (ownedName, owner last name first).
+  const ownedBy = useMemo(() => {
+    const byOwner = new Map<Ulid, Animal[]>();
+    for (const animal of animals) {
+      if (animal.ownerId === undefined) continue;
+      const list = byOwner.get(animal.ownerId) ?? [];
+      list.push(animal);
+      byOwner.set(animal.ownerId, list);
+    }
+    return byOwner;
+  }, [animals]);
   const { syncNow } = useSyncEngine();
   const [merging, setMerging] = useState<Contact | undefined>();
   const [mergeInto, setMergeInto] = useState("");
@@ -145,7 +180,7 @@ export function ContactsScreen({
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useHashSearch("q");
   const [tagFilter, setTagFilter] = useState<string>("");
   const [draft, setDraft] = useState<ContactDraft | undefined>();
   const [editing, setEditing] = useState<Contact | undefined>();
@@ -171,6 +206,9 @@ export function ContactsScreen({
   }, [loading, contacts]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  /** People already on the list who look like the one being added. Set until they are accepted. */
+  const [duplicates, setDuplicates] = useState<readonly Contact[] | undefined>();
 
   const needle = search.trim().toLowerCase();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -193,6 +231,16 @@ export function ContactsScreen({
         contact.emails.some((email) => email.address.toLowerCase().includes(needle)),
     )
     .sort((left, right) => left.name.localeCompare(right.name));
+  // Letter jumps once the list is long enough to need them. The first person
+  // under each letter carries the anchor the bar links to.
+  const letters: string[] = [];
+  const firstOfLetter = new Map<Ulid, string>();
+  for (const contact of shown) {
+    const letter = letterOf(contact.name);
+    if (letters.includes(letter)) continue;
+    letters.push(letter);
+    firstOfLetter.set(contact.id, letterAnchor(letter));
+  }
 
   const emergency = emergencyContacts(contacts);
   const vets = contacts.filter((contact) => contact.tags.includes("vet"));
@@ -211,44 +259,78 @@ export function ContactsScreen({
     // §4.5 clause 2: on the field, not in a banner.
     setErrors(
       error.kind === "validation"
-        ? Object.fromEntries(error.issues.map((issue) => [String(issue.path[0]), issue.message]))
+        ? Object.fromEntries(
+            error.issues.map((issue) => [
+              String(issue.path[0]),
+              humanizeValidationMessage(issue.message),
+            ]),
+          )
         : { name: "Could not save. Check the fields and try again." },
     );
   }
 
   // "Add a customer" on the Customers screen lands here with the form open.
+  // The flag is read once and dropped from the address, so a reload does not
+  // reopen the form.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("add") === "1") {
-      startAdd();
-      setDraft({ ...BLANK_CONTACT, tags: ["customer"] });
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") !== "1") return;
+    params.delete("add");
+    const rest = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${rest === "" ? "" : `?${rest}`}`,
+    );
+    startAdd();
+    setDraft({ ...BLANK_CONTACT, tags: ["customer"] });
   }, []);
 
   function startAdd() {
     setEditing(undefined);
     setDraft(BLANK_CONTACT);
     setErrors({});
+    setDuplicates(undefined);
   }
 
   function startEdit(contact: Contact) {
     setEditing(contact);
     setDraft(draftFrom(contact));
     setErrors({});
+    setDuplicates(undefined);
   }
 
   function closeForm() {
     setDraft(undefined);
     setEditing(undefined);
     setErrors({});
+    setDuplicates(undefined);
   }
 
-  async function save() {
+  /**
+   * Save the form. A new person whose name or phone is already on the list is
+   * not saved until the second press: the first press shows who they look like
+   * and the button then reads "Add anyway".
+   */
+  async function save(acceptDuplicates = false) {
     if (draft === undefined) return;
     setErrors({});
-    setBusy(true);
 
+    const fields = contactFields(draft);
+    if (editing === undefined && !acceptDuplicates) {
+      const matches = findDuplicateContacts(
+        { name: fields.name, phones: fields.phones.map((phone) => phone.number) },
+        contacts.filter((contact) => contact.deletedAt === undefined),
+        (contact) => ({ name: contact.name, phones: contact.phones.map((phone) => phone.number) }),
+      );
+      if (matches.length > 0) {
+        setDuplicates(matches);
+        return;
+      }
+    }
+
+    setBusy(true);
     try {
-      const fields = contactFields(draft);
       const result =
         editing === undefined
           ? await mutations.create(fields as never)
@@ -264,6 +346,10 @@ export function ContactsScreen({
         tone: "success",
       });
       closeForm();
+      // A new customer lands on their own page, ready for their cows and requests.
+      if (editing === undefined && result.value.tags.includes("customer")) {
+        router.push(`/admin/customers/${result.value.id}`);
+      }
     } finally {
       setBusy(false);
     }
@@ -323,6 +409,17 @@ export function ContactsScreen({
   function clearFilters() {
     setTagFilter("");
     setSearch("");
+  }
+
+  /** Up to two of a person's cattle by name, then how many more. */
+  function ownedNames(contact: Contact, owned: readonly Animal[]): string {
+    if (owned.length === 0) return "";
+    const last = surnameOf(contact);
+    const names = owned.slice(0, 2).map((animal) => ownedName(animal, { last }));
+    const more = owned.length - names.length;
+    return [`Cattle: ${names.join(", ")}`, more > 0 ? `+${more} more` : undefined]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   /** The one muted line under a name: who they are with, what they are, how to reach them. */
@@ -454,6 +551,23 @@ export function ContactsScreen({
           </p>
         )}
 
+        {loading || shown.length <= JUMP_FROM ? null : (
+          <nav
+            aria-label="Jump to a letter"
+            className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
+          >
+            {letters.map((letter) => (
+              <a
+                key={letter}
+                href={`#${letterAnchor(letter)}`}
+                className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full px-2 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+              >
+                {letter}
+              </a>
+            ))}
+          </nav>
+        )}
+
         {loading ? (
           <p className="text-muted">Loading contacts…</p>
         ) : shown.length === 0 ? (
@@ -482,8 +596,15 @@ export function ContactsScreen({
             {shown.map((contact) => {
               const phone = primaryPhone(contact);
               const line = lineFor(contact);
+              const owned = ownedBy.get(contact.id) ?? [];
+              const ownedLine = ownedNames(contact, owned);
+              const anchor = firstOfLetter.get(contact.id);
               return (
-                <li key={contact.id} className="flex items-center bg-panel">
+                <li
+                  key={contact.id}
+                  id={anchor}
+                  className="flex scroll-mt-24 items-center bg-panel"
+                >
                   {/* The whole row opens them: the name alone is too small a
                       target for a thumb in a glove. */}
                   <button
@@ -495,6 +616,11 @@ export function ContactsScreen({
                       <span className="truncate font-semibold">{contact.name}</span>
                       {line === "" ? null : (
                         <span className="truncate text-sm text-muted">{line}</span>
+                      )}
+                      {ownedLine === "" ? null : (
+                        <span data-owner className="truncate text-sm text-muted">
+                          {ownedLine}
+                        </span>
                       )}
                     </span>
                     {contact.tags.includes("emergency") ? (
@@ -563,8 +689,16 @@ export function ContactsScreen({
           onClose={closeForm}
           footer={
             <>
-              <Button variant="primary" busy={busy} onClick={() => void save()}>
-                {editing === undefined ? "Add them" : "Save changes"}
+              <Button
+                variant="primary"
+                busy={busy}
+                onClick={() => void save(duplicates !== undefined)}
+              >
+                {editing === undefined
+                  ? duplicates === undefined
+                    ? "Add them"
+                    : "Add anyway"
+                  : "Save changes"}
               </Button>
               <Button onClick={closeForm}>Cancel</Button>
               {editing === undefined ? null : (
@@ -585,7 +719,23 @@ export function ContactsScreen({
             </>
           }
         >
-          <ContactForm draft={draft} errors={errors} onChange={setDraft} />
+          {duplicates === undefined ? null : (
+            <Callout
+              tone="danger"
+              title={`${duplicates.length === 1 ? "Someone" : `${duplicates.length} people`} on the list look${duplicates.length === 1 ? "s" : ""} like this`}
+            >
+              {duplicates.map((contact) => contact.name).join(", ")} share this name or phone
+              number. Check it is not the same person before you add them.
+            </Callout>
+          )}
+          <ContactForm
+            draft={draft}
+            errors={errors}
+            onChange={(next) => {
+              setDuplicates(undefined);
+              setDraft(next);
+            }}
+          />
         </Modal>
       )}
 
@@ -644,6 +794,9 @@ export function ContactsScreen({
           onClose={() => setMerging(undefined)}
           footer={
             <>
+              {mergeInto === "" ? (
+                <span className="mr-auto text-sm text-muted">Choose who to keep first.</span>
+              ) : null}
               <Button
                 variant="primary"
                 busy={mergePending}
@@ -676,6 +829,20 @@ export function ContactsScreen({
           }
         >
           <div className="flex flex-col gap-density">
+            {/* Who goes and who stays, side by side, before the choice is made
+                from the list below. The one kept is the bordered row. */}
+            <ul className="flex flex-col gap-2" aria-label="Who is merged">
+              <li className="rounded-density border border-rule bg-panel p-density">
+                <span className="block text-sm text-muted">Goes to Trash</span>
+                <span className="font-semibold text-ink">{merging.name}</span>
+              </li>
+              <li className="rounded-density border-2 border-action bg-panel p-density">
+                <span className="block text-sm text-muted">Kept</span>
+                <span className="font-semibold text-ink">
+                  {contacts.find((held) => held.id === mergeInto)?.name ?? "Nobody yet"}
+                </span>
+              </li>
+            </ul>
             <Select
               label="Keep this one"
               value={mergeInto}

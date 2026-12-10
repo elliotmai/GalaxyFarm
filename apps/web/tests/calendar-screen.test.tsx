@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, CalendarEvent, ChoreTemplate, Ulid } from "@galaxy-farm/core";
 import type { BreedingRecord } from "@galaxy-farm/module-cattle";
@@ -129,20 +129,20 @@ function view() {
 /**
  * The panel's own label, spelled the way the screen spells it.
  *
- * Built rather than typed, because both are `toLocaleDateString` and a literal
- * "12 November 2026" would pass in one locale and fail the suite in the next.
+ * Built rather than typed, and in the locale the screen pins (en-US: the headings are
+ * server-rendered, so a device locale would differ from the server's).
  */
-const DAY_PANEL = new Date(2026, 10, 12).toLocaleDateString(undefined, {
+const DAY_PANEL = new Date(2026, 10, 12).toLocaleDateString("en-US", {
   weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
 });
-const THIS_MONTH = new Date(2026, 10, 1).toLocaleDateString(undefined, {
+const THIS_MONTH = new Date(2026, 10, 1).toLocaleDateString("en-US", {
   month: "long",
   year: "numeric",
 });
-const NEXT_MONTH = new Date(2026, 11, 1).toLocaleDateString(undefined, {
+const NEXT_MONTH = new Date(2026, 11, 1).toLocaleDateString("en-US", {
   month: "long",
   year: "numeric",
 });
@@ -197,6 +197,8 @@ describe("the unified calendar screen", () => {
 
   it("moves to another month and comes back", async () => {
     view();
+    // The calendar opens on the week now; the month is one switch away.
+    await userEvent.click(screen.getByRole("button", { name: "Month" }));
     expect(screen.getByText(THIS_MONTH)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -206,13 +208,39 @@ describe("the unified calendar screen", () => {
     expect(screen.getByText(THIS_MONTH)).toBeInTheDocument();
   });
 
-  it("reads the same rows as an agenda", async () => {
+  it("offers a week and a month view, and no agenda", () => {
     view();
-    await userEvent.click(screen.getByRole("button", { name: "Agenda" }));
+    expect(screen.getByRole("button", { name: "Week" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Month" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agenda" })).toBeNull();
+  });
+});
 
-    expect(screen.getByText("Farrier coming")).toBeInTheDocument();
-    // Already under way when the agenda opens, so it is filed under the first
-    // day on the list rather than under a 10 November that is not on screen.
-    expect(screen.getByText("Andromeda — calving window")).toBeInTheDocument();
+describe("the calendar's view and module chips in the address", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/admin/calendar"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("keeps the module chip when the view is switched after it, and the reverse", async () => {
+    const first = view();
+    await userEvent.click(screen.getByRole("button", { name: "Month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cattle" }));
+    expect(window.location.hash).toBe("#month&module=cattle");
+    expect(screen.getByRole("button", { name: "Cattle" })).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+
+    // A reload lands on both choices: the view part and the module part.
+    view();
+    expect(screen.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Cattle" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Week" }));
+    expect(window.location.hash).toBe("#module=cattle");
+  });
+
+  it("clears the module part with Everything and leaves the view alone", async () => {
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "Month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cattle" }));
+    await userEvent.click(screen.getByRole("button", { name: "Everything" }));
+    expect(window.location.hash).toBe("#month");
   });
 });

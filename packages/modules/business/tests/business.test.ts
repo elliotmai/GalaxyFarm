@@ -81,7 +81,10 @@ describe("evaluateRules", () => {
   });
 
   it("blocks a calf already past six months, and says how old it is", () => {
-    const violations = evaluateRules(subject({ dob: new Date("2025-11-01") }), AT);
+    // A date of birth is stored at midday local (see ageInDays in core). A bare
+    // `new Date("2025-11-01")` is midnight UTC, which reads as 31 October in
+    // the Central time this farm keeps, and the age would come out a month high.
+    const violations = evaluateRules(subject({ dob: new Date(2025, 10, 1, 12) }), AT);
     expect(violations[0]?.message).toMatch(/9 months old/);
   });
 

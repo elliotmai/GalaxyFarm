@@ -1,16 +1,20 @@
 "use client";
 
+import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
+  AnimalFace,
   Button,
   DetailList,
+  Meter,
   EmptyState,
   Modal,
   PageBody,
+  PageHeader,
   Pill,
   PlusIcon,
   SafetyBadge,
@@ -18,19 +22,21 @@ import {
   Select,
   TextArea,
   TextInput,
-  toOptions,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
   animalsWithoutOutside,
+  displayNameOr,
   effectiveSlot,
+  formatMoney,
   herdClash,
   openAssignments,
   ownedName,
   type Animal,
   type Contact,
+  type OwnerNames,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -46,26 +52,37 @@ import {
   damsThatHaveCalved,
   describeComposition,
   describeCompositionSource,
-  HORN_STATUSES,
+  breedingHistoryByYear,
+  HORN_CHOICES,
+  HORN_LABELS,
   isPapered,
+  papersRecord,
   projectedDueDate,
   type Association,
   type BreedingRecord,
   type CalvingRecord,
   type CattleProfile,
   type ExternalAnimal,
+  type ParentRef,
   type ResolvedComposition,
   type HealthRecord,
   type HeatRecord,
+  hornsOf,
   type HornStatus,
   type Registration,
+  type SaleRecord,
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
+import {
+  BreedingByYear,
+  PapersCard,
+  type ParentLink,
+} from "@/app/(admin)/admin/cattle/[id]/_components/papers-card";
+import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 
 import { AnimalEditor } from "@/app/_components/animal-editor";
-import { RowTag } from "@/app/_components/ear-tag";
 import { AnimalActions } from "@/app/(admin)/admin/cattle/[id]/_components/animal-actions";
 import {
   AnimalHeader,
@@ -92,14 +109,18 @@ import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genet
 import { ageLabel, flagFor } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import {
-  animalSlug,
   animalTitle,
   CATTLE_SECTION_SEGMENTS,
+  animalHref,
   resolveAnimalSlug,
 } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
+import { useHashTab, useHashValue } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { NotFoundTitle } from "@/lib/not-found-title";
+import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
 import { ownerNamesById } from "@/lib/cattle-names";
 
 /**
@@ -141,6 +162,7 @@ export function AnimalScreen({
   const owners = useMemo(() => ownerNamesById(contacts), [contacts]);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
+  const gestationDays = useGestationDays(propertyId);
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", { propertyId });
   const { records: health } = useRecords<HealthRecord>("healthRecords", { propertyId });
@@ -148,6 +170,7 @@ export function AnimalScreen({
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: weights } = useRecords<WeightRecord>("weightRecords", { propertyId });
   const { records: heats } = useRecords<HeatRecord>("heatRecords", { propertyId });
+  const { records: sales } = useRecords<SaleRecord>("saleRecords", { propertyId });
 
   // One clock for the whole render, so the age, the class and the due date
   // cannot disagree with each other on the morning of a birthday.
@@ -163,18 +186,12 @@ export function AnimalScreen({
     [slug, animals, registrationOf],
   );
 
-  // The URL the record answers to now. Somebody who arrived by an old link
-  // gets moved to the current one rather than being left on a stale address
-  // that will stop working the next time something changes. In an effect, not
-  // during render: navigating while rendering updates the router mid-render,
-  // which React refuses and reports as an error.
-  const canonical =
-    found === undefined
-      ? undefined
-      : animalSlug(found.animal, registrationOf(found.animal), CATTLE_SECTION_SEGMENTS);
-  const moveTo = found?.stale === true && canonical !== slug ? canonical : undefined;
+  // Somebody who arrived by an old address is moved to the id. In an effect,
+  // not during render: navigating while rendering updates the router
+  // mid-render, which React refuses and reports as an error.
+  const moveTo = found?.stale === true ? animalHref(found.animal) : undefined;
   useEffect(() => {
-    if (moveTo !== undefined) router.replace(`/admin/cattle/${moveTo}`);
+    if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
   if (loading) return <p className="text-muted">Looking…</p>;
@@ -182,11 +199,16 @@ export function AnimalScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <NotFoundTitle propertyId={propertyId} />
+        <PageHeader title="Not found" />
         <EmptyState
           title="No animal by that name"
           detail="Nothing on this device answers to that tag, registration, or name."
           action={
-            <Link href="/admin/cattle" className="text-action underline">
+            <Link
+              href="/admin/cattle"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the herd
             </Link>
           }
@@ -239,9 +261,11 @@ export function AnimalScreen({
     hasCalved: damsThatHaveCalved(calvings, breedings).has(animal.id),
   });
   // A customer's cow carries no due date here: when she calves is her owner's.
-  const due = awaitingCalving(ourBreedings(breedings, [animal]), calvings, asOf)
+  const due = awaitingCalving(ourBreedings(breedings, [animal]), calvings, asOf, {
+    defaultGestationDays: gestationDays,
+  })
     .filter((record) => record.damId === animal.id)
-    .map(projectedDueDate)
+    .map((record) => projectedDueDate(record, gestationDays))
     .sort((left, right) => left.getTime() - right.getTime())[0];
   const flag = flagFor({
     animal,
@@ -269,6 +293,7 @@ export function AnimalScreen({
     animal,
     animals,
     outsiders,
+    gestationDays,
     zones,
     placements,
     health,
@@ -281,6 +306,71 @@ export function AnimalScreen({
   const ahead = comingUp(timeline);
   const past = history(timeline);
 
+  // The papers, as the old herd sheets had them (docs/herd-records-mapping.md).
+  // Names are resolved here so the card, the table and the CSV agree. Nothing is
+  // hidden for a customer's cow: she gets the same fields and her owner's name.
+  const parentLinkOf = (ref: ParentRef | undefined): ParentLink | undefined => {
+    if (ref === undefined) return undefined;
+    if (ref.kind === "animal") {
+      const parent = animals.find((entry) => entry.id === ref.id);
+      if (parent === undefined) return undefined;
+      return { label: displayNameOr(parent, "Unnamed"), href: animalHref(parent) };
+    }
+    const outside = outsiders.find((entry) => entry.id === ref.id);
+    if (outside === undefined) return undefined;
+    return {
+      label:
+        outside.regNumber === undefined ? outside.name : `${outside.name} ${outside.regNumber}`,
+    };
+  };
+  const sireLabelOf = (record: BreedingRecord): string => {
+    if (record.bullId !== undefined) {
+      const bull = animals.find((entry) => entry.id === record.bullId);
+      if (bull !== undefined) return displayNameOr(bull, "Unnamed");
+    }
+    if (record.sireExternalId !== undefined) {
+      const outside = outsiders.find((entry) => entry.id === record.sireExternalId);
+      if (outside !== undefined) return outside.name;
+    }
+    if (record.sireName !== undefined && record.sireName.trim() !== "") {
+      return record.sireName.trim();
+    }
+    return record.semenInventoryId === undefined ? "" : "Straw from the tank";
+  };
+  const ownerText = (names: OwnerNames | undefined): string | undefined => {
+    const text = [names?.first, names?.last]
+      .filter((part): part is string => part !== undefined && part.trim() !== "")
+      .join(" ");
+    return text === "" ? undefined : text;
+  };
+  const calfRecord = calvings.find((entry) => entry.calfAnimalId === animal.id);
+  const embryoBreeding =
+    calfRecord?.breedingRecordId === undefined
+      ? undefined
+      : breedings.find(
+          (entry) => entry.id === calfRecord.breedingRecordId && entry.method === "ET",
+        );
+  const lastSale = sales
+    .filter((entry) => entry.animalId === animal.id)
+    .sort((left, right) => right.date.getTime() - left.date.getTime())[0];
+  const papers = papersRecord({
+    animal,
+    profile,
+    classLabel: kind === undefined ? animal.sex : CATTLE_CLASS_SINGULAR[kind],
+    sire: parentLinkOf(profile?.sire)?.label,
+    dam: parentLinkOf(profile?.dam)?.label,
+    owner: animal.ownership === "client" ? ownerText(owner) : undefined,
+    calvingBirthWeightLb: calfRecord?.birthWeightLb,
+    embryoTransferOn: embryoBreeding?.date,
+  });
+  const breedingRows = breedingHistoryByYear({
+    damId: animal.id,
+    breedings,
+    calvings,
+    gestationDays,
+    sireOf: sireLabelOf,
+  });
+
   const tag = animal.tagNumber;
 
   return (
@@ -290,7 +380,14 @@ export function AnimalScreen({
           line. The badge is the ear tag — what somebody at the chute reads. */}
       <AnimalHeader
         badge={tag}
-        mark={<RowTag animal={animal} size="lg" />}
+        mark={
+          <AnimalFace
+            name={title}
+            coat={animal.color}
+            {...(tag === undefined ? {} : { tag: { number: tag, color: animal.tagColor } })}
+            size="md"
+          />
+        }
         title={title}
         chip={
           flag === undefined ? undefined : flag.kind === "safety" ? (
@@ -314,9 +411,54 @@ export function AnimalScreen({
         animal.safetyNotes !== "" ? (
           <p className="text-sm text-danger">{animal.safetyNotes}</p>
         ) : null}
+        {due === undefined ? null : (
+          <PregnancyMeter due={due} gestationDays={gestationDays} asOf={asOf} />
+        )}
       </AnimalHeader>
 
-      <AnimalActions animalId={animal.id} propertyId={propertyId} actorId={actorId} />
+      <AnimalActions
+        animal={animal}
+        propertyId={propertyId}
+        actorId={actorId}
+        state={{ cattleClass: kind, bred: due !== undefined }}
+      />
+
+      {animal.ownership !== "client" ||
+      animal.sex !== "female" ||
+      animal.status === "departed" ? null : (
+        <div className="flex flex-wrap gap-2">
+          <CalfBornButton
+            cows={[animal]}
+            label={(cow) => ownedName(cow, owner)}
+            propertyId={propertyId}
+            actorId={actorId}
+            customerName={
+              contacts.find((contact) => contact.id === animal.ownerId)?.name ?? "the customer"
+            }
+            email={contacts.find((contact) => contact.id === animal.ownerId)?.emails[0]?.address}
+            preselect={animal.id}
+          />
+        </div>
+      )}
+
+      <PapersCard
+        record={papers}
+        sire={parentLinkOf(profile?.sire)}
+        dam={parentLinkOf(profile?.dam)}
+        structure={profile?.structure}
+        sale={
+          lastSale === undefined
+            ? undefined
+            : {
+                price: formatMoney(lastSale.price),
+                soldTo:
+                  lastSale.counterpartyId === undefined
+                    ? undefined
+                    : ownerText(owners.get(lastSale.counterpartyId)),
+              }
+        }
+      />
+      <BreedingByYear rows={breedingRows} />
 
       {editing ? (
         <Modal
@@ -363,6 +505,41 @@ export function AnimalScreen({
 }
 
 /**
+ * How far along a bred cow is, from the calving date the breeding records
+ * already project (`projectedDueDate`) and the gestation length on file.
+ */
+function PregnancyMeter({
+  due,
+  gestationDays,
+  asOf,
+}: {
+  readonly due: Date;
+  readonly gestationDays: number;
+  readonly asOf: Date;
+}) {
+  const DAY = 86_400_000;
+  const start = due.getTime() - gestationDays * DAY;
+  const day = Math.floor((asOf.getTime() - start) / DAY);
+  const left = Math.round((due.getTime() - asOf.getTime()) / DAY);
+  const detail =
+    left < 0
+      ? `Due ${-left} days ago`
+      : left === 0
+        ? "Due today"
+        : `Day ${Math.max(day, 0)} of ${gestationDays} · due ${due.toLocaleDateString("en-US", { day: "numeric", month: "short" })}`;
+  return (
+    <div className="max-w-md">
+      <Meter
+        value={gestationDays <= 0 ? 0 : day / gestationDays}
+        tone="action"
+        label="Pregnancy"
+        detail={detail}
+      />
+    </div>
+  );
+}
+
+/**
  * The views a working week does not reach for, behind one disclosure.
  *
  * Pedigree, papers, genetics and money are reached for when somebody is
@@ -404,7 +581,14 @@ function Deeper({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
-  const [view, setView] = useState<DeeperView>("pedigree");
+  // The view is in the URL (`#papers`), and a link to one opens the section.
+  const [view, setView] = useHashTab<DeeperView>(
+    undefined,
+    DEEPER.map((entry) => entry.id),
+    "pedigree",
+  );
+  const namedInUrl = useHashValue(undefined);
+  const openWhen = DEEPER.some((entry) => entry.id === namedInUrl);
 
   function render(active: DeeperView): ReactNode {
     if (active === "pedigree") {
@@ -447,6 +631,7 @@ function Deeper({
           outsiders={outsiders}
           propertyId={propertyId}
           actorId={actorId}
+          customerOwned={animal.ownership === "client"}
         />
       );
     }
@@ -477,7 +662,7 @@ function Deeper({
   }
 
   return (
-    <MoreDisclosure label="Pedigree, papers, genetics, money">
+    <MoreDisclosure label="Pedigree, papers, genetics, money" openWhen={openWhen}>
       <ChipRow label="More about this animal">
         {DEEPER.map((entry) => (
           <Chip key={entry.id} on={view === entry.id} onClick={() => setView(entry.id)}>
@@ -527,7 +712,7 @@ function Overview({
       value:
         animal.dob === undefined
           ? undefined
-          : `${animal.dob.toLocaleDateString()}${animal.dobIsEstimate ? " (estimated)" : ""}`,
+          : `${animal.dob.toLocaleDateString("en-US")}${animal.dobIsEstimate ? " (estimated)" : ""}`,
     },
     { label: "Status", value: animal.status },
     { label: "Ownership", value: animal.ownership === "own" ? "Ours" : "Client" },
@@ -547,7 +732,7 @@ function Overview({
         ),
     },
     { label: "Papers", value: profile !== undefined && isPapered(profile) ? "Papered" : "None" },
-    { label: "Horns", value: profile?.hornStatus },
+    { label: "Horns", value: hornsOf(profile, animal) },
     { label: "Color", value: animal.color ?? profile?.color },
     { label: "Marks", value: animal.marks ?? profile?.markings, wide: true },
   ].filter((item) => item.value !== undefined && item.value !== "");
@@ -718,7 +903,7 @@ function Registrations({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -917,7 +1102,26 @@ function Description({
   const { records: herd } = useRecords<Animal>("animals", { propertyId });
   const { show } = useToast();
 
-  const [hornStatus, setHornStatus] = useState(profile?.hornStatus ?? "");
+  const [hornStatus, setHornStatus] = useState(hornsOf(profile, animal) ?? "");
+  // Structure and the papers' embryo and birth weight: the same facts the old
+  // herd sheets kept for every cow, ours or a customer's. Each is optional.
+  const [embryo, setEmbryo] = useState(
+    profile?.embryo === undefined ? "" : profile.embryo ? "yes" : "no",
+  );
+  const [embryoOn, setEmbryoOn] = useState(toDateInput(profile?.embryoTransferOn));
+  const [birthWeight, setBirthWeight] = useState(
+    profile?.birthWeightLb === undefined ? "" : String(profile.birthWeightLb),
+  );
+  const [highTailHead, setHighTailHead] = useState(
+    profile?.structure?.highTailHead === undefined
+      ? ""
+      : profile.structure.highTailHead
+        ? "yes"
+        : "no",
+  );
+  const [calfSize, setCalfSize] = useState(profile?.structure?.calfSize ?? "");
+  const [depth, setDepth] = useState(profile?.structure?.depth ?? "");
+  const [length, setLength] = useState(profile?.structure?.length ?? "");
   // Color, marks and breed live on the animal now (0054); the papers' own
   // color is the fallback for a cow described before then.
   const [color, setColor] = useState(animal.color ?? profile?.color ?? "");
@@ -937,8 +1141,19 @@ function Description({
     // Blank clears the field rather than storing an empty string: "" and
     // "nobody has said" read identically on the page but sort and filter
     // differently everywhere else.
+    const structure = {
+      highTailHead: highTailHead === "" ? undefined : highTailHead === "yes",
+      calfSize: calfSize.trim() === "" ? undefined : calfSize.trim(),
+      depth: depth.trim() === "" ? undefined : depth.trim(),
+      length: length.trim() === "" ? undefined : length.trim(),
+    };
+    const hasStructure = Object.values(structure).some((value) => value !== undefined);
     const patch = {
       hornStatus: hornStatus === "" ? undefined : (hornStatus as HornStatus),
+      embryo: embryo === "" ? undefined : embryo === "yes",
+      embryoTransferOn: embryo === "yes" ? fromDateInput(embryoOn) : undefined,
+      birthWeightLb: birthWeight.trim() === "" ? undefined : Number(birthWeight),
+      structure: hasStructure ? structure : undefined,
     };
     const identity = {
       color: color.trim() === "" ? undefined : color.trim(),
@@ -977,7 +1192,7 @@ function Description({
       if (!result.ok) {
         setError(
           result.error.kind === "validation"
-            ? (result.error.issues[0]?.message ?? "That is not valid")
+            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
             : "Could not save that",
         );
         return;
@@ -1009,11 +1224,69 @@ function Description({
         className="flex flex-col gap-density"
       >
         <Select
-          label="Horn status"
+          label="H/S/P"
+          hint="Horned, scurred or polled. Dehorned only where a record already says so."
           value={hornStatus}
           placeholder="Not recorded"
           onChange={(event) => setHornStatus(event.target.value as HornStatus | "")}
-          options={toOptions(HORN_STATUSES)}
+          options={[
+            ...HORN_CHOICES,
+            ...(profile?.hornStatus === "dehorned" ? ["dehorned" as const] : []),
+          ].map((value) => ({ value, label: HORN_LABELS[value] }))}
+        />
+        <Select
+          label="Embryo"
+          hint="Born of an embryo transfer, when known."
+          value={embryo}
+          placeholder="Not recorded"
+          onChange={(event) => setEmbryo(event.target.value)}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+        />
+        {embryo === "yes" ? (
+          <TextInput
+            label="Transfer date"
+            type="date"
+            value={embryoOn}
+            onChange={(event) => setEmbryoOn(event.target.value)}
+          />
+        ) : null}
+        <TextInput
+          label="Birth weight (lb)"
+          inputMode="decimal"
+          hint="For a cow not born here. A calf born here reads her calving record."
+          value={birthWeight}
+          onChange={(event) => setBirthWeight(event.target.value)}
+        />
+        <Select
+          label="High tail head"
+          value={highTailHead}
+          placeholder="Not recorded"
+          onChange={(event) => setHighTailHead(event.target.value)}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+        />
+        <TextInput
+          label="Size of calves"
+          hint="Small, average, tall, average/tall."
+          value={calfSize}
+          onChange={(event) => setCalfSize(event.target.value)}
+        />
+        <TextInput
+          label="Depth"
+          hint="Tight, average, deep."
+          value={depth}
+          onChange={(event) => setDepth(event.target.value)}
+        />
+        <TextInput
+          label="Length"
+          hint="Short, average, long."
+          value={length}
+          onChange={(event) => setLength(event.target.value)}
         />
         <TextInput
           label="Color"

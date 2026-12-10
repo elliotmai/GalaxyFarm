@@ -8,9 +8,11 @@ import {
   Button,
   DetailList,
   EmptyState,
+  PageHeader,
   PageBody,
   SafetyBadge,
   Section,
+  StatusChip,
   optionLabel,
 } from "@galaxy-farm/ui";
 import {
@@ -18,11 +20,18 @@ import {
   effectiveSlot,
   openAssignments,
   type Animal,
+  type Contact,
   type Ulid,
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
-import type { HealthRecord } from "@galaxy-farm/module-cattle";
+import {
+  ALL_HEALTH_RECORD_TYPES,
+  boosterDue,
+  type HealthRecord,
+  type HealthRecordType,
+  type WeightRecord,
+} from "@galaxy-farm/module-cattle";
 
 import {
   ActionButton,
@@ -42,8 +51,14 @@ import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { HORSE_SEX_LABELS, HorseEditor } from "@/app/(admin)/admin/horses/_components/horse-editor";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
-import { HORSE_SECTION_SEGMENTS, horseHref, horseSlug, resolveAnimalSlug } from "@/lib/animal-slug";
+import { RecordVisit } from "@/app/(admin)/admin/pets/_components/pet-health-panel";
+import { HorseWeightForm } from "@/app/(admin)/admin/horses/_components/horse-weight-form";
+import { HORSE_SECTION_SEGMENTS, horseHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { useRecords } from "@/lib/local/use-records";
+
+/** What the horse page has open: a health visit of one type, or a weight. */
+type HorsePanel =
+  { readonly kind: "visit"; readonly type: HealthRecordType } | { readonly kind: "weight" };
 
 /**
  * One horse (spec §7, §5.9; V2 Animal).
@@ -54,13 +69,13 @@ import { useRecords } from "@/lib/local/use-records";
  * camera, and her own details; then Coming up, one History, the photos, and
  * handling and details behind one disclosure.
  *
- * There is no Treatment or Weight button, deliberately. The Log's forms for
- * those are cattle-only (withdrawal, the medicine fridge, the 205-day), and a
- * horse's farrier, dentist and vet visits want a screen of their own rather
- * than a cow's form with a horse in it. When that arrives it gets a tile here.
+ * Health and weight are the pet page's health visit form and the shared weight
+ * log, with the horse's own visit types (farrier, dental) added. The Log's
+ * treatment form stays cattle-only: it carries the withdrawal and the medicine
+ * fridge, which a horse's page does not write through.
  *
  * History and Coming up reuse the cow's builders with the horse's records:
- * moves and any health record are the same rows, and the breeding inputs are
+ * moves, health and weights are the same rows, and the breeding inputs are
  * simply empty until §5.9's breeding shell is filled in.
  */
 export function HorseScreen({
@@ -79,8 +94,11 @@ export function HorseScreen({
   const { records: zones } = useRecords<Zone>("zones", query);
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: weightRecords } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
 
   const [editing, setEditing] = useState(false);
+  const [panel, setPanel] = useState<HorsePanel | undefined>();
 
   // One clock for the render, so the age and "coming up" agree.
   const asOf = useMemo(() => new Date(), []);
@@ -91,10 +109,9 @@ export function HorseScreen({
     [slug, horses],
   );
 
-  // An old address moves to the current one, in an effect — navigating while
+  // An old address moves to the id, in an effect — navigating while
   // rendering updates the router mid-render, which React refuses.
-  const canonical = found === undefined ? undefined : horseSlug(found.animal);
-  const moveTo = found?.stale === true && canonical !== slug ? found.animal : undefined;
+  const moveTo = found?.stale === true ? found.animal : undefined;
   useEffect(() => {
     if (moveTo !== undefined) router.replace(horseHref(moveTo));
   }, [moveTo, router]);
@@ -104,11 +121,15 @@ export function HorseScreen({
   if (found === undefined) {
     return (
       <PageBody>
+        <PageHeader title="We couldn't find that horse" />
         <EmptyState
           title="No horse by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/horses" className="text-action underline">
+            <Link
+              href="/admin/horses"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the herd
             </Link>
           }
@@ -139,6 +160,7 @@ export function HorseScreen({
     horse.ownership === "client" ? "Client horse" : undefined,
   );
 
+  const horseWeights = weightRecords.filter((record) => record.animalId === horse.id);
   const timeline = {
     animal: horse,
     animals,
@@ -146,13 +168,20 @@ export function HorseScreen({
     zones,
     placements,
     health,
-    weights: [],
+    weights: horseWeights,
     breedings: [],
     calvings: [],
     heats: [],
     now: asOf,
   };
   const ahead = comingUp(timeline);
+  // The farrier's next visit is the one a horse's record says is due. Two
+  // weeks' lead, so the chip appears before the visit is late.
+  const farrierNext = boosterDue(
+    health.filter((record) => record.animalId === horse.id && record.type === "farrier"),
+    asOf,
+    14,
+  )[0];
   const past = [...history(timeline), ...noteRows(horse)].sort(
     (left, right) => right.date.getTime() - left.date.getTime(),
   );
@@ -170,9 +199,16 @@ export function HorseScreen({
         badge={horse.tagNumber ?? "Horse"}
         title={name}
         chip={
-          horse.safetyLevel >= 4 ? (
-            <SafetyBadge level={horse.safetyLevel} size="compact" />
-          ) : undefined
+          <>
+            {horse.safetyLevel >= 4 ? (
+              <SafetyBadge level={horse.safetyLevel} size="compact" />
+            ) : null}
+            {farrierNext === undefined ? null : farrierNext.overdue ? (
+              <StatusChip kind="overdue" label="Farrier overdue" />
+            ) : (
+              <StatusChip kind="due" label="Farrier due" />
+            )}
+          </>
         }
         facts={line}
       >
@@ -200,6 +236,38 @@ export function HorseScreen({
           Edit
         </ActionButton>
       </ActionGrid>
+
+      {/* Four tiles for the day-to-day; the rest waits under More. */}
+      <ActionGrid label="Health and weight">
+        <ActionButton icon="treatment" onClick={() => setPanel({ kind: "visit", type: "farrier" })}>
+          Farrier
+        </ActionButton>
+        <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
+          Shot
+        </ActionButton>
+        <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
+          Worming
+        </ActionButton>
+        <ActionButton icon="weight" onClick={() => setPanel({ kind: "weight" })}>
+          Weight
+        </ActionButton>
+      </ActionGrid>
+      <MoreDisclosure label="Medicine, vet visit, dental">
+        <ActionGrid label="More health records">
+          <ActionButton
+            icon="medicine"
+            onClick={() => setPanel({ kind: "visit", type: "treatment" })}
+          >
+            Medicine
+          </ActionButton>
+          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
+            Vet visit
+          </ActionButton>
+          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
+            Dental
+          </ActionButton>
+        </ActionGrid>
+      </MoreDisclosure>
 
       <ComingUpSection rows={ahead} />
 
@@ -235,7 +303,7 @@ export function HorseScreen({
                 value:
                   horse.dob === undefined
                     ? undefined
-                    : `${horse.dob.toLocaleDateString()}${horse.dobIsEstimate ? " (estimated)" : ""}`,
+                    : `${horse.dob.toLocaleDateString("en-US")}${horse.dobIsEstimate ? " (estimated)" : ""}`,
               },
               { label: "Status", value: optionLabel(horse.status) },
               { label: "Ownership", value: horse.ownership === "own" ? "Ours" : "Client" },
@@ -246,6 +314,28 @@ export function HorseScreen({
           />
         </Section>
       </MoreDisclosure>
+
+      {panel?.kind === "visit" ? (
+        <RecordVisit
+          pets={[horse]}
+          contacts={contacts}
+          petId={horse.id}
+          type={panel.type}
+          types={ALL_HEALTH_RECORD_TYPES}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setPanel(undefined)}
+        />
+      ) : null}
+      {panel?.kind === "weight" ? (
+        <HorseWeightForm
+          horse={horse}
+          weights={horseWeights}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setPanel(undefined)}
+        />
+      ) : null}
 
       {editing ? (
         <HorseEditor
