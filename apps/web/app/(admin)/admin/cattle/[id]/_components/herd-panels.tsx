@@ -268,13 +268,18 @@ function MoveOwner({
   const owners = contacts
     .filter(
       (contact) =>
-        contact.deletedAt === undefined && contact.tags.includes("customer") && contact.id !== current,
+        contact.deletedAt === undefined &&
+        contact.tags.includes("customer") &&
+        contact.id !== current,
     )
     .sort((a, b) => a.name.localeCompare(b.name));
   const ownerLabels = contactPickerLabels(owners);
   const options = [
     ...(current === undefined ? [] : [{ value: OURS, label: "Ours" }]),
-    ...owners.map((contact) => ({ value: contact.id, label: ownerLabels.get(contact.id) ?? contact.name })),
+    ...owners.map((contact) => ({
+      value: contact.id,
+      label: ownerLabels.get(contact.id) ?? contact.name,
+    })),
   ];
 
   async function submit(event: React.FormEvent) {

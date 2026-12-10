@@ -248,7 +248,7 @@ export function customerProfile(
           !(
             event.kind === "ai" &&
             event.animalId !== undefined &&
-            loggedDays.has(`${event.animalId}|${dayKey(event.eventDate ?? event.invoiceDate)}`)
+            isLogged(loggedDays, event.animalId, event.eventDate ?? event.invoiceDate)
           ),
       )
       .map((event) => historyEntry(event, mine)),
@@ -336,6 +336,16 @@ const dayKey = (date: Date) => {
   return bare ? value.toISOString().slice(0, 10) : toDateInput(value);
 };
 
+/**
+ * Is a breeding already logged for this cow on that day, or the day either
+ * side? QuickBooks invoices are dated a day off the day the group was bred, so
+ * an exact-day match shows the same breeding twice.
+ */
+const isLogged = (days: ReadonlySet<string>, animalId: Ulid, date: Date) =>
+  [-1, 0, 1].some((shift) =>
+    days.has(`${animalId}|${dayKey(new Date(new Date(date).getTime() + shift * 86_400_000))}`),
+  );
+
 /** "Invoice 97" when an imported breeding record says which invoice it came from. */
 function sourceOf(notes: string | undefined): string | undefined {
   const match = /From QuickBooks invoice\s+(\S+)/i.exec(notes ?? "");
@@ -374,7 +384,7 @@ export function breedingsOf(
       .map((entry) => entry.step)
       .sort((a, b) => time(a.date ?? date) - time(b.date ?? date));
   const records = logged.filter((row) => live(row) && row.damId === animalId);
-  const days = new Set(records.map((row) => dayKey(row.date)));
+  const days = new Set(records.map((row) => `${animalId}|${dayKey(row.date)}`));
   return [
     ...records.map((row): CowBreeding => ({
       id: `breed-${row.id}`,
@@ -388,7 +398,7 @@ export function breedingsOf(
         (event) =>
           event.animalId === animalId &&
           event.kind === "ai" &&
-          !days.has(dayKey(event.eventDate ?? event.invoiceDate)),
+          !isLogged(days, animalId, event.eventDate ?? event.invoiceDate),
       )
       .map((event): CowBreeding => ({
         id: `hist-${event.id}`,

@@ -180,7 +180,10 @@ export function PetScreen({
           title="No pet by that name"
           detail="Nothing on this device answers to that name or tag."
           action={
-            <Link href="/admin/animals" className="inline-flex min-h-target items-center text-action underline">
+            <Link
+              href="/admin/animals"
+              className="inline-flex min-h-target items-center text-action underline"
+            >
               Back to the animals
             </Link>
           }

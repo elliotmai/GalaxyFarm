@@ -11,7 +11,9 @@ import { createPublicKey, verify } from "node:crypto";
  * to Hive and no token has to be stored anywhere.
  *
  * Port of Fridge-Board `netlify/lib/hiveAssertion.mjs` (verify half). The
- * public key is not secret: it can check passes, never make them.
+ * public key is not secret: it can check passes, never make them. On the dev and sandbox Hive
+ * (branch deploys) passes are signed with a separate dev key, so this site's Branch deploys
+ * environment sets HIVE_PUBLIC_KEY to the dev public key (read below before this one).
  */
 
 export const HIVE_APP_ID = "galaxyfarm";

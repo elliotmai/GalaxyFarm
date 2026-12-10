@@ -22,7 +22,29 @@ declare module "next-auth" {
   }
 }
 
+/**
+ * Dev and sandbox only (Hive's docs/dev-hive.md). Their Hive frames this app from another site
+ * (netlify.app is its own site), and a browser refuses Lax cookies in a cross-site frame, so the
+ * session never sticks. With HIVE_FRAME_COOKIES=1 (set in this site's Branch deploys environment,
+ * never production) the three Auth.js cookies are SameSite=None and Partitioned instead.
+ */
+const frameCookie = (name: string, httpOnly: boolean) => ({
+  name,
+  options: { httpOnly, sameSite: "none", path: "/", secure: true, partitioned: true } as const,
+});
+const frameCookies =
+  process.env["HIVE_FRAME_COOKIES"] === "1"
+    ? {
+        cookies: {
+          sessionToken: frameCookie("__Secure-authjs.session-token", true),
+          callbackUrl: frameCookie("__Secure-authjs.callback-url", false),
+          csrfToken: frameCookie("__Host-authjs.csrf-token", true),
+        },
+      }
+    : {};
+
 export const authConfig = {
+  ...frameCookies,
   session: { strategy: "jwt", maxAge: 10 * 365 * 24 * 60 * 60 },
   jwt: { maxAge: 10 * 365 * 24 * 60 * 60 },
   pages: { signIn: "/login" },

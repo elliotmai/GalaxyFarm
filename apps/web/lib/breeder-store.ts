@@ -19,7 +19,6 @@ import {
   cowsStillHere,
   bredInGroup,
   breedingRecordSchema,
-  carrying,
   currentGroup,
   groupCattle,
   heatRecordSchema,
@@ -191,7 +190,7 @@ export interface BreederCow {
   readonly ours: boolean;
   /** "Ours", or the owner's name: the bunch she stands in. */
   readonly owner?: string | undefined;
-  /** Bred this round, or carrying from before: nothing to watch. */
+  /** Bred in this group: nothing to watch. */
   readonly done: boolean;
   readonly heat?: "standing" | "patch" | undefined;
   /** The sire the owner picked for her, if any. */
@@ -413,7 +412,7 @@ export async function breederView(
         cow.ownership !== "client"
           ? "Ours"
           : (contacts.find((contact) => contact.id === cow.ownerId)?.name ?? "Owner not recorded"),
-      done: carrying(facts, cow.id) || bredInGroup(facts, cow.id, facts.breedings) !== undefined,
+      done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
       heat: heat === undefined ? undefined : heat.standing ? "standing" : "patch",
       sire: sireOf(facts, group, cow.id),
       ...(cow.ownership === "client" && cow.ownerId !== undefined ? { ownerId: cow.ownerId } : {}),

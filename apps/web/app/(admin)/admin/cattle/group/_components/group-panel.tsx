@@ -34,6 +34,7 @@ import {
   pickUpTally,
   GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
+  ownerDropDay,
   SEMEN_SOURCE_LABELS,
   type BreedingGroup,
   type GroupCowPlan,
@@ -206,6 +207,8 @@ function serviceLine(drop: GroupDropOff): string | undefined {
   if (drop.service === "own_cidr") {
     return `${base}, ${drop.ownerPullsCidrs ? "they pull them too" : "we pull them"}`;
   }
+  if (drop.service === "own_cidr_lutalyse")
+    return `${base}, arrives ${formatDay(drop.droppedOffOn)}`;
   return base;
 }
 
@@ -1025,6 +1028,7 @@ function AddOwner({
         cows={theirCows}
         straws={straws}
         defaultDrop={toDateInput(group.startsOn)}
+        ownerDropDay={toDateInput(ownerDropDay(group))}
         defaultHead={Math.max(1, theirCows.filter((cow) => cow.defaultOn).length)}
         onSubmit={(values) => void submit(values)}
         above={
@@ -1034,7 +1038,10 @@ function AddOwner({
               value={owner}
               onChange={setOwner}
               placeholder="Choose, or type first and last name"
-              options={customers.map((contact) => ({ value: contact.id, label: customerLabels.get(contact.id) ?? contact.name }))}
+              options={customers.map((contact) => ({
+                value: contact.id,
+                label: customerLabels.get(contact.id) ?? contact.name,
+              }))}
               allowCustom={(typed) => `New owner: ${typed}`}
               required
             />

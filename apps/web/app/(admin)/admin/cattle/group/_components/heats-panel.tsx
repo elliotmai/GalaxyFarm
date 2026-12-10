@@ -7,7 +7,6 @@ import { Button, EmptyState, Pill, Section, useToast, useHashSearch } from "@gal
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
-  carrying,
   groupCattle,
   needsBred,
   openHeat,
@@ -33,8 +32,7 @@ import type { BredChoice, GroupApi, HeatKind } from "./use-group";
 
 /**
  * Heat checks: every cow in the group by tag. Tap her tag, then say what was
- * seen, or that she was bred. Cows bred this round, or carrying a calf from
- * before, are grayed out.
+ * seen, or that she was bred. Cows bred this round are grayed out.
  */
 export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<Animal> }) {
   const { show } = useToast();
@@ -166,9 +164,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
               </h3>
               <div className="flex flex-wrap gap-2">
                 {band.cows.map((candidate) => {
-                  const done =
-                    carrying(facts, candidate.id) ||
-                    bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
+                  const done = bredInGroup(facts, candidate.id, facts.breedings) !== undefined;
                   const hot = openHeat(facts, candidate.id, now);
                   const chosen = candidate.id === picked;
                   // Said in words as well as color, so it reads in sun glare

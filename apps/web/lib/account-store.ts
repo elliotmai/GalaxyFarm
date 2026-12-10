@@ -8,6 +8,7 @@ import {
   STEP_DAYS,
   currentBreeding,
   groupDay,
+  ownerDropDay,
   ownerSteps,
   type BreedingGroup,
   type BreedingRecord,
@@ -228,6 +229,14 @@ function scheduleOf(
       from: groupDay(group, STEP_DAYS.cidr_out),
       done: stepDone("cidr_out") && stepDone("lutalyse"),
     },
+    ...(lutalyse && drops.every((candidate) => candidate.service === "own_cidr_lutalyse")
+      ? [
+          {
+            label: "You: bring them for breeding",
+            from: ownerDropDay({ startsOn: group.startsOn }),
+          },
+        ]
+      : []),
     drop?.service === "on_site" && drop.breedingOn !== undefined
       ? { label: "The farm comes to breed them", from: drop.breedingOn }
       : {

@@ -1,12 +1,12 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
-  carrying,
   daysBetween,
   groupCattle,
-  groupDay,
+  HEAT_CHECK_DAYS_AFTER_SHOT,
+  heatWatchStartFor,
   liveHeat,
-  STEP_DAYS,
+  lutalyseGivenAt,
   type BreedingGroup,
   type GroupFacts,
 } from "@galaxy-farm/module-cattle";
@@ -16,7 +16,8 @@ import {
  * every 3 hours 7am-11pm, ending when all cattle in the group are either bred
  * or picked up").
  *
- * From the shot on, the phone is nudged every three hours through the day:
+ * Nothing is sent until the Lutalyse is marked given. Then, from the morning
+ * two days after the shot day (shot Wednesday, first check Friday), the phone is nudged every three hours through the day:
  * 7 AM, 10 AM, 1 PM, 4 PM, 7 PM and 10 PM, nothing overnight. It stops once
  * every cow still on the place is bred (or carrying from before), or the group
  * is closed. A cow picked up drops out of the group, so she no longer counts.
@@ -50,25 +51,34 @@ type ReminderFacts = GroupFacts<
 >;
 
 /**
- * When the Lutalyse went in: the first time it was logged for the group, or,
- * when nobody logged it (or the owners gave it at home), noon on the
- * protocol's Lutalyse day.
+ * When the Lutalyse went in: the first time it was marked given for the group.
+ * Undefined until then; nothing is assumed from the protocol's day.
  */
-export function lutalyseGiven(facts: ReminderFacts): Date {
-  const logged = facts.steps
-    .filter((log) => log.groupId === facts.group.id && log.step === "lutalyse")
-    .map((log) => log.doneAt)
-    .sort((a, b) => a.getTime() - b.getTime())[0];
-  return logged ?? groupDay(facts.group, STEP_DAYS.lutalyse);
+export function lutalyseGiven(facts: ReminderFacts): Date | undefined {
+  return lutalyseGivenAt(facts);
 }
 
-/** Every heat-check slot after the shot, up to the backstop, earliest first. */
+/**
+ * Every heat-check slot, up to the backstop, earliest first. Checking starts
+ * the first morning two days after the shot day (shot Wednesday, first check
+ * Friday 7 AM).
+ */
 export function heatCheckSlots(shot: Date): Date[] {
+  const start = new Date(
+    shot.getFullYear(),
+    shot.getMonth(),
+    shot.getDate() + HEAT_CHECK_DAYS_AFTER_SHOT,
+  );
+  return heatCheckSlotsFrom(start);
+}
+
+/** The same slots from a first morning, up to the backstop after the shot day. */
+export function heatCheckSlotsFrom(start: Date): Date[] {
   const slots: Date[] = [];
-  for (let offset = 0; offset <= HEAT_WATCH_MAX_DAYS; offset += 1) {
+  const last = HEAT_WATCH_MAX_DAYS - HEAT_CHECK_DAYS_AFTER_SHOT;
+  for (let offset = 0; offset <= last; offset += 1) {
     for (const hour of HEAT_CHECK_HOURS) {
-      const slot = new Date(shot.getFullYear(), shot.getMonth(), shot.getDate() + offset, hour);
-      if (slot.getTime() > shot.getTime()) slots.push(slot);
+      slots.push(new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset, hour));
     }
   }
   return slots;
@@ -88,8 +98,15 @@ export function heatCheckDue(
   wallNow: Date,
 ): HeatCheckReminder | undefined {
   if (group.closedOn !== undefined) return undefined;
-  const shot = lutalyseGiven(facts);
-  const slot = heatCheckSlots(shot)
+  // Each cow has her own first morning: two days after the farm's shot, or,
+  // when her owner did the Lutalyse at home, the day she arrives. Nothing is
+  // sent before the earliest of them.
+  const starts = groupCattle(facts)
+    .map((cow) => heatWatchStartFor(facts, cow.id))
+    .filter((start): start is Date => start !== undefined);
+  if (starts.length === 0) return undefined;
+  const first = new Date(Math.min(...starts.map((start) => start.getTime())));
+  const slot = heatCheckSlotsFrom(first)
     .filter(
       (candidate) =>
         candidate.getTime() <= wallNow.getTime() &&
@@ -98,20 +115,25 @@ export function heatCheckDue(
     .at(-1);
   if (slot === undefined) return undefined;
 
-  const open = groupCattle(facts).filter(
-    (cow) => !carrying(facts, cow.id) && bredInGroup(facts, cow.id, facts.breedings) === undefined,
-  );
+  const open = groupCattle(facts).filter((cow) => {
+    const start = heatWatchStartFor(facts, cow.id);
+    return (
+      start !== undefined &&
+      start.getTime() <= slot.getTime() &&
+      bredInGroup(facts, cow.id, facts.breedings) === undefined
+    );
+  });
   if (open.length === 0) return undefined;
   const hot = open.filter((cow) => liveHeat(facts, cow.id, wallNow) !== undefined).length;
 
-  const day = daysBetween(shot, slot);
+  const day = daysBetween(first, slot) + HEAT_CHECK_DAYS_AFTER_SHOT;
   const left = `${open.length} ${open.length === 1 ? "cow" : "cows"} still to breed`;
   const heat = hot === 0 ? "" : `, ${hot} in heat now`;
   return {
     key: heatCheckKey(group.id, slot),
     at: slot,
     title: "Time to heat check",
-    body: `${group.name}: ${left}${heat}. ${day === 0 ? "Lutalyse went in today" : `Day ${day} after Lutalyse`}. Log what you see on the Heats tab.`,
+    body: `${group.name}: ${left}${heat}. Day ${day} after Lutalyse. Log what you see on the Heats tab.`,
   };
 }
 

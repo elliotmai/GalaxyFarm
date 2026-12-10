@@ -80,7 +80,10 @@ describe("Hive sign-in inside Hive's frame", () => {
     expect(signIn).not.toHaveBeenCalled();
 
     await userEvent.click(button);
-    expect(parent.postMessage).toHaveBeenCalledTimes(2);
+    // One hello on load and one on the click, to the prod Hive (the dev Hives get one each too).
+    expect(
+      parent.postMessage.mock.calls.filter(([, origin]) => origin === HIVE_ORIGIN),
+    ).toHaveLength(2);
     hivePasses();
     await vi.waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(signInHeld()).toBe(false));

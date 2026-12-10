@@ -377,7 +377,10 @@ describe("Tabs", () => {
 
       expect(drawn[0]).toBe("breeding");
       expect(drawn).not.toContain("overview");
-      expect(screen.getByRole("tab", { name: "Breeding" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tab", { name: "Breeding" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
     } finally {
       window.history.replaceState(null, "", "/");
     }

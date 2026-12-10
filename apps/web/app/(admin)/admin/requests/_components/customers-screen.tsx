@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
 import type { Contact, Ulid } from "@galaxy-farm/core";
+import { ownerDropDay } from "@galaxy-farm/module-cattle";
 import {
   Button,
   Callout,
@@ -401,6 +402,7 @@ function AddToGroupSheet({
           cows={cows}
           straws={straws}
           defaultDrop={field(defaultDrop)}
+          {...(group === undefined ? {} : { ownerDropDay: field(ownerDropDay(group)) })}
           defaultHead={Math.max(1, cows.filter((cow) => cow.defaultOn).length)}
           defaultService={ask.service}
           showReply
