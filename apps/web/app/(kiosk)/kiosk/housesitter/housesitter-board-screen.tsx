@@ -4,7 +4,6 @@ import { useMemo } from "react";
 
 import { PageBody } from "@galaxy-farm/ui";
 import {
-  choreDaySheet,
   choreProgress,
   type Animal,
   type ChoreTemplate,
@@ -31,9 +30,8 @@ import { HousesitterGuide } from "@/app/(kiosk)/kiosk/housesitter/housesitter-gu
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { PeopleNames } from "@/lib/people-names";
 import { guideForSitter } from "@/lib/care-guide-selection";
-import { eggChoresFor } from "@/lib/egg-chores";
-import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import { useRecords } from "@/lib/local/use-records";
+import { sitterDaySheet } from "@/lib/sitter-day";
 
 /**
  * Housesitter Mode (spec §4.4, §5.10).
@@ -70,35 +68,18 @@ export function HousesitterBoardScreen({
   const guide = guideForSitter(store.guides);
   const now = useMemo(() => new Date(), []);
   const trip = useMemo(() => currentTrip(store.trips, now), [store.trips, now]);
-  const today = useMemo(() => {
-    // Feeding rides the plans rather than a template written beside them —
-    // the same derivation the admin day sheet makes, so the two agree.
-    const derived = [
-      ...feedingChoresFor(
-        store.plans,
-        feedingChoreText({ zones: store.zones, feeds: store.feeds, propertyId }),
+  // Feeding rides the plans and the egg round rides the flocks (§2, §5.4):
+  // the same derivation the sitter's own page makes, so the two agree.
+  const { tasks, templates, plans, zones, feeds, flocks, flockAdjustments } = store;
+  const today = useMemo(
+    () =>
+      sitterDaySheet(
+        { propertyId, tasks, templates, plans, zones, feeds, flocks, flockAdjustments },
         now,
         now,
       ),
-      // The egg round rides the flocks (§5.4), not a template.
-      ...eggChoresFor(
-        { flocks: store.flocks, adjustments: store.flockAdjustments, zones: store.zones },
-        now,
-        now,
-      ),
-    ];
-    return choreDaySheet({ tasks: store.tasks, templates: store.templates, derived }, now, now);
-  }, [
-    store.tasks,
-    store.templates,
-    store.plans,
-    store.zones,
-    store.feeds,
-    store.flocks,
-    store.flockAdjustments,
-    propertyId,
-    now,
-  ]);
+    [propertyId, tasks, templates, plans, zones, feeds, flocks, flockAdjustments, now],
+  );
 
   const progress = choreProgress(today);
 

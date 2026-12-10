@@ -24,10 +24,18 @@ import type { PeopleNames } from "@/lib/people-names";
  * says so in one green line.
  *
  * The write goes to a server action and the page re-reads. This surface has no
- * local store — a sitter's device holds nothing (see `lib/sitter-store.ts`) —
- * so unlike the rest of the app there is a round trip here, and the row says
- * so by going busy rather than by pretending it is already done.
+ * local store (a sitter's device holds nothing, see `lib/sitter-store.ts`), so
+ * there is a round trip here. The box still answers the tap at once, as it
+ * does on the owner's Today: a row that grays, waits a second and comes back
+ * unticked reads as "it did not work", and gets tapped again. If the save
+ * fails the tick is taken back and the row says why.
  */
+
+/** A tick this device made that the page's own data does not show yet. */
+interface LocalTick {
+  readonly done: boolean;
+  readonly at: Date;
+}
 
 /**
  * In the sitter's zone, stated rather than assumed: this is also drawn on the
@@ -108,9 +116,43 @@ export function SitterChores({
   readonly names?: Promise<PeopleNames> | undefined;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [busyId, setBusyId] = useState<string | undefined>();
+  const [, startTransition] = useTransition();
+  const [ticks, setTicks] = useState<ReadonlyMap<string, LocalTick>>(new Map());
   const [error, setError] = useState<string | undefined>();
+
+  // What the screen shows: the page's rows, with this device's own ticks laid
+  // over them until the page has caught up (or for good, if a refresh fails
+  // and the last page that loaded is all there is).
+  const agrees = (entry: ChoreEntry, tick: LocalTick) =>
+    tick.done === (entry.completedAt !== undefined);
+  const shown = entries.map((entry): ChoreEntry => {
+    const tick = ticks.get(entry.id);
+    if (tick === undefined || agrees(entry, tick)) return entry;
+    if (!tick.done) {
+      return Object.fromEntries(
+        Object.entries(entry).filter(([key]) => key !== "completedAt" && key !== "completedBy"),
+      ) as unknown as ChoreEntry;
+    }
+    return {
+      ...entry,
+      completedAt: tick.at,
+      ...(actorId === undefined ? {} : { completedBy: actorId }),
+    };
+  });
+
+  // A tick the page now shows for itself is dropped, so that a later change
+  // from somewhere else (the owner un-ticking it) is not painted over.
+  const [seen, setSeen] = useState(entries);
+  if (seen !== entries) {
+    setSeen(entries);
+    const waiting = new Map(
+      [...ticks].filter(([id, tick]) => {
+        const entry = entries.find((candidate) => candidate.id === id);
+        return entry !== undefined && !agrees(entry, tick);
+      }),
+    );
+    if (waiting.size !== ticks.size) setTicks(waiting);
+  }
 
   const zoneName = (id: Ulid | undefined) =>
     id === undefined ? undefined : zones.find((zone) => zone.id === id)?.name;
@@ -118,13 +160,14 @@ export function SitterChores({
   const wall = wallClock(day, timeZone);
   const screenDay = `${wall.getFullYear()}-${String(wall.getMonth() + 1).padStart(2, "0")}-${String(wall.getDate()).padStart(2, "0")}`;
 
-  const progress = choreProgress(entries);
-  const open = entries.filter((entry) => entry.completedAt === undefined);
-  const done = entries.filter((entry) => entry.completedAt !== undefined);
+  const progress = choreProgress(shown);
+  const open = shown.filter((entry) => entry.completedAt === undefined);
+  const done = shown.filter((entry) => entry.completedAt !== undefined);
 
   function toggle(entry: ChoreEntry) {
+    const next = entry.completedAt === undefined;
     setError(undefined);
-    setBusyId(entry.id);
+    setTicks((before) => new Map(before).set(entry.id, { done: next, at: new Date() }));
 
     startTransition(async () => {
       const result = await setChoreDone({
@@ -140,15 +183,20 @@ export function SitterChores({
         // sitter's zone, as an absolute instant, so the server reads back the
         // same day rather than reinterpreting a bare date in its own zone.
         day: zonedNoon(screenDay, timeZone).toISOString(),
-        done: entry.completedAt === undefined,
-      });
+        done: next,
+      }).catch(() => ({ ok: false as const, error: "No signal. Try again in a moment." }));
 
-      setBusyId(undefined);
       if (result.ok) {
         router.refresh();
         return;
       }
-      setError(result.error);
+      // Taken back, and said: the box must not claim a tick the farm never got.
+      setTicks((before) => {
+        const after = new Map(before);
+        after.delete(entry.id);
+        return after;
+      });
+      setError(`"${entry.title}" was not saved. ${result.error}`);
     });
   }
 
@@ -198,17 +246,11 @@ export function SitterChores({
           // The whole row is the label, so the target is the line and not a
           // 28px box — the hand doing the ticking is often in a glove. A real
           // checkbox underneath: announced as one, and Space toggles it.
-          <label
-            className={[
-              "flex min-h-[64px] cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-canvas",
-              pending && busyId === entry.id ? "opacity-60" : "",
-            ].join(" ")}
-          >
+          <label className="flex min-h-[64px] cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-canvas">
             <input
               type="checkbox"
               className="peer sr-only"
               checked={finished}
-              disabled={pending && busyId === entry.id}
               onChange={() => toggle(entry)}
             />
             {face}
@@ -224,7 +266,7 @@ export function SitterChores({
     <section aria-labelledby="sitter-today" className="flex min-w-0 flex-col gap-2.5">
       <h2 id="sitter-today" className="gf-label">
         Today
-        {entries.length === 0 ? "" : progress.open === 0 ? " · done" : ` · ${progress.open} to do`}
+        {shown.length === 0 ? "" : progress.open === 0 ? " · done" : ` · ${progress.open} to do`}
         {mayTick ? "" : " · read-only"}
       </h2>
 
