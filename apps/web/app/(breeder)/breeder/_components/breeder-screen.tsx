@@ -5,10 +5,17 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentProps } from "react";
 
-import { Button, StatusChip, useHashSearch } from "@galaxy-farm/ui";
+import { Button, Callout, Modal, StatusChip, useHashSearch, useToast } from "@galaxy-farm/ui";
 
-import { logHeat, markBred, planBull, tickFeeding } from "@/app/(breeder)/breeder/_actions";
+import {
+  logHeat,
+  markBred,
+  planBull,
+  tickFeeding,
+  undoHeat,
+} from "@/app/(breeder)/breeder/_actions";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { AfterMount } from "@/lib/device-clock";
 
 import { BullPicker } from "./bull-picker";
@@ -18,6 +25,12 @@ import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format"
  * The breeder's page, in the order he works it: who to breed now, then
  * logging a heat by tag, then the group's feeding. Big type, plain words,
  * one tap for each thing.
+ *
+ * Tapping a tag opens her choices in a sheet at the bottom of the screen,
+ * where his thumb is, and "Bred" opens the bull list the same way (audit G1).
+ * What he did is confirmed in a toast at the bottom edge, with Undo for a heat
+ * (G2). A row is her tag and the one name the farm calls her by; her owner is
+ * the heading over the bunch (G3).
  */
 
 const PHASE_WORDS = {
@@ -58,20 +71,15 @@ export function BreederScreen(props: ComponentProps<typeof BreederScreenBody>) {
 
 function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
   const router = useRouter();
+  const { show } = useToast();
   const [pending, start] = useTransition();
-  const [picked, setPicked] = useState<string | undefined>(undefined);
-  const [said, setSaid] = useState<{ text: string; bad?: boolean } | undefined>(undefined);
-  const [choosing, setChoosing] = useState<
-    | {
-        readonly id: string;
-        readonly mode: "breed" | "plan";
-        /** Where it was opened, so one cow never gets two pickers. */
-        readonly from: "heat" | "visit" | "card";
-      }
+  // One sheet at a time: her heat choices, or the bull list for breeding or planning.
+  const [sheet, setSheet] = useState<
+    | { readonly kind: "heat"; readonly id: string }
+    | { readonly kind: "bull"; readonly id: string; readonly mode: "breed" | "plan" }
     | undefined
   >(undefined);
 
-  const cow = view.cows.find((candidate) => candidate.id === picked);
   // Ours first, then each owner's bunch: two owners can both have a 12.
   const [query, setQuery] = useHashSearch("q");
   const byOwner = new Map<string, BreederView["cows"][number][]>();
@@ -100,50 +108,54 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
   const cowFor = (id: string): BreederCow | undefined =>
     view.cows.find((candidate) => candidate.id === id) ??
     view.visits.flatMap((visit) => visit.cows).find((candidate) => candidate.id === id);
+  const sheetCow = sheet === undefined ? undefined : cowFor(sheet.id);
 
-  /** The bull picker for one cow, in place under her. */
-  function picker(id: string, tag: string, from: "heat" | "visit" | "card") {
-    if (choosing?.id !== id || choosing.from !== from) return null;
-    const found = cowFor(id) ?? { id: id as BreederCow["id"], tag, label: tag };
-    return (
-      <BullPicker
-        cow={found}
-        tank={view.tank}
-        mode={choosing.mode}
-        pending={pending}
-        onCancel={() => setChoosing(undefined)}
-        onSubmit={(choice) =>
-          choosing.mode === "plan"
-            ? run(
-                () => planBull({ animalId: id, ...choice }),
-                choice.strawId === undefined ? `${tag}: plan taken off` : `${tag}: bull planned`,
-              )
-            : run(() => markBred({ animalId: id, ...choice }), `${tag} marked bred`)
-        }
-      />
-    );
-  }
-
-  function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
+  /**
+   * Do it, say so at the bottom edge, and close the sheet. `undo` is offered on
+   * the confirmation when the thing done can be taken back.
+   */
+  function run<R extends { ok: boolean; error?: string }>(
+    action: () => Promise<R>,
+    done: string,
+    undo?: (result: R) => (() => Promise<{ ok: boolean; error?: string }>) | undefined,
+  ) {
     start(async () => {
-      const result = await action();
-      setSaid(
-        result.ok ? { text: done } : { text: result.error ?? "That did not save.", bad: true },
+      const result = await action().catch(
+        () => ({ ok: false, error: "No signal. Try again in a moment." }) as R,
       );
-      if (result.ok) {
-        setPicked(undefined);
-        setChoosing(undefined);
+      if (!result.ok) {
+        show({ message: result.error ?? "That did not save.", tone: "danger" });
+        router.refresh();
+        return;
       }
+      setSheet(undefined);
+      const back = undo?.(result);
+      show({
+        message: done,
+        tone: "success",
+        ...(back === undefined
+          ? {}
+          : { action: { label: "Undo", onAct: () => run(back, "Taken back") } }),
+      });
       router.refresh();
     });
   }
 
-  if (unavailable) {
-    return (
-      <p className="text-density text-ink">
-        The group could not be loaded just now. Try again in a minute.
-      </p>
+  function heat(cow: BreederCow, standing: boolean) {
+    run(
+      () => logHeat({ animalId: cow.id, standing }),
+      `${cow.label}: ${standing ? "standing heat" : "heat patch"} logged`,
+      (result) => {
+        const id = result.id;
+        return id === undefined ? undefined : () => undoHeat({ heatId: id });
+      },
     );
+    // Her "Breed at" card lands at the top of the page: bring it into view.
+    document.getElementById("needs-bred")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+
+  if (unavailable) {
+    return <Callout tone="danger" title="Could not load the group" actions={<TryAgain />} />;
   }
 
   if (view.group === undefined) {
@@ -156,6 +168,9 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
   }
 
   const { group } = view;
+  const batches = [
+    ...new Set(view.needsBred.map((hot) => batchLabel(hot.batchAt, hot.late, new Date()))),
+  ];
 
   return (
     <>
@@ -168,71 +183,54 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
         </p>
       </header>
 
-      {said === undefined ? null : (
-        <p
-          role="status"
-          className={`rounded-density border-2 p-density text-density font-semibold ${
-            said.bad === true ? "border-danger text-danger" : "border-calm text-calm"
-          }`}
-        >
-          {said.text}
-        </p>
-      )}
-
-      <section className="flex flex-col gap-3" aria-labelledby="needs-bred">
-        <h2 id="needs-bred" className="text-ink">
-          Needs bred
-        </h2>
+      {/* One heading a card: "Breed now" or "Breed at 10:00 PM today" says it
+          needs bred, so "Needs bred" is only said when nobody does. */}
+      <section id="needs-bred" className="flex scroll-mt-4 flex-col gap-3" aria-label="Needs bred">
         {view.needsBred.length === 0 ? (
-          <p className="text-density text-muted">Nobody in heat right now.</p>
+          <>
+            <h2 className="text-ink">Needs bred</h2>
+            <p className="text-density text-muted">Nobody in heat right now.</p>
+          </>
         ) : (
           <div className="flex flex-col gap-4">
-            {[
-              ...new Set(
-                view.needsBred.map((hot) => batchLabel(hot.batchAt, hot.late, new Date())),
-              ),
-            ].map((heading) => (
+            {batches.map((heading) => (
               <div key={heading} className="flex flex-col gap-2">
-                <h3 className="text-density font-semibold text-ink" suppressHydrationWarning>
+                <h2 className="text-ink" suppressHydrationWarning>
                   {heading}
-                </h3>
+                </h2>
                 <ul className="flex flex-col gap-3">
                   {view.needsBred
                     .filter((hot) => batchLabel(hot.batchAt, hot.late, new Date()) === heading)
                     .map((hot) => (
-                      <li key={hot.id} className="flex flex-col gap-2">
-                        <div className="flex flex-col gap-3 rounded-density border-2 border-heat bg-heat-tint p-density">
-                          <span className="flex flex-col">
-                            {ownerOf(hot.id) === undefined ? null : (
-                              <span data-owner className="text-density font-semibold text-ink">
-                                {ownerOf(hot.id)}
-                              </span>
-                            )}
-                            <span className="font-heading text-3xl font-semibold tabular-nums">
-                              {hot.label}
+                      <li
+                        key={hot.id}
+                        className="flex flex-col gap-3 rounded-density border-2 border-heat bg-heat-tint p-density"
+                      >
+                        <span className="flex flex-col">
+                          {ownerOf(hot.id) === undefined ? null : (
+                            <span data-owner className="text-density font-semibold text-ink">
+                              {ownerOf(hot.id)}
                             </span>
-                            <span className="text-density text-ink">
-                              {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
-                            </span>
-                            {sireFor(hot.id) === undefined ? null : (
-                              <span className="text-density text-ink">To {sireFor(hot.id)}</span>
-                            )}
-                          </span>
-                          {choosing?.id === hot.id && choosing.from === "heat" ? null : (
-                            <Button
-                              variant="primary"
-                              className="!min-h-[3.75rem] w-full text-lg"
-                              disabled={pending}
-                              aria-label={`Bred: ${hot.label}`}
-                              onClick={() =>
-                                setChoosing({ id: hot.id, mode: "breed", from: "heat" })
-                              }
-                            >
-                              Bred
-                            </Button>
                           )}
-                        </div>
-                        {picker(hot.id, hot.label, "heat")}
+                          <span className="font-heading text-3xl font-semibold tabular-nums">
+                            {hot.label}
+                          </span>
+                          <span className="text-density text-ink">
+                            {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
+                          </span>
+                          {sireFor(hot.id) === undefined ? null : (
+                            <span className="text-density text-ink">To {sireFor(hot.id)}</span>
+                          )}
+                        </span>
+                        <Button
+                          variant="primary"
+                          className="!min-h-[3.75rem] w-full text-lg"
+                          disabled={pending}
+                          aria-label={`Bred: ${hot.label}`}
+                          onClick={() => setSheet({ kind: "bull", id: hot.id, mode: "breed" })}
+                        >
+                          Bred
+                        </Button>
                       </li>
                     ))}
                 </ul>
@@ -259,31 +257,31 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
           {visit.site === undefined ? null : <p className="text-density text-ink">{visit.site}</p>}
           <ul className="flex flex-col gap-3">
             {visit.cows.map((away) => (
-              <li key={away.id} className="flex flex-col gap-2">
-                <div className="flex flex-col gap-3 rounded-density border-2 border-rule bg-panel p-density">
-                  <span className="flex flex-col">
-                    <span className="font-heading text-3xl font-semibold tabular-nums">
-                      {away.label}
-                    </span>
-                    {away.sire === undefined ? null : (
-                      <span className="text-density text-ink">To {away.sire}</span>
-                    )}
+              <li
+                key={away.id}
+                className="flex flex-col gap-3 rounded-density border-2 border-rule bg-panel p-density"
+              >
+                <span className="flex flex-col">
+                  <span className="font-heading text-3xl font-semibold tabular-nums">
+                    {away.label}
                   </span>
-                  {away.done ? (
-                    <span className="text-density font-semibold text-calm">Bred</span>
-                  ) : choosing?.id === away.id && choosing.from === "visit" ? null : (
-                    <Button
-                      variant="primary"
-                      className="!min-h-[3.75rem] w-full text-lg"
-                      disabled={pending}
-                      aria-label={`Bred: ${away.label}`}
-                      onClick={() => setChoosing({ id: away.id, mode: "breed", from: "visit" })}
-                    >
-                      Bred
-                    </Button>
+                  {away.sire === undefined ? null : (
+                    <span className="text-density text-ink">To {away.sire}</span>
                   )}
-                </div>
-                {picker(away.id, away.label, "visit")}
+                </span>
+                {away.done ? (
+                  <span className="text-density font-semibold text-calm">Bred</span>
+                ) : (
+                  <Button
+                    variant="primary"
+                    className="!min-h-[3.75rem] w-full text-lg"
+                    disabled={pending}
+                    aria-label={`Bred: ${away.label}`}
+                    onClick={() => setSheet({ kind: "bull", id: away.id, mode: "breed" })}
+                  >
+                    Bred
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -311,7 +309,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
               </h3>
               <ul className="flex flex-col gap-2">
                 {cows.map((candidate) => {
-                  const chosen = candidate.id === picked;
+                  const chosen = sheet?.id === candidate.id;
                   // In words as well as color, for sun glare and color blindness.
                   const state =
                     candidate.heat === "standing"
@@ -321,14 +319,13 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                         : candidate.done
                           ? { kind: "done" as const, label: "Bred" }
                           : undefined;
-                  const named = candidate.ours || candidate.owner === undefined;
                   return (
                     <li key={candidate.id}>
                       <button
                         type="button"
-                        aria-pressed={chosen}
+                        aria-haspopup="dialog"
                         aria-label={`${candidate.label}${candidate.secondTag === undefined ? "" : ` and ${candidate.secondTag}`}${state === undefined ? "" : `, ${state.label}`}`}
-                        onClick={() => setPicked(chosen ? undefined : candidate.id)}
+                        onClick={() => setSheet({ kind: "heat", id: candidate.id })}
                         className={[
                           "flex min-h-[4.5rem] w-full items-center gap-3 border-2 bg-panel px-3 py-2 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
                           chosen
@@ -353,25 +350,13 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                             }}
                           />
                         </span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          {named ? (
-                            candidate.label === candidate.tag ? null : (
-                              <span className="truncate text-lg font-semibold">
-                                {candidate.label}
-                              </span>
-                            )
-                          ) : (
-                            <>
-                              <span data-owner className="truncate text-lg font-semibold">
-                                {candidate.owner}
-                              </span>
-                              <span className="truncate text-sm text-muted">{candidate.tag}</span>
-                            </>
-                          )}
+                        {/* One line: the name the "Breed now" card and her sheet
+                            call her by. Her owner is the heading above, and her
+                            tag is the tile, so neither is said again. */}
+                        <span className="min-w-0 flex-1 truncate text-lg font-semibold">
+                          {candidate.label === candidate.tag ? "" : candidate.label}
                         </span>
-                        {chosen ? (
-                          <StatusChip kind="info" label="Picked" className="shrink-0" />
-                        ) : state === undefined ? null : (
+                        {state === undefined ? null : (
                           <StatusChip kind={state.kind} label={state.label} className="shrink-0" />
                         )}
                       </button>
@@ -382,63 +367,14 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
             </div>
           ))}
         </div>
-        {cow === undefined ? null : (
-          <div className="flex flex-col gap-2 rounded-density border-2 border-action bg-panel p-density">
-            <p className="font-heading text-3xl font-semibold">{cow.label}</p>
-            <p className="text-density text-ink">
-              {cow.sire === undefined ? "No bull planned yet." : `Planned: ${cow.sire}`}
-            </p>
-            <Button
-              variant="primary"
-              block
-              disabled={pending}
-              onClick={() =>
-                run(
-                  () => logHeat({ animalId: cow.id, standing: true }),
-                  `${cow.label}: standing heat logged`,
-                )
-              }
-            >
-              Seen standing
-            </Button>
-            <Button
-              block
-              disabled={pending}
-              onClick={() =>
-                run(
-                  () => logHeat({ animalId: cow.id, standing: false }),
-                  `${cow.label}: heat patch logged`,
-                )
-              }
-            >
-              Heat patch rubbed
-            </Button>
-            <Button
-              block
-              disabled={pending}
-              onClick={() => setChoosing({ id: cow.id, mode: "breed", from: "card" })}
-            >
-              Bred her
-            </Button>
-            <Button
-              block
-              disabled={pending}
-              onClick={() => setChoosing({ id: cow.id, mode: "plan", from: "card" })}
-            >
-              {cow.sire === undefined ? "Plan her bull" : "Change her bull"}
-            </Button>
-            {picker(cow.id, cow.label, "card")}
-          </div>
-        )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="feed">
-        <h2 id="feed" className="text-ink">
-          Feed
-        </h2>
-        {view.feedings.length === 0 ? (
-          <p className="text-density text-muted">No feeding set up for the group today.</p>
-        ) : (
+      {/* No feeding set up is nothing for him to do, so nothing is said of it. */}
+      {view.feedings.length === 0 ? null : (
+        <section className="flex flex-col gap-3" aria-labelledby="feed">
+          <h2 id="feed" className="text-ink">
+            Feed
+          </h2>
           <ul className="flex flex-col gap-3">
             {view.feedings.map((feeding) => (
               <li
@@ -466,8 +402,75 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
+
+      {sheet?.kind === "heat" && sheetCow !== undefined ? (
+        <Modal
+          title={sheetCow.label}
+          description={
+            sheetCow.sire === undefined ? "No bull planned yet." : `Planned: ${sheetCow.sire}`
+          }
+          onClose={() => setSheet(undefined)}
+        >
+          <Button
+            variant="primary"
+            block
+            className="!min-h-[3.75rem] text-lg"
+            busy={pending}
+            onClick={() => heat(sheetCow, true)}
+          >
+            Seen standing
+          </Button>
+          <Button block disabled={pending} onClick={() => heat(sheetCow, false)}>
+            Heat patch rubbed
+          </Button>
+          <Button
+            block
+            disabled={pending}
+            onClick={() => setSheet({ kind: "bull", id: sheetCow.id, mode: "breed" })}
+          >
+            Bred her
+          </Button>
+          <Button
+            block
+            disabled={pending}
+            onClick={() => setSheet({ kind: "bull", id: sheetCow.id, mode: "plan" })}
+          >
+            {sheetCow.sire === undefined ? "Plan her bull" : "Change her bull"}
+          </Button>
+        </Modal>
+      ) : null}
+
+      {sheet?.kind === "bull" && sheetCow !== undefined ? (
+        <Modal
+          // Keyed by cow and purpose, so the picker starts from her own plan.
+          key={`${sheet.id}-${sheet.mode}`}
+          title={sheet.mode === "plan" ? `Bull for ${sheetCow.label}` : `Breed ${sheetCow.label}`}
+          onClose={() => setSheet(undefined)}
+        >
+          <BullPicker
+            cow={sheetCow}
+            tank={view.tank}
+            mode={sheet.mode}
+            pending={pending}
+            onCancel={() => setSheet(undefined)}
+            onSubmit={(choice) =>
+              sheet.mode === "plan"
+                ? run(
+                    () => planBull({ animalId: sheet.id, ...choice }),
+                    choice.strawId === undefined
+                      ? `${sheetCow.label}: plan taken off`
+                      : `${sheetCow.label}: bull planned`,
+                  )
+                : run(
+                    () => markBred({ animalId: sheet.id, ...choice }),
+                    `${sheetCow.label} marked bred`,
+                  )
+            }
+          />
+        </Modal>
+      ) : null}
     </>
   );
 }

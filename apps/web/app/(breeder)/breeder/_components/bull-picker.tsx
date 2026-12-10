@@ -11,6 +11,10 @@ import type { BreederCow, BreederStraw } from "@/lib/breeder-store";
  * Picking her bull, for breeding her now or planning ahead. Big rows to tap,
  * the planned bull first, and only the canes she can have: ours, and her own
  * owner's. A note is there for whatever does not fit, and never required.
+ *
+ * Drawn inside a sheet. The list runs the sheet's height with no box of its
+ * own to scroll; the search holds to the top and the button that saves holds
+ * to the bottom, so "Bred to" is on screen from the first tap (audit B25).
  */
 
 const SEARCH_FROM = 8;
@@ -25,6 +29,8 @@ export function BullPicker({
 }: {
   readonly cow: Pick<BreederCow, "id" | "tag" | "ownerId" | "strawId" | "sire"> & {
     readonly label?: string | undefined;
+    /** Her owner's name, to say whose a customer's straws are. */
+    readonly owner?: string | undefined;
   };
   readonly tank: readonly BreederStraw[];
   readonly mode: "breed" | "plan";
@@ -66,13 +72,13 @@ export function BullPicker({
 
   return (
     <div
-      className="flex flex-col gap-3 rounded-density border-2 border-action bg-panel p-density"
+      className="flex flex-col gap-3"
       role="group"
-      aria-labelledby={`${id}-title`}
+      // The sheet it sits in carries the same words as its title.
+      aria-label={
+        mode === "plan" ? `Bull for ${cow.label ?? cow.tag}` : `Breed ${cow.label ?? cow.tag}`
+      }
     >
-      <p id={`${id}-title`} className="font-heading text-3xl font-semibold text-ink">
-        {mode === "plan" ? `Bull for ${cow.label ?? cow.tag}` : `Breed ${cow.label ?? cow.tag}`}
-      </p>
       {hers.length === 0 ? (
         <p className="text-density text-muted">
           {cow.sire === undefined
@@ -82,7 +88,7 @@ export function BullPicker({
       ) : (
         <>
           {hers.length < SEARCH_FROM ? null : (
-            <div className="flex flex-col gap-1">
+            <div className="sticky top-0 z-10 flex flex-col gap-1 bg-panel pb-2">
               <label htmlFor={`${id}-find`} className="text-density font-semibold text-ink">
                 Find a bull
               </label>
@@ -95,7 +101,7 @@ export function BullPicker({
               />
             </div>
           )}
-          <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto" aria-label="Bulls">
+          <ul className="flex flex-col gap-2" aria-label="Bulls">
             {shown.map((straw) => {
               const on = straw.id === chosen;
               return (
@@ -124,7 +130,14 @@ export function BullPicker({
                         ) : null}
                       </span>
                       <span className="text-sm text-muted">
-                        {[straw.ownerId === undefined ? "Ours" : "Hers", straw.where]
+                        {[
+                          straw.ownerId === undefined
+                            ? "Ours"
+                            : cow.owner === undefined || cow.owner === "Ours"
+                              ? "Her owner's"
+                              : `${cow.owner}'s`,
+                          straw.where,
+                        ]
                           .filter(Boolean)
                           .join(", ")}
                       </span>
@@ -167,7 +180,7 @@ export function BullPicker({
         )
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-rule bg-panel py-3">
         <Button
           variant="primary"
           disabled={pending}

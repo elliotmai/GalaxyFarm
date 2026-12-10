@@ -69,7 +69,8 @@ const GROUP = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5G01",
   propertyId: PROPERTY,
   name: "June group",
-  startsOn: new Date("2026-12-02T12:00:00Z"),
+  // Day 0, a protocol day, whenever the test runs: the run sheet's day.
+  startsOn: new Date(),
   animalIds: [],
   createdAt: new Date("2026-11-20"),
   updatedAt: new Date("2026-11-20"),
@@ -142,6 +143,18 @@ describe("the breeding group's default view", () => {
     render(view());
 
     expect(screen.getByRole("tab", { name: "Run sheet" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens on Heats through heat watch and breeding days, before any heat is on file", () => {
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3600_000);
+    stored.current = {
+      ...allSettled(),
+      breedingGroups: settled([{ ...GROUP, startsOn: eightDaysAgo }]),
+    };
+
+    render(view());
+
+    expect(screen.getByRole("tab", { name: "Heats" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("draws the view the address names on the first render, not the default", () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { DotsThree } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 
 import {
@@ -8,7 +10,6 @@ import {
   Modal,
   PageBody,
   PageHeader,
-  Select,
   Tabs,
   TextInput,
   useToast,
@@ -42,6 +43,9 @@ const PHASE_WORDS: Readonly<Record<GroupPhase, string>> = {
 export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId: Ulid }) {
   const [chosenId, setChosenId] = useState<Ulid | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  // The other groups and "New group", behind one button: they are needed a few
+  // times a season, and as a row of their own they pushed the tags down a screen.
+  const [menu, setMenu] = useState(false);
   const api = useGroup(propertyId, actorId, chosenId);
   const { group, facts } = api;
 
@@ -67,20 +71,22 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
           title={group?.name ?? "Breeding group"}
           subtitle={subtitle}
           actions={
-            <span className="flex flex-wrap items-end gap-2">
-              {others.length > 1 && group !== undefined ? (
-                <Select
-                  label="Group"
-                  hideLabel
-                  value={group.id}
-                  onChange={(event) => setChosenId(event.target.value as Ulid)}
-                  options={others.map((candidate) => ({
-                    value: candidate.id,
-                    label: candidate.name,
-                  }))}
-                />
-              ) : null}
-              <Button onClick={() => setCreating(true)}>New group</Button>
+            <span className="flex items-center gap-1">
+              {/* The log was a tab row of its own above this page (audit B2). */}
+              <Link
+                href="/admin/cattle/breeding"
+                className="inline-flex min-h-target items-center px-2 text-sm font-semibold text-action underline-offset-4 hover:underline"
+              >
+                Breeding log
+              </Link>
+              <Button
+                variant="ghost"
+                aria-haspopup="dialog"
+                aria-label="Other groups, and start a new group"
+                onClick={() => setMenu(true)}
+              >
+                <DotsThree aria-hidden size={24} weight="bold" />
+              </Button>
             </span>
           }
         />
@@ -103,8 +109,10 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
             // The default depends on the day's data, so every choice is written.
             writeDefault
             defaultTab={
-              // The run sheet opens unless a cow needs breeding right now; then Heats first.
-              facts !== undefined &&
+              // Heats on the days the job is "tap a tag, say what you saw": heat
+              // watch and breeding days, and any time a cow needs breeding now.
+              // The run sheet on protocol days.
+              ["heat_watch", "breeding"].includes(phaseOf(group, new Date()).phase) ||
               catchList(facts, new Date()).some((job) => job.kind === "breed")
                 ? "heats"
                 : "today"
@@ -127,6 +135,39 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
           </Tabs>
         )}
       </div>
+
+      {menu ? (
+        <Modal title="Breeding groups" onClose={() => setMenu(false)}>
+          {others.length < 2 ? null : (
+            <ul className="flex flex-col gap-2">
+              {others.map((candidate) => (
+                <li key={candidate.id}>
+                  <Button
+                    block
+                    variant={candidate.id === group?.id ? "primary" : "secondary"}
+                    aria-pressed={candidate.id === group?.id}
+                    onClick={() => {
+                      setChosenId(candidate.id);
+                      setMenu(false);
+                    }}
+                  >
+                    {candidate.name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button
+            block
+            onClick={() => {
+              setMenu(false);
+              setCreating(true);
+            }}
+          >
+            New group
+          </Button>
+        </Modal>
+      ) : null}
 
       {creating ? (
         <NewGroup

@@ -8,12 +8,13 @@ import type { BreederStraw } from "@/lib/breeder-store";
 import type { Ulid } from "@galaxy-farm/core";
 
 /**
- * The one heat sheet card (redesign: pain 3). Used by the breeding group's
- * heat sheet, and by the cow screens and /admin/cattle/breeding once they
- * adopt it. For one cow: her name, what she is showing (standing, patch, or
- * nothing), the breed-by time (twelve hours after she was first seen), the
- * three things a person does ("Seen standing", "Heat patch rubbed", "Bred her"),
- * the time of it, and the bull picker when "Bred her" is chosen.
+ * The one heat sheet (redesign: pain 3), as the body of the bottom sheet that
+ * opens when a tag is tapped (audit A1): the choices appear where the thumb
+ * is, not under the last row of the grid. For one cow: what she is showing
+ * (standing, patch, or nothing), the breed-by time (twelve hours after she
+ * was first seen), the three things a person does ("Seen standing", "Heat
+ * patch rubbed", "Bred her"), the time of it, and the bull picker when "Bred
+ * her" is chosen. The sheet's title names her.
  *
  * "Bred her" with no bull stays as it is: the picker's "Mark bred" needs no
  * straw. Plain props: the caller reads the records and does the writes.
@@ -24,13 +25,12 @@ export interface HeatCardCow {
   /** The cow's name as the farm says it, for the title and the picker. */
   readonly label: string;
   readonly ownerId?: Ulid | undefined;
+  /** Her owner's name, for the picker's "Bob Waller's straws". */
+  readonly ownerName?: string | undefined;
 }
 
 export interface HeatCardProps {
   readonly cow: HeatCardCow;
-  /** The title line: "Waller 52" or "Andromeda 6001A". */
-  readonly title: string;
-  readonly ours?: boolean | undefined;
   /** What she is showing now, from `openHeat`; undefined when she is not in heat. */
   readonly signs: LiveHeat | undefined;
   /** The bull planned for her, if any. */
@@ -55,8 +55,6 @@ export function breedBy(signs: LiveHeat): Date {
 
 export function HeatCard({
   cow,
-  title,
-  ours,
   signs,
   planned,
   tank,
@@ -77,19 +75,11 @@ export function HeatCard({
         : `Heat patch rubbed ${formatClock(signs.first)}`;
 
   return (
-    <div className="flex flex-col gap-density rounded-density border-2 border-action bg-panel p-density">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-heading text-2xl font-semibold text-ink">
-          {title}
-          {ours ? (
-            <span className="ml-3 align-middle text-sm font-semibold text-muted">Ours</span>
-          ) : null}
-        </p>
-        <p className="text-sm text-ink">
-          {sign}
-          {signs === undefined ? null : <> · breed by {formatClock(breedBy(signs))}</>}
-        </p>
-      </div>
+    <div className="flex flex-col gap-density">
+      <p className="text-sm text-ink">
+        {sign}
+        {signs === undefined ? null : <> · breed by {formatClock(breedBy(signs))}</>}
+      </p>
       {choosing ? null : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Button variant="primary" block busy={busy} onClick={() => onHeat("standing")}>
@@ -116,6 +106,7 @@ export function HeatCard({
             id: cow.id,
             label: cow.label,
             ...(cow.ownerId === undefined ? {} : { ownerId: cow.ownerId }),
+            ...(cow.ownerName === undefined ? {} : { ownerName: cow.ownerName }),
             strawId: planned?.strawId,
             sire: planned?.sire,
           }}

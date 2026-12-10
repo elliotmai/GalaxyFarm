@@ -115,6 +115,9 @@ function SectionTabs() {
   const groups = VIEW_GROUPS[section.href];
   const view = subs.find((sub) => sub.href === pathname);
   if (view === undefined) return null;
+  // The breeding group is worked standing in a pen: its header links to the
+  // log, so the two-tab row is not spent above the tags (audit B2).
+  if (pathname === "/admin/cattle/group") return null;
 
   if (groups === undefined) {
     return (

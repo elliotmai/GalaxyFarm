@@ -11,6 +11,7 @@ import {
   breederMarkBred,
   breederPlanBull,
   breederTickFeeding,
+  breederUndoHeat,
 } from "@/lib/breeder-store";
 import {
   addNote,
@@ -67,7 +68,7 @@ export async function logHeat(input: {
   animalId: string;
   standing: boolean;
   at?: string;
-}): Promise<BreederActionResult> {
+}): Promise<BreederActionResult & { readonly id?: string }> {
   const who = await breeder();
   if (who === undefined) return { ok: false, error: REFUSED };
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
@@ -77,6 +78,23 @@ export async function logHeat(input: {
     animalId: input.animalId,
     observedAt: when(input.at),
     standing: input.standing === true,
+  });
+  revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
+  // The id is what the confirmation's Undo hands back.
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.reason };
+}
+
+/** The Undo on "standing heat logged": takes back a heat logged a moment ago. */
+export async function undoHeat(input: { heatId: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.heatId)) return { ok: false, error: "That heat is not on file." };
+  const result = await breederUndoHeat({
+    propertyId: who.actor.propertyId,
+    deviceId: who.deviceId,
+    by: who.actor.id,
+    heatId: input.heatId,
   });
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");

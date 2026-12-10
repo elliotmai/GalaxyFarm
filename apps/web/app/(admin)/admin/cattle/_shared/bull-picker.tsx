@@ -12,9 +12,12 @@ import type { BreederStraw } from "@/lib/breeder-store";
  * The one bull picker (redesign: pain 3). Used by the breeding group's heat
  * sheet, the cow screens and the breeding log. Two ways to use it:
  *
- * - Self-contained (`onSubmit` given): the heat sheet's "Mark bred". A cow, her
- *   straws (Planned, Hers, Ours), a note and the button that saves. A bull is
- *   optional: "Mark bred" with none picked is the same as today.
+ * - Self-contained (`onSubmit` given): the heat sheet's "Mark bred", drawn
+ *   inside a sheet that already names the cow. Her straws (Planned, her
+ *   owner's, Ours) run the sheet's full height with no box of their own to
+ *   scroll; the search stays at the top and the button that saves stays at the
+ *   bottom (audit B12, B25). A bull is optional: "Mark bred" with none picked
+ *   saves without one.
  * - Embedded (no `onSubmit`): one field inside someone else's form, the breeding
  *   log's sire. The caller passes the options it already builds (the tank for
  *   AI, bulls here and ancestors on the papers, per method), owns the value, and
@@ -33,6 +36,8 @@ export interface BullPickerCow {
   /** The cow's name as the farm says it, for the title. */
   readonly label: string;
   readonly ownerId?: string | undefined;
+  /** Her owner's name, to head their straws: "Bob Waller's straws". */
+  readonly ownerName?: string | undefined;
   /** The straw planned for her, if any. */
   readonly strawId?: string | undefined;
   /** The bull planned for her, by name, when it is not in the tank. */
@@ -124,7 +129,8 @@ export function pickerRows({
   const straw = (entry: BreederStraw, section: string): PickerRow => ({
     value: `${STRAW}${entry.id}`,
     name: entry.sireName,
-    sub: [entry.ownerId === undefined ? "Ours" : "Hers", entry.where].filter(Boolean).join(", "),
+    // Whose it is heads the section; the row says where in the tank.
+    sub: entry.where,
     end: `${entry.strawsOnHand} left`,
     section,
     search: `${entry.sireName} ${entry.where ?? ""}`,
@@ -132,7 +138,12 @@ export function pickerRows({
 
   return [
     ...planned.map((entry) => straw(entry, "Planned")),
-    ...hers.map((entry) => straw(entry, "Hers")),
+    ...hers.map((entry) =>
+      straw(
+        entry,
+        cow?.ownerName === undefined ? "Her owner's straws" : `${cow.ownerName}'s straws`,
+      ),
+    ),
     ...ours.map((entry) => straw(entry, "Ours")),
     ...options.map((option): PickerRow => ({
       value: option.value,
@@ -271,21 +282,17 @@ export function BullPicker({
 
   return (
     <div
-      className={
-        embedded
-          ? "flex flex-col gap-2"
-          : "flex flex-col gap-3 rounded-density border-2 border-action bg-panel p-density"
-      }
+      className={embedded ? "flex flex-col gap-2" : "flex flex-col gap-3"}
       role="group"
-      aria-labelledby={heading === undefined ? undefined : `${id}-title`}
+      // On its own it sits in a sheet whose title already names the cow.
+      {...(heading === undefined
+        ? {}
+        : embedded
+          ? { "aria-labelledby": `${id}-title` }
+          : { "aria-label": heading })}
     >
-      {heading === undefined ? null : (
-        <p
-          id={`${id}-title`}
-          className={
-            embedded ? "font-semibold text-ink" : "font-heading text-2xl font-semibold text-ink"
-          }
-        >
+      {heading === undefined || !embedded ? null : (
+        <p id={`${id}-title`} className="font-semibold text-ink">
           {heading}
         </p>
       )}
@@ -325,7 +332,13 @@ export function BullPicker({
       ) : (
         <>
           {rows.length < SEARCH_FROM ? null : (
-            <div className="flex flex-col gap-1">
+            <div
+              className={
+                embedded
+                  ? "flex flex-col gap-1"
+                  : "sticky top-0 z-10 flex flex-col gap-1 bg-panel pb-2"
+              }
+            >
               <label htmlFor={`${id}-find`} className="font-semibold text-ink">
                 Find a bull
               </label>
@@ -339,7 +352,13 @@ export function BullPicker({
               />
             </div>
           )}
-          <div className="flex max-h-96 flex-col gap-4 overflow-y-auto" aria-label="Bulls">
+          <div
+            // In a form the list keeps to a box; in its own sheet the sheet scrolls.
+            className={
+              embedded ? "flex max-h-96 flex-col gap-4 overflow-y-auto" : "flex flex-col gap-4"
+            }
+            aria-label="Bulls"
+          >
             {sections.map((group) => (
               <section
                 key={group.title}
@@ -424,7 +443,9 @@ export function BullPicker({
       ) : null}
 
       {submit === undefined ? null : (
-        <div className="flex flex-wrap items-center gap-3">
+        // Held at the bottom of the sheet, so the button that saves is on
+        // screen from the first tap however long the tank is.
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-rule bg-panel py-3">
           <Button
             variant="primary"
             disabled={pending}

@@ -732,7 +732,7 @@ function OfficeDashBody({
 
       {sheet?.kind === "bull" ? (
         <Modal
-          title={sheet.mode === "plan" ? "Plan her bull" : "Mark bred"}
+          title={sheet.mode === "plan" ? `Bull for ${sheet.tag}` : `Breed ${sheet.tag}`}
           onClose={() => setSheet(undefined)}
         >
           <BullPicker

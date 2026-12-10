@@ -130,8 +130,11 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
   if (group === undefined || facts === undefined) return null;
 
   const now = new Date();
-  const { day } = phaseOf(group, now);
+  const { day, phase } = phaseOf(group, now);
   if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return null;
+  // On the days the job is "tap a tag, say what you saw", the card goes
+  // straight to the tags: a heat is logged in three taps from Today (audit B2).
+  const heatCheck = phase === "heat_watch" || phase === "breeding";
 
   const head = facts.animals.length;
   const bred = facts.breedings.filter((record) => record.groupId === group.id).length;
@@ -147,10 +150,10 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
       title={group.name}
       actions={
         <Link
-          href="/admin/cattle/group"
+          href={heatCheck ? "/admin/cattle/group#heats" : "/admin/cattle/group"}
           className="inline-flex min-h-target items-center gap-1 text-sm font-semibold text-action-ink underline-offset-4 hover:underline"
         >
-          Open run sheet
+          {heatCheck ? "Heat check" : "Open run sheet"}
           <CaretRight aria-hidden size={16} weight="bold" />
         </Link>
       }

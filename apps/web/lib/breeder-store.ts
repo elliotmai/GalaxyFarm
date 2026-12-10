@@ -44,7 +44,7 @@ import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { ownerNamesOf } from "@/lib/cattle-names";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { database } from "@/lib/credential-store";
-import { writeRecords } from "@/lib/server-write";
+import { tombstoned, writeRecords } from "@/lib/server-write";
 import { offWallClock, onWallClock, wallClock } from "@/lib/farm-time";
 import { farmTimeZone, feedingOccurrences, tickChore } from "@/lib/sitter-store";
 
@@ -589,6 +589,49 @@ export async function breederLogHeat(
     return { ok: false, reason: "That heat could not be saved." };
   }
   return create(db, input.propertyId, input.deviceId, "heatRecords", record, now);
+}
+
+/** How long a heat he logged can be taken back from his page. */
+const UNDO_HEAT_MS = 10 * 60_000;
+
+/**
+ * Take back a heat just logged: the Undo on his confirmation. Only a heat on a
+ * cow in the running group, and only for a few minutes, so the link cannot be
+ * used to clear the group's heat history.
+ */
+export async function breederUndoHeat(
+  input: { propertyId: Ulid; deviceId: string; by: string; heatId: Ulid },
+  db: Database = database(),
+): Promise<BreederOutcome> {
+  const now = new Date();
+  const heat = await repositoryFor<HeatRecord>(db, "heatRecords").findById(input.heatId);
+  if (heat === undefined || heat.propertyId !== input.propertyId) {
+    return { ok: false, reason: "That heat is not on file." };
+  }
+  // Already taken back (a second tap): the same answer as the first.
+  if (heat.deletedAt !== undefined) return { ok: true, id: heat.id };
+  if (now.getTime() - new Date(heat.createdAt).getTime() > UNDO_HEAT_MS) {
+    return { ok: false, reason: "Too late to take that back here. Ask Eli to fix it." };
+  }
+  if ((await inGroup(input.propertyId, heat.animalId, now, db)) === undefined) {
+    return { ok: false, reason: "That cow is not in the breeding group." };
+  }
+  const saved = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [
+      {
+        entity: "heatRecords",
+        operation: "delete",
+        recordId: heat.id,
+        before: heat,
+        after: tombstoned(heat, input.by, "Undone", now),
+      },
+    ],
+    now,
+  );
+  return saved.ok ? { ok: true, id: heat.id } : { ok: false, reason: saved.error };
 }
 
 export async function breederMarkBred(
