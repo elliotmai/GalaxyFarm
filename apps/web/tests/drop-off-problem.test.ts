@@ -5,7 +5,8 @@ import { groupDropOffSchema } from "@galaxy-farm/module-cattle";
 
 import { dropOffProblem } from "../lib/drop-off-problem";
 
-const ID = (n: number) => `01M94945911MNTBFPNR110PK${String(n).padStart(4, "0")}`.slice(0, 26) as Ulid;
+const ID = (n: number) =>
+  `01M94945911MNTBFPNR110PK${String(n).padStart(4, "0")}`.slice(0, 26) as Ulid;
 
 const base = {
   id: ID(1),

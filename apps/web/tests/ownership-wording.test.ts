@@ -59,7 +59,10 @@ describe("ownershipChangeWording", () => {
       "Gifted to Haney",
     );
     expect(
-      ownershipChangeWording(move({ fromOwnerId: WALLER, toOwnerId: HANEY, reason: "corrected" }), names),
+      ownershipChangeWording(
+        move({ fromOwnerId: WALLER, toOwnerId: HANEY, reason: "corrected" }),
+        names,
+      ),
     ).toBe("Was in the wrong herd, now with Haney");
   });
 });

@@ -16,10 +16,7 @@ import { useFarmName } from "@/lib/branding";
  * `… · farm name` shape the root layout's template gives every other page.
  */
 export function NotFoundTitle({ propertyId }: { readonly propertyId: Ulid }) {
-  const farm = useFarmName(
-    propertyId,
-    process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME,
-  );
+  const farm = useFarmName(propertyId, process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME);
   useEffect(() => {
     const previous = document.title;
     document.title = `Not found · ${farm}`;

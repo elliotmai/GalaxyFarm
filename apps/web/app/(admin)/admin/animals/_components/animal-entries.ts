@@ -130,10 +130,13 @@ export interface ClassChoice {
 }
 
 /** The classes present in these entries, by name, each once. */
-export function classChoices(entries: readonly Pick<AnimalEntry, "classKey" | "kind">[]): ClassChoice[] {
+export function classChoices(
+  entries: readonly Pick<AnimalEntry, "classKey" | "kind">[],
+): ClassChoice[] {
   const byKey = new Map<string, ClassChoice>();
   for (const entry of entries) {
-    if (!byKey.has(entry.classKey)) byKey.set(entry.classKey, { key: entry.classKey, label: entry.kind });
+    if (!byKey.has(entry.classKey))
+      byKey.set(entry.classKey, { key: entry.classKey, label: entry.kind });
   }
   return [...byKey.values()].sort((left, right) =>
     left.label.localeCompare(right.label, undefined, { numeric: true }),
