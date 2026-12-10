@@ -50,10 +50,15 @@ export async function signUp(input: {
   }
   if (phone.length > 40) return { ok: false, error: "That phone number is too long." };
   const when = text(input.preferredOn);
+  const kind = (text(input.kind) || "breeding") as ServiceKind;
   const ask = {
-    kind: (text(input.kind) || "breeding") as ServiceKind,
+    kind,
     headCount: Number(input.headCount),
     preferredOn: /^\d{4}-\d{2}-\d{2}$/.test(when) ? new Date(`${when}T12:00:00Z`) : undefined,
+    // The form does not ask how much of the breeding the farm does, and a
+    // breeding ask needs an answer, so it starts at "Everything here". The
+    // farm changes it when it gets in touch.
+    service: kind === "breeding" ? ("full" as const) : undefined,
   };
   const askProblem = ask.kind === "other" ? "Choose breeding or boarding." : requestProblem(ask);
   if (askProblem !== undefined) return { ok: false, error: askProblem };
