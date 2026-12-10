@@ -72,17 +72,19 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
           subtitle={subtitle}
           actions={
             <span className="flex items-center gap-1">
-              {/* The log was a tab row of its own above this page (audit B2). */}
+              {/* The log was a tab row of its own above this page (audit B2). On a
+                  phone it is in the menu, so the one button fits beside the title
+                  and the tags start a row higher. */}
               <Link
                 href="/admin/cattle/breeding"
-                className="inline-flex min-h-target items-center px-2 text-sm font-semibold text-action underline-offset-4 hover:underline"
+                className="hidden min-h-target items-center px-2 text-sm font-semibold text-action underline-offset-4 hover:underline sm:inline-flex"
               >
                 Breeding log
               </Link>
               <Button
                 variant="ghost"
                 aria-haspopup="dialog"
-                aria-label="Other groups, and start a new group"
+                aria-label="Other groups, a new group, and the breeding log"
                 onClick={() => setMenu(true)}
               >
                 <DotsThree aria-hidden size={24} weight="bold" />
@@ -166,6 +168,12 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
           >
             New group
           </Button>
+          <Link
+            href="/admin/cattle/breeding"
+            className="inline-flex min-h-target items-center justify-center font-semibold text-action underline-offset-4 hover:underline sm:hidden"
+          >
+            Breeding log
+          </Link>
         </Modal>
       ) : null}
 

@@ -142,7 +142,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
 
   return (
     <div className="flex flex-col gap-density">
-      <Section title="Tap a tag" description="Then say what you saw.">
+      {/* One line, not a heading and a line: the tab already says Heats, and
+          the tags are the job, so they start as high as they can (audit B2). */}
+      <section className="flex flex-col gap-3" aria-label="Tap a tag">
+        <p className="text-sm text-muted">Tap a tag, then say what you saw.</p>
         <div className="flex flex-col gap-4">
           {herd.length < SEARCH_FROM ? null : (
             <TagSearch value={query} onChange={setQuery} count={herd.length} shown={shown} />
@@ -220,7 +223,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
             </div>
           ))}
         </div>
-      </Section>
+      </section>
 
       {/* The choices open where the thumb is: a sheet over the page, on a phone
           from the bottom edge. Under the grid they were a screen and a half away. */}

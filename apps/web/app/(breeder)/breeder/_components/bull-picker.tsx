@@ -88,7 +88,7 @@ export function BullPicker({
       ) : (
         <>
           {hers.length < SEARCH_FROM ? null : (
-            <div className="sticky top-0 z-10 flex flex-col gap-1 bg-panel pb-2">
+            <div className="sticky -top-1 z-10 -mx-1 -mt-1 flex flex-col gap-1 border-b border-rule bg-panel px-1 pb-3 pt-1">
               <label htmlFor={`${id}-find`} className="text-density font-semibold text-ink">
                 Find a bull
               </label>
@@ -180,7 +180,7 @@ export function BullPicker({
         )
       ) : null}
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-rule bg-panel py-3">
+      <div className="sticky -bottom-1 z-10 -mx-1 -mb-1 flex flex-wrap items-center gap-3 border-t border-rule bg-panel px-1 pb-4 pt-3">
         <Button
           variant="primary"
           disabled={pending}

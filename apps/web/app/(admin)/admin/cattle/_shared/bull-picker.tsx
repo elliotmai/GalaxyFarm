@@ -336,7 +336,7 @@ export function BullPicker({
               className={
                 embedded
                   ? "flex flex-col gap-1"
-                  : "sticky top-0 z-10 flex flex-col gap-1 bg-panel pb-2"
+                  : "sticky -top-1 z-10 -mx-1 -mt-1 flex flex-col gap-1 border-b border-rule bg-panel px-1 pb-3 pt-1"
               }
             >
               <label htmlFor={`${id}-find`} className="font-semibold text-ink">
@@ -445,7 +445,7 @@ export function BullPicker({
       {submit === undefined ? null : (
         // Held at the bottom of the sheet, so the button that saves is on
         // screen from the first tap however long the tank is.
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-rule bg-panel py-3">
+        <div className="sticky -bottom-1 z-10 -mx-1 -mb-1 flex flex-wrap items-center gap-3 border-t border-rule bg-panel px-1 pb-4 pt-3">
           <Button
             variant="primary"
             disabled={pending}

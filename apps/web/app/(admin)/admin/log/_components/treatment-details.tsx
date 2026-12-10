@@ -261,12 +261,15 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
             options={DOSE_UNITS}
           />
         ) : null}
-        <Select
-          label="Route"
-          value={route}
-          onChange={(event) => setRoute(event.target.value as AdministrationRoute)}
-          options={toOptions(ROUTES)}
-        />
+        {/* Third in the row when the unit is asked for: full width, not half a row alone. */}
+        <div className={chosenMed === undefined ? "col-span-2" : undefined}>
+          <Select
+            label="Route"
+            value={route}
+            onChange={(event) => setRoute(event.target.value as AdministrationRoute)}
+            options={toOptions(ROUTES)}
+          />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-density">
         <Select
