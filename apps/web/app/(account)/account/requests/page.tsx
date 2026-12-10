@@ -5,7 +5,7 @@ import { Callout, EmptyState, StatusChip, buttonClass, type StatusKind } from "@
 
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
 import {
-  GROUP_SERVICE_LABELS,
+  REQUEST_SERVICE_LABELS,
   SERVICE_LABELS,
   STATUS_LABELS,
   type RequestStatus,
@@ -92,7 +92,7 @@ function RequestCard({
         )}
       </div>
       {request.service === undefined ? null : (
-        <p className="text-sm text-muted">Service: {GROUP_SERVICE_LABELS[request.service]}</p>
+        <p className="text-sm text-muted">Service: {REQUEST_SERVICE_LABELS[request.service]}</p>
       )}
       <Steps status={request.status} />
       <p className="text-sm text-muted">

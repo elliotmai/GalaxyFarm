@@ -11,6 +11,7 @@ import {
   type Ulid,
   type Zone,
   type ZoneAssignment,
+  type ZoneType,
 } from "@galaxy-farm/core";
 
 import { penAssignments } from "@galaxy-farm/module-pets";
@@ -21,10 +22,13 @@ import { useSyncEngine } from "@/app/_components/sync-provider";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 
+/** What the board calls a pen. Pastures and stalls count; areas, buildings and coops do not (Eli, 2026-12-10). */
+const PEN_TYPES: readonly ZoneType[] = ["pen", "pasture", "stall"];
+
 /**
  * The Pen Board (spec §4.4) — the property map's data without the map.
  *
- * Every zone, who is in it, and the effective safety level `max(zone
+ * Every pen, who is in it, and the effective safety level `max(zone
  * baseline, highest occupant)` derives to — the same `effectiveSafetyLevel`
  * the spatial editor uses, so a bull moved into a green pen turns it red here
  * exactly when it does everywhere else. Tapping an animal is the whitelisted
@@ -48,7 +52,10 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const now = useMemo(() => new Date(), []);
 
   const activeZones = useMemo(
-    () => [...zones].filter((z) => z.active).sort((a, b) => a.name.localeCompare(b.name)),
+    () =>
+      zones
+        .filter((z) => z.active && PEN_TYPES.includes(z.type))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [zones],
   );
 
@@ -84,6 +91,11 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
     });
   }
 
+  // Pens holding stock come first, so nobody scrolls past empty ones to find a cow.
+  const pens = activeZones
+    .map((zone) => ({ zone, occupants: occupantsFor(zone) }))
+    .sort((a, b) => Number(b.occupants.length > 0) - Number(a.occupants.length > 0));
+
   return (
     <PageBody>
       <KioskHeader
@@ -96,8 +108,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
         <p className="text-muted">Loading…</p>
       ) : (
         <div className="gf-kiosk-zone-grid grid grid-cols-1 gap-density md:grid-cols-2 lg:grid-cols-3">
-          {activeZones.map((zone) => {
-            const occupants = occupantsFor(zone);
+          {pens.map(({ zone, occupants }) => {
             const level = effectiveSafetyLevel(
               zone.baselineSafetyLevel,
               occupants.map((a) => a.safetyLevel),
@@ -112,7 +123,8 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                   <h2>{zone.name}</h2>
                   <SafetyBadge
                     level={level}
-                    showLabel
+                    // The number and its color say "fine"; the words are for the pens that are not.
+                    showLabel={level >= 3}
                     {...(raisedBy?.name === undefined ? {} : { raisedBy: raisedBy.name })}
                   />
                 </div>
@@ -144,11 +156,13 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       {moving === undefined ? null : (
         <Modal title={`Move ${label(moving)}`} onClose={() => setMoving(undefined)}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {activeZones.map((zone) => (
-              <Button key={zone.id} disabled={pending} onClick={() => move(zone.id)}>
-                {zone.name}
-              </Button>
-            ))}
+            {pens
+              .filter(({ occupants }) => !occupants.includes(moving))
+              .map(({ zone }) => (
+                <Button key={zone.id} disabled={pending} onClick={() => move(zone.id)}>
+                  {zone.name}
+                </Button>
+              ))}
           </div>
         </Modal>
       )}

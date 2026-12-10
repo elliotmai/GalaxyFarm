@@ -2,7 +2,6 @@ import { displayNameOr, type Actor, type Animal, type Contact, type Ulid } from 
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
-  GROUP_SERVICE_LABELS,
   cowsStillHere,
   SEMEN_SOURCE_LABELS,
   STEP_DAYS,
@@ -22,7 +21,7 @@ import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
 import { isHere } from "@/lib/customer-profile";
 import { ownerCows, type OwnerCow } from "@/lib/owner-cattle-store";
-import { requestsFor, type ServiceRequest } from "@/lib/request-store";
+import { REQUEST_SERVICE_LABELS, requestsFor, type ServiceRequest } from "@/lib/request-store";
 import { farmTimeZone } from "@/lib/sitter-store";
 import { findUser } from "@/lib/user-store";
 
@@ -461,7 +460,7 @@ export async function customerView(
         id: group.id,
         name: group.name,
         service: [
-          ...new Set(groupDrops.map((drop) => GROUP_SERVICE_LABELS[drop.service ?? "full"])),
+          ...new Set(groupDrops.map((drop) => REQUEST_SERVICE_LABELS[drop.service ?? "full"])),
         ].join("; "),
         breedingOn: onSite?.breedingOn,
         site: onSite?.site,

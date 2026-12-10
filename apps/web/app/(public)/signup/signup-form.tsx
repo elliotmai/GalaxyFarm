@@ -7,7 +7,15 @@ import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 import { Button, Card, Select, TextInput } from "@galaxy-farm/ui";
 
 import { signUp } from "@/app/(public)/signup/sign-up";
-import { MAX_HEAD, SERVICE_LABELS, type ServiceKind } from "@/lib/service-requests";
+import {
+  GROUP_SERVICES,
+  MAX_HEAD,
+  REQUEST_SERVICE_HINTS,
+  REQUEST_SERVICE_LABELS,
+  SERVICE_LABELS,
+  type GroupService,
+  type ServiceKind,
+} from "@/lib/service-requests";
 
 const ASK_KINDS: readonly ServiceKind[] = ["breeding", "boarding"];
 
@@ -26,6 +34,7 @@ export function SignUpForm() {
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [kind, setKind] = useState<ServiceKind>("breeding");
+  const [service, setService] = useState<GroupService>("full");
   const [head, setHead] = useState("");
   const [when, setWhen] = useState("");
   const [website, setWebsite] = useState("");
@@ -48,6 +57,7 @@ export function SignUpForm() {
       password,
       website,
       kind,
+      service: kind === "breeding" ? service : undefined,
       headCount: Number(head),
       preferredOn: when,
     });
@@ -122,6 +132,18 @@ export function SignUpForm() {
           onChange={(event) => setKind(event.target.value as ServiceKind)}
           options={ASK_KINDS.map((value) => ({ value, label: SERVICE_LABELS[value] }))}
         />
+        {kind === "breeding" ? (
+          <Select
+            label="What should the farm do?"
+            value={service}
+            onChange={(event) => setService(event.target.value as GroupService)}
+            options={GROUP_SERVICES.map((value) => ({
+              value,
+              label: REQUEST_SERVICE_LABELS[value],
+            }))}
+            hint={`${REQUEST_SERVICE_HINTS[service]} You can change this later.`}
+          />
+        ) : null}
         <TextInput
           label="About how many head?"
           type="number"
