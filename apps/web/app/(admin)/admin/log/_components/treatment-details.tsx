@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
-import { type Ulid } from "@galaxy-farm/core";
+import { type Ulid, type Unit } from "@galaxy-farm/core";
 import {
   drawDose,
   healthRecordSchema,
@@ -43,6 +43,15 @@ import {
  * somebody has already sold an animal against.
  */
 
+/** What a dose is measured in when it does not come out of a counted bottle. */
+const DOSE_UNITS: readonly { readonly value: Unit; readonly label: string }[] = [
+  { value: "ml", label: "mL" },
+  { value: "cc", label: "cc" },
+  { value: "each", label: "tablet or bolus" },
+  { value: "oz", label: "oz" },
+  { value: "lb", label: "lb" },
+];
+
 function formatDate(value: Date): string {
   return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
@@ -81,6 +90,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   const [date, setDate] = useState(todayValue);
   const [withdrawal, setWithdrawal] = useState("");
   const [dose, setDose] = useState("");
+  const [looseUnit, setLooseUnit] = useState<Unit>("ml");
   const [by, setBy] = useState("");
   const [booster, setBooster] = useState("");
   const [notes, setNotes] = useState("");
@@ -92,6 +102,10 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   const [expiredOk, setExpiredOk] = useState<string | undefined>();
 
   const chosenMed = meds.find((entry) => entry.id === medId);
+  // A bottle from the fridge is counted in its own unit; anything else says its own.
+  const doseUnit = chosenMed?.onHand.unit ?? looseUnit;
+  // A treatment with no product is a row on Health that says nothing.
+  const named = product.trim() !== "";
 
   function chooseMed(id: string) {
     setMedId(id);
@@ -147,8 +161,9 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
           animalId: animal.id,
           type,
           date: atNoon(date),
-          product: product.trim() === "" ? undefined : product.trim(),
+          product: product.trim(),
           medInventoryId: medId === "" ? undefined : (medId as Ulid),
+          dose: dose.trim() === "" ? undefined : { amount: Number(dose), unit: doseUnit },
           route,
           administeredBy: by.trim() === "" ? undefined : by.trim(),
           withdrawalDays: withdrawal === "" ? undefined : Number(withdrawal),
@@ -207,6 +222,8 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
       who={whoLine(animals)}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}
+      submitDisabled={!named}
+      disabledReason="Say what was given, then save."
       busy={busy}
       error={error}
     >
@@ -222,18 +239,28 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
       />
       <TextInput
         label="Product"
+        required
+        hint="What was given: the name on the bottle."
         value={product}
         onChange={(event) => setProduct(event.target.value)}
       />
       <div className="grid grid-cols-2 gap-density">
         <TextInput
-          label={chosenMed === undefined ? "Dose (each)" : `Dose (${chosenMed.onHand.unit} each)`}
+          label={chosenMed === undefined ? "Dose, each animal" : `Dose (${doseUnit}, each animal)`}
           type="number"
           inputMode="decimal"
           numeric
           value={dose}
           onChange={(event) => setDose(event.target.value)}
         />
+        {chosenMed === undefined ? (
+          <Select
+            label="Dose unit"
+            value={looseUnit}
+            onChange={(event) => setLooseUnit(event.target.value as Unit)}
+            options={DOSE_UNITS}
+          />
+        ) : null}
         <Select
           label="Route"
           value={route}

@@ -27,7 +27,7 @@ import {
   type TripTransport,
 } from "@galaxy-farm/module-housesitting";
 
-import { fromDateInput, toDateInput } from "@/lib/date-input";
+import { formatDay, fromDateInput, toDateInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 
 /**
@@ -321,7 +321,7 @@ export function TripsPanel({
                     <span className="truncate text-sm text-muted">
                       {[
                         trip.whoIsAway,
-                        `${toDateInput(trip.startDate)} to ${toDateInput(trip.endDate)}`,
+                        `${formatDay(toDateInput(trip.startDate), { year: false })} to ${formatDay(toDateInput(trip.endDate))}`,
                         trip.legs.length === 0 ? undefined : `${trip.legs.length} legs`,
                         trip.source === "wander" ? "from Wander" : undefined,
                       ]
@@ -425,6 +425,8 @@ export function TripsPanel({
 
             <TextInput
               label="Reach us on"
+              type="tel"
+              autoComplete="tel"
               hint="Shown at the top of the housesitter board"
               disabled={locked}
               value={draft.reachableAt}

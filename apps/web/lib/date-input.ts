@@ -48,6 +48,23 @@ export function reviveStoredDate(value: string): Date {
   return new Date(value);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * A day with no time, in words: `2026-12-10` reads "Dec 10, 2026".
+ *
+ * Split, never parsed. A day has no zone to shift in, and building a `Date`
+ * from it is what printed a sitter's "From Dec 10" as Dec 9 (the server is in
+ * UTC, the farm is not). Anything that is not a day comes back as it was.
+ */
+export function formatDay(value: string, options: { readonly year?: boolean } = {}): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  const month = match === null ? undefined : MONTHS[Number(match[2]) - 1];
+  if (match === null || month === undefined) return value;
+  const day = `${month} ${Number(match[3])}`;
+  return options.year === false ? day : `${day}, ${match[1]}`;
+}
+
 /** The other direction: a stored day, as the field wants it. */
 export function toDateInput(value: Date | undefined): string {
   if (value === undefined || Number.isNaN(value.getTime())) return "";

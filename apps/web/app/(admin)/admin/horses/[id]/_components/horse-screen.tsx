@@ -39,6 +39,7 @@ import {
   ActionLink,
   AnimalHeader,
   ComingUpSection,
+  deathRows,
   HistorySection,
   MoreDisclosure,
   PhotoAction,
@@ -182,7 +183,7 @@ export function HorseScreen({
     asOf,
     14,
   )[0];
-  const past = [...history(timeline), ...noteRows(horse)].sort(
+  const past = [...history(timeline), ...noteRows(horse), ...deathRows(horse)].sort(
     (left, right) => right.date.getTime() - left.date.getTime(),
   );
 

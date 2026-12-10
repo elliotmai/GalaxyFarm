@@ -23,6 +23,7 @@ import {
   resendInvitation,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { formatDay, toDateInput, utcDayInput } from "@/lib/date-input";
 
 /**
  * Who may read the guide, and until when (spec §4.3, §7).
@@ -72,10 +73,12 @@ const BLANK: Draft = { name: "", email: "", accessFrom: "", accessTo: "" };
 const dateInput = (value: Date | undefined): string =>
   value === undefined ? "" : value.toISOString().slice(0, 10);
 
+/**
+ * A window's ends are calendar days kept as UTC midnight, so they are read in
+ * UTC. Printed in the viewer's zone, "From Dec 10" showed as Dec 9.
+ */
 const formatDate = (value: Date | undefined): string =>
-  value === undefined
-    ? "—"
-    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+  value === undefined ? "—" : formatDay(utcDayInput(value));
 
 /**
  * The row's one chip. The account's state while it is not usable yet — an
@@ -109,7 +112,10 @@ export function SitterAccess({
   mayManagePeople,
   actorId,
   unavailable,
+  nextTrip,
 }: {
+  /** The trip a new sitter is most likely for: its dates start the form. */
+  readonly nextTrip?: { readonly startDate: Date; readonly endDate: Date } | undefined;
   readonly sitters: readonly SitterRow[];
   readonly mayManagePeople: boolean;
   readonly actorId: Ulid;
@@ -144,7 +150,16 @@ export function SitterAccess({
 
   function startAdd() {
     setEditing(undefined);
-    setDraft(BLANK);
+    // The dates were typed a minute ago, on the trip. Not asked for twice.
+    setDraft(
+      nextTrip === undefined
+        ? BLANK
+        : {
+            ...BLANK,
+            accessFrom: toDateInput(nextTrip.startDate),
+            accessTo: toDateInput(nextTrip.endDate),
+          },
+    );
     setErrors({});
   }
 

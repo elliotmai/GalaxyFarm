@@ -87,6 +87,7 @@ import { AnimalActions } from "@/app/(admin)/admin/cattle/[id]/_components/anima
 import {
   AnimalHeader,
   ComingUpSection,
+  deathRows,
   HistorySection,
   MoreDisclosure,
 } from "@/app/(admin)/_components/animal-page";
@@ -304,7 +305,9 @@ export function AnimalScreen({
     now: asOf,
   };
   const ahead = comingUp(timeline);
-  const past = history(timeline);
+  const past = [...history(timeline), ...deathRows(animal)].sort(
+    (left, right) => right.date.getTime() - left.date.getTime(),
+  );
 
   // The papers, as the old herd sheets had them (docs/herd-records-mapping.md).
   // Names are resolved here so the card, the table and the CSV agree. Nothing is

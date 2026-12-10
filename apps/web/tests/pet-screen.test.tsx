@@ -219,6 +219,50 @@ describe("the pet page", () => {
     expect(screen.getByRole("list", { name: "Biscuit's feeding plans" })).toBeTruthy();
   });
 
+  it("turns into a record once he has died, with the death in History", () => {
+    stored.current = {
+      ...stored.current,
+      animals: [
+        { ...DOG, status: "deceased", diedOn: new Date(2026, 11, 10, 12), causeOfDeath: "Old age" },
+      ],
+    };
+    view();
+
+    expect(screen.getByText(/Died Dec 10, 2026\..*records stay on this page\./)).toBeTruthy();
+    // Nothing to feed, nothing for a sitter to do, nothing to record.
+    expect(screen.queryByText("Today's meal")).toBeNull();
+    expect(screen.queryByText("What a sitter needs")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Shot" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Coming up" })).toBeNull();
+
+    const list = screen.getByRole("list", { name: "History for Biscuit" });
+    expect(within(list).getByText("Died")).toBeTruthy();
+    expect(within(list).getByText("Dec 10, 2026 · Old age")).toBeTruthy();
+  });
+
+  it("puts back a pet marked dead by mistake, from Edit", async () => {
+    const user = userEvent.setup();
+    stored.current = {
+      ...stored.current,
+      animals: [{ ...DOG, status: "deceased", diedOn: new Date(2026, 11, 10, 12) }],
+    };
+    view();
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText(/Died on/)).toHaveValue("2026-12-10");
+
+    await user.selectOptions(within(dialog).getByLabelText("Status"), "Here");
+    expect(within(dialog).queryByLabelText(/Died on/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    const patch = stored.writes.at(-1);
+    expect(patch).toMatchObject({ status: "active" });
+    // Present and cleared: a date of death left on a living animal does not save.
+    expect(patch).toHaveProperty("diedOn", undefined);
+    expect(patch).toHaveProperty("causeOfDeath", undefined);
+  });
+
   it("moves an old address to the current one, and refuses a cow", () => {
     // An old name address moves to the id address (the record's URL rule).
     view("biscuit");

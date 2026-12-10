@@ -234,6 +234,13 @@ export function AnimalEditor({
       dob: draft.dob === "" ? undefined : new Date(`${draft.dob}T00:00:00Z`),
       dobIsEstimate: draft.dobIsEstimate,
       status: draft.status,
+      // A date of death on a living animal does not save, so putting her back
+      // takes the date and the cause with it.
+      ...(animal?.diedOn !== undefined &&
+      draft.status !== "deceased" &&
+      draft.status !== "processed"
+        ? { diedOn: undefined, causeOfDeath: undefined }
+        : {}),
     };
     setBusy(true);
     const result =

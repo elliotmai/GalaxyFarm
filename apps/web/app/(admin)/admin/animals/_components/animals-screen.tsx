@@ -377,14 +377,18 @@ export function AnimalsScreen({
                 : `No ${title.toLowerCase()} yet`
               : needle !== ""
                 ? `Nothing matches "${search}"`
-                : "None match these filters"
+                : narrowed
+                  ? "None match these filters"
+                  : "None here now"
           }
           detail={
             mine.length === 0
               ? `${add.label} and it shows up here.`
               : needle !== ""
                 ? "Search looks at name and tag."
-                : "Clear a filter to see more."
+                : narrowed
+                  ? "Clear a filter to see more."
+                  : `${gone} ${gone === 1 ? "is" : "are"} no longer here. The button below shows ${gone === 1 ? "it" : "them"}.`
           }
         />
       ) : (

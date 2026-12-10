@@ -224,6 +224,7 @@ export function HousesitterScreen({
               sitters={sitters}
               mayManagePeople={mayManagePeople}
               actorId={actorId}
+              nextTrip={nextTrip}
               {...(unavailable === undefined ? {} : { unavailable })}
             />
           )

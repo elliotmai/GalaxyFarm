@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Animal } from "@galaxy-farm/core";
 
-import { canRecordDeath, canTestFertility, defaultRetestDate, deathPatch } from "@/lib/herd-events";
+import {
+  beforeDeath,
+  canRecordDeath,
+  canTestFertility,
+  defaultRetestDate,
+  deathPatch,
+} from "@/lib/herd-events";
 
 /**
  * A death writes its status and its date together, because the animal schema
@@ -25,6 +31,15 @@ describe("deathPatch", () => {
     const patch = deathPatch({ diedOn, cause: "   " });
     expect(patch).toEqual({ status: "deceased", diedOn });
     expect(patch).not.toHaveProperty("causeOfDeath");
+  });
+});
+
+describe("beforeDeath", () => {
+  it("names the date and the cause even when there were none, so Undo clears them", () => {
+    const patch = beforeDeath({ status: "active" });
+    expect(patch).toEqual({ status: "active", diedOn: undefined, causeOfDeath: undefined });
+    expect(patch).toHaveProperty("diedOn");
+    expect(patch).toHaveProperty("causeOfDeath");
   });
 });
 

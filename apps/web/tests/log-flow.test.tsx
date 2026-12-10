@@ -249,6 +249,8 @@ describe("the log flow", () => {
     await user.click(screen.getByRole("button", { name: "Next · 2 animals" }));
 
     expect(screen.getByText("For Rosie, Pearl")).toBeTruthy();
+    // A treatment has to say what was given (audit A16).
+    await user.type(screen.getByLabelText(/^Product/), "Blackleg 7-way");
     await user.click(screen.getByRole("button", { name: "Save for 2 animals" }));
 
     const treatments = stored.writes.filter((write) => write.store === "healthRecords");

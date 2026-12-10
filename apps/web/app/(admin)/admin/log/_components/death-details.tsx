@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 
-import { TextInput } from "@galaxy-farm/ui";
+import { Button, Modal, TextInput, useToast } from "@galaxy-farm/ui";
 import { animalSchema, displayName, type Animal } from "@galaxy-farm/core";
 
-import { deathPatch } from "@/lib/herd-events";
+import { formatDay } from "@/lib/date-input";
+import { beforeDeath, deathPatch } from "@/lib/herd-events";
 import { useMutations } from "@/lib/local/mutations";
 
 import {
@@ -24,35 +25,78 @@ import {
  * Writes the animal itself (status, date of death, cause) in one update, the
  * same fields the animal's own page reads. Nothing else is touched: a dead
  * cow's past records stay where they were.
+ *
+ * One deliberate confirm, naming every animal, because a quick group ("Whole
+ * House 4") is one tap away from this form. And Undo, on the saved screen and
+ * in a toast, which puts each animal back exactly as it was.
  */
 export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
   const api = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
+  const { show } = useToast();
 
   const [date, setDate] = useState(todayValue);
   const [cause, setCause] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
-  async function submit() {
-    setError(undefined);
-    if (date === "") return setError("Say the day it happened.");
+  const one = animals.length === 1 ? animals[0] : undefined;
+  const action =
+    animals.length === 1 ? "Record death" : `Record death for ${forCount(animals.length)}`;
 
+  async function undo(recorded: readonly Animal[]) {
+    const failed: string[] = [];
+    for (const animal of recorded) {
+      const result = await api.update(animal.id, beforeDeath(animal));
+      if (!result.ok) failed.push(displayName(animal));
+    }
+    if (failed.length > 0) {
+      show({ message: `Could not put back ${failed.join(", ")}`, tone: "danger" });
+      return;
+    }
+    onSaved({
+      headline: "Taken back",
+      detail:
+        recorded.length === 1
+          ? `${displayName(recorded[0] as Animal)} is as before. Nothing was recorded.`
+          : `All ${recorded.length} are as before. Nothing was recorded.`,
+    });
+  }
+
+  async function record() {
+    setConfirming(false);
     setBusy(true);
     try {
-      let saved = 0;
+      const recorded: Animal[] = [];
       for (const animal of animals) {
         const result = await api.update(animal.id, deathPatch({ diedOn: atNoon(date), cause }));
         if (!result.ok) {
           setError(
-            `${displayName(animal)}: ${errorText(result.error)}${saved === 0 ? "" : ` (recorded for ${forCount(saved)} before this)`}`,
+            `${displayName(animal)}: ${errorText(result.error)}${recorded.length === 0 ? "" : ` (recorded for ${forCount(recorded.length)} before this)`}`,
           );
           return;
         }
-        saved += 1;
+        recorded.push(animal);
       }
+
+      const undoAll = () => void undo(recorded);
+      show({
+        message:
+          one === undefined
+            ? `Death recorded for ${forCount(recorded.length)}`
+            : `Death recorded for ${displayName(one)}`,
+        action: { label: "Undo", onAct: undoAll },
+      });
       onSaved({
-        headline: `Recorded for ${forCount(saved)}`,
-        detail: `Status set to deceased, ${date}. Her records stay on her page.`,
+        headline: `Recorded for ${forCount(recorded.length)}`,
+        detail: `Died ${formatDay(date)}. ${
+          one === undefined ? "Each one's page" : `${displayName(one)}'s page`
+        } keeps every record.`,
+        followUp: (
+          <Button variant="ghost" onClick={undoAll}>
+            Undo
+          </Button>
+        ),
       });
     } finally {
       setBusy(false);
@@ -60,27 +104,61 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
   }
 
   return (
-    <DetailsForm
-      title="Death"
-      who={whoLine(animals)}
-      onSubmit={() => void submit()}
-      submitLabel={`Record death${animals.length === 1 ? "" : ` for ${forCount(animals.length)}`}`}
-      busy={busy}
-      error={error}
-    >
-      <TextInput
-        label="Date"
-        type="date"
-        value={date}
-        onChange={(event) => setDate(event.target.value)}
-        required
-      />
-      <TextInput
-        label="Cause"
-        hint="What happened, if known. It is what turns single losses into a pattern."
-        value={cause}
-        onChange={(event) => setCause(event.target.value)}
-      />
-    </DetailsForm>
+    <>
+      <DetailsForm
+        title="Death"
+        who={whoLine(animals)}
+        onSubmit={() => {
+          setError(undefined);
+          if (date === "") return setError("Say the day it happened.");
+          setConfirming(true);
+        }}
+        submitLabel={action}
+        busy={busy}
+        error={error}
+      >
+        <TextInput
+          label="Date"
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+          required
+        />
+        <TextInput
+          label="Cause"
+          hint="What happened, if known. It is what turns single losses into a pattern."
+          value={cause}
+          onChange={(event) => setCause(event.target.value)}
+        />
+      </DetailsForm>
+
+      {confirming ? (
+        <Modal
+          title={
+            one === undefined
+              ? `Record that these ${animals.length} died on ${formatDay(date, { year: false })}?`
+              : `Record that ${displayName(one)} died on ${formatDay(date, { year: false })}?`
+          }
+          description="Every record stays on the animal's page. You can undo this."
+          onClose={() => setConfirming(false)}
+          footer={
+            <>
+              <Button variant="primary" onClick={() => void record()}>
+                {action}
+              </Button>
+              <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            </>
+          }
+        >
+          {one === undefined ? (
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-density text-ink">
+              {animals.map((animal) => (
+                <li key={animal.id}>{displayName(animal)}</li>
+              ))}
+            </ul>
+          ) : null}
+        </Modal>
+      ) : null}
+    </>
   );
 }

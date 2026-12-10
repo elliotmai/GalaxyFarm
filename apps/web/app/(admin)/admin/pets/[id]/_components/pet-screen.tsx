@@ -47,6 +47,7 @@ import {
   ActionLink,
   AnimalHeader,
   ComingUpSection,
+  deathRows,
   HistorySection,
   MoreDisclosure,
   PhotoAction,
@@ -211,12 +212,15 @@ export function PetScreen({
       : { vetName: vet.name, ...(vetPhone === undefined ? {} : { vetPhone }) }),
   });
 
-  const care = outstandingPetCare(careRecordsFor(mine), asOf, LOOK_AHEAD_DAYS);
+  // A pet that has died keeps its page as a record: no meal to serve, nothing
+  // for a sitter to do, nothing coming up.
+  const died = pet.status === "deceased";
+  const care = died ? [] : outstandingPetCare(careRecordsFor(mine), asOf, LOOK_AHEAD_DAYS);
   const overdue = care.some((need) => need.status === "overdue");
 
   // The same one chip the list row shows, with overdue care ahead of the
   // ration: an overdue shot is the one thing on this page a helper cannot fix.
-  const chip = briefing.handleWithCare ? (
+  const chip = died ? undefined : briefing.handleWithCare ? (
     <SafetyBadge level={pet.safetyLevel} size="compact" />
   ) : overdue ? (
     <StatusChip kind="overdue" label="Care overdue" />
@@ -291,6 +295,7 @@ export function PetScreen({
       selectLabel: `Edit ${plan.name}`,
     })),
     ...noteRows(pet),
+    ...deathRows(pet, () => setPanel({ kind: "pet" })),
   ].sort((left, right) => right.date.getTime() - left.date.getTime());
 
   // The ration tile edits the one he has, or writes the first. With several,
@@ -322,117 +327,147 @@ export function PetScreen({
         facts={line}
       />
 
-      <Card weight="action" title="Today's meal">
-        {todaysMeals.length === 0 ? (
-          <p className="text-sm">No daily meal is written for him. Feeding below sets one.</p>
-        ) : (
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {todaysMeals.map((meal) => (
-              <li key={meal.key} className="flex gap-2">
-                <span className="w-20 shrink-0 font-semibold capitalize">{meal.time}</span>
-                <span>{meal.text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {died ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-density border border-rule bg-panel p-4">
+          <p className="min-w-0 flex-1 text-density text-ink">
+            {pet.diedOn === undefined ? "Died." : `Died ${formatDate(pet.diedOn)}.`} {name}&rsquo;s
+            records stay on this page.
+          </p>
+          <Button aria-haspopup="dialog" onClick={() => setPanel({ kind: "pet" })}>
+            Edit
+          </Button>
+        </section>
+      ) : null}
+
+      {died ? null : (
+        <Card weight="action" title="Today's meal">
+          {todaysMeals.length === 0 ? (
+            <p className="text-sm">No daily meal is written for him. Feeding below sets one.</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {todaysMeals.map((meal) => (
+                <li key={meal.key} className="flex gap-2">
+                  <span className="w-20 shrink-0 font-semibold capitalize">{meal.time}</span>
+                  <span>{meal.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       {/*
         What a sitter needs, before anything else on the page. Bordered and
         never folded away: it is read standing up, often by somebody who has
         never been in the house before.
       */}
-      <section
-        aria-labelledby={sitterId}
-        className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={sitterId} className="text-ink">
-            What a sitter needs
-          </h2>
-          <SafetyBadge level={pet.safetyLevel} showLabel />
-        </div>
-        <dl className="flex flex-col gap-3 text-sm">
-          {briefing.safetyNotes === undefined ? null : (
+      {died ? null : (
+        <section
+          aria-labelledby={sitterId}
+          className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id={sitterId} className="text-ink">
+              What a sitter needs
+            </h2>
+            <SafetyBadge level={pet.safetyLevel} showLabel />
+          </div>
+          <dl className="flex flex-col gap-3 text-sm">
+            {briefing.safetyNotes === undefined ? null : (
+              <div>
+                <dt className="font-medium text-ink">Handling</dt>
+                <dd className={briefing.handleWithCare ? "text-danger" : "text-muted"}>
+                  {briefing.safetyNotes}
+                </dd>
+              </div>
+            )}
             <div>
-              <dt className="font-medium text-ink">Handling</dt>
-              <dd className={briefing.handleWithCare ? "text-danger" : "text-muted"}>
-                {briefing.safetyNotes}
+              <dt className="font-medium text-ink">Eats</dt>
+              <dd className="text-muted">
+                {briefing.feeding.length === 0 ? (
+                  <span className="text-action">
+                    Nothing written down — the guide will say so too.
+                  </span>
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {briefing.feeding.map((entry) => (
+                      <li key={entry}>{entry}</li>
+                    ))}
+                  </ul>
+                )}
               </dd>
             </div>
-          )}
-          <div>
-            <dt className="font-medium text-ink">Eats</dt>
-            <dd className="text-muted">
-              {briefing.feeding.length === 0 ? (
-                <span className="text-action">
-                  Nothing written down — the guide will say so too.
-                </span>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {briefing.feeding.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-medium text-ink">Medicine</dt>
-            <dd className="text-muted">
-              {briefing.medicines.length === 0 ? (
-                "Nothing on now."
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {briefing.medicines.map((entry) => (
-                    <li key={entry}>{entry}</li>
-                  ))}
-                </ul>
-              )}
-            </dd>
-          </div>
-          {briefing.instructions === undefined ? null : (
             <div>
-              <dt className="font-medium text-ink">Instructions</dt>
-              <dd className="whitespace-pre-line text-muted">{briefing.instructions}</dd>
+              <dt className="font-medium text-ink">Medicine</dt>
+              <dd className="text-muted">
+                {briefing.medicines.length === 0 ? (
+                  "Nothing on now."
+                ) : (
+                  <ul className="flex flex-col gap-1">
+                    {briefing.medicines.map((entry) => (
+                      <li key={entry}>{entry}</li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
             </div>
-          )}
-          {briefing.vet === undefined ? null : (
-            <div>
-              <dt className="font-medium text-ink">Vet</dt>
-              <dd className="text-muted">{briefing.vet}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
+            {briefing.instructions === undefined ? null : (
+              <div>
+                <dt className="font-medium text-ink">Instructions</dt>
+                <dd className="whitespace-pre-line text-muted">{briefing.instructions}</dd>
+              </div>
+            )}
+            {briefing.vet === undefined ? null : (
+              <div>
+                <dt className="font-medium text-ink">Vet</dt>
+                <dd className="text-muted">{briefing.vet}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+      )}
 
-      <ActionGrid label="Record for this pet">
-        {/* The day-to-day four lead; Medicine waits under the disclosure below. */}
-        <ActionButton icon="food" onClick={() => setPanel({ kind: "ration", plan: onlyRation })}>
-          Feeding
-        </ActionButton>
-        <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
-          Shot
-        </ActionButton>
-        <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
-          Worming
-        </ActionButton>
-        <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
-          Vet visit
-        </ActionButton>
-        <ActionLink icon="move" href={logHref({ kind: "move", animals: [pet.id], from: pathname })}>
-          Move
-        </ActionLink>
-        <ActionLink icon="note" href={logHref({ kind: "note", animals: [pet.id], from: pathname })}>
-          Note
-        </ActionLink>
-        <PhotoAction animalId={pet.id} propertyId={propertyId} actorId={actorId} />
-        <ActionButton icon="edit" onClick={() => setPanel({ kind: "pet" })}>
-          Edit
-        </ActionButton>
-      </ActionGrid>
+      {died ? null : (
+        <ActionGrid label="Record for this pet">
+          {/* The day-to-day four lead; Medicine waits under the disclosure below. */}
+          <ActionButton icon="food" onClick={() => setPanel({ kind: "ration", plan: onlyRation })}>
+            Feeding
+          </ActionButton>
+          <ActionButton
+            icon="shot"
+            onClick={() => setPanel({ kind: "visit", type: "vaccination" })}
+          >
+            Shot
+          </ActionButton>
+          <ActionButton
+            icon="worming"
+            onClick={() => setPanel({ kind: "visit", type: "deworming" })}
+          >
+            Worming
+          </ActionButton>
+          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
+            Vet visit
+          </ActionButton>
+          <ActionLink
+            icon="move"
+            href={logHref({ kind: "move", animals: [pet.id], from: pathname })}
+          >
+            Move
+          </ActionLink>
+          <ActionLink
+            icon="note"
+            href={logHref({ kind: "note", animals: [pet.id], from: pathname })}
+          >
+            Note
+          </ActionLink>
+          <PhotoAction animalId={pet.id} propertyId={propertyId} actorId={actorId} />
+          <ActionButton icon="edit" onClick={() => setPanel({ kind: "pet" })}>
+            Edit
+          </ActionButton>
+        </ActionGrid>
+      )}
 
-      <ComingUpSection rows={ahead} />
+      {died ? null : <ComingUpSection rows={ahead} />}
 
       <HistorySection rows={past} name={name} />
 

@@ -38,6 +38,7 @@ import {
   setPersonActive,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { formatDay, utcDayInput } from "@/lib/date-input";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -138,6 +139,10 @@ const BLANK: Draft = {
 
 const dateInput = (value: Date | undefined): string =>
   value === undefined ? "" : value.toISOString().slice(0, 10);
+
+/** An access window's end: a calendar day kept as UTC midnight, so read in UTC. */
+const formatWindowDay = (value: Date | undefined): string =>
+  value === undefined ? "—" : formatDay(utcDayInput(value));
 
 const formatDate = (value: Date | undefined): string =>
   value === undefined
@@ -353,7 +358,7 @@ export function PeopleScreen({
       ROLE_SHORT[row.user.role],
       row.user.email,
       row.user.role === "housesitter"
-        ? `${formatDate(row.user.accessFrom)} → ${formatDate(row.user.accessTo)}`
+        ? `${formatWindowDay(row.user.accessFrom)} to ${formatWindowDay(row.user.accessTo)}`
         : row.state === "invited" && row.user.inviteExpiresAt !== undefined
           ? `Link good until ${formatDate(row.user.inviteExpiresAt)}`
           : row.state === "active"
