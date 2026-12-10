@@ -22,6 +22,17 @@ const actions = vi.hoisted(() => ({
   deleted: [] as string[],
   restored: [] as string[],
   revoked: [] as string[],
+  /** The title of each breeder's-link section the page drew. */
+  breederSections: [] as string[],
+}));
+
+// Dad's link is its own section with its own server actions; this page only
+// has to hand it a title, so the test records the title and draws nothing.
+vi.mock("@/app/(admin)/admin/cattle/group/_components/breeder-link-section", () => ({
+  BreederLinkSection: ({ title }: { title: string }) => {
+    actions.breederSections.push(title);
+    return null;
+  },
 }));
 
 vi.mock("@/app/(admin)/admin/settings/_components/device-actions", () => ({
@@ -97,6 +108,7 @@ beforeEach(() => {
   actions.deleted.length = 0;
   actions.restored.length = 0;
   actions.revoked.length = 0;
+  actions.breederSections.length = 0;
 });
 
 describe("renaming a paired screen", () => {
@@ -215,6 +227,21 @@ describe("the deleted screens", () => {
     await userEvent.click(screen.getByRole("button", { name: "Restore" }));
 
     await waitFor(() => expect(actions.restored).toEqual([device().id]));
+  });
+});
+
+describe("the set-up moved here from Business", () => {
+  it("gives Dad's link its own section, titled as it was on Business", () => {
+    devicesScreen();
+
+    expect(actions.breederSections).toEqual(["A link for Dad's phone"]);
+  });
+
+  it("explains pairing the office tablet, with the ZNT Office lock", () => {
+    devicesScreen();
+
+    expect(screen.getByRole("heading", { name: "The office tablet" })).toBeInTheDocument();
+    expect(screen.getByText(/lock it to the ZNT Office board/i)).toBeInTheDocument();
   });
 });
 

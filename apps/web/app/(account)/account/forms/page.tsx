@@ -70,6 +70,12 @@ export default async function AccountFormsPage() {
 
   return (
     <>
+      <Link
+        href="/account/paperwork"
+        className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+      >
+        Back to Paperwork
+      </Link>
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Forms</h1>
         <p className="text-density text-muted">The forms the farm asks you to sign.</p>

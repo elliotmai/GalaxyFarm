@@ -31,6 +31,7 @@ import {
   setKioskPinAction,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/device-actions";
+import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
 import { TryAgain } from "@/app/_components/keep-last-good";
 import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
 import { useLastGood } from "@/lib/use-last-good";
@@ -490,6 +491,22 @@ export function DevicesScreen({
           </Card>
         </Section>
       )}
+
+      {/* The set-up for Dad's phone and the office tablet, moved here from Business. */}
+      <BreederLinkSection
+        title="A link for Dad's phone"
+        description="No account needed. The link opens his breeding page. Stop it and it stops working on the next tap."
+      />
+
+      <Section title="The office tablet">
+        <Card>
+          <p className="max-w-[65ch] text-sm text-muted">
+            Pair it like a barn screen: add a screen above and type its code on the tablet. Then
+            lock it to the ZNT Office board. It stays signed in, shows the group, the board and the
+            tank, and you can stop it here if it goes missing.
+          </p>
+        </Card>
+      </Section>
 
       {addingName === undefined ? null : (
         <Modal

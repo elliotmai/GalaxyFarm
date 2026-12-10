@@ -3,15 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import {
-  AnimalRow,
-  Button,
-  EmptyState,
-  Modal,
-  Select,
-  StatusChip,
-  useToast,
-} from "@galaxy-farm/ui";
+import { AnimalRow, Button, Modal, Select, StatusChip, useToast } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
 import { CalvingDetails } from "@/app/(admin)/admin/log/_components/calving-details";
@@ -140,6 +132,38 @@ export function CalvesHere({
   const here = calves.filter((calf) => calf.here);
   const home = calves.filter((calf) => !calf.here);
 
+  if (here.length === 0) {
+    // Nothing here: one line, and the calves at home folded away until asked for.
+    return (
+      <section aria-label="Calves here" className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-density">
+          <p className="text-ink">No calves here</p>
+          {cows.length === 0 ? null : <span className="text-muted">·</span>}
+          <CalfBornButton
+            cows={cows}
+            label={label}
+            propertyId={propertyId}
+            actorId={actorId}
+            customerName={customerName}
+            email={email}
+          />
+        </div>
+        {home.length === 0 ? null : (
+          <details className="group flex flex-col overflow-hidden rounded-density border border-rule bg-panel">
+            <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 px-density text-density font-semibold text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+              <span>
+                {home.length} {home.length === 1 ? "calf" : "calves"} at home
+              </span>
+              <span className="font-normal text-action group-open:hidden">· Show</span>
+              <span className="hidden font-normal text-action group-open:inline">· Hide</span>
+            </summary>
+            <CalfGroups calves={home} byId={byId} />
+          </details>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="calves-here-heading" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -156,14 +180,7 @@ export function CalvesHere({
         />
       </div>
 
-      {here.length === 0 ? (
-        <EmptyState
-          title="No calves here"
-          detail="A calf shows here once it is born to one of their cows and is on the farm."
-        />
-      ) : (
-        <CalfGroups calves={here} byId={byId} />
-      )}
+      <CalfGroups calves={here} byId={byId} />
 
       {home.length === 0 ? null : (
         <>

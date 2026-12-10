@@ -127,14 +127,21 @@ export function contactFields(draft: ContactDraft) {
   };
 }
 
+/**
+ * `compact` is the quick add from Customers: name, phones and emails show, and
+ * company, roles, address, notes and "don't book" sit under "More". The full
+ * form (People, and editing) shows everything at once.
+ */
 export function ContactForm({
   draft,
   errors,
   onChange,
+  compact = false,
 }: {
   readonly draft: ContactDraft;
   readonly errors: Readonly<Record<string, string>>;
   readonly onChange: (next: ContactDraft) => void;
+  readonly compact?: boolean;
 }) {
   const toggleTag = (tag: ContactTag) =>
     onChange({
@@ -144,77 +151,42 @@ export function ContactForm({
         : [...draft.tags, tag],
     });
 
-  return (
-    <div className="flex flex-col gap-density">
-      <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
-        <TextInput
-          label="First name"
-          autoComplete="off"
-          value={draft.firstName}
-          error={errors["name"] ?? errors["firstName"]}
-          onChange={(event) => onChange({ ...draft, firstName: event.target.value })}
-        />
-        <TextInput
-          label="Last name"
-          autoComplete="off"
-          hint="Untagged cattle go by it: the Haney blue tag cow. Each cow can pick other names on her own form."
-          value={draft.lastName}
-          error={errors["lastName"]}
-          onChange={(event) => onChange({ ...draft, lastName: event.target.value })}
-        />
-        <TextInput
-          label="Company"
-          hint="For a business with no one person's name, leave the names blank."
-          value={draft.company}
-          error={errors["company"]}
-          onChange={(event) => onChange({ ...draft, company: event.target.value })}
-        />
+  const company = (
+    <TextInput
+      label="Company"
+      hint="For a business with no one person's name, leave the names blank."
+      value={draft.company}
+      error={errors["company"]}
+      onChange={(event) => onChange({ ...draft, company: event.target.value })}
+    />
+  );
+
+  const roles = (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium text-ink">What they are to the farm</legend>
+      <p className="text-sm text-muted">
+        Tag <em>Emergency</em> to put them on the housesitter guide.
+      </p>
+      {/* Three across at most: the form sits in a side panel on a laptop,
+          which is narrower than the viewport a breakpoint reads. */}
+      <div className="grid grid-cols-2 gap-x-density sm:grid-cols-3">
+        {CONTACT_TAGS.map((tag) => (
+          <Checkbox
+            key={tag}
+            label={TAG_LABELS[tag]}
+            checked={draft.tags.includes(tag)}
+            onChange={() => toggleTag(tag)}
+          />
+        ))}
       </div>
+      {errors["tags"] === undefined ? null : (
+        <p className="text-sm text-danger">{errors["tags"]}</p>
+      )}
+    </fieldset>
+  );
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium text-ink">What they are to the farm</legend>
-        <p className="text-sm text-muted">
-          Tag <em>Emergency</em> to put them on the housesitter guide.
-        </p>
-        {/* Three across at most: the form sits in a side panel on a laptop,
-            which is narrower than the viewport a breakpoint reads. */}
-        <div className="grid grid-cols-2 gap-x-density sm:grid-cols-3">
-          {CONTACT_TAGS.map((tag) => (
-            <Checkbox
-              key={tag}
-              label={TAG_LABELS[tag]}
-              checked={draft.tags.includes(tag)}
-              onChange={() => toggleTag(tag)}
-            />
-          ))}
-        </div>
-        {errors["tags"] === undefined ? null : (
-          <p className="text-sm text-danger">{errors["tags"]}</p>
-        )}
-      </fieldset>
-
-      <RowEditor
-        legend="Phone numbers"
-        addLabel="Add number"
-        valueLabel="Number"
-        valueType="tel"
-        defaultRowLabel="Other"
-        rows={draft.phones}
-        error={errors["phones"]}
-        onChange={(phones) => onChange({ ...draft, phones })}
-      />
-
-      <RowEditor
-        legend="Email addresses"
-        addLabel="Add address"
-        valueLabel="Address"
-        valueType="email"
-        defaultRowLabel="Email"
-        rows={draft.emails}
-        error={errors["emails"]}
-        onChange={(emails) => onChange({ ...draft, emails })}
-      />
-
+  const rest = (
+    <>
       <TextInput
         label="Address"
         value={draft.address}
@@ -237,6 +209,74 @@ export function ContactForm({
         checked={draft.doNotBook}
         onChange={(event) => onChange({ ...draft, doNotBook: event.target.checked })}
       />
+    </>
+  );
+
+  const phones = (
+    <RowEditor
+      legend="Phone numbers"
+      addLabel="Add number"
+      valueLabel="Number"
+      valueType="tel"
+      defaultRowLabel="Other"
+      rows={draft.phones}
+      error={errors["phones"]}
+      onChange={(phones) => onChange({ ...draft, phones })}
+    />
+  );
+
+  const emails = (
+    <RowEditor
+      legend="Email addresses"
+      addLabel="Add address"
+      valueLabel="Address"
+      valueType="email"
+      defaultRowLabel="Email"
+      rows={draft.emails}
+      error={errors["emails"]}
+      onChange={(emails) => onChange({ ...draft, emails })}
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-density">
+      <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+        <TextInput
+          label="First name"
+          autoComplete="off"
+          value={draft.firstName}
+          error={errors["name"] ?? errors["firstName"]}
+          onChange={(event) => onChange({ ...draft, firstName: event.target.value })}
+        />
+        <TextInput
+          label="Last name"
+          autoComplete="off"
+          hint="Untagged cattle go by it: the Haney blue tag cow. Each cow can pick other names on her own form."
+          value={draft.lastName}
+          error={errors["lastName"]}
+          onChange={(event) => onChange({ ...draft, lastName: event.target.value })}
+        />
+        {compact ? null : company}
+      </div>
+
+      {compact ? null : roles}
+      {phones}
+      {emails}
+
+      {compact ? (
+        <details className="flex flex-col gap-density">
+          <summary className="inline-flex min-h-target w-fit cursor-pointer items-center rounded-density px-1 font-medium text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action">
+            More
+          </summary>
+          <div className="flex flex-col gap-density">
+            {company}
+            {roles}
+            {rest}
+          </div>
+        </details>
+      ) : (
+        rest
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { withDeadline } from "@/lib/deadline";
 import { listDeletedDevices, listDevices, type KioskDevice } from "@/lib/device-store";
 import { hasKioskPin } from "@/lib/kiosk-pin-store";
 
-export const metadata = { title: "Settings: Kiosk devices" };
+export const metadata = { title: "Settings: Devices" };
 
 /** Settings › Kiosk devices (§4.4, §4.5). Owners only (`devices.manage`). */
 export default async function SettingsDevicesPage() {
@@ -37,7 +37,7 @@ export default async function SettingsDevicesPage() {
   }
 
   return (
-    <SettingsFrame title="Kiosk devices">
+    <SettingsFrame title="Devices">
       <DevicesScreen
         propertyId={actor.propertyId}
         devices={devices}

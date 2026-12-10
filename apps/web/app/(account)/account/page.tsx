@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import {
   AnimalRow,
@@ -12,6 +13,7 @@ import {
 } from "@galaxy-farm/ui";
 
 import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
+import { ShowCalvesLink, WaitingForYou } from "@/app/(account)/account/_components/waiting-for-you";
 import { SireForm } from "@/app/(account)/account/_components/sire-form";
 import type { CustomerAnimal, CustomerGroup, CustomerView } from "@/lib/account-store";
 import { SERVICE_LABELS, STATUS_LABELS, type ServiceRequest } from "@/lib/service-requests";
@@ -161,7 +163,7 @@ function PickupRow({
 }
 
 export default async function AccountHomePage() {
-  const { view, unavailable } = await portalPage("/account");
+  const { actor, view, unavailable } = await portalPage("/account");
   const { timeZone } = view;
   const now = new Date();
   const here = view.animals.filter((animal) => animal.here);
@@ -211,7 +213,13 @@ export default async function AccountHomePage() {
 
       {view.state === "linked" ? (
         <>
+          <Suspense fallback={null}>
+            <WaitingForYou actor={actor} />
+          </Suspense>
           <NextForCows view={view} listed={listed.length} now={now} />
+          <Suspense fallback={null}>
+            <ShowCalvesLink actor={actor} />
+          </Suspense>
           {view.groups.length === 0 ? null : <PickupRow groups={view.groups} timeZone={timeZone} />}
 
           <Section
