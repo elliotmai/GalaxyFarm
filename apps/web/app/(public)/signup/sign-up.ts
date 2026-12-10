@@ -4,7 +4,7 @@ import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 import { hashPassword } from "@galaxy-farm/infra-auth";
 
 import { signUpCustomer } from "@/lib/portal-store";
-import { requestProblem, type ServiceKind } from "@/lib/service-requests";
+import { groupServiceOf, requestProblem, type ServiceKind } from "@/lib/service-requests";
 
 /**
  * A customer making their own account (spec §5.7).
@@ -31,6 +31,8 @@ export async function signUp(input: {
   /** A field people never see. Anything in it is a bot filling every box. */
   readonly website: string;
   readonly kind: string;
+  /** Breeding only: how much of it the farm does. */
+  readonly service?: string | undefined;
   readonly headCount: number;
   /** yyyy-mm-dd from a date field, or empty. */
   readonly preferredOn: string;
@@ -55,10 +57,10 @@ export async function signUp(input: {
     kind,
     headCount: Number(input.headCount),
     preferredOn: /^\d{4}-\d{2}-\d{2}$/.test(when) ? new Date(`${when}T12:00:00Z`) : undefined,
-    // The form does not ask how much of the breeding the farm does, and a
-    // breeding ask needs an answer, so it starts at "Everything here". The
-    // farm changes it when it gets in touch.
-    service: kind === "breeding" ? ("full" as const) : undefined,
+    // A breeding ask needs a service. A form that sends none, or one the farm
+    // does not offer, starts at full service; the farm changes it when it
+    // gets in touch.
+    service: kind === "breeding" ? (groupServiceOf(input.service) ?? "full") : undefined,
   };
   const askProblem = ask.kind === "other" ? "Choose breeding or boarding." : requestProblem(ask);
   if (askProblem !== undefined) return { ok: false, error: askProblem };

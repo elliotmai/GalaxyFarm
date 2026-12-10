@@ -351,7 +351,7 @@ describe("getting in touch, then the group", () => {
     expect(removed.ok).toBe(false);
 
     const home = await customerView(actorFor(userId), NOW, db);
-    expect(home.groups[0]?.service).toBe("They do CIDRs");
+    expect(home.groups[0]?.service).toBe("I put the CIDRs in myself");
     expect(home.groups[0]?.cows[0]).toMatchObject({ sireName: "Other bull", bred: false });
   });
 

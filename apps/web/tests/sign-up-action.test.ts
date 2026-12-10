@@ -27,6 +27,14 @@ describe("signUp", () => {
     });
   });
 
+  it("keeps the service the customer chose, and falls back to full for one the farm does not offer", async () => {
+    await signUp({ ...FORM, kind: "breeding", service: "own_cidr" });
+    await signUp({ ...FORM, kind: "breeding", service: "spa" });
+    expect(
+      signUpCustomer.mock.calls.map((call) => (call[0] as { ask: unknown }).ask),
+    ).toMatchObject([{ service: "own_cidr" }, { service: "full" }]);
+  });
+
   it("sends no service with a boarding ask", async () => {
     expect(await signUp({ ...FORM, kind: "boarding" })).toEqual({ ok: true });
     const sent = signUpCustomer.mock.calls[0]?.[0] as { ask: { kind: string; service?: string } };

@@ -108,6 +108,18 @@ export const REQUEST_SERVICE_HINTS: Readonly<Record<GroupService, string>> = {
   on_site: "You do all the setup, and the farm breeds at your place on one day.",
 };
 
+/**
+ * The same services in the customer's own words, for what the customer reads.
+ * `GROUP_SERVICE_LABELS` is the farm's side ("They do CIDRs") and stays on
+ * the farm's screens.
+ */
+export const REQUEST_SERVICE_LABELS: Readonly<Record<GroupService, string>> = {
+  full: "The farm does everything",
+  own_cidr: "I put the CIDRs in myself",
+  own_cidr_lutalyse: "I do CIDRs and Lutalyse myself",
+  on_site: "Breed them at my place",
+};
+
 export { GROUP_SERVICES, GROUP_SERVICE_LABELS };
 export type { GroupService };
 

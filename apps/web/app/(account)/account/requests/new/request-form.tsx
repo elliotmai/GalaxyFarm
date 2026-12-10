@@ -8,9 +8,9 @@ import { Button, Callout, TextArea, TextInput } from "@galaxy-farm/ui";
 
 import {
   GROUP_SERVICES,
-  GROUP_SERVICE_LABELS,
   MAX_HEAD,
   REQUEST_SERVICE_HINTS,
+  REQUEST_SERVICE_LABELS,
   SERVICE_KINDS,
   SERVICE_LABELS,
   type GroupService,
@@ -152,7 +152,7 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
                       : "border-rule bg-panel text-ink hover:border-action"
                   }`}
                 >
-                  {GROUP_SERVICE_LABELS[value]}
+                  {REQUEST_SERVICE_LABELS[value]}
                 </span>
               </label>
             ))}
