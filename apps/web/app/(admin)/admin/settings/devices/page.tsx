@@ -21,7 +21,7 @@ export default async function SettingsDevicesPage() {
   let devices: readonly KioskDevice[] = [];
   let deleted: readonly KioskDevice[] = [];
   let pinSet = false;
-  let unavailable: string | undefined;
+  let unavailable = false;
   try {
     [devices, deleted, pinSet] = await withDeadline(
       Promise.all([
@@ -33,8 +33,7 @@ export default async function SettingsDevicesPage() {
     );
   } catch (error) {
     console.error("[settings:devices]", error);
-    unavailable =
-      "Could not reach the database, so the list of kiosk devices is not here. Everything else on this page is read from this device and is unaffected.";
+    unavailable = true;
   }
 
   return (
@@ -44,7 +43,7 @@ export default async function SettingsDevicesPage() {
         devices={devices}
         deleted={deleted}
         pinSet={pinSet}
-        {...(unavailable === undefined ? {} : { unavailable })}
+        unavailable={unavailable}
       />
     </SettingsFrame>
   );

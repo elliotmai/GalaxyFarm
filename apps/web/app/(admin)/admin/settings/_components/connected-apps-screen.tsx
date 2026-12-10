@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 
 import {
   Button,
-  Callout,
+  ReadState,
   Card,
   DataTable,
   EmptyState,
@@ -22,7 +22,9 @@ import {
   revokeApiTokenAction,
   type ApiTokenActionResult,
 } from "@/app/(admin)/admin/settings/_components/api-token-actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import type { ApiToken } from "@/lib/api-token-store";
+import { useLastGood } from "@/lib/use-last-good";
 
 /**
  * Connected apps (spec §4.3 "Connected apps").
@@ -70,12 +72,15 @@ function TokenModal({ token, onClose }: { token: string; onClose: () => void }) 
 }
 
 export function ConnectedAppsScreen({
-  tokens,
+  tokens: latestTokens,
   unavailable,
 }: {
   readonly tokens: readonly ApiToken[];
   readonly unavailable?: string | undefined;
 }) {
+  const failed = unavailable !== undefined;
+  // A refresh that failed keeps the tokens that were on screen.
+  const tokens = useLastGood(latestTokens, failed);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
@@ -167,33 +172,38 @@ export function ConnectedAppsScreen({
         actions={
           <Button
             variant="primary"
-            disabled={pending || unavailable !== undefined}
+            disabled={pending || failed}
+            aria-describedby={failed ? "apps-unread" : undefined}
             onClick={() => setAddingLabel("")}
           >
             Mint a token
           </Button>
         }
       >
-        {unavailable === undefined ? null : (
-          <Callout tone="danger" title="The list of connected apps is not here">
-            <p>{unavailable}</p>
-          </Callout>
-        )}
-
-        <Card>
-          <DataTable
-            caption="Connected app tokens"
-            columns={columns}
-            rows={[...tokens]}
-            rowKey={(token) => token.id}
-            empty={
-              <EmptyState
-                title="No connected apps"
-                detail="Mint a token, then paste it into the other app — the Fridge Board, say."
-              />
-            }
-          />
-        </Card>
+        {/* "No connected apps" (the table's empty state) is only true of a read that worked. */}
+        <ReadState
+          id="apps-unread"
+          state={failed ? "failed" : "ready"}
+          what="the connected apps"
+          failedNote="Minting a token is off until they load."
+          retry={<TryAgain />}
+          isEmpty={failed && tokens.length === 0}
+        >
+          <Card>
+            <DataTable
+              caption="Connected app tokens"
+              columns={columns}
+              rows={[...tokens]}
+              rowKey={(token) => token.id}
+              empty={
+                <EmptyState
+                  title="No connected apps"
+                  detail="Mint a token, then paste it into the other app — the Fridge Board, say."
+                />
+              }
+            />
+          </Card>
+        </ReadState>
       </Section>
 
       {addingLabel === undefined ? null : (

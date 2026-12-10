@@ -8,6 +8,7 @@ import {
   Button,
   Callout,
   EmptyState,
+  ReadState,
   Modal,
   Pill,
   PlusIcon,
@@ -23,7 +24,9 @@ import {
   resendInvitation,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { formatDay, toDateInput, utcDayInput } from "@/lib/date-input";
+import { useLastGood } from "@/lib/use-last-good";
 
 /**
  * Who may read the guide, and until when (spec §4.3, §7).
@@ -108,7 +111,7 @@ function windowState(
 }
 
 export function SitterAccess({
-  sitters,
+  sitters: latestSitters,
   mayManagePeople,
   actorId,
   unavailable,
@@ -121,6 +124,8 @@ export function SitterAccess({
   readonly actorId: Ulid;
   readonly unavailable?: string | undefined;
 }) {
+  // A refresh that failed keeps the sitters that were on screen.
+  const sitters = useLastGood(latestSitters, unavailable !== undefined);
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -217,8 +222,6 @@ export function SitterAccess({
 
   return (
     <div className="flex flex-col gap-density">
-      {unavailable === undefined ? null : <p className="text-sm text-danger">{unavailable}</p>}
-
       {link === undefined ? null : (
         <Callout
           tone="action"
@@ -251,13 +254,21 @@ export function SitterAccess({
           </Button>
         }
       >
-        {sitters.length === 0 ? (
-          <EmptyState
-            title="Nobody has a sitter account"
-            detail="They get a link to set a password, and see the guide and today's chores."
-            action={<Button onClick={startAdd}>Add one</Button>}
-          />
-        ) : (
+        {/* "Nobody has a sitter account" is only true of a read that worked. */}
+        <ReadState
+          state={unavailable === undefined ? "ready" : "failed"}
+          what="the sitters"
+          failedNote="The guide on the other tabs is kept on this device and is not affected."
+          retry={<TryAgain />}
+          isEmpty={sitters.length === 0}
+          empty={
+            <EmptyState
+              title="Nobody has a sitter account"
+              detail="They get a link to set a password, and see the guide and today's chores."
+              action={<Button onClick={startAdd}>Add one</Button>}
+            />
+          }
+        >
           <ul
             aria-label="Housesitter accounts"
             className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
@@ -285,7 +296,7 @@ export function SitterAccess({
               );
             })}
           </ul>
-        )}
+        </ReadState>
 
         <p className="mt-density text-sm text-muted">
           Switch off, delete or change role in{" "}

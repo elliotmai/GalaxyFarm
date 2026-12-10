@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
-import { Button } from "@galaxy-farm/ui";
+import { Button, ReadState } from "@galaxy-farm/ui";
 
 import { addOfficeNote, pinOfficeNote, wipeOfficeNote } from "@/app/(breeder)/breeder/_actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import type { OfficeNote } from "@/lib/office-store";
 
 /**
@@ -121,11 +122,14 @@ export function OfficeBoard({
         </p>
       )}
 
-      {unavailable ? (
-        <p className="text-density text-danger">The board could not be read just now.</p>
-      ) : notes.length === 0 ? (
-        <p className="text-density text-muted">Nothing on the board.</p>
-      ) : (
+      <ReadState
+        compact
+        state={unavailable ? "failed" : "ready"}
+        what="the board"
+        retry={<TryAgain />}
+        isEmpty={notes.length === 0}
+        empty={<p className="text-density text-muted">Nothing on the board.</p>}
+      >
         <ul className="flex flex-col gap-2">
           {notes.map((note) => (
             <li
@@ -178,7 +182,7 @@ export function OfficeBoard({
             </li>
           ))}
         </ul>
-      )}
+      </ReadState>
     </section>
   );
 }

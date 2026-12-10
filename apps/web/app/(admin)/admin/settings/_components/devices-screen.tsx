@@ -9,6 +9,7 @@ import {
   Modal,
   Pill,
   PlusIcon,
+  ReadState,
   Section,
   Select,
   TextInput,
@@ -28,7 +29,9 @@ import {
   setKioskPinAction,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/device-actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
+import { useLastGood } from "@/lib/use-last-good";
 import type { KioskDevice } from "@/lib/device-store";
 
 /**
@@ -112,19 +115,23 @@ function PairingCodeModal({ device, onClose }: { device: KioskDevice; onClose: (
 
 export function DevicesScreen({
   propertyId,
-  devices,
-  deleted,
+  devices: latestDevices,
+  deleted: latestDeleted,
   pinSet,
-  unavailable,
+  unavailable = false,
 }: {
   readonly propertyId: string;
   readonly devices: readonly KioskDevice[];
   /** Tombstoned screens, restorable for the §4.5 clause 4 retention window. */
   readonly deleted: readonly KioskDevice[];
   readonly pinSet: boolean;
-  readonly unavailable?: string | undefined;
+  /** The database could not be reached, so the rows handed in are not the truth. */
+  readonly unavailable?: boolean;
 }) {
   void propertyId;
+  // A refresh that failed keeps what was on screen.
+  const devices = useLastGood(latestDevices, unavailable);
+  const deleted = useLastGood(latestDeleted, unavailable);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
@@ -267,7 +274,8 @@ export function DevicesScreen({
         actions={
           <Button
             variant="primary"
-            disabled={pending || unavailable !== undefined}
+            disabled={pending || unavailable}
+            aria-describedby={unavailable ? "devices-unread" : undefined}
             onClick={() => setAddingName("")}
           >
             <PlusIcon />
@@ -275,19 +283,26 @@ export function DevicesScreen({
           </Button>
         }
       >
-        {unavailable === undefined ? null : <p className="text-sm text-danger">{unavailable}</p>}
-
-        {devices.length === 0 ? (
-          <EmptyState
-            title="No screens yet"
-            detail="Add one, then type its code in at /kiosk/pair on the barn screen."
-            action={
-              <Button variant="primary" onClick={() => setAddingName("")}>
-                Add the first screen
-              </Button>
-            }
-          />
-        ) : (
+        {/* "No screens yet" is only true of a read that worked (see ReadState). */}
+        <ReadState
+          id="devices-unread"
+          state={unavailable ? "failed" : "ready"}
+          what="the barn screens"
+          failedNote="Adding a screen is off until they load."
+          retry={<TryAgain />}
+          isEmpty={devices.length === 0}
+          empty={
+            <EmptyState
+              title="No screens yet"
+              detail="Add one, then type its code in at /kiosk/pair on the barn screen."
+              action={
+                <Button variant="primary" onClick={() => setAddingName("")}>
+                  Add the first screen
+                </Button>
+              }
+            />
+          }
+        >
           <ul
             aria-label="Paired and pairing barn screens"
             className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
@@ -318,7 +333,7 @@ export function DevicesScreen({
               );
             })}
           </ul>
-        )}
+        </ReadState>
       </Section>
 
       <Section
@@ -326,7 +341,12 @@ export function DevicesScreen({
         description="One code for every screen. It never widens what a screen may do; it gates unpairing, and any Elevated-tier action a person takes at /kiosk as themselves."
       >
         <Card>
-          {pinSet ? (
+          {unavailable ? (
+            // "Set a PIN" would say none is set, which this read cannot know.
+            <p className="text-sm text-muted">
+              Whether a PIN is set is not known until this page loads.
+            </p>
+          ) : pinSet ? (
             <div className="flex flex-col gap-density">
               <p className="text-sm text-muted">A PIN is set.</p>
               <div className="flex flex-wrap items-end gap-2">

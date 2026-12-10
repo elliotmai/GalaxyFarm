@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { CustomerPage } from "@/app/(admin)/admin/customers/[id]/_components/customer-page";
 import { currentActor } from "@/lib/auth";
+import { withDeadline } from "@/lib/deadline";
 import type { Ulid } from "@galaxy-farm/core";
 
 import { requestsFor } from "@/lib/request-store";
@@ -16,7 +17,8 @@ export default async function CustomerRoute({ params }: { params: Promise<{ id: 
   if (actor === undefined) redirect(`/login?next=/admin/customers/${id}`);
   // Open asks sit above the tabs, each with its reply draft. A read failure
   // leaves the page working without them.
-  const openAsks = await requestsFor(actor.propertyId, id as Ulid)
+  // Bounded: without a deadline a slow database held the whole page for it.
+  const openAsks = await withDeadline(requestsFor(actor.propertyId, id as Ulid), "the open asks")
     .then((asks) => asks.filter((ask) => OPEN_STATUSES.includes(ask.status)))
     .catch((error: unknown) => {
       console.error("[customer:asks]", error);

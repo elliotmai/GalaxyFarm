@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 
-import { HeroStat, PageHeader, buttonClass } from "@galaxy-farm/ui";
+import { HeroStat, PageHeader, Skeleton, buttonClass } from "@galaxy-farm/ui";
 import { formatMoney, type Ulid } from "@galaxy-farm/core";
 
 import { BUSINESS_TABS } from "@/app/(admin)/_components/nav-groups";
 import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
+import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
 import { MoneyList } from "./money-list";
+import { runningGroup } from "./running-group";
+import { ServerHint, ServerPanel, ServerStat, type Read } from "./server-panel";
 import { OfficeBoard } from "@/app/_components/office-board";
-import type { BreederView } from "@/lib/breeder-store";
 import type { ShowStringSummary } from "@/lib/glxy-portal-store";
 import type { OfficeNote, OfficeView } from "@/lib/office-store";
 
@@ -18,7 +20,18 @@ import type { OfficeNote, OfficeView } from "@/lib/office-store";
  * each with its numbers and a way into the full screen. Read top to bottom in
  * the order the work comes: the group, the people, the tank, the board, the
  * links.
+ *
+ * The group is read from this device, as the group page reads it, so it is on
+ * screen at once and is never reported missing because a server was slow. What
+ * only the server holds (asks, the office's movements, the board, the show
+ * string) arrives as a promise each and fills its own panel (server-panel.tsx).
  */
+
+/** How many asks stand where. */
+export interface RequestCounts {
+  readonly toContact: number;
+  readonly ready: number;
+}
 
 const PHASE_WORDS = {
   before: "Starts soon",
@@ -80,34 +93,22 @@ function Figure({ value, label, warn = false }: { value: number; label: string; 
 
 export function BusinessScreen({
   propertyId,
-  group,
-  groupUnavailable,
-  toContact,
-  ready,
-  customersUnavailable,
+  actorId,
+  requests,
   office,
-  officeUnavailable,
   notes,
-  notesUnavailable,
   showString,
-  showStringUnavailable,
 }: {
   readonly propertyId: Ulid;
-  readonly group: BreederView;
-  readonly groupUnavailable: boolean;
-  readonly toContact: number;
-  readonly ready: number;
-  readonly customersUnavailable: boolean;
-  readonly office: OfficeView;
-  readonly officeUnavailable: boolean;
-  readonly notes: readonly OfficeNote[];
-  readonly notesUnavailable: boolean;
-  readonly showString: ShowStringSummary;
-  readonly showStringUnavailable: boolean;
+  readonly actorId: Ulid;
+  readonly requests: Promise<Read<RequestCounts>>;
+  readonly office: Promise<Read<OfficeView>>;
+  readonly notes: Promise<Read<readonly OfficeNote[]>>;
+  readonly showString: Promise<Read<ShowStringSummary>>;
 }) {
-  const ours = group.cows.filter((cow) => cow.ours).length;
-  const theirs = group.cows.length - ours;
-  const low = office.tank.filter((line) => line.low);
+  const breeding = useGroup(propertyId, actorId, undefined);
+  // Undefined while the device's store is still being read, and when no group runs.
+  const group = breeding.loading ? undefined : runningGroup(breeding, new Date());
 
   return (
     <>
@@ -124,51 +125,61 @@ export function BusinessScreen({
       <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
         <HeroStat
           label="Need bred now"
-          value={group.group === undefined ? "–" : group.needsBred.length}
-          sub={group.group === undefined ? "No group running" : "In the running group"}
+          value={group === undefined ? "–" : group.breedNow.length}
+          sub={
+            breeding.loading
+              ? "Reading the group…"
+              : group === undefined
+                ? "No group running"
+                : "In the running group"
+          }
         />
-        <HeroStat
+        <ServerStat
+          read={requests}
           label="To get in touch with"
-          value={toContact}
-          sub={customersUnavailable ? "Could not be loaded just now" : "New asks to call"}
+          sub="New asks to call"
+          pick={(counts) => counts.toContact}
         />
-        <HeroStat label="Ready for a group" value={ready} sub="Talked to, waiting on a group" />
+        <ServerStat
+          read={requests}
+          label="Ready for a group"
+          sub="Talked to, waiting on a group"
+          pick={(counts) => counts.ready}
+        />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <Block
-          title={group.group?.name ?? "Breeding group"}
+          title={group?.name ?? "Breeding group"}
           href="/admin/cattle/group"
           action="Open the group"
         >
-          {groupUnavailable ? (
-            <p className="text-density text-danger">The group could not be loaded just now.</p>
-          ) : group.group === undefined ? (
+          {breeding.loading ? (
+            // The height of the loaded block, so nothing under it moves.
+            <Skeleton className="h-28 w-full" />
+          ) : group === undefined ? (
             <p className="text-density text-muted">
               No group is running. Start one from the group screen.
             </p>
           ) : (
             <>
               <p className="text-density text-ink">
-                {group.group.phase === "before"
-                  ? `Starts ${day(group.group.startsOn)}`
-                  : `Day ${group.group.day}: ${PHASE_WORDS[group.group.phase]}`}
+                {group.phase === "before"
+                  ? `Starts ${day(group.startsOn)}`
+                  : `Day ${group.day}: ${PHASE_WORDS[group.phase]}`}
               </p>
               <div className="flex flex-wrap gap-x-8 gap-y-3">
                 <Figure
-                  value={group.needsBred.length}
+                  value={group.breedNow.length}
                   label="Need bred now"
-                  warn={group.needsBred.length > 0}
+                  warn={group.breedNow.length > 0}
                 />
-                <Figure value={ours} label="Ours" />
-                <Figure value={theirs} label="Customers'" />
+                <Figure value={group.ours} label="Ours" />
+                <Figure value={group.theirs} label="Customers'" />
               </div>
-              {group.needsBred.length === 0 ? null : (
+              {group.breedNow.length === 0 ? null : (
                 <p className="text-density text-ink">
-                  Breed now:{" "}
-                  <span className="font-semibold">
-                    {group.needsBred.map((cow) => cow.label).join(", ")}
-                  </span>
+                  Breed now: <span className="font-semibold">{group.breedNow.join(", ")}</span>
                 </p>
               )}
             </>
@@ -176,54 +187,61 @@ export function BusinessScreen({
         </Block>
 
         <Block title="GLXY show string" href="/admin/glxy" action="Open the show string">
-          {showStringUnavailable ? (
-            <p className="text-density text-danger">
-              The show string could not be loaded just now.
-            </p>
-          ) : showString.onProgram === 0 ? (
-            <p className="text-density text-muted">
-              No calves on the program. Put one on from the show string.
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-x-8 gap-y-3">
-                <Figure value={showString.onProgram} label="On the program" />
-                <Figure value={showString.customers} label="Customers'" />
-                <Figure
-                  value={showString.stepsToday - showString.doneToday}
-                  label="Barn day steps left"
-                />
-              </div>
-              {showString.running === 0 ? null : (
-                <p className="text-density text-ink">
-                  Customers&apos; bills so far:{" "}
-                  <span className="font-semibold tabular-nums">
-                    {formatMoney({ cents: showString.running })}
-                  </span>
+          <ServerPanel read={showString} what="the show string" reserve="h-16">
+            {(string) =>
+              string.onProgram === 0 ? (
+                <p className="text-density text-muted">
+                  No calves on the program. Put one on from the show string.
                 </p>
-              )}
-            </>
-          )}
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-x-8 gap-y-3">
+                    <Figure value={string.onProgram} label="On the program" />
+                    <Figure value={string.customers} label="Customers'" />
+                    <Figure
+                      value={string.stepsToday - string.doneToday}
+                      label="Barn day steps left"
+                    />
+                  </div>
+                  {string.running === 0 ? null : (
+                    <p className="text-density text-ink">
+                      Customers&apos; bills so far:{" "}
+                      <span className="font-semibold tabular-nums">
+                        {formatMoney({ cents: string.running })}
+                      </span>
+                    </p>
+                  )}
+                </>
+              )
+            }
+          </ServerPanel>
         </Block>
 
         <MoneyList propertyId={propertyId} />
 
         <Block title="Requests" href="/admin/requests" action="Open requests">
-          {customersUnavailable ? (
-            <p className="text-density text-danger">The requests could not be loaded just now.</p>
-          ) : (
-            <>
+          <ServerPanel read={requests} what="the requests" reserve="h-16">
+            {(counts) => (
               <div className="flex flex-wrap gap-x-8 gap-y-3">
-                <Figure value={toContact} label="To get in touch with" warn={toContact > 0} />
-                <Figure value={ready} label="Ready for a group" />
+                <Figure
+                  value={counts.toContact}
+                  label="To get in touch with"
+                  warn={counts.toContact > 0}
+                />
+                <Figure value={counts.ready} label="Ready for a group" />
               </div>
-              {office.movements.length === 0 ? (
+            )}
+          </ServerPanel>
+          {/* Its own read: who is coming and going is the office's, not the asks'. */}
+          <ServerPanel read={office} what="who is due in and out" reserve="h-10">
+            {(view) =>
+              view.movements.length === 0 ? (
                 <p className="text-density text-muted">
                   Nobody due in or out in the next two weeks.
                 </p>
               ) : (
                 <ul className="flex flex-col divide-y divide-rule">
-                  {office.movements.map((move) => (
+                  {view.movements.map((move) => (
                     <li
                       key={move.id}
                       className="flex flex-wrap items-baseline justify-between gap-2 py-2"
@@ -236,14 +254,16 @@ export function BusinessScreen({
                     </li>
                   ))}
                 </ul>
-              )}
-            </>
-          )}
+              )
+            }
+          </ServerPanel>
         </Block>
 
-        <div className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
-          <OfficeBoard notes={notes} unavailable={notesUnavailable} />
-        </div>
+        <Block title="The board">
+          <ServerPanel read={notes} what="the board" reserve="h-40">
+            {(list) => <OfficeBoard notes={list} titled={false} />}
+          </ServerPanel>
+        </Block>
       </div>
 
       {/* Then the four places the work lives (Eli, 2026-12-05). The same four
@@ -257,9 +277,18 @@ export function BusinessScreen({
           >
             <span className="font-heading text-xl font-semibold text-ink">{tab.label}</span>
             <span className="text-sm text-muted">
-              {tab.label === "Tanks" && !officeUnavailable && low.length > 0
-                ? `${low.length} running low`
-                : tab.hint}
+              {tab.label === "Tanks" ? (
+                <ServerHint
+                  read={office}
+                  fallback={tab.hint}
+                  pick={(view) => {
+                    const low = view.tank.filter((line) => line.low).length;
+                    return low > 0 ? `${low} running low` : undefined;
+                  }}
+                />
+              ) : (
+                tab.hint
+              )}
             </span>
           </Link>
         ))}

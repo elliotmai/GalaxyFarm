@@ -193,6 +193,7 @@ export function SitterChores({
       // Taken back, and said: the box must not claim a tick the farm never got.
       setTicks((before) => {
         const after = new Map(before);
+        // crud-guard: allow-unconfirmed — drops an in-memory tick; nothing persisted is removed
         after.delete(entry.id);
         return after;
       });
