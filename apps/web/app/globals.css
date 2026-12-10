@@ -19,6 +19,15 @@
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
+/* How tall the phone's bottom tab bar is (min-h-14 and its top border), for
+   fixed things that must stand on it instead of over it: the toast stack. Zero
+   on a laptop, which has the rail, and on surfaces with no tab bar. */
+@media (width < 48rem) {
+  :root:has([data-bottom-tabs]) {
+    --bottom-nav-h: calc(3.5rem + 1px + var(--safe-bottom));
+  }
+}
+
 /* The design system lives outside this app, so Tailwind is told to scan it. */
 @source "../../../packages/ui/src";
 

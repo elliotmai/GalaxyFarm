@@ -12,10 +12,12 @@ import {
   currentBreeding,
   currentGroup,
   groupCattle,
+  heatWatchStart,
   needsBred,
   openHeat,
   phaseOf,
   pickupsDue,
+  protocolTimeline,
   cowPickedUpOn,
   cowsStillHere,
   markCowsPickedUp,
@@ -107,6 +109,27 @@ describe("the protocol's days", () => {
 describe("who is in the group", () => {
   it("is the drop-offs' cows still here and the farm's own listed, by tag", () => {
     expect(groupCattle(facts()).map((c) => c.tagNumber)).toEqual(["7", "12", "40", "Andy"]);
+  });
+
+  it("counts the group, not every animal on file", () => {
+    const herd = Array.from({ length: 300 }, (_, n) => cow(100 + n, String(100 + n)));
+    expect(groupCattle(facts({ animals: [...animals, ...herd] }))).toHaveLength(4);
+  });
+});
+
+describe("the day heat checks start", () => {
+  it("is one day on the timeline and on Today when the shot goes in on its day", () => {
+    const shot = {
+      id: id(70),
+      groupId: GROUP,
+      animalId: id(40),
+      step: "lutalyse",
+      doneAt: at(7, 15),
+    };
+    const watch = protocolTimeline(group).find((step) => step.label === "Heat watch")?.from;
+    const fromShot = heatWatchStart(facts({ steps: [shot as never] }));
+    expect(watch?.toDateString()).toBe(new Date(2026, 11, 11).toDateString());
+    expect(fromShot?.toDateString()).toBe(watch?.toDateString());
   });
 });
 

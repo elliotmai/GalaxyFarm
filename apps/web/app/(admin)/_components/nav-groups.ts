@@ -167,9 +167,11 @@ export const UTILITY: readonly NavItem[] = [
  */
 export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   // Today's own tabs. The calendar was a page under More; it is the week and
-  // month of the same day.
+  // month of the same day. Chores is the day's board, opened from Today's
+  // "Open chores": filed under the gear it lit Settings and no tab (audit A9).
   "/admin": [
     { href: "/admin", label: "Today" },
+    { href: "/admin/chores", label: "Chores" },
     { href: "/admin/calendar", label: "Calendar" },
   ],
   "/admin/cattle": [
@@ -260,7 +262,6 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/settings/watch", label: "Watch list" },
     { href: "/admin/settings/display", label: "Display" },
     { href: "/admin/housesitter", label: "Sitter" },
-    { href: "/admin/chores", label: "Chores and feeding" },
     { href: "/admin/settings/trash", label: "Trash" },
   ],
 };

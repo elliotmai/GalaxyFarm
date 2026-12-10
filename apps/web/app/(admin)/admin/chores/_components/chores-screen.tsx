@@ -20,6 +20,7 @@ import {
 import { DaySheet } from "@/app/(admin)/admin/chores/_components/day-sheet";
 import { TemplatesPanel } from "@/app/(admin)/admin/chores/_components/templates-panel";
 import { dayLabel } from "@/lib/chores";
+import { AfterMount } from "@/lib/device-clock";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
@@ -49,7 +50,27 @@ import { useWeatherChores } from "@/lib/use-weather-chores";
  * users.
  */
 
-export function ChoresScreen({
+/**
+ * Drawn once the device has mounted. Which day it is, the header's date and
+ * every chore's "late" come from this device's clock and zone; the server's
+ * are UTC, so in the evening it drew tomorrow's date and React threw a
+ * hydration error (audit A9). The title holds the header's place meanwhile.
+ */
+export function ChoresScreen(props: { readonly propertyId: Ulid; readonly actorId: Ulid }) {
+  return (
+    <AfterMount
+      fallback={
+        <PageBody>
+          <PageHeader title="Chores" />
+        </PageBody>
+      }
+    >
+      <ChoresScreenBody {...props} />
+    </AfterMount>
+  );
+}
+
+function ChoresScreenBody({
   propertyId,
   actorId,
 }: {
@@ -128,8 +149,7 @@ export function ChoresScreen({
   // Overdue only when there is some: "0 overdue" on a good day is a number
   // that teaches people to skip the line.
   const facts = [
-    // Pinned locale: the header is server-rendered, and a browser that formats
-    // differently from the server (Mon, 7 Dec vs Mon, Dec 7) throws a hydration error.
+    // Pinned locale, so every device reads the same order: Mon, Dec 7.
     date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }),
     progress.overdue === 0 ? undefined : `${progress.overdue} overdue`,
   ]

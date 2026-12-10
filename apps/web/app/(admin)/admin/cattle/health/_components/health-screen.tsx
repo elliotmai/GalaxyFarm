@@ -108,7 +108,17 @@ export function HealthScreen({
 
   const now = new Date();
   const byId = useMemo(() => new Map(animals.map((a) => [a.id, a])), [animals]);
-  const records = records_;
+  // Cattle only: the page is reached through Cattle, and the table also holds
+  // the pets' records (audit A20: ten treatments for a cat). A record whose
+  // animal is not on the device stays, since it cannot be shown to be a pet's.
+  const records = useMemo(
+    () =>
+      records_.filter((record) => {
+        const species = byId.get(record.animalId)?.species;
+        return species === undefined || species === "cattle";
+      }),
+    [records_, byId],
+  );
 
   // #17: logging a treatment is two taps from the animal. Her page links here
   // with `?animal=`, and the panel opens with her already chosen — so the
@@ -230,7 +240,7 @@ export function HealthScreen({
                     key={entry.record.id}
                     title={nameOf(entry.record.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
-                    line={entry.record.product ?? entry.record.type}
+                    line={entry.record.product ?? kindLabel(entry.record.type)}
                     chip={
                       <StatusChip
                         kind={entry.overdue ? "overdue" : "due"}
@@ -299,7 +309,7 @@ export function HealthScreen({
                     onSelect={() => setPanel(record)}
                     selectLabel={`Edit ${record.type} for ${nameOf(record.animalId)} on ${formatDate(record.date)}`}
                     line={facts(
-                      record.type,
+                      kindLabel(record.type),
                       record.product,
                       formatDate(record.date),
                       record.administeredBy,
@@ -343,6 +353,11 @@ export function HealthScreen({
 }
 
 type Filter = "all" | "held" | "vaccination" | "treatment";
+
+/** "vaccination" as a row prints it: "Vaccination". */
+function kindLabel(type: HealthRecordType): string {
+  return type.charAt(0).toUpperCase() + type.slice(1);
+}
 
 /** The chips over the log: the cuts people ask for out loud. */
 const FILTERS: Record<

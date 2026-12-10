@@ -111,6 +111,24 @@ describe("the health screen", () => {
     expect(screen.getByText(/Nobody under withdrawal/)).toBeTruthy();
   });
 
+  it("keeps a pet's treatments off the cattle page, and prints the kind with a capital", () => {
+    const CAT = "01ARZ3NDEKTSV4RRFFQ69G5A02" as Ulid;
+    const whiskers = { ...DAISY, id: CAT, species: "cat", name: "Whiskers" } as Animal;
+    const wormed = {
+      ...treated(3, 0),
+      id: "01ARZ3NDEKTSV4RRFFQ69G5H02" as Ulid,
+      animalId: CAT,
+      type: "deworming",
+      product: "Pyrantel",
+    } as HealthRecord;
+    stored.current = { animals: [DAISY, whiskers], healthRecords: [treated(60, 0), wormed] };
+    view();
+
+    expect(screen.queryByText("Whiskers")).toBeNull();
+    expect(screen.queryByText(/Pyrantel/)).toBeNull();
+    expect(screen.getByText(/Treatment · LA-200/)).toBeTruthy();
+  });
+
   it("opens with her chosen when her page sent her, and records in one tap", async () => {
     const user = userEvent.setup();
     stored.params = `animal=${COW}`;

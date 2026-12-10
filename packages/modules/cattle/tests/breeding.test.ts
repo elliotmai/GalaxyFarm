@@ -31,6 +31,7 @@ import {
 import {
   calfFromCalving,
   calvingInterval,
+  daysSinceLastCalving,
   calvingRecordSchema,
   calfSequencesIn,
   calfTag,
@@ -605,6 +606,14 @@ describe("calvingInterval", () => {
 
   it("says nothing for a first-calf heifer", () => {
     expect(calvingInterval([calving()], id(2))).toBeUndefined();
+  });
+
+  it("gives each calving its own gap, and none to her first", () => {
+    const first = calving({ id: id(21), date: new Date("2025-11-20") });
+    const second = calving({ id: id(22), date: new Date("2026-11-22") });
+
+    expect(daysSinceLastCalving([first, second], first)).toBeUndefined();
+    expect(daysSinceLastCalving([first, second], second)).toBe(367);
   });
 });
 

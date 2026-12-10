@@ -9,6 +9,7 @@ import {
   breedingBatches,
   catchList,
   daysBetween,
+  groupCattle,
   heatWatchStart,
   phaseOf,
   STEP_DAYS,
@@ -136,7 +137,9 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
   // straight to the tags: a heat is logged in three taps from Today (audit B2).
   const heatCheck = phase === "heat_watch" || phase === "breeding";
 
-  const head = facts.animals.length;
+  // The group's own cattle, counted as the Heats tab counts them. `facts.animals`
+  // is every animal on file (audit A3: "333 head" for a group of 13).
+  const head = groupCattle(facts).length;
   const bred = facts.breedings.filter((record) => record.groupId === group.id).length;
   const comingIn = breeding.drops.filter((drop) => {
     if (drop.droppedOffOn === undefined) return false;

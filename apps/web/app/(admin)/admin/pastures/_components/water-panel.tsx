@@ -39,6 +39,8 @@ import {
   RowList,
   StatusLine,
   type RowChip,
+  FILTER_BAR_CHIPS_CLASS,
+  FILTER_BAR_CLASS,
 } from "./land-kit";
 
 /**
@@ -410,8 +412,8 @@ export function WaterPanel({
       )}
 
       {water.length === 0 ? null : (
-        <div className="flex items-center justify-between gap-density">
-          <div className="min-w-0 flex-1">
+        <div className={FILTER_BAR_CLASS}>
+          <div className={FILTER_BAR_CHIPS_CLASS}>
             <ChipGroup label="Filter tanks" chips={chips} value={filter} onChange={setFilter} />
           </div>
           <AddAction label="Add tank" onClick={startCreate} />

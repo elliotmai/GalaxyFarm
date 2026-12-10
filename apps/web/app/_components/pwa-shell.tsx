@@ -175,9 +175,12 @@ export function PwaShell({ unattended = false, offerInstall = true }: PwaShellPr
   );
 }
 
-/** Where both bars sit: out of the way, above a safe-area inset, over the page. */
+/**
+ * Where both bars sit: over the page, above the phone's bottom tabs so the
+ * tabs stay tappable (`--bottom-nav-h`, see globals.css).
+ */
 const BAR =
-  "fixed inset-x-0 bottom-0 z-50 mx-auto flex w-full max-w-2xl flex-wrap " +
+  "fixed inset-x-0 bottom-[var(--bottom-nav-h,0px)] z-50 mx-auto flex w-full max-w-2xl flex-wrap " +
   "items-center justify-between gap-density rounded-density border border-edge " +
   "bg-panel p-density text-ink shadow-overlay";
 
@@ -190,9 +193,22 @@ const INSTALL =
   "mx-auto mb-24 mt-density flex w-full max-w-2xl flex-wrap items-center justify-between " +
   "gap-density rounded-density border border-edge bg-panel p-density text-ink";
 
+/**
+ * Tells the page how tall the bar is while it shows (`--bottom-bar-h`), so a
+ * toast and its Undo sit above the bar and not under it.
+ */
+function useBarHeight(): (bar: HTMLDivElement | null) => void {
+  return useCallback((bar) => {
+    const root = document.documentElement;
+    if (bar === null) root.style.removeProperty("--bottom-bar-h");
+    else root.style.setProperty("--bottom-bar-h", `${bar.offsetHeight}px`);
+  }, []);
+}
+
 function UpdateBar({ onReload }: { readonly onReload: () => void }) {
+  const measure = useBarHeight();
   return (
-    <div role="status" className={BAR}>
+    <div ref={measure} role="status" className={BAR}>
       <p className="text-sm">
         A newer version of the app is ready.
         <span className="block text-muted">
@@ -207,8 +223,9 @@ function UpdateBar({ onReload }: { readonly onReload: () => void }) {
 }
 
 function StaleSaveBar({ onReload }: { readonly onReload: () => void }) {
+  const measure = useBarHeight();
   return (
-    <div role="alert" className={BAR}>
+    <div ref={measure} role="alert" className={BAR}>
       <p className="text-sm">
         That save didn’t go through.
         <span className="block text-muted">

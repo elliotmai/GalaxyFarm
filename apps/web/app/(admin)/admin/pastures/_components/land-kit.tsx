@@ -193,6 +193,17 @@ export function ChipGroup({
 }
 
 /**
+ * A filter row with the screen's Add button beside it.
+ *
+ * On a phone the button has its own line above and the chips get the full
+ * width. Side by side, the chips scrolled out of sight at the button's edge
+ * and a tap aimed at the last one landed on the button (audit A8, A18).
+ */
+export const FILTER_BAR_CLASS =
+  "flex flex-col-reverse items-end gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-density";
+export const FILTER_BAR_CHIPS_CLASS = "w-full min-w-0 sm:w-auto sm:flex-1";
+
+/**
  * What is on, whenever anything is.
  *
  * A narrowed list that does not say so is a screen that lies: somebody looks

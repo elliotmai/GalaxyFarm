@@ -15,6 +15,7 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -62,13 +63,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
   // Once a breakdown exists it *is* the total — never asked for twice.
   const total = rows.length === 0 ? tally : breakdownSum(rows);
 
-  const alreadyThatDay = logs
-    .filter(
-      (log) =>
-        log.collectedOn.toISOString().slice(0, 10) === collectedOn &&
-        (chosen === "" || log.flockId === chosen),
-    )
-    .reduce((sum, log) => sum + log.total, 0);
+  const alreadyThatDay = eggsLoggedOn(logs, collectedOn, chosen);
 
   async function submit() {
     setError(undefined);

@@ -44,6 +44,8 @@ import {
   RowAction,
   RowList,
   type RowChip,
+  FILTER_BAR_CHIPS_CLASS,
+  FILTER_BAR_CLASS,
 } from "./land-kit";
 
 /**
@@ -454,8 +456,8 @@ export function ZonesPanel({
   return (
     <div className="flex flex-col gap-density">
       {zones.length === 0 ? null : (
-        <div className="flex items-center justify-between gap-density">
-          <div className="min-w-0 flex-1">
+        <div className={FILTER_BAR_CLASS}>
+          <div className={FILTER_BAR_CHIPS_CLASS}>
             <ChipGroup label="Filter zones" chips={chips} value={filter} onChange={setFilter} />
           </div>
           <AddAction label="Add zone" onClick={startCreate} />

@@ -263,6 +263,8 @@ export function BottomTabs() {
     <nav
       aria-label="Main"
       data-theme="flying-iron"
+      // globals.css reads this to tell the toast stack how tall the bar is.
+      data-bottom-tabs
       className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-rule bg-panel px-1 pb-[var(--safe-bottom)] md:hidden"
     >
       {BAR.map((destination) => {

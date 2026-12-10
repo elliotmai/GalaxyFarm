@@ -84,10 +84,11 @@ function formatDate(value: Date | undefined): string {
 type TabId = "semen" | "orders" | "meds" | "protocols";
 
 const TABS: readonly { readonly id: TabId; readonly label: string }[] = [
-  { id: "semen", label: "Semen tank" },
+  // One word each: four fit a phone without running into each other (audit A7).
+  { id: "semen", label: "Tank" },
   { id: "orders", label: "Orders" },
-  { id: "meds", label: "Medicine fridge" },
-  { id: "protocols", label: "Sync protocols" },
+  { id: "meds", label: "Fridge" },
+  { id: "protocols", label: "Protocols" },
 ];
 
 /** What the header's one button adds, on each tab. */

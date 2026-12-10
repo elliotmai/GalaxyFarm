@@ -217,3 +217,32 @@ describe("the deleted screens", () => {
     await waitFor(() => expect(actions.restored).toEqual([device().id]));
   });
 });
+
+describe("old screens", () => {
+  const revoked = device({
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FD2" as Ulid,
+    name: "Coop tablet",
+    revokedAt: new Date("2026-06-02T08:00:00Z"),
+  });
+
+  it("folds a revoked screen out of the list of screens in use", () => {
+    devicesScreen({ devices: [device(), revoked] });
+
+    const inUse = screen.getByRole("list", { name: "Paired and pairing barn screens" });
+    expect(within(inUse).getByText("Barn TV")).toBeInTheDocument();
+    expect(within(inUse).queryByText("Coop tablet")).not.toBeInTheDocument();
+    expect(screen.getByText("Old screens (1)")).toBeInTheDocument();
+  });
+
+  it("removes one from the fold, asking first", async () => {
+    devicesScreen({ devices: [device(), revoked] });
+
+    await userEvent.click(screen.getByText("Old screens (1)"));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Coop tablet" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/already stopped/i)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(actions.deleted).toEqual([revoked.id]));
+  });
+});

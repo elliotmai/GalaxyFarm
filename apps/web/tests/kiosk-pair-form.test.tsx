@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -63,5 +63,30 @@ describe("the pairing screen's account of why it is asking", () => {
 
     expect(await screen.findByRole("button", { name: /pair this screen/i })).toBeInTheDocument();
     expect(screen.queryByText(CLEARED_COOKIES)).not.toBeInTheDocument();
+  });
+});
+
+describe("the code as it reaches the form", () => {
+  it("keeps a pasted code whole when a space came with it", async () => {
+    render(<PairForm />);
+
+    const field = await screen.findByLabelText(/pairing code/i);
+    fireEvent.change(field, { target: { value: " ab12cd " } });
+
+    expect(field).toHaveValue("AB12CD");
+  });
+
+  it("fills in the code the owner's QR code carried, and takes it out of the address", async () => {
+    window.history.replaceState(null, "", "/kiosk/pair#code=ab12cd");
+
+    render(<PairForm />);
+
+    expect(await screen.findByDisplayValue("AB12CD")).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+
+    // A second scan, with the page already open.
+    window.location.hash = "code=zz99zz";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    expect(await screen.findByDisplayValue("ZZ99ZZ")).toBeInTheDocument();
   });
 });

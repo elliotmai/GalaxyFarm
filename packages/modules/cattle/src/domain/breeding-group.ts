@@ -892,7 +892,12 @@ export function protocolTimeline(
   return [
     { label: "CIDR in", from: groupDay(group, STEP_DAYS.cidr_in) },
     { label: "CIDR out and Lutalyse", from: groupDay(group, STEP_DAYS.cidr_out) },
-    { label: "Heat watch", from: groupDay(group, STEP_DAYS.cidr_out + 1) },
+    // The same day `heatWatchStart` gives when the shot goes in on its day, so
+    // the run sheet and Today's card print one date (audit A3).
+    {
+      label: "Heat watch",
+      from: groupDay(group, STEP_DAYS.lutalyse + HEAT_CHECK_DAYS_AFTER_SHOT),
+    },
     {
       label: "Breed on heat",
       from: groupDay(group, BREEDING_DAYS.from),

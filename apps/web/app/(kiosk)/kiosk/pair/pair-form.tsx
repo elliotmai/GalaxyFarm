@@ -19,8 +19,29 @@ import { DEVICE_ID_STORAGE_KEY } from "@/lib/local/store";
  * already spent — and a burned code with no session to show for it is a
  * screen that has to walk back to the house for a second one.
  */
+/** A code as it is checked: no spaces, capitals, six characters. */
+function tidyCode(typed: string): string {
+  return typed.replace(/\s+/g, "").toUpperCase().slice(0, 6);
+}
+
 export function PairForm() {
   const [code, setCode] = useState("");
+
+  // The owner's sheet shows a QR code that opens this page with the code in
+  // the address (`#code=ABC123`), so a tablet's camera fills it in. The code is
+  // taken out of the address once read. It is not sent until Pair is tapped.
+  useEffect(() => {
+    const take = () => {
+      const carried = new URLSearchParams(window.location.hash.slice(1)).get("code");
+      if (carried === null) return;
+      setCode(tidyCode(carried));
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    take();
+    // A scan while this page is already open only changes the part after the #.
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const pairedBefore = usePairedBefore();
@@ -73,12 +94,14 @@ export function PairForm() {
         <TextInput
           label="Pairing code"
           value={code}
-          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          // Spaces are dropped as they arrive, so a code pasted with one before
+          // or after it is not cut short by a length limit.
+          onChange={(event) => setCode(tidyCode(event.target.value))}
           autoComplete="off"
           autoCapitalize="characters"
           inputMode="text"
-          maxLength={6}
-          className="text-center text-2xl tracking-[0.3em]"
+          // The card is navy: the label takes the card's light ink, not page ink.
+          className="text-center text-2xl tracking-[0.3em] [&_label]:text-action-ink"
           required
         />
 

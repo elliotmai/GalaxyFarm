@@ -186,7 +186,10 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
         onMouseLeave={release}
         onFocus={hold}
         onBlur={release}
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4"
+        // Stands on the phone's tab bar where there is one, so a toast never
+        // covers the four tabs for its ten seconds (audit A2). The surface
+        // says how tall its bar is; with none, the stack sits on the edge.
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px)+var(--bottom-bar-h,0px))] z-50 flex flex-col items-center gap-2 p-4"
       >
         {toasts.map((toast) => (
           <div

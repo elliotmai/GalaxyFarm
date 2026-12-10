@@ -29,6 +29,7 @@ import { useSyncEngine } from "@/app/_components/sync-provider";
 import { planSaleRedo } from "@/lib/cattle-sale";
 import { commitRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
+import { isBackupRow, trashDay, trashTitle } from "@/lib/trash-title";
 import { useLegacyBare } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -128,15 +129,16 @@ const LABELS: Record<LocalStoreName, string> = {
 };
 
 /**
- * The switch at the top: everything deleted on this device, only the animals,
- * or only the chores. "Everything" reads every store, so it is the one that
- * costs something; the other two read one or two.
+ * The switch at the top: everything deleted on this device, or one kind. The
+ * page opens on Everything, newest first, because what somebody comes here for
+ * is the thing they deleted a moment ago, whatever kind it was.
  */
-type TrashScope = "everything" | "animals" | "birds" | "sales" | "chores";
+type TrashScope = "everything" | "animals" | "health" | "birds" | "sales" | "chores";
 
 const SCOPES: readonly { readonly id: TrashScope; readonly label: string }[] = [
   { id: "everything", label: "Everything" },
   { id: "animals", label: "Animals" },
+  { id: "health", label: "Health" },
   { id: "birds", label: "Flocks and eggs" },
   { id: "sales", label: "Sales" },
   { id: "chores", label: "Chores" },
@@ -145,6 +147,7 @@ const SCOPES: readonly { readonly id: TrashScope; readonly label: string }[] = [
 const SCOPE_STORES: Readonly<Record<TrashScope, readonly LocalStoreName[]>> = {
   everything: LOCAL_STORES,
   animals: ["animals"],
+  health: ["healthRecords"],
   birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions"],
   sales: ["saleRecords", "acquisitionRecords", "processingRecords"],
   chores: ["tasks", "choreTemplates"],
@@ -174,9 +177,9 @@ export function TrashScreen({
   // The scope is one keyed part (`scope=birds`), and this hook is its only
   // writer: the Tabs strip below is drawn from it and leaves the address alone.
   // A bare `#birds` from an earlier build is carried over on arrival.
-  const scopeIds: readonly TrashScope[] = ["everything", "animals", "birds", "sales", "chores"];
-  useLegacyBare("scope", scopeIds, "animals");
-  const [scope, setScope] = useHashTab<TrashScope>("scope", scopeIds, "animals");
+  const scopeIds: readonly TrashScope[] = SCOPES.map((item) => item.id);
+  useLegacyBare("scope", scopeIds, "everything");
+  const [scope, setScope] = useHashTab<TrashScope>("scope", scopeIds, "everything");
   const { store: local, syncNow } = useSyncEngine();
   // The deleted rows of every store in the chosen scope, read live: each store
   // reports on its own, and the list is the sum of what has reported so far.
@@ -194,7 +197,9 @@ export function TrashScreen({
           perStore.set(
             name,
             records
-              .filter((record) => record.deletedAt !== undefined)
+              // Rows a data fix merged away are not anybody's misclick: restoring
+              // one brings a duplicate back, so they stay off this page.
+              .filter((record) => record.deletedAt !== undefined && !isBackupRow(record))
               .map((record) => ({ record, store: name }) as TrashRow),
           );
           setFound([...perStore.values()].flat());
@@ -226,19 +231,12 @@ export function TrashScreen({
   const now = new Date();
 
   const nameOf = (record: TrashRow["record"], kind: LocalStoreName): string => {
-    const named = record.name ?? record.title ?? record.label;
-    if (named !== undefined) return named;
-    // Most records have no name of their own: they are called by the animal they
-    // are about ("Sale of Andromeda", "Weights · Andromeda"), else by when they
-    // were deleted.
-    const animalId = (record as { animalId?: string }).animalId;
+    // Most records have no name of their own: they are called by what they are
+    // and the animal they are about ("Vaccination for Andromeda, Dec 10").
+    const about = record as { animalId?: string; damId?: string };
+    const animalId = about.animalId ?? about.damId;
     const animal = animalId === undefined ? undefined : animals.find((a) => a.id === animalId);
-    const who = animal?.name ?? animal?.tagNumber;
-    if (who !== undefined && who !== "") {
-      return kind === "saleRecords" ? `Sale of ${who}` : `${LABELS[kind]} · ${who}`;
-    }
-    const when = record.deletedAt?.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    return when === undefined ? LABELS[kind] : `${LABELS[kind]}, deleted ${when}`;
+    return trashTitle(record, kind, LABELS[kind], animal?.name ?? animal?.tagNumber, now);
   };
 
   /**
@@ -397,7 +395,10 @@ export function TrashScreen({
                       </span>
                       <span className="truncate text-sm text-muted">
                         {scope === "everything" ? `${LABELS[row.store]} · ` : ""}
-                        Deleted {row.record.deletedAt?.toLocaleDateString("en-US") ?? "—"}
+                        Deleted{" "}
+                        {row.record.deletedAt === undefined
+                          ? "—"
+                          : trashDay(row.record.deletedAt, now)}
                         {row.record.deletedReason === undefined
                           ? ""
                           : ` · ${row.record.deletedReason}`}
