@@ -28,10 +28,15 @@ describe("root html element", () => {
     const layout = readText("apps/web/app/layout.tsx");
     // A raw <script src=…hive…> in the JSX is a body child React hydrates.
     expect(layout).not.toMatch(/<script\s[^>]*hive\.flyingdoublemranch\.com/);
-    const hiveScripts = layout.match(/<Script\s[^>]*hive\.flyingdoublemranch\.com[^>]*>/g) ?? [];
-    expect(hiveScripts).toHaveLength(2);
-    for (const tag of hiveScripts) {
-      expect(tag).toContain('strategy="afterInteractive"');
-    }
+    // Nor a next/script tag: those append to <body> while it hydrates.
+    expect(layout).not.toMatch(/<Script\s[^>]*hive\.flyingdoublemranch\.com/);
+    expect(layout).toContain("<HiveScripts />");
+    const loader = readText("apps/web/app/_components/hive-scripts.tsx");
+    expect(loader).toContain("hive.flyingdoublemranch.com");
+    expect(loader).toContain("hive-track.js");
+    expect(loader).toContain("hive-chrome.js");
+    // Added to <head>, and only once the page has finished loading.
+    expect(loader).toContain("document.head.appendChild");
+    expect(loader).toContain('"load"');
   });
 });
