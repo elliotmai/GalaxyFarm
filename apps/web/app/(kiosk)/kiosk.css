@@ -162,8 +162,9 @@
   box-shadow: none;
 }
 
+/* break-word, not anywhere: a pen's name gives way to its badge only between words. */
 .gf-kiosk-zone h2 {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .gf-kiosk-zone > ul {
