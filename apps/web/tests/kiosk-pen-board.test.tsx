@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Ulid } from "@galaxy-farm/core";
 
@@ -48,7 +48,18 @@ vi.mock("@/app/_components/sync-provider", () => ({
   useSyncEngine: () => ({ store: {}, syncNow: async () => {} }),
 }));
 vi.mock("@/app/(kiosk)/kiosk/_components/kiosk-weather", () => ({ KioskWeather: () => null }));
-vi.mock("@/app/(kiosk)/kiosk/_actions", () => ({ moveKioskAnimal: async () => ({ ok: true }) }));
+const actions = vi.hoisted(() => ({ moveKioskAnimal: vi.fn() }));
+vi.mock("@/app/(kiosk)/kiosk/_actions", () => actions);
+beforeEach(() => actions.moveKioskAnimal.mockReset().mockResolvedValue({ ok: true }));
+
+/** The pen card with this name. */
+const pen = (name: string) =>
+  within(screen.getByRole("heading", { level: 2, name }).closest(".gf-kiosk-zone") as HTMLElement);
+
+async function moveVegaTo(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Vega" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+}
 
 const { ToastProvider } = await import("@galaxy-farm/ui");
 const { PenBoardScreen } = await import("../app/(kiosk)/kiosk/pen-board/pen-board-screen.js");
@@ -82,5 +93,59 @@ describe("Pen Board", () => {
     expect(
       sheet.queryByRole("button", { name: /Barn|Coop|North|Tub|West Pen/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("draws her in the new pen before the farm answers, and offers Undo", async () => {
+    // The farm has not answered yet: what is on screen is there because of the tap.
+    let answer: (result: { ok: true }) => void = () => {};
+    actions.moveKioskAnimal.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(
+      <ToastProvider>
+        <PenBoardScreen propertyId={PROPERTY} />
+      </ToastProvider>,
+    );
+
+    await moveVegaTo("Pasture");
+
+    expect(pen("Pasture").getByRole("button", { name: "Vega" })).toBeInTheDocument();
+    expect(pen("West Pen").queryByRole("button", { name: "Vega" })).not.toBeInTheDocument();
+    expect(screen.getByText("Vega moved to Pasture.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+    // Let the transition finish, or the test never ends.
+    await act(async () => answer({ ok: true }));
+  });
+
+  it("Undo sends her back to the pen she came from", async () => {
+    render(
+      <ToastProvider>
+        <PenBoardScreen propertyId={PROPERTY} />
+      </ToastProvider>,
+    );
+
+    await moveVegaTo("Pasture");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(await pen("West Pen").findByRole("button", { name: "Vega" })).toBeInTheDocument();
+    expect(actions.moveKioskAnimal).toHaveBeenLastCalledWith({
+      animalId: COW,
+      zoneId: ZONES[6]?.id,
+    });
+  });
+
+  it("puts her back and says why when the farm refuses the move", async () => {
+    actions.moveKioskAnimal.mockResolvedValue({ ok: false, error: "This screen has been unpaired." });
+    render(
+      <ToastProvider>
+        <PenBoardScreen propertyId={PROPERTY} />
+      </ToastProvider>,
+    );
+
+    await moveVegaTo("Pasture");
+
+    expect(
+      await screen.findByText("Vega was not moved. This screen has been unpaired."),
+    ).toBeInTheDocument();
+    expect(pen("West Pen").getByRole("button", { name: "Vega" })).toBeInTheDocument();
   });
 });

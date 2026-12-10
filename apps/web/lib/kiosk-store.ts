@@ -54,7 +54,11 @@ import { applyPushAndMark } from "@/lib/change-stamp";
 export type KioskActionOutcome =
   { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
-function refused(reason: string): KioskActionOutcome {
+/** A logged collection answers with its id, so the screen can offer to take it back. */
+export type EggLogOutcome =
+  { readonly ok: true; readonly id: Ulid } | { readonly ok: false; readonly reason: string };
+
+function refused(reason: string): { readonly ok: false; readonly reason: string } {
   return { ok: false, reason };
 }
 
@@ -92,7 +96,7 @@ export async function logEggsForKiosk(
   input: LogEggsInput,
   at: Date,
   db: Database = database(),
-): Promise<KioskActionOutcome> {
+): Promise<EggLogOutcome> {
   if (!can(actor, "eggs.log", at)) return refused("This screen cannot log eggs.");
   if (!(await assertLiveDevice(actor, db))) return refused("This screen has been unpaired.");
 
@@ -114,7 +118,7 @@ export async function recordEggLog(
   input: LogEggsInput,
   at: Date,
   db: Database = database(),
-): Promise<KioskActionOutcome> {
+): Promise<EggLogOutcome> {
   if (
     input.count !== undefined &&
     (!Number.isInteger(input.count) || input.count < 1 || input.count > MAX_KIOSK_EGG_COUNT)
@@ -138,7 +142,7 @@ export async function recordEggLog(
     ...(input.zoneId === undefined ? {} : { zoneId: input.zoneId }),
   };
 
-  return push(
+  const outcome = await push(
     db,
     propertyId,
     deviceId,
@@ -147,6 +151,49 @@ export async function recordEggLog(
     "create",
     {},
     fields as unknown as Record<string, FieldValue>,
+  );
+  return outcome.ok ? { ok: true, id } : outcome;
+}
+
+/** How long a collection can be taken off the list from a kiosk. */
+const EGG_REMOVE_MS = 24 * 3600_000;
+
+/**
+ * A collection taken back at the egg board (audit E6): the Undo after "Log 7
+ * eggs", and "Remove" on today's list. A tombstone like every other delete, so
+ * the owner can still restore it. Only a collection from the last day: older
+ * counts are the owner's to correct.
+ */
+export async function removeEggLogForKiosk(
+  actor: Actor,
+  id: Ulid,
+  at: Date,
+  db: Database = database(),
+): Promise<KioskActionOutcome> {
+  if (!can(actor, "eggs.log", at)) return refused("This screen cannot log eggs.");
+  if (!(await assertLiveDevice(actor, db))) return refused("This screen has been unpaired.");
+  const deviceId = actor.deviceId ?? `kiosk-surface:${actor.id}`;
+
+  const log = await repositoryFor<EggLog>(db, "eggLogs").findById(id);
+  if (log === undefined || log.propertyId !== actor.propertyId) {
+    return refused("That collection is not on the list.");
+  }
+  if (log.deletedAt !== undefined) return { ok: true };
+  if (at.getTime() - new Date(log.collectedOn).getTime() > EGG_REMOVE_MS) {
+    return refused("Only today's collections can be removed here.");
+  }
+  return push(
+    db,
+    actor.propertyId,
+    deviceId,
+    "eggLogs",
+    log.id,
+    "delete",
+    log as unknown as Record<string, FieldValue>,
+    softDelete(log, at, actor.id, "Removed at the egg board") as unknown as Record<
+      string,
+      FieldValue
+    >,
   );
 }
 

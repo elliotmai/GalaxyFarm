@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo } from "react";
 
 import { PageBody } from "@galaxy-farm/ui";
@@ -33,7 +34,7 @@ import type {
 } from "@galaxy-farm/module-equipment";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 
-import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import { dayLabel } from "@/lib/chores";
@@ -53,12 +54,16 @@ import { useRecords } from "@/lib/local/use-records";
  *
  * Every read comes from this device's own store, which is what puts the next
  * fortnight on a kiosk at zero bars instantly (§4.2).
+ *
+ * Events only (audit E8). The daily chores made every day five look-alike
+ * "All day" rows with the one drop-off lost among them, so a day's chores are
+ * one count here and the list stays on the Chores board.
  */
 
 const WINDOW_DAYS = 14;
 
 export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
-  const { store, loading } = useCalendarStore(propertyId);
+  const { store, loading, caughtUp } = useCalendarStore(propertyId);
 
   const from = useMemo(() => startOfDay(new Date()), []);
   const to = useMemo(() => new Date(from.getTime() + WINDOW_DAYS * 86_400_000), [from]);
@@ -94,11 +99,16 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
 
       {loading ? (
         <p className="text-muted">Loading…</p>
+      ) : entries.length === 0 && caughtUp === false ? (
+        <KioskFetching what="the calendar" />
       ) : (
         <ol className="gf-kiosk-days">
           {days.map((date) => {
             const key = dayKey(date);
-            const dayEntries = byDay.get(key) ?? [];
+            const all = byDay.get(key) ?? [];
+            const dayEntries = all.filter((entry) => entry.kind !== "chore");
+            const chores = all.length - dayEntries.length;
+            const choreCount = `${chores} ${chores === 1 ? "chore" : "chores"}`;
             const isToday = key === todayKey;
             if (dayEntries.length === 0 && !isToday) return null;
 
@@ -129,6 +139,18 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
                     ))}
                   </ul>
                 )}
+                {chores === 0 ? null : isToday ? (
+                  <Link
+                    href="/kiosk/chores"
+                    prefetch
+                    className="inline-flex min-h-16 items-center text-density font-semibold text-action underline-offset-2 hover:underline"
+                  >
+                    {choreCount} today
+                  </Link>
+                ) : (
+                  // The Chores board is today's; another day's count has nowhere to go.
+                  <p className="text-density text-muted">{choreCount}</p>
+                )}
               </li>
             );
           })}
@@ -146,7 +168,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
  * screen showing "Loading…" for the sake of a row it may not even have.
  */
 function useCalendarStore(propertyId: Ulid) {
-  const { store: local } = useSyncEngine();
+  const { store: local, caughtUp } = useSyncEngine();
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const gestationDays = useGestationDays(propertyId);
 
@@ -223,5 +245,5 @@ function useCalendarStore(propertyId: Ulid) {
     ],
   );
 
-  return { store, loading: loading || local === undefined };
+  return { store, loading: loading || local === undefined, caughtUp };
 }

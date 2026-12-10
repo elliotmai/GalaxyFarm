@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
 import { Button, Card, Modal, PageBody, SafetyBadge, useToast } from "@galaxy-farm/ui";
 import {
@@ -16,7 +16,11 @@ import {
 
 import { penAssignments } from "@galaxy-farm/module-pets";
 
-import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import {
+  KioskFetching,
+  KioskHeader,
+  KioskQuiet,
+} from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { moveKioskAnimal } from "@/app/(kiosk)/kiosk/_actions";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
@@ -35,12 +39,19 @@ const PEN_TYPES: readonly ZoneType[] = ["pen", "pasture", "stall"];
  * `animals.move` action; nothing here reaches the property map itself, which
  * is a Phase 1 screen with an editor a barn touchscreen has no business
  * running.
+ *
+ * A move shows at once (audit E2). The action writes straight to Postgres and
+ * this device only hears of it on the next pull, so the tapped animal is drawn
+ * in her new pen from a render-local note until the store says the same. The
+ * toast offers Undo, and a move the farm refuses puts her back and says why.
  */
 export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
-  const { store, syncNow } = useSyncEngine();
+  const { store, syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
   const [moving, setMoving] = useState<Animal | undefined>();
+  /** Where each tapped animal is drawn until the store agrees. */
+  const [moved, setMoved] = useState<ReadonlyMap<Ulid, Ulid>>(new Map());
 
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
@@ -64,37 +75,82 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
   // offers to move, and not somebody whose level a pen inherits.
   const placements = useMemo(() => penAssignments(assignments, animals), [assignments, animals]);
 
-  function occupantsFor(zone: Zone): Animal[] {
-    return occupantsOf(placements, zone.id, now)
-      .map((id) => animalsById.get(id))
-      .filter((a): a is Animal => a !== undefined && isOnFarm(a));
-  }
+  /** Who the store says is in each pen. */
+  const stored = useMemo(
+    () =>
+      activeZones.map((zone) => ({
+        zone,
+        occupants: occupantsOf(placements, zone.id, now)
+          .map((id) => animalsById.get(id))
+          .filter((a): a is Animal => a !== undefined && isOnFarm(a)),
+      })),
+    [activeZones, placements, animalsById, now],
+  );
 
-  function move(zoneId: Ulid) {
-    if (moving === undefined) return;
-    const animalId = moving.id;
-    setMoving(undefined);
-
-    startTransition(async () => {
-      const result = await moveKioskAnimal({ animalId, zoneId });
-      if (!result.ok) {
-        show({ message: result.error, tone: "danger" });
-        return;
+  /*
+   * Drop a note once the store agrees with it. Not while a move is in flight:
+   * an Undo tapped before the first pull lands would otherwise let that pull
+   * draw her in the pen she just left.
+   */
+  useEffect(() => {
+    if (pending) return;
+    setMoved((current) => {
+      if (current.size === 0) return current;
+      const next = new Map(current);
+      for (const { zone, occupants } of stored) {
+        for (const animal of occupants) {
+          // crud-guard: allow-unconfirmed — drops a render-local note, nothing persisted
+          if (next.get(animal.id) === zone.id) next.delete(animal.id);
+        }
       }
-      // A server action writes straight to Postgres (spec §4.3) — it never
-      // touches this device's outbox, so the local store has no idea anything
-      // changed until the next scheduled pull. Forcing one now is what makes
-      // the tap feel like it did something, rather than a card that only
-      // catches up to itself a minute later.
-      await syncNow();
-      show({ message: `${label(moving)} moved.`, tone: "success" });
+      return next.size === current.size ? current : next;
     });
-  }
+  }, [stored, pending]);
 
   // Pens holding stock come first, so nobody scrolls past empty ones to find a cow.
-  const pens = activeZones
-    .map((zone) => ({ zone, occupants: occupantsFor(zone) }))
+  const pens = stored
+    .map(({ zone, occupants }) => ({
+      zone,
+      occupants: [
+        ...occupants.filter((animal) => (moved.get(animal.id) ?? zone.id) === zone.id),
+        ...[...moved]
+          .filter(([id, to]) => to === zone.id && !occupants.some((animal) => animal.id === id))
+          .map(([id]) => animalsById.get(id))
+          .filter((animal): animal is Animal => animal !== undefined),
+      ],
+    }))
     .sort((a, b) => Number(b.occupants.length > 0) - Number(a.occupants.length > 0));
+
+  function move(animal: Animal, to: Zone, undoing = false) {
+    const from = pens.find(({ occupants }) => occupants.includes(animal))?.zone;
+    setMoving(undefined);
+    setMoved((current) => new Map(current).set(animal.id, to.id));
+    show({
+      message: `${label(animal)} moved to ${to.name}.`,
+      tone: "success",
+      ...(from === undefined || undoing
+        ? {}
+        : { action: { label: "Undo", onAct: () => move(animal, from, true) } }),
+    });
+
+    startTransition(async () => {
+      const result = await moveKioskAnimal({ animalId: animal.id, zoneId: to.id });
+      if (!result.ok) {
+        // Put her back where the store has her, and say why.
+        setMoved((current) => {
+          const next = new Map(current);
+          // crud-guard: allow-unconfirmed — drops a render-local note, nothing persisted
+          next.delete(animal.id);
+          return next;
+        });
+        show({ message: `${label(animal)} was not moved. ${result.error}`, tone: "danger" });
+        return;
+      }
+      // The action wrote to Postgres, not to this device's store (spec §4.3):
+      // pull now so the store catches up with what is already drawn.
+      await syncNow();
+    });
+  }
 
   return (
     <PageBody>
@@ -106,6 +162,10 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
       {zonesLoading || store === undefined ? (
         <p className="text-muted">Loading…</p>
+      ) : pens.length === 0 && caughtUp === false ? (
+        <KioskFetching what="the pens" />
+      ) : pens.length === 0 ? (
+        <KioskQuiet>No pens yet. Pens, pastures and stalls are drawn on the owner&apos;s map.</KioskQuiet>
       ) : (
         <div className="gf-kiosk-zone-grid grid grid-cols-1 gap-density md:grid-cols-2 lg:grid-cols-3">
           {pens.map(({ zone, occupants }) => {
@@ -137,7 +197,6 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                       <li key={animal.id}>
                         <button
                           type="button"
-                          disabled={pending}
                           onClick={() => setMoving(animal)}
                           className="min-h-target w-full rounded-density border border-edge px-3 text-left text-density text-ink hover:border-action"
                         >
@@ -159,7 +218,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
             {pens
               .filter(({ occupants }) => !occupants.includes(moving))
               .map(({ zone }) => (
-                <Button key={zone.id} disabled={pending} onClick={() => move(zone.id)}>
+                <Button key={zone.id} onClick={() => move(moving, zone)}>
                   {zone.name}
                 </Button>
               ))}

@@ -24,7 +24,7 @@ import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
-import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { ChoreBoard } from "@/app/(kiosk)/kiosk/_components/chore-board";
 import { HousesitterGuide } from "@/app/(kiosk)/kiosk/housesitter/housesitter-guide";
 import { useSyncEngine } from "@/app/_components/sync-provider";
@@ -64,6 +64,7 @@ export function HousesitterBoardScreen({
   readonly names?: Promise<PeopleNames> | undefined;
 }) {
   const { store, loading } = useHousesitterData(propertyId);
+  const { caughtUp } = useSyncEngine();
 
   const guide = guideForSitter(store.guides);
   const now = useMemo(() => new Date(), []);
@@ -93,6 +94,9 @@ export function HousesitterBoardScreen({
 
       {loading ? (
         <p className="text-muted">Loading…</p>
+      ) : store.zones.length === 0 && caughtUp === false ? (
+        // Every farm has zones: none here means nothing has arrived yet.
+        <KioskFetching what="the farm's guide" />
       ) : (
         <HousesitterGuide
           guide={guide}

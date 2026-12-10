@@ -14,7 +14,7 @@ import {
 } from "@galaxy-farm/module-business";
 
 import { setKioskBarnStep } from "@/app/(kiosk)/kiosk/_actions";
-import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
 import { useRecords } from "@/lib/local/use-records";
@@ -74,7 +74,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: logs } = useRecords<TrainingLog>("trainingLogs", query);
-  const { syncNow } = useSyncEngine();
+  const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -139,7 +139,9 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
           loading
             ? undefined
             : calves.length === 0
-              ? "No calves on the program"
+              ? caughtUp === false
+                ? undefined
+                : "No calves on the program"
               : left === 0
                 ? "Everyone's day is done"
                 : `${BARN_PART_LABELS[now]} · ${left} of ${cells.length} left`
@@ -148,6 +150,8 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
       {loading ? (
         <p className="text-muted">Loading…</p>
+      ) : calves.length === 0 && caughtUp === false ? (
+        <KioskFetching what="the show string" />
       ) : calves.length === 0 ? (
         <p className="text-muted">
           Nobody on the program. Calves are put on under Business, Show string.

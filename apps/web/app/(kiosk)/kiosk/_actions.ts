@@ -10,6 +10,7 @@ import { forgetDeviceToken } from "@/lib/kiosk-session";
 import {
   logEggsForKiosk,
   moveAnimalForKiosk,
+  removeEggLogForKiosk,
   setBarnStepForKiosk,
   type LogEggsInput,
 } from "@/lib/kiosk-store";
@@ -27,7 +28,9 @@ import { tickChore } from "@/lib/sitter-store";
  * whitelist allows.
  */
 
-export type KioskResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+export type KioskResult =
+  | { readonly ok: true; /** The record just written, when it can be taken back. */ readonly id?: string }
+  | { readonly ok: false; readonly error: string };
 
 async function kioskActor() {
   const actor = await currentActor();
@@ -137,6 +140,22 @@ export async function logKioskEggs(input: LogEggsInput): Promise<KioskResult> {
 
   return orUnreachable(async () => {
     const outcome = await logEggsForKiosk(actor, input, new Date());
+    if (!outcome.ok) return { ok: false, error: outcome.reason };
+
+    revalidatePath("/kiosk/eggs");
+    return { ok: true, id: outcome.id };
+  }, "eggs");
+}
+
+/** A collection taken back: Undo after logging, or Remove on today's list. */
+export async function removeKioskEggs(input: { readonly id: string }): Promise<KioskResult> {
+  const actor = await kioskActor();
+  if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
+  if (!isUlid(input.id)) return { ok: false, error: "That collection is not on the list." };
+
+  return orUnreachable(async () => {
+    // crud-guard: allow-unconfirmed — a tombstone, with Undo in the toast right after
+    const outcome = await removeEggLogForKiosk(actor, input.id as Ulid, new Date());
     if (!outcome.ok) return { ok: false, error: outcome.reason };
 
     revalidatePath("/kiosk/eggs");

@@ -25,7 +25,7 @@ export default async function KioskOfficePage() {
     <OfficeScreen
       propertyId={actor.propertyId}
       leading={<KioskBackLink />}
-      trailing={<KioskWeather />}
+      trailing={<KioskWeather stacked />}
     />
   );
 }

@@ -23,7 +23,14 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 
 import type { Unit } from "@galaxy-farm/core";
 import { BREEDING_DAYS, STEP_DAYS, groupDay, tankName } from "@galaxy-farm/module-cattle";
-import { Button, Modal, StatusChip, type StatusKind, useHashSearch } from "@galaxy-farm/ui";
+import {
+  Button,
+  Modal,
+  ReadState,
+  StatusChip,
+  type StatusKind,
+  useHashSearch,
+} from "@galaxy-farm/ui";
 
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 import { EarTag } from "@/app/_components/ear-tag";
@@ -35,6 +42,7 @@ import {
   pinOfficeNote,
   planBull,
   tickFeeding,
+  undoHayDelivery,
   wipeOfficeNote,
 } from "@/app/(breeder)/breeder/_actions";
 import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
@@ -51,7 +59,8 @@ import type { OfficeNote, OfficeView, TankLine } from "@/lib/office-store";
  * the group's feeding), the whiteboard, and the stock room (groups, tank, who
  * is coming, hay). Everything common is one tap: quick lines go up on the
  * board by tapping them, hay is counted with + and −, cows are picked from a
- * grid of tags. Typing is still there when somebody wants it, in a sheet, but
+ * grid of tags. A quick line shows the moment it is tapped and saves behind
+ * itself, and what can be taken back (a wiped note, a load of hay) says Undo. Typing is still there when somebody wants it, in a sheet, but
  * nothing on the board needs it. The things that are long lists (every cow,
  * every cane) open as sheets so the board itself stays still.
  */
@@ -83,7 +92,12 @@ const dayShort = (date: Date) =>
     day: "numeric",
   });
 
-type Said = { readonly text: string; readonly bad?: boolean; readonly undo?: string };
+type Result = { readonly ok: boolean; readonly error?: string; readonly id?: string };
+
+/** How to take the last thing back, and what the board says once it has. */
+type Undo = { readonly run: () => Promise<Result>; readonly said: string };
+
+type Said = { readonly text: string; readonly bad?: boolean; readonly undo?: Undo };
 
 type Sheet =
   /** `picked`: the cow whose tile was tapped, so her choices are already up. */
@@ -190,6 +204,36 @@ function OfficeDashBody({
   const [said, setSaid] = useState<Said | undefined>();
   const [sheet, setSheet] = useState<Sheet | undefined>();
   const [today, setToday] = useState(() => new Date());
+  /** Quick lines tapped but not yet on the board's own list. */
+  const [putting, setPutting] = useState<
+    readonly { readonly key: number; readonly body: string; readonly saved: boolean }[]
+  >([]);
+
+  // A saved line leaves this list when the board's own copy arrives with it.
+  useEffect(() => {
+    setPutting((current) =>
+      current.some((line) => line.saved) ? current.filter((line) => !line.saved) : current,
+    );
+  }, [notes]);
+
+  /** One tap puts a line up at once; the save goes on behind it and locks nothing. */
+  function putUp(body: string) {
+    const key = Date.now() + Math.random();
+    setPutting((current) => [...current, { key, body, saved: false }]);
+    void addOfficeNote({ body })
+      .catch((): Result => ({ ok: false, error: "That did not save. Tap it again." }))
+      .then((result: Result) => {
+        if (result.ok) {
+          setPutting((current) =>
+            current.map((line) => (line.key === key ? { ...line, saved: true } : line)),
+          );
+          router.refresh();
+        } else {
+          setPutting((current) => current.filter((line) => line.key !== key));
+          setSaid({ text: result.error ?? "That did not save.", bad: true });
+        }
+      });
+  }
 
   // A tablet left on the wall shows today, not this morning. Not mid-sheet,
   // so a refresh never closes something somebody is in the middle of.
@@ -210,14 +254,18 @@ function OfficeDashBody({
   }, [said]);
 
   function run(
-    action: () => Promise<{ ok: boolean; error?: string }>,
+    action: () => Promise<Result>,
     done: string,
-    options: { readonly undo?: string; readonly close?: boolean } = {},
+    options: {
+      readonly undo?: (result: Result) => Undo | undefined;
+      readonly close?: boolean;
+    } = {},
   ) {
     start(async () => {
       const result = await action();
       if (result.ok) {
-        setSaid({ text: done, ...(options.undo === undefined ? {} : { undo: options.undo }) });
+        const undo = options.undo?.(result);
+        setSaid({ text: done, ...(undo === undefined ? {} : { undo }) });
         if (options.close !== false) setSheet(undefined);
       } else {
         setSaid({ text: result.error ?? "That did not save.", bad: true });
@@ -296,12 +344,10 @@ function OfficeDashBody({
               type="button"
               disabled={pending}
               className="min-h-10 px-3 underline underline-offset-4"
-              onClick={() =>
-                // crud-guard: allow-unconfirmed — writes a wiped note back
-                run(() => wipeOfficeNote({ id: said.undo!, undo: true }), "Written back", {
-                  close: false,
-                })
-              }
+              onClick={() => {
+                const { run: takeBack, said: after } = said.undo!;
+                run(takeBack, after, { close: false });
+              }}
             >
               Undo
             </button>
@@ -320,7 +366,6 @@ function OfficeDashBody({
               <Button
                 variant="primary"
                 className="!min-h-12"
-                disabled={pending}
                 onClick={() => setSheet({ kind: "heat" })}
               >
                 <Eye aria-hidden size={20} weight="bold" />
@@ -330,7 +375,13 @@ function OfficeDashBody({
           }
         >
           {groupUnavailable ? (
-            <p className="text-density text-danger">The group could not be loaded just now.</p>
+            <ReadState
+              state="failed"
+              what="the breeding group"
+              isEmpty
+              compact
+              retry={<Button onClick={() => router.refresh()}>Try again</Button>}
+            />
           ) : current === undefined ? (
             <p className="text-density text-muted">No breeding group on right now.</p>
           ) : (
@@ -366,7 +417,6 @@ function OfficeDashBody({
                               <Button
                                 variant="primary"
                                 className="!min-h-[3.75rem] shrink-0 !px-5 text-lg"
-                                disabled={pending}
                                 aria-label={`Bred: ${hot.label}`}
                                 onClick={() =>
                                   setSheet({
@@ -407,7 +457,6 @@ function OfficeDashBody({
                         <li key={cow.id}>
                           <RosterTile
                             cow={cow}
-                            disabled={pending}
                             onPick={() => setSheet({ kind: "heat", picked: cow.id })}
                           />
                         </li>
@@ -434,7 +483,6 @@ function OfficeDashBody({
                           <li key={away.id}>
                             <button
                               type="button"
-                              disabled={pending}
                               className={CHIP}
                               onClick={() =>
                                 setSheet({
@@ -503,39 +551,51 @@ function OfficeDashBody({
           title="Whiteboard"
           icon={<NotePencil size={26} weight="bold" />}
           meta={notes.length === 0 ? undefined : `${notes.length}`}
-          action={
-            <Button
-              className="!min-h-12"
-              disabled={pending}
-              onClick={() => setSheet({ kind: "note" })}
-            >
-              <NotePencil aria-hidden size={20} weight="bold" />
-              Write
-            </Button>
-          }
         >
-          <ul className="grid shrink-0 grid-cols-5 gap-1" aria-label="Put up a line">
-            {QUICK_LINES.map(({ short, line }) => (
-              <li key={line}>
-                <button
-                  type="button"
-                  disabled={pending}
-                  className={`${CHIP} w-full !px-1`}
-                  onClick={() =>
-                    run(() => addOfficeNote({ body: line }), "Put up", { close: false })
-                  }
-                >
-                  {short}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {notesUnavailable ? (
-            <p className="text-density text-danger">The board could not be read just now.</p>
-          ) : notes.length === 0 ? (
+          {/* Under the heading, not beside it: beside it, the heading read "WHITEBOA…". */}
+          <Button className="!min-h-12 shrink-0" onClick={() => setSheet({ kind: "note" })}>
+            <NotePencil aria-hidden size={20} weight="bold" />
+            Write
+          </Button>
+          <div className="flex shrink-0 flex-col gap-1.5">
+            <Sub>Quick notes</Sub>
+            <ul className="flex flex-wrap gap-1.5">
+              {QUICK_LINES.map(({ short, line }) => (
+                <li key={line}>
+                  <button
+                    type="button"
+                    className={CHIP}
+                    aria-label={`Put up: ${line}`}
+                    onClick={() => putUp(line)}
+                  >
+                    <Plus aria-hidden size={18} weight="bold" />
+                    {short}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {notesUnavailable && putting.length === 0 ? (
+            <ReadState
+              state="failed"
+              what="the board"
+              isEmpty
+              compact
+              retry={<Button onClick={() => router.refresh()}>Try again</Button>}
+            />
+          ) : notes.length + putting.length === 0 ? (
             <p className="text-density text-muted">Nothing on the board.</p>
           ) : (
             <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+              {putting.map((line) => (
+                <li
+                  key={line.key}
+                  className="flex shrink-0 flex-col border border-rule bg-canvas px-4 py-1.5"
+                >
+                  <span className="text-lg leading-snug text-ink">{line.body}</span>
+                  <span className="text-sm text-muted">{line.saved ? "Just now" : "Saving…"}</span>
+                </li>
+              ))}
               {notes.map((note) => (
                 <li
                   key={note.id}
@@ -578,7 +638,11 @@ function OfficeDashBody({
                     onClick={() =>
                       // crud-guard: allow-unconfirmed — a wipe is a tombstone with Undo right after
                       run(() => wipeOfficeNote({ id: note.id }), "Wiped", {
-                        undo: note.id,
+                        undo: () => ({
+                          // crud-guard: allow-unconfirmed — writes the note back, destroys nothing
+                          run: () => wipeOfficeNote({ id: note.id, undo: true }),
+                          said: "Written back",
+                        }),
                         close: false,
                       })
                     }
@@ -593,26 +657,30 @@ function OfficeDashBody({
         </Zone>
 
         {/* ------------------------------------------------ Stock room */}
-        <Zone
-          title="Stock room"
-          icon={<Flask size={26} weight="bold" />}
-          action={
-            <Button className="!min-h-12" onClick={() => setSheet({ kind: "tank" })}>
-              <MagnifyingGlass aria-hidden size={20} weight="bold" />
-              Find a bull
-            </Button>
-          }
-        >
+        <Zone title="Stock room" icon={<Flask size={26} weight="bold" />}>
           {officeUnavailable ? (
-            <p className="text-density text-danger">The office could not be read just now.</p>
+            <ReadState
+              state="failed"
+              what="the stock room"
+              isEmpty
+              compact
+              retry={<Button onClick={() => router.refresh()}>Try again</Button>}
+            />
           ) : (
             <>
               {office.groups.length === 0 ? null : <GroupsStrip groups={office.groups} />}
 
               <div className="flex shrink-0 flex-col gap-1.5">
-                <Sub>
-                  Tank · <span className="tabular-nums text-ink">{office.straws}</span> straws
-                </Sub>
+                {/* The tank's own button, beside its count: beside the heading it cut "STOCK ROOM". */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Sub>
+                    Tank · <span className="tabular-nums text-ink">{office.straws}</span> straws
+                  </Sub>
+                  <Button className="!min-h-12" onClick={() => setSheet({ kind: "tank" })}>
+                    <MagnifyingGlass aria-hidden size={20} weight="bold" />
+                    Find a bull
+                  </Button>
+                </div>
                 <TankTiles
                   tank={office.tank}
                   onOpen={(name) => setSheet({ kind: "tank", tank: name })}
@@ -689,8 +757,18 @@ function OfficeDashBody({
                           quantity,
                           ...(vendor === "" ? {} : { vendorContactId: vendor }),
                         }),
-                      "Hay put in",
-                      { close: false },
+                      `${amountWords(quantity, office.hay!.unit as Unit)} put in`,
+                      {
+                        close: false,
+                        // Counted wrong, or tapped by a sleeve: the load comes straight back off.
+                        undo: (result) =>
+                          result.id === undefined
+                            ? undefined
+                            : {
+                                run: () => undoHayDelivery({ id: result.id! }),
+                                said: "Hay taken back off",
+                              },
+                      },
                     )
                   }
                 />
@@ -847,9 +925,9 @@ function TankTiles({
           <button
             type="button"
             onClick={() => onOpen(one.name)}
-            className="flex w-full flex-col items-start border border-edge bg-canvas px-3 py-1 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+            className="flex h-full w-full flex-col items-start border border-edge bg-canvas px-3 py-1 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
           >
-            <span className="w-full truncate text-base font-semibold text-ink">
+            <span className="line-clamp-2 w-full text-base font-semibold leading-tight text-ink [overflow-wrap:anywhere]">
               {one.name === NO_TANK ? "Unsorted" : tankName(one.name)}
             </span>
             <span className="font-heading text-3xl font-semibold leading-tight tabular-nums text-ink">
@@ -875,13 +953,16 @@ function HayStrip({
   readonly pending: boolean;
   readonly onPut: (quantity: number, vendor: string) => void;
 }) {
-  const [count, setCount] = useState(hay.last?.quantity ?? 10);
+  // From nothing (audit E6): a default count was a load of hay one stray tap could write.
+  const [count, setCount] = useState(0);
   const [vendor, setVendor] = useState<string>(
     hay.lastVendorId ?? (hay.vendors.length === 1 ? hay.vendors[0]!.id : ""),
   );
+  /** "Someone else" was tapped: the whole list, for the one time it is nobody recent. */
+  const [everyone, setEveryone] = useState(false);
   // The same wording as the feed screens: "1 round bale", "10 round bales".
   const words = (n: number) => amountWords(n, hay.unit as Unit);
-  const step = (by: number) => setCount((value) => Math.min(500, Math.max(1, value + by)));
+  const step = (by: number) => setCount((value) => Math.min(500, Math.max(0, value + by)));
 
   return (
     <div className="flex shrink-0 flex-col gap-1">
@@ -892,7 +973,7 @@ function HayStrip({
           : ` · last ${hay.last.quantity} on ${md(new Date(hay.last.on))}`}
       </Sub>
       <div className="flex items-center gap-2">
-        <Button aria-label="One fewer" disabled={pending || count <= 1} onClick={() => step(-1)}>
+        <Button aria-label="One fewer" disabled={pending || count <= 0} onClick={() => step(-1)}>
           <Minus aria-hidden size={22} weight="bold" />
         </Button>
         <output
@@ -907,26 +988,55 @@ function HayStrip({
         <Button
           variant="primary"
           className="min-w-0 flex-1"
-          disabled={pending}
-          onClick={() => onPut(count, vendor)}
+          disabled={pending || count === 0}
+          aria-describedby={count === 0 ? "hay-count-first" : undefined}
+          onClick={() => {
+            onPut(count, vendor);
+            setCount(0);
+          }}
         >
           Put in<span className="sr-only"> {words(count)}</span>
         </Button>
       </div>
+      {count === 0 ? (
+        <p id="hay-count-first" className="text-sm text-muted">
+          Count the bales with + first.
+        </p>
+      ) : null}
       {hay.vendors.length < 2 ? null : (
-        <select
-          aria-label="Brought by"
-          value={vendor}
-          onChange={(event) => setVendor(event.target.value)}
-          className={`${FIELD} !min-h-12 text-base`}
-        >
-          <option value="">Brought by…</option>
-          {hay.vendors.map((one) => (
-            <option key={one.id} value={one.id}>
+        <div role="group" aria-label="Brought by" className="flex flex-wrap items-center gap-1.5">
+          {hay.recent.map((one) => (
+            <button
+              key={one.id}
+              type="button"
+              aria-pressed={vendor === one.id}
+              onClick={() => setVendor(vendor === one.id ? "" : one.id)}
+              className={`${CHIP} ${vendor === one.id ? "!border-action !bg-action/10" : ""}`}
+            >
+              {vendor === one.id ? <Check aria-hidden size={18} weight="bold" /> : null}
               {one.name}
-            </option>
+            </button>
           ))}
-        </select>
+          {everyone ? (
+            <select
+              aria-label="Someone else brought it"
+              value={hay.recent.some((one) => one.id === vendor) ? "" : vendor}
+              onChange={(event) => setVendor(event.target.value)}
+              className={`${FIELD} !min-h-12 text-base`}
+            >
+              <option value="">Pick who brought it…</option>
+              {hay.vendors.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <button type="button" className={CHIP} onClick={() => setEveryone(true)}>
+              Someone else
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -1076,11 +1186,9 @@ function stateOf(cow: BreederCow): { readonly kind: StatusKind; readonly label: 
  */
 function RosterTile({
   cow,
-  disabled,
   onPick,
 }: {
   readonly cow: BreederCow;
-  readonly disabled: boolean;
   readonly onPick: () => void;
 }) {
   const state = stateOf(cow);
@@ -1088,7 +1196,6 @@ function RosterTile({
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onPick}
       aria-label={`${hasOwner ? `${cow.owner}, ${cow.tag}` : cow.label}: ${state.label}. Log a heat`}
       className="flex min-h-[4.5rem] w-full items-center gap-3 border-2 border-edge bg-canvas px-3 py-2 text-left text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50"

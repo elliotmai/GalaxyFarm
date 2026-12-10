@@ -200,6 +200,7 @@ const INSTALL =
 function useBarHeight(): (bar: HTMLDivElement | null) => void {
   return useCallback((bar) => {
     const root = document.documentElement;
+    // crud-guard: allow-unconfirmed — clears a CSS variable, nothing persisted
     if (bar === null) root.style.removeProperty("--bottom-bar-h");
     else root.style.setProperty("--bottom-bar-h", `${bar.offsetHeight}px`);
   }, []);

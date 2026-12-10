@@ -21,7 +21,12 @@ import { weatherNow } from "@/lib/weather-now";
 
 const REFRESH_MS = 15 * 60 * 1000;
 
-export function KioskWeather() {
+export function KioskWeather({
+  stacked = false,
+}: {
+  /** Time over weather, for a header with no width to spare (the office board). */
+  readonly stacked?: boolean;
+}) {
   const snapshot = useForecast({ refreshMs: REFRESH_MS });
   // Set after mount rather than during render: the server's clock is not the
   // barn's, and a time rendered on both disagrees by the trip between them.
@@ -41,7 +46,11 @@ export function KioskWeather() {
   return (
     <section
       aria-label="Time and weather"
-      className="ml-auto flex shrink-0 flex-col items-end gap-0.5 text-right"
+      className={
+        stacked
+          ? "ml-auto flex shrink-0 flex-col items-end gap-0.5 text-right"
+          : "ml-auto flex shrink-0 flex-wrap items-baseline justify-end gap-x-3 text-right"
+      }
     >
       <p className="text-2xl font-semibold tabular-nums leading-tight text-ink">
         {now === undefined
