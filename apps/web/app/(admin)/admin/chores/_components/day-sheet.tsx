@@ -4,38 +4,52 @@ import { humanizeValidationMessage } from "@/lib/validation-message";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Button,
   EmptyState,
   Modal,
   PlusIcon,
+  readHashValue,
   Section,
   Select,
+  setHashValue,
   StatusChip,
   TextArea,
   TextInput,
   useConfirmDelete,
+  useHashSnapshot,
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  addCalendarDays,
+  choreTemplateSchema,
   dayKey,
   displayName,
   endOfDay,
+  startOfDay,
   taskSchema,
   type Animal,
   type ChoreEntry,
   type ChoreTemplate,
+  type Recurrence,
   type Task,
   type Ulid,
   type Zone,
 } from "@galaxy-farm/core";
 
-import { toggleChore } from "@/lib/chores";
+import { describeRecurrence, toggleChore } from "@/lib/chores";
+import { fromDateInput, toDateInput } from "@/lib/date-input";
 import { roundTargets, type FeedingRound } from "@/lib/feeding-rounds";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
 import { useMutations } from "@/lib/local/mutations";
+
+/** A person a chore can be given to. The page supplies the list; see `ChoresScreen`. */
+export interface ChorePerson {
+  readonly id: Ulid;
+  readonly name: string;
+}
 
 /**
  * One day's chores, with the tick that finishes them (spec §6).
@@ -61,7 +75,14 @@ interface Draft {
   readonly animalId: string;
 }
 
-const BLANK: Draft = { title: "", detail: "", zoneId: "", animalId: "" };
+function draftOf(entry: ChoreEntry): Draft {
+  return {
+    title: entry.title,
+    detail: entry.detail ?? "",
+    zoneId: entry.zoneId ?? "",
+    animalId: entry.animalId ?? "",
+  };
+}
 
 function timeLabel(date: Date): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -108,6 +129,7 @@ export function DaySheet({
   dayName,
   propertyId,
   actorId,
+  onAdd,
 }: {
   readonly entries: readonly ChoreEntry[];
   /** The trips behind each feeding round on the list, by the round's id. */
@@ -119,11 +141,14 @@ export function DaySheet({
   readonly dayName: string;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** Opens the one Add chore form, which lives on the Chores screen. */
+  readonly onAdd: () => void;
 }) {
   const tasks = useMutations<Task>("tasks", "tasks", taskSchema, propertyId, actorId);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const eggHandoff = useEggHandoff();
+  const hash = useHashSnapshot();
 
   const [editing, setEditing] = useState<ChoreEntry | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
@@ -131,6 +156,23 @@ export function DaySheet({
   const [busy, setBusy] = useState<string | undefined>();
   // Rows ticked moments ago, still drawn in their place while .gf-leave runs.
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+
+  /**
+   * A chore linked from Today (`#chore=<id>`) opens here once it is on this
+   * day's sheet. The key is dropped straight away, so a refresh or Back does
+   * not open the same chore again.
+   */
+  useEffect(() => {
+    const id = readHashValue(hash, "chore");
+    if (id === undefined) return;
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (entry !== undefined) {
+      setEditing(entry);
+      setDraft(draftOf(entry));
+      setErrors({});
+    }
+    setHashValue("chore", undefined);
+  }, [hash, entries]);
 
   /**
    * The open entry has no record behind it.
@@ -207,20 +249,9 @@ export function DaySheet({
     }
   }
 
-  function startCreate() {
-    setEditing(undefined);
-    setDraft(BLANK);
-    setErrors({});
-  }
-
   function startEdit(entry: ChoreEntry) {
     setEditing(entry);
-    setDraft({
-      title: entry.title,
-      detail: entry.detail ?? "",
-      zoneId: entry.zoneId ?? "",
-      animalId: entry.animalId ?? "",
-    });
+    setDraft(draftOf(entry));
     setErrors({});
   }
 
@@ -228,7 +259,7 @@ export function DaySheet({
     // A projected occurrence has nothing to save into — the form is read-only
     // in that case, and saving would silently write a second copy beside the
     // template's own.
-    if (draft === undefined || readOnly) return;
+    if (draft === undefined || readOnly || editing?.taskId === undefined) return;
 
     const fields = {
       title: draft.title.trim(),
@@ -237,13 +268,7 @@ export function DaySheet({
       ...(draft.animalId === "" ? {} : { animalId: draft.animalId as Ulid }),
     };
 
-    // A chore written down for the day on screen is due at the end of it, the
-    // same as one a template generated. Nothing here asks for a time, so
-    // nothing here pretends to know one.
-    const result =
-      editing?.taskId === undefined
-        ? await tasks.create({ ...fields, dueAt: endOfDay(date) })
-        : await tasks.update(editing.taskId, fields);
+    const result = await tasks.update(editing.taskId, fields);
 
     if (!result.ok) {
       setErrors(
@@ -259,7 +284,7 @@ export function DaySheet({
       return;
     }
 
-    show({ message: editing === undefined ? "Chore added" : "Chore saved", tone: "success" });
+    show({ message: "Chore saved", tone: "success" });
     setDraft(undefined);
     setEditing(undefined);
   }
@@ -432,7 +457,7 @@ export function DaySheet({
         description="Ticked off, a chore keeps the time and the name of whoever finished it."
         actions={
           <span className="block">
-            <Button variant="primary" onClick={startCreate}>
+            <Button variant="primary" onClick={onAdd}>
               <PlusIcon />
               Add chore
             </Button>
@@ -444,13 +469,13 @@ export function DaySheet({
             title={entries.length === 0 ? "Nothing on the list" : "All done"}
             detail={
               entries.length === 0
-                ? "No template fires on this day and nobody wrote anything down."
+                ? "No repeating chore comes up on this day and nobody wrote anything down."
                 : undefined
             }
             {...(entries.length === 0
               ? {
                   action: (
-                    <Button variant="primary" onClick={startCreate}>
+                    <Button variant="primary" onClick={onAdd}>
                       Add chore
                     </Button>
                   ),
@@ -481,13 +506,11 @@ export function DaySheet({
         <Modal
           key={editing?.id ?? "new"}
           placement="side"
-          title={editing === undefined ? "New chore" : editing.title}
+          title={editing?.title ?? ""}
           description={
             readOnly
               ? "From a template — change the template, or tick it and edit the record it leaves."
-              : editing === undefined
-                ? "A one-off for this day. Anything that repeats belongs in a template."
-                : undefined
+              : undefined
           }
           onClose={() => setDraft(undefined)}
           footer={
@@ -496,7 +519,7 @@ export function DaySheet({
             ) : (
               <>
                 <Button variant="primary" onClick={() => void save()}>
-                  {editing === undefined ? "Add chore" : "Save changes"}
+                  Save changes
                 </Button>
                 <Button onClick={() => setDraft(undefined)}>Cancel</Button>
                 {editing?.taskId === undefined ? null : (
@@ -561,5 +584,257 @@ export function DaySheet({
         </Modal>
       )}
     </div>
+  );
+}
+
+type Repeats = "never" | "daily" | "weekly" | "monthly";
+type When = "today" | "tomorrow" | "date";
+
+const REPEAT_OPTIONS: readonly { readonly value: Repeats; readonly label: string }[] = [
+  { value: "never", label: "Never" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+];
+
+interface AddDraft {
+  readonly title: string;
+  readonly when: When;
+  /** The day typed in, as YYYY-MM-DD, when `when` is "date". */
+  readonly day: string;
+  readonly repeats: Repeats;
+  /** `""` means nobody in particular. */
+  readonly personId: string;
+  readonly detail: string;
+  readonly zoneId: string;
+  readonly animalId: string;
+}
+
+/** The day the form means, or `undefined` for a typed day that is not a date. */
+function dayFor(draft: Pick<AddDraft, "when" | "day">, today: Date): Date | undefined {
+  if (draft.when === "today") return today;
+  if (draft.when === "tomorrow") return addCalendarDays(today, 1);
+  return fromDateInput(draft.day);
+}
+
+/**
+ * What a repeating chore's template records, taken from the day picked.
+ *
+ * A template has no start date, so the day only says which weekday or which
+ * day of the month it comes round on. Daily has no such day.
+ */
+function recurrenceFor(
+  repeats: Exclude<Repeats, "never">,
+  day: Date,
+): { readonly recurrence: Recurrence; readonly recurrenceDays: readonly number[] } {
+  if (repeats === "weekly") return { recurrence: "weekly", recurrenceDays: [day.getDay()] };
+  if (repeats === "monthly") return { recurrence: "monthly", recurrenceDays: [day.getDate()] };
+  return { recurrence: "daily", recurrenceDays: [] };
+}
+
+/**
+ * The one Add chore form (audit B21): what, when, how often, and who.
+ *
+ * "Never" writes a one-off task for the day chosen. Any repeat writes a chore
+ * template, the same record the Repeating tab edits, so it is the one place a
+ * chore is ever created from. A template cannot name a person yet, so Who is
+ * off for a repeat and says why.
+ */
+export function AddChoreModal({
+  propertyId,
+  actorId,
+  zones,
+  animals,
+  people,
+  onClose,
+}: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly zones: readonly Zone[];
+  readonly animals: readonly Animal[];
+  /** Left out until the page supplies the list, and then Who is not drawn. */
+  readonly people?: readonly ChorePerson[] | undefined;
+  readonly onClose: () => void;
+}) {
+  const tasks = useMutations<Task>("tasks", "tasks", taskSchema, propertyId, actorId);
+  const templates = useMutations<ChoreTemplate>(
+    "choreTemplates",
+    "choreTemplates",
+    choreTemplateSchema,
+    propertyId,
+    actorId,
+  );
+  const { show } = useToast();
+
+  const [draft, setDraft] = useState<AddDraft>(() => ({
+    title: "",
+    when: "today",
+    day: toDateInput(addCalendarDays(startOfDay(new Date()), 1)),
+    repeats: "never",
+    personId: "",
+    detail: "",
+    zoneId: "",
+    animalId: "",
+  }));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  // A second tap before the first save lands would write the chore twice.
+  const saving = useRef(false);
+
+  const today = startOfDay(new Date());
+  const day = dayFor(draft, today);
+  const repeating = draft.repeats !== "never";
+  // What the rule will say before it is saved, the same check the template
+  // editor makes. Undefined while the day is not a day yet.
+  const rule =
+    day === undefined || draft.repeats === "never" ? undefined : recurrenceFor(draft.repeats, day);
+  let repeatHint = "One chore, on the day above.";
+  if (repeating) {
+    repeatHint =
+      rule === undefined
+        ? "Pick the day above to see the rule."
+        : `${describeRecurrence(rule)}${draft.repeats === "daily" ? "" : ". The day above sets the weekday or the day of the month."}`;
+  }
+
+  async function save() {
+    if (day === undefined) {
+      setErrors({ day: "Pick the day it is for." });
+      return;
+    }
+    if (saving.current) return;
+    saving.current = true;
+
+    const shared = {
+      title: draft.title.trim(),
+      ...(draft.detail.trim() === "" ? {} : { detail: draft.detail.trim() }),
+      ...(draft.zoneId === "" ? {} : { zoneId: draft.zoneId as Ulid }),
+      ...(draft.animalId === "" ? {} : { animalId: draft.animalId as Ulid }),
+    };
+
+    const { repeats } = draft;
+    // A chore for one day is due at the end of it, the same as one a template
+    // generates. Nothing here asks for a time, so nothing pretends to know one.
+    const result =
+      repeats === "never"
+        ? await tasks.create({
+            ...shared,
+            dueAt: endOfDay(day),
+            ...(draft.personId === "" ? {} : { assignedTo: draft.personId as Ulid }),
+          })
+        : await templates.create({ ...shared, ...recurrenceFor(repeats, day), active: true });
+
+    if (!result.ok) {
+      saving.current = false;
+      setErrors(
+        result.error.kind === "validation"
+          ? Object.fromEntries(
+              result.error.issues.map((issue) => [
+                String(issue.path[0]),
+                humanizeValidationMessage(issue.message),
+              ]),
+            )
+          : { title: "Could not save. Check the fields and try again." },
+      );
+      return;
+    }
+
+    show({
+      message: repeats === "never" ? "Chore added" : "Repeating chore added",
+      tone: "success",
+    });
+    onClose();
+  }
+
+  return (
+    <Modal
+      placement="side"
+      title="Add chore"
+      description="One chore on one day, or a chore that comes round again."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="primary" onClick={() => void save()}>
+            Add chore
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+        </>
+      }
+    >
+      <TextInput
+        label="What needs doing"
+        required
+        value={draft.title}
+        error={errors["title"]}
+        onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+      />
+      <Select
+        label="When"
+        value={draft.when}
+        options={[
+          { value: "today", label: "Today" },
+          { value: "tomorrow", label: "Tomorrow" },
+          { value: "date", label: "On a date" },
+        ]}
+        onChange={(event) => setDraft({ ...draft, when: event.target.value as When })}
+      />
+      {draft.when === "date" ? (
+        <TextInput
+          label="Which day"
+          type="date"
+          required
+          value={draft.day}
+          error={errors["day"]}
+          onChange={(event) => setDraft({ ...draft, day: event.target.value })}
+        />
+      ) : null}
+      <Select
+        label="Repeats"
+        value={draft.repeats}
+        options={REPEAT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+        hint={repeatHint}
+        onChange={(event) => setDraft({ ...draft, repeats: event.target.value as Repeats })}
+      />
+      {people === undefined ? null : (
+        <Select
+          label="Who"
+          value={draft.personId}
+          disabled={repeating}
+          hint={repeating ? "A repeating chore cannot name a person yet." : undefined}
+          options={[
+            { value: "", label: "Nobody in particular" },
+            ...people.map((person) => ({ value: person.id, label: person.name })),
+          ]}
+          onChange={(event) => setDraft({ ...draft, personId: event.target.value })}
+        />
+      )}
+      <TextArea
+        label="Detail"
+        rows={3}
+        hint="What a housesitter would need to do it right."
+        value={draft.detail}
+        onChange={(event) => setDraft({ ...draft, detail: event.target.value })}
+      />
+      <Select
+        label="Zone"
+        value={draft.zoneId}
+        options={[
+          { value: "", label: "Anywhere on the place" },
+          ...zones
+            .filter((zone) => zone.active)
+            .map((zone) => ({ value: zone.id, label: zone.name })),
+        ]}
+        onChange={(event) => setDraft({ ...draft, zoneId: event.target.value })}
+      />
+      <Select
+        label="Animal"
+        value={draft.animalId}
+        options={[
+          { value: "", label: "Not about one animal" },
+          ...animals
+            .filter((animal) => animal.status === "active")
+            .map((animal) => ({ value: animal.id, label: displayName(animal) })),
+        ]}
+        onChange={(event) => setDraft({ ...draft, animalId: event.target.value })}
+      />
+    </Modal>
   );
 }

@@ -1,9 +1,18 @@
 "use client";
 
 import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Button, EmptyState, Modal, Pill, Section, useToast, useHashSearch } from "@galaxy-farm/ui";
+import {
+  Button,
+  EmptyState,
+  Modal,
+  Pill,
+  Section,
+  useToast,
+  useHashSearch,
+  useHashValue,
+} from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
@@ -49,6 +58,13 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const herd = groupCattle(facts);
   const { inHeat, watch } = needsBred(facts, now);
   const cow = herd.find((candidate) => candidate.id === picked);
+  // A link that names her (`#heats&cow=<id>`, from Log's who step) opens her
+  // choices as soon as the group has loaded. Once: closing them stays closed.
+  const asked = useHashValue("cow");
+  const askedCow = herd.find((candidate) => candidate.id === asked)?.id;
+  useEffect(() => {
+    if (askedCow !== undefined) setPicked(askedCow);
+  }, [askedCow]);
   // The picker's rows: the straws in our tank, as the breeder's page lists them.
   const tank: BreederStraw[] = api.tank.map((straw) => ({
     id: straw.id,

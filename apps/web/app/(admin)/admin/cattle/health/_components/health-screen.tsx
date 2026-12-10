@@ -165,8 +165,19 @@ export function HealthScreen({
     });
     if (!confirmed) return;
 
-    await api.remove(record.id, "Removed from the health log");
-    show({ message: "Health record deleted", tone: "danger" });
+    const result = await api
+      .remove(record.id, "Removed from the health log")
+      .catch(() => undefined);
+    if (result === undefined || !result.ok) {
+      show({ message: "Could not delete that record", tone: "danger" });
+      return;
+    }
+    // Restored from Trash, so a withdrawal hold it carried comes back with it.
+    show({
+      message: "Health record deleted",
+      tone: "danger",
+      action: { label: "Undo", onAct: () => void api.restoreRecord(record.id) },
+    });
   }
 
   const sorted = [...records].sort((a, b) => b.date.getTime() - a.date.getTime());

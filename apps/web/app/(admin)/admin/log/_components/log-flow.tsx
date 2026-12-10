@@ -20,7 +20,7 @@ import type { Icon } from "@phosphor-icons/react";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from "react";
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
@@ -156,9 +156,14 @@ export function LogFlow({
   // Linked animals can only be checked against the herd once it has loaded,
   // so the flow waits for it rather than opening on the wrong step.
   const waiting = loading && (asked.animals ?? "") !== "";
+  const flowRef = useRef<HTMLDivElement>(null);
+  useInertShell(flowRef);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-canvas md:relative md:inset-auto md:z-auto md:mx-auto md:w-full md:max-w-[560px] md:bg-transparent">
+    <div
+      ref={flowRef}
+      className="fixed inset-0 z-40 flex flex-col bg-canvas md:relative md:inset-auto md:z-auto md:mx-auto md:w-full md:max-w-[560px] md:bg-transparent"
+    >
       {waiting ? (
         <Shell step={undefined} onBack={undefined} home={home}>
           <StepBody>
@@ -177,6 +182,43 @@ export function LogFlow({
       )}
     </div>
   );
+}
+
+/**
+ * While the Log is open, the page behind it is inert (audit A24). The top bar,
+ * Settings, the tabs and the section strip stay where they are in the layout,
+ * but Tab and a screen reader cannot reach them, and "Close" is not painted
+ * over "Settings". Every sibling between the Log and the admin surface is
+ * marked; the marks are lifted when the Log closes.
+ */
+function useInertShell(flow: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const marked: Element[] = [];
+    let node = flow.current;
+    while (
+      node !== null &&
+      node !== document.body &&
+      node.dataset["surface"] !== "admin" &&
+      node.parentElement !== null
+    ) {
+      for (const sibling of Array.from(node.parentElement.children)) {
+        // The toast stack is a live region beside the page. Its Undo has to
+        // stay tappable while the Log is open, so it is left alone.
+        if (
+          sibling !== node &&
+          !sibling.hasAttribute("inert") &&
+          !sibling.hasAttribute("aria-live")
+        ) {
+          sibling.setAttribute("inert", "");
+          marked.push(sibling);
+        }
+      }
+      node = node.parentElement;
+    }
+    return () => {
+      for (const element of marked) element.removeAttribute("inert");
+    };
+  }, [flow]);
 }
 
 function Flow({

@@ -28,6 +28,8 @@ export interface Need {
   readonly line: string;
   /** The verb on the row's button. Left out when the row has nothing to press (a change waiting for signal). */
   readonly action?: string;
+  /** What a screen reader hears for the button, when several rows share a verb ("Done: Feed the cats"). */
+  readonly actionLabel?: string;
   /** Where the row goes, for a need dealt with on another screen. */
   readonly href?: string;
   /** Runs when the button is pressed, for a need dealt with right here. */
@@ -62,7 +64,7 @@ function NeedItem({ need }: { readonly need: Need }) {
         {label}
       </button>
     ) : need.onAct !== undefined ? (
-      <button type="button" className={ACTION} onClick={need.onAct}>
+      <button type="button" className={ACTION} aria-label={need.actionLabel} onClick={need.onAct}>
         {label}
       </button>
     ) : undefined;

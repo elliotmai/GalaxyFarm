@@ -15,18 +15,27 @@ import {
 import type { ReactNode } from "react";
 
 import { AnimalFace, Modal } from "@galaxy-farm/ui";
-import type { Animal, BaseRecord, Contact, TagColor, Ulid } from "@galaxy-farm/core";
+import type { Animal, BaseRecord, Contact, Ulid, Zone } from "@galaxy-farm/core";
 import { isPet } from "@galaxy-farm/module-pets";
+import type { BreedingGroup, SemenInventory } from "@galaxy-farm/module-cattle";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { NAV, SUB_SECTIONS, UTILITY } from "@/app/(admin)/_components/nav-groups";
+import {
+  deviceStorage,
+  rankSearch,
+  readRecent,
+  rememberRecent,
+  type Candidate,
+  type AnimalCandidate,
+  type RecentHit,
+  type SearchRow,
+} from "@/app/(admin)/_components/search-rank";
 import { animalHref, horseHref, petHref } from "@/lib/animal-slug";
 import { ownerNamesById } from "@/lib/cattle-names";
-import { herdMatchesSearch } from "@/lib/herd-search";
 import { flockHref } from "@/lib/flock-slug";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
-import type { LocalStoreName } from "@/lib/local/store";
 import { appPathFromLink } from "@/lib/share";
 
 /**
@@ -35,9 +44,9 @@ import { appPathFromLink } from "@/lib/share";
  * The five destinations made the sidebar short by making the app deeper, and
  * depth is only free if anything can be reached by name. So this searches the
  * places a person actually looks for things — the herd, the ancestors, people,
- * kit, supplies — and every page, grouped by where each answer lives. Somebody
- * typing "Montego" should not need to know whether the bull is in the herd,
- * the pedigree or the catalog before they can find him.
+ * groups, pens, sires, kit, supplies — and every page, in the order
+ * `rankSearch` gives. Somebody typing "Montego" should not need to know whether
+ * the bull is in the herd, the pedigree or the catalog before they can find him.
  *
  * Everything here reads the device, so it works at zero bars like the rest of
  * the admin. The association catalog is the exception — it lives on a server —
@@ -127,38 +136,6 @@ export function SearchPaletteProvider({
   );
 }
 
-/** An animal as the palette shows it: her face, her name, and whose she is. */
-interface AnimalRowHit {
-  readonly key: string;
-  readonly href: string;
-  readonly name: string;
-  readonly tag: string | undefined;
-  readonly tagColor: TagColor | undefined;
-  readonly coat: string | undefined;
-  readonly owner: string | undefined;
-  readonly line: string;
-}
-
-interface Hit {
-  readonly key: string;
-  readonly href: string;
-  readonly title: string;
-  readonly line: string;
-}
-
-/** Up to five of one kind of record that match, as hits. */
-function useHits<T extends BaseRecord>(
-  store: LocalStoreName,
-  propertyId: Ulid,
-  text: string,
-  toHit: (record: T) => Hit,
-): readonly Hit[] {
-  // Asked with an empty search when nothing is typed, then dropped: hooks
-  // cannot be called conditionally, and five rows is a cheap read.
-  const { records } = useRecords<T>(store, { propertyId, search: text, limit: 5 });
-  return text === "" ? [] : records.map(toHit);
-}
-
 /**
  * An animal's own page, the same address the Animals list opens. A bird kept
  * by name goes to the flocks, since which flock is hers needs her placement,
@@ -169,6 +146,44 @@ function animalPage(animal: Animal): string {
   if (animal.species === "horse") return horseHref(animal);
   if (isPet(animal)) return petHref(animal);
   return "/admin/chickens/flock";
+}
+
+/** One list of results: an animal's face and owner where there is one, a title and a line elsewhere. */
+function ResultRows({
+  rows,
+  onPick,
+}: {
+  readonly rows: readonly SearchRow[];
+  readonly onPick: (row: SearchRow) => void;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
+      {rows.map((row) => (
+        <li key={row.key}>
+          <Link
+            href={row.href}
+            onClick={() => onPick(row)}
+            className="flex min-h-target items-center gap-3 px-3 py-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action"
+          >
+            {row.face === undefined ? null : (
+              <AnimalFace
+                name={row.face.name}
+                coat={row.face.coat}
+                size="sm"
+                {...(row.face.tag === undefined ? {} : { tag: row.face.tag })}
+              />
+            )}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-density font-semibold text-ink">{row.title}</span>
+              {row.line === "" ? null : (
+                <span className="truncate text-sm text-muted">{row.line}</span>
+              )}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function SearchPalette({
@@ -182,6 +197,8 @@ function SearchPalette({
   const [text, setText] = useState("");
   const words = text.trim();
   const input = useRef<HTMLInputElement>(null);
+  const [recent] = useState<readonly RecentHit[]>(() => readRecent(deviceStorage()));
+  const [departedOpen, setDepartedOpen] = useState(false);
 
   // The dialog focuses itself on open so a screen reader hears its title.
   // That runs in the dialog's own effect, which React runs before this one —
@@ -190,133 +207,216 @@ function SearchPalette({
   useEffect(() => input.current?.focus(), []);
 
   const label = useAnimalLabel(propertyId);
-  // The animals are searched on every word the herd search reads — name, call
-  // name, tag, color, marks, breed, notes and the owner's name — and split into
-  // ours and customers', so a customer's cow is found by her owner and shown
-  // with that owner, as the herd list shows her.
-  const { records: everyone } = useRecords<Animal>("animals", { propertyId });
-  const { records: people0 } = useRecords<Contact>("contacts", { propertyId });
-  const owners = useMemo(() => ownerNamesById(people0), [people0]);
+  const animalsRead = useRecords<Animal>("animals", { propertyId });
+  const peopleRead = useRecords<Contact>("contacts", { propertyId });
+  const groupsRead = useRecords<BreedingGroup>("breedingGroups", { propertyId });
+  const zonesRead = useRecords<Zone>("zones", { propertyId });
+  const strawsRead = useRecords<SemenInventory>("semenInventory", { propertyId });
+  const flocksRead = useRecords<Flock>("flocks", { propertyId });
+  const ancestorsRead = useRecords<
+    BaseRecord & { name?: string; regNumber?: string; association?: string }
+  >("externalAnimals", { propertyId });
+  const kitRead = useRecords<BaseRecord & { name?: string; make?: string; model?: string }>(
+    "equipment",
+    { propertyId },
+  );
+  const suppliesRead = useRecords<BaseRecord & { name?: string; storageLocation?: string }>(
+    "supplyItems",
+    { propertyId },
+  );
+  const everyone = animalsRead.records;
+  const people = peopleRead.records;
+  const breedingGroups = groupsRead.records;
+  const zones = zonesRead.records;
+  const straws = strawsRead.records;
+  const flocks = flocksRead.records;
+  const ancestors = ancestorsRead.records;
+  const kit = kitRead.records;
+  const supplies = suppliesRead.records;
+  // Until every store has been read, "nothing found" would be a guess.
+  const reading = [
+    animalsRead,
+    peopleRead,
+    groupsRead,
+    zonesRead,
+    strawsRead,
+    flocksRead,
+    ancestorsRead,
+    kitRead,
+    suppliesRead,
+  ].some((read) => read.loading);
+
+  const owners = useMemo(() => ownerNamesById(people), [people]);
+  // A customer's cow is found by her owner's name, and shown with it, as the
+  // herd list shows her.
   const ownerText = (animal: Animal) => {
     if (animal.ownerId === undefined) return undefined;
     const names = owners.get(animal.ownerId);
     return names === undefined ? undefined : Object.values(names).filter(Boolean).join(" ");
   };
-  const matched =
-    words === ""
-      ? []
-      : everyone
-          .filter((animal) => herdMatchesSearch(animal, words, ownerText(animal)))
-          .slice(0, 40);
-  const animalRow = (animal: Animal): AnimalRowHit => ({
-    key: animal.id,
-    href: animalPage(animal),
-    name: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
-    tag: animal.tagNumber,
-    tagColor: animal.tagColor,
-    coat: animal.color,
-    owner:
+  // A person opens their cattle page when they have cattle on file. Their
+  // requests are on the server, not this device, so they do not count here.
+  const ownerIds = useMemo(
+    () =>
+      new Set(everyone.flatMap((animal) => (animal.ownerId === undefined ? [] : [animal.ownerId]))),
+    [everyone],
+  );
+
+  const animalRow = (animal: Animal): SearchRow => {
+    const owner =
       animal.ownership === "client" && animal.ownerId !== undefined
         ? owners.get(animal.ownerId)
-          ? Object.values(owners.get(animal.ownerId) ?? {})
-              .filter(Boolean)
-              .join(" ")
-          : undefined
-        : undefined,
-    line: [animal.species, animal.status].filter(Boolean).join(" · "),
-  });
-  const animalGroups = [
-    {
-      label: "Ours",
-      rows: matched.filter((animal) => animal.ownership !== "client").map(animalRow),
-    },
-    {
-      label: "Customers'",
-      rows: matched.filter((animal) => animal.ownership === "client").map(animalRow),
-    },
-  ].filter((group) => group.rows.length > 0);
+        : undefined;
+    const ownerLine =
+      owner === undefined ? undefined : `${Object.values(owner).filter(Boolean).join(" ")}'s`;
+    return {
+      key: animal.id,
+      href: animalPage(animal),
+      title: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
+      line: [ownerLine, [animal.species, animal.status].filter(Boolean).join(" · ")]
+        .filter(Boolean)
+        .join(" · "),
+      face: {
+        name: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
+        coat: animal.color,
+        ...(animal.tagNumber === undefined
+          ? {}
+          : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
+      },
+    };
+  };
 
-  const flocks = useHits<Flock>("flocks", propertyId, words, (flock) => ({
-    key: flock.id,
-    href: flockHref(flock),
-    title: flock.name,
-    line: flock.species === "quail" ? "Quail flock" : "Flock",
-  }));
-  const ancestors = useHits<
-    BaseRecord & { name?: string; regNumber?: string; association?: string }
-  >("externalAnimals", propertyId, words, (record) => ({
-    key: record.id,
-    href: "/admin/cattle/ancestors",
-    title: record.name ?? record.regNumber ?? "Unnamed",
-    line: [record.association, record.regNumber].filter(Boolean).join(" "),
-  }));
-  const people = useHits<BaseRecord & { name?: string; company?: string }>(
-    "contacts",
-    propertyId,
-    words,
-    (record) => ({
-      key: record.id,
-      href: "/admin/contacts",
-      title: record.name ?? record.company ?? "Unnamed",
-      line: record.company ?? "Contact",
-    }),
-  );
-  const kit = useHits<BaseRecord & { name?: string; make?: string; model?: string }>(
-    "equipment",
-    propertyId,
-    words,
-    (record) => ({
-      key: record.id,
-      href: `/admin/equipment/${record.id}`,
-      title: record.name ?? "Unnamed",
-      line: [record.make, record.model].filter(Boolean).join(" ") || "Equipment",
-    }),
-  );
-  const supplies = useHits<BaseRecord & { name?: string; storageLocation?: string }>(
-    "supplyItems",
-    propertyId,
-    words,
-    (record) => ({
-      key: record.id,
-      href: "/admin/supplies",
-      title: record.name ?? "Unnamed",
-      line: record.storageLocation ?? "Supplies",
-    }),
-  );
-
-  const lowered = words.toLowerCase();
-  const pages: readonly Hit[] =
-    lowered === ""
+  const animals: readonly AnimalCandidate[] =
+    words === ""
       ? []
-      : PAGES.filter((page) => `${page.label} ${page.trail}`.toLowerCase().includes(lowered))
-          .slice(0, 6)
-          .map((page) => ({
-            key: page.href,
-            href: page.href,
-            title: page.label,
-            line: page.trail,
-          }));
+      : everyone.map((animal) => ({
+          name: animal.name,
+          callName: animal.callName,
+          tagNumber: animal.tagNumber,
+          secondTag: animal.secondTag,
+          tagColor: animal.tagColor,
+          color: animal.color,
+          marks: animal.marks,
+          breed: animal.breed,
+          notes: animal.notes,
+          status: animal.status,
+          ownerName: ownerText(animal),
+          row: animalRow(animal),
+        }));
 
-  const groups = [
-    { label: "Flocks", hits: flocks },
-    { label: "Ancestors", hits: ancestors },
-    { label: "People", hits: people },
-    { label: "Equipment", hits: kit },
-    { label: "Supplies", hits: supplies },
-    { label: "Pages", hits: pages },
-  ].filter((group) => group.hits.length > 0);
+  const personRow = (contact: Contact): SearchRow => ({
+    key: contact.id,
+    href: ownerIds.has(contact.id)
+      ? `/admin/customers/${contact.id}`
+      : `/admin/contacts?open=${contact.id}`,
+    title: contact.name,
+    line: contact.company ?? "Contact",
+  });
+
+  const results = rankSearch(text, {
+    animals,
+    people: people.map((contact): Candidate => ({
+      row: personRow(contact),
+      fields: [contact.name, contact.firstName, contact.lastName, contact.company, contact.notes],
+    })),
+    pages: PAGES.map((page) => ({
+      row: { key: page.href, href: page.href, title: page.label, line: page.trail },
+      fields: [page.label, page.trail],
+    })),
+    breedingGroups: breedingGroups.map((group) => ({
+      row: {
+        key: group.id,
+        href: "/admin/cattle/group",
+        title: group.name,
+        line: "Breeding group",
+      },
+      fields: [group.name, group.notes],
+    })),
+    places: zones
+      .filter((zone) => zone.type === "pen" || zone.type === "pasture")
+      .map((zone) => ({
+        row: {
+          key: zone.id,
+          href: `/admin/pastures?zone=${zone.id}`,
+          title: zone.name,
+          line: zone.type === "pen" ? "Pen" : "Pasture",
+        },
+        fields: [zone.name],
+      })),
+    sires: straws
+      .filter((straw) => straw.strawsOnHand > 0)
+      .map((straw) => ({
+        row: {
+          key: straw.id,
+          href: "/admin/cattle/breeding",
+          title: straw.sireName,
+          line: [
+            straw.tank === undefined ? undefined : `Tank ${straw.tank}`,
+            `${straw.strawsOnHand} on hand`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        },
+        fields: [straw.sireName, straw.tank, straw.canister, straw.cane, straw.source, straw.notes],
+      })),
+    flocks: flocks.map((flock) => ({
+      row: {
+        key: flock.id,
+        href: flockHref(flock),
+        title: flock.name,
+        line: flock.species === "quail" ? "Quail flock" : "Flock",
+      },
+      fields: [flock.name, flock.breedMix, flock.notes],
+    })),
+    equipment: kit.map((record) => ({
+      row: {
+        key: record.id,
+        href: `/admin/equipment/${record.id}`,
+        title: record.name ?? "Unnamed",
+        line: [record.make, record.model].filter(Boolean).join(" ") || "Equipment",
+      },
+      fields: [record.name, record.make, record.model],
+    })),
+    supplies: supplies.map((record) => ({
+      row: {
+        key: record.id,
+        href: "/admin/supplies",
+        title: record.name ?? "Unnamed",
+        line: record.storageLocation ?? "Supplies",
+      },
+      fields: [record.name, record.storageLocation],
+    })),
+    ancestors: ancestors.map((record) => ({
+      row: {
+        key: record.id,
+        href: "/admin/cattle/ancestors",
+        title: record.name ?? record.regNumber ?? "Unnamed",
+        line: [record.association, record.regNumber].filter(Boolean).join(" "),
+      },
+      fields: [record.name, record.regNumber],
+    })),
+  });
 
   // A shared link pasted in — the way across from Safari on an iPhone, where
   // links never reach the installed app — opens the screen it points at.
   const linked = appPathFromLink(text);
-  if (linked !== undefined) {
-    groups.unshift({
-      label: "Shared link",
-      hits: [{ key: linked, href: linked, title: "Open the shared screen", line: linked }],
-    });
-  }
+  const sharedRow: SearchRow | undefined =
+    linked === undefined
+      ? undefined
+      : { key: linked, href: linked, title: "Open the shared screen", line: linked };
+  const sections =
+    sharedRow === undefined
+      ? results.sections
+      : [{ label: "Shared link", rows: [sharedRow] }, ...results.sections];
 
-  const first = animalGroups[0]?.rows[0] ?? groups[0]?.hits[0];
+  // Remembered for the empty box, unless it is a shared link, which is not a
+  // thing the farm holds.
+  const choose = (row: SearchRow) => {
+    if (row !== sharedRow) rememberRecent(deviceStorage(), { href: row.href, label: row.title });
+    onClose();
+  };
+
+  const first = sections[0]?.rows[0];
 
   return (
     <Modal title="Search" onClose={onClose}>
@@ -327,13 +427,13 @@ function SearchPalette({
           // number and pressing Return expects to happen.
           event.preventDefault();
           if (first !== undefined) {
+            choose(first);
             router.push(first.href);
-            onClose();
           }
         }}
       >
         <label htmlFor="palette-search" className="sr-only">
-          Search animals, people, kit and pages
+          Search animals, people, pens, groups, kit and pages
         </label>
         <input
           id="palette-search"
@@ -342,88 +442,65 @@ function SearchPalette({
           autoComplete="off"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Animals, people, kit, pages, or paste a link…"
+          placeholder="Name, tag, page, or paste a link"
           className="h-12 w-full rounded-density border-2 border-action bg-panel px-4 text-density text-ink outline-none"
         />
       </form>
 
       {words === "" ? (
-        <nav aria-label="Jump to" className="flex flex-wrap gap-2">
-          {NAV.map((destination) => (
-            <Link
-              key={destination.href}
-              href={destination.href}
-              onClick={onClose}
-              className="flex min-h-target items-center rounded-full border border-rule px-4 text-sm font-medium text-ink hover:bg-raised"
-            >
-              {destination.label}
-            </Link>
-          ))}
-        </nav>
-      ) : groups.length === 0 && animalGroups.length === 0 ? (
-        <p className="text-sm text-muted">Nothing on this device is called “{words}”.</p>
+        recent.length === 0 ? (
+          <p className="text-sm text-muted">
+            Animals, people and pages you open from here are listed here.
+          </p>
+        ) : (
+          <section aria-label="Recently opened" className="flex flex-col gap-1">
+            <h3 className="gf-label">Recently opened</h3>
+            <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
+              {recent.map((hit) => (
+                <li key={hit.href}>
+                  <Link
+                    href={hit.href}
+                    onClick={onClose}
+                    className="flex min-h-target flex-col justify-center px-3 py-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action"
+                  >
+                    <span className="text-density font-semibold text-ink">{hit.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      ) : sections.length === 0 && results.departed.length === 0 ? (
+        <p role="status" className="text-sm text-muted">
+          {reading
+            ? "Looking on this device…"
+            : `Nothing on this device is called “${words}”.`}
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
-          {animalGroups.map((group) => (
-            <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
-              <h3 className="gf-label">{group.label}</h3>
-              <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
-                {group.rows.map((row) => (
-                  <li key={row.key}>
-                    <Link
-                      href={row.href}
-                      onClick={onClose}
-                      className="flex min-h-target items-center gap-3 px-3 py-2 hover:bg-raised"
-                    >
-                      <AnimalFace
-                        name={row.name}
-                        coat={row.coat}
-                        size="sm"
-                        {...(row.tag === undefined
-                          ? {}
-                          : { tag: { number: row.tag, color: row.tagColor } })}
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-density font-semibold text-ink">
-                          {row.name}
-                        </span>
-                        <span className="truncate text-sm text-muted">
-                          {[row.owner === undefined ? undefined : `${row.owner}'s`, row.line]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          {sections.map((section) => (
+            <section key={section.label} aria-label={section.label} className="flex flex-col gap-1">
+              <h3 className="gf-label">{section.label}</h3>
+              <ResultRows rows={section.rows} onPick={choose} />
             </section>
           ))}
-          {groups.map((group) => (
-            <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
-              <h3 className="gf-label">{group.label}</h3>
-              <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
-                {group.hits.map((hit) => (
-                  <li key={hit.key}>
-                    <Link
-                      href={hit.href}
-                      onClick={onClose}
-                      className="flex min-h-target flex-col justify-center px-3 py-2 hover:bg-raised"
-                    >
-                      <span className="text-density font-semibold text-ink">{hit.title}</span>
-                      {hit.line === "" ? null : (
-                        <span className="text-sm text-muted">{hit.line}</span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          {results.departed.length === 0 ? null : (
+            <section aria-label="Departed" className="flex flex-col gap-1">
+              <button
+                type="button"
+                aria-expanded={departedOpen}
+                onClick={() => setDepartedOpen((open) => !open)}
+                className="flex min-h-target items-center rounded-density border border-rule px-3 text-left text-density text-action underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+              >
+                {`${results.departed.length} departed · ${departedOpen ? "Hide" : "Show"}`}
+              </button>
+              {departedOpen ? <ResultRows rows={results.departed} onPick={choose} /> : null}
             </section>
-          ))}
+          )}
         </div>
       )}
 
-      {words === "" || linked !== undefined ? null : (
+      {words === "" || linked !== undefined || !results.catalog ? null : (
         <Link
           href={`/admin/cattle/catalog?text=${encodeURIComponent(words)}`}
           onClick={onClose}

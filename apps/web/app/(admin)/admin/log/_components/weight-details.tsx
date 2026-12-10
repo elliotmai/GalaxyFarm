@@ -11,6 +11,7 @@ import {
   type WeightRecord,
 } from "@galaxy-farm/module-cattle";
 
+import { MoreDisclosure } from "@/app/(admin)/_components/animal-page";
 import { useMutations } from "@/lib/local/mutations";
 
 import {
@@ -107,28 +108,21 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       busy={busy}
       error={error}
     >
-      <div className="grid grid-cols-2 gap-density">
-        <TextInput
-          label="Date"
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-          required
-        />
-        <Select
-          label="Context"
-          value={context}
-          onChange={(event) => setContext(event.target.value as WeightContext)}
-          options={toOptions(WEIGHT_CONTEXTS)}
-        />
-      </div>
+      <TextInput
+        label="Date"
+        type="date"
+        value={date}
+        onChange={(event) => setDate(event.target.value)}
+        required
+      />
 
-      {/* One field per animal, in the order they come up the chute. */}
+      {/* One field per animal, in the order they come up the chute. The first
+          one has focus on open: the scale is the reason the form is open. */}
       <ul
         aria-label="Weights"
         className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
       >
-        {animals.map((animal) => (
+        {animals.map((animal, index) => (
           <li key={animal.id} className="flex items-center gap-3 px-3.5 py-2">
             <span className="min-w-0 flex-1 truncate font-medium text-ink">
               {displayName(animal)}
@@ -141,6 +135,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
                 type="number"
                 inputMode="decimal"
                 numeric
+                autoFocus={index === 0}
                 value={weights[animal.id] ?? ""}
                 onChange={(event) =>
                   setWeights((current) => ({ ...current, [animal.id]: event.target.value }))
@@ -152,6 +147,16 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       </ul>
 
       <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+
+      {/* Most weights are the same kind of weigh-in; the context is for the few that are not. */}
+      <MoreDisclosure label="More">
+        <Select
+          label="Context"
+          value={context}
+          onChange={(event) => setContext(event.target.value as WeightContext)}
+          options={toOptions(WEIGHT_CONTEXTS)}
+        />
+      </MoreDisclosure>
     </DetailsForm>
   );
 }

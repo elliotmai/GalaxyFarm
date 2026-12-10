@@ -142,7 +142,7 @@ function readNeedsHeight(): number {
 function useNeedsHeight(asksPending: boolean) {
   const forecast = useForecast();
   const settled = !asksPending && forecast.asked;
-  const [held] = useState(() => readNeedsHeight() || FIRST_VISIT_HOLD_PX);
+  const [first] = useState(() => readNeedsHeight() || FIRST_VISIT_HOLD_PX);
   const inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!settled) return;
@@ -154,7 +154,9 @@ function useNeedsHeight(asksPending: boolean) {
       // Private mode: the next visit just has nothing held.
     }
   }, [settled]);
-  return { held, inner };
+  // Held only until the late rows are in. After that a list shorter than last
+  // time would leave a blank band under itself (audit B1).
+  return { held: settled ? 0 : first, inner };
 }
 
 function DashboardBody({
@@ -409,19 +411,43 @@ function useSettled<T>(promise: Promise<T> | undefined): T | undefined {
   return value;
 }
 
-function choresNeed(chores: ChoreSheet): Need | undefined {
-  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
-  if (late.length === 0) return undefined;
+/** How many overdue chores get a row of their own before the rest share one. */
+const LATE_ROWS = 3;
 
-  return {
-    key: "chores",
-    kind: "overdue",
-    icon: ListChecks,
-    title: `${late.length} chore${late.length === 1 ? "" : "s"} overdue`,
-    line: names(late.map((entry) => entry.title)),
-    action: "Open chores",
-    href: "/admin/chores",
-  };
+/**
+ * Overdue chores, each a row that is ticked where it is read (audit B1): the
+ * old single row sent you to another page for chores that were on this one.
+ * Un-ticking is on the list below, where the chore stays, struck through.
+ */
+function choreNeeds(chores: ChoreSheet): Need[] {
+  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
+  const rows = late.slice(0, LATE_ROWS).map(
+    (entry): Need => ({
+      key: `chore-${entry.id}`,
+      kind: "overdue",
+      icon: ListChecks,
+      title: entry.title,
+      line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
+      action: "Done",
+      actionLabel: `Done: ${entry.title}`,
+      onAct: () => void chores.tick(entry),
+    }),
+  );
+  const rest = late.slice(LATE_ROWS);
+  if (rest.length === 0) return rows;
+
+  return [
+    ...rows,
+    {
+      key: "chores",
+      kind: "overdue",
+      icon: ListChecks,
+      title: `${rest.length} more overdue`,
+      line: names(rest.map((entry) => entry.title)),
+      action: "Show",
+      href: "#today-chores",
+    },
+  ];
 }
 
 function Today({
@@ -479,7 +505,7 @@ function Today({
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
-    choresNeed(chores),
+    ...choreNeeds(chores),
   ].filter((need): need is Need => need !== undefined);
 
   // With nothing owed, one small line says what was checked. Covers are named
@@ -578,6 +604,25 @@ function ChoresBlock({
 }) {
   const { done, total } = chores.progress;
   const share = total === 0 ? 0 : done / total;
+  const open = (entries: ChoreSheet["sheet"]) =>
+    entries.some((entry) => entry.completedAt === undefined);
+  // The list with work left comes first; a finished one folds to a line under it (audit B1).
+  const lists = [
+    {
+      id: "today-feeding",
+      title: "Feeding",
+      entries: chores.feeding,
+      action: { href: "/admin/feed", label: "Feed" },
+    },
+    {
+      id: "today-chores-list",
+      title: "Chores",
+      entries: chores.chores,
+      action: { href: "/admin/chores", label: "All chores" },
+    },
+  ]
+    .filter((list) => list.entries.length > 0)
+    .sort((a, b) => Number(open(b.entries)) - Number(open(a.entries)));
 
   return (
     <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
@@ -604,37 +649,19 @@ function ChoresBlock({
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-start gap-6">
-        {chores.feeding.length === 0 ? null : (
-          <div className="min-w-0 flex-[1_1_320px]">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+        {lists.map((list) => (
+          <div key={list.id} className="min-w-0 flex-[1_1_320px]">
             <TickList
-              id="today-feeding"
-              title="Feeding"
-              entries={chores.feeding}
+              {...list}
               chores={chores}
               animals={animals}
               zones={zones}
               actorId={actorId}
               names={names}
-              action={{ href: "/admin/feed", label: "Feed" }}
             />
           </div>
-        )}
-        {chores.chores.length === 0 ? null : (
-          <div className="min-w-0 flex-[1_1_320px]">
-            <TickList
-              id="today-chores-list"
-              title="Chores"
-              entries={chores.chores}
-              chores={chores}
-              animals={animals}
-              zones={zones}
-              actorId={actorId}
-              names={names}
-              action={{ href: "/admin/chores", label: "All chores" }}
-            />
-          </div>
-        )}
+        ))}
       </div>
     </section>
   );

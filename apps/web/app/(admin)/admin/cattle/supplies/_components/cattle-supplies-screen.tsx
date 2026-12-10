@@ -4,7 +4,7 @@ import { humanizeValidationMessage } from "@/lib/validation-message";
 import { CaretRight, Minus, PencilSimple, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   Button,
@@ -358,12 +358,49 @@ function SemenTab({
   // The cane open in its panel, and whether it opened straight onto the join.
   const [open, setOpen] = useState<{ readonly id: Ulid; readonly joining: boolean } | undefined>();
   const opened = open === undefined ? undefined : straws.find((entry) => entry.id === open.id);
+  // Canes with a draw still being written. A second tap in that gap would read
+  // the old count and write it again, losing a straw with no toast to say so.
+  const drawing = useRef(new Set<Ulid>());
+  // The counts as they stand now, for an Undo tapped after something else changed.
+  const latest = useRef(straws);
+  useEffect(() => {
+    latest.current = straws;
+  }, [straws]);
 
-  /** Drawing a straw is the ordinary write here, so it is one tap. */
+  /**
+   * Drawing a straw is the ordinary write here, so it is one tap. The toast
+   * says the new count and takes the straw back: a straw drawn for the wrong
+   * cow is the commonest slip at a chute.
+   */
   async function draw(entry: SemenInventory, by: number) {
-    const next = Math.max(0, entry.strawsOnHand + by);
-    await api.update(entry.id, { strawsOnHand: next } as Partial<SemenInventory>);
-    if (next === 0) show({ message: `${entry.sireName} is out`, tone: "warning" });
+    if (drawing.current.has(entry.id)) return;
+    drawing.current.add(entry.id);
+    const before = entry.strawsOnHand;
+    const next = Math.max(0, before + by);
+    const result = await api
+      .update(entry.id, { strawsOnHand: next } as Partial<SemenInventory>)
+      .catch(() => undefined);
+    drawing.current.delete(entry.id);
+    if (result === undefined || !result.ok) {
+      show({ message: "Could not save that", tone: "danger" });
+      return;
+    }
+    const moved = `1 straw ${by < 0 ? "drawn" : "added"}, ${next} left`;
+    show({
+      message: moved,
+      ...(next === 0 ? { tone: "warning" as const } : {}),
+      action: {
+        label: "Undo",
+        // One step back from the count as it stands, not back to the old count:
+        // a second draw made since this one must not come back with it.
+        onAct: () => {
+          const now = latest.current.find((cane) => cane.id === entry.id)?.strawsOnHand ?? next;
+          void api.update(entry.id, {
+            strawsOnHand: Math.max(0, now - (next - before)),
+          } as Partial<SemenInventory>);
+        },
+      },
+    });
   }
 
   async function remove(entry: SemenInventory) {

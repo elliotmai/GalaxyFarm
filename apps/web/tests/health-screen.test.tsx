@@ -22,6 +22,9 @@ const stored = vi.hoisted(() => ({
   current: {} as Record<string, readonly unknown[]>,
   params: "",
   writes: [] as Record<string, unknown>[],
+  removed: [] as string[],
+  restored: [] as string[],
+  failRemove: false,
 }));
 
 vi.mock("@/lib/local/use-records", () => ({
@@ -35,8 +38,17 @@ vi.mock("@/lib/local/mutations", () => ({
       return { ok: true, value: input };
     },
     update: async () => ({ ok: true, value: {} }),
-    remove: async () => ({ ok: true, value: {} }),
-    restoreRecord: async () => ({ ok: true, value: {} }),
+    remove: async (id: string) => {
+      stored.removed.push(id);
+      if (stored.failRemove) {
+        return { ok: false, error: { kind: "not-found", entity: "healthRecords", id } };
+      }
+      return { ok: true, value: {} };
+    },
+    restoreRecord: async (id: string) => {
+      stored.restored.push(id);
+      return { ok: true, value: {} };
+    },
   }),
 }));
 
@@ -92,6 +104,9 @@ beforeEach(() => {
   stored.current = { animals: [DAISY] };
   stored.params = "";
   stored.writes = [];
+  stored.removed = [];
+  stored.restored = [];
+  stored.failRemove = false;
 });
 
 describe("the health screen", () => {
@@ -139,5 +154,38 @@ describe("the health screen", () => {
 
     await user.click(within(panel).getByRole("button", { name: "Record treatment" }));
     expect(stored.writes[0]?.["animalId"]).toBe(COW);
+  });
+
+  it("deletes a treatment after the confirm, and Undo restores that same record", async () => {
+    const record = treated(2, 28);
+    stored.current = { animals: [DAISY], healthRecords: [record] };
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Edit treatment for Daisy/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    // The panel closes first, so the confirmation is the only dialog left.
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Health record deleted")).toBeTruthy();
+    expect(stored.removed).toEqual([record.id]);
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(stored.restored).toEqual([record.id]);
+  });
+
+  it("says so, and offers no Undo, when the delete does not go through", async () => {
+    const record = treated(2, 28);
+    stored.current = { animals: [DAISY], healthRecords: [record] };
+    stored.failRemove = true;
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Edit treatment for Daisy/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Could not delete that record")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });

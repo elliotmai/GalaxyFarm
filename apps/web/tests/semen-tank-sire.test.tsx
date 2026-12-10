@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,6 +24,9 @@ const stored = vi.hoisted(() => ({ current: {} as Record<string, readonly unknow
 const saved = vi.hoisted(() => ({
   created: [] as { store: string; input: Record<string, unknown> }[],
   updated: [] as { store: string; id: string; patch: Record<string, unknown> }[],
+  /** Holds every update until the test lets it land. */
+  gate: undefined as Promise<void> | undefined,
+  fail: false,
 }));
 
 vi.mock("@/lib/local/use-records", () => ({
@@ -42,6 +45,8 @@ vi.mock("@/lib/local/mutations", () => ({
     },
     update: async (id: string, patch: Record<string, unknown>) => {
       saved.updated.push({ store, id, patch });
+      if (saved.gate !== undefined) await saved.gate;
+      if (saved.fail) return { ok: false, error: { kind: "not-found", entity: store, id } };
       return { ok: true, value: { id, ...patch } };
     },
     remove: async () => ({ ok: true, value: {} }),
@@ -93,14 +98,18 @@ const ORION = {
   photoKeys: [],
 } as Animal;
 
-function view() {
-  return render(
+function tree() {
+  return (
     <ToastProvider>
       <ConfirmProvider>
         <CattleSuppliesScreen propertyId={PROPERTY} actorId={ACTOR} />
       </ConfirmProvider>
-    </ToastProvider>,
+    </ToastProvider>
   );
+}
+
+function view() {
+  return render(tree());
 }
 
 const named = (label: string) => new RegExp(`^${label}\\b`);
@@ -145,6 +154,8 @@ async function addStraws(typed: string, option: RegExp) {
 beforeEach(() => {
   saved.created = [];
   saved.updated = [];
+  saved.gate = undefined;
+  saved.fail = false;
   stored.current = { animals: [ORION], externalAnimals: [MONTEGO], semenInventory: [] };
 });
 
@@ -252,5 +263,99 @@ describe("Drawing a straw", () => {
       id: CANE_ID,
       patch: { strawsOnHand: 2 },
     });
+  });
+
+  it("says the new count, and Undo puts the straw back", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 3 } as SemenInventory,
+      ],
+    };
+    const user = userEvent.setup();
+    const { rerender } = view();
+
+    await user.click(screen.getByRole("button", { name: "Draw one straw of ZNT Montego Bay" }));
+    expect(screen.getByText("1 straw drawn, 2 left")).toBeTruthy();
+    // The store now holds what the tap wrote.
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 2 } as SemenInventory,
+      ],
+    };
+    rerender(tree());
+
+    saved.updated = [];
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(saved.updated).toEqual([
+      { store: "semenInventory", id: CANE_ID, patch: { strawsOnHand: 3 } },
+    ]);
+  });
+
+  it("takes back one straw, and keeps a second draw made before Undo", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 3 } as SemenInventory,
+      ],
+    };
+    const user = userEvent.setup();
+    const { rerender } = view();
+
+    await user.click(screen.getByRole("button", { name: "Draw one straw of ZNT Montego Bay" }));
+    // Two draws have landed by the time Undo is tapped on the first toast.
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 1 } as SemenInventory,
+      ],
+    };
+    rerender(tree());
+
+    saved.updated = [];
+    await user.click(screen.getAllByRole("button", { name: "Undo" })[0] as HTMLElement);
+    expect(saved.updated).toEqual([
+      { store: "semenInventory", id: CANE_ID, patch: { strawsOnHand: 2 } },
+    ]);
+  });
+
+  it("says so when the write does not go through", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 3 } as SemenInventory,
+      ],
+    };
+    saved.fail = true;
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: "Draw one straw of ZNT Montego Bay" }));
+    expect(await screen.findByText("Could not save that")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("ignores a second tap while the first draw is still being written", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: [
+        { ...base, id: CANE_ID, sireName: "ZNT Montego Bay", strawsOnHand: 3 } as SemenInventory,
+      ],
+    };
+    let release: () => void = () => undefined;
+    saved.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const user = userEvent.setup();
+    view();
+
+    const draw = screen.getByRole("button", { name: "Draw one straw of ZNT Montego Bay" });
+    await user.click(draw);
+    await user.click(draw);
+    expect(saved.updated).toHaveLength(1);
+
+    await act(async () => release());
+    expect(await screen.findByText("1 straw drawn, 2 left")).toBeTruthy();
   });
 });

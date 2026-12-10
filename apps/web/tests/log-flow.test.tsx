@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 
 import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 
@@ -23,12 +24,17 @@ const PEN = "01ARZ3NDEKTSV4RRFFQ69G5Z01" as Ulid;
 
 const stored = vi.hoisted(() => ({
   current: {} as Record<string, readonly unknown[]>,
+  /** Stores still waiting for their first read. */
+  loading: [] as string[],
   params: "",
   writes: [] as { store: string; op: string; value: Record<string, unknown> }[],
 }));
 
 vi.mock("@/lib/local/use-records", () => ({
-  useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useRecords: (store: string) => ({
+    records: stored.current[store] ?? [],
+    loading: stored.loading.includes(store),
+  }),
 }));
 
 vi.mock("@/lib/local/mutations", () => ({
@@ -129,7 +135,67 @@ beforeEach(() => {
     zoneAssignments: [placed(ROSIE, 1), placed(PEARL, 2)],
   };
   stored.params = "";
+  stored.loading = [];
   stored.writes = [];
+  // The menu's "Recent" row is kept on the device; one test's tap is not the next one's history.
+  window.localStorage.clear();
+});
+
+describe("who step: customers' cattle and empty lists (audit A5, A17)", () => {
+  const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid;
+  const BOARDER = "01ARZ3NDEKTSV4RRFFQ69G5C02" as Ulid;
+
+  beforeEach(() => {
+    stored.current = {
+      ...stored.current,
+      animals: [
+        ...HERD,
+        animal(BOARDER, "Dolly", {
+          tagNumber: "52",
+          ownership: "client",
+          ownerId: OWNER,
+          status: "boarding",
+        }),
+      ],
+      contacts: [{ id: OWNER, propertyId: PROPERTY, name: "Pat Lindqvist" }],
+    };
+  });
+
+  it("sends a customer's cow typed under Heat to her breeding group, not to Nobody matches", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole("button", { name: /Heat/ }));
+
+    const list = screen.getByRole("list", { name: "Animals" });
+    expect(within(list).queryByRole("link")).toBeNull();
+
+    await user.type(screen.getByRole("searchbox"), "Lindqvist");
+    expect(screen.queryByText(/Nobody matches/)).toBeNull();
+    const row = within(screen.getByRole("list", { name: "Animals" })).getByRole("link");
+    expect(row).toHaveAttribute("href", `/admin/cattle/group#heats&cow=${BOARDER}`);
+    expect(row).toHaveTextContent("Log her heat in the breeding group");
+  });
+
+  it("lists a customer's cattle for a treatment, under the owner's name", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole("button", { name: /Treatment/ }));
+
+    const rows = within(screen.getByRole("list", { name: "Animals" })).getAllByRole("listitem");
+    // Ours first; her owner's name heads the last bunch.
+    expect(rows.at(-1)).toHaveTextContent("Pat Lindqvist");
+    expect(rows[0]).not.toHaveTextContent("Pat Lindqvist");
+  });
+
+  it("says why when nobody fits the kind", async () => {
+    const user = userEvent.setup();
+    view();
+    await user.click(screen.getByRole("button", { name: /Fertility test/ }));
+
+    expect(
+      screen.getByText("No bulls on the place. A fertility test is for a bull."),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("who can be moved", () => {
@@ -240,9 +306,9 @@ describe("the log flow", () => {
     expect(screen.getByRole("heading", { name: "Log what?" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Treatment/ }));
 
-    // Cattle only — not the dog — and the pen is a quick group.
+    // Every species: the dog's shot is logged here too (audit A17). The pen is a quick group.
     const list = screen.getByRole("list", { name: "Animals" });
-    expect(within(list).queryByText("Rex")).toBeNull();
+    expect(within(list).getByText("Rex")).toBeTruthy();
     expect(within(list).getByText("Blue")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Whole Calving pen/ }));
@@ -320,7 +386,7 @@ describe("the log flow", () => {
     stored.params = `kind=move&animals=${ROSIE},${PEARL}`;
     view();
 
-    await user.selectOptions(screen.getByLabelText(/^Outside/), NORTH);
+    await user.click(screen.getByRole("button", { name: /North trap/ }));
     await user.click(screen.getByRole("button", { name: "Move 2 animals" }));
 
     const writes = stored.writes.filter((write) => write.store === "zoneAssignments");
@@ -339,9 +405,12 @@ describe("the log flow", () => {
     stored.params = `kind=move&animals=${ROSIE}`;
     const first = view();
 
-    // Leaving Outside alone says where she stays.
-    expect(screen.getByRole("option", { name: "Leave as is — Calving pen" })).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText(/^Inside/), BARN);
+    // Her pasture is marked as where she is now; picking the barn leaves it alone.
+    const places = screen.getByRole("list", { name: "Places" });
+    expect(within(places).getByRole("button", { name: /Calving pen/ })).toHaveTextContent(
+      "now here",
+    );
+    await user.click(within(places).getByRole("button", { name: /Barn/ }));
     await user.click(screen.getByRole("button", { name: "Move 1 animal" }));
 
     let writes = stored.writes.filter((write) => write.store === "zoneAssignments");
@@ -361,21 +430,71 @@ describe("the log flow", () => {
       ],
     };
     view();
-    expect(screen.getByRole("option", { name: "Leave as is — Barn" })).toBeTruthy();
-    await user.selectOptions(screen.getByLabelText(/^Inside/), "none");
+    expect(
+      within(screen.getByRole("list", { name: "Places" })).getByRole("button", { name: /Barn/ }),
+    ).toHaveTextContent("now here");
+    await user.click(screen.getByRole("button", { name: /Not inside/ }));
     await user.click(screen.getByRole("button", { name: "Move 1 animal" }));
 
     writes = stored.writes.filter((write) => write.store === "zoneAssignments");
     expect(writes.map((write) => write.op)).toEqual(["update"]);
   });
 
-  it("asks for a change rather than saving nothing", async () => {
+  it("will not move to the place she is already in, and says what to do", async () => {
     const user = userEvent.setup();
+    const BARN = "01ARZ3NDEKTSV4RRFFQ69G5Z03" as Ulid;
+    stored.current = {
+      ...stored.current,
+      zones: [CALVING_PEN, { ...CALVING_PEN, id: BARN, name: "Barn", indoor: true } as Zone],
+    };
     stored.params = `kind=move&animals=${ROSIE}`;
     view();
 
-    await user.click(screen.getByRole("button", { name: "Move 1 animal" }));
-    expect(screen.getByText("Choose a new place, outside or inside")).toBeTruthy();
+    const move = screen.getByRole("button", { name: "Move 1 animal" });
+    expect(move).toBeDisabled();
+    expect(move).toHaveAccessibleDescription("Pick a new place");
+
+    // Picking the pen she is in is not a new place either.
+    await user.click(screen.getByRole("button", { name: /Calving pen/ }));
+    expect(move).toBeDisabled();
+
+    // She is not in the barn, so "Not inside" would change nothing.
+    await user.click(screen.getByRole("button", { name: /Not inside/ }));
+    expect(move).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /Barn/ }));
+    expect(move).toBeEnabled();
+    expect(move).not.toHaveAccessibleDescription("Pick a new place");
+  });
+
+  it("lists every place as one list, with the one picked ticked in words", async () => {
+    const user = userEvent.setup();
+    stored.params = `kind=move&animals=${ROSIE},${PEARL}`;
+    view();
+
+    const places = screen.getByRole("list", { name: "Places" });
+    const calving = within(places).getByRole("button", { name: /Calving pen/ });
+    expect(calving).toHaveAttribute("aria-pressed", "false");
+    // Two animals have no single "now", so nothing is marked as where they are.
+    expect(calving).not.toHaveTextContent("now here");
+
+    await user.click(calving);
+    expect(calving).toHaveAttribute("aria-pressed", "true");
+    expect(calving).toHaveTextContent("Outside");
+  });
+
+  it("does not say there are no pens while the places are still loading", () => {
+    stored.loading = ["zones"];
+    stored.params = `kind=move&animals=${ROSIE}`;
+    view();
+    expect(screen.queryByText(/No inside pens yet/)).toBeNull();
+    expect(screen.queryByText(/No pastures yet/)).toBeNull();
+  });
+
+  it("says there are no inside pens once the places have loaded with none", () => {
+    stored.params = `kind=move&animals=${ROSIE}`;
+    view();
+    expect(screen.getByText(/No inside pens yet/)).toBeInTheDocument();
   });
 
   it("logs eggs with no animals step", async () => {
@@ -388,5 +507,72 @@ describe("the log flow", () => {
 
     expect(stored.writes.find((write) => write.store === "eggLogs")?.value["total"]).toBe(12);
     expect(screen.getByRole("heading", { name: "12 eggs saved" })).toBeTruthy();
+  });
+});
+
+describe("weight details (audit B10)", () => {
+  it("focuses the first weight on open, and takes a decimal keypad", () => {
+    stored.params = `kind=weight&animals=${ROSIE},${PEARL}`;
+    view();
+
+    const first = screen.getByLabelText("Weight of Rosie (lb)");
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("inputmode", "decimal");
+  });
+
+  it("keeps the context under More, and saves the usual one when nothing is changed", async () => {
+    const user = userEvent.setup();
+    stored.params = `kind=weight&animals=${ROSIE}`;
+    view();
+
+    expect(screen.queryByLabelText("Context")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByLabelText("Context")).toHaveValue("other");
+
+    await user.type(screen.getByLabelText("Weight of Rosie (lb)"), "1180");
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(stored.writes.find((write) => write.store === "weightRecords")?.value["context"]).toBe(
+      "other",
+    );
+  });
+});
+
+describe("the page behind the Log (audit A24)", () => {
+  function shellAround(flow: ReactNode) {
+    return render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <div data-surface="admin">
+            <aside>
+              <button type="button">Settings</button>
+            </aside>
+            <main>{flow}</main>
+            <nav aria-label="Rooms">
+              <a href="/admin">Today</a>
+            </nav>
+            <div aria-live="polite" aria-label="Notifications">
+              <button type="button">Undo</button>
+            </div>
+          </div>
+        </ConfirmProvider>
+      </ToastProvider>,
+    );
+  }
+
+  it("makes the top bar and the tabs inert while the Log is open, and gives them back after", () => {
+    stored.params = "kind=eggs";
+    const { unmount } = shellAround(<LogFlow propertyId={PROPERTY} actorId={ACTOR} />);
+
+    const settings = screen.getByRole("button", { name: "Settings" });
+    const today = screen.getByRole("link", { name: "Today" });
+    expect(settings.closest("[inert]")).not.toBeNull();
+    expect(today.closest("[inert]")).not.toBeNull();
+    // The Log itself stays live: its Close link is what the person needs.
+    expect(screen.getByRole("link", { name: "Close" }).closest("[inert]")).toBeNull();
+    // A toast's Undo is still tappable: the stack is a live region, not the page.
+    expect(screen.getByRole("button", { name: "Undo" }).closest("[inert]")).toBeNull();
+
+    unmount();
+    expect(document.querySelector("[inert]")).toBeNull();
   });
 });
