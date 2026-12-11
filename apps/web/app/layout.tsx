@@ -58,6 +58,22 @@ const sourceSerif = localFont({
   fallback: ["Georgia", "serif"],
 });
 
+/*
+ * The stock catalog look (packages/ui/src/tokens/catalog.css) only. The 400 file
+ * is a variable build whose wght axis runs 200 to 900, so the one file gives the
+ * look its bold headings; the italic is the one face the shared family lacks.
+ * Kept apart from sourceSerif so no other screen's serif changes.
+ */
+const sourceSerifLook = localFont({
+  src: [
+    { path: "./fonts/source-serif-4-latin-400.woff2", weight: "200 900", style: "normal" },
+    { path: "./fonts/source-serif-4-latin-400-italic.woff2", weight: "400", style: "italic" },
+  ],
+  variable: "--font-serif-look",
+  display: "swap",
+  fallback: ["Georgia", "serif"],
+});
+
 const plexSans = localFont({
   src: [
     { path: "./fonts/ibm-plex-sans-latin-400.woff2", weight: "400", style: "normal" },
@@ -150,7 +166,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${sourceSerif.variable} ${plexSans.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
+      className={`${sourceSerif.variable} ${sourceSerifLook.variable} ${plexSans.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
     >
       {/*
         suppressHydrationWarning on <body>: attributes an outside script puts on

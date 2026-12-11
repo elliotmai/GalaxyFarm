@@ -8,6 +8,7 @@
  */
 @import "tailwindcss";
 @import "@galaxy-farm/ui/theme.css";
+@import "@galaxy-farm/ui/catalog.css";
 
 /* The phone's safe areas, as variables everything uses instead of env(). Inside
    Hive's frame layout.tsx sets them to 0: iOS hands the frame the screen's

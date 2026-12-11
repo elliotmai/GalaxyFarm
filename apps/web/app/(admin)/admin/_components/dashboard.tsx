@@ -12,7 +12,7 @@ import {
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 
 import {
   buttonClass,
@@ -60,6 +60,7 @@ import {
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
 import {
   BreedingGroupEntry,
+  breedingHead,
   breedingNeeds,
 } from "@/app/(admin)/admin/_components/breeding-group-card";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
@@ -107,10 +108,14 @@ import { useForecast } from "@/lib/use-forecast";
  * the server cannot match (see `AfterMount`).
  */
 export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
+  // Outside the mount gate, so the first paint already has the desk
+  // (catalog.css). The skeleton and the empty state sit inside it too.
   return (
-    <AfterMount>
-      <DashboardBody {...props} />
-    </AfterMount>
+    <div data-look="catalog">
+      <AfterMount>
+        <DashboardBody {...props} />
+      </AfterMount>
+    </div>
   );
 }
 
@@ -524,6 +529,21 @@ function Today({
   const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
 
   const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
+  // The masthead's figures, each from a real count; a figure with no source is left out.
+  const lateChores = chores.sheet.filter(
+    (entry) => entry.completedAt === undefined && entry.overdue,
+  ).length;
+  const headInGroup = breedingHead(breeding, now);
+  const figures: Figure[] = [
+    chores.progress.total === 0
+      ? undefined
+      : {
+          value: chores.progress.done,
+          caption: `of ${chores.progress.total} done`,
+        },
+    { value: lateChores, caption: "running late", late: true },
+    headInGroup === undefined ? undefined : { value: headInGroup, caption: "in the group" },
+  ].filter((figure): figure is Figure => figure !== undefined);
   const date = now.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
@@ -553,7 +573,7 @@ function Today({
 
   return (
     <PageBody>
-      <TodayHeader now={now} weather={weather} />
+      <TodayHeader now={now} weather={weather} figures={figures} />
 
       <div style={{ minHeight: needsHeight.held }}>
         <div ref={needsHeight.inner}>
@@ -628,7 +648,7 @@ function ChoresBlock({
     <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="today-chores" className="gf-label">
+          <h2 id="today-chores" className="gf-label look-sec">
             Today's list
           </h2>
           <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
@@ -751,25 +771,61 @@ function greeting(now: Date): string {
  * it in small type. `data-title` keeps "Today" as the page's name for the back
  * link and for sharing, so the heading can say hello.
  */
+interface Figure {
+  readonly value: number;
+  readonly caption: string;
+  /** Red only above zero: a count of late work, read with its caption, never by colour alone. */
+  readonly late?: boolean;
+}
+
 function TodayHeader({
   now,
   weather,
+  figures,
 }: {
   readonly now: Date;
   readonly weather: string | undefined;
+  readonly figures: readonly Figure[];
 }) {
   const date = now.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
   });
+  // The weather lands after the first paint, so it has a line of its own that
+  // is there (and as tall) from the start: the cover does not grow under the reader.
+  // The greeting is hidden on a phone (catalog.css), where the band has no room for it.
   return (
-    <header className="flex flex-col gap-0.5">
-      <h1 data-title="Today" className="text-density font-semibold text-ink">
-        {greeting(now)}
-      </h1>
-      <p className="text-sm text-muted">{weather === undefined ? date : `${date} · ${weather}`}</p>
-    </header>
+    <div>
+      <header className="look-cover">
+        <h1 data-title="Today" className="look-title">
+          Today
+        </h1>
+        <div className="look-dek">
+          <p className="m-0">
+            <span className="look-greeting">{`${greeting(now)} · `}</span>
+            {date}
+          </p>
+          <p className="look-weather m-0">{weather}</p>
+        </div>
+        <div className="look-rule-double" />
+      </header>
+      <div
+        className="look-sheet look-figures"
+        style={{ "--look-figures": figures.length } as CSSProperties}
+      >
+        {figures.map((figure) => (
+          <div key={figure.caption} className="look-figure">
+            <span
+              className={`look-figure-num${figure.late === true && figure.value > 0 ? " is-late" : ""}`}
+            >
+              {figure.value}
+            </span>
+            <span className="look-figure-cap">{figure.caption}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -794,8 +850,8 @@ function AroundThePlace({
     .size;
 
   return (
-    <details className="group rounded-density border border-rule bg-panel">
-      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-density border border-rule bg-panel look-sheet look-fold-sheet">
+      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden look-sec look-sec-fold">
         <span className="flex items-center gap-2 font-semibold text-ink">
           <CaretRight
             aria-hidden
@@ -905,7 +961,7 @@ function PenBoard({
             actions={
               <SafetyBadge
                 level={row.safety}
-                size="compact"
+                size="default"
                 {...(raised
                   ? { raisedBy: row.occupants.map((a) => a.name ?? "an occupant").join(", ") }
                   : {})}

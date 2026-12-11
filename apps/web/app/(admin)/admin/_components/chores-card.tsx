@@ -330,21 +330,10 @@ export function TickList({
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="gf-label">
+        <h2 id={id} className="gf-label look-sec">
           {title}
           {left === 0 ? ` · ${entries.length} of ${entries.length} done` : ` · ${left} to do`}
         </h2>
-        {left !== 0 ? null : (
-          <button
-            type="button"
-            aria-expanded={shown}
-            aria-controls={`${id}-rows`}
-            onClick={() => setShown((was) => !was)}
-            className="-my-3 mr-auto inline-flex min-h-target min-w-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
-          >
-            {shown ? "Hide" : "Show"}
-          </button>
-        )}
         {action === undefined ? null : (
           <Link
             href={action.href}
@@ -358,7 +347,7 @@ export function TickList({
       <ul
         id={`${id}-rows`}
         hidden={folded}
-        className="divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+        className="divide-y divide-rule rounded-density border border-rule bg-panel look-sheet look-rows"
       >
         {entries.map((entry) => {
           const done = entry.completedAt !== undefined;
@@ -374,28 +363,28 @@ export function TickList({
             <>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span
-                  className={["text-density", done ? "text-muted line-through" : "text-ink"].join(
-                    " ",
-                  )}
+                  className={[
+                    "text-density look-row-title",
+                    done ? "text-muted line-through" : "text-ink",
+                  ].join(" ")}
                 >
                   {entry.title}
                 </span>
                 <span
                   className={[
-                    "truncate text-xs [font-variant-numeric:tabular-nums]",
+                    "[font-variant-numeric:tabular-nums] look-row-detail",
                     late ? "font-medium text-danger" : "text-muted",
                   ].join(" ")}
                 >
                   {done ? (
                     <DoneLine entry={entry} actorId={actorId} names={names} />
                   ) : (
-                    <>
-                      {late ? "Late · " : ""}
-                      {facts.join(" · ")}
-                    </>
+                    facts.join(" · ")
                   )}
                 </span>
               </span>
+              {/* Late is a word of its own, not a colour on the detail line. */}
+              {late ? <span className="look-late">Late</span> : null}
               {entry.carriedOver && !done ? <Pill tone="danger">Owed</Pill> : null}
             </>
           );
@@ -417,7 +406,7 @@ export function TickList({
                   it. The name is the chore's title, since the text beside it
                   is a link and not the label.
                 */}
-                    <label className="flex min-h-target min-w-target w-14 shrink-0 cursor-pointer items-center justify-center hover:bg-canvas">
+                    <label className="flex min-h-target min-w-target w-14 shrink-0 cursor-pointer items-center justify-center hover:bg-canvas look-tick-target">
                       <input
                         type="checkbox"
                         className="peer sr-only"
@@ -426,19 +415,19 @@ export function TickList({
                         disabled={busy === entry.id}
                         onChange={() => void tick(entry)}
                       />
-                      <span aria-hidden className={tickBoxClass(done)}>
+                      <span aria-hidden className={`${tickBoxClass(done)} look-tick-box`}>
                         {done ? <Check aria-hidden size={14} weight="bold" /> : null}
                       </span>
                     </label>
                     <Link
                       href={`/admin/chores#chore=${encodeURIComponent(entry.id)}`}
-                      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action look-row-link"
                     >
                       {text}
                     </Link>
                   </>
                 ) : (
-                  <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas">
+                  <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas look-row-label">
                     {/*
                   The whole row is the label, so the target is the line and not
                   a 26px box. A real checkbox underneath: it is announced as one,
@@ -451,7 +440,7 @@ export function TickList({
                       disabled={busy === entry.id}
                       onChange={() => void tick(entry)}
                     />
-                    <span aria-hidden className={tickBoxClass(done)}>
+                    <span aria-hidden className={`${tickBoxClass(done)} look-tick-box`}>
                       {done ? <Check aria-hidden size={14} weight="bold" /> : null}
                     </span>
                     {text}
@@ -483,6 +472,17 @@ export function TickList({
           );
         })}
       </ul>
+      {left !== 0 ? null : (
+        <button
+          type="button"
+          aria-expanded={shown}
+          aria-controls={`${id}-rows`}
+          onClick={() => setShown((was) => !was)}
+          className="look-fold"
+        >
+          {shown ? "Hide" : "Show"}
+        </button>
+      )}
     </section>
   );
 }
