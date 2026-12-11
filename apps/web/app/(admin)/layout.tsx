@@ -5,6 +5,9 @@ import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 
 import { AdminNav, BottomTabs } from "@/app/(admin)/_components/admin-nav";
 import { BackLink } from "@/app/(admin)/_components/back-link";
+import { FirstSyncGate } from "@/app/(admin)/_components/first-sync-gate";
+import { KeepShells } from "@/app/(admin)/_components/keep-shells";
+import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
 import { SearchPaletteProvider } from "@/app/(admin)/_components/search-palette";
 import { ShareProvider } from "@/app/(admin)/_components/share-button";
 import { ThemeSync } from "@/app/(admin)/_components/theme-sync";
@@ -66,6 +69,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <ThemeSync />
       <RoutePendingBar />
       <RefreshOnOpen />
+      <KeepShells who={actor.id} />
       <OpenSnapshotKeeper surface="admin" scope={snapshot} />
       <SyncProvider>
         <ToastProvider>
@@ -122,7 +126,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   */}
                       <BackLink />
                       <SectionStrip />
-                      {children}
+                      {/* When this page was drawn, for the screens that show the
+                          server's copy with no signal (audit J2). */}
+                      <NoSignalNote renderedAt={Date.now()} />
+                      {/* A device that has not pulled the farm yet says so, on
+                          every screen, in place of empty lists (audit A14). */}
+                      <FirstSyncGate>{children}</FirstSyncGate>
                     </Refreshable>
                   </main>
                 </div>

@@ -131,7 +131,7 @@ export function AdminNav({
           )}
           <Link
             href="/admin"
-            className={`${up === undefined ? "flex min-h-target" : "hidden md:flex"} min-w-0 items-center gap-2 font-semibold text-ink`}
+            className={`${up === undefined ? "flex" : "hidden md:flex"} min-h-target min-w-0 items-center gap-2 font-semibold text-ink`}
           >
             <Logomark size="small" decorative />
             <span className="truncate">{name}</span>
@@ -177,7 +177,7 @@ export function AdminNav({
           <button
             type="button"
             onClick={search.open}
-            className="flex h-10 items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted hover:text-ink"
+            className="flex h-10 min-h-target items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted hover:text-ink"
           >
             <MagnifyingGlass aria-hidden size={18} weight="bold" />
             <span className="flex-1 text-left">Search</span>

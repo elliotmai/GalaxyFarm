@@ -106,6 +106,14 @@ export type SyncEngineHandle = Pick<SyncState, "store" | "caughtUp" | "syncNow" 
  *
  * Apart, the badge re-renders on the heartbeat and nothing else does.
  */
+/**
+ * How many times one sync goes straight round again for a device still
+ * catching up. Each run is up to twenty pages of every unfinished table, so
+ * this is far more than a real farm holds; it only stops a server that never
+ * says it is done. The heartbeat carries on a minute later.
+ */
+const MAX_CATCH_UP_RUNS = 25;
+
 const EngineContext = createContext<SyncEngineHandle | undefined>(undefined);
 const StatusContext = createContext<SyncStatus | undefined>(undefined);
 
@@ -196,7 +204,13 @@ export function SyncProvider({
   const [stuck, setStuck] = useState(0);
   // Read during the first render like the store: a returning device must not
   // flash "Getting the list" over a list it already holds.
-  const [caughtUp, setCaughtUp] = useState(() => store !== undefined && loadCaughtUp());
+  const [caughtUp, setCaughtUp] = useState(() => {
+    if (store === undefined) return false;
+    const held = loadCaughtUp();
+    // Written down at once, so a first pull cut short is still a first pull on the next open.
+    if (!held) saveCaughtUp(false);
+    return held;
+  });
   const running = useRef(false);
   /** A sync was asked for while one was running; go round once more. */
   const again = useRef(false);
@@ -215,7 +229,8 @@ export function SyncProvider({
    */
   const [cursorsReady] = useState<Promise<void>>(() => {
     if (store === undefined) return Promise.resolve();
-    return verifyCursors(loadCursors(), {
+    const stored = loadCursors();
+    return verifyCursors(stored, {
       has: async (entity, id) => {
         try {
           return (await store.db.table(entity).get(id)) !== undefined;
@@ -227,7 +242,15 @@ export function SyncProvider({
     }).then((cursors) => {
       store.engine.restoreCursors(cursors);
       // The browser emptied the records and kept the flag: back to fetching.
-      if (Object.keys(cursors).length === 0) setCaughtUp(false);
+      // A farm with nothing in it yet has no cursors to lose, and stays caught up.
+      //
+      // For this open only, never written down. A store that could not be read
+      // (a page closed mid-check) gives no cursors either, and writing that
+      // down put a fully synced device behind "Getting this device ready" the
+      // next time it opened, with no signal for good.
+      if (Object.keys(stored).length > 0 && Object.keys(cursors).length === 0) {
+        setCaughtUp(false);
+      }
     });
   });
 
@@ -251,8 +274,11 @@ export function SyncProvider({
     try {
       await cursorsReady;
       let settled = true;
+      let more = false;
+      let runs = 0;
       do {
         again.current = false;
+        runs += 1;
         const outcome = pushEnabled
           ? await store.engine.sync()
           : { pushed: 0, rejected: 0, audit: [], ...(await store.engine.pull()) };
@@ -285,7 +311,11 @@ export function SyncProvider({
         // Offline or refused: going round again now would only fail again.
         // The heartbeat's backoff owns the retry from here.
         settled = !outcome.offline && outcome.problem === undefined;
-      } while (again.current && settled);
+        // Pages still waiting on the server: go round now, not a minute later.
+        // The engine stops reporting `more` once a round writes nothing, and the
+        // cap ends it under a server that never stops. The heartbeat goes on from there.
+        more = outcome.more === true && settled && runs < MAX_CATCH_UP_RUNS;
+      } while ((again.current || more) && settled);
     } finally {
       running.current = false;
       again.current = false;
@@ -340,7 +370,13 @@ export function SyncProvider({
       if (event.persisted) void syncNow();
     };
 
+    // The bar should say Offline the moment the signal drops, not at the next heartbeat.
+    const onOffline = () => setOffline(true);
+    // Opened with no signal: say so now, not after the first sync has failed.
+    if (!navigator.onLine) setOffline(true);
+
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onPageShow);
 
@@ -348,6 +384,7 @@ export function SyncProvider({
       stopped = true;
       clearTimeout(timer);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onPageShow);
     };

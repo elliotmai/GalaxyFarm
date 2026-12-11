@@ -3,7 +3,9 @@
 import { signOut } from "next-auth/react";
 
 import { snapshotKeysIn } from "@/lib/open-snapshot";
+import { forgetShells } from "@/lib/shell-routes";
 import { holdSignIn } from "@/lib/sign-out-hold";
+import { APP_SHELL_CACHE } from "@/lib/sw-contract";
 
 /**
  * The saved pictures of the last few screens (`lib/open-snapshot.ts`) go with
@@ -15,6 +17,18 @@ function forgetSnapshots(): void {
     for (const key of snapshotKeysIn(localStorage)) localStorage.removeItem(key);
   } catch {
     // Blocked storage has nothing in it to forget.
+  }
+}
+
+/**
+ * The owner's screens kept for offline (audit J1) go with the session as well:
+ * they were drawn for the person signing out.
+ */
+async function forgetKeptShells(): Promise<void> {
+  try {
+    if ("caches" in window) await forgetShells(await caches.open(APP_SHELL_CACHE));
+  } catch {
+    // No cache storage: nothing was kept.
   }
 }
 
@@ -33,7 +47,7 @@ export function SignOutButton({ className }: { readonly className?: string }) {
         forgetSnapshots();
         // Or the login page signs straight back in with Hive (lib/sign-out-hold.ts).
         holdSignIn();
-        void signOut({ redirectTo: "/login" });
+        void forgetKeptShells().then(() => signOut({ redirectTo: "/login" }));
       }}
       className={
         className ??

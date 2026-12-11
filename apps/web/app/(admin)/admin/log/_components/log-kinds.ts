@@ -290,6 +290,29 @@ export function startFrom(
   return { kind, animalIds: ids, step: ids.length > 0 ? 3 : 2 };
 }
 
+/**
+ * Where the flow stands, from the address. `step` is the one the address
+ * carries (absent means "as startFrom says"). An address that makes no sense is
+ * repaired to the step before it, never trusted: a step with no kind is step 1,
+ * and step 3 for a kind that needs animals with nobody picked is step 2.
+ */
+export function addressStart(
+  params: {
+    readonly kind: string | null;
+    readonly animals: string | null;
+    readonly step: string | null;
+  },
+  animals: readonly Animal[],
+): LogStart {
+  const start = startFrom(params, animals);
+  const asked = params.step === null ? undefined : Number(params.step);
+  if (asked === undefined || ![1, 2, 3].includes(asked)) return start;
+  if (start.kind === undefined || asked === 1) return { ...start, step: 1 };
+  if (!needsAnimals(start.kind)) return { ...start, step: 3 };
+  if (asked === 2) return { ...start, step: 2 };
+  return { ...start, step: start.animalIds.length > 0 ? 3 : 2 };
+}
+
 export function plural(count: number, noun: string, many = `${noun}s`): string {
   return `${count} ${count === 1 ? noun : many}`;
 }

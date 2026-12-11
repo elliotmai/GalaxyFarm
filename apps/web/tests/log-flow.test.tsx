@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 
@@ -26,7 +26,6 @@ const stored = vi.hoisted(() => ({
   current: {} as Record<string, readonly unknown[]>,
   /** Stores still waiting for their first read. */
   loading: [] as string[],
-  params: "",
   writes: [] as { store: string; op: string; value: Record<string, unknown> }[],
 }));
 
@@ -61,9 +60,43 @@ vi.mock("@/lib/photos/use-photos", () => ({
   }),
 }));
 
+/** Next keeps useSearchParams in step with the address, Back and history calls included. */
+const ADDRESS_MOVED = "test:address-moved";
+
+function useAddressParams() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const moved = () => setTick((tick) => tick + 1);
+    window.addEventListener("popstate", moved);
+    window.addEventListener(ADDRESS_MOVED, moved);
+    return () => {
+      window.removeEventListener("popstate", moved);
+      window.removeEventListener(ADDRESS_MOVED, moved);
+    };
+  }, []);
+  return new URLSearchParams(window.location.search);
+}
+
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(stored.params),
+  useSearchParams: () => useAddressParams(),
 }));
+
+// jsdom does not announce pushState or replaceState, so the test does.
+const realPush = window.history.pushState.bind(window.history);
+const realReplace = window.history.replaceState.bind(window.history);
+window.history.pushState = (state, unused, url) => {
+  realPush(state, unused, url);
+  window.dispatchEvent(new Event(ADDRESS_MOVED));
+};
+window.history.replaceState = (state, unused, url) => {
+  realReplace(state, unused, url);
+  window.dispatchEvent(new Event(ADDRESS_MOVED));
+};
+
+/** Opens the Log at this query, as if the person had typed the address. */
+function openAt(query: string) {
+  realReplace(null, "", query === "" ? "/admin/log" : `/admin/log?${query}`);
+}
 
 const { ToastProvider, ConfirmProvider } = await import("@galaxy-farm/ui");
 const { LogFlow } = await import("../app/(admin)/admin/log/_components/log-flow.js");
@@ -134,7 +167,7 @@ beforeEach(() => {
     zones: [CALVING_PEN],
     zoneAssignments: [placed(ROSIE, 1), placed(PEARL, 2)],
   };
-  stored.params = "";
+  openAt("");
   stored.loading = [];
   stored.writes = [];
   // The menu's "Recent" row is kept on the device; one test's tap is not the next one's history.
@@ -286,7 +319,7 @@ describe("where the log flow closes to", () => {
 describe("the log flow", () => {
   it("closes back to the page it was opened from, before and after saving", async () => {
     const user = userEvent.setup();
-    stored.params = `kind=weight&animals=${ROSIE}&from=%2Fadmin%2Fcattle%2Fandromeda`;
+    openAt(`kind=weight&animals=${ROSIE}&from=%2Fadmin%2Fcattle%2Fandromeda`);
     view();
 
     expect(screen.getByRole("link", { name: "Close" }).getAttribute("href")).toBe(
@@ -329,7 +362,7 @@ describe("the log flow", () => {
 
   it("opens on the details when linked with a kind and animals", async () => {
     const user = userEvent.setup();
-    stored.params = `kind=weight&animals=${ROSIE},${PEARL}`;
+    openAt(`kind=weight&animals=${ROSIE},${PEARL}`);
     view();
 
     expect(screen.getByText("Step 3 of 3")).toBeTruthy();
@@ -346,7 +379,7 @@ describe("the log flow", () => {
 
   it("goes back to who from the details, keeping the choice", async () => {
     const user = userEvent.setup();
-    stored.params = `kind=note&animals=${ROSIE}`;
+    openAt(`kind=note&animals=${ROSIE}`);
     view();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
@@ -358,7 +391,7 @@ describe("the log flow", () => {
 
   it("allows only one cow for a calving", async () => {
     const user = userEvent.setup();
-    stored.params = "kind=calving";
+    openAt("kind=calving");
     view();
 
     const list = screen.getByRole("list", { name: "Animals" });
@@ -383,7 +416,7 @@ describe("the log flow", () => {
       ...stored.current,
       zones: [CALVING_PEN, { ...CALVING_PEN, id: NORTH, name: "North trap" } as unknown as Zone],
     };
-    stored.params = `kind=move&animals=${ROSIE},${PEARL}`;
+    openAt(`kind=move&animals=${ROSIE},${PEARL}`);
     view();
 
     await user.click(screen.getByRole("button", { name: /North trap/ }));
@@ -402,7 +435,7 @@ describe("the log flow", () => {
     const BARN = "01ARZ3NDEKTSV4RRFFQ69G5Z03" as Ulid;
     const barn = { ...CALVING_PEN, id: BARN, name: "Barn", indoor: true } as unknown as Zone;
     stored.current = { ...stored.current, zones: [CALVING_PEN, barn] };
-    stored.params = `kind=move&animals=${ROSIE}`;
+    openAt(`kind=move&animals=${ROSIE}`);
     const first = view();
 
     // Her pasture is marked as where she is now; picking the barn leaves it alone.
@@ -421,6 +454,7 @@ describe("the log flow", () => {
 
     // Now in the barn: None closes that row and leaves the pasture open.
     first.unmount();
+    openAt(`kind=move&animals=${ROSIE}`);
     stored.writes = [];
     stored.current = {
       ...stored.current,
@@ -447,7 +481,7 @@ describe("the log flow", () => {
       ...stored.current,
       zones: [CALVING_PEN, { ...CALVING_PEN, id: BARN, name: "Barn", indoor: true } as Zone],
     };
-    stored.params = `kind=move&animals=${ROSIE}`;
+    openAt(`kind=move&animals=${ROSIE}`);
     view();
 
     const move = screen.getByRole("button", { name: "Move 1 animal" });
@@ -469,7 +503,7 @@ describe("the log flow", () => {
 
   it("lists every place as one list, with the one picked ticked in words", async () => {
     const user = userEvent.setup();
-    stored.params = `kind=move&animals=${ROSIE},${PEARL}`;
+    openAt(`kind=move&animals=${ROSIE},${PEARL}`);
     view();
 
     const places = screen.getByRole("list", { name: "Places" });
@@ -485,21 +519,21 @@ describe("the log flow", () => {
 
   it("does not say there are no pens while the places are still loading", () => {
     stored.loading = ["zones"];
-    stored.params = `kind=move&animals=${ROSIE}`;
+    openAt(`kind=move&animals=${ROSIE}`);
     view();
     expect(screen.queryByText(/No inside pens yet/)).toBeNull();
     expect(screen.queryByText(/No pastures yet/)).toBeNull();
   });
 
   it("says there are no inside pens once the places have loaded with none", () => {
-    stored.params = `kind=move&animals=${ROSIE}`;
+    openAt(`kind=move&animals=${ROSIE}`);
     view();
     expect(screen.getByText(/No inside pens yet/)).toBeInTheDocument();
   });
 
   it("logs eggs with no animals step", async () => {
     const user = userEvent.setup();
-    stored.params = "kind=eggs";
+    openAt("kind=eggs");
     view();
 
     await user.click(screen.getByRole("button", { name: "Add 12" }));
@@ -512,7 +546,7 @@ describe("the log flow", () => {
 
 describe("weight details (audit B10)", () => {
   it("focuses the first weight on open, and takes a decimal keypad", () => {
-    stored.params = `kind=weight&animals=${ROSIE},${PEARL}`;
+    openAt(`kind=weight&animals=${ROSIE},${PEARL}`);
     view();
 
     const first = screen.getByLabelText("Weight of Rosie (lb)");
@@ -522,7 +556,7 @@ describe("weight details (audit B10)", () => {
 
   it("keeps the context under More, and saves the usual one when nothing is changed", async () => {
     const user = userEvent.setup();
-    stored.params = `kind=weight&animals=${ROSIE}`;
+    openAt(`kind=weight&animals=${ROSIE}`);
     view();
 
     expect(screen.queryByLabelText("Context")).toBeNull();
@@ -560,7 +594,7 @@ describe("the page behind the Log (audit A24)", () => {
   }
 
   it("makes the top bar and the tabs inert while the Log is open, and gives them back after", () => {
-    stored.params = "kind=eggs";
+    openAt("kind=eggs");
     const { unmount } = shellAround(<LogFlow propertyId={PROPERTY} actorId={ACTOR} />);
 
     const settings = screen.getByRole("button", { name: "Settings" });
@@ -574,5 +608,121 @@ describe("the page behind the Log (audit A24)", () => {
 
     unmount();
     expect(document.querySelector("[inert]")).toBeNull();
+  });
+});
+
+describe("the address holds the place (audit J3)", () => {
+  it("picking a kind pushes an address that says the kind and the step", async () => {
+    const user = userEvent.setup();
+    openAt("");
+    view();
+    const push = vi.spyOn(window.history, "pushState");
+
+    await user.click(screen.getByRole("button", { name: /Treatment/ }));
+    expect(push).toHaveBeenLastCalledWith(null, "", "/admin/log?kind=treatment&step=2");
+    expect(window.location.search).toBe("?kind=treatment&step=2");
+    push.mockRestore();
+  });
+
+  it("opens on step 3 with the linked animal when the address says so", () => {
+    openAt(`kind=weight&step=3&animals=${ROSIE}`);
+    view();
+
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+    expect(screen.getByLabelText("Weight of Rosie (lb)")).toBeTruthy();
+  });
+
+  it("repairs a step 3 with no kind to step 1, and a step 3 with nobody to step 2", () => {
+    openAt(`step=3&animals=${ROSIE}`);
+    const first = view();
+    expect(screen.getByRole("heading", { name: "Log what?" })).toBeTruthy();
+    first.unmount();
+
+    openAt("kind=weight&step=3");
+    view();
+    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+  });
+
+  it("drops an animal that is not in the herd rather than trusting the address", () => {
+    openAt(`kind=weight&step=3&animals=01ARZ3NDEKTSV4RRFFQ69G5ZZZ`);
+    view();
+    expect(screen.getByText("Step 2 of 3")).toBeTruthy();
+  });
+
+  it("goes from step 3 to step 2 on Back, with the same animals still picked", async () => {
+    const user = userEvent.setup();
+    openAt("");
+    view();
+
+    await user.click(screen.getByRole("button", { name: /Weight/ }));
+    await user.click(
+      within(screen.getByRole("list", { name: "Animals" })).getByRole("button", { name: /Rosie/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Next · 1 animal" }));
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.getByText("Step 2 of 3")).toBeTruthy());
+    const rosie = within(screen.getByRole("list", { name: "Animals" })).getByRole("button", {
+      name: /Rosie/,
+    });
+    expect(rosie).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("follows the browser Back button from step 3 to step 2, then to step 1", async () => {
+    const user = userEvent.setup();
+    openAt("");
+    view();
+
+    await user.click(screen.getByRole("button", { name: /Weight/ }));
+    await user.click(
+      within(screen.getByRole("list", { name: "Animals" })).getByRole("button", { name: /Rosie/ }),
+    );
+    await user.click(screen.getByRole("button", { name: "Next · 1 animal" }));
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+
+    window.history.back();
+    await waitFor(() => expect(screen.getByText("Step 2 of 3")).toBeTruthy());
+    expect(
+      within(screen.getByRole("list", { name: "Animals" })).getByRole("button", { name: /Rosie/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Log what?" })).toBeTruthy());
+  });
+
+  it("leaves the address without a step once saved, so a refresh does not reopen the form", async () => {
+    const user = userEvent.setup();
+    openAt("kind=eggs");
+    view();
+
+    await user.click(screen.getByRole("button", { name: "Add 12" }));
+    await user.click(screen.getByRole("button", { name: "Save 12 eggs" }));
+    expect(screen.getByRole("heading", { name: "12 eggs saved" })).toBeTruthy();
+    expect(window.location.search).toBe("");
+  });
+
+  it("writes the step into an address that came without one, so a refresh is not a new entry", async () => {
+    // A cow's page links to the Log with a kind and no step.
+    openAt("kind=eggs");
+    view();
+    await waitFor(() => expect(window.location.search).toBe("?kind=eggs&step=3"));
+  });
+
+  it("leaves the Log on Back from Saved, not a step of what was just saved", async () => {
+    const user = userEvent.setup();
+    realReplace(null, "", "/admin");
+    realPush(null, "", "/admin/log");
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Eggs/ }));
+    await user.click(screen.getByRole("button", { name: "Add 12" }));
+    await user.click(screen.getByRole("button", { name: "Save 12 eggs" }));
+    // The save steps back over its own step and forgets the entry there.
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.getByRole("heading", { name: "12 eggs saved" })).toBeTruthy();
+
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe("/admin"));
   });
 });

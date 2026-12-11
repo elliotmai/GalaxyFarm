@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Button, Select, TextArea, TextInput } from "@galaxy-farm/ui";
 import { type Ulid } from "@galaxy-farm/core";
@@ -47,7 +48,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
   const [collectedOn, setCollectedOn] = useState(todayValue);
   const [tally, setTally] = useState(0);
   const [rows, setRows] = useState<readonly EggBreakdown[]>([]);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useLogDraft("eggs.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

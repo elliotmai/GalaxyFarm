@@ -9,6 +9,27 @@ import { useEffect } from "react";
  */
 export const RESUME_REFRESH_AFTER_MS = 30_000;
 
+/** How long the server gets to answer before a refresh is skipped. */
+export const PING_TIMEOUT_MS = 5_000;
+
+/**
+ * Whether the server answers right now. Asked before every refresh.
+ *
+ * Next turns a refresh that cannot reach the server into a full page load. On
+ * a screen opened from the device with no signal, that load ends in the same
+ * refresh again, and the page reloaded itself many times a second (audit J1).
+ * Any answer counts, a refusal included: it is the server that gave it.
+ */
+async function serverAnswers(): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  try {
+    await fetch("/api/ping", { cache: "no-store", signal: AbortSignal.timeout(PING_TIMEOUT_MS) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Re-asks the server right after the app opens, and again whenever it comes
  * back to the front.
@@ -24,12 +45,19 @@ export const RESUME_REFRESH_AFTER_MS = 30_000;
  * and shows it again as it was, so a refresh that only ran on mount left the
  * server-drawn parts as they were hours earlier. `pageshow` with `persisted`
  * covers a browser restoring the page from its back-forward cache, which
- * fires no visibility change at all.
+ * fires no visibility change at all. And a screen opened with no signal is
+ * refreshed when the signal comes back.
  */
 export function RefreshOnOpen() {
   const router = useRouter();
   useEffect(() => {
-    router.refresh();
+    let live = true;
+    const refresh = () => {
+      void serverAnswers().then((answers) => {
+        if (live && answers) router.refresh();
+      });
+    };
+    refresh();
 
     let hiddenAt: number | undefined;
     const onVisibility = () => {
@@ -38,17 +66,20 @@ export function RefreshOnOpen() {
         return;
       }
       if (hiddenAt !== undefined && Date.now() - hiddenAt >= RESUME_REFRESH_AFTER_MS) {
-        router.refresh();
+        refresh();
       }
       hiddenAt = undefined;
     };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) router.refresh();
+      if (event.persisted) refresh();
     };
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("online", refresh);
     return () => {
+      live = false;
+      window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
     };

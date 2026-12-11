@@ -232,11 +232,15 @@ export class SyncEngine<T extends BaseRecord> {
 
     let pulled = 0;
     let more = false;
+    // After the first round only the tables with more to come are asked
+    // again. Asking for all of them every round made a new device wait on
+    // every finished table for each page of the one long one.
+    let asking = entities;
 
     for (let round = 0; round < MAX_PULL_ROUNDS; round += 1) {
       let pages: readonly PullPage<T>[];
       try {
-        pages = await this.options.transport.pull(this.cursors, entities);
+        pages = await this.options.transport.pull(this.cursors, asking);
       } catch (error) {
         // Whatever earlier rounds wrote is kept — the cursors moved with it,
         // so the next sync resumes rather than starting over.
@@ -250,6 +254,7 @@ export class SyncEngine<T extends BaseRecord> {
       const queued = (await this.options.outbox.pending()).filter((entry) => !isStuck(entry));
 
       let written = 0;
+      const unfinished: string[] = [];
       for (const page of pages) {
         const repository = this.options.repositories.get(page.entity);
         if (repository === undefined || page.records.length === 0) continue;
@@ -260,14 +265,16 @@ export class SyncEngine<T extends BaseRecord> {
         await repository.saveMany(rebased(page.entity, page.records, queued));
         this.cursors = advance(this.cursors, page.entity, page.records);
         written += page.records.length;
+        if (page.hasMore) unfinished.push(page.entity);
       }
 
       pulled += written;
 
-      // Stop when the server says there is no more, or when a round wrote
-      // nothing — the second guard is what stops a server that always claims
-      // more from spinning this loop forever.
-      more = written > 0 && pages.some((page) => page.hasMore);
+      // Stop when the server says there is no more. A table that claims more
+      // but sent nothing is not asked again, which is what stops a server
+      // that always claims more from spinning this loop forever.
+      asking = unfinished;
+      more = asking.length > 0;
       if (!more) break;
     }
 

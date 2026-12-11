@@ -3,6 +3,7 @@
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Select, TextInput, tickBoxClass, toOptions, useToast } from "@galaxy-farm/ui";
 import {
@@ -87,7 +88,7 @@ export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {
 
   const [ticking, setTicking] = useState<string | undefined>();
   const [feedTypeId, setFeedTypeId] = useState("");
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useLogDraft("feeding.quantity", "");
   const [kind, setKind] = useState<ConsumptionKind>("extra");
   const [usedOn, setUsedOn] = useState(todayValue);
   const [zoneId, setZoneId] = useState("");

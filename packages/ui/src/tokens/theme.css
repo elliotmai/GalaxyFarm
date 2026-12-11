@@ -194,7 +194,9 @@
   --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
 }
 
-@media (min-width: 48rem) {
+/* A wide screen worked with a mouse. A tablet is as wide and is touched, so
+   it keeps the 44px controls above inside its wider layout (audit D4). */
+@media (min-width: 48rem) and (pointer: fine) {
   [data-theme]:not([data-density]) {
     --gf-control: 36px;
     --gf-touch-target: 36px;

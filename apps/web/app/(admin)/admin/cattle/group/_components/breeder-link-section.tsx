@@ -32,7 +32,10 @@ export function BreederLinkSection({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void breederLinks().then(setLinks);
+    // With no signal the list stays empty; it is not a page error.
+    void breederLinks()
+      .then(setLinks)
+      .catch(() => undefined);
   }, []);
 
   async function make() {

@@ -26,12 +26,14 @@ import {
 } from "serwist";
 
 import {
+  APP_SHELL_CACHE,
   OFFLINE_ROUTE,
   drawsFresh,
   mayCacheDocument,
   opensFromDevice,
   parsePushPayload,
 } from "@/lib/sw-contract";
+import { KEEP_SHELLS, keepShells, keptShellFor } from "@/lib/shell-routes";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -44,18 +46,36 @@ declare const self: ServiceWorkerGlobalScope;
 /** A month. Long enough that a screen left in a barn over a bad-signal winter still boots. */
 const APP_SHELL_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
+/** The one place the bundler writes the list of this build's files, each with its content hash. */
+const manifest = self.__SW_MANIFEST;
+
+/** Different for every build, so the screens kept for offline are fetched again after a deploy. */
+const BUILD = (() => {
+  const text = JSON.stringify(manifest ?? []);
+  let hash = 0;
+  for (let at = 0; at < text.length; at += 1)
+    hash = (Math.imul(hash, 31) + text.charCodeAt(at)) | 0;
+  return hash.toString(36);
+})();
+
 /**
- * The app-shell cache's name, and why it carries a version.
- *
- * Bumping it makes every device drop what it is holding and start again. That
- * matters because of what `onlyPlainDocuments` below now refuses to store: a
- * screen that already has a sign-in page cached under a board's URL would keep
- * being handed it every time a navigation timed out, and a rule that only
- * governs future writes cannot reach a poisoned entry that is already there.
- * `maxAgeFrom: "last-used"` means it would never age out on its own either —
- * being served is what keeps it fresh.
+ * Room for every owner screen kept for offline (audit J1, about seventy) and
+ * the record pages a person opens, so a kept screen is not pushed out by use.
  */
-const APP_SHELL_CACHE = "app-shell-v2";
+const APP_SHELL_MAX_ENTRIES = 200;
+
+/**
+ * A signed-in page the device could not fetch and does not hold under its own
+ * address (audit J1): the kept copy of that screen, or of that kind of record.
+ *
+ * A strategy with a `handlerDidError` of its own is not given Serwist's
+ * `fallbacks` entry, so the offline page is answered from here as well.
+ */
+const keptShells = {
+  handlerDidError: async ({ request }: { request: Request }): Promise<Response | undefined> =>
+    (await keptShellFor(await caches.open(APP_SHELL_CACHE), new URL(request.url).pathname)) ??
+    (await serwist.matchPrecache(OFFLINE_ROUTE)),
+};
 
 /**
  * What may be written to the app-shell cache: a page, and nothing else.
@@ -120,7 +140,7 @@ const runtimeCaching: RuntimeCaching[] = [
       plugins: [
         onlyPlainDocuments,
         new ExpirationPlugin({
-          maxEntries: 64,
+          maxEntries: APP_SHELL_MAX_ENTRIES,
           maxAgeSeconds: APP_SHELL_MAX_AGE_SECONDS,
           maxAgeFrom: "last-used",
         }),
@@ -149,8 +169,9 @@ const runtimeCaching: RuntimeCaching[] = [
       cacheName: APP_SHELL_CACHE,
       plugins: [
         onlyPlainDocuments,
+        keptShells,
         new ExpirationPlugin({
-          maxEntries: 64,
+          maxEntries: APP_SHELL_MAX_ENTRIES,
           maxAgeSeconds: APP_SHELL_MAX_AGE_SECONDS,
           maxAgeFrom: "last-used",
         }),
@@ -183,7 +204,7 @@ const runtimeCaching: RuntimeCaching[] = [
       plugins: [
         onlyPlainDocuments,
         new ExpirationPlugin({
-          maxEntries: 64,
+          maxEntries: APP_SHELL_MAX_ENTRIES,
           maxAgeSeconds: APP_SHELL_MAX_AGE_SECONDS,
           maxAgeFrom: "last-used",
         }),
@@ -194,7 +215,7 @@ const runtimeCaching: RuntimeCaching[] = [
 ];
 
 const serwist = new Serwist({
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries: manifest,
   /**
    * **Deliberately false, and the update path in `lib/sw-update.ts` is why.**
    *
@@ -235,6 +256,49 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+/**
+ * Every owner screen, on the device before it is needed (audit J1).
+ *
+ * The page asks once it is up and signed in (`KeepShells`). One run at a
+ * time: a second tab asking joins the run in flight. Someone else signing in
+ * on the same device goes after it, so their own run is never skipped.
+ */
+let keeping: { readonly who: string; readonly run: Promise<unknown> } | undefined;
+
+self.addEventListener("message", (event) => {
+  const asked = event.data as { type?: unknown; who?: unknown } | null;
+  if (asked?.type !== KEEP_SHELLS || typeof asked.who !== "string") return;
+  const who = asked.who;
+  if (keeping?.who === who) {
+    event.waitUntil(keeping.run);
+    return;
+  }
+  const run = Promise.resolve(keeping?.run)
+    .then(() => caches.open(APP_SHELL_CACHE))
+    .then((cache) =>
+      keepShells({
+        cache,
+        fetchPage: (url) =>
+          fetch(url, {
+            credentials: "same-origin",
+            // As a navigation is: a redirect to sign in is seen as one and not kept.
+            redirect: "manual",
+            // A page that never answers must not hold the run, or the worker, open.
+            signal: AbortSignal.timeout(30_000),
+          }),
+        mayKeep: mayCacheDocument,
+        build: BUILD,
+        who,
+      }),
+    )
+    .catch(() => undefined)
+    .finally(() => {
+      if (keeping?.run === run) keeping = undefined;
+    });
+  keeping = { who, run };
+  event.waitUntil(run);
+});
 
 /**
  * Web push (spec §6, issue #41).

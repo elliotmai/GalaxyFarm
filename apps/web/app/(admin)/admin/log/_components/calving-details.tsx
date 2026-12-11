@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Button, Checkbox, Select, TextInput, useToast, toOptions } from "@galaxy-farm/ui";
 import { animalSchema, type Animal, type AnimalLabel, type SafetyLevel } from "@galaxy-farm/core";
@@ -91,13 +92,13 @@ export function CalvingDetails({
   const [ease, setEase] = useState<CalvingEase>(1);
   const [vigor, setVigor] = useState<CalfVigor>("vigorous");
   const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");
-  const [birthWeight, setBirthWeight] = useState("");
+  const [birthWeight, setBirthWeight] = useLogDraft("calving.birthWeight", "");
   const [assisted, setAssisted] = useState(false);
-  const [assistDetail, setAssistDetail] = useState("");
-  const [notes, setNotes] = useState("");
+  const [assistDetail, setAssistDetail] = useLogDraft("calving.assistDetail", "");
+  const [notes, setNotes] = useLogDraft("calving.notes", "");
   const [tagTouched, setTagTouched] = useState(false);
   const [calfTag, setCalfTag] = useState("");
-  const [calfColor, setCalfColor] = useState("");
+  const [calfColor, setCalfColor] = useLogDraft("calving.calfColor", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

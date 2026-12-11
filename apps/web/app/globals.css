@@ -508,6 +508,27 @@ thead[data-print-part="running"] {
   }
 }
 
+/*
+ * The first-sync line (FirstSyncGate): a short bar crossing its track. It has
+ * no percentage to show, since the farm does not say how much is coming.
+ * Reduced motion leaves the bar still at the start of its track.
+ */
+@keyframes gf-ready-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gf-ready-sweep {
+    animation: gf-ready-sweep 1.6s ease-in-out infinite;
+  }
+}
+
 .gf-route-pending {
   animation: gf-route-pending 9s cubic-bezier(0.1, 0.7, 0.2, 1) both;
 }

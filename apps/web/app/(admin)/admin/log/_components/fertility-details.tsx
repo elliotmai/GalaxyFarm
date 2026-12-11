@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
 import {
@@ -51,11 +52,11 @@ export function FertilityDetails({ propertyId, actorId, animals, onSaved }: Deta
   const [date, setDate] = useState(todayValue);
   const [retestDue, setRetestDue] = useState(() => toDateInput(defaultRetestDate(new Date())));
   const [verdict, setVerdict] = useState<FertilityVerdict | "">("");
-  const [scrotal, setScrotal] = useState("");
-  const [motility, setMotility] = useState("");
-  const [morphology, setMorphology] = useState("");
-  const [vet, setVet] = useState("");
-  const [notes, setNotes] = useState("");
+  const [scrotal, setScrotal] = useLogDraft("fertility.scrotal", "");
+  const [motility, setMotility] = useLogDraft("fertility.motility", "");
+  const [morphology, setMorphology] = useLogDraft("fertility.morphology", "");
+  const [vet, setVet] = useLogDraft("fertility.vet", "");
+  const [notes, setNotes] = useLogDraft("fertility.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

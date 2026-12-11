@@ -133,6 +133,13 @@ describe("density follows the viewport unless a surface fixes it", () => {
     }
   });
 
+  it("keeps the dense measurements for a mouse, so a touched tablet stays at 44px", () => {
+    // Audit D4: width alone gave a 1024px tablet 36px buttons, fields and tabs.
+    expect(CSS).toMatch(
+      /@media \(min-width: 48rem\) and \(pointer: fine\)\s*\{\s*\[data-theme\]:not\(\[data-density\]\)/,
+    );
+  });
+
   it("is mobile-first, so the smallest screen needs no media query", () => {
     const mobileAt = CSS.indexOf("[data-theme]:not([data-density])");
     const mediaAt = CSS.indexOf("@media (min-width: 48rem)");

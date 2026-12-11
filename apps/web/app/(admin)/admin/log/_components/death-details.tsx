@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Button, Modal, TextInput, useToast } from "@galaxy-farm/ui";
 import { animalSchema, type Animal } from "@galaxy-farm/core";
@@ -37,7 +38,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
   const { show } = useToast();
 
   const [date, setDate] = useState(todayValue);
-  const [cause, setCause] = useState("");
+  const [cause, setCause] = useLogDraft("death.cause", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);

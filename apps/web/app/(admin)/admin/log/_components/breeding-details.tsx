@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { SearchSelect, Select, TextInput, toOptions } from "@galaxy-farm/ui";
 import { type Animal } from "@galaxy-farm/core";
@@ -76,8 +77,8 @@ function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
   const [intensity, setIntensity] = useState<HeatIntensity>("standing");
   const [date, setDate] = useState(() => todayInput());
   const [time, setTime] = useState(() => new Date().toTimeString().slice(0, 5));
-  const [by, setBy] = useState("");
-  const [notes, setNotes] = useState("");
+  const [by, setBy] = useLogDraft(`${kind}.by`, "");
+  const [notes, setNotes] = useLogDraft(`${kind}.notes`, "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -186,8 +187,8 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
   const [method, setMethod] = useState<BreedingMethod>("AI");
   const [sire, setSire] = useState("");
   const [date, setDate] = useState(() => todayInput());
-  const [gestation, setGestation] = useState("");
-  const [notes, setNotes] = useState("");
+  const [gestation, setGestation] = useLogDraft("breeding.gestation", "");
+  const [notes, setNotes] = useLogDraft(`${kind}.notes`, "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

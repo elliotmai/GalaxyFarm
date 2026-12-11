@@ -343,7 +343,7 @@ function OfficeDashBody({
             <button
               type="button"
               disabled={pending}
-              className="min-h-10 px-3 underline underline-offset-4"
+              className="min-h-target px-3 underline underline-offset-4"
               onClick={() => {
                 const { run: takeBack, said: after } = said.undo!;
                 run(takeBack, after, { close: false });

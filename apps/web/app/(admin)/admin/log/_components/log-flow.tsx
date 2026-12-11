@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type RefObjec
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
+import { forgetLogDrafts } from "@/lib/log-draft";
 import { useRecords } from "@/lib/local/use-records";
 
 import { BreedingDetails } from "./breeding-details";
@@ -33,14 +34,15 @@ import { EggsDetails } from "./eggs-details";
 import { FertilityDetails } from "./fertility-details";
 import { FeedingDetails } from "./feeding-details";
 import {
+  addressStart,
   eligible,
   isLogKind,
   LOG_GROUPS,
+  logHref,
   needsAnimals,
   partnerOf,
   returnTo,
   singleAnimal,
-  startFrom,
   TILES,
   type LogKind,
   type LogStart,
@@ -64,6 +66,9 @@ import { WhoStep } from "./who-step";
  * those animals chosen, so "Treatment" on a cow's page is one tap from the
  * form, `&flock=<id>` puts the eggs form on that flock, and `&from=<page>` is
  * where Close and Done go back to. See `startFrom` in `log-kinds.ts` for the exact rules.
+ *
+ * Once open, the address keeps the place too (`&step=2|3`, animals ticked on
+ * step 2 included), so Back and a refresh return to the same step. See `addressStart`.
  *
  * Nothing here writes on its own. Each kind's form writes through the same
  * mutation path and schema as the screen that owns that record, so a weight
@@ -148,8 +153,18 @@ export function LogFlow({
 }) {
   const params = useSearchParams();
   const { records: animals, loading } = useRecords<Animal>("animals", { propertyId });
+  // An address with no step is a new entry, not a refresh partway through one,
+  // so nothing typed for an earlier entry may be waiting in its fields. Done
+  // while rendering, before any form reads its drafts.
+  useState(() => {
+    if (typeof window !== "undefined" && params.get("step") === null) forgetLogDrafts();
+  });
 
-  const asked = { kind: params.get("kind"), animals: params.get("animals") };
+  const asked = {
+    kind: params.get("kind"),
+    animals: params.get("animals"),
+    step: params.get("step"),
+  };
   const home = returnTo(params.get("from"));
   // Only ever a preselection: the eggs form checks it against the live flocks.
   const flock = (params.get("flock") ?? "").trim();
@@ -175,7 +190,7 @@ export function LogFlow({
           propertyId={propertyId}
           actorId={actorId}
           animals={animals}
-          start={startFrom(asked, animals)}
+          start={addressStart(asked, animals)}
           home={home}
           {...(flock === "" ? {} : { flockId: flock as Ulid })}
         />
@@ -238,18 +253,48 @@ function Flow({
   /** The flock a flock's page opened the Log for, if any. */
   readonly flockId?: Ulid | undefined;
 }) {
-  // The opening state is read once: the query says where to start, not where
-  // to stay, and "Log something else" must not be pulled back to it.
-  const [initial] = useState(start);
-  const [step, setStep] = useState<Step>(initial.step);
-  const [kind, setKind] = useState<LogKind | undefined>(initial.kind);
-  const [selected, setSelected] = useState<readonly Ulid[]>(initial.animalIds);
+  // The address is the one source of truth: the step, the kind and the picks
+  // are read from it on every render, so Back and a refresh keep the place.
+  const { kind, animalIds: selected } = start;
+  const [initialIds] = useState(start.animalIds);
   const [saved, setSaved] = useState<SavedSummary | undefined>();
+  const step: Step = saved === undefined ? start.step : 4;
   // Read after mount: the server has no device history, so reading during
   // render would draw a different first screen from the one the server sent.
   const [recent, setRecent] = useState<readonly LogKind[]>([]);
+  // Steps this flow pushed that Back can still undo with history.back().
+  const pushed = useRef(0);
+  // Set while a save steps back over the entry's own steps: the address to leave there.
+  const collapsing = useRef<string | undefined>(undefined);
   useEffect(() => {
     setRecent(readRecent());
+  }, []);
+  useEffect(() => {
+    // Back at "Log what?" is starting over, so nothing typed waits in a form.
+    if (step === 1) forgetLogDrafts();
+  }, [step]);
+  useEffect(() => {
+    // A link from a cow's page opens on step 2 or 3 with no step in the
+    // address, which is how a new entry is told from a refresh. Writing the
+    // step in keeps what is typed here through a refresh.
+    if (start.step !== 1 && new URLSearchParams(window.location.search).get("step") === null) {
+      window.history.replaceState(null, "", addressWith({ step: String(start.step) }));
+    }
+  }, [start.step]);
+  useEffect(() => {
+    function moved() {
+      if (collapsing.current !== undefined) {
+        // The save's own step back. Saved stays up, on the entry it began at.
+        window.history.replaceState(null, "", collapsing.current);
+        collapsing.current = undefined;
+        return;
+      }
+      // Back or Forward moved the address, so whatever Saved showed is over.
+      pushed.current = Math.max(0, pushed.current - 1);
+      setSaved(undefined);
+    }
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
   }, []);
 
   const byId = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
@@ -257,9 +302,13 @@ function Flow({
     .map((id) => byId.get(id))
     .filter((animal): animal is Animal => animal !== undefined);
 
+  function go(changes: AddressChanges) {
+    window.history.pushState(null, "", addressWith(changes));
+    pushed.current += 1;
+  }
+
   function pick(next: LogKind) {
     setRecent(writeRecent(next));
-    setKind(next);
     // Keep whoever is already chosen and can take this kind — someone who
     // came from a cow's page and changed their mind about what to log still
     // means her.
@@ -268,20 +317,51 @@ function Flow({
       return animal !== undefined && eligible(next, animal);
     });
     const kept = singleAnimal(next) ? keep.slice(0, 1) : keep;
-    setSelected(kept);
-    setStep(needsAnimals(next) ? 2 : 3);
+    go({
+      kind: next,
+      step: String(needsAnimals(next) ? 2 : 3),
+      animals: kept.join(","),
+    });
   }
 
   function back() {
-    if (step === 3 && kind !== undefined && needsAnimals(kind)) setStep(2);
-    else setStep(1);
+    if (pushed.current > 0) {
+      window.history.back();
+      return;
+    }
+    // Opened straight into step 2 or 3, so there is no earlier entry to go to.
+    const toWho = step === 3 && kind !== undefined && needsAnimals(kind);
+    window.history.replaceState(
+      null,
+      "",
+      addressWith(toWho ? { step: "2" } : { step: "1", kind: undefined }),
+    );
+  }
+
+  function finish(summary: SavedSummary) {
+    forgetLogDrafts();
+    setSaved(summary);
+    // The address forgets the entry, so a refresh does not reopen an empty form.
+    const forgotten = logHref({ from: home });
+    if (pushed.current === 0) {
+      window.history.replaceState(null, "", forgotten);
+      return;
+    }
+    // The entry's own steps leave the history too, so Back from Saved leaves
+    // the Log and does not reopen a step of what was just saved.
+    collapsing.current = forgotten;
+    const steps = pushed.current;
+    pushed.current = 0;
+    window.history.go(-steps);
   }
 
   function again() {
     setSaved(undefined);
-    setKind(undefined);
-    setSelected(initial.animalIds);
-    setStep(1);
+    window.history.replaceState(
+      null,
+      "",
+      addressWith({ step: "1", kind: undefined, animals: initialIds.join(",") }),
+    );
   }
 
   const Details = kind === undefined ? undefined : DETAILS[kind];
@@ -335,8 +415,16 @@ function Flow({
           kind={kind}
           animals={animals}
           selected={selected}
-          onSelected={setSelected}
-          onNext={() => setStep(3)}
+          // Ticking rewrites this entry's address, so a refresh keeps the picks.
+          // The step is written too: with none, an address holding animals reads as step 3.
+          onSelected={(ids) =>
+            window.history.replaceState(
+              null,
+              "",
+              addressWith({ step: "2", animals: ids.join(",") }),
+            )
+          }
+          onNext={() => go({ step: "3" })}
         />
       ) : null}
 
@@ -348,14 +436,13 @@ function Flow({
           actorId={actorId}
           kind={kind}
           onKind={(next) => {
-            if (next === partnerOf(kind)) setKind(next);
+            if (next === partnerOf(kind)) {
+              window.history.replaceState(null, "", addressWith({ step: "3", kind: next }));
+            }
           }}
           animals={chosen}
           flockId={flockId}
-          onSaved={(summary) => {
-            setSaved(summary);
-            setStep(4);
-          }}
+          onSaved={finish}
         />
       ) : null}
 
@@ -364,6 +451,24 @@ function Flow({
       ) : null}
     </Shell>
   );
+}
+
+type AddressChanges = Partial<Record<"step" | "kind" | "animals", string | undefined>>;
+
+/**
+ * This page's address with some of the Log's parameters changed. Anything else
+ * in the address, such as `from` and `flock`, is kept as it is.
+ */
+function addressWith(changes: AddressChanges): string {
+  const query = new URLSearchParams(window.location.search);
+  for (const [key, value] of Object.entries(changes)) {
+    // crud-guard: allow-unconfirmed — drops a parameter from an address; nothing is stored
+    if (value === undefined || value === "") query.delete(key);
+    else query.set(key, value);
+  }
+  // Commas stay readable in `animals=a,b`; they are the same in a query either way.
+  const text = query.toString().replace(/%2C/g, ",");
+  return `${window.location.pathname}${text === "" ? "" : `?${text}`}`;
 }
 
 /** One kind on step 1: its icon, its name and what it is for. */
@@ -428,6 +533,7 @@ function Shell({
         </span>
         <Link
           href={home}
+          onClick={forgetLogDrafts}
           className="inline-flex min-h-target items-center px-1.5 font-medium text-action focus-visible:outline-2 focus-visible:outline-action"
         >
           Close

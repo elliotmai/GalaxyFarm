@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
 import { type Ulid, type Unit } from "@galaxy-farm/core";
@@ -106,15 +107,17 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
 
   const [type, setType] = useState<HealthRecordType>("vaccination");
   const [medId, setMedId] = useState(lastUsed?.medInventoryId ?? "");
+  // Not kept across a refresh: the bottle picked with them (`medId`) is not,
+  // and a product kept without its bottle would be saved against the wrong one.
   const [product, setProduct] = useState(lastUsed?.product ?? "");
   const [route, setRoute] = useState<AdministrationRoute>(lastUsed?.route ?? "subcutaneous");
   const [date, setDate] = useState(todayValue);
   const [withdrawal, setWithdrawal] = useState("");
   const [dose, setDose] = useState("");
   const [looseUnit, setLooseUnit] = useState<Unit>("ml");
-  const [by, setBy] = useState("");
-  const [booster, setBooster] = useState("");
-  const [notes, setNotes] = useState("");
+  const [by, setBy] = useLogDraft("treatment.by", "");
+  const [booster, setBooster] = useLogDraft("treatment.booster", "");
+  const [notes, setNotes] = useLogDraft("treatment.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   // The bottle the person has been warned is out of date. Saving again with the

@@ -447,6 +447,49 @@ describe("pull", () => {
     expect(calls).toBe(1);
   });
 
+  it("asks again only for the tables that have more to come", async () => {
+    // A new device's long table took minutes when every page of it waited on
+    // every finished table as well.
+    const asked: (readonly string[])[] = [];
+    const long = [
+      cow("01ARZ3NDEKTSV4RRFFQ69G5FR1", { updatedAt: new Date("2026-06-01T00:00:01Z") }),
+      cow("01ARZ3NDEKTSV4RRFFQ69G5FR2", { updatedAt: new Date("2026-06-01T00:00:02Z") }),
+    ];
+    const engine = new SyncEngine<Cow>({
+      outbox: new InMemoryOutbox(),
+      transport: {
+        push: async () => ({ accepted: [], rejected: [], audit: [] }),
+        pull: async (_cursors, entities) => {
+          asked.push(entities);
+          const record = long[asked.length - 1];
+          return [
+            ...(entities.includes("Pen")
+              ? [{ entity: "Pen", records: [cow("01ARZ3NDEKTSV4RRFFQ69G5FR9")], hasMore: false }]
+              : []),
+            {
+              entity: "Animal",
+              records: record === undefined ? [] : [record],
+              hasMore: asked.length < long.length,
+            },
+          ];
+        },
+      },
+      repositories: new Map([
+        ["Animal", new InMemoryRepository<Cow>(["name"])],
+        ["Pen", new InMemoryRepository<Cow>(["name"])],
+      ]),
+      clock: fixedClock(at),
+      ids,
+      deviceId: "barn",
+    });
+
+    const result = await engine.pull();
+
+    expect(asked).toEqual([["Animal", "Pen"], ["Animal"]]);
+    expect(result.pulled).toBe(3);
+    expect(result.more).toBeUndefined();
+  });
+
   it("keeps what earlier rounds wrote when the connection drops mid-catch-up", async () => {
     let round = 0;
     const { engine, repository } = harness({

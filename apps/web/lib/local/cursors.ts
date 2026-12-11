@@ -101,7 +101,13 @@ const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
  */
 export function loadCaughtUp(storage: Storage | undefined = globalThis.localStorage): boolean {
   try {
-    return storage?.getItem(CAUGHT_UP_KEY) === "1";
+    const flag = storage?.getItem(CAUGHT_UP_KEY);
+    if (flag === "1") return true;
+    if (flag === "0") return false;
+    // No answer either way: a device from before the flag was kept. One that
+    // has pulled (it holds cursors) has the farm on it, and must not be told
+    // it is empty the first time it opens with no signal (audit A14).
+    return Object.keys(loadCursors(storage)).length > 0;
   } catch {
     return false;
   }
@@ -112,8 +118,8 @@ export function saveCaughtUp(
   storage: Storage | undefined = globalThis.localStorage,
 ): void {
   try {
-    if (caughtUp) storage?.setItem(CAUGHT_UP_KEY, "1");
-    else storage?.removeItem(CAUGHT_UP_KEY);
+    // "0" is an answer too: a first pull cut short is not a device from before the flag.
+    storage?.setItem(CAUGHT_UP_KEY, caughtUp ? "1" : "0");
   } catch {
     // The cost is one more "Getting the list" on the next visit.
   }
