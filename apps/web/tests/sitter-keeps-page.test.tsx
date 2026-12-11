@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   choreDaySheet,
@@ -59,8 +59,14 @@ const keep = (state: "ok" | "failed" | "forget", children: React.ReactNode) => (
 );
 
 beforeEach(() => {
+  // The page shows only the time when a load happened today, so hold "today" still.
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   localStorage.clear();
   setChoreDone.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("a refresh that fails", () => {
