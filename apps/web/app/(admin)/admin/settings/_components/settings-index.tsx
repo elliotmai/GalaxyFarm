@@ -81,6 +81,11 @@ export function settingsRowsFor(access: SettingsRowAccess): readonly Row[] {
       detail: "Appearance and what Today leads with, on this device only",
     },
     {
+      href: "/admin/chores",
+      title: "Chores and feeding",
+      detail: "The repeating chores and who does them. Opens under Today",
+    },
+    {
       href: "/admin/settings/trash",
       title: "Trash",
       detail: "Deleted records you can still restore",

@@ -4,41 +4,48 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * The customer portal's pages, as one strip of tabs (spec §7).
+ * The customer portal's pages, as one row of five tabs (spec §7).
  *
- * The pages that are built. Show calves is GLXY's program (Eli,
- * 2026-12-01); invoices and forms wait, and a tab that opened a placeholder
- * would be a promise.
- * A horizontal scroller on a phone, so five tabs never widen the page past
- * the screen.
+ * Paperwork holds the forms, the invoices and the stored straws, so its tab
+ * stays marked on those pages too. Show calves is not a tab: a customer with
+ * a calf on the program reaches it from Home. Each tab is as wide as its word
+ * and the spare room goes between them: five equal columns let "Paperwork"
+ * run into its neighbors on a 360 px phone.
  */
 const PAGES = [
-  { href: "/account", label: "Home" },
-  { href: "/account/animals", label: "My cattle" },
-  { href: "/account/shows", label: "Show calves" },
-  { href: "/account/requests", label: "Requests" },
-  { href: "/account/profile", label: "Profile" },
+  { href: "/account", label: "Home", within: [] },
+  { href: "/account/animals", label: "My cattle", within: [] },
+  { href: "/account/requests", label: "Requests", within: [] },
+  {
+    href: "/account/paperwork",
+    label: "Paperwork",
+    within: ["/account/forms", "/account/invoices"],
+  },
+  { href: "/account/profile", label: "Profile", within: [] },
 ] as const;
+
+function isWithin(pathname: string, href: string): boolean {
+  if (href === "/account") return pathname === "/account";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AccountNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Your account" className="-mx-2 -mb-px overflow-x-auto">
-      <ul className="flex">
+    <nav aria-label="Your account" className="-mx-2 -mb-px">
+      <ul className="flex justify-between">
         {PAGES.map((page) => {
           const current =
-            page.href === "/account"
-              ? pathname === "/account"
-              : pathname === page.href || pathname.startsWith(`${page.href}/`);
+            isWithin(pathname, page.href) || page.within.some((href) => isWithin(pathname, href));
 
           return (
-            <li key={page.href} className="shrink-0">
+            <li key={page.href}>
               <Link
                 href={page.href}
                 aria-current={current ? "page" : undefined}
                 className={[
-                  "inline-flex min-h-target items-center border-b-2 px-2 text-sm font-semibold",
+                  "flex min-h-target min-w-target items-center justify-center whitespace-nowrap border-b-2 px-1 text-sm font-semibold leading-tight",
                   current
                     ? "border-action text-ink"
                     : "border-transparent text-muted hover:text-ink",

@@ -45,10 +45,14 @@ vi.mock("@/lib/local/use-records", () => ({
   useStoresReady: () => true,
 }));
 
+const writes = vi.hoisted(() => ({
+  update: vi.fn(async (..._args: unknown[]) => ({ ok: true, value: {} })),
+}));
+
 vi.mock("@/lib/local/mutations", () => ({
   useMutations: () => ({
     create: async () => ({ ok: true, value: {} }),
-    update: async () => ({ ok: true, value: {} }),
+    update: writes.update,
     remove: async () => ({ ok: true, value: {} }),
     restoreRecord: async () => ({ ok: true, value: {} }),
   }),
@@ -265,6 +269,73 @@ describe("the Today lists", () => {
 
     expect(screen.getByText(`Done · ${clock(at(8, 15))}`)).toBeInTheDocument();
     expect(screen.getByText(`Done by You · ${clock(at(7, 5))}`)).toBeInTheDocument();
+  });
+});
+
+describe("open work first (audit B1)", () => {
+  /** The morning round finished: every feeding done, chores still open. */
+  const fed = () => {
+    stored.current = {
+      ...stored.current,
+      tasks: [
+        ...(stored.current["tasks"] as Task[]),
+        task(34, {
+          title: "Show calf ration",
+          sourceKey: feedingChoreId(
+            { place: { kind: "plan", planId: SHOW.id }, timeOfDay: "morning" },
+            NOW,
+          ),
+          dueAt: at(11, 0),
+          completedAt: at(6, 40),
+          completedBy: KIOSK,
+        }),
+      ],
+    };
+  };
+
+  it("folds a finished list to one line, under the list with work left", async () => {
+    fed();
+    view();
+
+    const feeding = section("Feeding");
+    expect(within(feeding).getByRole("heading")).toHaveTextContent("Feeding · 1 of 1 done");
+    expect(within(feeding).getByRole("list", { hidden: true })).not.toBeVisible();
+    // Chores still has the eggs to collect, so it is read first.
+    expect(
+      section("Chores").compareDocumentPosition(feeding) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.click(within(feeding).getByRole("button", { name: "Show" }));
+    expect(within(feeding).getByRole("list")).toBeVisible();
+    expect(within(feeding).getByRole("button", { name: "Hide" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("keeps a list with work left open, finished rows and all", () => {
+    view();
+
+    const chores = within(section("Chores"));
+    expect(chores.queryByRole("button", { name: "Show" })).toBeNull();
+    expect(chores.getByText("Check Rosie")).toBeVisible();
+  });
+
+  it("ticks an overdue chore from Needs you, without leaving the page", async () => {
+    const late = task(40, { title: "Trim the hedge", dueAt: new Date(NOW.getTime() - 60_000) });
+    stored.current = { ...stored.current, tasks: [...(stored.current["tasks"] as Task[]), late] };
+    writes.update.mockClear();
+    view();
+
+    const needs = within(screen.getByRole("heading", { name: /^Needs you/ }).closest("section")!);
+    expect(needs.getByText("Trim the hedge")).toBeInTheDocument();
+    expect(needs.queryByRole("link", { name: "Open chores" })).toBeNull();
+
+    await userEvent.click(needs.getByRole("button", { name: "Done: Trim the hedge" }));
+    expect(writes.update).toHaveBeenCalledWith(
+      late.id,
+      expect.objectContaining({ completedBy: ACTOR }),
+    );
   });
 });
 

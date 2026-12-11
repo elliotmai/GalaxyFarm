@@ -203,7 +203,8 @@ export function AdminNav({
                 key={destination.href}
                 href={destination.href}
                 // See `next.config.ts`: four rooms is a small set to fetch whole.
-                prefetch
+                // Not Business: see the bottom bar below.
+                prefetch={destination.href !== "/admin/business"}
                 aria-current={here ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
                   here ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
@@ -262,6 +263,8 @@ export function BottomTabs() {
     <nav
       aria-label="Main"
       data-theme="flying-iron"
+      // globals.css reads this to tell the toast stack how tall the bar is.
+      data-bottom-tabs
       className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-rule bg-panel px-1 pb-[var(--safe-bottom)] md:hidden"
     >
       {BAR.map((destination) => {
@@ -270,7 +273,9 @@ export function BottomTabs() {
           <Link
             key={destination.href}
             href={destination.href}
-            prefetch
+            // Business still asks the server for four panels, and a prefetch
+            // would run those reads on every screen that shows this bar.
+            prefetch={destination.href !== "/admin/business"}
             aria-current={here ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
               here ? "font-semibold text-action" : "font-medium text-muted"

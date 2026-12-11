@@ -2,9 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import { CaretDown, CaretUp } from "@phosphor-icons/react/dist/ssr";
 
 import { SEGMENT_TRACK_CLASS, segmentClass } from "./button-styles.js";
 import { readHashValue, setHashValue, useHashSnapshot } from "./hash-state.js";
+import { revealTab, useScrollFade } from "./scroll-fade.js";
 
 /**
  * Tabs (spec §8).
@@ -71,6 +73,31 @@ export interface TabsProps {
    * the next visit, so the choice has to be in the address to survive a reload.
    */
   readonly writeDefault?: boolean;
+}
+
+/** Below this width a strip is a phone's: tabs past the fourth move into "More". */
+const PHONE_QUERY = "(max-width: 47.99rem)";
+/** A strip with this many tabs or fewer always shows them all. */
+const MORE_ABOVE = 5;
+/** Tabs a phone shows before "More". The selected tab takes the last place when it is one of the rest. */
+const PHONE_SHOWN = 4;
+/**
+ * Whether this is a phone-width screen. Read after mount and never in the first
+ * render, so the server and the first client render draw the same strip. With no
+ * matchMedia (jsdom, some older browsers) every tab stays on screen.
+ */
+function usePhoneWidth(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(PHONE_QUERY);
+    const update = () => setPhone(query.matches === true);
+    update();
+    if (typeof query.addEventListener !== "function") return;
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone;
 }
 
 export function Tabs({
@@ -143,21 +170,51 @@ export function Tabs({
     // `fallbackId` is derived from the props above; the hash is the trigger.
   }, [hashed, syncHash]);
 
-  // The open tab is always on screen: a strip wider than a phone scrolls it
-  // into view rather than leaving "you are here" past the edge. The strip
-  // scrolls, never the page.
-  const strip = useRef<HTMLDivElement>(null);
+  // A phone gets four tabs and a "More" menu for the rest, once there are more
+  // than five. The selected tab always stays on the strip: when it is one of the
+  // rest, it takes the fourth place.
+  const phone = usePhoneWidth();
+  const collapsed = phone && tabs.length > MORE_ABOVE;
+  const picked = tabs.findIndex((tab) => tab.id === active);
+  const visible = !collapsed
+    ? tabs
+    : picked >= PHONE_SHOWN
+      ? tabs.slice(0, PHONE_SHOWN - 1).concat(tabs.slice(picked, picked + 1))
+      : tabs.slice(0, PHONE_SHOWN);
+  const rest = collapsed ? tabs.filter((tab) => !visible.includes(tab)) : [];
+  const menuId = `${baseId}-more`;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuShown = collapsed && menuOpen;
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  // A menu left open must not reopen when the strip next collapses, say after a
+  // rotation to a wider screen and back.
   useEffect(() => {
-    const track = strip.current;
-    const tab = refs.current.get(active);
-    if (track == null || tab == null) return;
-    const left = tab.offsetLeft - track.offsetLeft;
-    const right = left + tab.offsetWidth;
-    if (left < track.scrollLeft) track.scrollLeft = Math.max(0, left - 8);
-    else if (right > track.scrollLeft + track.clientWidth) {
-      track.scrollLeft = right - track.clientWidth + 8;
-    }
-  }, [active]);
+    if (!collapsed) setMenuOpen(false);
+  }, [collapsed]);
+
+  // The menu closes on a tap outside it. The More button is left out so its own
+  // press can toggle the menu.
+  useEffect(() => {
+    if (!menuShown) return;
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (menu.current?.contains(target) || moreButton.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    return () => document.removeEventListener("pointerdown", onPointer);
+  }, [menuShown]);
+
+  // Opening the menu puts focus on its first item, so the keyboard lands where
+  // the menu is.
+  useEffect(() => {
+    if (menuShown) menu.current?.querySelector<HTMLButtonElement>("[role=menuitemradio]")?.focus();
+  }, [menuShown]);
+
+  // The strip also brings the open tab into view, on load and on each change.
+  const strip = useScrollFade<HTMLDivElement>();
 
   // Once, on arrival: the tab a legacy `?tab=` link names, if the hash does not
   // name one. Read straight from the address, and not written back to it.
@@ -174,12 +231,14 @@ export function Tabs({
     // Runs once, on arrival, by design.
   }, []);
 
+  // The arrows walk the tabs on the strip. Tabs in "More" have no button here to
+  // focus, so the walk stops at the strip's own ends.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = tabs.findIndex((tab) => tab.id === active);
+    const index = visible.findIndex((tab) => tab.id === active);
     if (index === -1) return;
 
     const move = (to: number) => {
-      const next = tabs[(to + tabs.length) % tabs.length];
+      const next = visible[(to + visible.length) % visible.length];
       if (next === undefined) return;
       event.preventDefault();
       select(next.id);
@@ -191,55 +250,155 @@ export function Tabs({
     if (event.key === "ArrowRight") move(index + 1);
     else if (event.key === "ArrowLeft") move(index - 1);
     else if (event.key === "Home") move(0);
-    else if (event.key === "End") move(tabs.length - 1);
+    else if (event.key === "End") move(visible.length - 1);
+  };
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      // Stops at the menu, so an Escape here does not also close a dialog the
+      // strip sits in.
+      event.stopPropagation();
+      setMenuOpen(false);
+      moreButton.current?.focus();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = Array.from(
+      menu.current?.querySelectorAll<HTMLButtonElement>("[role=menuitemradio]") ?? [],
+    );
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      at === -1
+        ? items[step > 0 ? 0 : items.length - 1]
+        : items[(at + step + items.length) % items.length];
+    event.preventDefault();
+    next?.focus();
   };
 
   return (
     <div>
-      <div
-        ref={strip}
-        role="tablist"
-        aria-label={label}
-        onKeyDown={onKeyDown}
-        className={SEGMENT_TRACK_CLASS}
-      >
-        {tabs.map((tab) => {
-          const selected = tab.id === active;
-          return (
+      <div className={collapsed ? "relative flex items-stretch gap-2" : undefined}>
+        <div
+          ref={strip.ref}
+          role="tablist"
+          aria-label={label}
+          onKeyDown={onKeyDown}
+          // A tab reached by the keyboard (Tab into the strip, or an arrow) is scrolled
+          // clear of the fade, so its focus ring is never under it.
+          onFocus={(event) => {
+            const track = strip.ref.current;
+            if (track != null) revealTab(track, event.target as HTMLElement);
+          }}
+          style={strip.style}
+          className={collapsed ? `${SEGMENT_TRACK_CLASS} min-w-0 flex-1` : SEGMENT_TRACK_CLASS}
+        >
+          {visible.map((tab) => {
+            const selected = tab.id === active;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  // crud-guard: allow-unconfirmed — a ref map of DOM nodes, nothing persisted
+                  if (node === null) refs.current.delete(tab.id);
+                  else refs.current.set(tab.id, node);
+                }}
+                type="button"
+                role="tab"
+                id={`${baseId}-tab-${tab.id}`}
+                aria-selected={selected}
+                data-tab-id={tab.id}
+                aria-controls={`${baseId}-panel-${tab.id}`}
+                // One stop for the strip: the selected tab is the only one in
+                // the tab order, and the arrows do the rest.
+                tabIndex={selected ? 0 : -1}
+                onClick={() => select(tab.id)}
+                className={`${segmentClass(selected)} min-w-target sm:min-w-0`}
+              >
+                {tab.label}
+                {tab.adornment === undefined ? null : (
+                  <span
+                    className={[
+                      "gf-numeric inline-flex min-w-[1.5em] items-center justify-center",
+                      "rounded-full px-1.5 text-xs leading-5",
+                      selected ? "bg-action/10 text-action" : "bg-panel text-muted",
+                    ].join(" ")}
+                  >
+                    {tab.adornment}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {collapsed ? (
+          <>
             <button
-              key={tab.id}
-              ref={(node) => {
-                // crud-guard: allow-unconfirmed — a ref map of DOM nodes, nothing persisted
-                if (node === null) refs.current.delete(tab.id);
-                else refs.current.set(tab.id, node);
-              }}
+              ref={moreButton}
               type="button"
-              role="tab"
-              id={`${baseId}-tab-${tab.id}`}
-              aria-selected={selected}
-              data-tab-id={tab.id}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              // One stop for the strip: the selected tab is the only one in
-              // the tab order, and the arrows do the rest.
-              tabIndex={selected ? 0 : -1}
-              onClick={() => select(tab.id)}
-              className={`${segmentClass(selected)} min-w-target sm:min-w-0`}
+              aria-haspopup="menu"
+              aria-expanded={menuShown}
+              aria-controls={menuShown ? menuId : undefined}
+              onClick={() => setMenuOpen((was) => !was)}
+              className={[
+                "inline-flex min-h-target shrink-0 items-center gap-1 rounded-density px-3 text-sm font-medium",
+                "focus-visible:outline-2 focus-visible:outline-action",
+                menuShown ? "bg-panel text-ink shadow-card" : "bg-raised text-muted hover:text-ink",
+              ].join(" ")}
             >
-              {tab.label}
-              {tab.adornment === undefined ? null : (
-                <span
-                  className={[
-                    "gf-numeric inline-flex min-w-[1.5em] items-center justify-center",
-                    "rounded-full px-1.5 text-xs leading-5",
-                    selected ? "bg-action/10 text-action" : "bg-panel text-muted",
-                  ].join(" ")}
-                >
-                  {tab.adornment}
-                </span>
+              More
+              {menuShown ? (
+                <CaretUp aria-hidden size={14} weight="bold" />
+              ) : (
+                <CaretDown aria-hidden size={14} weight="bold" />
               )}
             </button>
-          );
-        })}
+            {menuShown ? (
+              <div
+                ref={menu}
+                id={menuId}
+                role="menu"
+                aria-label={label}
+                onKeyDown={onMenuKeyDown}
+                // Tabbing out of the menu closes it, so it does not hang open over the
+                // page while focus is elsewhere. A blur with no new target is a tap on
+                // the menu's own gaps, which the pointer handler covers.
+                onBlur={(event) => {
+                  const to = event.relatedTarget as Node | null;
+                  if (to != null && !event.currentTarget.contains(to)) setMenuOpen(false);
+                }}
+                className="absolute right-0 top-full z-20 mt-1 flex min-w-[12rem] flex-col gap-1 rounded-density border border-rule bg-panel p-1 shadow-card"
+              >
+                {rest.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={tab.id === active}
+                    data-tab-id={tab.id}
+                    // Picking a tab is the same as tapping it: the hash, the
+                    // callbacks, the selection. Focus goes back to the button
+                    // that opened the menu, since the item is about to go.
+                    onClick={() => {
+                      setMenuOpen(false);
+                      moreButton.current?.focus();
+                      select(tab.id);
+                    }}
+                    className="inline-flex min-h-target items-center justify-between gap-2 rounded-density px-3 text-left text-sm text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                  >
+                    {tab.label}
+                    {tab.adornment === undefined ? null : (
+                      <span className="gf-numeric inline-flex min-w-[1.5em] items-center justify-center rounded-full bg-panel px-1.5 text-xs leading-5 text-muted">
+                        {tab.adornment}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
       <div

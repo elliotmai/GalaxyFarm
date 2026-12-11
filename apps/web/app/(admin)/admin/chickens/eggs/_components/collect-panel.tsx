@@ -17,6 +17,7 @@ import {
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
+import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
@@ -87,13 +88,7 @@ export function CollectPanel({
   // stop asking for the same number twice.
   const total = rows.length === 0 ? tally : breakdownSum(rows);
 
-  const alreadyToday = logs
-    .filter(
-      (log) =>
-        log.collectedOn.toISOString().slice(0, 10) === collectedOn &&
-        (chosen === "" || log.flockId === chosen),
-    )
-    .reduce((sum, log) => sum + log.total, 0);
+  const alreadyToday = eggsLoggedOn(logs, collectedOn, chosen);
 
   function startOver() {
     setTally(0);

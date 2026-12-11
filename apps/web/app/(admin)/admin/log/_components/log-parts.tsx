@@ -1,10 +1,10 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Button } from "@galaxy-farm/ui";
-import { displayName, type Animal, type CrudError, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type CrudError, type Ulid } from "@galaxy-farm/core";
 
 import type { LogKind } from "./log-kinds";
 import { todayInput } from "@/lib/date-input";
@@ -37,8 +37,8 @@ export interface DetailsProps {
   readonly onSaved: (summary: SavedSummary) => void;
 }
 
-export function whoLine(animals: readonly Animal[]): string {
-  const names = animals.map((animal) => displayName(animal));
+export function whoLine(animals: readonly Animal[], label: AnimalLabel): string {
+  const names = animals.map((animal) => label(animal));
   if (names.length <= 4) return names.join(", ");
   return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
 }
@@ -72,6 +72,7 @@ export function DetailsForm({
   onSubmit,
   submitLabel,
   submitDisabled = false,
+  disabledReason,
   busy,
   error,
   children,
@@ -84,10 +85,14 @@ export function DetailsForm({
   readonly onSubmit: () => void;
   readonly submitLabel: string;
   readonly submitDisabled?: boolean;
+  /** Why the button is off, said beside it: "Say what was given". */
+  readonly disabledReason?: string | undefined;
   readonly busy: boolean;
   readonly error: string | undefined;
   readonly children: ReactNode;
 }) {
+  const reasonId = useId();
+  const reason = submitDisabled ? disabledReason : undefined;
   return (
     <form
       onSubmit={(event) => {
@@ -110,12 +115,18 @@ export function DetailsForm({
         )}
       </StepBody>
       <StepFooter>
+        {reason === undefined ? null : (
+          <p id={reasonId} className="pb-2 text-center text-sm text-muted">
+            {reason}
+          </p>
+        )}
         <Button
           type="submit"
           variant="primary"
           block
           busy={busy}
           disabled={submitDisabled}
+          {...(reason === undefined ? {} : { "aria-describedby": reasonId })}
           className="min-h-14 text-base"
         >
           {submitLabel}

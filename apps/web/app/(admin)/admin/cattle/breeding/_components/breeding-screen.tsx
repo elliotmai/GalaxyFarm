@@ -32,7 +32,7 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { asDate, displayName, ownedName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { asDate, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
   predictCalfColor,
@@ -73,6 +73,7 @@ import { coatResolver } from "@/lib/coat";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import {
   breedingSire,
@@ -139,6 +140,7 @@ export function BreedingScreen({
   readonly actorId: Ulid;
 }) {
   const { records: animals } = useRecords<Animal>("animals", { propertyId });
+  const label = useAnimalLabel(propertyId);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: everyBreeding, loading } = useRecords<BreedingRecord>("breedingRecords", {
@@ -274,7 +276,7 @@ export function BreedingScreen({
     const dam = damOf(record);
     const confirmed = await confirmDelete({
       tier: "elevated",
-      recordName: `${dam === undefined ? "this cow" : displayName(dam)}, bred ${formatDate(record.date)}`,
+      recordName: `${dam === undefined ? "this cow" : label(dam)}, bred ${formatDate(record.date)}`,
       entity: "breeding record",
       // Naming what goes with it, per §4.5 clause 3. These are not separate
       // records to be tidied up afterwards — they stop existing with it.
@@ -338,7 +340,7 @@ export function BreedingScreen({
               <span className="text-muted">Unknown</span>
             ) : (
               <Link href={animalHref(dam)} className={LINK}>
-                {ownedName(dam, undefined)}
+                {label(dam)}
               </Link>
             )}
             {place === undefined || attempt === undefined ? null : (
@@ -449,7 +451,7 @@ export function BreedingScreen({
               <span>Calved</span>
             ) : (
               <Link href={animalHref(calf)} className={LINK}>
-                {displayName(calf)}
+                {label(calf)}
               </Link>
             )}
             <span className="text-muted">{when}</span>
@@ -560,7 +562,7 @@ export function BreedingScreen({
                               <span className="font-semibold text-muted">Unknown</span>
                             ) : (
                               <Link href={animalHref(dam)} className={`${LINK} font-semibold`}>
-                                {ownedName(dam, undefined)}
+                                {label(dam)}
                               </Link>
                             )}
                             <span className="text-sm text-muted">
@@ -583,7 +585,7 @@ export function BreedingScreen({
                     <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
                       {openChecks.map((record) => {
                         const dam = damOf(record);
-                        const name = dam === undefined ? "Unknown" : ownedName(dam, undefined);
+                        const name = dam === undefined ? "Unknown" : label(dam);
                         return (
                           <li key={record.id} className="px-density py-3">
                             <AnimalRow
@@ -671,6 +673,7 @@ export function BreedingScreen({
           plannedDamId={planned?.damId}
           plannedSire={planned?.sire}
           dams={dams}
+          label={label}
           sexes={sexes}
           lookup={lookup}
           api={breedingsApi}
@@ -688,7 +691,7 @@ export function BreedingScreen({
           record={checking}
           damName={(() => {
             const dam = damOf(checking);
-            return dam === undefined ? "this cow" : displayName(dam);
+            return dam === undefined ? "this cow" : label(dam);
           })()}
           api={breedingsApi}
           onDone={() => setChecking(undefined)}
@@ -727,6 +730,7 @@ function AddBreeding({
   dams,
   sexes,
   lookup,
+  label,
   api,
   strawsApi,
   profiles,
@@ -738,6 +742,7 @@ function AddBreeding({
   onDone,
 }: {
   readonly dams: readonly Animal[];
+  readonly label: AnimalLabel;
   /** From the pairing planner: a dam and sire already chosen there. */
   readonly plannedDamId?: string | undefined;
   readonly plannedSire?: string | undefined;
@@ -811,7 +816,7 @@ function AddBreeding({
       choice.kind === "bull"
         ? choice.id
         : choice.kind === "name"
-          ? lookup.animals.find((animal) => displayName(animal) === choice.name)?.id
+          ? lookup.animals.find((animal) => label(animal) === choice.name)?.id
           : chosenStraw?.sireAnimalId;
     const externalId =
       choice.kind === "external"
@@ -1010,7 +1015,7 @@ function AddBreeding({
           placeholder="Choose a cow"
           options={dams.map((animal) => ({
             value: animal.id,
-            label: displayName(animal),
+            label: label(animal),
             ...(animal.tagNumber === undefined ? {} : { detail: animal.tagNumber }),
           }))}
           required

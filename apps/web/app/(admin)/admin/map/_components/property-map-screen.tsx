@@ -24,8 +24,9 @@ import {
   encodeUlid,
   isOnProperty,
   moveToZone,
+  labelerFor,
   standingDividers,
-  surnameOf,
+  type AnimalLabel,
   zoneAssignmentSchema,
   zoneSchema,
   type Contact,
@@ -83,6 +84,15 @@ import { useRecords } from "@/lib/local/use-records";
  * flattening zones and animals into shapes and chips, and turning a dragged
  * chip into the two writes that move an animal.
  */
+
+/** How she is named in a message: her label, or the word for a cow nobody has named. */
+function namedOr(label: AnimalLabel, animal: Animal, fallback: string): string {
+  return animal.ownership === "client" ||
+    animal.name !== undefined ||
+    animal.tagNumber !== undefined
+    ? label(animal)
+    : fallback;
+}
 
 export function PropertyMapScreen({
   propertyId,
@@ -145,23 +155,15 @@ export function PropertyMapScreen({
   // fresh Date on every render would rebuild every shape on every keystroke.
   const now = useMemo(() => new Date(), []);
 
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
   const shapes = useMemo(
-    () => zoneShapes(zones, animals, assignments, now),
-    [zones, animals, assignments, now],
+    () => zoneShapes(zones, animals, assignments, now, label),
+    [zones, animals, assignments, now, label],
   );
-  const chips = useMemo(() => {
-    const owners = new Map(contacts.map((contact) => [contact.id, contact]));
-    const byId = new Map<string, Animal>(animals.map((animal) => [animal.id, animal]));
-    // A customer's cow is called by her owner's last name and her tag, as on the
-    // group sheets ("ZZ Test ZZ 401"), not by her tag color alone.
-    return animalChips(zones, animals, assignments, now).map((chip) => {
-      const animal = byId.get(chip.id);
-      const owner = animal?.ownerId === undefined ? undefined : owners.get(animal.ownerId);
-      if (animal === undefined || animal.ownership !== "client" || owner === undefined) return chip;
-      if (animal.tagNumber === undefined) return chip;
-      return { ...chip, label: `${surnameOf(owner)} ${animal.tagNumber}` };
-    });
-  }, [contacts, zones, animals, assignments, now]);
+  const chips = useMemo(
+    () => animalChips(zones, animals, assignments, now, [], label),
+    [zones, animals, assignments, now, label],
+  );
 
   const indoorZoneIds = useMemo(
     () => new Set(zones.filter((zone) => zone.indoor).map((zone) => zone.id)),
@@ -254,7 +256,7 @@ export function PropertyMapScreen({
         // Already there. Saying so is the honest answer to the gesture that
         // was made; writing a second identical assignment was the old one.
         show({
-          message: `${animal.name ?? "She"} is already in ${zone.name}${withCalves}`,
+          message: `${namedOr(label, animal, "She")} is already in ${zone.name}${withCalves}`,
           tone: "info",
         });
         return;
@@ -266,7 +268,7 @@ export function PropertyMapScreen({
           : { message: "That move would not save.", tone: "danger" },
       );
     },
-    [animals, assignments, calvings, indoorZoneIds, placements, profiles, propertyId, show],
+    [animals, assignments, calvings, indoorZoneIds, label, placements, profiles, propertyId, show],
   );
 
   const onReassign = useCallback(
@@ -753,7 +755,7 @@ export function PropertyMapScreen({
 
       {challenge === undefined ? null : (
         <Modal
-          title={`Move ${challenge.animal.name ?? "her"} onto ${challenge.zone.name}?`}
+          title={`Move ${namedOr(label, challenge.animal, "her")} onto ${challenge.zone.name}?`}
           onClose={() => setChallenge(undefined)}
         >
           <p className="text-density text-ink">

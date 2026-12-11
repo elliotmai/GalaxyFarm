@@ -34,7 +34,10 @@ export function KioskHeader({
   return (
     <header className="flex flex-wrap items-center gap-x-density gap-y-2">
       {back ? <KioskBackLink href={backTo} /> : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* One row: the board's name with its fact beside it, then the time and
+          the weather (audit E4). The basis is what sends the clock to a line
+          of its own on a phone instead of over the title. */}
+      <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-baseline gap-x-3">
         <h1 className="text-ink">{title}</h1>
         {fact === undefined ? null : <p className="text-density text-muted">{fact}</p>}
       </div>
@@ -69,6 +72,20 @@ export function KioskBackLink({ href = "/kiosk" }: { readonly href?: string } = 
 /** "Wed 28 Oct" — the fact under a board's title when the day is the point. */
 export function kioskDate(date: Date): string {
   return date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
+}
+
+/**
+ * What a board shows in place of its empty state until this screen has
+ * finished a pull: a screen paired a minute ago holds nothing, and "Nothing on
+ * today's list" was a false statement about a farm with ten chores (audit E3).
+ */
+export function KioskFetching({ what = "today's list" }: { readonly what?: string }) {
+  return (
+    <div role="status" className="flex flex-col gap-2 text-density text-muted">
+      <p>Getting {what} from the farm…</p>
+      <progress aria-label={`Getting ${what}`} className="h-2 w-full" />
+    </div>
+  );
 }
 
 /** The quiet line a board shows instead of a box when there is nothing to show. */

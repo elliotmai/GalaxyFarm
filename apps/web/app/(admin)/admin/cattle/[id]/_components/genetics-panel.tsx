@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Pill, Section, Select, StatusChip, TextInput, useToast } from "@galaxy-farm/ui";
 import { asDate, type Ulid } from "@galaxy-farm/core";
@@ -46,6 +46,25 @@ import { useMutations } from "@/lib/local/mutations";
  * to would let somebody believe an animal was clear because its row was
  * missing. The whole grid, always, is what makes an absent result visible.
  */
+
+type GeneticTest = NonNullable<CattleProfile["geneticTests"]>[number];
+
+/** Whether a stored result is the one a change wrote: same status, same day. */
+function sameTest(stored: GeneticTest | undefined, written: GeneticTest | undefined): boolean {
+  if (stored === undefined || written === undefined) return stored === written;
+  return (
+    stored.status === written.status &&
+    asDate(stored.testedOn)?.getTime() === asDate(written.testedOn)?.getTime()
+  );
+}
+
+function sameAlleles(
+  stored: readonly string[] | undefined,
+  written: readonly string[] | undefined,
+): boolean {
+  if (stored === undefined || written === undefined) return stored === written;
+  return stored.length === written.length && stored.every((allele, i) => allele === written[i]);
+}
 
 const STATUS_TONE: Record<DefectStatus, "calm" | "danger" | "neutral" | "action"> = {
   free: "calm",
@@ -128,6 +147,11 @@ export function GeneticsPanel({
 
   const [busy, setBusy] = useState(false);
   const [lab, setLab] = useState("");
+  // The record as it stands now, for an Undo tapped after something else changed.
+  const latest = useRef(profile);
+  useEffect(() => {
+    latest.current = profile;
+  }, [profile]);
 
   async function save(next: Partial<CattleProfile>) {
     setBusy(true);
@@ -156,26 +180,51 @@ export function GeneticsPanel({
   async function setStatus(defect: GeneticDefect, status: DefectStatus) {
     // Replace rather than append: one result per defect, and the newest is the
     // one that counts. A history of superseded results would be its own list.
+    const before = tests.find((test) => test.defect === defect);
     const kept = tests.filter((test) => test.defect !== defect);
-    const next =
+    const written: GeneticTest | undefined =
       status === "untested"
-        ? kept
-        : [
-            ...kept,
-            {
-              defect,
-              status,
-              testedOn: new Date(),
-              ...(lab.trim() === "" ? {} : { lab: lab.trim() }),
-            },
-          ];
+        ? undefined
+        : {
+            defect,
+            status,
+            testedOn: new Date(),
+            ...(lab.trim() === "" ? {} : { lab: lab.trim() }),
+          };
+    const next = written === undefined ? kept : [...kept, written];
 
     if (await save({ geneticTests: next } as Partial<CattleProfile>)) {
       show({
         message: `${defect} · ${status.replace(/_/g, " ")}`,
         tone: status === "carrier" || status === "affected" ? "danger" : "success",
+        action: { label: "Undo", onAct: () => void undoResult(defect, before, written) },
       });
     }
+  }
+
+  /**
+   * Puts one defect's result back as it was. Every other result is read as it
+   * stands now, so a result set on another defect since then is not lost. If
+   * this defect has been given a newer result since, that one stands and the
+   * panel says so.
+   */
+  async function undoResult(
+    defect: GeneticDefect,
+    before: GeneticTest | undefined,
+    written: GeneticTest | undefined,
+  ) {
+    const now = latest.current;
+    if (now === undefined) return;
+    const tested = (now.geneticTests ?? []).find((test) => test.defect === defect);
+    if (!sameTest(tested, written)) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const others = (now.geneticTests ?? []).filter((test) => test.defect !== defect);
+    const result = await api.update(now.id, {
+      geneticTests: before === undefined ? others : [...others, before],
+    } as Partial<CattleProfile>);
+    if (!result.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   const extension = profile?.coatGenotype?.extension;
@@ -189,14 +238,40 @@ export function GeneticsPanel({
     // An incomplete pair is stored as nothing rather than as half a genotype:
     // half a genotype predicts nothing and would read as a recorded result.
     const complete = pair[0] !== "" && pair[1] !== "";
+    const written = complete ? pair : undefined;
     const next = {
       ...profile?.coatGenotype,
-      [locus]: complete ? pair : undefined,
+      [locus]: written,
     };
 
     if (await save({ coatGenotype: next } as Partial<CattleProfile>)) {
-      show({ message: complete ? "Genotype saved" : "Genotype cleared", tone: "success" });
+      show({
+        message: complete ? "Genotype saved" : "Genotype cleared",
+        tone: "success",
+        action: { label: "Undo", onAct: () => void undoAllele(locus, current, written) },
+      });
     }
+  }
+
+  /**
+   * Puts one locus back as it was; the other locus is read as it stands now.
+   * A locus that has been changed again since is left as that later change.
+   */
+  async function undoAllele(
+    locus: "extension" | "roan",
+    before: readonly string[] | undefined,
+    written: readonly string[] | undefined,
+  ) {
+    const now = latest.current;
+    if (now === undefined) return;
+    if (!sameAlleles(now.coatGenotype?.[locus], written)) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const result = await api.update(now.id, {
+      coatGenotype: { ...now.coatGenotype, [locus]: before },
+    } as Partial<CattleProfile>);
+    if (!result.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   return (

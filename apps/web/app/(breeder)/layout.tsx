@@ -1,7 +1,7 @@
 import type { Viewport } from "next";
 
 import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
-import { Wordmark } from "@galaxy-farm/ui";
+import { ToastProvider, Wordmark } from "@galaxy-farm/ui";
 
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
@@ -39,10 +39,14 @@ export default async function BreederLayout({ children }: { children: React.Reac
           <Wordmark farmName={farmName} size="small" />
         </div>
       </header>
-      <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">
-        <SurfaceUp />
-        {children}
-      </main>
+      {/* Toasts: what he just did is confirmed at the bottom edge, where his
+          thumb is, with Undo (audit G2). */}
+      <ToastProvider>
+        <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">
+          <SurfaceUp />
+          {children}
+        </main>
+      </ToastProvider>
       {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
           parts are asked for again on open and on coming back. */}
       <RefreshOnOpen />

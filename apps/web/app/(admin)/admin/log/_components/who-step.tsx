@@ -1,11 +1,18 @@
 "use client";
 
-import { Check } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, Check } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
 
 import { useMemo, useState } from "react";
 
-import { Button, TextInput } from "@galaxy-farm/ui";
-import { type Animal, type Ulid, type Zone, type ZoneAssignment } from "@galaxy-farm/core";
+import { Button, TextInput, useScrollFade } from "@galaxy-farm/ui";
+import {
+  type Animal,
+  type Contact,
+  type Ulid,
+  type Zone,
+  type ZoneAssignment,
+} from "@galaxy-farm/core";
 import {
   CATTLE_CLASS_LABELS,
   CATTLE_CLASS_SINGULAR,
@@ -16,10 +23,19 @@ import {
   type CattleClass,
 } from "@galaxy-farm/module-cattle";
 
-import { useAnimalLabel } from "@/lib/local/use-animal-label";
+import { labelerFor } from "@/lib/cattle-names";
 import { useRecords } from "@/lib/local/use-records";
 
-import { eligible, KIND_LABELS, singleAnimal, type LogKind } from "./log-kinds";
+import {
+  belongsInGroup,
+  eligible,
+  groupHeatHref,
+  KIND_LABELS,
+  singleAnimal,
+  WHO,
+  type AnimalKind,
+  type LogKind,
+} from "./log-kinds";
 import { StepFooter } from "./log-parts";
 
 /**
@@ -32,6 +48,11 @@ import { StepFooter } from "./log-parts";
  * (it shows pressed when all of them are chosen) it takes them back off.
  *
  * A calving is one cow, so the list becomes a single choice and the groups go.
+ *
+ * Ours come first, then customers' cattle under their owner's name. Who is
+ * offered is the `WHO` table in `log-kinds.ts`; when nobody fits the list
+ * says why, and a customer's cow searched for under Heat gets a row that goes
+ * to her breeding group (audit A5, A17).
  */
 
 const SPECIES_GROUP: Readonly<Record<string, string>> = {
@@ -71,15 +92,29 @@ export function WhoStep({
 
   const [search, setSearch] = useState("");
   const single = singleAnimal(kind);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
   // A customer's cow by her owner's last name: "Waller 52" (Eli, 2026-12-01).
-  const label = useAnimalLabel(propertyId);
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
+  const ownerOf = useMemo(() => {
+    const names = new Map(contacts.map((contact) => [contact.id, contact.name]));
+    return (animal: Animal): string | undefined =>
+      animal.ownership !== "client"
+        ? undefined
+        : ((animal.ownerId === undefined ? undefined : names.get(animal.ownerId)) ??
+          "Owner not recorded");
+  }, [contacts]);
 
+  // Ours first, then each owner's bunch, by name within each.
   const candidates = useMemo(
     () =>
       animals
         .filter((animal) => eligible(kind, animal))
-        .sort((left, right) => label(left).localeCompare(label(right))),
-    [animals, kind, label],
+        .sort(
+          (left, right) =>
+            (ownerOf(left) ?? "").localeCompare(ownerOf(right) ?? "") ||
+            label(left).localeCompare(label(right)),
+        ),
+    [animals, kind, label, ownerOf],
   );
 
   // Fixed for the render, so a calf a day short of a year cannot change class
@@ -160,14 +195,20 @@ export function WhoStep({
   }, [single, candidates, assignments, zones, classes]);
 
   const needle = search.trim().toLowerCase();
-  const shown =
+  const matches = (animal: Animal) =>
+    [
+      animal.name,
+      animal.tagNumber,
+      label(animal),
+      ownerOf(animal),
+      ...(zonesByAnimal.get(animal.id) ?? []),
+    ].some((value) => value?.toLowerCase().includes(needle) === true);
+  const shown = needle === "" ? candidates : candidates.filter(matches);
+  // Customers' cows somebody typed for under Heat: not on this list, so say where they go.
+  const elsewhere =
     needle === ""
-      ? candidates
-      : candidates.filter((animal) =>
-          [animal.name, animal.tagNumber, ...(zonesByAnimal.get(animal.id) ?? [])].some(
-            (value) => value?.toLowerCase().includes(needle) === true,
-          ),
-        );
+      ? []
+      : animals.filter((animal) => belongsInGroup(kind, animal) && matches(animal));
 
   const chosen = new Set(selected);
 
@@ -189,6 +230,7 @@ export function WhoStep({
   }
 
   const count = selected.length;
+  const fade = useScrollFade<HTMLDivElement>();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -208,6 +250,8 @@ export function WhoStep({
           <div
             role="group"
             aria-label="Quick groups"
+            ref={fade.ref}
+            style={fade.style}
             className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
           >
             {groups.map((group) => {
@@ -247,16 +291,19 @@ export function WhoStep({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-rule bg-panel md:overflow-visible md:rounded-density md:border">
-        {candidates.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted">
-            Nobody on the place can take a {KIND_LABELS[kind].toLowerCase()}.
-          </p>
-        ) : shown.length === 0 ? (
+        {candidates.length === 0 && elsewhere.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted">{WHO[kind as AnimalKind].empty}</p>
+        ) : shown.length === 0 && elsewhere.length === 0 ? (
           <p className="px-4 py-6 text-sm text-muted">Nobody matches “{search.trim()}”.</p>
         ) : (
           <ul aria-label="Animals">
             {shown.map((animal, index) => {
               const on = chosen.has(animal.id);
+              const owner = ownerOf(animal);
+              const heading =
+                owner !== undefined && (index === 0 || ownerOf(shown[index - 1]!) !== owner)
+                  ? owner
+                  : undefined;
               const cls = classOf(animal);
               const line = [
                 ...(zonesByAnimal.get(animal.id) ?? []),
@@ -268,6 +315,9 @@ export function WhoStep({
                 .join(" · ");
               return (
                 <li key={animal.id} className={index === 0 ? "" : "border-t border-rule"}>
+                  {heading === undefined ? null : (
+                    <p className="gf-label border-b border-rule bg-canvas px-4 py-1.5">{heading}</p>
+                  )}
                   <button
                     type="button"
                     aria-pressed={on}
@@ -298,6 +348,22 @@ export function WhoStep({
                 </li>
               );
             })}
+            {elsewhere.map((animal) => (
+              <li key={animal.id} className="border-t border-rule first:border-t-0">
+                <Link
+                  href={groupHeatHref(animal.id)}
+                  className="flex min-h-[58px] w-full items-center gap-3 px-4 py-1.5 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="truncate font-semibold text-ink">{label(animal)}</span>
+                    <span className="text-sm text-muted">
+                      A customer’s cow. Log her heat in the breeding group.
+                    </span>
+                  </span>
+                  <ArrowRight aria-hidden size={18} className="shrink-0 text-action" />
+                </Link>
+              </li>
+            ))}
           </ul>
         )}
       </div>

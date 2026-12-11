@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button, Checkbox, Select, TextInput, useToast, toOptions } from "@galaxy-farm/ui";
-import { animalSchema, displayName, type Animal, type SafetyLevel } from "@galaxy-farm/core";
+import { animalSchema, type Animal, type AnimalLabel, type SafetyLevel } from "@galaxy-farm/core";
 import {
   CALF_VIGOR,
   CALVING_EASE,
@@ -164,6 +164,7 @@ export function CalvingDetails({
             outcome={result}
             dam={dam}
             damName={label(dam)}
+            label={label}
             onDamLevel={async (level) => {
               await animalsApi.update(dam.id, {
                 safetyLevel: level,
@@ -182,7 +183,7 @@ export function CalvingDetails({
   return (
     <DetailsForm
       title="Calving"
-      who={damLabel ?? (dam === undefined ? whoLine(animals) : label(dam))}
+      who={damLabel ?? (dam === undefined ? whoLine(animals, label) : label(dam))}
       onSubmit={() => void submit()}
       submitLabel="Save calving"
       busy={busy}
@@ -287,12 +288,14 @@ function AfterCalving({
   outcome,
   dam,
   damName,
+  label,
   onDamLevel,
 }: {
   readonly outcome: CalvingOutcome;
   readonly dam: Animal;
   /** The cow as the screen names her, with her owner's name for a customer's cow. */
   readonly damName: string;
+  readonly label: AnimalLabel;
   readonly onDamLevel: (level: SafetyLevel) => Promise<void>;
 }) {
   const [done, setDone] = useState(false);
@@ -305,7 +308,7 @@ function AfterCalving({
           href={animalHref(outcome.calf)}
           className="inline-flex min-h-target items-center justify-center font-medium text-action underline-offset-2 hover:underline"
         >
-          Open {displayName(outcome.calf)}
+          Open {label(outcome.calf)}
         </Link>
       )}
       {suggested === undefined || suggested <= dam.safetyLevel || done ? null : (

@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 
 import type { NotificationSetting } from "@galaxy-farm/core";
+import { ReadState } from "@galaxy-farm/ui";
 
 import { NotificationsScreen } from "@/app/(admin)/admin/settings/_components/notifications-screen";
 import { SettingsFrame } from "@/app/(admin)/admin/settings/_components/settings-frame";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
 import { settingsFor } from "@/lib/notification-prefs";
@@ -30,7 +32,7 @@ export default async function SettingsNotificationsPage() {
 
   let pushDevices: readonly PushDevice[] = [];
   let settings: readonly NotificationSetting[] = [];
-  let unavailable: string | undefined;
+  let unavailable = false;
   try {
     [pushDevices, settings] = await withDeadline(
       Promise.all([listPushDevices(actor.id), settingsFor(actor.propertyId, actor.id)]),
@@ -38,13 +40,12 @@ export default async function SettingsNotificationsPage() {
     );
   } catch (error) {
     console.error("[settings:notifications]", error);
-    unavailable =
-      "Could not reach the database, so your notification settings are not here. Everything else on this page is read from this device and is unaffected.";
+    unavailable = true;
   }
 
   return (
     <SettingsFrame title="Notifications">
-      {unavailable === undefined ? (
+      {!unavailable ? (
         <NotificationsScreen
           actorId={actor.id}
           devices={pushDevices}
@@ -52,7 +53,7 @@ export default async function SettingsNotificationsPage() {
           {...(push.ok ? { publicKey: push.publicKey } : { pushUnavailable: true })}
         />
       ) : (
-        <p className="text-sm text-danger">{unavailable}</p>
+        <ReadState state="failed" what="your notification settings" retry={<TryAgain />} isEmpty />
       )}
     </SettingsFrame>
   );

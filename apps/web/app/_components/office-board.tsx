@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
-import { Button } from "@galaxy-farm/ui";
+import { Button, ReadState } from "@galaxy-farm/ui";
 
 import { addOfficeNote, pinOfficeNote, wipeOfficeNote } from "@/app/(breeder)/breeder/_actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import type { OfficeNote } from "@/lib/office-store";
 
 /**
@@ -14,13 +15,18 @@ import type { OfficeNote } from "@/lib/office-store";
  * board can be written back.
  */
 
-function when(date: Date): string {
+/**
+ * When a note went up, in the farm's zone. Without it the device's own zone is
+ * used, which is what made the server and the browser disagree (audit A27).
+ */
+export function when(date: Date, timeZone?: string): string {
   return new Date(date).toLocaleString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone,
   });
 }
 
@@ -28,11 +34,14 @@ export function OfficeBoard({
   notes,
   unavailable = false,
   titled = true,
+  timeZone,
 }: {
   readonly notes: readonly OfficeNote[];
   readonly unavailable?: boolean;
   /** False where the surrounding card already names the board, so it is not said twice. */
   readonly titled?: boolean;
+  /** The farm's zone for the note times. Pass it wherever the server draws the board. */
+  readonly timeZone?: string | undefined;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -121,11 +130,14 @@ export function OfficeBoard({
         </p>
       )}
 
-      {unavailable ? (
-        <p className="text-density text-danger">The board could not be read just now.</p>
-      ) : notes.length === 0 ? (
-        <p className="text-density text-muted">Nothing on the board.</p>
-      ) : (
+      <ReadState
+        compact
+        state={unavailable ? "failed" : "ready"}
+        what="the board"
+        retry={<TryAgain />}
+        isEmpty={notes.length === 0}
+        empty={<p className="text-density text-muted">Nothing on the board.</p>}
+      >
         <ul className="flex flex-col gap-2">
           {notes.map((note) => (
             <li
@@ -146,7 +158,7 @@ export function OfficeBoard({
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <span className="text-sm text-muted">
                   {note.byName === undefined ? "" : `${note.byName} · `}
-                  {when(note.createdAt)}
+                  {when(note.createdAt, timeZone)}
                 </span>
                 <span className="flex flex-wrap items-center gap-4">
                   <Button
@@ -178,7 +190,7 @@ export function OfficeBoard({
             </li>
           ))}
         </ul>
-      )}
+      </ReadState>
     </section>
   );
 }

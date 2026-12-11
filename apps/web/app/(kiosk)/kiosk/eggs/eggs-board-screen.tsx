@@ -9,7 +9,7 @@ import { dayKey, type Ulid } from "@galaxy-farm/core";
 import type { EggLog, Flock } from "@galaxy-farm/module-poultry";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
-import { logKioskEggs } from "@/app/(kiosk)/kiosk/_actions";
+import { logKioskEggs, removeKioskEggs, type KioskResult } from "@/app/(kiosk)/kiosk/_actions";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { EggReturn } from "@/lib/chores";
 import { MAX_KIOSK_EGG_COUNT } from "@/lib/kiosk-limits";
@@ -21,6 +21,10 @@ import { useRecords } from "@/lib/local/use-records";
  * How many, and nothing else. Count the basket up with the big buttons, log
  * it once — one row for the whole collection, no color and no size, because
  * a log that asks for either at the coop is a log nobody keeps up.
+ *
+ * A count can be taken back (audit E6): the toast after logging offers Undo,
+ * and today's collections are listed under the buttons with Remove beside
+ * each, so a miscount is fixed where it was made.
  *
  * Opened on its own from the boards, or straight from ticking off the egg
  * round anywhere a chore is ticked; then `returnTo` names that screen, back
@@ -40,6 +44,20 @@ function closeHiveFrame() {
 }
 
 const STEPS = [1, 6, 12] as const;
+
+const eggs = (count: number) => `${count} ${count === 1 ? "egg" : "eggs"}`;
+
+/** The request itself never arrived, as a result the screen can show. */
+const unreachable = (): KioskResult => ({
+  ok: false,
+  error: "Could not reach the farm. Try again in a moment.",
+});
+
+type Collection = {
+  readonly id: string;
+  readonly total: number;
+  readonly flockId?: Ulid | undefined;
+};
 
 export function EggsBoardScreen({
   propertyId,
@@ -69,10 +87,11 @@ export function EggsBoardScreen({
   const selected = flockId ?? activeFlocks[0]?.id;
 
   const today = dayKey(new Date());
-  const todayTotal = logs
+  const todays = logs
     .filter((log) => dayKey(log.collectedOn) === today)
     .filter((log) => selected === undefined || log.flockId === selected)
-    .reduce((sum, log) => sum + log.total, 0);
+    .sort((a, b) => b.collectedOn.getTime() - a.collectedOn.getTime());
+  const todayTotal = todays.reduce((sum, log) => sum + log.total, 0);
   const weekStart = dayKey(new Date(Date.now() - 6 * 86_400_000));
   const weekTotal = logs
     .filter((log) => dayKey(log.collectedOn) >= weekStart)
@@ -94,12 +113,56 @@ export function EggsBoardScreen({
         show({ message: result.error, tone: "danger" });
         return;
       }
-      show({ message: `Logged ${count} ${count === 1 ? "egg" : "eggs"}.` });
+      const logged = result.id === undefined ? undefined : { id: result.id, total: count };
+      // crud-guard: allow-unconfirmed — Undo of the collection just logged; a tombstone the owner can restore
+      const takeBack = logged === undefined ? undefined : () => remove(logged, false);
+      show({
+        message: `Logged ${eggs(count)}.`,
+        ...(takeBack === undefined ? {} : { action: { label: "Undo", onAct: takeBack } }),
+      });
       setCount(0);
       if (returnTo === "hive") closeHiveFrame();
       else if (returnTo !== undefined) router.push(returnTo);
       await syncNow();
     });
+  }
+
+  /*
+   * Not in the transition above: the toast's Undo outlives this screen when
+   * logging hands back to the board it was opened from.
+   */
+  function remove(collection: Collection, undoable: boolean) {
+    // crud-guard: allow-unconfirmed — a tombstone: the toast offers Undo and the owner can restore it from Trash
+    void removeKioskEggs({ id: collection.id })
+      .catch(unreachable)
+      .then(async (result) => {
+        if (!result.ok) {
+          show({ message: result.error, tone: "danger" });
+          return;
+        }
+        show({
+          message: `Removed ${eggs(collection.total)}.`,
+          // Removed from the list by mistake: the same count goes back on.
+          ...(undoable ? { action: { label: "Undo", onAct: () => logAgain(collection) } } : {}),
+        });
+        await syncNow();
+      });
+  }
+
+  function logAgain(collection: Collection) {
+    void logKioskEggs({
+      ...(collection.flockId === undefined ? {} : { flockId: collection.flockId }),
+      count: collection.total,
+    })
+      .catch(unreachable)
+      .then(async (result) => {
+        if (!result.ok) {
+          show({ message: result.error, tone: "danger" });
+          return;
+        }
+        show({ message: `Logged ${eggs(collection.total)} again.` });
+        await syncNow();
+      });
   }
 
   return (
@@ -169,12 +232,43 @@ export function EggsBoardScreen({
             onClick={logCount}
             className="gf-kiosk-egg-log"
           >
-            {pending
-              ? "Logging…"
-              : count === 0
-                ? "Count the eggs first"
-                : `Log ${count} ${count === 1 ? "egg" : "eggs"}`}
+            {pending ? "Logging…" : count === 0 ? "Count the eggs first" : `Log ${eggs(count)}`}
           </button>
+
+          {todays.length === 0 ? null : (
+            <section aria-label="Today's collections" className="flex flex-col gap-2">
+              <h2 className="text-density font-semibold text-muted">Today&apos;s collections</h2>
+              <ul className="flex flex-col divide-y divide-rule border border-rule bg-panel">
+                {todays.map((log) => {
+                  const at = log.collectedOn.toLocaleTimeString("en-US", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <li key={log.id} className="flex items-center justify-between gap-3 pl-4">
+                      <span className="text-density text-ink">
+                        <span className="font-semibold tabular-nums">{log.total}</span> at {at}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          // crud-guard: allow-unconfirmed — a tombstone, with Undo on the toast right after
+                          remove(log, true)
+                        }
+                        className="min-h-16 px-4 text-density font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        Remove
+                        <span className="sr-only">
+                          {" "}
+                          {eggs(log.total)} logged at {at}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </PageBody>

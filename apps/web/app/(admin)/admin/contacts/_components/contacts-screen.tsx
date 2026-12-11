@@ -20,6 +20,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashSearch,
+  useScrollFade,
 } from "@galaxy-farm/ui";
 import {
   CONTACT_TAGS,
@@ -448,6 +449,8 @@ export function ContactsScreen({
     // is a control that teaches people to ignore the row.
     ...(untagged.length === 0 ? [] : [{ key: UNTAGGED, label: `Untagged ${untagged.length}` }]),
   ];
+  const fade = useScrollFade<HTMLDivElement>();
+  const jumpFade = useScrollFade<HTMLElement>();
 
   return (
     <div>
@@ -503,6 +506,8 @@ export function ContactsScreen({
         {/* One row that scrolls sideways on a phone, because a row that wraps
             pushes the list down. Pressing the chip already on clears it. */}
         <div
+          ref={fade.ref}
+          style={fade.style}
           role="group"
           aria-label="Filter by tag"
           className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
@@ -553,6 +558,8 @@ export function ContactsScreen({
 
         {loading || shown.length <= JUMP_FROM ? null : (
           <nav
+            ref={jumpFade.ref}
+            style={jumpFade.style}
             aria-label="Jump to a letter"
             className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
           >

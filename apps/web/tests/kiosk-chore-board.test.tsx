@@ -166,7 +166,7 @@ describe("Today's Chores on a kiosk", () => {
     // Where it happens rides the row itself.
     expect(row).toHaveTextContent("North pasture");
     // And so does being late — due at eight, read at nine.
-    expect(row).toHaveTextContent("late");
+    expect(row).toHaveTextContent("Late");
   });
 
   it("names the animal a chore is about, not just the pen it stands in", () => {

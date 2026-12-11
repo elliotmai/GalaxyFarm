@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 
-import { Button, PlusIcon, StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
+import {
+  Button,
+  PlusIcon,
+  StatusChip,
+  type StatusKind,
+  type Tone,
+  useScrollFade,
+} from "@galaxy-farm/ui";
 
 /**
  * The small parts every Land screen is built from — pastures, the property
@@ -158,8 +165,11 @@ export function ChipGroup({
   readonly onChange: (key: string) => void;
   readonly trailing?: ReactNode;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="group"
       aria-label={label}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
@@ -191,6 +201,17 @@ export function ChipGroup({
     </div>
   );
 }
+
+/**
+ * A filter row with the screen's Add button beside it.
+ *
+ * On a phone the button has its own line above and the chips get the full
+ * width. Side by side, the chips scrolled out of sight at the button's edge
+ * and a tap aimed at the last one landed on the button (audit A8, A18).
+ */
+export const FILTER_BAR_CLASS =
+  "flex flex-col-reverse items-end gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-density";
+export const FILTER_BAR_CHIPS_CLASS = "w-full min-w-0 sm:w-auto sm:flex-1";
 
 /**
  * What is on, whenever anything is.

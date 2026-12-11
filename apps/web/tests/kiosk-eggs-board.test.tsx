@@ -17,7 +17,12 @@ import type { EggReturn } from "../lib/chores.js";
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
 const COOP = "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid;
 
-const calls = vi.hoisted(() => ({ logged: [] as unknown[], pushed: [] as string[] }));
+const calls = vi.hoisted(() => ({
+  logged: [] as unknown[],
+  removed: [] as unknown[],
+  pushed: [] as string[],
+  eggLogs: [] as unknown[],
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (href: string) => calls.pushed.push(href) }),
@@ -29,7 +34,9 @@ vi.mock("@/lib/local/use-records", () => ({
     records:
       store === "flocks"
         ? [{ id: COOP, propertyId: PROPERTY, name: "Main coop", active: true }]
-        : [],
+        : store === "eggLogs"
+          ? calls.eggLogs
+          : [],
     loading: false,
   }),
 }));
@@ -43,6 +50,10 @@ vi.mock("@/app/(kiosk)/kiosk/_components/kiosk-weather", () => ({ KioskWeather: 
 vi.mock("@/app/(kiosk)/kiosk/_actions", () => ({
   logKioskEggs: async (input: unknown) => {
     calls.logged.push(input);
+    return { ok: true, id: "01ARZ3NDEKTSV4RRFFQ69G5E99" };
+  },
+  removeKioskEggs: async (input: unknown) => {
+    calls.removed.push(input);
     return { ok: true };
   },
 }));
@@ -52,7 +63,9 @@ const { EggsBoardScreen } = await import("../app/(kiosk)/kiosk/eggs/eggs-board-s
 
 beforeEach(() => {
   calls.logged = [];
+  calls.removed = [];
   calls.pushed = [];
+  calls.eggLogs = [];
 });
 
 function view(returnTo?: EggReturn) {
@@ -83,6 +96,37 @@ describe("Egg Quick-Entry", () => {
     expect(calls.logged).toEqual([{ flockId: COOP, count: 13 }]);
     // Opened from the boards, it stays put for the next coop.
     expect(calls.pushed).toEqual([]);
+  });
+
+  it("offers Undo after logging, which takes that collection back", async () => {
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add 6" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log 6 eggs" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(calls.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5E99" }]);
+    expect(await screen.findByText("Removed 6 eggs.")).toBeInTheDocument();
+  });
+
+  it("lists today's collections, each with Remove", async () => {
+    calls.eggLogs = [
+      {
+        id: "01ARZ3NDEKTSV4RRFFQ69G5E01",
+        propertyId: PROPERTY,
+        flockId: COOP,
+        total: 7,
+        collectedOn: new Date(),
+      },
+    ];
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /^Remove 7 eggs logged at/ }));
+
+    expect(calls.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5E01" }]);
+    // Removed by mistake: Undo logs the same count again.
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(calls.logged).toEqual([{ flockId: COOP, count: 7 }]);
   });
 
   it("hands back to the chore board it was opened from", async () => {

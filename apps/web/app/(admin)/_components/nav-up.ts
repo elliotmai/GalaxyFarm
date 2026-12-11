@@ -154,9 +154,9 @@ const TAB_PARENTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Chores is a board Today links to ("Open chores", "All chores"), and it is
- * also one of the gear's tabs. Opened from the gear it goes back there; opened
- * any other way (the link on Today, a bookmark) it goes back to Today.
+ * Chores is one of Today's tabs, and Settings keeps a row that opens it.
+ * Opened from the gear it goes back there; opened any other way (the tab, the
+ * link on Today, a bookmark) it goes back to Today.
  */
 const CHORES_HREF = "/admin/chores";
 

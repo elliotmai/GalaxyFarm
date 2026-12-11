@@ -21,7 +21,7 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { displayName, encodeUlid, type Animal, type Ulid } from "@galaxy-farm/core";
+import { encodeUlid, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
   breedingRecordSchema,
@@ -39,6 +39,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * What the herd is being bred toward (spec §5.2, issue #20).
  *
@@ -67,6 +68,7 @@ export function CattleRoadmapScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: goals } = useRecords<GeneticGoal>("geneticGoals", query);
@@ -176,7 +178,7 @@ export function CattleRoadmapScreen({
     const dam = plan.damId === undefined ? undefined : byId.get(plan.damId);
     const confirmed = await confirmDelete({
       tier: plan.planStatus === "realized" ? "elevated" : "standard",
-      recordName: `${dam === undefined ? (plan.damCriteria ?? "an unnamed dam") : displayName(dam)} · ${plan.method}`,
+      recordName: `${dam === undefined ? (plan.damCriteria ?? "an unnamed dam") : label(dam)} · ${plan.method}`,
       entity: "planned mating",
       dependents:
         plan.planStatus === "realized"
@@ -210,7 +212,7 @@ export function CattleRoadmapScreen({
 
   const damName = (plan: PlannedMating) => {
     const dam = plan.damId === undefined ? undefined : byId.get(plan.damId);
-    return dam === undefined ? (plan.damCriteria ?? "A dam not yet chosen") : displayName(dam);
+    return dam === undefined ? (plan.damCriteria ?? "A dam not yet chosen") : label(dam);
   };
   const strawOf = (plan: PlannedMating) =>
     plan.semenInventoryId === undefined
@@ -343,7 +345,13 @@ export function CattleRoadmapScreen({
       </div>
 
       {planning ? (
-        <AddPlan dams={dams} straws={straws} api={plansApi} onClose={() => setPlanning(false)} />
+        <AddPlan
+          dams={dams}
+          straws={straws}
+          label={label}
+          api={plansApi}
+          onClose={() => setPlanning(false)}
+        />
       ) : null}
       {addingGoal ? <AddGoal api={goalsApi} onClose={() => setAddingGoal(false)} /> : null}
 
@@ -518,11 +526,13 @@ function AddGoal({
 function AddPlan({
   dams,
   straws,
+  label,
   api,
   onClose,
 }: {
   readonly dams: readonly Animal[];
   readonly straws: readonly SemenInventory[];
+  readonly label: AnimalLabel;
   readonly api: ReturnType<typeof useMutations<PlannedMating>>;
   readonly onClose: () => void;
 }) {
@@ -600,7 +610,7 @@ function AddPlan({
           value={damId}
           onChange={(event) => setDamId(event.target.value)}
           placeholder="Not decided yet"
-          options={dams.map((animal) => ({ value: animal.id, label: displayName(animal) }))}
+          options={dams.map((animal) => ({ value: animal.id, label: label(animal) }))}
         />
         <TextInput
           label="…or what kind"

@@ -14,6 +14,7 @@ import {
   TextArea,
   TextInput,
   useConfirmDelete,
+  useScrollFade,
   useToast,
 } from "@galaxy-farm/ui";
 import {
@@ -125,6 +126,7 @@ export function CalendarScreen({
 }) {
   const query = { propertyId };
   const gestationDays = useGestationDays(propertyId);
+  const fade = useScrollFade<HTMLDivElement>();
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -348,6 +350,8 @@ export function CalendarScreen({
         </div>
 
         <div
+          ref={fade.ref}
+          style={fade.style}
           className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
           role="group"
           aria-label="Which view of the calendar"
@@ -620,10 +624,13 @@ function ModuleFilter({
   readonly selected: readonly CalendarModule[];
   readonly onChange: (next: readonly CalendarModule[]) => void;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   if (available.length < 2) return null;
 
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
       role="group"
       aria-label="Filter by module"

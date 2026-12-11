@@ -18,6 +18,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * A note or a photo, on one animal or several.
  *
@@ -39,6 +40,7 @@ export function NotePhotoDetails(props: DetailsProps) {
 }
 
 function NoteForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const api = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -80,7 +82,7 @@ function NoteForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
   return (
     <DetailsForm
       title="Note"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       switcher={<KindSwitch kind={kind} options={SWITCH} onKind={onKind} />}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}
@@ -99,6 +101,7 @@ function NoteForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
 }
 
 function PhotoForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const [files, setFiles] = useState<readonly File[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -140,7 +143,7 @@ function PhotoForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Deta
   return (
     <DetailsForm
       title="Photo"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       switcher={<KindSwitch kind={kind} options={SWITCH} onKind={onKind} />}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}

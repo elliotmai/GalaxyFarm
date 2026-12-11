@@ -316,6 +316,28 @@ export function noteRows(animal: Pick<Animal, "notes">): TimelineRow[] {
   return rows;
 }
 
+/** A death as a line of History: the day, and the cause when one was given. */
+export function deathRows(
+  animal: Pick<Animal, "diedOn" | "causeOfDeath">,
+  onSelect?: () => void,
+): TimelineRow[] {
+  if (animal.diedOn === undefined) return [];
+  const day = animal.diedOn.toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return [
+    {
+      key: "death",
+      date: animal.diedOn,
+      title: "Died",
+      line: animal.causeOfDeath === undefined ? day : `${day} · ${animal.causeOfDeath}`,
+      ...(onSelect === undefined ? {} : { onSelect, selectLabel: "Edit the date or put back" }),
+    },
+  ];
+}
+
 /** The notes somebody typed by hand, without the Log's dated lines (those are History). */
 export function undatedNotes(animal: Pick<Animal, "notes">): string | undefined {
   const text = (animal.notes ?? "")

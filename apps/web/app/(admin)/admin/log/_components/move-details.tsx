@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 
-import { Select } from "@galaxy-farm/ui";
+import { Check } from "@phosphor-icons/react/dist/ssr";
+
 import {
-  displayNameOr,
   assignmentInSlot,
   conflictingAssignments,
   encodeUlid,
@@ -26,21 +26,23 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { DetailsForm, forCount, whoLine, type DetailsProps } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Moving animals (spec §5.1) — outside and inside, separately.
  *
  * An animal on this farm stands in two places at once: the pen or pasture it
- * lives on, and — some nights — a barn or stall it is shut in. So the form
- * asks for both, each one optional: change the pasture and leave the barn, put
- * her in the barn and leave the pasture, or take her out of the barn with
- * "None". Leaving a choice alone leaves that place as it is.
+ * lives on, and — some nights — a barn or stall it is shut in. The form lists
+ * every place as one row. Picking a pasture moves her outside and leaves the
+ * barn as it is; picking a barn moves her inside and leaves the pasture; "Not
+ * inside" takes her out of the barn. One choice per move, so the two places
+ * are changed in two moves rather than one.
  *
  * Every move goes through `moveToZone`, the one place every move on the farm
  * is decided — the herd screen, the Pen Board and the property map all use
  * it. It closes the assignment for the slot the zone implies and opens a new
  * one, so where a cow was in March survives; and it is a no-op for an animal
- * already standing there, reported rather than written twice. "None" closes
- * the open inside assignment and opens nothing.
+ * already standing there, reported rather than written twice. "Not inside"
+ * closes the open inside assignment and opens nothing.
  *
  * A cow's unweaned calf goes with her (§6 — calves run with their dams until
  * weaning), whether or not it was picked: `withCalvesAtFoot` adds it, and the
@@ -48,13 +50,15 @@ import { DetailsForm, forCount, whoLine, type DetailsProps } from "./log-parts";
  * not be a surprise on the pen board.
  */
 
-/** "" leaves a place alone; `none` (inside only) takes them out of it. */
+/** Nothing picked yet. */
 const KEEP = "";
+/** The "Not inside" row: out of the barn, into no pen. */
 const NONE = "none";
 
 export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
-  const { records: zones } = useRecords<Zone>("zones", query);
+  const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
   const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
   const { records: everyone } = useRecords<Animal>("animals", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
@@ -75,30 +79,41 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
   const outdoors = live.filter((zone) => !zone.indoor);
   const indoors = live.filter((zone) => zone.indoor);
 
-  const [outsideId, setOutsideId] = useState(KEEP);
-  const [insideId, setInsideId] = useState(KEEP);
+  // The one place picked: a zone id, or NONE.
+  const [picked, setPicked] = useState(KEEP);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  const outside = outdoors.find((candidate) => candidate.id === outsideId);
-  const inside = indoors.find((candidate) => candidate.id === insideId);
-  const zoneName = (id: Ulid) => zones.find((zone) => zone.id === id)?.name;
+  const outside = outdoors.find((candidate) => candidate.id === picked);
+  const inside = indoors.find((candidate) => candidate.id === picked);
+  const notInside = picked === NONE;
 
-  // Where a single animal is now, so "leave as is" says what it is leaving.
+  // Where a single animal is now, so its current place is marked in the list.
+  // With a run of animals there is no one "now", so nothing is marked.
   const only = animals.length === 1 ? animals[0] : undefined;
-  const nowIn = (slot: "outside" | "inside") =>
+  const nowOutsideId =
     only === undefined
       ? undefined
-      : zoneName(
-          assignmentInSlot(assignments, only.id, slot, indoorZoneIds)?.zoneId ?? ("" as Ulid),
-        );
-  const nowOutside = nowIn("outside");
-  const nowInside = nowIn("inside");
+      : assignmentInSlot(assignments, only.id, "outside", indoorZoneIds)?.zoneId;
+  const nowInsideId =
+    only === undefined
+      ? undefined
+      : assignmentInSlot(assignments, only.id, "inside", indoorZoneIds)?.zoneId;
+
+  // A move is only worth saving if it lands somewhere new.
+  function isNewPlace(): boolean {
+    if (picked === KEEP) return false;
+    if (!notInside && outside === undefined && inside === undefined) return false;
+    if (only === undefined) return true;
+    if (notInside) return nowInsideId !== undefined;
+    return picked !== nowOutsideId && picked !== nowInsideId;
+  }
+  const canMove = isNewPlace();
 
   async function submit() {
     setError(undefined);
-    if (outside === undefined && inside === undefined && insideId !== NONE) {
-      setError("Choose a new place, outside or inside");
+    if (!canMove) {
+      setError("Pick a new place");
       return;
     }
 
@@ -150,7 +165,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           else changed = true;
         }
 
-        if (insideId === NONE) {
+        if (notInside) {
           const at = new Date();
           const open = conflictingAssignments(assignments, animal.id, "inside", indoorZoneIds);
           for (const entry of open) {
@@ -165,7 +180,11 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           // was asked for, and the calves get a line of their own.
           if (changed) {
             const calf = everyone.find((candidate) => candidate.id === member.animalId);
-            followers.push(calf === undefined ? "a calf" : displayNameOr(calf, "a calf"));
+            followers.push(
+              calf === undefined || (calf.name === undefined && calf.tagNumber === undefined)
+                ? "a calf"
+                : label(calf),
+            );
           }
           continue;
         }
@@ -176,7 +195,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
       const where = [
         outside?.name,
         inside === undefined ? undefined : `inside ${inside.name}`,
-        insideId === NONE ? "out of the barn" : undefined,
+        notInside ? "out of the barn" : undefined,
       ]
         .filter((part) => part !== undefined)
         .join(", ");
@@ -200,53 +219,95 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
   return (
     <DetailsForm
       title="Move"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       onSubmit={() => void submit()}
       submitLabel={`Move ${forCount(animals.length)}`}
+      submitDisabled={!canMove}
+      disabledReason="Pick a new place"
       busy={busy}
       error={error}
     >
-      <Select
-        label="Outside"
-        value={outsideId}
-        onChange={(event) => setOutsideId(event.target.value)}
-        options={[
-          {
-            value: KEEP,
-            label: nowOutside === undefined ? "Leave as is" : `Leave as is — ${nowOutside}`,
-          },
-          ...outdoors.map((entry) => ({
-            value: entry.id,
-            label: `${entry.name}${entry.resting ? " · resting" : ""}`,
-          })),
-        ]}
-      />
+      <ul aria-label="Places" className="flex flex-col gap-2">
+        {/* Not inside is always a choice, so taking her out of the barn is one tap. */}
+        <PlaceRow
+          name="Not inside"
+          detail="Out of the barn or stall"
+          picked={picked === NONE}
+          current={only !== undefined && nowInsideId === undefined}
+          onPick={() => setPicked(NONE)}
+        />
+        {live.map((zone) => (
+          <PlaceRow
+            key={zone.id}
+            name={zone.name}
+            detail={[zone.indoor ? "Inside" : "Outside", zone.resting ? "resting" : undefined]
+              .filter((part) => part !== undefined)
+              .join(" · ")}
+            picked={picked === zone.id}
+            current={
+              only !== undefined &&
+              (zone.indoor ? zone.id === nowInsideId : zone.id === nowOutsideId)
+            }
+            onPick={() => setPicked(zone.id)}
+          />
+        ))}
+      </ul>
+
       {/* Resting pastures challenge a move (§5.1) — said, not refused. */}
       {outside?.resting === true ? (
-        <p className="-mt-2 text-sm text-danger">{outside.name} is resting.</p>
+        <p className="text-sm text-danger">{outside.name} is resting.</p>
       ) : null}
-
-      {/* Always offered, so the choice is visible before any barn exists —
-          with a pointer to where a pen is marked as inside. */}
-      <Select
-        label="Inside"
-        hint={
-          indoors.length === 0
-            ? "No inside pens yet — mark a barn or stall as Inside in Farm, then Pastures."
-            : "Optional — a barn or stall for tonight. None takes them out."
-        }
-        value={insideId}
-        onChange={(event) => setInsideId(event.target.value)}
-        options={[
-          {
-            value: KEEP,
-            label:
-              only === undefined ? "Leave as is" : `Leave as is — ${nowInside ?? "not inside"}`,
-          },
-          { value: NONE, label: "None — not inside" },
-          ...indoors.map((entry) => ({ value: entry.id, label: entry.name })),
-        ]}
-      />
+      {/* Said only once the places have loaded: before that, zero rows is not a fact. */}
+      {zonesLoading || outdoors.length > 0 ? null : (
+        <p className="text-sm text-muted">No pastures yet. Add them in Farm, then Pastures.</p>
+      )}
+      {zonesLoading || indoors.length > 0 ? null : (
+        <p className="text-sm text-muted">
+          No inside pens yet — mark a barn or stall as Inside in Farm, then Pastures.
+        </p>
+      )}
     </DetailsForm>
+  );
+}
+
+/**
+ * One place on the list: a large row, ticked when it is the one picked, and
+ * marked "where she is now" when it is where the animal already is. The tick
+ * and the words carry the state, not the colour alone.
+ */
+function PlaceRow({
+  name,
+  detail,
+  picked,
+  current,
+  onPick,
+}: {
+  readonly name: string;
+  readonly detail: string;
+  readonly picked: boolean;
+  readonly current: boolean;
+  readonly onPick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={picked}
+        onClick={onPick}
+        className={[
+          "flex min-h-14 w-full items-center justify-between gap-3 rounded-density border px-4 py-3 text-left",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+          picked ? "border-action bg-raised" : "border-rule bg-panel hover:border-edge",
+        ].join(" ")}
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-semibold text-ink">{name}</span>
+          <span className="text-sm text-muted">{current ? `${detail} · now here` : detail}</span>
+        </span>
+        {picked ? (
+          <Check aria-hidden size={20} weight="bold" className="shrink-0 text-action" />
+        ) : null}
+      </button>
+    </li>
   );
 }

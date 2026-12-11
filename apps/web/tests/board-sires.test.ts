@@ -192,7 +192,7 @@ describe("findCow by any name she goes by (Eli, 2026-12-03)", () => {
     const names = namesFor([
       { id: "01ARZ3NDEKTSV4RRFFQ69G5A99" as Ulid, name: "Edwin Waller", lastName: "Waller" },
     ]);
-    expect(names(philly)[0]).toBe("Philly");
+    expect(names(philly)[0]).toBe("Waller Philly");
     for (const said of ["philly", "paisley", "green 75", "waller paisley 75", "waller 75", "75"]) {
       expect([said, findCow([philly], names, said)]).toEqual([said, { cow: philly }]);
     }

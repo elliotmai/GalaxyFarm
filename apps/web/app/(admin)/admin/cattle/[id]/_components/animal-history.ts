@@ -1,4 +1,11 @@
-import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
+import {
+  labelerFor,
+  type Animal,
+  type AnimalLabel,
+  type Ulid,
+  type Zone,
+  type ZoneAssignment,
+} from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   awaitingCalving,
@@ -19,7 +26,9 @@ import type { Tone } from "@galaxy-farm/ui";
 
 import { facts } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { dueLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
-import { animalTitle } from "@/lib/animal-slug";
+
+/** Names with nobody's owner on file: our own cattle, and what has no owner to say. */
+const NAMED_BY_NAME_AND_TAG = labelerFor([]);
 
 /**
  * What is coming for one animal, and everything that has happened to her, as
@@ -53,6 +62,8 @@ export interface TimelineInputs {
   readonly heats: readonly HeatRecord[];
   /** The farm's gestation setting. Optional: horses and pets pass nothing. */
   readonly gestationDays?: number;
+  /** How a cow is named in the timeline (decision 68). Optional: nothing else is named here. */
+  readonly label?: AnimalLabel;
   readonly now: Date;
 }
 
@@ -68,7 +79,7 @@ function capitalize(value: string): string {
 function sireOf(record: BreedingRecord, input: TimelineInputs): string | undefined {
   if (record.bullId !== undefined) {
     const bull = input.animals.find((entry) => entry.id === record.bullId);
-    if (bull !== undefined) return animalTitle(bull);
+    if (bull !== undefined) return (input.label ?? NAMED_BY_NAME_AND_TAG)(bull);
   }
   if (record.sireExternalId !== undefined) {
     const outsider = input.outsiders.find((entry) => entry.id === record.sireExternalId);
@@ -235,7 +246,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
       rows.push({
         key: `breeding:${record.id}`,
         date: record.date,
-        title: `Bred ${dam === undefined ? "a cow" : animalTitle(dam)}`,
+        title: `Bred ${dam === undefined ? "a cow" : (input.label ?? NAMED_BY_NAME_AND_TAG)(dam)}`,
         line: facts(formatDate(record.date), record.method),
       });
     }
@@ -270,7 +281,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
         title: "Born",
         line: facts(
           formatDate(record.date),
-          dam === undefined ? undefined : `out of ${animalTitle(dam)}`,
+          dam === undefined ? undefined : `out of ${(input.label ?? NAMED_BY_NAME_AND_TAG)(dam)}`,
         ),
       });
     }

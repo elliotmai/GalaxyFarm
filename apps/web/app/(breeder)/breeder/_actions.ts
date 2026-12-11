@@ -11,12 +11,14 @@ import {
   breederMarkBred,
   breederPlanBull,
   breederTickFeeding,
+  breederUndoHeat,
 } from "@/lib/breeder-store";
 import {
   addNote,
   breederLinkName,
   logHay,
   pinNote,
+  takeBackHay,
   unwipeNote,
   wipeNote,
 } from "@/lib/office-store";
@@ -30,7 +32,11 @@ import { findUser } from "@/lib/user-store";
  */
 
 export type BreederActionResult =
-  { readonly ok: true } | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: true;
+      /** The record just written, when it can be taken back. */ readonly id?: string;
+    }
+  | { readonly ok: false; readonly error: string };
 
 const REFUSED = "This link no longer works. Ask for a new one.";
 
@@ -67,7 +73,7 @@ export async function logHeat(input: {
   animalId: string;
   standing: boolean;
   at?: string;
-}): Promise<BreederActionResult> {
+}): Promise<BreederActionResult & { readonly id?: string }> {
   const who = await breeder();
   if (who === undefined) return { ok: false, error: REFUSED };
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
@@ -77,6 +83,23 @@ export async function logHeat(input: {
     animalId: input.animalId,
     observedAt: when(input.at),
     standing: input.standing === true,
+  });
+  revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
+  // The id is what the confirmation's Undo hands back.
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.reason };
+}
+
+/** The Undo on "standing heat logged": takes back a heat logged a moment ago. */
+export async function undoHeat(input: { heatId: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.heatId)) return { ok: false, error: "That heat is not on file." };
+  const result = await breederUndoHeat({
+    propertyId: who.actor.propertyId,
+    deviceId: who.deviceId,
+    by: who.actor.id,
+    heatId: input.heatId,
   });
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");
@@ -258,6 +281,20 @@ export async function logHayDelivery(input: {
         ? {}
         : { vendorContactId: input.vendorContactId as Ulid }),
     },
+    new Date(),
+  );
+  refreshOffice();
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.reason };
+}
+
+/** Undo for a load of hay just put in on the office screen. */
+export async function undoHayDelivery(input: { id: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That load is not on file." };
+  // crud-guard: allow-unconfirmed — this is the Undo for a load put in a moment ago
+  const result = await takeBackHay(
+    { propertyId: who.actor.propertyId, deviceId: who.deviceId, id: input.id as Ulid },
     new Date(),
   );
   refreshOffice();

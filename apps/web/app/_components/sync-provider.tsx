@@ -11,7 +11,13 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { loadCursors, saveCursors, verifyCursors } from "@/lib/local/cursors";
+import {
+  loadCaughtUp,
+  loadCursors,
+  saveCaughtUp,
+  saveCursors,
+  verifyCursors,
+} from "@/lib/local/cursors";
 import { localStore, type LocalStore } from "@/lib/local/store";
 import { photoUploader } from "@/lib/photos/uploader";
 import { nextSyncDelay } from "@/lib/sync-schedule";
@@ -63,16 +69,24 @@ export interface SyncState {
    * badge that says "12 to send" for a fortnight.
    */
   readonly stuck: number;
+  /**
+   * False until this device has finished a pull at least once.
+   *
+   * A screen holding nothing yet must say it is still fetching, not "none":
+   * every empty state waits on this (audit E3, A14). It turns true once and
+   * stays, so it rides with the store, not with the heartbeat.
+   */
+  readonly caughtUp: boolean;
   syncNow(): Promise<void>;
   /** Put the set-aside entries back in the queue. */
   retryStuck(): Promise<void>;
 }
 
 /** The half of `SyncState` that changes as the engine runs. */
-export type SyncStatus = Omit<SyncState, "store" | "syncNow" | "retryStuck">;
+export type SyncStatus = Omit<SyncState, "store" | "caughtUp" | "syncNow" | "retryStuck">;
 
 /** The half that does not: the store, and the two ways to prod the engine. */
-export type SyncEngineHandle = Pick<SyncState, "store" | "syncNow" | "retryStuck">;
+export type SyncEngineHandle = Pick<SyncState, "store" | "caughtUp" | "syncNow" | "retryStuck">;
 
 /**
  * Two contexts rather than one, and the split is the point.
@@ -180,6 +194,9 @@ export function SyncProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | undefined>();
   const [pending, setPending] = useState(0);
   const [stuck, setStuck] = useState(0);
+  // Read during the first render like the store: a returning device must not
+  // flash "Getting the list" over a list it already holds.
+  const [caughtUp, setCaughtUp] = useState(() => store !== undefined && loadCaughtUp());
   const running = useRef(false);
   /** A sync was asked for while one was running; go round once more. */
   const again = useRef(false);
@@ -207,7 +224,11 @@ export function SyncProvider({
           return false;
         }
       },
-    }).then((cursors) => store.engine.restoreCursors(cursors));
+    }).then((cursors) => {
+      store.engine.restoreCursors(cursors);
+      // The browser emptied the records and kept the flag: back to fetching.
+      if (Object.keys(cursors).length === 0) setCaughtUp(false);
+    });
   });
 
   const syncNow = useCallback(async () => {
@@ -254,6 +275,10 @@ export function SyncProvider({
         if (!outcome.offline && outcome.problem === undefined) {
           setLastSyncedAt(new Date());
           saveCursors(store.engine.cursorState());
+          if (outcome.more !== true) {
+            setCaughtUp(true);
+            saveCaughtUp(true);
+          }
         }
         setPending((await store.engine.pendingCount()) + ((await uploads?.pendingCount()) ?? 0));
         setStuck((await store.engine.stuckCount()) + ((await uploads?.stuckCount()) ?? 0));
@@ -329,8 +354,8 @@ export function SyncProvider({
   }, [store, syncNow, quietOvernight]);
 
   const engine = useMemo<SyncEngineHandle>(
-    () => ({ store, syncNow, retryStuck }),
-    [store, syncNow, retryStuck],
+    () => ({ store, caughtUp, syncNow, retryStuck }),
+    [store, caughtUp, syncNow, retryStuck],
   );
 
   const status = useMemo<SyncStatus>(

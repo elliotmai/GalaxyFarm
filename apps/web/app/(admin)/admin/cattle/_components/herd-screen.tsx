@@ -1152,7 +1152,7 @@ export function HerdScreen({
                     key={animal.id}
                     animal={animal}
                     href={animalHref(animal)}
-                    title={titleOf(animal)}
+                    title={label(animal)}
                     line={lineFor(animal)}
                     carriers={carrierSummary(profileOf(animal.id)?.geneticTests ?? [])}
                     flag={flagFor({
@@ -1273,7 +1273,7 @@ export function HerdScreen({
         <Modal
           key={editing?.id ?? "new"}
           placement="side"
-          title={editing === undefined ? "Add animal" : `Edit ${animalTitle(editing)}`}
+          title={editing === undefined ? "Add animal" : `Edit ${label(editing)}`}
           description="Tag or name is enough to start. Everything else can be filled in later."
           onClose={() => setDraft(undefined)}
           footer={

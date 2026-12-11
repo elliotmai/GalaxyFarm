@@ -509,8 +509,10 @@
     max-height: none;
   }
 
+  /* A set height, not a minimum: the body scrolls between the title and the
+     buttons, which it can only do inside a panel that ends at the screen. */
   .gf-modal--side .gf-modal-panel {
-    min-height: 100vh;
+    height: 100vh;
     max-height: none;
     border-width: 0 0 0 1px;
     border-radius: 0;
@@ -538,7 +540,7 @@
     }
 
     .gf-modal--side .gf-modal-panel {
-      min-height: 100dvh;
+      height: 100dvh;
       max-height: none;
     }
   }

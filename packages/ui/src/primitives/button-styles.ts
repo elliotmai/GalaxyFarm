@@ -90,7 +90,10 @@ export const SEGMENT_TRACK_CLASS =
 
 export function segmentClass(selected: boolean): string {
   return [
-    "inline-flex min-h-target flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap",
+    // `flex-auto`, not `flex-1`: a segment is never narrower than its words.
+    // With a zero basis four segments shared the row evenly and long labels
+    // printed over their neighbors; now the row scrolls sideways instead (A7).
+    "inline-flex min-h-target flex-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap",
     "rounded-density px-3 text-sm sm:flex-none",
     "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action",
     selected

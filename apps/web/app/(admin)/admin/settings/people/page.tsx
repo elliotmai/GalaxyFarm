@@ -30,7 +30,7 @@ export default async function SettingsPeoplePage() {
 
   let people: readonly PersonRow[] = [];
   let deleted: readonly PersonRow[] = [];
-  let unavailable: string | undefined;
+  let unavailable = false;
   try {
     [people, deleted] = await withDeadline(
       Promise.all([listUsers(actor.propertyId, now), listDeletedUsers(actor.propertyId, now)]),
@@ -40,8 +40,7 @@ export default async function SettingsPeoplePage() {
     // Logged, because a page that renders an apology and records nothing can
     // only be diagnosed by reproducing it.
     console.error("[settings:people]", error);
-    unavailable =
-      "Could not reach the database, so the list of people is not here. Everything else on this page is read from this device and is unaffected.";
+    unavailable = true;
   }
 
   return (
@@ -51,7 +50,7 @@ export default async function SettingsPeoplePage() {
         people={people}
         deleted={deleted}
         actorId={actor.id}
-        {...(unavailable === undefined ? {} : { unavailable })}
+        unavailable={unavailable}
       />
     </SettingsFrame>
   );

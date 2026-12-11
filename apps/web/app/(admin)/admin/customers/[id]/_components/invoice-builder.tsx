@@ -69,6 +69,12 @@ function centsFrom(text: string): number {
   return text.trim() === "" ? 0 : Math.round(Number(text) * 100);
 }
 
+/** A typed quantity. Blank, not a number, or negative counts as 0: a line cannot go below nothing. */
+function quantityFrom(text: string): number {
+  const value = Number(text);
+  return text.trim() === "" || !Number.isFinite(value) || value < 0 ? 0 : value;
+}
+
 export function InvoiceBuilder({
   contactId,
   propertyId,
@@ -139,6 +145,45 @@ export function InvoiceBuilder({
     setPrices((current) => ({ ...current, [item]: text }));
   const changeFree = (key: number, patch: Partial<FreeRow>) =>
     setFree((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
+  /**
+   * Fill the catalog rows from a past bill, so a repeat sale is not counted again.
+   * Only the price of a no-list-price item is copied: a list-price item has no
+   * price field on screen, so a copied price there would be hidden in the total.
+   */
+  function copyLastBill(bill: GroupInvoice) {
+    // The copy replaces what was typed, so the toast can put it back.
+    const before = { counts, descriptions, prices };
+    const nextCounts: Record<string, number> = {};
+    const nextDescriptions: Record<string, string> = {};
+    const nextPrices: Record<string, string> = {};
+    for (const line of bill.lines) {
+      const catalogItem = INVOICE_ITEMS.find((item) => item.name === line.item);
+      if (catalogItem === undefined) continue;
+      nextCounts[line.item] = (nextCounts[line.item] ?? 0) + line.quantity;
+      if (line.description.trim() !== "") {
+        nextDescriptions[line.item] = [nextDescriptions[line.item], line.description.trim()]
+          .filter(Boolean)
+          .join("; ");
+      }
+      if (catalogItem.cents === 0) nextPrices[line.item] = (line.unitCents / 100).toFixed(2);
+    }
+    setCounts(nextCounts);
+    setDescriptions(nextDescriptions);
+    setPrices(nextPrices);
+    show({
+      message: "Filled from the last bill",
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () => {
+          setCounts(before.counts);
+          setDescriptions(before.descriptions);
+          setPrices(before.prices);
+        },
+      },
+    });
+  }
 
   /** The lines as they stand in the form, or why they cannot be made yet. */
   function formLines(): { readonly lines: InvoiceLine[] } | { readonly problem: string } {
@@ -254,6 +299,10 @@ export function InvoiceBuilder({
     })
     .sort((a, b) => b.drop.droppedOffOn.getTime() - a.drop.droppedOffOn.getTime())
     .slice(0, 5);
+  // The drafts are already on this screen, so the last bill costs no extra read.
+  const lastBill: GroupInvoice | undefined = invoicing.drafts
+    .filter((draft) => draft.deletedAt === undefined && draft.ownerId === customer.id)
+    .sort((a, b) => b.invoiceDate.getTime() - a.invoiceDate.getTime())[0];
 
   return (
     <PageBody>
@@ -263,6 +312,40 @@ export function InvoiceBuilder({
           title="Build invoice"
           subtitle={`${name}. A draft to type into QuickBooks by hand; nothing is sent from here.`}
         />
+
+        {lastBill === undefined ? null : (
+          <section aria-labelledby="last-bill-heading" className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="last-bill-heading" className="gf-label">
+                Last billed{" "}
+                {lastBill.invoiceDate.toLocaleDateString(undefined, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </h2>
+              <Button onClick={() => copyLastBill(lastBill)}>Use these quantities</Button>
+            </div>
+            <ul className={LIST}>
+              {lastBill.lines.map((line, index) => (
+                <li
+                  key={index}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold text-ink">{line.item}</span>
+                    {line.description.trim() === "" ? null : (
+                      <span className="text-sm text-muted">{line.description}</span>
+                    )}
+                  </span>
+                  <span className="text-sm tabular-nums text-ink">
+                    {line.quantity} × {dollars(line.unitCents)} = {dollars(lineCents(line))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="charges-heading" className="flex flex-col gap-2">
           <h2 id="charges-heading" className="gf-label">
@@ -289,12 +372,17 @@ export function InvoiceBuilder({
                       >
                         −
                       </Button>
-                      <span
-                        aria-live="polite"
-                        className="w-10 text-center text-lg font-semibold tabular-nums"
-                      >
-                        {quantity}
-                      </span>
+                      {/* A zero shows blank, so typing 13 does not leave a "0" in front of it. */}
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="0"
+                        aria-label={`Quantity of ${item.name}`}
+                        value={quantity === 0 ? "" : quantity}
+                        onChange={(event) => setCount(item.name, quantityFrom(event.target.value))}
+                        className="min-h-target w-20 rounded-density border border-edge bg-panel px-2 text-center text-lg font-semibold tabular-nums text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action"
+                      />
                       <Button
                         aria-label={`More ${item.name}`}
                         onClick={() => setCount(item.name, quantity + 1)}
@@ -458,23 +546,29 @@ export function InvoiceBuilder({
           </section>
         )}
 
-        <section className={CARD} aria-labelledby="total-heading">
-          <h2 id="total-heading" className="text-sm font-semibold text-muted">
-            Total · {previewLines.length} {previewLines.length === 1 ? "line" : "lines"}
-          </h2>
-          <p className="font-heading text-2xl font-semibold tabular-nums text-ink">
-            {dollars(subtotalCents)}
-          </p>
+        {/* Pinned above the phone's tab bar, so the total and Make draft stay in reach while the list is long. */}
+        <section
+          aria-labelledby="total-heading"
+          className="sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-20 flex flex-col gap-2 rounded-density border border-rule bg-panel p-density shadow-float md:bottom-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <h2 id="total-heading" className="text-sm font-semibold text-muted">
+                Total · {previewLines.length} {previewLines.length === 1 ? "line" : "lines"}
+              </h2>
+              <p className="font-heading text-2xl font-semibold tabular-nums text-ink">
+                {dollars(subtotalCents)}
+              </p>
+            </div>
+            <Button variant="primary" busy={busy} onClick={() => void makeDraft()}>
+              Make draft
+            </Button>
+          </div>
           {problem === undefined ? null : (
             <p role="alert" className="text-sm font-semibold text-danger">
               {problem}
             </p>
           )}
-          <div>
-            <Button variant="primary" busy={busy} onClick={() => void makeDraft()}>
-              Make draft
-            </Button>
-          </div>
         </section>
       </div>
     </PageBody>

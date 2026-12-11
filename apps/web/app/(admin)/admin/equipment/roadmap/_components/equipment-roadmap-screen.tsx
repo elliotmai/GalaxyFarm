@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Button,
@@ -102,6 +102,11 @@ export function EquipmentRoadmapScreen({
   // One aggregate serves cattle, horses and equipment (§5.1). This screen owns
   // the equipment slice of it and nothing else.
   const items = useMemo(() => allItems.filter((item) => item.domain === "equipment"), [allItems]);
+  // The lines as they stand now, for an Undo tapped after something else moved one.
+  const latestItems = useRef(items);
+  useEffect(() => {
+    latestItems.current = items;
+  }, [items]);
   const candidates = useMemo(
     () => allCandidates.filter((entry) => entry.domain === "equipment"),
     [allCandidates],
@@ -117,11 +122,34 @@ export function EquipmentRoadmapScreen({
   const close = () => setPanel(undefined);
 
   async function setStatus(item: RoadmapItem, status: RoadmapStatus) {
-    await api.update(item.id, { status } as Partial<RoadmapItem>);
+    const result = await api.update(item.id, { status } as Partial<RoadmapItem>);
+    if (!result.ok) {
+      show({ message: "Could not save that", tone: "danger" });
+      return;
+    }
     show({
       message: `${item.title} · ${status.replace(/_/g, " ")}`,
       tone: status === "achieved" ? "success" : status === "dropped" ? "warning" : "info",
+      // Puts back the status the line had before it was closed, and nothing else.
+      action: {
+        label: "Undo",
+        onAct: () => void undoStatus(item.id, item.status, status),
+      },
     });
+  }
+
+  /**
+   * Puts a line's status back, but only while it still holds the status this
+   * tap set. A line another device has since closed, or taken away, keeps that.
+   */
+  async function undoStatus(id: Ulid, before: RoadmapStatus, written: RoadmapStatus) {
+    const now = latestItems.current.find((entry) => entry.id === id);
+    if (now === undefined || now.status !== written) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const result = await api.update(id, { status: before } as Partial<RoadmapItem>);
+    if (!result.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   /**

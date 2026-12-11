@@ -324,3 +324,21 @@ export function calvingInterval(
   if (latest === undefined || previous === undefined) return undefined;
   return Math.round((latest.date.getTime() - previous.date.getTime()) / 86_400_000);
 }
+
+/**
+ * Days from the dam's calving before this one to this one. Undefined for her
+ * first on file: a list row has an interval only when there is an earlier
+ * calving to measure from.
+ */
+export function daysSinceLastCalving(
+  records: readonly CalvingRecord[],
+  record: Pick<CalvingRecord, "id" | "damId" | "date">,
+): number | undefined {
+  const at = record.date.getTime();
+  const earlier = records
+    .filter((other) => other.damId === record.damId && other.id !== record.id)
+    .map((other) => other.date.getTime())
+    .filter((time) => time < at);
+  if (earlier.length === 0) return undefined;
+  return Math.round((at - Math.max(...earlier)) / 86_400_000);
+}

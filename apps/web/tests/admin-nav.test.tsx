@@ -31,6 +31,7 @@ vi.mock("@/app/_components/sync-provider", () => ({
 const { AdminNav, BottomTabs } = await import("../app/(admin)/_components/admin-nav.js");
 const { SectionStrip } = await import("../app/(admin)/_components/section-strip.js");
 const { BackLink } = await import("../app/(admin)/_components/back-link.js");
+const { barDestinationFor } = await import("../app/(admin)/_components/nav-groups.js");
 
 /**
  * The four rooms, as rendered (spec §7, §8; Eli, 2026-12-01).
@@ -198,6 +199,19 @@ describe("SectionStrip", () => {
     render(<SectionStrip />);
     const tabs = screen.getByRole("navigation", { name: "Today tabs" });
     expect(lit(tabs).map((link) => link.textContent)).toEqual(["Calendar"]);
+  });
+
+  it("files Chores under Today, not under the gear", () => {
+    at("/admin/chores");
+    render(<SectionStrip />);
+    const tabs = screen.getByRole("navigation", { name: "Today tabs" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Today", "Chores", "Calendar"]);
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Chores"]);
+    expect(barDestinationFor("/admin/chores")?.label).toBe("Today");
   });
 
   it("draws one level one way: tabs underlined, views as pills", () => {

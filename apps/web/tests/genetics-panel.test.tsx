@@ -60,8 +60,8 @@ function profile(testedOn: unknown): CattleProfile {
   } as unknown as CattleProfile;
 }
 
-function view(record: CattleProfile | undefined) {
-  return render(
+function panel(record: CattleProfile | undefined) {
+  return (
     <ToastProvider>
       <GeneticsPanel
         profile={record}
@@ -71,8 +71,17 @@ function view(record: CattleProfile | undefined) {
         propertyId={PROPERTY}
         actorId={ACTOR}
       />
-    </ToastProvider>,
+    </ToastProvider>
   );
+}
+
+function view(record: CattleProfile | undefined) {
+  return render(panel(record));
+}
+
+/** The profile as it reads once the last write has landed on the device. */
+function landed(record: CattleProfile): CattleProfile {
+  return { ...record, ...saved.writes.at(-1) } as CattleProfile;
 }
 
 beforeEach(() => {
@@ -114,5 +123,56 @@ describe("the genetics panel", () => {
     const written = saved.writes[0]?.["geneticTests"] as { status: string; testedOn: Date }[];
     expect(written?.[0]?.status).toBe("carrier");
     expect(written?.[0]?.testedOn).toBeInstanceOf(Date);
+  });
+
+  it("Undo puts back the TH result a status change replaced", async () => {
+    const user = userEvent.setup();
+    const record = profile(new Date("2026-05-01T00:00:00.000Z"));
+    const { rerender } = view(record);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "TH status" }), "carrier");
+    rerender(panel(landed(record)));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(saved.writes.at(-1)?.["geneticTests"]).toEqual(record.geneticTests);
+  });
+
+  it("Undo clears a coat allele that was just changed and leaves the other locus", async () => {
+    const user = userEvent.setup();
+    const record = {
+      ...profile(new Date("2026-05-01T00:00:00.000Z")),
+      coatGenotype: { extension: ["E", "e"], roan: ["r", "r"] },
+    } as unknown as CattleProfile;
+    const { rerender } = view(record);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Extension" }), "ED");
+    expect(saved.writes.at(-1)?.["coatGenotype"]).toMatchObject({ extension: ["ED", "e"] });
+    rerender(panel(landed(record)));
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(saved.writes.at(-1)?.["coatGenotype"]).toMatchObject({
+      extension: ["E", "e"],
+      roan: ["r", "r"],
+    });
+  });
+
+  it("Undo does not put back a TH result that a newer one has replaced", async () => {
+    const user = userEvent.setup();
+    const record = profile(new Date("2026-05-01T00:00:00.000Z"));
+    const { rerender } = view(record);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "TH status" }), "carrier");
+    const [carrierUndo] = screen.getAllByRole("button", { name: "Undo" });
+    const afterCarrier = landed(record);
+    rerender(panel(afterCarrier));
+    await user.selectOptions(screen.getByRole("combobox", { name: "TH status" }), "affected");
+    rerender(panel(landed(afterCarrier)));
+    const writes = saved.writes.length;
+
+    await user.click(carrierUndo as HTMLElement);
+
+    expect(saved.writes.length).toBe(writes);
+    expect(screen.getByText("Changed since, not undone")).toBeTruthy();
   });
 });

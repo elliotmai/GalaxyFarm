@@ -125,7 +125,7 @@ describe("heat report", () => {
       contacts,
       now,
     );
-    expect(text).toContain("Cow: Philly\nOwner: Waller\n");
+    expect(text).toContain("Cow: Waller Philly\nOwner: Waller\n");
     expect(text).toContain("Cow: Waller Green 7\nOwner: Waller\n");
   });
 

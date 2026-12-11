@@ -26,9 +26,10 @@ import {
 } from "@galaxy-farm/ui";
 import {
   startOfDay,
+  dayKey,
   animalSchema,
-  displayName,
   type Animal,
+  type AnimalLabel,
   type Contact,
   type SafetyLevel,
   type Ulid,
@@ -36,7 +37,7 @@ import {
 import {
   CALF_VIGOR,
   CALVING_EASE,
-  calvingInterval,
+  daysSinceLastCalving,
   calvingRecordSchema,
   producedLiveCalf,
   projectedDueDate,
@@ -53,6 +54,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { animalHref } from "@/lib/animal-slug";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { labelerFor } from "@/lib/cattle-names";
 import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
@@ -88,6 +90,10 @@ function formatDate(value: Date | undefined): string {
 // that on its own), with a matching negative margin so the text does not move.
 const LINK =
   "-my-3 inline-flex min-h-target min-w-target items-center py-3 font-medium text-ink underline decoration-edge underline-offset-4 hover:decoration-action";
+
+/** Delete inside a sheet: plain red text, pushed away from Save. */
+const DELETE_TEXT =
+  "ml-auto inline-flex min-h-target items-center px-2 font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 /** Statuses that mean the farm no longer has the cow: no calving is recorded for her here. */
 const LEFT_THE_FARM: Readonly<Partial<Record<Animal["status"], string>>> = {
@@ -147,6 +153,9 @@ export function CalvingScreen({
     return dam === null ? undefined : dam;
   });
 
+  // The calving whose edit sheet is open.
+  const [editing, setEditing] = useState<CalvingRecord | undefined>();
+
   const now = new Date();
   const byId = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
 
@@ -173,7 +182,7 @@ export function CalvingScreen({
       // dialog that can be dismissed by tapping in the wrong place is not
       // enough in front of that.
       tier: calf === undefined ? "elevated" : "typed",
-      recordName: `${dam === undefined ? "this cow" : displayName(dam)}, calved ${formatDate(record.date)}`,
+      recordName: `${dam === undefined ? "this cow" : label(dam)}, calved ${formatDate(record.date)}`,
       entity: "calving record",
       dependents:
         calf === undefined
@@ -192,13 +201,18 @@ export function CalvingScreen({
       consequence:
         calf === undefined
           ? undefined
-          : `${displayName(calf)} stays in the herd. Its pedigree and birth weight remain, but nothing will record where they came from.`,
+          : `${label(calf)} stays in the herd. Its pedigree and birth weight remain, but nothing will record where they came from.`,
       action: "Delete",
     });
     if (!confirmed) return;
 
     await calvingsApi.remove(record.id, "Removed from the calving log");
-    show({ message: "Calving record deleted", tone: "danger" });
+    setEditing(undefined);
+    show({
+      message: "Calving record deleted",
+      tone: "danger",
+      action: { label: "Undo", onAct: () => void calvingsApi.restoreRecord(record.id) },
+    });
   }
 
   const columns: readonly Column<CalvingRecord>[] = [
@@ -216,7 +230,23 @@ export function CalvingScreen({
         );
       },
     },
-    { key: "date", header: "Calved", render: (record) => formatDate(record.date) },
+    {
+      key: "date",
+      header: "Calved",
+      // Her interval rides with the date, and only when there is an earlier
+      // calving to measure from: a first calving has no interval to print.
+      render: (record) => {
+        const days = daysSinceLastCalving(calvings, record);
+        return (
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span>{formatDate(record.date)}</span>
+            {days === undefined ? null : (
+              <span className="gf-numeric text-muted">{days} d after her last</span>
+            )}
+          </span>
+        );
+      },
+    },
     {
       key: "calf",
       header: "Calf",
@@ -287,27 +317,20 @@ export function CalvingScreen({
       },
     },
     {
-      key: "interval",
-      header: "Interval",
-      // Whether she is holding a yearly interval or slipping — the number that
-      // decides whether a cow stays.
-      render: (record) => {
-        const days = calvingInterval(calvings, record.damId);
-        return days === undefined ? (
-          <span className="text-muted">—</span>
-        ) : (
-          <span className="gf-numeric">{days} d</span>
-        );
-      },
-    },
-    {
       key: "actions",
       header: "",
-      render: (record) => (
-        <Button variant="ghost" onClick={() => void remove(record)}>
-          Delete
-        </Button>
-      ),
+      // Edit is the one action on a row. Delete lives inside the sheet.
+      render: (record) => {
+        const dam = byId.get(record.damId);
+        return (
+          <Button
+            aria-label={`Edit ${dam === undefined ? "this" : `${label(dam)}'s`} calving, ${formatDate(record.date)}`}
+            onClick={() => setEditing(record)}
+          >
+            Edit
+          </Button>
+        );
+      },
     },
   ];
 
@@ -348,7 +371,7 @@ export function CalvingScreen({
             <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
               {watching.map((record) => {
                 const dam = byId.get(record.damId);
-                const name = dam === undefined ? "Unknown" : displayName(dam);
+                const name = dam === undefined ? "Unknown" : label(dam);
                 const due = projectedDueDate(record, gestationDays);
                 const days = Math.round(
                   (startOfDay(due).getTime() - startOfDay(new Date()).getTime()) / 86_400_000,
@@ -419,6 +442,29 @@ export function CalvingScreen({
         </Section>
       </div>
 
+      {editing === undefined ? null : (
+        <EditCalving
+          key={editing.id}
+          record={editing}
+          label={label}
+          dam={byId.get(editing.damId)}
+          calf={editing.calfAnimalId === undefined ? undefined : byId.get(editing.calfAnimalId)}
+          onClose={() => setEditing(undefined)}
+          onDelete={() => void remove(editing)}
+          onSave={async (changes) => {
+            const result = await calvingsApi.update(editing.id, changes);
+            if (!result.ok) {
+              return result.error.kind === "validation"
+                ? (result.error.issues[0]?.message ?? "That is not valid")
+                : "Could not save that";
+            }
+            setEditing(undefined);
+            show({ message: "Calving saved" });
+            return undefined;
+          }}
+        />
+      )}
+
       {recordingFor === undefined ? null : (
         <RecordCalving
           key={recordingFor}
@@ -437,7 +483,7 @@ export function CalvingScreen({
               safetyLevel: level,
               safetyNotes: `Calf at side since ${formatDate(new Date())} — protective. Clear this when the calf is weaned.`,
             } as Partial<Animal>);
-            show({ message: `${displayName(dam)} raised to level ${level}` });
+            show({ message: `${label(dam)} raised to level ${level}` });
           }}
         />
       )}
@@ -488,6 +534,7 @@ function RecordCalving({
   readonly onDamLevel: (dam: Animal, level: SafetyLevel) => Promise<void>;
 }) {
   const { show } = useToast();
+  const label = useAnimalLabel(propertyId);
   const formId = useId();
   const record = useRecordCalving(propertyId, actorId);
 
@@ -533,7 +580,7 @@ function RecordCalving({
     }
     if (damOnFile !== undefined && LEFT_THE_FARM[damOnFile.status] !== undefined) {
       setError(
-        `${displayName(damOnFile)} is ${LEFT_THE_FARM[damOnFile.status]}. A calving is only recorded for a cow still on the farm.`,
+        `${label(damOnFile)} is ${LEFT_THE_FARM[damOnFile.status]}. A calving is only recorded for a cow still on the farm.`,
       );
       return;
     }
@@ -591,7 +638,7 @@ function RecordCalving({
     damId === ""
       ? "Choose the cow that calved to save."
       : damOnFile !== undefined && damLeft !== undefined
-        ? `${displayName(damOnFile)} is ${damLeft}, so a calving cannot be saved for her.`
+        ? `${label(damOnFile)} is ${damLeft}, so a calving cannot be saved for her.`
         : date === ""
           ? DATE_REASON
           : undefined;
@@ -618,7 +665,7 @@ function RecordCalving({
           </>
         }
       >
-        <AfterCalving outcome={outcome} dam={dam} onDamLevel={onDamLevel} />
+        <AfterCalving outcome={outcome} dam={dam} label={label} onDamLevel={onDamLevel} />
       </Modal>
     );
   }
@@ -656,18 +703,18 @@ function RecordCalving({
             value={damId}
             onChange={(event) => setDamId(event.target.value)}
             placeholder="Choose a cow"
-            options={dams.map((animal) => ({ value: animal.id, label: displayName(animal) }))}
+            options={dams.map((animal) => ({ value: animal.id, label: label(animal) }))}
             required
           />
           {damOnFile === undefined || damLeft === undefined ? null : (
             <p role="alert" className="-mt-2 text-sm font-semibold text-danger">
-              {displayName(damOnFile)} is {damLeft}. This calving cannot be saved.
+              {label(damOnFile)} is {damLeft}. This calving cannot be saved.
             </p>
           )}
           {damOnFile === undefined || damOnFile.status !== "departed" ? null : (
             <p className="-mt-2 text-sm text-muted">
-              {displayName(damOnFile)} has gone home. Record her calving here only if she calved on
-              the farm.
+              {label(damOnFile)} has gone home. Record her calving here only if she calved on the
+              farm.
             </p>
           )}
           {/* Where the calf's sire will come from, said before it is saved. */}
@@ -774,6 +821,167 @@ function RecordCalving({
 }
 
 /**
+ * Edit one calving: the day and how it went.
+ *
+ * The calf's own facts (tag, sex, birth weight) live on the calf, so they are
+ * fixed on its page, linked here. A live calving cannot be turned into a
+ * stillbirth or back, since that would leave a calf with no birth or a birth
+ * with no calf: delete the record and record it again instead.
+ */
+function EditCalving({
+  record,
+  dam,
+  calf,
+  label,
+  onClose,
+  onDelete,
+  onSave,
+}: {
+  readonly record: CalvingRecord;
+  readonly dam: Animal | undefined;
+  readonly calf: Animal | undefined;
+  readonly onClose: () => void;
+  readonly onDelete: () => void;
+  /** Saves the changes; answers with what went wrong, or nothing when saved. */
+  readonly onSave: (changes: Partial<CalvingRecord>) => Promise<string | undefined>;
+  readonly label: AnimalLabel;
+}) {
+  const formId = useId();
+  const live = producedLiveCalf(record);
+
+  const [date, setDate] = useState(() => dayKey(record.date));
+  const [ease, setEase] = useState<CalvingEase>(record.calvingEase);
+  const [vigor, setVigor] = useState<CalfVigor>(record.vigor);
+  const [assisted, setAssisted] = useState(record.assisted);
+  const [assistDetail, setAssistDetail] = useState(record.assistDetail ?? "");
+  const [notes, setNotes] = useState(record.notes ?? "");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+
+    if (date === "") {
+      setError(DATE_REASON);
+      return;
+    }
+    if (assisted && ease === 1) {
+      setError("An assisted calving cannot be ease 1. Pick the ease, or untick Assisted.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      setError(
+        await onSave({
+          // The day only moves when it was changed, so the time on file stays.
+          ...(date === dayKey(record.date) ? {} : { date: new Date(`${date}T12:00:00`) }),
+          calvingEase: ease,
+          vigor,
+          assisted,
+          assistDetail: assistDetail.trim() === "" ? undefined : assistDetail.trim(),
+          notes: notes.trim() === "" ? undefined : notes.trim(),
+        }),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Edit this calving"
+      description={`${dam === undefined ? "Unknown cow" : label(dam)}, calved ${formatDate(record.date)}`}
+      placement="side"
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy} disabled={date === ""}>
+            Save calving
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+          {/* Plain red text, away from Save: it asks before it deletes. */}
+          <button type="button" onClick={onDelete} className={DELETE_TEXT}>
+            Delete
+          </button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        <TextInput
+          label="Date calved"
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+          error={date === "" ? DATE_REASON : undefined}
+          required
+        />
+        <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+          <Select
+            label="Calving ease"
+            value={String(ease)}
+            onChange={(event) => setEase(Number(event.target.value) as CalvingEase)}
+            options={CALVING_EASE.map((value) => ({
+              value: String(value),
+              label: EASE_LABELS[value],
+            }))}
+          />
+          {live ? (
+            <Select
+              label="Vigor"
+              value={vigor}
+              onChange={(event) => setVigor(event.target.value as CalfVigor)}
+              options={toOptions(CALF_VIGOR.filter((value) => value !== "stillborn"))}
+            />
+          ) : null}
+        </div>
+        <Checkbox
+          label="Assisted"
+          checked={assisted}
+          onChange={(event) => setAssisted(event.target.checked)}
+        />
+        {assisted ? (
+          <TextInput
+            label="What was done"
+            value={assistDetail}
+            onChange={(event) => setAssistDetail(event.target.value)}
+          />
+        ) : null}
+        <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+
+        <p className="text-sm text-muted">
+          {calf === undefined ? (
+            live ? (
+              "The calf's tag, sex and birth weight are changed on the calf's page."
+            ) : (
+              "Stillborn. To record a live calf instead, delete this and record it again."
+            )
+          ) : (
+            <>
+              Tag, sex and birth weight are changed on{" "}
+              <Link href={animalHref(calf)} className={LINK}>
+                {label(calf)}
+              </Link>
+              &apos;s page.
+            </>
+          )}
+        </p>
+        {error === undefined ? null : (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+/**
  * What §5.1 asks for after a calving: an elevated safety level on the *dam*.
  *
  * Suggested, not applied. A quiet cow does get protective with a calf at side,
@@ -784,10 +992,12 @@ function RecordCalving({
 function AfterCalving({
   outcome,
   dam,
+  label,
   onDamLevel,
 }: {
   readonly outcome: CalvingOutcome;
   readonly dam: Animal | undefined;
+  readonly label: AnimalLabel;
   readonly onDamLevel: (dam: Animal, level: SafetyLevel) => Promise<void>;
 }) {
   const [done, setDone] = useState(false);
@@ -800,7 +1010,7 @@ function AfterCalving({
           "No calf — stillborn"
         ) : (
           <Link href={animalHref(outcome.calf)} className={`${LINK} font-semibold`}>
-            {displayName(outcome.calf)}
+            {label(outcome.calf)}
           </Link>
         )}
         <span className="text-muted"> · calved {formatDate(outcome.calving?.date)}</span>
@@ -812,8 +1022,8 @@ function AfterCalving({
       done ? null : (
         <div className="flex flex-col gap-3 rounded-density bg-raised p-density">
           <p className="text-sm text-ink">
-            {displayName(dam)} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests
-            level {suggested} until weaning.
+            {label(dam)} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests level{" "}
+            {suggested} until weaning.
           </p>
           <span className="flex flex-wrap gap-2">
             <Button

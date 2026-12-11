@@ -41,11 +41,18 @@ describe("pickerRows, heat sheet (self-contained)", () => {
   });
 
   it("puts the planned straw first, and says whose and where each one is", () => {
-    const cow = { id: "c", label: "Waller 52", ownerId: OWNER_B, strawId: FARM_STRAW };
+    const cow = {
+      id: "c",
+      label: "Waller 52",
+      ownerId: OWNER_B,
+      ownerName: "Bob Waller",
+      strawId: FARM_STRAW,
+    };
     const rows = pickerRows({ cow, tank: straws, options: [] });
 
-    expect(rows.map((row) => row.section)).toEqual(["Planned", "Hers"]);
-    expect(rows[1]?.sub).toBe("Hers, Tank 2");
+    // Her owner's straws are headed with the owner's name, never "Hers".
+    expect(rows.map((row) => row.section)).toEqual(["Planned", "Bob Waller's straws"]);
+    expect(rows[1]?.sub).toBe("Tank 2");
     expect(rows[1]?.end).toBe("5 left");
   });
 

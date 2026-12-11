@@ -21,7 +21,7 @@ import {
   useToast,
   useHashTab,
 } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   boosterDue,
@@ -53,6 +53,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { toDateInput } from "@/lib/date-input";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Health, and the withdrawal clock (spec §5.2, issue #17).
  *
@@ -80,6 +81,7 @@ export function HealthScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: records_, loading } = useRecords<HealthRecord>("healthRecords", query);
@@ -108,7 +110,17 @@ export function HealthScreen({
 
   const now = new Date();
   const byId = useMemo(() => new Map(animals.map((a) => [a.id, a])), [animals]);
-  const records = records_;
+  // Cattle only: the page is reached through Cattle, and the table also holds
+  // the pets' records (audit A20: ten treatments for a cat). A record whose
+  // animal is not on the device stays, since it cannot be shown to be a pet's.
+  const records = useMemo(
+    () =>
+      records_.filter((record) => {
+        const species = byId.get(record.animalId)?.species;
+        return species === undefined || species === "cattle";
+      }),
+    [records_, byId],
+  );
 
   // #17: logging a treatment is two taps from the animal. Her page links here
   // with `?animal=`, and the panel opens with her already chosen — so the
@@ -135,7 +147,7 @@ export function HealthScreen({
       // withdrawal hold, and an animal wrongly cleared for slaughter is not a
       // record-keeping mistake.
       tier: "elevated",
-      recordName: `${record.type} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
+      recordName: `${record.type} for ${animal === undefined ? "an animal" : label(animal)} on ${formatDate(record.date)}`,
       entity: "health record",
       dependents:
         ends === undefined || ends <= now
@@ -149,21 +161,32 @@ export function HealthScreen({
             ],
       consequence:
         ends !== undefined && ends > now
-          ? `${animal === undefined ? "This animal" : displayName(animal)} is under withdrawal until ${formatDate(ends)}. Deleting this treatment removes that hold.`
+          ? `${animal === undefined ? "This animal" : label(animal)} is under withdrawal until ${formatDate(ends)}. Deleting this treatment removes that hold.`
           : undefined,
       action: "Delete",
     });
     if (!confirmed) return;
 
-    await api.remove(record.id, "Removed from the health log");
-    show({ message: "Health record deleted", tone: "danger" });
+    const result = await api
+      .remove(record.id, "Removed from the health log")
+      .catch(() => undefined);
+    if (result === undefined || !result.ok) {
+      show({ message: "Could not delete that record", tone: "danger" });
+      return;
+    }
+    // Restored from Trash, so a withdrawal hold it carried comes back with it.
+    show({
+      message: "Health record deleted",
+      tone: "danger",
+      action: { label: "Undo", onAct: () => void api.restoreRecord(record.id) },
+    });
   }
 
   const sorted = [...records].sort((a, b) => b.date.getTime() - a.date.getTime());
   const shown = sorted.filter((record) => FILTERS[filter].keep(record, now));
   const nameOf = (id: Ulid) => {
     const animal = byId.get(id);
-    return animal === undefined ? "Unknown animal" : displayName(animal);
+    return animal === undefined ? "Unknown animal" : label(animal);
   };
 
   const add = (
@@ -230,7 +253,7 @@ export function HealthScreen({
                     key={entry.record.id}
                     title={nameOf(entry.record.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
-                    line={entry.record.product ?? entry.record.type}
+                    line={entry.record.product ?? kindLabel(entry.record.type)}
                     chip={
                       <StatusChip
                         kind={entry.overdue ? "overdue" : "due"}
@@ -299,7 +322,7 @@ export function HealthScreen({
                     onSelect={() => setPanel(record)}
                     selectLabel={`Edit ${record.type} for ${nameOf(record.animalId)} on ${formatDate(record.date)}`}
                     line={facts(
-                      record.type,
+                      kindLabel(record.type),
                       record.product,
                       formatDate(record.date),
                       record.administeredBy,
@@ -319,6 +342,7 @@ export function HealthScreen({
 
         {panel === "closed" ? null : (
           <AddHealth
+            label={label}
             key={panel === "new" ? "new" : panel.id}
             animals={animals}
             meds={meds}
@@ -343,6 +367,11 @@ export function HealthScreen({
 }
 
 type Filter = "all" | "held" | "vaccination" | "treatment";
+
+/** "vaccination" as a row prints it: "Vaccination". */
+function kindLabel(type: HealthRecordType): string {
+  return type.charAt(0).toUpperCase() + type.slice(1);
+}
 
 /** The chips over the log: the cuts people ask for out loud. */
 const FILTERS: Record<
@@ -370,6 +399,7 @@ type Api = ReturnType<typeof useMutations<HealthRecord>>;
  * your hand is the authority, not the record of it.
  */
 function AddHealth({
+  label,
   animals,
   meds,
   api,
@@ -381,6 +411,7 @@ function AddHealth({
   onDelete,
   defaultAnimalId,
 }: {
+  readonly label: AnimalLabel;
   readonly animals: readonly Animal[];
   readonly meds: readonly MedInventory[];
   readonly api: Api;
@@ -608,7 +639,7 @@ function AddHealth({
             )
             .map((entry) => ({
               value: entry.id,
-              label: `${displayName(entry)}${heldSet.has(entry.id) ? " · under withdrawal" : ""}`,
+              label: `${label(entry)}${heldSet.has(entry.id) ? " · under withdrawal" : ""}`,
             }))}
           required
         />
@@ -694,8 +725,8 @@ function AddHealth({
             to sell her. */}
         {clears === undefined ? null : (
           <p className="text-sm text-muted sm:col-span-2">
-            {animal === undefined ? "This animal" : displayName(animal)} will not be clear for sale
-            until <span className="font-medium text-ink">{formatDate(clears)}</span>
+            {animal === undefined ? "This animal" : label(animal)} will not be clear for sale until{" "}
+            <span className="font-medium text-ink">{formatDate(clears)}</span>
           </p>
         )}
 
@@ -710,7 +741,7 @@ function AddHealth({
             href={animalHref(animal)}
             className="inline-flex min-h-target items-center text-sm text-action underline-offset-2 hover:underline sm:col-span-2"
           >
-            Open {displayName(animal)}&rsquo;s page
+            Open {label(animal)}&rsquo;s page
           </Link>
         )}
       </form>

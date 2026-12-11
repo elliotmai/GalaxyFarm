@@ -20,6 +20,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  useScrollFade,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -93,6 +94,7 @@ export function CattleCandidatesScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const { records: all, loading } = useRecords<PurchaseCandidate>("purchaseCandidates", {
     propertyId,
   });
@@ -239,6 +241,8 @@ export function CattleCandidatesScreen({
           <div
             role="group"
             aria-label="Filter by status"
+            ref={fade.ref}
+            style={fade.style}
             className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
           >
             {VIEWS.map((entry) => {

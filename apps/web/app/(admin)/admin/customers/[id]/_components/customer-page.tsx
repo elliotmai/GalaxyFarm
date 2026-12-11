@@ -5,7 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 
 import { CaretRight, EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, EmptyState, PageBody, PageHeader, buttonClass } from "@galaxy-farm/ui";
+import {
+  Button,
+  EmptyState,
+  PageBody,
+  PageHeader,
+  buttonClass,
+  useScrollFade,
+  useToast,
+} from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
@@ -54,7 +62,7 @@ import { CalvesHere } from "./calves-here";
  * guessed. Entries that came from an invoice say which one.
  */
 
-import { phoneHref } from "@/lib/phone-format";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 type Tab =
   "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
 
@@ -275,6 +283,27 @@ export function CustomerPage({
     actorId,
   );
   const [editing, setEditing] = useState(false);
+  const { show } = useToast();
+  // Settling writes two fields at once; Undo puts back exactly what they were.
+  async function settle(item: HistoryReviewItem) {
+    const result = await reviewApi.update(item.id, {
+      resolvedAt: new Date(),
+      resolution: "Settled on the customer page",
+    });
+    if (!result.ok) return;
+    show({
+      message: "Marked settled",
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void reviewApi.update(item.id, {
+            resolvedAt: item.resolvedAt,
+            resolution: item.resolution,
+          }),
+      },
+    });
+  }
   // The clock is read after mount, so server and first client render agree.
   const [now, setNow] = useState<Date>(() => new Date(0));
   useEffect(() => setNow(new Date()), []);
@@ -323,6 +352,9 @@ export function CustomerPage({
   // link lands on it. "To check" exists only when there is something to check.
   const sections = ALL_TABS.filter((key) => key !== "review" || (profile?.reviews.length ?? 0) > 0);
   const [tab, setTab] = useHashTab<Tab>(undefined, sections, "herd");
+  // The tab row scrolls sideways on a phone: it fades the cut side, and brings the
+  // open tab into view on load and on each change (audit A10).
+  const tabStrip = useScrollFade<HTMLDivElement>();
 
   if (contact === undefined || profile === undefined) {
     return (
@@ -376,9 +408,8 @@ export function CustomerPage({
   const of = (kind: TimelineEntry["kind"]) => profile.timeline.filter((e) => e.kind === kind);
   const phone = primaryPhone(contact);
   const email = contact.emails[0]?.address;
-  const surname = contact.lastName ?? contact.name;
   const subtitle = [
-    contact.name !== surname ? contact.name : undefined,
+    phone === undefined ? undefined : formatPhone(phone),
     contact.company,
     contact.address,
   ]
@@ -401,13 +432,72 @@ export function CustomerPage({
     { key: "notes", label: "Notes" },
   ];
 
+  const stats = [
+    profile.headHere > 0 && (
+      <Fact
+        key="here"
+        label="Head here now"
+        value={headHereWords(profile)}
+        hint={`${profile.herd.length} on file`}
+      />
+    ),
+    profile.nextPickUp !== undefined && (
+      <Fact key="pick-up" label="Picking up" value={dateWords(profile.nextPickUp)} />
+    ),
+    profile.toEnterCount > 0 && (
+      <Fact
+        key="qb"
+        label="Not entered in QuickBooks"
+        value={dollars(profile.toEnterCents)}
+        hint={`${profile.toEnterCount} to enter`}
+        warn
+      />
+    ),
+    profile.straws > 0 && (
+      <Fact key="straws" label="Straws stored" value={`${profile.straws}`} hint="In our tank" />
+    ),
+  ];
+
+  // A herd section, one card per cow. The same markup for on the farm and at home.
+  const herdSection = (title: string, members: readonly HerdMember[]) =>
+    members.length === 0 ? null : (
+      <section key={title} className="flex flex-col gap-2">
+        <h2 className="font-heading text-xl font-semibold text-ink">
+          {title}
+          <span className="ml-2 font-sans text-base font-normal text-muted tabular-nums">
+            {members.length} head
+          </span>
+        </h2>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {members.map((member) => (
+            <li key={member.animal.id}>
+              <CowCard member={member} label={label(member.animal)} now={now} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
+  const calvesHereView = (
+    <CalvesHere
+      calves={calves}
+      animals={animals}
+      label={label}
+      customerName={contact.name}
+      email={email}
+      propertyId={propertyId}
+      actorId={actorId}
+      cows={calvingCows}
+    />
+  );
+
   return (
     <PageBody>
       <PageHeader
-        title={surname}
+        title={contact.name}
         subtitle={subtitle === "" ? undefined : subtitle}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {phone === undefined ? null : (
               <>
                 <a href={phoneHref("tel", phone)} className={buttonClass("secondary")}>
@@ -419,12 +509,18 @@ export function CustomerPage({
               </>
             )}
             {email === undefined ? null : (
-              <a href={`mailto:${email}`} className={buttonClass("secondary")}>
+              <a href={`mailto:${email}`} className={buttonClass("ghost")}>
                 <EnvelopeSimple aria-hidden size={18} /> Email
               </a>
             )}
-            <Link href="/admin/contacts" className={buttonClass("ghost")}>
-              Edit contact
+            <Link href={`/admin/contacts?open=${contact.id}`} className={buttonClass("ghost")}>
+              Edit
+            </Link>
+            <Link
+              href={`/admin/customers/${contact.id}/invoice`}
+              className={buttonClass("secondary")}
+            >
+              Build invoice
             </Link>
           </div>
         }
@@ -439,24 +535,12 @@ export function CustomerPage({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
-        <Fact
-          label="Head here now"
-          value={headHereWords(profile)}
-          hint={`${profile.herd.length} on file`}
-        />
-        <Fact
-          label="Picking up"
-          value={profile.nextPickUp === undefined ? "—" : dateWords(profile.nextPickUp)}
-        />
-        <Fact
-          label="Not entered in QuickBooks"
-          value={profile.toEnterCount === 0 ? "None" : dollars(profile.toEnterCents)}
-          hint={profile.toEnterCount === 0 ? undefined : `${profile.toEnterCount} to enter`}
-          warn={profile.toEnterCount > 0}
-        />
-        <Fact label="Straws stored" value={`${profile.straws}`} hint="In our tank" />
-      </div>
+      {/* A stat is drawn only when it has a value, and the block only when one does. */}
+      {stats.some(Boolean) ? (
+        <div className="grid grid-cols-2 divide-rule rounded-density border border-rule bg-panel md:grid-cols-4 md:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule md:[&>*]:border-b-0">
+          {stats}
+        </div>
+      ) : null}
 
       {openAsks.length === 0 ? null : (
         <section aria-labelledby="open-asks-heading" className="flex flex-col gap-2">
@@ -496,6 +580,8 @@ export function CustomerPage({
       <div
         role="tablist"
         aria-label="Customer sections"
+        ref={tabStrip.ref}
+        style={tabStrip.style}
         className="-mx-1 flex gap-1 overflow-x-auto border-b border-rule px-1 [scrollbar-width:none]"
       >
         {tabs.map((item) => (
@@ -529,16 +615,6 @@ export function CustomerPage({
       >
         {tab === "herd" ? (
           <>
-            <CalvesHere
-              calves={calves}
-              animals={animals}
-              label={label}
-              customerName={contact.name}
-              email={email}
-              propertyId={propertyId}
-              actorId={actorId}
-              cows={calvingCows}
-            />
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-muted">Every animal of theirs on file, here or at home.</p>
               <Button
@@ -549,53 +625,63 @@ export function CustomerPage({
               </Button>
             </div>
             {editing ? (
-              <OwnerHerd
-                contact={contact}
-                herd={profile.herd.map((member) => member.animal)}
-                animals={animals}
-                contacts={contacts}
-                propertyId={propertyId}
-                actorId={actorId}
-              />
+              <>
+                {calvesHereView}
+                <OwnerHerd
+                  contact={contact}
+                  herd={profile.herd.map((member) => member.animal)}
+                  animals={animals}
+                  contacts={contacts}
+                  propertyId={propertyId}
+                  actorId={actorId}
+                />
+              </>
             ) : profile.herd.length === 0 ? (
-              <EmptyState
-                title="No cattle on file"
-                detail={
-                  profile.timeline.length > 0
-                    ? "Their invoices never name a cow. Their stays and breedings are under Visits and Breeding."
-                    : "Add their cows, or they appear here when they are put in a breeding group."
-                }
-                action={
-                  <Button variant="primary" onClick={() => setEditing(true)}>
-                    Add a cow
-                  </Button>
-                }
-              />
+              <>
+                {calvesHereView}
+                <EmptyState
+                  title="No cattle on file"
+                  detail={
+                    profile.timeline.length > 0
+                      ? "Their invoices never name a cow. Their stays and breedings are under Visits and Breeding."
+                      : "Add their cows, or they appear here when they are put in a breeding group."
+                  }
+                  action={
+                    <Button variant="primary" onClick={() => setEditing(true)}>
+                      Add a cow
+                    </Button>
+                  }
+                />
+              </>
             ) : (
               <>
-                {[
-                  { title: "On the farm", members: here },
-                  { title: "At home", members: home },
-                  { title: "Went home", members: gone },
-                ]
-                  .filter((part) => part.members.length > 0)
-                  .map((part) => (
-                    <section key={part.title} className="flex flex-col gap-2">
+                {herdSection("On the farm", here)}
+                {calvesHereView}
+                {herdSection("At home", home)}
+                {gone.length === 0 ? null : (
+                  // Folded: the cattle that went home are history, and they are long.
+                  <details className="group flex flex-col gap-2">
+                    <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 font-heading text-xl font-semibold text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
+                      {/* A heading inside the summary keeps this section in the heading list. */}
                       <h2 className="font-heading text-xl font-semibold text-ink">
-                        {part.title}
-                        <span className="ml-2 font-sans text-base font-normal text-muted tabular-nums">
-                          {part.members.length} head
-                        </span>
+                        {gone.length} went home
                       </h2>
-                      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {part.members.map((member) => (
-                          <li key={member.animal.id}>
-                            <CowCard member={member} label={label(member.animal)} now={now} />
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  ))}
+                      <span className="font-sans text-base font-semibold text-action group-open:hidden">
+                        · Show
+                      </span>
+                      <span className="hidden font-sans text-base font-semibold text-action group-open:inline">
+                        · Hide
+                      </span>
+                    </summary>
+                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {gone.map((member) => (
+                        <li key={member.animal.id}>
+                          <CowCard member={member} label={label(member.animal)} now={now} />
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </>
             )}
           </>
@@ -666,17 +752,6 @@ export function CustomerPage({
         ) : null}
 
         {tab === "invoices" ? (
-          <div className="flex justify-end">
-            <Link
-              href={`/admin/customers/${contact.id}/invoice`}
-              className={buttonClass("primary")}
-            >
-              Build invoice
-            </Link>
-          </div>
-        ) : null}
-
-        {tab === "invoices" ? (
           mine.length === 0 ? (
             <EmptyState
               title="No invoices yet"
@@ -736,16 +811,7 @@ export function CustomerPage({
                       Open the animal
                     </Link>
                   )}
-                  <Button
-                    onClick={() =>
-                      void reviewApi.update(item.id, {
-                        resolvedAt: new Date(),
-                        resolution: "Settled on the customer page",
-                      })
-                    }
-                  >
-                    Mark settled
-                  </Button>
+                  <Button onClick={() => void settle(item)}>Mark settled</Button>
                 </span>
               </li>
             ))}

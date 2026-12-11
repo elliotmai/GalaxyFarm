@@ -1,0 +1,810 @@
+/*
+ * The "stock catalog" look, for the Today screen.
+ *
+ * Typography and rules from a sale catalog, the depth of the clean herd book:
+ * a desk the sheets lie on, paper that lifts off it, stacked page edges, a
+ * navy cover, and raised buttons that press down (navy for the main action,
+ * paper with an ink edge for the quiet one).
+ *
+ * Two blocks. The structure block (type, spacing, layout) is scoped under
+ * [data-look="catalog"], which Today sets on its wrapper, on either palette.
+ * The day block (colour, depth, grain) is also gated to the day palette, so the
+ * night palette keeps its own ground. Nothing here sets a rule on the rail, the
+ * bars or any other screen: the only rules outside the wrapper are the two
+ * :has() rules that paint the desk on the surface root and the html ground.
+ *
+ * Unlayered on purpose: these rules must beat the utilities the shared pieces
+ * carry (paper, borders, radius), and a layer below utilities would lose.
+ */
+
+/* The desk, and the values the sheets read. The surface root paints it while
+   Today is on screen, so the margins match the desk and the rail keeps its own. */
+[data-theme="flying-day"]:has([data-look="catalog"]) {
+  --look-desk: #e2d6bf;
+  --look-paper: #fffcf6;
+  --look-paper-ink: #f6f0e4;
+  --look-ink: #1f1a14;
+  --look-muted: #5a5145;
+  --look-hair: #857865;
+  --look-danger: #a3301d;
+  --look-stack-a: #f4eee3;
+  --look-stack-b: #e9e0cc;
+  --look-cover: #1b3a5c;
+  --look-cover-date: #dfe6ee;
+  --look-action-edge: #0f2238;
+  --look-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .24 0 0 0 0 .17 0 0 0 0 .08 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-color: var(--look-desk);
+  background-image: var(--look-grain);
+}
+
+/* The ground behind the surface, so a rubber-band scroll shows the desk. */
+html:has([data-theme="flying-day"] [data-look="catalog"]) {
+  background-color: #e2d6bf;
+}
+
+/* ---------------------------------------------------------------------------
+   Structure: type, spacing and layout, on either palette.
+   --------------------------------------------------------------------------- */
+
+[data-look="catalog"] {
+  --look-serif: var(--font-serif-look, "Source Serif 4"), Georgia, serif;
+  --look-cond: var(--font-cond-loaded, "Barlow Condensed"), "Arial Narrow", sans-serif;
+  font-family: var(--look-serif);
+  /* A sheet of text reads best at 45 to 75 characters a line. */
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+/* On a tablet the admin gutter is 12px, and a header's link ran to the scroll
+   edge with nothing to stop it. From md up the screen keeps 24px in from the edge. */
+@media (min-width: 48rem) {
+  [data-look="catalog"] {
+    padding-inline: 12px;
+  }
+}
+
+[data-look="catalog"] .look-sec {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 20px 0 12px;
+  font-family: var(--look-cond);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-look="catalog"] .look-sec::before,
+[data-look="catalog"] .look-sec::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 1px solid currentColor;
+}
+
+/* The cover. Its bottom padding is at least the figures sheet's overlap, so the
+   sheet never lands on the rule or the date line above it. */
+[data-look="catalog"] .look-cover {
+  position: relative;
+  padding: 20px 16px 32px;
+}
+
+[data-look="catalog"] .look-title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--look-serif);
+  font-size: clamp(3.5rem, 15vw, 4.25rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+[data-look="catalog"] .look-dek {
+  margin: 6px 0 10px;
+  text-align: center;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+/* The weather arrives after the first paint: its line is there from the start. */
+[data-look="catalog"] .look-weather {
+  min-height: 1.3em;
+}
+
+[data-look="catalog"] .look-rule-double {
+  border-top: 1px solid currentColor;
+  padding-top: 3px;
+}
+
+[data-look="catalog"] .look-rule-double::after {
+  content: "";
+  display: block;
+  border-top: 3px solid currentColor;
+}
+
+[data-look="catalog"] .look-figures {
+  display: grid;
+  grid-template-columns: repeat(var(--look-figures, 3), minmax(0, 1fr));
+  text-align: center;
+  padding: 14px 0 4px;
+}
+
+[data-look="catalog"] .look-figure + .look-figure {
+  border-left: 1px solid currentColor;
+}
+
+[data-look="catalog"] .look-figure-num {
+  display: block;
+  font-family: var(--look-serif);
+  font-size: clamp(2.5rem, 12vw, 3.875rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-look="catalog"] .look-figure-cap {
+  display: block;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+/* Below 80rem (phones and tablets) the cover is one slim band: the title on the
+   left, the date and weather on the right, and the figures a thin strip over its
+   bottom edge. Together they stay under 120px, so the list starts near the top.
+   The weather has two lines reserved from the first paint, so a long forecast
+   wraps inside that space when it lands and nothing below it moves. The greeting
+   and the double rule are left out to save height. */
+@media (max-width: 79.99rem) {
+  [data-look="catalog"] .look-cover {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    padding: 6px 16px 14px;
+  }
+
+  [data-look="catalog"] .look-title {
+    font-size: 2rem;
+    text-align: left;
+  }
+
+  [data-look="catalog"] .look-dek {
+    min-width: 0;
+    margin: 0;
+    text-align: right;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  [data-look="catalog"] .look-weather {
+    min-height: 2.4em;
+  }
+
+  [data-look="catalog"] .look-greeting,
+  [data-look="catalog"] .look-rule-double {
+    display: none;
+  }
+
+  /* Each figure is at least as wide as its caption, so a caption stays on one
+     line at 320px. */
+  [data-look="catalog"] .look-figures {
+    grid-template-columns: repeat(var(--look-figures, 3), minmax(max-content, 1fr));
+    padding: 4px 0 4px;
+  }
+
+  [data-look="catalog"] .look-figure-num {
+    font-size: 1.5rem;
+  }
+
+  /* A little room each side, so a caption never touches the rule beside it. */
+  [data-look="catalog"] .look-figure-cap {
+    font-size: 14px;
+    padding-inline: 4px;
+  }
+}
+
+[data-look="catalog"] .look-breed {
+  padding: 14px 16px 16px;
+  text-align: center;
+}
+
+[data-look="catalog"] .look-kicker {
+  font-family: var(--look-cond);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-look="catalog"] .look-group-name {
+  margin: 0;
+  font-family: var(--look-serif);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+[data-look="catalog"] .look-group-dek {
+  margin: 4px 0 10px;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+/* The dates the record has, one column each: a caps label over an italic date. */
+[data-look="catalog"] .look-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  text-align: center;
+  margin: 0 0 14px;
+  letter-spacing: 0.08em;
+}
+
+[data-look="catalog"] .look-fact {
+  display: block;
+  padding: 6px 2px;
+}
+
+[data-look="catalog"] .look-fact-label {
+  display: block;
+  font-family: var(--look-cond);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-look="catalog"] .look-fact-value {
+  display: block;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 14px;
+}
+
+[data-look="catalog"] .look-tags {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+[data-look="catalog"] .look-tag-group {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+[data-look="catalog"] .look-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 64px;
+}
+
+/* An ear tag is a physical object, so it looks the same on either palette: paper
+   with ink numerals, or the record's own colour where it is one of the three.
+   Every other colour, and no colour, is paper. Red here is the tag's colour, not
+   the late red. */
+[data-look="catalog"] .look-tag-shape {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 44px;
+  height: 54px;
+  box-sizing: border-box;
+  padding-bottom: 9px;
+  font-family: var(--look-serif);
+  font-weight: 700;
+  font-size: 19px;
+  color: #1f1a14;
+  background-color: #f6f0e4;
+  clip-path: polygon(32% 0, 68% 0, 68% 16%, 100% 30%, 100% 100%, 0 100%, 0 30%, 32% 16%);
+}
+
+[data-look="catalog"] .look-tag-shape.is-yellow {
+  background-color: #f2c230;
+}
+
+[data-look="catalog"] .look-tag-shape.is-red {
+  background-color: #b8322a;
+  color: #ffffff;
+}
+
+[data-look="catalog"] .look-tag-shape.is-green {
+  background-color: #2c7a3f;
+  color: #ffffff;
+}
+
+[data-look="catalog"] .look-tag-caption {
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+[data-look="catalog"] .look-tags-more {
+  align-self: flex-end;
+  padding-bottom: 6px;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 15px;
+}
+
+[data-look="catalog"] .look-group-foot {
+  margin: 12px 0 14px;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 15px;
+}
+
+[data-look="catalog"] .look-breed .look-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Shared hints and captions set 12px (the stat row's "of 15 active"). Nothing on
+   the screen is smaller than 14px, so the scope lifts them. */
+[data-look="catalog"] .text-xs {
+  font-size: 14px;
+}
+
+[data-look="catalog"] .look-late {
+  display: inline-block;
+  font-family: var(--look-cond);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  padding: 1px 3px;
+  line-height: 1.3;
+}
+
+/* Titles and details of a row. The title takes its colour from the row's own
+   utilities (a done row mutes it), so it sets none here. */
+[data-look="catalog"] .look-row-title {
+  font-family: var(--look-serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* The detail wraps: it carries the information, so it is never cut short. */
+[data-look="catalog"] .look-row-detail {
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* The tick box is 26px inside the 44px target the row's label provides. */
+[data-look="catalog"] .look-tick-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+}
+
+/* A row is either a tick with a link beside it or one label that is the whole
+   row. Both put the box on the sheet's left edge and the words 44px in, so a
+   list that mixes them keeps one column of boxes and one of titles. */
+[data-look="catalog"] .look-tick-target {
+  width: 44px;
+  justify-content: flex-start;
+}
+
+[data-look="catalog"] .look-row-link {
+  padding-right: 0;
+}
+
+[data-look="catalog"] .look-row-label {
+  padding-inline: 0;
+  column-gap: 18px;
+}
+
+[data-look="catalog"] .look-fold-sheet {
+  padding: 0 16px;
+}
+
+[data-look="catalog"] .look-fold-sheet > summary,
+[data-look="catalog"] .look-sec-fold {
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 0;
+}
+
+[data-look="catalog"] .look-fold-sheet > :not(summary) {
+  padding-bottom: 16px;
+}
+
+/* A folded list's fold: a centred italic link, at least 44px tall. */
+[data-look="catalog"] .look-fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  font-family: var(--look-serif);
+  font-style: italic;
+  font-size: 16px;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Raised button: its size, type and tap target. The lift is day-only. The height
+   is 44px on every width: the tablet's control size is 36px, and these are touched. */
+[data-look="catalog"] .look-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  font-family: var(--look-cond);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+/* Rows: the list is a sheet of entries; the dotted rule between them is day-only.
+   Not clipped, so the stacked page edge on the sheet shows. */
+[data-look="catalog"] .look-rows {
+  overflow: visible;
+  padding-inline: 16px;
+}
+
+/* Needs you: a double sheet; its rows sit inside it. */
+[data-look="catalog"] .look-needs {
+  padding-inline: 14px;
+}
+
+/* ---------------------------------------------------------------------------
+   Day palette only: colour, depth and grain.
+   --------------------------------------------------------------------------- */
+
+[data-theme="flying-day"] [data-look="catalog"] {
+  --gf-rule: #857865;
+  /* Two pixels everywhere inside the scope: the shared pieces read the radius
+     token, so this reaches them without touching their markup. */
+  --gf-radius: 2px;
+
+  color: var(--look-ink);
+}
+
+/* Sheets: paper on the desk, with thin book-page edges stacked under it. */
+[data-theme="flying-day"] [data-look="catalog"] .look-sheet,
+[data-theme="flying-day"] [data-look="catalog"] .look-breed,
+[data-theme="flying-day"] [data-look="catalog"] .look-needs {
+  position: relative;
+  background-color: var(--look-paper);
+  background-image: var(--look-grain);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 1px rgb(60 42 20 / 0.16),
+    0 4px 0 -2px var(--look-stack-a),
+    0 5px 1px -2px rgb(60 42 20 / 0.3),
+    0 10px 0 -4px var(--look-stack-b),
+    0 11px 1px -4px rgb(60 42 20 / 0.22),
+    0 22px 26px -8px rgb(60 42 20 / 0.32);
+}
+
+/* The figures sheet lies over the bottom edge of the cover, inset so the navy
+   shows at its sides. The overlap stays inside the cover's bottom padding (12px
+   within 14px compact, 28px within 32px full), so the sheet covers no text. */
+[data-theme="flying-day"] [data-look="catalog"] .look-figures {
+  margin-top: -12px;
+  margin-inline: 16px;
+}
+
+@media (min-width: 80rem) {
+  [data-theme="flying-day"] [data-look="catalog"] .look-figures {
+    margin-top: -28px;
+  }
+}
+
+/* The cover: navy, with paper rules and title. The night palette has none of it. */
+[data-theme="flying-day"] [data-look="catalog"] .look-cover {
+  background-color: var(--look-cover);
+  color: var(--look-paper-ink);
+  border-top: 6px solid var(--look-paper-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -12px 18px rgb(0 0 0 / 0.25);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-cover::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3px;
+  border-top: 1px solid var(--look-paper-ink);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-cover .look-title {
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-cover .look-dek {
+  color: var(--look-cover-date);
+}
+
+/* A focus ring on the cover is paper, since the cover is navy. */
+[data-theme="flying-day"] [data-look="catalog"] .look-cover :focus-visible {
+  outline: 3px solid var(--look-paper-ink);
+  outline-offset: 3px;
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-figure-cap,
+[data-theme="flying-day"] [data-look="catalog"] .look-kicker,
+[data-theme="flying-day"] [data-look="catalog"] .look-group-dek,
+[data-theme="flying-day"] [data-look="catalog"] .look-fact-value,
+[data-theme="flying-day"] [data-look="catalog"] .look-tag-caption,
+[data-theme="flying-day"] [data-look="catalog"] .look-tags-more,
+[data-theme="flying-day"] [data-look="catalog"] .look-group-foot,
+[data-theme="flying-day"] [data-look="catalog"] .look-row-detail {
+  color: var(--look-muted);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-figure-num.is-late,
+[data-theme="flying-day"] [data-look="catalog"] .look-late {
+  color: var(--look-danger);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-late {
+  border-color: var(--look-danger);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-figure + .look-figure {
+  border-left-color: var(--look-ink);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-breed {
+  border: 3px double var(--look-ink);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-facts {
+  border-top: 1px solid var(--look-ink);
+  border-bottom: 1px dotted var(--look-hair);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-fact + .look-fact {
+  border-left: 1px dotted var(--look-hair);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-fact-label {
+  color: var(--look-ink);
+}
+
+/* Needs you: a double sheet, barn red when anything in it is overdue. */
+[data-theme="flying-day"] [data-look="catalog"] .look-needs {
+  border: 3px double var(--look-ink);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-needs.is-overdue {
+  border-color: var(--look-danger);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-needs > li > div {
+  border-bottom: 1px dotted var(--look-hair);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-needs > li:last-child > div {
+  border-bottom: 0;
+}
+
+/* The main action: a raised navy button with a hard edge under it, pressed down
+   by the edge's height on :active. */
+[data-theme="flying-day"] [data-look="catalog"] .look-btn {
+  border: 0;
+  color: var(--look-paper-ink);
+  background-color: var(--gf-action);
+  box-shadow:
+    0 3px 0 var(--look-action-edge),
+    0 6px 10px rgb(60 42 20 / 0.35);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-btn:disabled,
+[data-theme="flying-day"] [data-look="catalog"] .look-btn[aria-disabled="true"] {
+  background-color: var(--look-muted);
+  color: var(--look-paper-ink);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* The quiet button: paper with an ink border and the same hard edge in ink. */
+[data-theme="flying-day"] [data-look="catalog"] .look-raise {
+  background-color: var(--look-paper);
+  color: var(--look-ink);
+  border: 2px solid var(--look-ink);
+  box-shadow:
+    0 3px 0 var(--look-ink),
+    0 6px 10px rgb(60 42 20 / 0.2);
+}
+
+/* The focus ring sits 6px out, clear of the 3px hard edge. */
+[data-theme="flying-day"] [data-look="catalog"] .look-btn:focus-visible,
+[data-theme="flying-day"] [data-look="catalog"] .look-raise:focus-visible,
+[data-theme="flying-day"] [data-look="catalog"] .look-fold:focus-visible {
+  outline: 3px solid var(--gf-action);
+  outline-offset: 6px;
+}
+
+/* Pressed state. Without motion it is an instant change of depth, no travel. */
+[data-theme="flying-day"] [data-look="catalog"] .look-btn:not(:disabled):active {
+  box-shadow:
+    0 0 0 var(--look-action-edge),
+    0 2px 4px rgb(60 42 20 / 0.35);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-raise:not(:disabled):active {
+  box-shadow:
+    0 0 0 var(--look-ink),
+    0 2px 4px rgb(60 42 20 / 0.2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme="flying-day"] [data-look="catalog"] .look-btn,
+  [data-theme="flying-day"] [data-look="catalog"] .look-raise {
+    transition:
+      transform 120ms ease-out,
+      box-shadow 120ms ease-out;
+  }
+
+  [data-theme="flying-day"] [data-look="catalog"] .look-btn:not(:disabled):active,
+  [data-theme="flying-day"] [data-look="catalog"] .look-raise:not(:disabled):active {
+    transform: translateY(3px);
+  }
+}
+
+/* Dotted rows: each entry is separated by a dotted rule. */
+[data-theme="flying-day"] [data-look="catalog"] .look-rows {
+  border: 0;
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-rows > li {
+  border-top: 0;
+  border-bottom: 1px dotted var(--look-hair);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-rows > li:last-child {
+  border-bottom: 0;
+}
+
+/* The tick box: pressed into the paper. Done, it is the action colour with its
+   tick in the action's own ink, so the tick reads against the navy. */
+[data-theme="flying-day"] [data-look="catalog"] .look-tick-box {
+  border: 0;
+  border-radius: 50%;
+  background-color: #f4eee3;
+  box-shadow:
+    inset 0 2px 3px rgb(60 42 20 / 0.4),
+    inset 0 0 0 2px var(--look-ink),
+    0 1px 0 #fff;
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-tick-box.bg-action {
+  background-color: var(--gf-action);
+  color: var(--gf-action-ink);
+  box-shadow:
+    inset 0 0 0 2px var(--gf-action),
+    0 1px 0 #fff;
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-fold {
+  color: var(--gf-action);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-fold-sheet {
+  border-color: transparent;
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-fold-sheet > summary,
+[data-theme="flying-day"] [data-look="catalog"] .look-sec-fold {
+  color: var(--look-ink);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-sec::before,
+[data-theme="flying-day"] [data-look="catalog"] .look-sec::after {
+  border-top-color: var(--look-ink);
+}
+
+/* Ear tags: depth is day-only; their colours are in the structure block. The
+   group casts one shadow, so the tags read as hung from the same ring. */
+[data-theme="flying-day"] [data-look="catalog"] .look-tag-group {
+  filter: drop-shadow(0 2px 1px rgb(60 42 20 / 0.3)) drop-shadow(0 5px 5px rgb(60 42 20 / 0.16));
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-tag-shape {
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.35),
+    inset 0 -3px 0 rgb(0 0 0 / 0.2);
+}
+
+[data-theme="flying-day"] [data-look="catalog"] .look-tag-shape::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--look-paper);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+/* Print: no desk, no grain, no shadows. Dotted rules may stay. */
+@media print {
+  [data-look="catalog"],
+  [data-theme="flying-day"]:has([data-look="catalog"]),
+  html:has([data-theme="flying-day"] [data-look="catalog"]) {
+    background: none;
+    background-color: transparent;
+  }
+
+  [data-theme="flying-day"] [data-look="catalog"] {
+    color: #000;
+  }
+
+  [data-theme="flying-day"] [data-look="catalog"] .look-sheet,
+  [data-theme="flying-day"] [data-look="catalog"] .look-breed,
+  [data-theme="flying-day"] [data-look="catalog"] .look-rows,
+  [data-theme="flying-day"] [data-look="catalog"] .look-needs,
+  [data-theme="flying-day"] [data-look="catalog"] .look-btn,
+  [data-theme="flying-day"] [data-look="catalog"] .look-raise,
+  [data-theme="flying-day"] [data-look="catalog"] .look-tag-group,
+  [data-theme="flying-day"] [data-look="catalog"] .look-tag-shape,
+  [data-theme="flying-day"] [data-look="catalog"] .look-tag-shape::before {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    filter: none;
+    color: #000;
+  }
+
+  /* The cover prints as ink on white: its fill, grain and shadow go, its rules go black. */
+  [data-theme="flying-day"] [data-look="catalog"] .look-cover {
+    background: none;
+    background-color: transparent;
+    box-shadow: none;
+    border-top-color: #000;
+    color: #000;
+  }
+
+  [data-theme="flying-day"] [data-look="catalog"] .look-cover::before,
+  [data-theme="flying-day"] [data-look="catalog"] .look-cover .look-dek {
+    border-top-color: #000;
+    color: #000;
+  }
+
+  [data-theme="flying-day"] [data-look="catalog"] .look-cover .look-title {
+    text-shadow: none;
+  }
+}

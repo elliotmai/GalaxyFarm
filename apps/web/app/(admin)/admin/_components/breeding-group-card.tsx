@@ -1,15 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { CaretRight, Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
+import { Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
 
-import { Card } from "@galaxy-farm/ui";
-import { ownedName, surnameOf, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { buttonClass } from "@galaxy-farm/ui";
+import {
+  labelerFor,
+  surnameOf,
+  type Animal,
+  type AnimalLabel,
+  type Contact,
+  type TagColor,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   breedingBatches,
   catchList,
   daysBetween,
+  groupCattle,
   heatWatchStart,
+  lutalyseGivenAt,
   phaseOf,
   STEP_DAYS,
   type CatchJob,
@@ -52,18 +62,8 @@ function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Da
   return `Day ${day}: after breeding`;
 }
 
-/**
- * How a cow is called here: ours by her name, a customer's by her owner's
- * last name and what she goes by (decisions 68 and 71, `ownedName`).
- */
-function calledBy(cow: Animal, owners: ReadonlyMap<Ulid, Contact>): string {
-  const owner =
-    cow.ownership === "client" && cow.ownerId !== undefined ? owners.get(cow.ownerId) : undefined;
-  return ownedName(cow, owner === undefined ? undefined : { last: surnameOf(owner) });
-}
-
-function names(cows: readonly Animal[], owners: ReadonlyMap<Ulid, Contact>, max = 4): string {
-  const shown = cows.slice(0, max).map((cow) => calledBy(cow, owners));
+function names(cows: readonly Animal[], label: AnimalLabel, max = 4): string {
+  const shown = cows.slice(0, max).map((cow) => label(cow));
   return cows.length > max ? `${shown.join(", ")} and ${cows.length - max} more` : shown.join(", ");
 }
 
@@ -77,7 +77,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
   const { day } = phaseOf(group, now);
   if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return [];
 
-  const owners = new Map<Ulid, Contact>(contacts.map((contact) => [contact.id, contact]));
+  const label = labelerFor(contacts);
   const rows: Need[] = [];
   for (const job of catchList(facts, now) as CatchJob<Animal>[]) {
     if (job.kind === "breed") {
@@ -88,11 +88,8 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
           key: `breed-${batch.at.getTime()}`,
           kind: batch.late ? "overdue" : "heat",
           icon: Heart,
-          title:
-            cows.length === 1
-              ? `${calledBy(cows[0]!, owners)} is in heat`
-              : `${cows.length} in heat`,
-          line: cows.length === 1 ? when : `${names(cows, owners)} · ${when}`,
+          title: cows.length === 1 ? `${label(cows[0]!)} is in heat` : `${cows.length} in heat`,
+          line: cows.length === 1 ? when : `${names(cows, label)} · ${when}`,
           action: "Breed",
           href: "/admin/cattle/group",
         });
@@ -105,7 +102,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
         kind: "due",
         icon: Truck,
         title: `${job.label}: ${job.cows.length}`,
-        line: names(job.cows, owners),
+        line: names(job.cows, label),
         action: "Run sheet",
         href: "/admin/cattle/group",
       });
@@ -116,12 +113,28 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
       kind: job.late ? "overdue" : "due",
       icon: Syringe,
       title: `${job.label}: ${job.cows.length}`,
-      line: [job.late ? "Late" : undefined, names(job.cows, owners)].filter(Boolean).join(" · "),
+      line: [job.late ? "Late" : undefined, names(job.cows, label)].filter(Boolean).join(" · "),
       action: "Run sheet",
       href: "/admin/cattle/group",
     });
   }
   return rows;
+}
+
+/**
+ * The class that fills an ear tag. Only the three colours the mockup gives a
+ * fill; the rest, and a tag with no colour on record, are paper with ink
+ * numerals. Inventing a fill for the other six would put colours on the page
+ * that nobody chose.
+ */
+const TAG_FILL: Partial<Record<TagColor, string>> = {
+  yellow: " is-yellow",
+  red: " is-red",
+  green: " is-green",
+};
+
+function tagFill(color: TagColor | undefined): string {
+  return color === undefined ? "" : (TAG_FILL[color] ?? "");
 }
 
 /** The group, as one entry: its name, stage, head and bred, and the way into its run sheet. */
@@ -130,10 +143,15 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
   if (group === undefined || facts === undefined) return null;
 
   const now = new Date();
-  const { day } = phaseOf(group, now);
+  const { day, phase } = phaseOf(group, now);
   if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return null;
+  // On the days the job is "tap a tag, say what you saw", the card goes
+  // straight to the tags: a heat is logged in three taps from Today (audit B2).
+  const heatCheck = phase === "heat_watch" || phase === "breeding";
 
-  const head = facts.animals.length;
+  // The group's own cattle, counted as the Heats tab counts them. `facts.animals`
+  // is every animal on file (audit A3: "333 head" for a group of 13).
+  const head = groupCattle(facts).length;
   const bred = facts.breedings.filter((record) => record.groupId === group.id).length;
   const comingIn = breeding.drops.filter((drop) => {
     if (drop.droppedOffOn === undefined) return false;
@@ -141,25 +159,74 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
     return away >= 0 && away <= 2;
   }).length;
 
+  // The fact grid holds only dates the record has. Heat checks start is worked
+  // out from the Lutalyse date, not recorded, so it is not in the grid; neither
+  // is breeding, which has no date of its own.
+  const dates = [
+    { label: "CIDR in", on: group.startsOn },
+    { label: "Lutalyse", on: lutalyseGivenAt(facts) },
+  ].filter((fact): fact is { label: string; on: Date } => fact.on !== undefined);
+
+  // Ear tags are for customer cattle. The tag carries her number, so the line
+  // under it says only whose she is (the herd goes by name, customers show
+  // their owner).
+  const owners = new Map<Ulid, Contact>(breeding.contacts.map((contact) => [contact.id, contact]));
+  const customers = groupCattle(facts).filter((cow) => cow.ownership === "client");
+  const tagged = customers.filter((cow) => (cow.tagNumber ?? "").trim() !== "").slice(0, 4);
+  // The count under the tags is the customer cattle not drawn: our own cattle
+  // never get a tag here, so they are not "more to come".
+  const untagged = customers.length - tagged.length;
+
   return (
-    <Card
-      weight="action"
-      title={group.name}
-      actions={
-        <Link
-          href="/admin/cattle/group"
-          className="inline-flex min-h-target items-center gap-1 text-sm font-semibold text-action-ink underline-offset-4 hover:underline"
-        >
-          Open run sheet
-          <CaretRight aria-hidden size={16} weight="bold" />
-        </Link>
-      }
-    >
-      <p className="text-sm opacity-90">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
-      <p className="mt-1 text-sm [font-variant-numeric:tabular-nums]">
-        {head} head · {bred} bred
-        {comingIn === 0 ? "" : ` · ${comingIn} coming in`}
+    <section className="look-breed">
+      <p className="look-kicker">{day < 0 ? `${head} head` : `${head} head · day ${day}`}</p>
+      <h2 className="look-group-name">{group.name}</h2>
+      <p className="look-group-dek">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
+      {dates.length === 0 ? null : (
+        <dl className="look-facts">
+          {dates.map((fact) => (
+            <div key={fact.label} className="look-fact">
+              <dt className="look-fact-label">{fact.label}</dt>
+              <dd className="look-fact-value m-0">{formatDay(fact.on)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {tagged.length === 0 ? null : (
+        <div className="look-tags">
+          <div className="look-tag-group">
+            {tagged.map((cow) => (
+              <span key={cow.id} className="look-tag">
+                <span className={`look-tag-shape${tagFill(cow.tagColor)}`}>{cow.tagNumber}</span>
+                {cow.ownerId !== undefined && owners.has(cow.ownerId) ? (
+                  <span className="look-tag-caption">{surnameOf(owners.get(cow.ownerId)!)}</span>
+                ) : null}
+              </span>
+            ))}
+          </div>
+          {untagged === 0 ? null : <span className="look-tags-more">{`and ${untagged} more`}</span>}
+        </div>
+      )}
+      <p className="look-group-foot">
+        {bred} bred{comingIn === 0 ? "" : ` · ${comingIn} coming in`}
       </p>
-    </Card>
+      {/* The quiet button: paper and an ink edge on the day palette (look-raise),
+          and the app's own secondary button everywhere else, so night still has one. */}
+      <Link
+        href={heatCheck ? "/admin/cattle/group#heats" : "/admin/cattle/group"}
+        className={`look-btn look-raise ${buttonClass("secondary")}`}
+      >
+        {heatCheck ? "Heat check" : "Open run sheet"}
+      </Link>
+    </section>
   );
+}
+
+/** The head in the open group as its entry counts them, or undefined when no group is showing. */
+export function breedingHead(breeding: GroupData, now: Date): number | undefined {
+  const { group, facts } = breeding;
+  if (group === undefined || facts === undefined) return undefined;
+  const { day } = phaseOf(group, now);
+  if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return undefined;
+  return groupCattle(facts).length;
 }

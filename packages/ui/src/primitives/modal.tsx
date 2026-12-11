@@ -126,14 +126,14 @@ export function Modal({
     >
       <div
         className={[
-          "gf-modal-panel flex flex-col gap-density overflow-y-auto",
+          "gf-modal-panel flex flex-col gap-density overflow-hidden",
           "border-rule bg-panel p-density text-ink outline-none",
           placement === "side" ? "" : size === "wide" ? "sm:max-w-3xl" : "sm:max-w-xl",
         ]
           .filter(Boolean)
           .join(" ")}
       >
-        <div className="flex items-start justify-between gap-density">
+        <div className="flex shrink-0 items-start justify-between gap-density">
           <div className="flex flex-col gap-1">
             <h2 id={titleId}>{title}</h2>
             {description === undefined ? null : (
@@ -152,10 +152,20 @@ export function Modal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-density">{children}</div>
+        {/*
+          Only the body scrolls. The title above and the buttons below stay
+          put, so Save is on screen however long the form is (audit B24). The
+          negative margin gives the scroller the panel's own padding back, so a
+          field's focus ring is not cut off at its edge.
+        */}
+        <div className="gf-modal-body -mx-density -my-1 flex min-h-0 flex-1 flex-col gap-density overflow-y-auto px-density py-1">
+          {children}
+        </div>
 
         {footer === undefined ? null : (
-          <div className="flex flex-wrap gap-2 border-t border-rule pt-density">{footer}</div>
+          <div className="flex shrink-0 flex-wrap gap-2 border-t border-rule pt-density">
+            {footer}
+          </div>
         )}
       </div>
     </dialog>

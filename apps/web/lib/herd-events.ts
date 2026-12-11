@@ -30,6 +30,15 @@ export function deathPatch(input: {
   };
 }
 
+/** What a death wrote, so it can be put back exactly: `deathPatch` in reverse. */
+export function beforeDeath(
+  animal: Pick<Animal, "status" | "diedOn" | "causeOfDeath">,
+): Partial<Animal> {
+  // Explicit `undefined`s: a field the patch never mentions keeps its value,
+  // and a date of death left on a living animal does not save.
+  return { status: animal.status, diedOn: animal.diedOn, causeOfDeath: animal.causeOfDeath };
+}
+
 /** A bull that can be tested: a male cattle beast on the place, not a cow or a steer. */
 export function canTestFertility(
   animal: Pick<Animal, "species" | "sex" | "status" | "deletedAt">,

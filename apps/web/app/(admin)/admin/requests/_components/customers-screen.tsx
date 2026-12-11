@@ -9,6 +9,7 @@ import {
   Button,
   Callout,
   EmptyState,
+  ReadState,
   Modal,
   PageHeader,
   Pill,
@@ -24,6 +25,7 @@ import {
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { CowForm } from "@/app/_components/cow-form";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import {
   DropOffForm,
@@ -33,6 +35,7 @@ import {
 } from "@/app/(admin)/admin/cattle/_shared/drop-off-form";
 import { askReplyDraft } from "@/lib/customer-draft";
 import { useRecords } from "@/lib/local/use-records";
+import { useLastGood } from "@/lib/use-last-good";
 import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import type { CustomersBoard, OwnerCard } from "@/lib/customer-flow-store";
 import type { OwnerCow } from "@/lib/owner-cattle-store";
@@ -945,7 +948,7 @@ function PastCard({ ask }: { readonly ask: Ask }) {
 
 export function CustomersScreen({
   propertyId,
-  board,
+  board: latestBoard,
   mayMerge,
   unavailable,
   now,
@@ -956,6 +959,8 @@ export function CustomersScreen({
   readonly unavailable: boolean;
   readonly now: Date;
 }) {
+  // A refresh that failed keeps the asks that were on screen.
+  const board = useLastGood(latestBoard, unavailable);
   const [adding, setAdding] = useState(false);
   const asks: Ask[] = board.owners.flatMap((owner) => owner.asks.map((ask) => ({ ...ask, owner })));
   const oldestFirst = (a: Ask, b: Ask) =>
@@ -966,6 +971,56 @@ export function CustomersScreen({
     .filter((ask) => ask.status !== "requested" && ask.status !== "contacted")
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 30);
+
+  const lists = (
+    <>
+      <Section
+        title="To contact"
+        description="New sign-ups and new asks, oldest first. Mark each one once you've talked to them."
+      >
+        {toContact.length === 0 ? (
+          <EmptyState
+            title="Nobody to call"
+            detail="New sign-ups and asks show up here. Somebody who called instead? Use Add a request."
+          />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {toContact.map((ask) => (
+              <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Ready for a group"
+        description="You've talked to them. Add them to a group, or turn them away."
+      >
+        {ready.length === 0 ? (
+          <EmptyState
+            title="Nobody waiting on a group"
+            detail="Customers you've contacted show up here."
+          />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {ready.map((ask) => (
+              <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
+            ))}
+          </div>
+        )}
+      </Section>
+
+      {past.length === 0 ? null : (
+        <Section title="Lately">
+          <ul className="flex flex-col">
+            {past.map((ask) => (
+              <PastCard key={ask.id} ask={ask} />
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -983,57 +1038,16 @@ export function CustomersScreen({
       ) : null}
 
       <div className="mt-6 flex flex-col gap-10">
-        {unavailable ? (
-          <Callout tone="danger" title="Could not reach the farm's records">
-            Try again in a minute.
-          </Callout>
-        ) : null}
-
-        <Section
-          title="To contact"
-          description="New sign-ups and new asks, oldest first. Mark each one once you've talked to them."
+        {/* "Nobody to call" is only true of a read that worked: a failed one says so, once. */}
+        <ReadState
+          state={unavailable ? "failed" : "ready"}
+          what="the requests"
+          retry={<TryAgain />}
+          isEmpty={asks.length === 0}
+          empty={lists}
         >
-          {toContact.length === 0 ? (
-            <EmptyState
-              title="Nobody to call"
-              detail="New sign-ups and asks show up here. Somebody who called instead? Use Add a request."
-            />
-          ) : (
-            <div className="flex flex-col gap-4">
-              {toContact.map((ask) => (
-                <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section
-          title="Ready for a group"
-          description="You've talked to them. Add them to a group, or turn them away."
-        >
-          {ready.length === 0 ? (
-            <EmptyState
-              title="Nobody waiting on a group"
-              detail="Customers you've contacted show up here."
-            />
-          ) : (
-            <div className="flex flex-col gap-4">
-              {ready.map((ask) => (
-                <AskCard key={ask.id} ask={ask} board={board} now={now} mayMerge={mayMerge} />
-              ))}
-            </div>
-          )}
-        </Section>
-
-        {past.length === 0 ? null : (
-          <Section title="Lately">
-            <ul className="flex flex-col">
-              {past.map((ask) => (
-                <PastCard key={ask.id} ask={ask} />
-              ))}
-            </ul>
-          </Section>
-        )}
+          {lists}
+        </ReadState>
       </div>
     </>
   );

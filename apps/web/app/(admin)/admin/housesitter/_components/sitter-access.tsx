@@ -8,6 +8,7 @@ import {
   Button,
   Callout,
   EmptyState,
+  ReadState,
   Modal,
   Pill,
   PlusIcon,
@@ -23,6 +24,9 @@ import {
   resendInvitation,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
+import { formatDay, toDateInput, utcDayInput } from "@/lib/date-input";
+import { useLastGood } from "@/lib/use-last-good";
 
 /**
  * Who may read the guide, and until when (spec §4.3, §7).
@@ -72,10 +76,12 @@ const BLANK: Draft = { name: "", email: "", accessFrom: "", accessTo: "" };
 const dateInput = (value: Date | undefined): string =>
   value === undefined ? "" : value.toISOString().slice(0, 10);
 
+/**
+ * A window's ends are calendar days kept as UTC midnight, so they are read in
+ * UTC. Printed in the viewer's zone, "From Dec 10" showed as Dec 9.
+ */
 const formatDate = (value: Date | undefined): string =>
-  value === undefined
-    ? "—"
-    : value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+  value === undefined ? "—" : formatDay(utcDayInput(value));
 
 /**
  * The row's one chip. The account's state while it is not usable yet — an
@@ -105,16 +111,21 @@ function windowState(
 }
 
 export function SitterAccess({
-  sitters,
+  sitters: latestSitters,
   mayManagePeople,
   actorId,
   unavailable,
+  nextTrip,
 }: {
+  /** The trip a new sitter is most likely for: its dates start the form. */
+  readonly nextTrip?: { readonly startDate: Date; readonly endDate: Date } | undefined;
   readonly sitters: readonly SitterRow[];
   readonly mayManagePeople: boolean;
   readonly actorId: Ulid;
   readonly unavailable?: string | undefined;
 }) {
+  // A refresh that failed keeps the sitters that were on screen.
+  const sitters = useLastGood(latestSitters, unavailable !== undefined);
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
 
@@ -144,7 +155,16 @@ export function SitterAccess({
 
   function startAdd() {
     setEditing(undefined);
-    setDraft(BLANK);
+    // The dates were typed a minute ago, on the trip. Not asked for twice.
+    setDraft(
+      nextTrip === undefined
+        ? BLANK
+        : {
+            ...BLANK,
+            accessFrom: toDateInput(nextTrip.startDate),
+            accessTo: toDateInput(nextTrip.endDate),
+          },
+    );
     setErrors({});
   }
 
@@ -202,8 +222,6 @@ export function SitterAccess({
 
   return (
     <div className="flex flex-col gap-density">
-      {unavailable === undefined ? null : <p className="text-sm text-danger">{unavailable}</p>}
-
       {link === undefined ? null : (
         <Callout
           tone="action"
@@ -236,13 +254,21 @@ export function SitterAccess({
           </Button>
         }
       >
-        {sitters.length === 0 ? (
-          <EmptyState
-            title="Nobody has a sitter account"
-            detail="They get a link to set a password, and see the guide and today's chores."
-            action={<Button onClick={startAdd}>Add one</Button>}
-          />
-        ) : (
+        {/* "Nobody has a sitter account" is only true of a read that worked. */}
+        <ReadState
+          state={unavailable === undefined ? "ready" : "failed"}
+          what="the sitters"
+          failedNote="The guide on the other tabs is kept on this device and is not affected."
+          retry={<TryAgain />}
+          isEmpty={sitters.length === 0}
+          empty={
+            <EmptyState
+              title="Nobody has a sitter account"
+              detail="They get a link to set a password, and see the guide and today's chores."
+              action={<Button onClick={startAdd}>Add one</Button>}
+            />
+          }
+        >
           <ul
             aria-label="Housesitter accounts"
             className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
@@ -270,7 +296,7 @@ export function SitterAccess({
               );
             })}
           </ul>
-        )}
+        </ReadState>
 
         <p className="mt-density text-sm text-muted">
           Switch off, delete or change role in{" "}

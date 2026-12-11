@@ -46,7 +46,7 @@ export function LinkSignIn() {
           ? "Opening…"
           : state === "refused"
             ? "This link no longer works. Ask for a new one."
-            : "Open the link you were sent to get in."}
+            : "Open the link you were sent to get in, or ask for a new one."}
       </p>
     </div>
   );

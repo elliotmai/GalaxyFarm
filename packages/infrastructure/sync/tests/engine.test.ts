@@ -410,7 +410,25 @@ describe("pull", () => {
     const result = await engine.pull();
 
     expect(result.pulled).toBe(3);
+    expect(result.more).toBeUndefined();
     expect(await repository.count({ propertyId })).toBe(3);
+  });
+
+  it("says so when the rounds run out with more still waiting", async () => {
+    // A screen paired a minute ago must not read half a farm as the whole of it.
+    const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    let round = 0;
+    const { engine } = harness({
+      pull: async () => {
+        round += 1;
+        const id = `01ARZ3NDEKTSV4RRFFQ69G5F${digits[Math.floor(round / 32)]}${digits[round % 32]}`;
+        return page([cow(id, { updatedAt: new Date(Date.UTC(2026, 5, 1, 0, 0, round)) })], true);
+      },
+    });
+
+    const result = await engine.pull();
+
+    expect(result.more).toBe(true);
   });
 
   it("stops when a round says there is more but sends nothing", async () => {

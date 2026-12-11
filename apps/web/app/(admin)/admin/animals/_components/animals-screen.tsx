@@ -47,6 +47,7 @@ import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { AnimalListRow } from "@/app/(admin)/admin/animals/_components/animal-list-row";
 import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -107,6 +108,7 @@ export function AnimalsScreen({
 }) {
   const query = { propertyId };
   const gestationDays = useGestationDays(propertyId);
+  const label = useAnimalLabel(propertyId);
   const { records: animals, loading } = useRecords<Animal>("animals", query);
   const { records: flocks, loading: flocksLoading } = useRecords<Flock>("flocks", query);
   const { records: adjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
@@ -147,6 +149,7 @@ export function AnimalsScreen({
         calvings,
         eggLogs,
         defaultGestationDays: gestationDays,
+        label,
         now,
       }),
     [
@@ -160,6 +163,7 @@ export function AnimalsScreen({
       calvings,
       eggLogs,
       gestationDays,
+      label,
       now,
     ],
   );
@@ -377,14 +381,18 @@ export function AnimalsScreen({
                 : `No ${title.toLowerCase()} yet`
               : needle !== ""
                 ? `Nothing matches "${search}"`
-                : "None match these filters"
+                : narrowed
+                  ? "None match these filters"
+                  : "None here now"
           }
           detail={
             mine.length === 0
               ? `${add.label} and it shows up here.`
               : needle !== ""
                 ? "Search looks at name and tag."
-                : "Clear a filter to see more."
+                : narrowed
+                  ? "Clear a filter to see more."
+                  : `${gone} ${gone === 1 ? "is" : "are"} no longer here. The button below shows ${gone === 1 ? "it" : "them"}.`
           }
         />
       ) : (

@@ -16,6 +16,7 @@ import {
 import {
   displayNameOr,
   isOnFarm,
+  labelerFor,
   type Animal,
   type Contact,
   type Money,
@@ -127,6 +128,7 @@ export function EnrollForm({
     [contacts, initial?.customerId],
   );
 
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
   const animalOptions = useMemo(
     () =>
       animals
@@ -135,7 +137,7 @@ export function EnrollForm({
         .filter((animal) => !enrolledAnimalIds.has(animal.id) || animal.id === initial?.animalId)
         .map((animal) => ({
           value: animal.id,
-          label: displayNameOr(animal, "A calf"),
+          label: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "A calf"),
           group: animal.ownership === "client" ? "Customers' cattle" : "Ours",
         }))
         .sort(
@@ -143,7 +145,7 @@ export function EnrollForm({
             a.group.localeCompare(b.group) ||
             a.label.localeCompare(b.label, undefined, { numeric: true }),
         ),
-    [animals, enrolledAnimalIds, initial?.animalId],
+    [animals, enrolledAnimalIds, initial?.animalId, label],
   );
 
   function pickAnimal(id: string) {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  formatDay,
   fromDateInput,
   reviveStoredDate,
   todayInput,
@@ -147,5 +148,19 @@ describe.each(["America/Chicago", "Pacific/Auckland"])("date-only values in %s",
     const bred = reviveStoredDate("2026-02-14");
     expect(bred.getDate()).toBe(14);
     expect(bred.getMonth()).toBe(1);
+  });
+});
+
+describe("formatDay", () => {
+  it("says a day in words without ever reading it as an instant", () => {
+    expect(formatDay("2026-12-10")).toBe("Dec 10, 2026");
+    expect(formatDay("2026-01-01")).toBe("Jan 1, 2026");
+    expect(formatDay("2026-12-10", { year: false })).toBe("Dec 10");
+  });
+
+  it("reads the day off a longer stamp, and hands back anything that is not a day", () => {
+    expect(formatDay("2026-12-10T00:00:00.000Z")).toBe("Dec 10, 2026");
+    expect(formatDay("soon")).toBe("soon");
+    expect(formatDay("2026-13-01")).toBe("2026-13-01");
   });
 });

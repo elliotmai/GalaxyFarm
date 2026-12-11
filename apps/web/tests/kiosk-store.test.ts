@@ -10,7 +10,10 @@ import { kioskDevices, repositoryFor, type Database } from "@galaxy-farm/infra-d
 import type { CattleProfile } from "@galaxy-farm/module-cattle";
 import type { EggLog } from "@galaxy-farm/module-poultry";
 
-import { logEggsForKiosk, moveAnimalForKiosk } from "../lib/kiosk-store.js";
+import type { FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
+
+import { logEggsForKiosk, moveAnimalForKiosk, removeEggLogForKiosk } from "../lib/kiosk-store.js";
+import { logHay, takeBackHay } from "../lib/office-store.js";
 
 /**
  * What a kiosk's browser may write, against real Postgres (spec §4.3, §4.4).
@@ -118,12 +121,112 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await client.exec(
-    "truncate table zones, animals, zone_assignments, egg_logs, kiosk_devices, sync_field_meta, sync_audit",
+    "truncate table zones, animals, zone_assignments, egg_logs, feed_types, feed_purchases, kiosk_devices, sync_field_meta, sync_audit",
   );
   // Every `kioskActor()` below carries this id — a real `kiosk`-role Actor
   // only ever exists because `authenticateDevice` found a live row for it, so
   // the write paths' own liveness check (`assertLiveDevice`) expects one too.
   await pairDevice(id(90));
+});
+
+describe("removeEggLogForKiosk", () => {
+  const logged = async (at: Date = NOW) => {
+    const outcome = await logEggsForKiosk(kioskActor(), { count: 7 }, at, db);
+    if (!outcome.ok) throw new Error(outcome.reason);
+    return outcome.id;
+  };
+  const stored = (logId: Ulid) => repositoryFor<EggLog>(db, "eggLogs").findById(logId);
+
+  it("takes a collection back as a tombstone, not a delete", async () => {
+    const logId = await logged();
+
+    const outcome = await removeEggLogForKiosk(kioskActor(), logId, NOW, db);
+
+    expect(outcome.ok).toBe(true);
+    expect((await stored(logId))?.deletedAt).toBeInstanceOf(Date);
+  });
+
+  it("leaves a collection older than a day to the owner", async () => {
+    const logId = await logged(new Date(NOW.getTime() - 25 * 3600_000));
+
+    const outcome = await removeEggLogForKiosk(kioskActor(), logId, NOW, db);
+
+    expect(outcome.ok).toBe(false);
+    expect((await stored(logId))?.deletedAt).toBeUndefined();
+  });
+
+  it("refuses a screen on another property, and one that cannot log eggs", async () => {
+    const logId = await logged();
+    await pairDevice(id(91), OTHER_PROPERTY);
+
+    const elsewhere = await removeEggLogForKiosk(
+      kioskActor({ id: id(91), deviceId: id(91), propertyId: OTHER_PROPERTY }),
+      logId,
+      NOW,
+      db,
+    );
+    const sitter = await removeEggLogForKiosk(kioskActor({ role: "housesitter" }), logId, NOW, db);
+
+    expect(elsewhere.ok).toBe(false);
+    expect(sitter.ok).toBe(false);
+    expect((await stored(logId))?.deletedAt).toBeUndefined();
+  });
+});
+
+describe("takeBackHay", () => {
+  const HAY = id(70);
+  const office = { propertyId: PROPERTY, deviceId: "office-screen" };
+  const stored = (loadId: Ulid) =>
+    repositoryFor<FeedPurchase>(db, "feedPurchases").findById(loadId);
+
+  beforeEach(async () => {
+    await repositoryFor<FeedType>(db, "feedTypes").save({
+      ...base(HAY),
+      name: "Round bales",
+      category: "hay",
+      unit: "round_bale",
+      reorderLeadDays: 7,
+      active: true,
+    } as FeedType);
+  });
+
+  const putIn = async (at: Date = NOW) => {
+    const outcome = await logHay({ ...office, feedTypeId: HAY, quantity: 10 }, at, db);
+    if (!outcome.ok) throw new Error(outcome.reason);
+    return outcome.id;
+  };
+
+  it("takes a load just put in back off, as a tombstone", async () => {
+    const loadId = await putIn();
+
+    const outcome = await takeBackHay(
+      { ...office, id: loadId },
+      new Date(NOW.getTime() + 60_000),
+      db,
+    );
+
+    expect(outcome.ok).toBe(true);
+    expect((await stored(loadId))?.deletedAt).toBeInstanceOf(Date);
+  });
+
+  it("leaves a load alone after a quarter of an hour, and another property's always", async () => {
+    const loadId = await putIn();
+
+    const late = await takeBackHay(
+      { ...office, id: loadId },
+      new Date(NOW.getTime() + 16 * 60_000),
+      db,
+    );
+    const elsewhere = await takeBackHay(
+      { ...office, propertyId: OTHER_PROPERTY, id: loadId },
+      NOW,
+      db,
+    );
+
+    expect(late.ok).toBe(false);
+    expect(elsewhere.ok).toBe(false);
+    expect((await stored(loadId))?.deletedAt).toBeUndefined();
+  });
 });
 
 describe("logEggsForKiosk", () => {

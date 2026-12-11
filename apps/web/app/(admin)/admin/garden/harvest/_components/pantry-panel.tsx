@@ -44,6 +44,8 @@ import {
   FilteredLine,
   LandRow,
   RowList,
+  FILTER_BAR_CHIPS_CLASS,
+  FILTER_BAR_CLASS,
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, pantryByMethod, pantryShelf, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
@@ -286,8 +288,8 @@ export function PantryPanel({
         />
       ) : (
         <>
-          <div className="flex items-center justify-between gap-density">
-            <div className="min-w-0 flex-1">
+          <div className={FILTER_BAR_CLASS}>
+            <div className={FILTER_BAR_CHIPS_CLASS}>
               <ChipGroup
                 label="Filter by method"
                 chips={chips}

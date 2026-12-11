@@ -1,17 +1,19 @@
 import { redirect } from "next/navigation";
 
-import { can, choreDaySheet, FALLBACK_FARM_NAME, startOfDay } from "@galaxy-farm/core";
+import { can, FALLBACK_FARM_NAME, startOfDay } from "@galaxy-farm/core";
 
 import { SitterScreen } from "@/app/(sitter)/sitter/_components/sitter-screen";
 import { sitterPhotoUrls } from "@/app/(sitter)/sitter/_components/sitter-photos";
+import { KeepLastGood } from "@/app/_components/keep-last-good";
 import { currentActor } from "@/lib/auth";
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
 import { withDeadline } from "@/lib/deadline";
-import { eggChoresFor } from "@/lib/egg-chores";
 import { offWallClock, onWallClock, wallClock } from "@/lib/farm-time";
+import { snapshotScope } from "@/lib/open-snapshot";
 import { peopleNames } from "@/lib/people-names";
 import { requestTimeZone } from "@/lib/request-time-zone";
+import { sitterDaySheet } from "@/lib/sitter-day";
 import { EMPTY_SITTER_VIEW, farmTimeZone, sitterView, sitterWeather } from "@/lib/sitter-store";
 
 export const metadata = { title: "Care Guide" };
@@ -47,17 +49,22 @@ export default async function SitterPage() {
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
 
   // Outside the window there is nothing to fetch, so nothing is fetched.
+  // And nothing from the visit stays behind on the phone.
+  const scope = snapshotScope("sitter", actor.id);
   if (!can(actor, "care.read", now)) {
+    const timeZone = (await requestTimeZone()) ?? DEFAULT_TIMEZONE;
     return (
-      <SitterScreen
-        farmName={farmName}
-        view={EMPTY_SITTER_VIEW}
-        chores={[]}
-        day={now}
-        timeZone={(await requestTimeZone()) ?? DEFAULT_TIMEZONE}
-        mayTick={false}
-        closed={actor.accessWindow}
-      />
+      <KeepLastGood state="forget" loadedAt={now} scope={scope} timeZone={timeZone}>
+        <SitterScreen
+          farmName={farmName}
+          view={EMPTY_SITTER_VIEW}
+          chores={[]}
+          day={now}
+          timeZone={timeZone}
+          mayTick={false}
+          closed={actor.accessWindow}
+        />
+      </KeepLastGood>
     );
   }
 
@@ -112,53 +119,51 @@ export default async function SitterPage() {
     // guest who cannot report much.
     console.error("[sitter:view]", error);
     unavailable =
-      "The guide could not be loaded just now. Try again in a moment — and if it is urgent, ring the numbers you were given.";
+      "The guide could not be loaded just now. Try again in a moment. If it is urgent, ring the numbers you were given.";
   }
 
   const { derived, weather: forecastWeather, arrives } = await weather;
   // The guide on the same wall clock as the day, so "current" medicines and
   // pen assignments are judged against the sitter's today.
   const local = onWallClock(view, timeZone);
+  // The same derivation the barn's Housesitter board makes, so a planned
+  // feeding is an open row here too, with its amount, before anybody ticks it.
   const chores = offWallClock(
-    choreDaySheet(
-      {
-        tasks: local.tasks,
-        templates: local.templates,
-        // The egg round rides the flocks, for as long as there are laying birds.
-        derived: [
-          ...derived,
-          ...eggChoresFor(
-            { flocks: local.flocks, adjustments: local.flockAdjustments, zones: local.zones },
-            startOfDay(wallNow),
-            wallNow,
-          ),
-        ],
-        weather: forecastWeather,
-        weatherArrives: onWallClock(arrives, timeZone),
-      },
-      startOfDay(wallNow),
-      wallNow,
-    ),
+    sitterDaySheet({ ...local, propertyId: actor.propertyId }, startOfDay(wallNow), wallNow, {
+      derived,
+      weather: forecastWeather,
+      weatherArrives: onWallClock(arrives, timeZone),
+    }),
     timeZone,
   );
 
   // Local signatures only (see sitter-photos.ts): no wait added to the page.
   const photos = await sitterPhotoUrls(local.animals);
   return (
-    <SitterScreen
-      farmName={farmName}
-      view={local}
-      photos={photos}
-      chores={chores}
-      day={now}
+    // A read that failed never takes the chores and the phone numbers off the
+    // screen: the last page that loaded stays, with one line saying so.
+    <KeepLastGood
+      state={unavailable === undefined ? "ok" : "failed"}
+      loadedAt={now}
+      scope={scope}
       timeZone={timeZone}
-      mayTick={can(actor, "chores.complete", now)}
-      actorId={actor.id}
-      // Unawaited: the guide streams without the names, and each "Done by"
-      // fills in when they land. Only handed over when a row will read them —
-      // a promise in the stream holds the page open until it settles.
-      names={chores.some((entry) => entry.completedBy !== undefined) ? names : undefined}
-      {...(unavailable === undefined ? {} : { unavailable })}
-    />
+      frozenNote="Ticking is off until it loads."
+    >
+      <SitterScreen
+        farmName={farmName}
+        view={local}
+        photos={photos}
+        chores={chores}
+        day={now}
+        timeZone={timeZone}
+        mayTick={can(actor, "chores.complete", now)}
+        actorId={actor.id}
+        // Unawaited: the guide streams without the names, and each "Done by"
+        // fills in when they land. Only handed over when a row will read them —
+        // a promise in the stream holds the page open until it settles.
+        names={chores.some((entry) => entry.completedBy !== undefined) ? names : undefined}
+        {...(unavailable === undefined ? {} : { unavailable })}
+      />
+    </KeepLastGood>
   );
 }

@@ -27,9 +27,7 @@ import {
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
-  displayName,
   formatMoney,
-  ownedName,
   fromDollars,
   ownershipChangeSchema,
   type Animal,
@@ -70,6 +68,7 @@ import { useSaleForm } from "./use-sale-form";
 import { useRecords } from "@/lib/local/use-records";
 import { todayInput } from "@/lib/date-input";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * What animals cost, what they brought, and what is left (spec §5.2).
  *
@@ -125,6 +124,7 @@ export function SalesScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: sales } = useRecords<SaleRecord>("saleRecords", query);
@@ -248,7 +248,7 @@ export function SalesScreen({
                         return (
                           <Row
                             key={row.animalId}
-                            title={animal === undefined ? "Unknown animal" : displayName(animal)}
+                            title={animal === undefined ? "Unknown animal" : label(animal)}
                             href={animal === undefined ? undefined : animalHref(animal)}
                             line={facts(
                               `${money(row.totalRevenue)} in`,
@@ -375,6 +375,7 @@ function SalesTab({
   readonly animals: readonly Animal[];
   readonly contacts: readonly Contact[];
 }) {
+  const label = useAnimalLabel(propertyId);
   const formId = useId();
   const api = useMutations<SaleRecord>(
     "saleRecords",
@@ -418,7 +419,7 @@ function SalesTab({
     const plan = planSaleUndo({ sale: record, animal, moves: ownershipChanges });
     const confirmed = await confirmDelete({
       tier: "elevated",
-      recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
+      recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : label(animal)} on ${formatDate(record.date)}`,
       entity: "sale",
       dependents: [
         { entity: "Profit and loss", label: "for this animal", effect: "deleted" as const },
@@ -461,7 +462,7 @@ function SalesTab({
             .sort((a, b) => b.date.getTime() - a.date.getTime())
             .map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : ownedName(animal, undefined);
+              const name = animal === undefined ? "Unknown animal" : label(animal);
               const buyer = contacts.find((contact) => contact.id === record.counterpartyId);
               return (
                 <li
@@ -567,6 +568,7 @@ function AcquisitionsTab({
 }: PanelProps & {
   readonly acquisitions: readonly AcquisitionRecord[];
 }) {
+  const label = useAnimalLabel(propertyId);
   const formId = useId();
   const api = useMutations<AcquisitionRecord>(
     "acquisitionRecords",
@@ -622,7 +624,7 @@ function AcquisitionsTab({
     const animal = byId.get(record.animalId);
     const confirmed = await confirmDelete({
       tier: "elevated",
-      recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
+      recordName: `${money(record.price)} for ${animal === undefined ? "an animal" : label(animal)} on ${formatDate(record.date)}`,
       entity: "acquisition",
       dependents: [
         { entity: "Profit and loss", label: "for this animal", effect: "deleted" as const },
@@ -648,7 +650,7 @@ function AcquisitionsTab({
             .sort((a, b) => b.date.getTime() - a.date.getTime())
             .map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : displayName(animal);
+              const name = animal === undefined ? "Unknown animal" : label(animal);
               return (
                 <Row
                   key={record.id}
@@ -686,7 +688,7 @@ function AcquisitionsTab({
               value={animalId}
               onChange={(event) => setAnimalId(event.target.value)}
               placeholder="Choose an animal"
-              options={cattle.map((entry) => ({ value: entry.id, label: displayName(entry) }))}
+              options={cattle.map((entry) => ({ value: entry.id, label: label(entry) }))}
               required
             />
             <TextInput
@@ -756,6 +758,7 @@ function ProcessingTab({
   readonly health: readonly HealthRecord[];
   readonly now: Date;
 }) {
+  const label = useAnimalLabel(propertyId);
   const formId = useId();
   const api = useMutations<ProcessingRecord>(
     "processingRecords",
@@ -794,7 +797,7 @@ function ProcessingTab({
     }
     if (blocked) {
       setError(
-        `${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal and must not enter the food chain until ${formatDate(withdrawal?.clearsOn)}.`,
+        `${chosen === undefined ? "That animal" : label(chosen)} is under withdrawal and must not enter the food chain until ${formatDate(withdrawal?.clearsOn)}.`,
       );
       return;
     }
@@ -841,7 +844,7 @@ function ProcessingTab({
     const animal = byId.get(record.animalId);
     const confirmed = await confirmDelete({
       tier: "elevated",
-      recordName: `${animal === undefined ? "an animal" : displayName(animal)} delivered ${formatDate(record.deliveredOn)}`,
+      recordName: `${animal === undefined ? "an animal" : label(animal)} delivered ${formatDate(record.deliveredOn)}`,
       entity: "processing record",
       dependents: [
         { entity: "Profit and loss", label: "for this animal", effect: "deleted" as const },
@@ -871,7 +874,7 @@ function ProcessingTab({
             .sort((a, b) => b.deliveredOn.getTime() - a.deliveredOn.getTime())
             .map((record) => {
               const animal = byId.get(record.animalId);
-              const name = animal === undefined ? "Unknown animal" : displayName(animal);
+              const name = animal === undefined ? "Unknown animal" : label(animal);
               const percent = dressingPercentage(record);
               return (
                 <Row
@@ -935,7 +938,7 @@ function ProcessingTab({
                 .filter((entry) => entry.status === "active")
                 .map((entry) => ({
                   value: entry.id,
-                  label: `${displayName(entry)}${isClearForSale(health, entry.id, now) ? "" : " · under withdrawal"}`,
+                  label: `${label(entry)}${isClearForSale(health, entry.id, now) ? "" : " · under withdrawal"}`,
                 }))}
               required
             />
@@ -943,7 +946,7 @@ function ProcessingTab({
             {clear ? null : (
               <Callout
                 tone="danger"
-                title={`${chosen === undefined ? "That animal" : displayName(chosen)} is under withdrawal until ${formatDate(withdrawal?.clearsOn)}`}
+                title={`${chosen === undefined ? "That animal" : label(chosen)} is under withdrawal until ${formatDate(withdrawal?.clearsOn)}`}
               >
                 <div className="flex flex-col gap-density pt-2">
                   <p>Delivering it now is a residue violation, not a paperwork problem.</p>

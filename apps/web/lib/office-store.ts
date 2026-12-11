@@ -14,7 +14,7 @@ import {
 import { feedPurchaseSchema, type FeedPurchase, type FeedType } from "@galaxy-farm/module-feed";
 
 import { database } from "@/lib/credential-store";
-import { writeRecords } from "@/lib/server-write";
+import { tombstoned, writeRecords } from "@/lib/server-write";
 
 /**
  * The ZNT office (spec §5.2): the whiteboard, the tank and who is coming and
@@ -180,6 +180,8 @@ export interface HayView {
   readonly name: string;
   readonly unit: string;
   readonly vendors: readonly { readonly id: Ulid; readonly name: string }[];
+  /** The last five people who brought hay, newest first: one tap, not a list of every contact. */
+  readonly recent: readonly { readonly id: Ulid; readonly name: string }[];
   /** Whoever brought the last load, offered first. */
   readonly lastVendorId?: Ulid | undefined;
   readonly last?:
@@ -306,6 +308,12 @@ function hayView(
     vendors: contacts
       .map((contact) => ({ id: contact.id, name: contact.name }))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    recent: [...new Set(loads.flatMap((load) => load.vendorContactId ?? []))]
+      .flatMap((id) => {
+        const name = nameOf.get(id);
+        return name === undefined ? [] : [{ id, name }];
+      })
+      .slice(0, 5),
     ...(last?.vendorContactId === undefined ? {} : { lastVendorId: last.vendorContactId }),
     ...(last === undefined
       ? {}
@@ -318,6 +326,11 @@ function hayView(
         }),
   };
 }
+
+const HAY_NOTE = "Logged on the office screen";
+
+/** How long a load put in on the office screen can be taken back there. */
+const HAY_UNDO_MS = 15 * 60_000;
 
 /**
  * A load of hay dropped off (Eli: Randy brings it, and it is ours). Counted
@@ -333,7 +346,7 @@ export async function logHay(
   },
   now: Date,
   db: Database = database(),
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<{ ok: true; id: Ulid } | { ok: false; reason: string }> {
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 500) {
     return { ok: false, reason: "Count the bales: between 1 and 500." };
   }
@@ -356,7 +369,7 @@ export async function logHay(
     quantity: input.quantity,
     purchasedOn: now,
     ...(input.vendorContactId === undefined ? {} : { vendorContactId: input.vendorContactId }),
-    notes: "Logged on the office screen",
+    notes: HAY_NOTE,
   };
   if (!feedPurchaseSchema.safeParse(record).success) {
     return { ok: false, reason: "That load could not be saved." };
@@ -366,6 +379,45 @@ export async function logHay(
     input.propertyId,
     input.deviceId,
     [{ entity: "feedPurchases", operation: "create", recordId: record.id, after: record }],
+    now,
+  );
+  return outcome.ok ? { ok: true, id: record.id } : { ok: false, reason: outcome.error };
+}
+
+/**
+ * The Undo behind "Put in" (audit E6): a load just counted on the office
+ * screen, taken back. Only a load that screen wrote, and only for a quarter of
+ * an hour: after that it is the Feed screen's to change, where the bill is.
+ */
+export async function takeBackHay(
+  input: { readonly propertyId: Ulid; readonly deviceId: string; readonly id: Ulid },
+  now: Date,
+  db: Database = database(),
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const load = await repositoryFor<FeedPurchase>(db, "feedPurchases").findById(input.id);
+  if (
+    load === undefined ||
+    load.propertyId !== input.propertyId ||
+    load.deletedAt !== undefined ||
+    load.notes !== HAY_NOTE ||
+    // `purchasedOn` is the moment it was put in; the server stamps `createdAt` itself.
+    now.getTime() - new Date(load.purchasedOn).getTime() > HAY_UNDO_MS
+  ) {
+    return { ok: false, reason: "That load can only be changed on the Feed screen now." };
+  }
+  const outcome = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [
+      {
+        entity: "feedPurchases",
+        operation: "delete",
+        recordId: load.id,
+        before: load,
+        after: tombstoned(load, input.deviceId, "Taken back on the office screen", now),
+      },
+    ],
     now,
   );
   return outcome.ok ? { ok: true } : { ok: false, reason: outcome.error };

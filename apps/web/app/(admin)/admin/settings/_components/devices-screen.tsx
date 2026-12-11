@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { encode } from "uqr";
 
 import {
   Button,
@@ -9,12 +10,14 @@ import {
   Modal,
   Pill,
   PlusIcon,
+  ReadState,
   Section,
   Select,
   TextInput,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
+import { DEFAULT_RETENTION_DAYS } from "@galaxy-farm/core";
 
 import {
   addDevice,
@@ -28,7 +31,10 @@ import {
   setKioskPinAction,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/device-actions";
+import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
+import { useLastGood } from "@/lib/use-last-good";
 import type { KioskDevice } from "@/lib/device-store";
 
 /**
@@ -68,13 +74,41 @@ const formatDate = (value: Date | undefined): string =>
 function statusOf(device: KioskDevice): {
   label: string;
   tone: "calm" | "action" | "danger" | "neutral";
+  /** Revoked, or a code nobody used: it folds under "Old screens". */
+  old?: true;
 } {
-  if (device.revokedAt !== undefined) return { label: "Revoked", tone: "neutral" };
+  if (device.revokedAt !== undefined) return { label: "Revoked", tone: "neutral", old: true };
   if (device.pairedAt !== undefined) return { label: "Paired", tone: "calm" };
   if (device.pairingExpiresAt !== undefined && device.pairingExpiresAt > new Date()) {
     return { label: "Pairing…", tone: "action" };
   }
-  return { label: "Code expired", tone: "danger" };
+  return { label: "Code expired", tone: "danger", old: true };
+}
+
+/** A QR code as one SVG path: black on white with a quiet border, so any camera reads it. */
+function QrCode({ value, label }: { readonly value: string; readonly label: string }) {
+  const { size, path } = useMemo(() => {
+    const qr = encode(value, { border: 2 });
+    const cells: string[] = [];
+    qr.data.forEach((row, y) =>
+      row.forEach((dark, x) => {
+        if (dark) cells.push(`M${x} ${y}h1v1h-1z`);
+      }),
+    );
+    return { size: qr.size, path: cells.join("") };
+  }, [value]);
+
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${size} ${size}`}
+      shapeRendering="crispEdges"
+      className="size-44 rounded-density bg-white"
+    >
+      <path d={path} className="fill-black" />
+    </svg>
+  );
 }
 
 /** The code, shown big — a person reads this off a phone across the barn. */
@@ -89,16 +123,27 @@ function PairingCodeModal({ device, onClose }: { device: KioskDevice; onClose: (
   const remaining =
     device.pairingExpiresAt === undefined ? 0 : device.pairingExpiresAt.getTime() - now.getTime();
   const expired = remaining <= 0;
+  // This sheet only opens from a tap, so the address bar is there to read.
+  const { host, origin } = window.location;
+  const code = device.pairingCode;
 
   return (
     <Modal title={`Pair ${device.name}`} onClose={onClose}>
       <div className="flex flex-col items-center gap-density text-center">
         <p className="text-muted">
-          On the barn screen, go to <code>/kiosk/pair</code> and type this code.
+          On the barn screen, open{" "}
+          <span className="break-all font-semibold text-ink">{host}/kiosk/pair</span> and type this
+          code{code === undefined || expired ? "." : ", or point its camera at the square."}
         </p>
-        <p className="font-mono text-5xl tracking-[0.3em] text-ink">
-          {device.pairingCode ?? "——————"}
-        </p>
+        <p className="font-mono text-5xl tracking-[0.3em] text-ink">{code ?? "——————"}</p>
+        {code === undefined || expired ? null : (
+          // The code rides after the #, so it is never sent to a server by the
+          // link alone: the barn screen still has to tap Pair.
+          <QrCode
+            value={`${origin}/kiosk/pair#code=${code}`}
+            label="QR code that opens the pairing page with this code filled in"
+          />
+        )}
         <p className={expired ? "text-danger" : "text-muted"}>
           {expired ? "Expired — issue a new code." : `Expires in ${formatCountdown(remaining)}`}
         </p>
@@ -112,19 +157,23 @@ function PairingCodeModal({ device, onClose }: { device: KioskDevice; onClose: (
 
 export function DevicesScreen({
   propertyId,
-  devices,
-  deleted,
+  devices: latestDevices,
+  deleted: latestDeleted,
   pinSet,
-  unavailable,
+  unavailable = false,
 }: {
   readonly propertyId: string;
   readonly devices: readonly KioskDevice[];
   /** Tombstoned screens, restorable for the §4.5 clause 4 retention window. */
   readonly deleted: readonly KioskDevice[];
   readonly pinSet: boolean;
-  readonly unavailable?: string | undefined;
+  /** The database could not be reached, so the rows handed in are not the truth. */
+  readonly unavailable?: boolean;
 }) {
   void propertyId;
+  // A refresh that failed keeps what was on screen.
+  const devices = useLastGood(latestDevices, unavailable);
+  const deleted = useLastGood(latestDeleted, unavailable);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
@@ -259,6 +308,50 @@ export function DevicesScreen({
       .join(" · ");
   }
 
+  // Revoked screens and codes nobody used are not screens in use: they fold
+  // under "Old screens" so the list above is the barn as it stands.
+  const current = devices.filter((device) => statusOf(device).old !== true);
+  const old = devices.filter((device) => statusOf(device).old === true);
+
+  const row = (device: KioskDevice) => {
+    const status = statusOf(device);
+    const line = lineFor(device);
+    return (
+      <li key={device.id} className="flex items-center">
+        <button
+          type="button"
+          onClick={() => open(device)}
+          aria-label={`Manage ${device.name}`}
+          className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-3 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate font-semibold">{device.name}</span>
+            {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}
+          </span>
+          {/* By exception: a paired screen is the ordinary case. */}
+          {device.pairedAt !== undefined && device.revokedAt === undefined ? null : (
+            <Pill tone={status.tone}>{status.label}</Pill>
+          )}
+        </button>
+        {status.old === true ? (
+          <span className="shrink-0 pr-2">
+            <Button
+              variant="ghost"
+              disabled={pending}
+              aria-label={`Remove ${device.name}`}
+              onClick={() => void remove(device)}
+            >
+              Remove
+            </Button>
+          </span>
+        ) : null}
+      </li>
+    );
+  };
+
+  const LIST_CLASS =
+    "flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel";
+
   return (
     <div className="flex flex-col gap-density">
       <Section
@@ -267,7 +360,8 @@ export function DevicesScreen({
         actions={
           <Button
             variant="primary"
-            disabled={pending || unavailable !== undefined}
+            disabled={pending || unavailable}
+            aria-describedby={unavailable ? "devices-unread" : undefined}
             onClick={() => setAddingName("")}
           >
             <PlusIcon />
@@ -275,50 +369,48 @@ export function DevicesScreen({
           </Button>
         }
       >
-        {unavailable === undefined ? null : <p className="text-sm text-danger">{unavailable}</p>}
-
-        {devices.length === 0 ? (
-          <EmptyState
-            title="No screens yet"
-            detail="Add one, then type its code in at /kiosk/pair on the barn screen."
-            action={
-              <Button variant="primary" onClick={() => setAddingName("")}>
-                Add the first screen
-              </Button>
-            }
-          />
-        ) : (
-          <ul
-            aria-label="Paired and pairing barn screens"
-            className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
-          >
-            {devices.map((device) => {
-              const status = statusOf(device);
-              const line = lineFor(device);
-              return (
-                <li key={device.id}>
-                  <button
-                    type="button"
-                    onClick={() => open(device)}
-                    aria-label={`Manage ${device.name}`}
-                    className="flex min-h-[60px] w-full min-w-0 items-center gap-3 py-2 pl-4 pr-3 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate font-semibold">{device.name}</span>
-                      {line === "" ? null : (
-                        <span className="truncate text-sm text-muted">{line}</span>
-                      )}
-                    </span>
-                    {/* By exception: a paired screen is the ordinary case. */}
-                    {device.pairedAt !== undefined && device.revokedAt === undefined ? null : (
-                      <Pill tone={status.tone}>{status.label}</Pill>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        {/* "No screens yet" is only true of a read that worked (see ReadState). */}
+        <ReadState
+          id="devices-unread"
+          state={unavailable ? "failed" : "ready"}
+          what="the barn screens"
+          failedNote="Adding a screen is off until they load."
+          retry={<TryAgain />}
+          isEmpty={devices.length === 0}
+          empty={
+            <EmptyState
+              title="No screens yet"
+              detail="Add one, then type its code in at /kiosk/pair on the barn screen."
+              action={
+                <Button variant="primary" onClick={() => setAddingName("")}>
+                  Add the first screen
+                </Button>
+              }
+            />
+          }
+        >
+          {current.length === 0 ? (
+            <p className="text-sm text-muted">No screen is paired or pairing right now.</p>
+          ) : (
+            <ul aria-label="Paired and pairing barn screens" className={LIST_CLASS}>
+              {current.map(row)}
+            </ul>
+          )}
+          {old.length === 0 ? null : (
+            <details className="mt-density">
+              <summary className="inline-flex min-h-target cursor-pointer items-center gap-2 font-medium text-ink">
+                Old screens ({old.length})
+              </summary>
+              <p className="pb-2 text-sm text-muted">
+                Revoked, or given a code that was never used. Remove one and it can still be
+                restored for {DEFAULT_RETENTION_DAYS} days.
+              </p>
+              <ul aria-label="Old barn screens" className={LIST_CLASS}>
+                {old.map(row)}
+              </ul>
+            </details>
+          )}
+        </ReadState>
       </Section>
 
       <Section
@@ -326,7 +418,12 @@ export function DevicesScreen({
         description="One code for every screen. It never widens what a screen may do; it gates unpairing, and any Elevated-tier action a person takes at /kiosk as themselves."
       >
         <Card>
-          {pinSet ? (
+          {unavailable ? (
+            // "Set a PIN" would say none is set, which this read cannot know.
+            <p className="text-sm text-muted">
+              Whether a PIN is set is not known until this page loads.
+            </p>
+          ) : pinSet ? (
             <div className="flex flex-col gap-density">
               <p className="text-sm text-muted">A PIN is set.</p>
               <div className="flex flex-wrap items-end gap-2">
@@ -394,6 +491,22 @@ export function DevicesScreen({
           </Card>
         </Section>
       )}
+
+      {/* The set-up for Dad's phone and the office tablet, moved here from Business. */}
+      <BreederLinkSection
+        title="A link for Dad's phone"
+        description="No account needed. The link opens his breeding page. Stop it and it stops working on the next tap."
+      />
+
+      <Section title="The office tablet">
+        <Card>
+          <p className="max-w-[65ch] text-sm text-muted">
+            Pair it like a barn screen: add a screen above and type its code on the tablet. Then
+            lock it to the ZNT Office board. It stays signed in, shows the group, the board and the
+            tank, and you can stop it here if it goes missing.
+          </p>
+        </Card>
+      </Section>
 
       {addingName === undefined ? null : (
         <Modal
@@ -486,7 +599,7 @@ export function DevicesScreen({
                 }
               />
               <div className="flex flex-wrap gap-2 border-t border-rule pt-density">
-                {managing.pairedAt === undefined ? (
+                {managing.pairedAt === undefined && statusOf(managing).old !== true ? (
                   <Button disabled={pending} onClick={() => fromPanel(() => setCodeFor(managing))}>
                     Show code
                   </Button>
@@ -506,7 +619,7 @@ export function DevicesScreen({
                       )
                     }
                   >
-                    Re-pair
+                    {managing.pairedAt === undefined ? "New code" : "Re-pair"}
                   </Button>
                 )}
                 <Button disabled={pending} onClick={() => fromPanel(() => void revoke(managing))}>

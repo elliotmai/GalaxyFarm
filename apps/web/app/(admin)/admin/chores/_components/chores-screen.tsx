@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import { Button, Meter, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
@@ -17,9 +17,14 @@ import {
   type FeedingPlan,
 } from "@galaxy-farm/core";
 
-import { DaySheet } from "@/app/(admin)/admin/chores/_components/day-sheet";
+import {
+  AddChoreModal,
+  DaySheet,
+  type ChorePerson,
+} from "@/app/(admin)/admin/chores/_components/day-sheet";
 import { TemplatesPanel } from "@/app/(admin)/admin/chores/_components/templates-panel";
 import { dayLabel } from "@/lib/chores";
+import { AfterMount } from "@/lib/device-clock";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
@@ -43,19 +48,58 @@ import { useWeatherChores } from "@/lib/use-weather-chores";
  * a template changes tomorrow without rewriting yesterday, and a year of empty
  * checkboxes never gets written at all (§4.5's derived read model).
  *
- * One field of `Task` has no control here: `assignedTo`. Assigning needs a
- * list of people, and the user directory is not among the entities a device
- * holds — so a chore says what and when, and who waits for the store to carry
- * users.
+ * Every chore is made from one Add chore form (audit B21). "Who" needs the
+ * people of the farm, which are not on the device: the page passes them in as
+ * a promise, and until it lands the form has no Who. A repeating chore has no
+ * person at all, because a template does not record one.
  */
 
-export function ChoresScreen({
+/**
+ * Drawn once the device has mounted. Which day it is, the header's date and
+ * every chore's "late" come from this device's clock and zone; the server's
+ * are UTC, so in the evening it drew tomorrow's date and React threw a
+ * hydration error (audit A9). The title holds the header's place meanwhile.
+ */
+export function ChoresScreen(props: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly people?: Promise<readonly ChorePerson[]> | undefined;
+}) {
+  return (
+    <AfterMount
+      fallback={
+        <PageBody>
+          <PageHeader title="Chores" />
+        </PageBody>
+      }
+    >
+      <ChoresScreenBody {...props} />
+    </AfterMount>
+  );
+}
+
+function ChoresScreenBody({
   propertyId,
   actorId,
+  people: peopleComing,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  readonly people?: Promise<readonly ChorePerson[]> | undefined;
 }) {
+  // The people arrive after the page: nothing here waits on them. An empty list
+  // is a failed read or a farm with nobody on file, so there is no Who to offer.
+  const [landed, setLanded] = useState<readonly ChorePerson[]>([]);
+  useEffect(() => {
+    let current = true;
+    void peopleComing?.then((list) => {
+      if (current) setLanded(list);
+    });
+    return () => {
+      current = false;
+    };
+  }, [peopleComing]);
+  const people = landed.length === 0 ? undefined : landed;
   const query = { propertyId };
   const { records: tasks, loading } = useRecords<Task>("tasks", query);
   const { records: templates } = useRecords<ChoreTemplate>("choreTemplates", query);
@@ -78,6 +122,7 @@ export function ChoresScreen({
    * precisely when somebody is out there finishing the evening round.
    */
   const [offset, setOffset] = useState(0);
+  const [adding, setAdding] = useState(false);
 
   const now = new Date();
   const today = startOfDay(now);
@@ -121,15 +166,15 @@ export function ChoresScreen({
   // having done nothing.
   const tabs = [
     { id: "today", label: day, adornment: progress.open === 0 ? undefined : progress.open },
-    { id: "templates", label: "Templates" },
+    // The id stays "templates": it is the hash of every link already made to this tab.
+    { id: "templates", label: "Repeating" },
   ];
 
   // The header says the day; the meter says how far through it the list is.
   // Overdue only when there is some: "0 overdue" on a good day is a number
   // that teaches people to skip the line.
   const facts = [
-    // Pinned locale: the header is server-rendered, and a browser that formats
-    // differently from the server (Mon, 7 Dec vs Mon, Dec 7) throws a hydration error.
+    // Pinned locale, so every device reads the same order: Mon, Dec 7.
     date.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" }),
     progress.overdue === 0 ? undefined : `${progress.overdue} overdue`,
   ]
@@ -190,6 +235,7 @@ export function ChoresScreen({
                     dayName={day}
                     propertyId={propertyId}
                     actorId={actorId}
+                    onAdd={() => setAdding(true)}
                   />
                   {comingUp.length > 0 ? (
                     <section aria-label="Coming up" className="mt-6">
@@ -227,11 +273,23 @@ export function ChoresScreen({
                 animals={animals}
                 propertyId={propertyId}
                 actorId={actorId}
+                onAdd={() => setAdding(true)}
               />
             )}
           </div>
         )}
       </Tabs>
+
+      {adding ? (
+        <AddChoreModal
+          propertyId={propertyId}
+          actorId={actorId}
+          zones={zones}
+          animals={animals}
+          people={people}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
     </PageBody>
   );
 }

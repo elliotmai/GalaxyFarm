@@ -106,7 +106,7 @@ describe("the animal page", () => {
   it("leads with who she is and opens the Log for her from its buttons", async () => {
     view();
 
-    expect(screen.getByRole("heading", { level: 1, name: "Daisy" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Daisy 42" })).toBeTruthy();
     expect(screen.getAllByText("42").length).toBeGreaterThan(0);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
 
@@ -176,7 +176,7 @@ describe("the animal page", () => {
     };
     view();
 
-    const list = screen.getByRole("list", { name: "History for Daisy" });
+    const list = screen.getByRole("list", { name: "History for Daisy 42" });
     const titles = within(list)
       .getAllByRole("listitem")
       .map((item) => item.querySelector(".font-semibold")?.textContent);

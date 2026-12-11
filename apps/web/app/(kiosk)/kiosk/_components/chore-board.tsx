@@ -14,6 +14,7 @@ import {
 } from "@galaxy-farm/core";
 
 import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import { KioskFetching } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { groupChoresForBoard } from "@/lib/chores";
 import { roundTargets, stopName, type FeedingRound } from "@/lib/feeding-rounds";
@@ -98,7 +99,7 @@ export function ChoreBoard({
   /** Who ticked what, resolved on the server; never rejects. */
   readonly names?: Promise<PeopleNames> | undefined;
 }) {
-  const { syncNow } = useSyncEngine();
+  const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
   const eggHandoff = useEggHandoff();
   const [, startTransition] = useTransition();
@@ -247,10 +248,9 @@ export function ChoreBoard({
   }
 
   /*
-   * Rows hold 48px — under the kiosk's 64px buttons so a dozen chores and the
-   * feeding rounds still fit a tablet, over the 44px platform floor so a
-   * gloved thumb does not miss. Everything a chore has to say fits one line:
-   * title, amounts, where, and whether it is late.
+   * Read from across the barn (audit E4): the name is 24px and wraps instead
+   * of ending in "…", and where it is, whether it is late and the amounts sit
+   * on one 16px line under it. Nothing on the board is smaller than 16px.
    */
   const row = (entry: ChoreEntry) => {
     const finished = entry.completedAt !== undefined;
@@ -259,6 +259,9 @@ export function ChoreBoard({
     const round = rounds?.get(entry.id);
     // A round always opens — to its pens, done or not.
     const expandable = round !== undefined || (entry.detail !== undefined && !finished);
+    const under = [where, open ? undefined : entry.detail].filter(
+      (part): part is string => part !== undefined,
+    );
 
     return (
       <li
@@ -273,7 +276,7 @@ export function ChoreBoard({
             onClick={() => toggle(entry)}
             disabled={busy.has(entry.id)}
             aria-pressed={finished}
-            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 text-left hover:bg-raised disabled:opacity-40"
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-raised disabled:opacity-40"
           >
             <span
               aria-hidden
@@ -283,23 +286,29 @@ export function ChoreBoard({
             >
               <Check aria-hidden size={18} weight="bold" />
             </span>
-            <span className="min-w-0 flex-1 truncate text-base">
-              <span className={finished ? "text-muted line-through" : "font-medium text-ink"}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span
+                className={`text-2xl leading-tight [overflow-wrap:anywhere] ${
+                  finished ? "text-muted line-through" : "font-medium text-ink"
+                }`}
+              >
                 {entry.title}
               </span>
-              {entry.detail === undefined || finished || open ? null : (
-                <span className="text-muted"> — {entry.detail}</span>
+              {finished ? (
+                entry.completedAt === undefined ? null : (
+                  <span className="truncate text-base text-muted">{doneBy(entry, known)}</span>
+                )
+              ) : !entry.overdue && under.length === 0 ? null : (
+                <span className="truncate text-base text-muted">
+                  {entry.overdue ? (
+                    <span className="font-semibold text-danger">
+                      Late{under.length === 0 ? "" : " · "}
+                    </span>
+                  ) : null}
+                  {under.join(" · ")}
+                </span>
               )}
             </span>
-            {where === undefined || finished ? null : (
-              <span className="max-w-28 shrink-0 truncate text-sm text-muted">{where}</span>
-            )}
-            {entry.overdue && !finished ? (
-              <span className="shrink-0 text-sm font-semibold text-danger">late</span>
-            ) : null}
-            {finished && entry.completedAt !== undefined ? (
-              <span className="shrink-0 text-sm text-muted">{doneBy(entry, known)}</span>
-            ) : null}
           </button>
 
           {!expandable ? null : (
@@ -339,7 +348,7 @@ export function ChoreBoard({
                   : stop.completedAt !== undefined;
                 const pen = whereLabel(stop);
                 return (
-                  <li key={stop.id} className="flex items-baseline gap-2 text-sm">
+                  <li key={stop.id} className="flex items-baseline gap-2 text-base">
                     <span
                       aria-label={fed ? "Fed" : "Not fed yet"}
                       className={fed ? "font-bold text-calm" : "text-muted"}
@@ -365,13 +374,13 @@ export function ChoreBoard({
             </ul>
             <Link
               href="/kiosk/feed-room"
-              className="mt-2 inline-flex min-h-16 items-center text-sm font-semibold text-action underline-offset-2 hover:underline"
+              className="mt-2 inline-flex min-h-16 items-center text-base font-semibold text-action underline-offset-2 hover:underline"
             >
               Feed room: scoop and tick pen by pen
             </Link>
           </div>
         ) : open && entry.detail !== undefined ? (
-          <p className="whitespace-pre-wrap border-t border-rule px-3 py-2 text-sm text-muted">
+          <p className="whitespace-pre-wrap border-t border-rule px-3 py-2 text-base text-muted">
             {entry.detail}
           </p>
         ) : null}
@@ -380,6 +389,8 @@ export function ChoreBoard({
   };
 
   if (entries.length === 0) {
+    // Strictly false: a screen that has never finished a pull holds no list to call empty.
+    if (caughtUp === false) return <KioskFetching />;
     return <p className="text-muted">Nothing on today's list.</p>;
   }
 
@@ -396,7 +407,7 @@ export function ChoreBoard({
     <div className="flex flex-col gap-density">
       {/* The whole day as one sentence and one bar, readable from the alley. */}
       <div className="flex flex-col gap-2">
-        <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted">
+        <p className="flex flex-wrap items-baseline gap-x-3 text-base text-muted">
           <span className="font-heading text-[1.6em] leading-none text-ink">
             {allDone ? "All done" : `${progress.open} to go`}
           </span>
@@ -419,8 +430,8 @@ export function ChoreBoard({
         </div>
       </div>
 
-      {/* The parts of the day side by side, so the whole day is one glance. */}
-      <div className="grid grid-cols-1 items-start gap-density sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* The parts of the day side by side: two across on a barn tablet, so a name has room. */}
+      <div className="grid grid-cols-1 items-start gap-density sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {sections.map((section) => {
           const todo = section.entries.filter((entry) => entry.completedAt === undefined);
           const done = section.entries.filter((entry) => entry.completedAt !== undefined);
@@ -437,7 +448,7 @@ export function ChoreBoard({
             >
               <header className="flex items-baseline justify-between gap-2">
                 <h3 className={`text-lg ${owed ? "text-danger" : "text-ink"}`}>{section.label}</h3>
-                <span className="text-xs text-muted">
+                <span className="text-base text-muted">
                   {todo.length === 0 ? "done" : `${todo.length} to do`}
                 </span>
               </header>
@@ -450,7 +461,7 @@ export function ChoreBoard({
                     type="button"
                     onClick={() => toggleSection(section.label)}
                     aria-expanded={!folded}
-                    className="flex min-h-16 items-center justify-between gap-2 px-1 text-left text-xs text-muted hover:text-ink"
+                    className="flex min-h-16 items-center justify-between gap-2 px-1 text-left text-base text-muted hover:text-ink"
                   >
                     <span>{done.length} finished</span>
                     <span aria-hidden>{folded ? "Show" : "Hide"}</span>

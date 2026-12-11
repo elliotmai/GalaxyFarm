@@ -82,12 +82,28 @@ export function UpNextPanel({
     );
   const plantingOf = (job: GardenJob) => plantings.find((held) => held.id === job.plantingId);
 
+  /** One tap wrote it, so one tap takes it back: the planting as it stood before (audit A23). */
+  const undo = (planting: Planting, date: "hardenedOffOn" | "plantedOn") => ({
+    label: "Undo",
+    onAct: () =>
+      void api.update(planting.id, {
+        status: planting.status,
+        [date]: planting[date],
+      } as Partial<Planting>),
+  });
+
   async function startHardening(planting: Planting) {
     const result = await api.update(planting.id, {
       status: "hardening",
       hardenedOffOn: new Date(),
     } as Partial<Planting>);
-    if (result.ok) show({ message: `${name(planting.varietyId)} hardening off`, tone: "success" });
+    if (result.ok) {
+      show({
+        message: `${name(planting.varietyId)} hardening off`,
+        tone: "success",
+        action: undo(planting, "hardenedOffOn"),
+      });
+    }
   }
 
   async function plantOut(planting: Planting) {
@@ -100,7 +116,13 @@ export function UpNextPanel({
       status: "growing",
       plantedOn: new Date(),
     } as Partial<Planting>);
-    if (result.ok) show({ message: `${name(planting.varietyId)} planted out`, tone: "success" });
+    if (result.ok) {
+      show({
+        message: `${name(planting.varietyId)} planted out`,
+        tone: "success",
+        action: undo(planting, "plantedOn"),
+      });
+    }
   }
 
   function action(job: GardenJob) {

@@ -26,6 +26,7 @@ import { existingBuyerNamed, planSale, recordSale, type Buyer } from "@/lib/catt
 import { planTransfer, recordTransfer, saleKind, type TransferBuyer } from "@/lib/cattle-transfer";
 import { todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 
 /** The buyer picker's value for "someone not on file yet". */
 export const NEW_BUYER = "__new__";
@@ -81,6 +82,7 @@ export function useSaleForm({
     actorId,
   );
   const animalApi = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
+  const label = useAnimalLabel(propertyId);
 
   const [animalId, setAnimalId] = useState<string>(initialAnimalId ?? "");
   const [buyerChoice, setBuyerChoice] = useState("");
@@ -149,7 +151,7 @@ export function useSaleForm({
         { contacts: contactApi, animals: animalApi, moves: moveApi },
         animals,
       );
-      if (!outcome.ok) return setError(`${displayName(cow)} ${outcome.error}`);
+      if (!outcome.ok) return setError(`${label(cow)} ${outcome.error}`);
 
       const who =
         newOwner?.kind === "new"
@@ -158,7 +160,7 @@ export function useSaleForm({
       reset();
       onSaved({
         headline: "Transfer recorded",
-        detail: `${displayName(cow)} is now ${who}'s. The change of owner is dated ${date}, and her past records stay with her.`,
+        detail: `${label(cow)} is now ${who}'s. The change of owner is dated ${date}, and her past records stay with her.`,
       });
     } finally {
       setBusy(false);
@@ -225,7 +227,7 @@ export function useSaleForm({
       reset();
       onSaved({
         headline: clear ? "Sale recorded" : "Sale recorded under a withdrawal override",
-        detail: `${displayName(chosen)} to ${who}. Her owner is now ${who}.`,
+        detail: `${label(chosen)} to ${who}. Her owner is now ${who}.`,
       });
     } finally {
       setBusy(false);

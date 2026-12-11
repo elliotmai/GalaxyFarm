@@ -9,7 +9,7 @@ import { withDeadline } from "@/lib/deadline";
 import { listDeletedDevices, listDevices, type KioskDevice } from "@/lib/device-store";
 import { hasKioskPin } from "@/lib/kiosk-pin-store";
 
-export const metadata = { title: "Settings: Kiosk devices" };
+export const metadata = { title: "Settings: Devices" };
 
 /** Settings › Kiosk devices (§4.4, §4.5). Owners only (`devices.manage`). */
 export default async function SettingsDevicesPage() {
@@ -21,7 +21,7 @@ export default async function SettingsDevicesPage() {
   let devices: readonly KioskDevice[] = [];
   let deleted: readonly KioskDevice[] = [];
   let pinSet = false;
-  let unavailable: string | undefined;
+  let unavailable = false;
   try {
     [devices, deleted, pinSet] = await withDeadline(
       Promise.all([
@@ -33,18 +33,17 @@ export default async function SettingsDevicesPage() {
     );
   } catch (error) {
     console.error("[settings:devices]", error);
-    unavailable =
-      "Could not reach the database, so the list of kiosk devices is not here. Everything else on this page is read from this device and is unaffected.";
+    unavailable = true;
   }
 
   return (
-    <SettingsFrame title="Kiosk devices">
+    <SettingsFrame title="Devices">
       <DevicesScreen
         propertyId={actor.propertyId}
         devices={devices}
         deleted={deleted}
         pinSet={pinSet}
-        {...(unavailable === undefined ? {} : { unavailable })}
+        unavailable={unavailable}
       />
     </SettingsFrame>
   );

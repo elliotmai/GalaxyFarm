@@ -24,6 +24,7 @@ import {
   useToast,
   useHashSearch,
   useHashTab,
+  useScrollFade,
 } from "@galaxy-farm/ui";
 import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
@@ -124,6 +125,7 @@ export function AncestorsScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   const query = { propertyId };
   const { records: outsiders, loading } = useRecords<ExternalAnimal>("externalAnimals", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -764,6 +766,8 @@ export function AncestorsScreen({
         <div
           role="group"
           aria-label="Bull or cow"
+          ref={fade.ref}
+          style={fade.style}
           className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
         >
           {chips.map((chip) => {

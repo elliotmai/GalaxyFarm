@@ -90,6 +90,35 @@ export function saveCursors(
   }
 }
 
+const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
+
+/**
+ * Whether this device has ever finished a pull.
+ *
+ * Until it has, an empty list means "not here yet", not "none": a barn screen
+ * paired a minute ago said "Nothing on today's list" with ten chores on the
+ * farm (audit E3, A14).
+ */
+export function loadCaughtUp(storage: Storage | undefined = globalThis.localStorage): boolean {
+  try {
+    return storage?.getItem(CAUGHT_UP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveCaughtUp(
+  caughtUp: boolean,
+  storage: Storage | undefined = globalThis.localStorage,
+): void {
+  try {
+    if (caughtUp) storage?.setItem(CAUGHT_UP_KEY, "1");
+    else storage?.removeItem(CAUGHT_UP_KEY);
+  } catch {
+    // The cost is one more "Getting the list" on the next visit.
+  }
+}
+
 /** The part of the local database `verifyCursors` reads. */
 export interface CursorCheckStore {
   /** Whether a record with this id is in this entity's table. */

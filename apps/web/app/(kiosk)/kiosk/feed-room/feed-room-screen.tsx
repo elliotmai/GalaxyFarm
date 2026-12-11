@@ -8,7 +8,7 @@ import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
 import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
-import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { feedRoomDay, type FeedRoomStop } from "@/lib/feed-room";
 import { useRecords } from "@/lib/local/use-records";
@@ -37,7 +37,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: feeds } = useRecords<FeedType>("feedTypes", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
-  const { syncNow } = useSyncEngine();
+  const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -95,7 +95,9 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
           loading
             ? undefined
             : stops.length === 0
-              ? "No feeding plans yet"
+              ? caughtUp === false
+                ? undefined
+                : "No feeding plans yet"
               : left === 0
                 ? "Everyone is fed"
                 : `${left} of ${stops.length} to feed`
@@ -104,6 +106,8 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
       {loading ? (
         <p className="text-muted">Loading…</p>
+      ) : times.length === 0 && caughtUp === false ? (
+        <KioskFetching what="the feeding plans" />
       ) : times.length === 0 ? (
         <p className="text-muted">
           Nothing to feed today. Feeding plans are made under each herd&apos;s Feed tab.

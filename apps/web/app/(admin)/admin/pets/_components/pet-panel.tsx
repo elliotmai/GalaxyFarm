@@ -28,6 +28,7 @@ import {
   KIND_LABELS,
   kindsOf,
   type Animal,
+  type AnimalStatus,
   type CrudError,
   type FeedingPlan,
   type SafetyLevel,
@@ -44,7 +45,9 @@ import {
   RowIconButton,
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
+import { PLACE_WORDS } from "@/app/_components/animal-editor";
 import { petHref } from "@/lib/animal-slug";
+import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
 
@@ -102,6 +105,10 @@ interface Draft {
   readonly safetyNotes: string;
   readonly customInstructions: string;
   readonly notes: string;
+  /** With us, or died: the only two a pet moves between here. */
+  readonly status: AnimalStatus;
+  readonly diedOn: string;
+  readonly cause: string;
 }
 
 const BLANK: Draft = {
@@ -115,6 +122,9 @@ const BLANK: Draft = {
   safetyNotes: "",
   customInstructions: "",
   notes: "",
+  status: "active",
+  diedOn: "",
+  cause: "",
 };
 
 export function petAgeLabel(pet: Animal, now: Date): string {
@@ -242,12 +252,15 @@ function draftOf(pet: Animal | undefined, species?: PetSpecies): Draft {
     species: petSpeciesOf(pet),
     kind: pet.kind ?? "",
     sex: pet.sex,
-    dob: pet.dob === undefined ? "" : pet.dob.toISOString().slice(0, 10),
+    dob: toDateInput(pet.dob),
     dobIsEstimate: pet.dobIsEstimate,
     safetyLevel: pet.safetyLevel,
     safetyNotes: pet.safetyNotes ?? "",
     customInstructions: pet.customInstructions ?? "",
     notes: pet.notes ?? "",
+    status: pet.status,
+    diedOn: toDateInput(pet.diedOn),
+    cause: pet.causeOfDeath ?? "",
   };
 }
 
@@ -324,7 +337,14 @@ export function PetEditor({
       dobIsEstimate: source.dobIsEstimate,
       // A pet is not sold, boarded, or processed. Everything this screen
       // creates is a member of the household until it is not.
-      status: editing?.status ?? "active",
+      status: source.status,
+      // The date of death travels with the status both ways: the schema
+      // refuses one on a living animal, so putting a pet back clears it.
+      ...(source.status === "deceased"
+        ? { diedOn: fromDateInput(source.diedOn), causeOfDeath: text(source.cause) }
+        : editing?.diedOn === undefined
+          ? {}
+          : { diedOn: undefined, causeOfDeath: undefined }),
       ownership: "own" as const,
       safetyLevel: source.safetyLevel,
       safetyNotes: text(source.safetyNotes),
@@ -336,6 +356,10 @@ export function PetEditor({
 
   async function save() {
     setErrors({});
+    if (draft.status === "deceased" && fromDateInput(draft.diedOn) === undefined) {
+      setErrors({ diedOn: "Say the day it happened." });
+      return;
+    }
     setBusy(true);
 
     try {
@@ -505,6 +529,45 @@ export function PetEditor({
               setDraft({ ...draft, safetyLevel: Number(event.target.value) as SafetyLevel })
             }
           />
+          {editing === undefined ? null : (
+            // The way back from a death recorded by mistake, and the place to
+            // correct its date. A new pet is with us, so it is not asked.
+            <Select
+              label="Status"
+              value={draft.status}
+              options={[...new Set<AnimalStatus>(["active", "deceased", editing.status])].map(
+                (status) => ({ value: status, label: PLACE_WORDS[status] }),
+              )}
+              onChange={(event) => {
+                const status = event.target.value as AnimalStatus;
+                setDraft({
+                  ...draft,
+                  status,
+                  diedOn:
+                    status === "deceased" && draft.diedOn === "" ? todayInput() : draft.diedOn,
+                });
+              }}
+            />
+          )}
+          {draft.status === "deceased" ? (
+            <>
+              <TextInput
+                label="Died on"
+                type="date"
+                required
+                value={draft.diedOn}
+                error={errors["diedOn"]}
+                onChange={(event) => setDraft({ ...draft, diedOn: event.target.value })}
+              />
+              <TextInput
+                label="Cause"
+                hint="What happened, if known."
+                value={draft.cause}
+                error={errors["causeOfDeath"]}
+                onChange={(event) => setDraft({ ...draft, cause: event.target.value })}
+              />
+            </>
+          ) : null}
         </div>
 
         <TextArea

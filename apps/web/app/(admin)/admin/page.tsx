@@ -10,6 +10,9 @@ import { openAskSummary, type OpenAskSummary } from "@/lib/customer-flow-store";
 import { listDevices } from "@/lib/device-store";
 import { listUsers } from "@/lib/user-store";
 import { listNotes } from "@/lib/office-store";
+import { DEFAULT_TIMEZONE } from "@/lib/board-api";
+import { database } from "@/lib/credential-store";
+import { farmTimeZone } from "@/lib/sitter-store";
 import type { OfficeNotes } from "@/app/(admin)/admin/_components/today-office";
 
 export const metadata = { title: "Today" };
@@ -58,9 +61,18 @@ async function peopleNames(propertyId: Ulid): Promise<PeopleNames> {
  */
 /** The office whiteboard, for Today. Never rejects: a failed read says so on the board. */
 async function officeNotes(propertyId: Ulid): Promise<OfficeNotes> {
+  // The farm's zone rides with the notes, so the server and the device write
+  // the same times (audit A27). A zone that will not load is the default one.
+  const zone = withDeadline(farmTimeZone(database(), propertyId), "the farm's time zone").then(
+    (found) => found ?? DEFAULT_TIMEZONE,
+    () => DEFAULT_TIMEZONE,
+  );
   try {
-    const notes = await withDeadline(listNotes(propertyId), "the office board");
-    return { notes, unavailable: false };
+    const [notes, timeZone] = await Promise.all([
+      withDeadline(listNotes(propertyId), "the office board"),
+      zone,
+    ]);
+    return { notes, unavailable: false, timeZone };
   } catch (error) {
     console.error("[today:office]", error);
     return { notes: [], unavailable: true };

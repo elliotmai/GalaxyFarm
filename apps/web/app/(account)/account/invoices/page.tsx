@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { dollars, tankLocation } from "@galaxy-farm/module-cattle";
 import { Callout, EmptyState, StatusChip } from "@galaxy-farm/ui";
 
@@ -90,6 +92,12 @@ export default async function AccountInvoicesPage() {
 
   return (
     <>
+      <Link
+        href="/account/paperwork"
+        className="inline-flex min-h-target items-center text-sm font-semibold text-action underline-offset-4 hover:underline"
+      >
+        Back to Paperwork
+      </Link>
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">Invoices</h1>
         <p className="text-density text-muted">Your bills, and any straws the farm is storing.</p>

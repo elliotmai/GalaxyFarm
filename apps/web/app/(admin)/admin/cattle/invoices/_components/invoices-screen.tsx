@@ -18,7 +18,7 @@ import {
   useToast,
   useHashTab,
 } from "@galaxy-farm/ui";
-import { fromDollars, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { fromDollars, labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   INVOICE_ITEMS,
   INVOICE_STATUSES,
@@ -34,7 +34,6 @@ import {
   type InvoiceStatus,
 } from "@galaxy-farm/module-cattle";
 
-import { cowLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 import { ReadyToTellNote } from "@/app/_components/ready-to-tell";
 import {
   enteredProblem,
@@ -84,6 +83,7 @@ export function InvoicesScreen({
     "all",
   );
   const nameOf = (id: Ulid) => contacts.find((contact) => contact.id === id)?.name ?? "Owner";
+  const label = labelerFor(contacts);
   const drafts = invoicing.drafts
     .filter((draft) => draft.deletedAt === undefined)
     .sort((a, b) => b.invoiceDate.getTime() - a.invoiceDate.getTime());
@@ -180,7 +180,7 @@ export function InvoicesScreen({
                           : ` · ${drop.animalIds
                               .map((id) => animals.find((a) => a.id === id))
                               .filter((a): a is Animal => a !== undefined)
-                              .map(cowLabel)
+                              .map((animal) => label(animal, { headed: true }))
                               .join(", ")}`}
                       </span>
                     </span>

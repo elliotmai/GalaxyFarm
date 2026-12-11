@@ -10,6 +10,8 @@ import type { OfficeNote } from "@/lib/office-store";
 export interface OfficeNotes {
   readonly notes: readonly OfficeNote[];
   readonly unavailable: boolean;
+  /** The farm's zone, so note times read the same on the server and the device. */
+  readonly timeZone?: string | undefined;
 }
 
 /**
@@ -48,9 +50,9 @@ function OfficeBoardSlot() {
     <div
       aria-hidden="true"
       data-office-slot=""
-      className="rounded-density border border-rule bg-panel p-density"
+      className="rounded-density border border-rule bg-panel p-density look-sheet look-fold-sheet"
     >
-      <div className="flex min-h-target items-center text-density font-semibold text-ink">
+      <div className="flex min-h-target items-center text-density font-semibold text-ink look-sec look-sec-fold">
         <span className="flex items-center gap-2">
           <span aria-hidden className="size-4" />
           Office board
@@ -66,9 +68,9 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
   return (
     <details
       open={open || pinned}
-      className="group rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden"
+      className="group rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden look-sheet look-fold-sheet"
     >
-      <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink">
+      <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink look-sec look-sec-fold">
         <span className="flex items-center gap-2">
           <CaretRight
             aria-hidden
@@ -87,7 +89,12 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
         </span>
       </summary>
       <div className="pt-3">
-        <OfficeBoard notes={board.notes} unavailable={board.unavailable} titled={false} />
+        <OfficeBoard
+          notes={board.notes}
+          unavailable={board.unavailable}
+          titled={false}
+          timeZone={board.timeZone}
+        />
       </div>
     </details>
   );

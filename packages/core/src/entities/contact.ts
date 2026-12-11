@@ -107,13 +107,30 @@ export function splitFullName(name: string): {
   return words.length === 1 ? { lastName } : { firstName: words.slice(0, -1).join(" "), lastName };
 }
 
+/** A business is saved with its company as its name and no person's name. */
+export function isBusiness(
+  contact: Pick<Contact, "name" | "lastName"> & Partial<Pick<Contact, "company">>,
+): boolean {
+  const company = contact.company?.trim();
+  return (
+    company !== undefined &&
+    company !== "" &&
+    company === contact.name.trim() &&
+    (contact.lastName?.trim() ?? "") === ""
+  );
+}
+
 /**
  * The name a customer's cattle go by: their last name, or the last word of
  * their name for anyone entered before first and last names were asked for.
  */
-export function surnameOf(contact: Pick<Contact, "name" | "lastName">): string {
+export function surnameOf(
+  contact: Pick<Contact, "name" | "lastName"> & Partial<Pick<Contact, "company">>,
+): string {
   const last = contact.lastName?.trim();
   if (last !== undefined && last !== "") return last;
+  // A business has no person's name, so its company is said whole ("Waller Farms 52").
+  if (isBusiness(contact)) return contact.name.trim();
   const words = contact.name.trim().split(/\s+/);
   return words[words.length - 1] ?? contact.name;
 }

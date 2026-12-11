@@ -12,7 +12,7 @@ import {
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 
 import {
   buttonClass,
@@ -28,12 +28,12 @@ import {
   Tile,
 } from "@galaxy-farm/ui";
 import {
-  displayNameOr,
   addCalendarDays,
   effectiveSafetyLevel,
   frostRisk,
   type Forecast,
   type Animal,
+  type AnimalLabel,
   type SafetyLevel,
   type WatchSettings,
   type Ulid,
@@ -60,6 +60,7 @@ import {
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
 import {
   BreedingGroupEntry,
+  breedingHead,
   breedingNeeds,
 } from "@/app/(admin)/admin/_components/breeding-group-card";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
@@ -74,6 +75,7 @@ import {
 import type { OpenAskSummary } from "@/lib/customer-flow-store";
 import type { HayProjection } from "@galaxy-farm/module-feed";
 import { hayStatus, useHayProjection } from "@/lib/hay-projection";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
@@ -107,10 +109,14 @@ import { useForecast } from "@/lib/use-forecast";
  * the server cannot match (see `AfterMount`).
  */
 export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
+  // Outside the mount gate, so the first paint already has the desk
+  // (catalog.css). The skeleton and the empty state sit inside it too.
   return (
-    <AfterMount>
-      <DashboardBody {...props} />
-    </AfterMount>
+    <div data-look="catalog">
+      <AfterMount>
+        <DashboardBody {...props} />
+      </AfterMount>
+    </div>
   );
 }
 
@@ -142,7 +148,7 @@ function readNeedsHeight(): number {
 function useNeedsHeight(asksPending: boolean) {
   const forecast = useForecast();
   const settled = !asksPending && forecast.asked;
-  const [held] = useState(() => readNeedsHeight() || FIRST_VISIT_HOLD_PX);
+  const [first] = useState(() => readNeedsHeight() || FIRST_VISIT_HOLD_PX);
   const inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!settled) return;
@@ -154,7 +160,9 @@ function useNeedsHeight(asksPending: boolean) {
       // Private mode: the next visit just has nothing held.
     }
   }, [settled]);
-  return { held, inner };
+  // Held only until the late rows are in. After that a list shorter than last
+  // time would leave a blank band under itself (audit B1).
+  return { held: settled ? 0 : first, inner };
 }
 
 function DashboardBody({
@@ -409,19 +417,41 @@ function useSettled<T>(promise: Promise<T> | undefined): T | undefined {
   return value;
 }
 
-function choresNeed(chores: ChoreSheet): Need | undefined {
-  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
-  if (late.length === 0) return undefined;
+/** How many overdue chores get a row of their own before the rest share one. */
+const LATE_ROWS = 3;
 
-  return {
-    key: "chores",
+/**
+ * Overdue chores, each a row that is ticked where it is read (audit B1): the
+ * old single row sent you to another page for chores that were on this one.
+ * Un-ticking is on the list below, where the chore stays, struck through.
+ */
+function choreNeeds(chores: ChoreSheet): Need[] {
+  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
+  const rows = late.slice(0, LATE_ROWS).map((entry): Need => ({
+    key: `chore-${entry.id}`,
     kind: "overdue",
     icon: ListChecks,
-    title: `${late.length} chore${late.length === 1 ? "" : "s"} overdue`,
-    line: names(late.map((entry) => entry.title)),
-    action: "Open chores",
-    href: "/admin/chores",
-  };
+    title: entry.title,
+    line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
+    action: "Done",
+    actionLabel: `Done: ${entry.title}`,
+    onAct: () => void chores.tick(entry),
+  }));
+  const rest = late.slice(LATE_ROWS);
+  if (rest.length === 0) return rows;
+
+  return [
+    ...rows,
+    {
+      key: "chores",
+      kind: "overdue",
+      icon: ListChecks,
+      title: `${rest.length} more overdue`,
+      line: names(rest.map((entry) => entry.title)),
+      action: "Show",
+      href: "#today-chores",
+    },
+  ];
 }
 
 function Today({
@@ -447,6 +477,7 @@ function Today({
   const calving = useCalvingWatch(propertyId);
   const weaning = useWeaningWatch(propertyId);
   const chores = useChoreSheet(propertyId, actorId);
+  const label = useAnimalLabel(propertyId);
   // The open group is read once here and handed to both its own entry and the
   // rows it adds to "Needs you" (see breeding-group-card.tsx).
   const breeding = useGroup(propertyId, actorId, undefined);
@@ -479,7 +510,7 @@ function Today({
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
-    choresNeed(chores),
+    ...choreNeeds(chores),
   ].filter((need): need is Need => need !== undefined);
 
   // With nothing owed, one small line says what was checked. Covers are named
@@ -498,6 +529,21 @@ function Today({
   const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
 
   const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
+  // The masthead's figures, each from a real count; a figure with no source is left out.
+  const lateChores = chores.sheet.filter(
+    (entry) => entry.completedAt === undefined && entry.overdue,
+  ).length;
+  const headInGroup = breedingHead(breeding, now);
+  const figures: Figure[] = [
+    chores.progress.total === 0
+      ? undefined
+      : {
+          value: chores.progress.done,
+          caption: `of ${chores.progress.total} done`,
+        },
+    { value: lateChores, caption: "running late", late: true },
+    headInGroup === undefined ? undefined : { value: headInGroup, caption: "in the group" },
+  ].filter((figure): figure is Figure => figure !== undefined);
   const date = now.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
@@ -527,7 +573,7 @@ function Today({
 
   return (
     <PageBody>
-      <TodayHeader now={now} weather={weather} />
+      <TodayHeader now={now} weather={weather} figures={figures} />
 
       <div style={{ minHeight: needsHeight.held }}>
         <div ref={needsHeight.inner}>
@@ -543,6 +589,7 @@ function Today({
         <ChoresBlock
           chores={chores}
           animals={animals}
+          label={label}
           zones={zones}
           actorId={actorId}
           names={peopleNamesPromise}
@@ -553,7 +600,7 @@ function Today({
         <TodayOffice notes={office} open={false} />
       ) : null}
 
-      <AroundThePlace zones={zones} animals={animals} placements={placements} />
+      <AroundThePlace zones={zones} animals={animals} placements={placements} label={label} />
     </PageBody>
   );
 }
@@ -569,21 +616,42 @@ function ChoresBlock({
   zones,
   actorId,
   names,
+  label,
 }: {
   readonly chores: ChoreSheet;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
+  readonly label: AnimalLabel;
 }) {
   const { done, total } = chores.progress;
   const share = total === 0 ? 0 : done / total;
+  const open = (entries: ChoreSheet["sheet"]) =>
+    entries.some((entry) => entry.completedAt === undefined);
+  // The list with work left comes first; a finished one folds to a line under it (audit B1).
+  const lists = [
+    {
+      id: "today-feeding",
+      title: "Feeding",
+      entries: chores.feeding,
+      action: { href: "/admin/feed", label: "Feed" },
+    },
+    {
+      id: "today-chores-list",
+      title: "Chores",
+      entries: chores.chores,
+      action: { href: "/admin/chores", label: "All chores" },
+    },
+  ]
+    .filter((list) => list.entries.length > 0)
+    .sort((a, b) => Number(open(b.entries)) - Number(open(a.entries)));
 
   return (
     <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="today-chores" className="gf-label">
+          <h2 id="today-chores" className="gf-label look-sec">
             Today's list
           </h2>
           <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
@@ -604,37 +672,20 @@ function ChoresBlock({
           />
         </div>
       </div>
-      <div className="flex flex-wrap items-start gap-6">
-        {chores.feeding.length === 0 ? null : (
-          <div className="min-w-0 flex-[1_1_320px]">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+        {lists.map((list) => (
+          <div key={list.id} className="min-w-0 flex-[1_1_320px]">
             <TickList
-              id="today-feeding"
-              title="Feeding"
-              entries={chores.feeding}
+              {...list}
               chores={chores}
               animals={animals}
               zones={zones}
               actorId={actorId}
               names={names}
-              action={{ href: "/admin/feed", label: "Feed" }}
+              label={label}
             />
           </div>
-        )}
-        {chores.chores.length === 0 ? null : (
-          <div className="min-w-0 flex-[1_1_320px]">
-            <TickList
-              id="today-chores-list"
-              title="Chores"
-              entries={chores.chores}
-              chores={chores}
-              animals={animals}
-              zones={zones}
-              actorId={actorId}
-              names={names}
-              action={{ href: "/admin/chores", label: "All chores" }}
-            />
-          </div>
-        )}
+        ))}
       </div>
     </section>
   );
@@ -724,25 +775,61 @@ function greeting(now: Date): string {
  * it in small type. `data-title` keeps "Today" as the page's name for the back
  * link and for sharing, so the heading can say hello.
  */
+interface Figure {
+  readonly value: number;
+  readonly caption: string;
+  /** Red only above zero: a count of late work, read with its caption, never by colour alone. */
+  readonly late?: boolean;
+}
+
 function TodayHeader({
   now,
   weather,
+  figures,
 }: {
   readonly now: Date;
   readonly weather: string | undefined;
+  readonly figures: readonly Figure[];
 }) {
   const date = now.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
   });
+  // The weather lands after the first paint, so it has a line of its own that
+  // is there (and as tall) from the start: the cover does not grow under the reader.
+  // The greeting is hidden on a phone (catalog.css), where the band has no room for it.
   return (
-    <header className="flex flex-col gap-0.5">
-      <h1 data-title="Today" className="text-density font-semibold text-ink">
-        {greeting(now)}
-      </h1>
-      <p className="text-sm text-muted">{weather === undefined ? date : `${date} · ${weather}`}</p>
-    </header>
+    <div>
+      <header className="look-cover">
+        <h1 data-title="Today" className="look-title">
+          Today
+        </h1>
+        <div className="look-dek">
+          <p className="m-0">
+            <span className="look-greeting">{`${greeting(now)} · `}</span>
+            {date}
+          </p>
+          <p className="look-weather m-0">{weather}</p>
+        </div>
+        <div className="look-rule-double" />
+      </header>
+      <div
+        className="look-sheet look-figures"
+        style={{ "--look-figures": figures.length } as CSSProperties}
+      >
+        {figures.map((figure) => (
+          <div key={figure.caption} className="look-figure">
+            <span
+              className={`look-figure-num${figure.late === true && figure.value > 0 ? " is-late" : ""}`}
+            >
+              {figure.value}
+            </span>
+            <span className="look-figure-cap">{figure.caption}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -758,17 +845,19 @@ function AroundThePlace({
   zones,
   animals,
   placements,
+  label,
 }: {
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly placements: readonly ZoneAssignment[];
+  readonly label: AnimalLabel;
 }) {
   const inUse = new Set(placements.filter((a) => a.periodTo === undefined).map((a) => a.zoneId))
     .size;
 
   return (
-    <details className="group rounded-density border border-rule bg-panel">
-      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+    <details className="group rounded-density border border-rule bg-panel look-sheet look-fold-sheet">
+      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden look-sec look-sec-fold">
         <span className="flex items-center gap-2 font-semibold text-ink">
           <CaretRight
             aria-hidden
@@ -802,7 +891,7 @@ function AroundThePlace({
           <Tile label="Zones resting" value={zones.filter((z) => z.resting).length} tone="calm" />
         </StatRow>
 
-        <PenBoard zones={zones} animals={animals} assignments={placements} />
+        <PenBoard zones={zones} animals={animals} assignments={placements} label={label} />
       </div>
     </details>
   );
@@ -831,10 +920,12 @@ function PenBoard({
   zones,
   animals,
   assignments,
+  label,
 }: {
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly assignments: readonly ZoneAssignment[];
+  readonly label: AnimalLabel;
 }) {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
 
@@ -878,10 +969,8 @@ function PenBoard({
             actions={
               <SafetyBadge
                 level={row.safety}
-                size="compact"
-                {...(raised
-                  ? { raisedBy: row.occupants.map((a) => a.name ?? "an occupant").join(", ") }
-                  : {})}
+                size="default"
+                {...(raised ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") } : {})}
               />
             }
             meta={
@@ -890,7 +979,7 @@ function PenBoard({
               ) : (
                 row.occupants.map((animal) => (
                   <Pill key={animal.id} tone={animal.safetyLevel >= 3 ? "danger" : "neutral"}>
-                    {displayNameOr(animal, "Untagged")}
+                    {label(animal)}
                   </Pill>
                 ))
               )

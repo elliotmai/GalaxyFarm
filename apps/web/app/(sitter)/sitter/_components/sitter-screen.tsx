@@ -7,6 +7,7 @@ import { composeGuide, doNotHandleList } from "@galaxy-farm/module-housesitting"
 import { petBriefings, petsOnFarm } from "@galaxy-farm/module-pets";
 
 import { SitterChores } from "@/app/(sitter)/sitter/_components/sitter-chores";
+import { TryAgain } from "@/app/_components/keep-last-good";
 import {
   guideChores,
   guideEmergencyContacts,
@@ -253,6 +254,21 @@ export function SitterScreen({
     );
   }
 
+  // A read that failed says so and nothing else. It never prints an empty
+  // list or "no number written down": those would be stated as facts, and
+  // neither is known. (`KeepLastGood` shows the last page that loaded instead,
+  // whenever this device has one.)
+  if (unavailable !== undefined) {
+    return (
+      <Column callBar={false}>
+        <Header farmName={farmName} title="Care guide" />
+        <Callout tone="danger" title="Could not load the guide" actions={<TryAgain />}>
+          {unavailable}
+        </Callout>
+      </Column>
+    );
+  }
+
   const { guide } = view;
   // On the same wall clock as `view`, so the guide's "today" is the sitter's.
   const now = wallClock(day, timeZone);
@@ -297,13 +313,7 @@ export function SitterScreen({
     <Column callBar={first !== undefined}>
       <Header farmName={farmName} title={composed.title} day={day} timeZone={timeZone} />
 
-      {unavailable === undefined ? null : (
-        <Callout tone="danger" title="Could not load the guide">
-          {unavailable}
-        </Callout>
-      )}
-
-      {guide === undefined && unavailable === undefined ? (
+      {guide === undefined ? (
         <EmptyState
           title="No guide written yet"
           detail="Ask whoever asked you to help — nothing here is better than something nobody checked."

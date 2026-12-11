@@ -20,7 +20,7 @@ import {
   Tile,
   type SearchOption,
 } from "@galaxy-farm/ui";
-import { ownedName, surnameOf, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
   canBe,
@@ -122,20 +122,9 @@ export function PairingPlanner({
   const query = { propertyId };
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   // The one read this view adds: owners' names for customer cows, from the local
-  // store (no network). Only the surname is used, per the ownedName rule.
+  // store (no network). The label is the cattle label every list uses (decision 68).
   const { records: contacts } = useRecords<Contact>("contacts", query);
-  const ownerName = useMemo(() => {
-    const byId = new Map(contacts.map((contact) => [contact.id, contact]));
-    return (animal: Animal): string => {
-      const owner = animal.ownerId === undefined ? undefined : byId.get(animal.ownerId);
-      // A customer's cow is called by her owner's last name and her tag, as on the
-      // group sheets ("ZZ Test ZZ 401"), not by her tag color alone.
-      if (animal.ownership === "client" && owner !== undefined && animal.tagNumber !== undefined) {
-        return `${surnameOf(owner)} ${animal.tagNumber}`;
-      }
-      return ownedName(animal, owner === undefined ? undefined : { last: surnameOf(owner) });
-    };
-  }, [contacts]);
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", query);
   const source = usePedigreeSource({ animals, profiles, outsiders });
 
@@ -270,7 +259,7 @@ export function PairingPlanner({
       )
       .map((animal) => ({
         value: `animal:${animal.id}`,
-        label: ownedName(animal, undefined),
+        label: label(animal),
         ...(animal.tagNumber === undefined ? {} : { detail: animal.tagNumber }),
         group: "Ours",
       })),
@@ -306,7 +295,7 @@ export function PairingPlanner({
       if (animal.species !== "cattle" || animal.sex !== "male" || animal.status !== "active") {
         continue;
       }
-      const name = ownedName(animal, undefined);
+      const name = label(animal);
       candidates.push({
         option: { value: `animal:${animal.id}`, label: name },
         ref: { kind: "animal", id: animal.id },
@@ -379,7 +368,7 @@ export function PairingPlanner({
     )
     .map((animal) => ({
       value: animal.id,
-      label: ownerName(animal),
+      label: label(animal),
       ...(animal.tagNumber === undefined ? {} : { detail: animal.tagNumber }),
     }));
 
@@ -407,7 +396,7 @@ export function PairingPlanner({
 
       {matchDam === undefined ? null : (
         <Section
-          title={`Best matches for ${ownerName(matchDam)}`}
+          title={`Best matches for ${label(matchDam)}`}
           description="Ranked from the pedigree and the genetic tests on file. Pick one to try it below."
         >
           {matches.length === 0 ? (
@@ -871,7 +860,7 @@ export function PairingPlanner({
                   href={animalHref(sireAnimal)}
                   className="relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] text-action underline"
                 >
-                  {ownedName(sireAnimal, undefined)}
+                  {label(sireAnimal)}
                 </Link>
                 {" · "}
               </>
@@ -881,7 +870,7 @@ export function PairingPlanner({
                 href={animalHref(damAnimal)}
                 className="relative before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] text-action underline"
               >
-                {ownedName(damAnimal, undefined)}
+                {label(damAnimal)}
               </Link>
             )}
           </p>

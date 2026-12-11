@@ -1,9 +1,18 @@
 "use client";
 
 import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Button, EmptyState, Pill, Section, useToast, useHashSearch } from "@galaxy-farm/ui";
+import {
+  Button,
+  EmptyState,
+  Modal,
+  Pill,
+  Section,
+  useToast,
+  useHashSearch,
+  useHashValue,
+} from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
   bredInGroup,
@@ -19,14 +28,7 @@ import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import type { BreederStraw } from "@/lib/breeder-store";
 
-import {
-  cowLabel,
-  formatTime,
-  fromDateTimeInput,
-  ownerCowLabel,
-  TAG_TILE,
-  tagDetailIn,
-} from "./format";
+import { formatTime, fromDateTimeInput, ownerCowLabel, TAG_TILE, tagDetailIn } from "./format";
 import { heatReport } from "./heat-report";
 import type { BredChoice, GroupApi, HeatKind } from "./use-group";
 
@@ -45,19 +47,17 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   const [query, setQuery] = useHashSearch("q");
   // The text, shown to select by hand when the browser would not copy it.
   const [unsent, setUnsent] = useState<string | undefined>(undefined);
-  // The card opens above the whole tag grid, so a "Mark bred" tapped far down
-  // the list (Needs bred) would open it off screen. Bring it into view then.
-  const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (choosing && picked !== undefined) {
-      cardRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-    }
-  }, [choosing, picked]);
-
   const now = new Date();
   const herd = groupCattle(facts);
   const { inHeat, watch } = needsBred(facts, now);
   const cow = herd.find((candidate) => candidate.id === picked);
+  // A link that names her (`#heats&cow=<id>`, from Log's who step) opens her
+  // choices as soon as the group has loaded. Once: closing them stays closed.
+  const asked = useHashValue("cow");
+  const askedCow = herd.find((candidate) => candidate.id === asked)?.id;
+  useEffect(() => {
+    if (askedCow !== undefined) setPicked(askedCow);
+  }, [askedCow]);
   // The picker's rows: the straws in our tank, as the breeder's page lists them.
   const tank: BreederStraw[] = api.tank.map((straw) => ({
     id: straw.id,
@@ -151,7 +151,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
 
   return (
     <div className="flex flex-col gap-density">
-      <Section title="Tap a tag" description="Then say what you saw.">
+      {/* One line, not a heading and a line: the tab already says Heats, and
+          the tags are the job, so they start as high as they can (audit B2). */}
+      <section className="flex flex-col gap-3" aria-label="Tap a tag">
+        <p className="text-sm text-muted">Tap a tag, then say what you saw.</p>
         <div className="flex flex-col gap-4">
           {herd.length < SEARCH_FROM ? null : (
             <TagSearch value={query} onChange={setQuery} count={herd.length} shown={shown} />
@@ -182,7 +185,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       key={candidate.id}
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={`${cowLabel(candidate)}${state === undefined ? "" : `, ${state}`}`}
+                      aria-label={`${ownerCowLabel(candidate, api.contacts)}${state === undefined ? "" : `, ${state}`}`}
                       onClick={() => {
                         setPicked(chosen ? undefined : candidate.id);
                         setChoosing(false);
@@ -206,20 +209,20 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                           {tagDetailIn(candidate, api.animals)}
                         </span>
                       )}
-                      {state === undefined && !chosen ? null : (
+                      {/* No "Picked" row: it made the tile, and its whole row, jump.
+                          The ring marks her, and the sheet that opens names her. */}
+                      {state === undefined ? null : (
                         <span
                           className={[
                             "px-2 py-0.5 text-center text-xs font-semibold",
-                            chosen
-                              ? "bg-action text-action-ink"
-                              : hot?.standing === true
-                                ? "bg-danger text-panel"
-                                : hot !== undefined
-                                  ? "bg-action/15 text-ink"
-                                  : "bg-canvas text-muted",
+                            hot?.standing === true
+                              ? "bg-danger text-panel"
+                              : hot !== undefined
+                                ? "bg-action/15 text-ink"
+                                : "bg-canvas text-muted",
                           ].join(" ")}
                         >
-                          {chosen ? "Picked" : state}
+                          {state}
                         </span>
                       )}
                     </button>
@@ -229,14 +232,33 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
             </div>
           ))}
         </div>
-      </Section>
+      </section>
 
+      {/* The choices open where the thumb is: a sheet over the page, on a phone
+          from the bottom edge. Under the grid they were a screen and a half away. */}
       {cow === undefined ? null : (
-        <div ref={cardRef} className="scroll-mt-4">
+        <Modal
+          title={
+            choosing
+              ? `Breed ${ownerCowLabel(cow, api.contacts)}`
+              : ownerCowLabel(cow, api.contacts)
+          }
+          onClose={() => {
+            setPicked(undefined);
+            setChoosing(false);
+            setWhen("");
+          }}
+        >
           <HeatCard
-            cow={{ id: cow.id, label: cowLabel(cow), ownerId: cow.ownerId }}
-            title={ownerCowLabel(cow, api.contacts)}
-            ours={cow.ownership === "own"}
+            cow={{
+              id: cow.id,
+              label: ownerCowLabel(cow, api.contacts),
+              ownerId: cow.ownerId,
+              ownerName:
+                cow.ownership === "client"
+                  ? api.contacts.find((contact) => contact.id === cow.ownerId)?.name
+                  : undefined,
+            }}
             signs={openHeat(facts, cow.id, now)}
             planned={
               api.plannedFor(cow.id) === undefined
@@ -261,7 +283,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
               })
             }
           />
-        </div>
+        </Modal>
       )}
 
       <Section

@@ -47,10 +47,15 @@ import { useMutations } from "@/lib/local/mutations";
 /**
  * The standing arrangement — chores that come round on their own (spec §5.1).
  *
- * A template is not a chore. It is the reason a chore appears, which is why
- * turning one off is the honest way to stop a repeating job and deleting one
- * is not: the deletion takes the arrangement away, and every chore it already
- * generated stays exactly where it was, done or not.
+ * This is the Repeating tab. A template is not a chore. It is the reason a
+ * chore appears, which is why turning one off is the honest way to stop a
+ * repeating job and deleting one is not: the deletion takes the arrangement
+ * away, and every chore it already generated stays exactly where it was, done
+ * or not.
+ *
+ * Templates are made from the one Add chore form on the Chores screen, so this
+ * panel only edits them: the weather, the part of the day and the switch that
+ * the form does not carry.
  *
  * Only three recurrences actually generate a day's work. `once` and
  * `seasonal` are in the enum for the calendar and the weather service to grow
@@ -82,31 +87,21 @@ interface Draft {
   readonly active: boolean;
 }
 
-const BLANK: Draft = {
-  title: "",
-  detail: "",
-  recurrence: "daily",
-  weekdays: [],
-  monthDays: "",
-  timeOfDay: "",
-  weather: "",
-  zoneId: "",
-  animalId: "",
-  active: true,
-};
-
 export function TemplatesPanel({
   templates,
   zones,
   animals,
   propertyId,
   actorId,
+  onAdd,
 }: {
   readonly templates: readonly ChoreTemplate[];
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** Opens the Add chore form, which is where a repeating chore is made. */
+  readonly onAdd: () => void;
 }) {
   const api = useMutations<ChoreTemplate>(
     "choreTemplates",
@@ -121,12 +116,6 @@ export function TemplatesPanel({
   const [editing, setEditing] = useState<ChoreTemplate | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  function startCreate() {
-    setEditing(undefined);
-    setDraft(BLANK);
-    setErrors({});
-  }
 
   function startEdit(template: ChoreTemplate) {
     setEditing(template);
@@ -161,7 +150,7 @@ export function TemplatesPanel({
           : [];
 
   async function save() {
-    if (draft === undefined) return;
+    if (draft === undefined || editing === undefined) return;
 
     const fields = {
       title: draft.title.trim(),
@@ -178,8 +167,7 @@ export function TemplatesPanel({
       ...(draft.animalId === "" ? {} : { animalId: draft.animalId as Ulid }),
     };
 
-    const result =
-      editing === undefined ? await api.create(fields) : await api.update(editing.id, fields);
+    const result = await api.update(editing.id, fields);
 
     if (!result.ok) {
       setErrors(
@@ -195,7 +183,7 @@ export function TemplatesPanel({
       return;
     }
 
-    show({ message: editing === undefined ? "Template added" : "Template saved", tone: "success" });
+    show({ message: "Template saved", tone: "success" });
     setDraft(undefined);
     setEditing(undefined);
   }
@@ -271,40 +259,38 @@ export function TemplatesPanel({
       {/* Templates are the reason a chore turns up; switching one off stops
           it repeating and keeps every chore it already produced. */}
       <div className="flex justify-end">
-        <Button variant="primary" onClick={startCreate}>
+        <Button variant="primary" onClick={onAdd}>
           <PlusIcon />
-          Add template
+          Add chore
         </Button>
       </div>
 
-      {draft === undefined ? null : (
+      {draft === undefined || editing === undefined ? null : (
         <Modal
-          key={editing?.id ?? "new"}
+          key={editing.id}
           placement="side"
-          title={editing === undefined ? "New template" : `Edit ${editing.title}`}
+          title={`Edit ${editing.title}`}
           description="A job that comes round on its own."
           onClose={() => setDraft(undefined)}
           footer={
             <>
               <Button variant="primary" onClick={() => void save()}>
-                {editing === undefined ? "Add template" : "Save changes"}
+                Save changes
               </Button>
               <Button onClick={() => setDraft(undefined)}>Cancel</Button>
-              {editing === undefined ? null : (
-                // Closed first, so the confirmation is the only dialog.
-                <Button
-                  variant="danger"
-                  className="ml-auto"
-                  onClick={() => {
-                    const template = editing;
-                    setDraft(undefined);
-                    setEditing(undefined);
-                    void remove(template);
-                  }}
-                >
-                  Delete
-                </Button>
-              )}
+              {/* Closed first, so the confirmation is the only dialog. */}
+              <Button
+                variant="danger"
+                className="ml-auto"
+                onClick={() => {
+                  const template = editing;
+                  setDraft(undefined);
+                  setEditing(undefined);
+                  void remove(template);
+                }}
+              >
+                Delete
+              </Button>
             </>
           }
         >
@@ -329,7 +315,7 @@ export function TemplatesPanel({
               options={recurrenceOptions}
               value={draft.recurrence}
               error={errors["recurrence"]}
-              hint="A one-off is a chore — add it on the day it belongs to."
+              hint="A one-off is a chore, not a template — make it with Add chore."
               onChange={(event) =>
                 setDraft({ ...draft, recurrence: event.target.value as Recurrence })
               }
@@ -445,11 +431,11 @@ export function TemplatesPanel({
 
       {templates.length === 0 ? (
         <EmptyState
-          title="No templates yet"
+          title="Nothing repeats yet"
           detail="Feeding, water checks, cleaning a coop — anything that comes round on its own."
           action={
-            <Button variant="primary" onClick={startCreate}>
-              Add the first template
+            <Button variant="primary" onClick={onAdd}>
+              Add a repeating chore
             </Button>
           }
         />

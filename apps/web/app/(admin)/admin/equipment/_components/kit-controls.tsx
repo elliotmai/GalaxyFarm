@@ -5,7 +5,14 @@ import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 
-import { Button, Modal, StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
+import {
+  Button,
+  Modal,
+  StatusChip,
+  type StatusKind,
+  type Tone,
+  useScrollFade,
+} from "@galaxy-farm/ui";
 
 /**
  * The few pieces every Kit screen is built from (spec §8).
@@ -45,8 +52,11 @@ export function ChipRow({
   /** Something quiet at the end of the row — a count that is not a filter. */
   readonly after?: ReactNode;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="group"
       aria-label={label}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"

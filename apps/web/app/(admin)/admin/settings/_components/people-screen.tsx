@@ -11,6 +11,7 @@ import {
   Modal,
   Pill,
   PlusIcon,
+  ReadState,
   Section,
   Select,
   TextInput,
@@ -38,7 +39,10 @@ import {
   setPersonActive,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/user-actions";
+import { TryAgain } from "@/app/_components/keep-last-good";
+import { formatDay, utcDayInput } from "@/lib/date-input";
 import { useRecords } from "@/lib/local/use-records";
+import { useLastGood } from "@/lib/use-last-good";
 
 /**
  * The people on the farm (spec §4.3, §7 `/admin/settings`).
@@ -139,6 +143,10 @@ const BLANK: Draft = {
 const dateInput = (value: Date | undefined): string =>
   value === undefined ? "" : value.toISOString().slice(0, 10);
 
+/** An access window's end: a calendar day kept as UTC midnight, so read in UTC. */
+const formatWindowDay = (value: Date | undefined): string =>
+  value === undefined ? "—" : formatDay(utcDayInput(value));
+
 const formatDate = (value: Date | undefined): string =>
   value === undefined
     ? "—"
@@ -146,18 +154,21 @@ const formatDate = (value: Date | undefined): string =>
 
 export function PeopleScreen({
   propertyId,
-  people,
-  deleted,
+  people: latestPeople,
+  deleted: latestDeleted,
   actorId,
-  unavailable,
+  unavailable = false,
 }: {
   readonly propertyId: Ulid;
   readonly people: readonly PersonRow[];
   readonly deleted: readonly PersonRow[];
   readonly actorId: Ulid;
-  /** Set when the database could not be reached, so the list is not the truth. */
-  readonly unavailable?: string | undefined;
+  /** The database could not be reached, so the rows handed in are not the truth. */
+  readonly unavailable?: boolean;
 }) {
+  // A refresh that failed keeps the list that was on screen.
+  const people = useLastGood(latestPeople, unavailable);
+  const deleted = useLastGood(latestDeleted, unavailable);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
@@ -353,7 +364,7 @@ export function PeopleScreen({
       ROLE_SHORT[row.user.role],
       row.user.email,
       row.user.role === "housesitter"
-        ? `${formatDate(row.user.accessFrom)} → ${formatDate(row.user.accessTo)}`
+        ? `${formatWindowDay(row.user.accessFrom)} to ${formatWindowDay(row.user.accessTo)}`
         : row.state === "invited" && row.user.inviteExpiresAt !== undefined
           ? `Link good until ${formatDate(row.user.inviteExpiresAt)}`
           : row.state === "active"
@@ -387,7 +398,8 @@ export function PeopleScreen({
         actions={
           <Button
             variant="primary"
-            disabled={pending || unavailable !== undefined}
+            disabled={pending || unavailable}
+            aria-describedby={unavailable ? "people-unread" : undefined}
             onClick={startInvite}
           >
             <PlusIcon />
@@ -395,12 +407,6 @@ export function PeopleScreen({
           </Button>
         }
       >
-        {/*
-          Empty and "could not be read" look identical, and one of them would
-          have somebody adding an account that already exists. Said plainly,
-          and every button that would act on the list is off.
-        */}
-        {unavailable === undefined ? null : <p className="text-sm text-danger">{unavailable}</p>}
         {note === undefined ? null : (
           // `break-words`: a Resend failure quotes its own JSON body, and one
           // long unbroken token would push the line past the width of a phone.
@@ -463,17 +469,30 @@ export function PeopleScreen({
           </Callout>
         )}
 
-        {people.length === 0 ? (
-          <EmptyState
-            title="Nobody but you"
-            detail="Everyone gets a role; a housesitter gets a window as well."
-            action={
-              <Button variant="primary" onClick={startInvite}>
-                Add the first person
-              </Button>
-            }
-          />
-        ) : (
+        {/*
+          Empty and "could not be read" both arrive as no rows, and one of them
+          would have somebody adding an account that already exists. So the
+          empty state waits for a read that worked, and adding is off until then.
+        */}
+        <ReadState
+          id="people-unread"
+          state={unavailable ? "failed" : "ready"}
+          what="the people list"
+          failedNote="Adding a person is off until it loads."
+          retry={<TryAgain />}
+          isEmpty={people.length === 0}
+          empty={
+            <EmptyState
+              title="Nobody but you"
+              detail="Everyone gets a role; a housesitter gets a window as well."
+              action={
+                <Button variant="primary" onClick={startInvite}>
+                  Add the first person
+                </Button>
+              }
+            />
+          }
+        >
           <ul
             aria-label="People who can sign in"
             className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
@@ -505,7 +524,7 @@ export function PeopleScreen({
               </li>
             ))}
           </ul>
-        )}
+        </ReadState>
       </Section>
 
       {/*

@@ -66,6 +66,8 @@ export interface SyncOutcome {
    * message the server gave, because "sync failed" is not actionable.
    */
   readonly problem?: string | undefined;
+  /** Set when the pull stopped with the server still holding more for this device. */
+  readonly more?: true;
 }
 
 export class SyncEngine<T extends BaseRecord> {
@@ -222,11 +224,14 @@ export class SyncEngine<T extends BaseRecord> {
     readonly pulled: number;
     readonly offline: boolean;
     readonly problem?: string | undefined;
+    /** Set when the rounds ran out with the server still holding more for this device. */
+    readonly more?: true;
   }> {
     const entities = [...this.options.repositories.keys()];
     if (entities.length === 0) return { pulled: 0, offline: false };
 
     let pulled = 0;
+    let more = false;
 
     for (let round = 0; round < MAX_PULL_ROUNDS; round += 1) {
       let pages: readonly PullPage<T>[];
@@ -262,10 +267,11 @@ export class SyncEngine<T extends BaseRecord> {
       // Stop when the server says there is no more, or when a round wrote
       // nothing — the second guard is what stops a server that always claims
       // more from spinning this loop forever.
-      if (!pages.some((page) => page.hasMore) || written === 0) break;
+      more = written > 0 && pages.some((page) => page.hasMore);
+      if (!more) break;
     }
 
-    return { pulled, offline: false };
+    return { pulled, offline: false, ...(more ? { more: true as const } : {}) };
   }
 
   /**
@@ -286,6 +292,7 @@ export class SyncEngine<T extends BaseRecord> {
       pulled: pulled.pulled,
       offline: pushed.offline || pulled.offline,
       ...(problem === undefined ? {} : { problem }),
+      ...(pulled.more === true ? { more: true as const } : {}),
     };
   }
 
