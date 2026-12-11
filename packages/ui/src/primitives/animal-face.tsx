@@ -379,7 +379,10 @@ export function AnimalFace({
           size="xs"
           swatch={swatch}
           className="absolute inset-x-0 bottom-0.5 mx-auto w-fit max-w-full"
-          panelClassName={`gf-numeric font-bold leading-tight ${pillText}`}
+          // Six digits do not fit the small face at its usual size, and the number is the point.
+          panelClassName={`gf-numeric font-bold leading-tight ${
+            size === "sm" && tag.number.length > 5 ? "px-0.5 text-[9px] tracking-tighter" : pillText
+          }`}
         >
           <span className="block max-w-full truncate">{tag.number}</span>
         </TagShape>

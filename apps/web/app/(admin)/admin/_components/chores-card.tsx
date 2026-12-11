@@ -5,14 +5,12 @@ import { CaretRight, Check } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { Suspense, use, useState } from "react";
 
-import { Pill, tickBoxClass, useToast } from "@galaxy-farm/ui";
+import { tickBoxClass, useToast } from "@galaxy-farm/ui";
 import {
   choreDaySheet,
   choreProgress,
   startOfDay,
   taskSchema,
-  type Animal,
-  type AnimalLabel,
   type ChoreEntry,
   type ChoreTemplate,
   type Task,
@@ -49,11 +47,11 @@ import { useWeatherChores, type WeatherChores } from "@/lib/use-weather-chores";
  * and a tick on the post are ticks on one list, and the count above it says
  * the same number in both places.
  *
- * Two lists rather than the kiosk's parts of the day, because on a phone the
- * question is "has the stock been fed" before it is "what is left this
- * morning". Each line is a box that fills in: the shape a chore list has on
- * paper, and a ticked line staying put (struck through, saying who and when)
- * is the record of the round somebody away from the place is checking.
+ * Drawn by place (lib/today-jobs.ts) rather than in the kiosk's parts of the
+ * day: a person walking the farm does everything at the coop, then everything
+ * in the barn. Each line is a box that fills in, the shape a chore list has on
+ * paper. A finished line folds away under its place, still saying who ticked it
+ * and when: that is the record somebody away from the farm is checking.
  */
 
 /**
@@ -205,36 +203,6 @@ function timeOf(date: Date): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
-/** "N of M done", and a bar that fills — the one number the kiosk also shows. */
-export function DayProgress({ chores }: { readonly chores: ChoreSheet }) {
-  const { done, total } = chores.progress;
-  if (total === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2 rounded-density border border-rule bg-panel px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span className="text-density font-semibold text-ink">
-          {done} of {total} done
-        </span>
-        <span className="text-sm text-muted">Same list as the barn kiosk</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label="Feeding and chores done today"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        className="h-2 overflow-hidden rounded-full bg-canvas"
-      >
-        <div
-          className="h-full rounded-full bg-action transition-[width]"
-          style={{ width: `${Math.round((done / total) * 100)}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /** "Done by Sam · 6:40", once the server has said who Sam is. */
 function NamedDone({
   id,
@@ -275,36 +243,44 @@ function DoneLine({
   );
 }
 
-export function TickList({
+/** What a row says under its title: where, or which animal. */
+export type JobWhere = (entry: ChoreEntry) => string | undefined;
+
+/**
+ * The jobs at one place: the ones left as rows to tick, the finished ones
+ * folded into one gray line under them.
+ */
+export function JobList({
   id,
   title,
-  entries,
+  open,
+  done,
+  tone,
   chores,
-  animals,
-  zones,
+  where,
+  stopWhere = where,
   actorId,
   names,
-  action,
-  label,
 }: {
   readonly id: string;
   readonly title: string;
-  readonly entries: readonly ChoreEntry[];
-  readonly chores: ChoreSheet;
-  readonly animals: readonly Animal[];
-  readonly zones: readonly Zone[];
+  readonly open: readonly ChoreEntry[];
+  readonly done: readonly ChoreEntry[];
+  /** "late" for what was left from an earlier day: the heading and its rows read in red. */
+  readonly tone?: "late" | undefined;
+  readonly chores: Pick<ChoreSheet, "busy" | "tick" | "rounds">;
+  readonly where: JobWhere;
+  /** The pen beside each stop of an opened feeding round. */
+  readonly stopWhere?: JobWhere;
   readonly actorId: Ulid;
   readonly names?: Promise<PeopleNames> | undefined;
-  /** One link beside the heading, to the screen that owns the list. */
-  readonly action?: { readonly href: string; readonly label: string } | undefined;
-  readonly label: AnimalLabel;
 }) {
   const { busy, tick, rounds } = chores;
   /** Rounds somebody opened to see the pens. Opening one ticks nothing. */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  /** A finished list is one line until somebody asks to see it (audit B1). */
+  /** Finished jobs are one line until somebody asks to see them. */
   const [shown, setShown] = useState(false);
-  if (entries.length === 0) return null;
+  if (open.length === 0 && done.length === 0) return null;
 
   const toggleOpen = (id: string) =>
     setOpened((current) => {
@@ -318,172 +294,163 @@ export function TickList({
       return next;
     });
 
-  const where = (entry: ChoreEntry): string | undefined => {
-    if (entry.animalId !== undefined) {
-      const animal = animals.find((candidate) => candidate.id === entry.animalId);
-      return animal === undefined ? undefined : label(animal);
-    }
-    if (entry.zoneId !== undefined) return zones.find((zone) => zone.id === entry.zoneId)?.name;
-    return undefined;
+  const row = (entry: ChoreEntry) => {
+    const isDone = entry.completedAt !== undefined;
+    const late = !isDone && (entry.overdue || tone === "late");
+    const facts = [entry.detail, where(entry)].filter(
+      (part): part is string => part !== undefined && part !== "",
+    );
+    const round = rounds.get(entry.id);
+    const isOpen = opened.has(entry.id);
+
+    const text = (
+      <>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className={`text-density ${isDone ? "text-muted line-through" : "text-ink"}`}>
+            {entry.title}
+          </span>
+          {isDone || facts.length > 0 ? (
+            <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
+              {isDone ? (
+                <DoneLine entry={entry} actorId={actorId} names={names} />
+              ) : (
+                facts.join(" · ")
+              )}
+            </span>
+          ) : null}
+        </span>
+        {/* Late is a word of its own, not a color on the line. */}
+        {late && tone !== "late" ? (
+          <span className="shrink-0 text-sm font-bold text-danger">Late</span>
+        ) : null}
+      </>
+    );
+
+    // A chore the Chores page can open has its own tick and its own link. A
+    // feeding round has no edit form, so its whole row still ticks.
+    const separated =
+      round === undefined && (entry.taskId !== undefined || entry.templateId !== undefined);
+
+    return (
+      <li key={entry.id}>
+        <div className="flex items-stretch">
+          {separated ? (
+            <>
+              {/* The tick is its own target, 44px at least, with a real checkbox
+                  inside: it is announced as one, and Space toggles it. Its name
+                  is the chore's title, since the text beside it is a link. */}
+              <label className="flex min-h-target w-14 min-w-target shrink-0 cursor-pointer items-center justify-center hover:bg-canvas">
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  aria-label={entry.title}
+                  checked={isDone}
+                  disabled={busy === entry.id}
+                  onChange={() => void tick(entry)}
+                />
+                <span aria-hidden className={tickBoxClass(isDone)}>
+                  {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}
+                </span>
+              </label>
+              <Link
+                href={`/admin/chores#chore=${encodeURIComponent(entry.id)}`}
+                className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+              >
+                {text}
+              </Link>
+            </>
+          ) : (
+            // The whole row is the label, so the target is the line and not a
+            // 26px box. A real checkbox underneath, as above.
+            <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas">
+              <input
+                type="checkbox"
+                className="peer sr-only"
+                checked={isDone}
+                disabled={busy === entry.id}
+                onChange={() => void tick(entry)}
+              />
+              <span aria-hidden className={tickBoxClass(isDone)}>
+                {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}
+              </span>
+              {text}
+            </label>
+          )}
+          {round === undefined ? null : (
+            // Its own target beside the tick: looking at the pens must never
+            // count as feeding them.
+            <button
+              type="button"
+              onClick={() => toggleOpen(entry.id)}
+              aria-expanded={isOpen}
+              aria-label={
+                isOpen ? `Hide ${entry.title} pens` : `Show ${entry.title} pens and amounts`
+              }
+              className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-muted hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+            >
+              <CaretRight
+                aria-hidden
+                size={18}
+                weight="bold"
+                className={`transition-transform ${isOpen ? "rotate-90" : ""}`}
+              />
+            </button>
+          )}
+        </div>
+        {round === undefined || !isOpen ? null : <RoundStops round={round} where={stopWhere} />}
+      </li>
+    );
   };
-  const left = entries.filter((entry) => entry.completedAt === undefined).length;
-  const folded = left === 0 && !shown;
+
+  const rows = "divide-y divide-rule overflow-hidden rounded-density border bg-panel";
+  const fold = (
+    <button
+      type="button"
+      aria-expanded={shown}
+      aria-controls={`${id}-done`}
+      onClick={() => setShown((was) => !was)}
+      className="-my-2 inline-flex min-h-target items-center gap-1.5 py-2 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+    >
+      <Check aria-hidden size={14} weight="bold" />
+      <span>{done.length} done</span>
+      <span className="font-medium underline underline-offset-2">{shown ? "Hide" : "Show"}</span>
+    </button>
+  );
 
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={id} className="gf-label look-sec">
+    <section aria-labelledby={id} data-place={id} className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-7 items-baseline justify-between gap-3">
+        <h3
+          id={id}
+          className={`font-heading text-lg font-bold ${
+            tone === "late" ? "text-danger" : open.length === 0 ? "text-muted" : "text-ink"
+          }`}
+        >
           {title}
-          {left === 0 ? ` · ${entries.length} of ${entries.length} done` : ` · ${left} to do`}
-        </h2>
-        {action === undefined ? null : (
-          <Link
-            href={action.href}
-            className="-my-3 inline-flex min-h-target min-w-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
+        </h3>
+        {open.length === 0 ? (
+          fold
+        ) : (
+          <span
+            className={`shrink-0 text-sm [font-variant-numeric:tabular-nums] ${
+              tone === "late" ? "font-bold text-danger" : "text-muted"
+            }`}
           >
-            {action.label}
-          </Link>
+            {open.length} left
+          </span>
         )}
       </div>
 
-      <ul
-        id={`${id}-rows`}
-        hidden={folded}
-        className="divide-y divide-rule rounded-density border border-rule bg-panel look-sheet look-rows"
-      >
-        {entries.map((entry) => {
-          const done = entry.completedAt !== undefined;
-          const late = !done && entry.overdue;
-          const facts = [entry.detail, where(entry), `by ${timeOf(entry.dueAt)}`].filter(
-            (part): part is string => part !== undefined && part !== "",
-          );
-
-          const round = rounds.get(entry.id);
-          const isOpen = opened.has(entry.id);
-
-          const text = (
-            <>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span
-                  className={[
-                    "text-density look-row-title",
-                    done ? "text-muted line-through" : "text-ink",
-                  ].join(" ")}
-                >
-                  {entry.title}
-                </span>
-                <span
-                  className={[
-                    "[font-variant-numeric:tabular-nums] look-row-detail",
-                    late ? "font-medium text-danger" : "text-muted",
-                  ].join(" ")}
-                >
-                  {done ? (
-                    <DoneLine entry={entry} actorId={actorId} names={names} />
-                  ) : (
-                    facts.join(" · ")
-                  )}
-                </span>
-              </span>
-              {/* Late is a word of its own, not a colour on the detail line. */}
-              {late ? <span className="look-late">Late</span> : null}
-              {entry.carriedOver && !done ? <Pill tone="danger">Owed</Pill> : null}
-            </>
-          );
-
-          // A chore the Chores page can open has its own tick and its own
-          // link. A feeding round has no edit form, so its whole row still
-          // ticks, as it always did.
-          const separated =
-            round === undefined && (entry.taskId !== undefined || entry.templateId !== undefined);
-
-          return (
-            <li key={entry.id}>
-              <div className="flex items-stretch">
-                {separated ? (
-                  <>
-                    {/*
-                  The tick is its own target, 44px at least, with a real
-                  checkbox inside: it is announced as one, and Space toggles
-                  it. The name is the chore's title, since the text beside it
-                  is a link and not the label.
-                */}
-                    <label className="flex min-h-target min-w-target w-14 shrink-0 cursor-pointer items-center justify-center hover:bg-canvas look-tick-target">
-                      <input
-                        type="checkbox"
-                        className="peer sr-only"
-                        aria-label={entry.title}
-                        checked={done}
-                        disabled={busy === entry.id}
-                        onChange={() => void tick(entry)}
-                      />
-                      <span aria-hidden className={`${tickBoxClass(done)} look-tick-box`}>
-                        {done ? <Check aria-hidden size={14} weight="bold" /> : null}
-                      </span>
-                    </label>
-                    <Link
-                      href={`/admin/chores#chore=${encodeURIComponent(entry.id)}`}
-                      className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action look-row-link"
-                    >
-                      {text}
-                    </Link>
-                  </>
-                ) : (
-                  <label className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-canvas look-row-label">
-                    {/*
-                  The whole row is the label, so the target is the line and not
-                  a 26px box. A real checkbox underneath: it is announced as one,
-                  and Space toggles it.
-                */}
-                    <input
-                      type="checkbox"
-                      className="peer sr-only"
-                      checked={done}
-                      disabled={busy === entry.id}
-                      onChange={() => void tick(entry)}
-                    />
-                    <span aria-hidden className={`${tickBoxClass(done)} look-tick-box`}>
-                      {done ? <Check aria-hidden size={14} weight="bold" /> : null}
-                    </span>
-                    {text}
-                  </label>
-                )}
-                {round === undefined ? null : (
-                  // Its own target beside the tick: looking at the pens must
-                  // never count as feeding them.
-                  <button
-                    type="button"
-                    onClick={() => toggleOpen(entry.id)}
-                    aria-expanded={isOpen}
-                    aria-label={
-                      isOpen ? `Hide ${entry.title} pens` : `Show ${entry.title} pens and amounts`
-                    }
-                    className="flex w-14 shrink-0 items-center justify-center border-l border-rule text-muted hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
-                  >
-                    <CaretRight
-                      aria-hidden
-                      size={18}
-                      weight="bold"
-                      className={`transition-transform ${isOpen ? "rotate-90" : ""}`}
-                    />
-                  </button>
-                )}
-              </div>
-              {round === undefined || !isOpen ? null : <RoundStops round={round} where={where} />}
-            </li>
-          );
-        })}
-      </ul>
-      {left !== 0 ? null : (
-        <button
-          type="button"
-          aria-expanded={shown}
-          aria-controls={`${id}-rows`}
-          onClick={() => setShown((was) => !was)}
-          className="look-fold"
-        >
-          {shown ? "Hide" : "Show"}
-        </button>
+      {open.length === 0 ? null : (
+        <ul className={`${rows} ${tone === "late" ? "border-danger" : "border-rule"}`}>
+          {open.map(row)}
+        </ul>
+      )}
+      {open.length === 0 || done.length === 0 ? null : <div>{fold}</div>}
+      {done.length === 0 ? null : (
+        <ul id={`${id}-done`} hidden={!shown} className={`${rows} border-rule`}>
+          {done.map(row)}
+        </ul>
       )}
     </section>
   );
@@ -510,6 +477,7 @@ function RoundStops({
           return (
             <li key={stop.id} className="flex items-start gap-2.5">
               <span
+                role="img"
                 aria-label={done ? "Fed" : "Not fed yet"}
                 className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
                   done ? "bg-calm text-panel" : "border-2 border-edge"
@@ -534,7 +502,7 @@ function RoundStops({
       </ul>
       <Link
         href="/admin/feed"
-        className="mt-3 inline-block text-sm font-medium text-action underline-offset-2 hover:underline"
+        className="mt-1 inline-flex min-h-target items-center text-sm font-medium text-action underline-offset-2 hover:underline"
       >
         Tick one pen at a time on the Feed page
       </Link>

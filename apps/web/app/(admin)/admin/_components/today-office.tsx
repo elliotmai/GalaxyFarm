@@ -50,9 +50,9 @@ function OfficeBoardSlot() {
     <div
       aria-hidden="true"
       data-office-slot=""
-      className="rounded-density border border-rule bg-panel p-density look-sheet look-fold-sheet"
+      className="rounded-density border border-rule bg-panel p-density"
     >
-      <div className="flex min-h-target items-center text-density font-semibold text-ink look-sec look-sec-fold">
+      <div className="flex min-h-target items-center text-density font-semibold text-ink">
         <span className="flex items-center gap-2">
           <span aria-hidden className="size-4" />
           Office board
@@ -68,9 +68,9 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
   return (
     <details
       open={open || pinned}
-      className="group rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden look-sheet look-fold-sheet"
+      className="group rounded-density border border-rule bg-panel p-density [&_summary::-webkit-details-marker]:hidden"
     >
-      <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink look-sec look-sec-fold">
+      <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 text-density font-semibold text-ink">
         <span className="flex items-center gap-2">
           <CaretRight
             aria-hidden

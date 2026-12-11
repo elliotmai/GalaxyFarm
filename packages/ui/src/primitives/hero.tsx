@@ -47,6 +47,8 @@ export interface NeedRowProps {
   readonly sub?: ReactNode;
   /** One button, on the right. A row with more than one action is two rows. */
   readonly action?: ReactNode;
+  /** A shorter row for a list read on a phone: a small tile, and the detail held to two lines. */
+  readonly dense?: boolean;
 }
 
 const TILE: Readonly<Record<StatusKind, string>> = {
@@ -65,18 +67,29 @@ const TILE: Readonly<Record<StatusKind, string>> = {
  * button that does it. The "Needs you" list on Today is a stack of these, and
  * a protocol step or a heat sheet reads the same way wherever it appears.
  */
-export function NeedRow({ icon, kind = "neutral", title, sub, action }: NeedRowProps) {
+export function NeedRow({
+  icon,
+  kind = "neutral",
+  title,
+  sub,
+  action,
+  dense = false,
+}: NeedRowProps) {
   return (
-    <div className="flex min-w-0 items-center gap-3 border-b border-rule py-3 last:border-b-0">
+    <div
+      className={`flex min-w-0 items-center gap-3 border-b border-rule last:border-b-0 ${dense ? "py-2.5" : "py-3"}`}
+    >
       <span
         aria-hidden
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-density ${TILE[kind]}`}
+        className={`flex shrink-0 items-center justify-center rounded-density ${dense ? "h-8 w-8" : "h-11 w-11"} ${TILE[kind]}`}
       >
         {icon}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-density font-semibold text-ink">{title}</span>
-        {sub === undefined ? null : <span className="text-sm text-muted">{sub}</span>}
+        {sub === undefined ? null : (
+          <span className={`text-sm text-muted ${dense ? "line-clamp-2" : ""}`}>{sub}</span>
+        )}
       </div>
       {action === undefined ? null : <div className="shrink-0">{action}</div>}
     </div>

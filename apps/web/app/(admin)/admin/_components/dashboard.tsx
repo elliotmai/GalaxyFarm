@@ -7,7 +7,6 @@ import {
   CloudArrowUp,
   Cow,
   Envelope,
-  ListChecks,
   Package,
   Syringe,
   ThermometerCold,
@@ -15,8 +14,8 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 
 import {
   buttonClass,
@@ -37,9 +36,12 @@ import {
   addCalendarDays,
   effectiveSafetyLevel,
   frostRisk,
+  projectEvents,
+  startOfDay,
   type Forecast,
   type Animal,
   type AnimalLabel,
+  type ChoreEntry,
   type SafetyLevel,
   type WatchSettings,
   type Ulid,
@@ -58,7 +60,7 @@ import {
   type CalvingWatch,
 } from "@/app/(admin)/admin/_components/calving-watch-card";
 import {
-  TickList,
+  JobList,
   useChoreSheet,
   type ChoreSheet,
   type PeopleNames,
@@ -66,7 +68,6 @@ import {
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
 import {
   BreedingGroupEntry,
-  breedingHead,
   breedingNeeds,
 } from "@/app/(admin)/admin/_components/breeding-group-card";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
@@ -90,17 +91,29 @@ import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 import { useForecast } from "@/lib/use-forecast";
+import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
+import { projectedCalendarEntries } from "@/lib/calendar";
+import {
+  ELSEWHERE,
+  jobsByPlace,
+  latePlaces,
+  weekAhead,
+  type JobsByPlace,
+  type WeekDay,
+} from "@/lib/today-jobs";
+import { useCalendarSources } from "@/lib/use-calendar-sources";
+import { jumpTo } from "@/lib/jump";
 
 /**
  * The admin dashboard — "Today".
  *
- * The day's one weekly-shaped job first: how far through feeding and chores
- * the place is, on the same list the barn kiosk ticks, so somebody away from
- * the farm can see what got done and by whom. Then status by exception — a
- * cow in her window, calves to wean, a cover off a tank, a chore gone overdue
- * — and everything that is fine collapses into one green line instead of a
- * card apiece saying so. A dashboard where every card always has something on
- * it is one people stop reading.
+ * The top is short: what is left and what is done in one line, the next seven
+ * days, and a small plan with a red mark where something is late. Then status
+ * by exception ("Needs you"): a cow in her window, calves to wean, a customer
+ * to answer. Then the day's jobs under the place they happen, on the same
+ * list the barn kiosk ticks: what was left from an earlier day first and in
+ * red, finished jobs folded to one gray line. The rest of the week is listed
+ * under that.
  *
  * Everything here is derived from records rather than entered — the pen board
  * from assignments, the effective safety level from the animals standing in a
@@ -117,14 +130,10 @@ import { useForecast } from "@/lib/use-forecast";
  * the server cannot match (see `AfterMount`).
  */
 export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
-  // Outside the mount gate, so the first paint already has the desk
-  // (catalog.css). The skeleton and the empty state sit inside it too.
   return (
-    <div data-look="catalog">
-      <AfterMount>
-        <DashboardBody {...props} />
-      </AfterMount>
-    </div>
+    <AfterMount>
+      <DashboardBody {...props} />
+    </AfterMount>
   );
 }
 
@@ -425,43 +434,6 @@ function useSettled<T>(promise: Promise<T> | undefined): T | undefined {
   return value;
 }
 
-/** How many overdue chores get a row of their own before the rest share one. */
-const LATE_ROWS = 3;
-
-/**
- * Overdue chores, each a row that is ticked where it is read (audit B1): the
- * old single row sent you to another page for chores that were on this one.
- * Un-ticking is on the list below, where the chore stays, struck through.
- */
-function choreNeeds(chores: ChoreSheet): Need[] {
-  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
-  const rows = late.slice(0, LATE_ROWS).map((entry): Need => ({
-    key: `chore-${entry.id}`,
-    kind: "overdue",
-    icon: ListChecks,
-    title: entry.title,
-    line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
-    action: "Done",
-    actionLabel: `Done: ${entry.title}`,
-    onAct: () => void chores.tick(entry),
-  }));
-  const rest = late.slice(LATE_ROWS);
-  if (rest.length === 0) return rows;
-
-  return [
-    ...rows,
-    {
-      key: "chores",
-      kind: "overdue",
-      icon: ListChecks,
-      title: `${rest.length} more overdue`,
-      line: names(rest.map((entry) => entry.title)),
-      action: "Show",
-      href: "#today-chores",
-    },
-  ];
-}
-
 /** How many dated reminders get a row of their own before the rest share one. */
 const DUE_ROWS = 3;
 
@@ -562,8 +534,8 @@ function Today({
   const jobs = chores.weather.jobs;
 
   // The order is the order of the audit's list: heats, protocol steps, requests,
-  // medicine, what is coming due, changes not sent, then calving, weaning and
-  // overdue chores. A semen tank at risk leads all of it: nothing else on the
+  // medicine, what is coming due, changes not sent, then calving and weaning.
+  // Late chores are on the job list under this one, in red. A semen tank at risk leads all of it: nothing else on the
   // list is lost for good by waiting. A row exists only when something is owed.
   const needs = [
     ...due.alerts,
@@ -575,7 +547,6 @@ function Today({
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
-    ...choreNeeds(chores),
   ].filter((need): need is Need => need !== undefined);
 
   // With nothing owed, one small line says what was checked. Covers are named
@@ -592,24 +563,42 @@ function Today({
     "weaning",
     coversFine(jobs),
   ].filter((part): part is string => part !== undefined);
-  const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
+  const lateCount = chores.sheet.filter(
+    (entry) => entry.completedAt === undefined && (entry.overdue || entry.carriedOver),
+  ).length;
+  // Late jobs are on the job list and not in this one, so with one late the
+  // line must not say that nothing is owed.
+  const allClear = `Nothing ${lateCount === 0 ? "" : "else "}needs you. Checked ${listed(checked)}.`;
 
   const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
-  // The masthead's figures, each from a real count; a figure with no source is left out.
-  const lateChores = chores.sheet.filter(
-    (entry) => entry.completedAt === undefined && entry.overdue,
-  ).length;
-  const headInGroup = breedingHead(breeding, now);
-  const figures: Figure[] = [
-    chores.progress.total === 0
-      ? undefined
-      : {
-          value: chores.progress.done,
-          caption: `of ${chores.progress.total} done`,
+  // The day's jobs, cut by the place they happen; the plan marks where one is late.
+  const places = { zones, animals, assignments: placements, rounds: chores.rounds };
+  const byPlace = jobsByPlace(chores.sheet, places);
+  const marks = latePlaces(byPlace, places);
+
+  // The next seven days, from the same reads the calendar draws. Held to the
+  // day, so a tick on the list does not work the week out again.
+  const calendar = useCalendarSources(propertyId);
+  const dayStart = startOfDay(now).getTime();
+  const week = useMemo(() => {
+    const from = new Date(dayStart);
+    return weekAhead(
+      projectEvents(
+        {
+          manual: calendar.events,
+          projected: projectedCalendarEntries(calendar.sources, {
+            from,
+            days: WEEK_DAYS,
+            now: from,
+          }),
         },
-    { value: lateChores, caption: "running late", late: true },
-    headInGroup === undefined ? undefined : { value: headInGroup, caption: "in the group" },
-  ].filter((figure): figure is Figure => figure !== undefined);
+        { from, to: addCalendarDays(from, WEEK_DAYS) },
+      ),
+      from,
+      WEEK_DAYS,
+    );
+  }, [calendar.events, calendar.sources, dayStart]);
+
   const date = now.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
@@ -623,7 +612,8 @@ function Today({
     title: `Today on the farm · ${date}`,
     lines: [
       weather === undefined ? undefined : `Weather: ${weather}`,
-      ...needs.map((need) => `${need.title}${need.line === "" ? "" : ` — ${need.line}`}`),
+      ...needs.map((need) => `${need.title}${need.line === "" ? "" : `: ${need.line}`}`),
+      lateCount === 0 ? undefined : `Late: ${lateCount} ${lateCount === 1 ? "job" : "jobs"}`,
       chores.sheet.length === 0
         ? undefined
         : `Chores: ${chores.sheet.length - open.length} of ${chores.sheet.length} done`,
@@ -637,9 +627,23 @@ function Today({
     ],
   });
 
+  // While a group runs, whoever runs the breeding sees it before the chores;
+  // everybody else has it under them.
+  const group = <BreedingGroupEntry breeding={breeding} />;
+
   return (
     <PageBody>
-      <TodayHeader now={now} weather={weather} figures={figures} />
+      <TodayTop
+        now={now}
+        weather={weather}
+        done={chores.progress.done}
+        total={chores.progress.total}
+        left={open.length}
+        late={lateCount}
+        week={week}
+        zones={zones}
+        marks={marks}
+      />
 
       <div style={{ minHeight: needsHeight.held }}>
         <div ref={needsHeight.inner}>
@@ -647,112 +651,206 @@ function Today({
         </div>
       </div>
 
-      <BreedingGroupEntry breeding={breeding} />
-
+      {focus === "business" ? group : null}
       {focus === "business" && office !== undefined ? <TodayOffice notes={office} open /> : null}
 
-      {chores.progress.total === 0 ? null : (
-        <ChoresBlock
-          chores={chores}
-          animals={animals}
-          label={label}
-          zones={zones}
-          actorId={actorId}
-          names={peopleNamesPromise}
-        />
-      )}
+      <JobsBlock
+        jobs={byPlace}
+        chores={chores}
+        animals={animals}
+        zones={zones}
+        label={label}
+        actorId={actorId}
+        names={peopleNamesPromise}
+        now={now}
+      />
 
+      {focus === "business" ? null : group}
       {focus !== "business" && office !== undefined ? (
         <TodayOffice notes={office} open={false} />
       ) : null}
+
+      <WeekList week={week} />
 
       <AroundThePlace zones={zones} animals={animals} placements={placements} label={label} />
     </PageBody>
   );
 }
 
+/** How many days the strip across the top and the list under the jobs cover, today included. */
+const WEEK_DAYS = 7;
+
+/** "Left from yesterday" when that is true of all of it; "Left over" when some of it is older. */
+function leftoverTitle(entries: readonly ChoreEntry[], now: Date): string {
+  const yesterday = addCalendarDays(startOfDay(now), -1);
+  return entries.every((entry) => entry.dueAt >= yesterday) ? "Left from yesterday" : "Left over";
+}
+
 /**
- * Feeding and chores: one count and one meter for the day, then the two lists
- * the barn kiosk ticks, side by side on a laptop and stacked on a phone with
- * feeding first (flex-wrap, so it breaks wherever the column is too narrow).
+ * The day's jobs under the place they happen (lib/today-jobs.ts), on the same
+ * sheet the barn kiosk ticks. What was left from an earlier day leads, in red.
+ * Two columns of places on a laptop, one on a phone.
  */
-function ChoresBlock({
+function JobsBlock({
+  jobs,
   chores,
   animals,
   zones,
+  label,
   actorId,
   names,
-  label,
+  now,
 }: {
+  readonly jobs: JobsByPlace;
   readonly chores: ChoreSheet;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
+  readonly label: AnimalLabel;
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
-  readonly label: AnimalLabel;
+  readonly now: Date;
 }) {
-  const { done, total } = chores.progress;
-  const share = total === 0 ? 0 : done / total;
-  const open = (entries: ChoreSheet["sheet"]) =>
-    entries.some((entry) => entry.completedAt === undefined);
-  // The list with work left comes first; a finished one folds to a line under it (audit B1).
-  const lists = [
-    {
-      id: "today-feeding",
-      title: "Feeding",
-      entries: chores.feeding,
-      action: { href: "/admin/feed", label: "Feed" },
-    },
-    {
-      id: "today-chores-list",
-      title: "Chores",
-      entries: chores.chores,
-      action: { href: "/admin/chores", label: "All chores" },
-    },
-  ]
-    .filter((list) => list.entries.length > 0)
-    .sort((a, b) => Number(open(b.entries)) - Number(open(a.entries)));
+  const animalName = (entry: ChoreEntry) => {
+    const animal = animals.find((candidate) => candidate.id === entry.animalId);
+    return animal === undefined ? undefined : label(animal);
+  };
+  const zoneName = (entry: ChoreEntry) => zones.find((zone) => zone.id === entry.zoneId)?.name;
+  // Under a place's own heading a row says only which animal; anywhere else it says where too.
+  const anywhere = (entry: ChoreEntry) => animalName(entry) ?? zoneName(entry);
+  const leftoverWhere = (entry: ChoreEntry) =>
+    [anywhere(entry), `from ${entry.dueAt.toLocaleDateString("en-US", { weekday: "long" })}`]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
-    <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="today-chores" className="gf-label look-sec">
-            Today's list
-          </h2>
-          <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
-            {done} of {total} done
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Feeding and chores done today"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={done}
-          className="h-2 overflow-hidden rounded-full bg-rule"
+    <section
+      id="today-jobs"
+      aria-labelledby="today-jobs-title"
+      className="flex min-w-0 scroll-mt-20 flex-col gap-4"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-jobs-title" className="font-heading text-lg font-bold text-ink">
+          Jobs
+        </h2>
+        <Link
+          href="/admin/chores"
+          className="-my-3 inline-flex min-h-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
         >
-          <div
-            className="h-full rounded-full bg-action transition-[width] duration-500 ease-out"
-            style={{ width: `${Math.round(share * 100)}%` }}
-          />
-        </div>
+          All chores
+        </Link>
       </div>
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-        {lists.map((list) => (
-          <div key={list.id} className="min-w-0 flex-[1_1_320px]">
-            <TickList
-              {...list}
-              chores={chores}
-              animals={animals}
-              zones={zones}
-              actorId={actorId}
-              names={names}
-              label={label}
-            />
-          </div>
+
+      {chores.progress.total === 0 ? (
+        <p className="m-0 text-density text-muted">
+          Nothing is on today&apos;s list. Chores you add, and feeding from the feed plans, show
+          here under the place they happen.
+        </p>
+      ) : null}
+
+      <JobList
+        id="today-leftover"
+        title={leftoverTitle(jobs.leftover, now)}
+        tone="late"
+        open={jobs.leftover}
+        done={[]}
+        chores={chores}
+        where={leftoverWhere}
+        stopWhere={anywhere}
+        actorId={actorId}
+        names={names}
+      />
+
+      <div className="grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+        {jobs.places.map((place) => (
+          <JobList
+            key={place.key}
+            id={`today-place-${place.key}`}
+            title={place.name}
+            open={place.open}
+            done={place.done}
+            chores={chores}
+            where={place.key === ELSEWHERE ? anywhere : animalName}
+            stopWhere={anywhere}
+            actorId={actorId}
+            names={names}
+          />
         ))}
       </div>
+    </section>
+  );
+}
+
+/** "Tomorrow", then the weekday and the date. */
+function weekDayName(day: WeekDay, index: number): string {
+  if (index === 0) return "Today";
+  if (index === 1) return "Tomorrow";
+  return day.date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+
+/** A window says where it ends; an appointment says its time; an all-day thing says nothing more. */
+function weekFact(entry: WeekDay["entries"][number]): string | undefined {
+  const parts = [
+    entry.endAt !== undefined && entry.endAt > entry.at
+      ? `through ${entry.endAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : entry.allDay
+        ? undefined
+        : entry.at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+    entry.detail,
+  ].filter((part): part is string => part !== undefined && part !== "");
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+/**
+ * The rest of the week, under today: each coming day that has something on
+ * it, from the calendar's own reads. A day with nothing on it has no row; the
+ * strip across the top already shows it as a quiet day.
+ */
+function WeekList({ week }: { readonly week: readonly WeekDay[] }) {
+  const days = week
+    .map((day, index) => ({ day, index }))
+    .filter(({ day }) => day.entries.length > 0);
+
+  return (
+    <section aria-labelledby="today-week" className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-week" className="font-heading text-lg font-bold text-ink">
+          This week
+        </h2>
+        <Link
+          href="/admin/calendar"
+          className="-my-3 inline-flex min-h-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
+        >
+          Calendar
+        </Link>
+      </div>
+      {days.length === 0 ? (
+        <p className="m-0 text-density text-muted">Nothing else is on the calendar this week.</p>
+      ) : (
+        <div className="grid min-w-0 items-start gap-x-6 gap-y-3 lg:grid-cols-2">
+          {days.map(({ day, index }) => (
+            <div
+              key={day.key}
+              id={`week-${day.key}`}
+              className="flex min-w-0 scroll-mt-20 flex-col gap-1.5"
+            >
+              <h3 className="text-sm font-semibold text-muted">{weekDayName(day, index)}</h3>
+              <ul className="divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+                {day.entries.map((entry) => {
+                  const fact = weekFact(entry);
+                  return (
+                    <li key={entry.id} className="flex min-h-12 flex-col justify-center px-4 py-2">
+                      <span className="text-density text-ink">{entry.title}</span>
+                      {fact === undefined ? null : (
+                        <span className="text-sm text-muted">{fact}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -761,8 +859,12 @@ function ChoresBlock({
 function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefined {
   const flagged = expiringSoon(items, now, 30);
   if (flagged.length === 0) return undefined;
-  const expired = flagged.filter((item) => isExpired(item, now)).length;
-  const products = [...new Set(flagged.map((item) => item.product))];
+  const outOfDate = flagged.filter((item) => isExpired(item, now));
+  const expired = outOfDate.length;
+  // The line names what the title counts: products (two lots of one are one
+  // name), and only the expired ones when any are.
+  const products = [...new Set((expired > 0 ? outOfDate : flagged).map((item) => item.product))];
+  const count = products.length;
 
   return {
     key: "medicine",
@@ -770,12 +872,12 @@ function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefin
     icon: Package,
     title:
       expired > 0
-        ? expired === 1
+        ? count === 1
           ? "Medicine out of date"
-          : `${expired} medicines out of date`
-        : flagged.length === 1
+          : `${count} medicines out of date`
+        : count === 1
           ? "Medicine expiring soon"
-          : `${flagged.length} medicines expiring soon`,
+          : `${count} medicines expiring soon`,
     line: names(products),
     action: "Check",
     href: "/admin/cattle/supplies",
@@ -828,74 +930,232 @@ function unsentNeed(sync: ReturnType<typeof useSync>): Need | undefined {
   return undefined;
 }
 
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 5) return "Late night";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 /**
- * The top of Today: the greeting on one line, the date and the weather under
- * it in small type. `data-title` keeps "Today" as the page's name for the back
- * link and for sharing, so the heading can say hello.
+ * The top of Today, kept short so the jobs start on the first screen of a
+ * phone: the name and the date on one line, what is left and what is done on
+ * the next, the coming seven days, and a small plan of the place.
+ *
+ * The weather lands after the first paint, so its line is there (and as tall)
+ * from the start and nothing under it moves when it arrives.
  */
-interface Figure {
-  readonly value: number;
-  readonly caption: string;
-  /** Red only above zero: a count of late work, read with its caption, never by colour alone. */
-  readonly late?: boolean;
-}
-
-function TodayHeader({
+function TodayTop({
   now,
   weather,
-  figures,
+  done,
+  total,
+  left,
+  late,
+  week,
+  zones,
+  marks,
 }: {
   readonly now: Date;
   readonly weather: string | undefined;
-  readonly figures: readonly Figure[];
+  readonly done: number;
+  readonly total: number;
+  readonly left: number;
+  readonly late: number;
+  readonly week: readonly WeekDay[];
+  readonly zones: readonly Zone[];
+  readonly marks: ReadonlyMap<Ulid, number>;
 }) {
-  const date = now.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-  // The weather lands after the first paint, so it has a line of its own that
-  // is there (and as tall) from the start: the cover does not grow under the reader.
-  // The greeting is hidden on a phone (catalog.css), where the band has no room for it.
+  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const plan = hasPlan(zones);
+
   return (
-    <div>
-      <header className="look-cover">
-        <h1 data-title="Today" className="look-title">
+    <header className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h1 data-title="Today" className="text-ink">
           Today
         </h1>
-        <div className="look-dek">
-          <p className="m-0">
-            <span className="look-greeting">{`${greeting(now)} · `}</span>
-            {date}
-          </p>
-          <p className="look-weather m-0">{weather}</p>
+        <p className="m-0 text-density text-muted">{date}</p>
+        <p className="m-0 min-h-5 basis-full text-sm text-muted">{weather}</p>
+      </div>
+
+      <div className={`grid min-w-0 gap-3 ${plan ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <Tally done={done} total={total} left={left} late={late} />
+          <WeekStrip week={week} left={left} />
         </div>
-        <div className="look-rule-double" />
-      </header>
-      <div
-        className="look-sheet look-figures"
-        style={{ "--look-figures": figures.length } as CSSProperties}
-      >
-        {figures.map((figure) => (
-          <div key={figure.caption} className="look-figure">
-            <span
-              className={`look-figure-num${figure.late === true && figure.value > 0 ? " is-late" : ""}`}
-            >
-              {figure.value}
-            </span>
-            <span className="look-figure-cap">{figure.caption}</span>
-          </div>
-        ))}
+        {plan ? <PlanCard zones={zones} marks={marks} late={late} /> : null}
+      </div>
+    </header>
+  );
+}
+
+/** Left and done in one line: the count still to do, how many are late, and a tile that fills as the day does. */
+function Tally({
+  done,
+  total,
+  left,
+  late,
+}: {
+  readonly done: number;
+  readonly total: number;
+  readonly left: number;
+  readonly late: number;
+}) {
+  if (total === 0) return null;
+
+  return (
+    <div className="flex min-w-0 items-stretch gap-3">
+      <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 rounded-density border border-rule bg-panel px-4 py-2">
+        {left === 0 ? (
+          <span className="font-heading text-2xl font-bold text-ink">All done</span>
+        ) : (
+          <span className="text-density text-ink">
+            <span className="font-heading text-3xl font-bold [font-variant-numeric:tabular-nums]">
+              {left}
+            </span>{" "}
+            left
+          </span>
+        )}
+        {late === 0 ? null : (
+          <span className="text-density font-bold text-danger [font-variant-numeric:tabular-nums]">
+            {late} late
+          </span>
+        )}
+      </p>
+      <div className="flex shrink-0 flex-col justify-center gap-1.5 rounded-density bg-action px-4 py-2 text-action-ink">
+        <span data-done-count className="text-sm [font-variant-numeric:tabular-nums]">
+          <span className="font-heading text-2xl font-bold">{done}</span> of {total} done
+        </span>
+        <div
+          role="progressbar"
+          aria-label="Jobs done today"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          className="h-1.5 overflow-hidden rounded-full bg-action-ink/25"
+        >
+          {/* Scaled, not resized: a transform does not lay the page out again. */}
+          <div
+            className="h-full w-full origin-left bg-action-ink transition-transform duration-300 ease-out motion-reduce:transition-none"
+            style={{ transform: `scaleX(${done / total})` }}
+          />
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Up to three dots: one thing, two things, three or more. */
+function Dots({ count }: { readonly count: number }) {
+  return (
+    <span aria-hidden className="flex h-1.5 items-center gap-0.5">
+      {Array.from({ length: Math.min(count, 3) }, (_, index) => (
+        <span key={index} className="h-1.5 w-1.5 rounded-full bg-current" />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The next seven days across the top. Today is the filled one and goes to the
+ * jobs; a coming day with something on it goes to that day in the list under
+ * the jobs; a quiet day is not a link, since it has nowhere to go.
+ */
+function WeekStrip({ week, left }: { readonly week: readonly WeekDay[]; readonly left: number }) {
+  const cell = "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-density";
+
+  return (
+    <nav aria-label="The next seven days">
+      <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0">
+        {week.map((day, index) => {
+          const weekday = day.date.toLocaleDateString("en-US", { weekday: "short" });
+          const count = index === 0 ? left + day.entries.length : day.entries.length;
+          const things =
+            count === 0
+              ? index === 0
+                ? "nothing left"
+                : "nothing on"
+              : `${count} ${count === 1 ? "thing" : "things"}`;
+          const face = (
+            <>
+              <span className="text-xs">{weekday}</span>
+              <span className="font-heading text-lg font-bold leading-none [font-variant-numeric:tabular-nums]">
+                {day.date.getDate()}
+              </span>
+              <Dots count={count} />
+            </>
+          );
+
+          return (
+            <li key={day.key} className="min-w-0">
+              {index === 0 ? (
+                <a
+                  href="#today-jobs"
+                  onClick={jumpTo}
+                  aria-current="date"
+                  aria-label={`Today, ${weekday} ${day.date.getDate()}: ${things}`}
+                  className={`${cell} bg-action text-action-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action`}
+                >
+                  {face}
+                </a>
+              ) : count === 0 ? (
+                // Not a link, so the words are in the cell: a label on a plain span is not read out.
+                <span className={`${cell} text-muted`}>
+                  {face}
+                  <span className="sr-only">{things}</span>
+                </span>
+              ) : (
+                <a
+                  href={`#week-${day.key}`}
+                  onClick={jumpTo}
+                  aria-label={`${weekday} ${day.date.getDate()}: ${things}`}
+                  className={`${cell} border border-rule bg-panel text-ink hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action`}
+                >
+                  {face}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The small plan, with a red mark and its count where something is late. Opens the full plan. */
+function PlanCard({
+  zones,
+  marks,
+  late: lateJobs,
+}: {
+  readonly zones: readonly Zone[];
+  readonly marks: ReadonlyMap<Ulid, number>;
+  /** Every late job, marked on the plan or not. */
+  readonly late: number;
+}) {
+  const late = zones.filter((zone) => marks.has(zone.id)).map((zone) => zone.name);
+  // A late job with no one place has no mark, so no mark is not "nothing late".
+  const caption =
+    late.length > 0
+      ? `Late at ${listed(late)}`
+      : lateJobs === 0
+        ? "Nothing late on the place"
+        : "Open the plan";
+
+  return (
+    <Link
+      href="/admin/map"
+      className="flex min-w-0 items-stretch overflow-hidden rounded-density border border-rule bg-panel hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:flex-col"
+    >
+      {/* Beside its words on a phone, so the plan costs one short row; over them on a laptop. */}
+      <PlacePlan
+        zones={zones}
+        marks={marks}
+        label="Plan of the place"
+        className="h-20 min-w-0 flex-1 lg:h-auto lg:min-h-24"
+      />
+      <span
+        className={`flex w-32 shrink-0 items-center border-l border-rule px-3 text-sm lg:w-auto lg:border-l-0 lg:border-t lg:py-1.5 ${
+          late.length === 0 ? "text-muted" : "font-semibold text-danger"
+        }`}
+      >
+        {caption}
+      </span>
+    </Link>
   );
 }
 
@@ -922,8 +1182,8 @@ function AroundThePlace({
     .size;
 
   return (
-    <details className="group rounded-density border border-rule bg-panel look-sheet look-fold-sheet">
-      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden look-sec look-sec-fold">
+    <details className="group rounded-density border border-rule bg-panel">
+      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2 font-semibold text-ink">
           <CaretRight
             aria-hidden

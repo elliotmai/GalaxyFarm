@@ -378,8 +378,10 @@ export function choreDaySheet(input: ChoreDayInput, date: Date, now: Date): Chor
 
   const onDay = input.tasks.filter((task) => dayKey(task.dueAt) === key);
 
-  // Owed from before, and still not done. A completed one belongs to the day it
-  // was due, not to every day after it.
+  // Owed from before: still not done, or finished on this very day. One
+  // finished on an earlier day belongs to that day, not to every day after it;
+  // one finished today stays on today's sheet, ticked, so the tick shows in
+  // the day's count and a slip of the finger can be taken back.
   //
   // Only a chore somebody wrote down is owed. A template's chore, or a derived
   // one (a feeding trip, a weather job), is that day's answer and nothing more:
@@ -390,7 +392,7 @@ export function choreDaySheet(input: ChoreDayInput, date: Date, now: Date): Chor
   const owed = input.tasks.filter(
     (task) =>
       task.dueAt < dayStart &&
-      task.completedAt === undefined &&
+      (task.completedAt === undefined || dayKey(task.completedAt) === key) &&
       task.templateId === undefined &&
       task.sourceKey === undefined,
   );

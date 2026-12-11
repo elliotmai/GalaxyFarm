@@ -64,22 +64,6 @@ const zillaSlab = localFont({
   fallback: ["Georgia", "serif"],
 });
 
-/*
- * The stock catalog look (packages/ui/src/tokens/catalog.css) only. The 400 file
- * is a variable build whose wght axis runs 200 to 900, so the one file gives the
- * look its bold headings; the italic is the one face the shared family lacks.
- * Kept apart so no other screen takes it; it goes when the catalog look does.
- */
-const sourceSerifLook = localFont({
-  src: [
-    { path: "./fonts/source-serif-4-latin-400.woff2", weight: "200 900", style: "normal" },
-    { path: "./fonts/source-serif-4-latin-400-italic.woff2", weight: "400", style: "italic" },
-  ],
-  variable: "--font-serif-look",
-  display: "swap",
-  fallback: ["Georgia", "serif"],
-});
-
 // One variable file: its wght axis runs 300 to 900, so every weight is one fetch.
 const figtree = localFont({
   src: [{ path: "./fonts/figtree-latin-wght.woff2", weight: "300 900", style: "normal" }],
@@ -169,7 +153,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${zillaSlab.variable} ${sourceSerifLook.variable} ${figtree.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
+      className={`${zillaSlab.variable} ${figtree.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
     >
       {/*
         suppressHydrationWarning on <body>: attributes an outside script puts on

@@ -21,6 +21,7 @@ const TODAY_FILES = [
   "lib/use-weather-chores.ts",
   "lib/use-frost-dates.ts",
   "lib/use-due-list.ts",
+  "lib/use-calendar-sources.ts",
   "lib/local/use-gestation-days.ts",
 ];
 

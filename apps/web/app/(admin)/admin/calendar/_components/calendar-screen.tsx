@@ -23,35 +23,11 @@ import {
   dayKey,
   projectEvents,
   startOfDay,
-  type Animal,
   type CalendarEntry,
   type CalendarEvent,
   type CalendarModule,
-  type ChoreTemplate,
-  type Contact,
-  type FeedingPlan,
-  type PurchaseCandidate,
-  type Task,
   type Ulid,
-  type ZoneAssignment,
 } from "@galaxy-farm/core";
-import type {
-  BreedingGroup,
-  BreedingRecord,
-  CalvingRecord,
-  GroupDropOff,
-  HealthRecord,
-  MedInventory,
-  SyncProtocol,
-} from "@galaxy-farm/module-cattle";
-import type {
-  Equipment,
-  MaintenanceLog,
-  MaintenanceRule,
-  MeterReading,
-} from "@galaxy-farm/module-equipment";
-import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
-import type { Crop, PlannedPlanting, Planting, Variety } from "@galaxy-farm/module-garden";
 
 import { CalendarGrid } from "@/app/(admin)/admin/calendar/_components/calendar-grid";
 import { EntryList } from "@/app/(admin)/admin/calendar/_components/entry-list";
@@ -65,10 +41,8 @@ import {
   type CalendarView,
 } from "@/lib/calendar-view";
 import { useMutations } from "@/lib/local/mutations";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useHashList, useHashTab } from "@/lib/use-hash-state";
-import { useRecords } from "@/lib/local/use-records";
-import { useTankSources } from "@/lib/use-due-list";
+import { useCalendarSources } from "@/lib/use-calendar-sources";
 
 /**
  * The unified calendar (spec §6, §7 `/admin/calendar`).
@@ -125,39 +99,9 @@ export function CalendarScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
-  const query = { propertyId };
-  const gestationDays = useGestationDays(propertyId);
   const fade = useScrollFade<HTMLDivElement>();
 
-  const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
-  const { records: animals } = useRecords<Animal>("animals", query);
-  const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
-  // A calving closes the attempt it came of: no window, no preg check, and
-  // next year's dates belong to next year's service.
-  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
-  const { records: protocols } = useRecords<SyncProtocol>("syncProtocols", query);
-  const { records: health } = useRecords<HealthRecord>("healthRecords", query);
-  const { records: meds } = useRecords<MedInventory>("medInventory", query);
-  const { records: candidates } = useRecords<PurchaseCandidate>("purchaseCandidates", query);
-  const { records: feeds } = useRecords<FeedType>("feedTypes", query);
-  const { records: purchases } = useRecords<FeedPurchase>("feedPurchases", query);
-  const { records: consumption } = useRecords<FeedConsumption>("feedConsumption", query);
-  const { records: plans } = useRecords<FeedingPlan>("feedingPlans", query);
-  const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
-  const { records: equipment } = useRecords<Equipment>("equipment", query);
-  const { records: maintenanceRules } = useRecords<MaintenanceRule>("maintenanceRules", query);
-  const { records: maintenanceLogs } = useRecords<MaintenanceLog>("maintenanceLogs", query);
-  const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
-  const { records: tasks } = useRecords<Task>("tasks", query);
-  const { records: choreTemplates } = useRecords<ChoreTemplate>("choreTemplates", query);
-  const { records: plannedPlantings } = useRecords<PlannedPlanting>("plannedPlantings", query);
-  const { records: plantings } = useRecords<Planting>("plantings", query);
-  const { records: varieties } = useRecords<Variety>("varieties", query);
-  const { records: crops } = useRecords<Crop>("crops", query);
-  const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
-  const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
-  const { records: contacts } = useRecords<Contact>("contacts", query);
-  const tank = useTankSources(propertyId);
+  const { events, loading, sources } = useCalendarSources(propertyId);
 
   const calendarEvents = useMutations<CalendarEvent>(
     "calendarEvents",
@@ -193,72 +137,8 @@ export function CalendarScreen({
   const period = useMemo(() => calendarPeriod(view, anchor), [view, anchor]);
 
   const projected = useMemo(
-    () =>
-      projectedCalendarEntries(
-        {
-          propertyId,
-          defaultGestationDays: gestationDays,
-          animals,
-          breedings,
-          calvings,
-          protocols,
-          health,
-          meds,
-          candidates,
-          feeds,
-          purchases,
-          consumption,
-          plans,
-          assignments,
-          equipment,
-          maintenanceRules,
-          maintenanceLogs,
-          meterReadings,
-          tasks,
-          choreTemplates,
-          plannedPlantings,
-          plantings,
-          varieties,
-          crops,
-          groups,
-          dropOffs,
-          contacts,
-          ...tank,
-        },
-        { from: period.from, days: period.days, now },
-      ),
-    [
-      propertyId,
-      gestationDays,
-      animals,
-      breedings,
-      calvings,
-      protocols,
-      health,
-      meds,
-      candidates,
-      feeds,
-      purchases,
-      consumption,
-      plans,
-      assignments,
-      equipment,
-      maintenanceRules,
-      maintenanceLogs,
-      meterReadings,
-      tasks,
-      choreTemplates,
-      plannedPlantings,
-      plantings,
-      varieties,
-      crops,
-      groups,
-      dropOffs,
-      contacts,
-      tank,
-      period,
-      now,
-    ],
+    () => projectedCalendarEntries(sources, { from: period.from, days: period.days, now }),
+    [sources, period, now],
   );
 
   const window = useMemo(() => ({ from: period.from, to: period.to }), [period]);

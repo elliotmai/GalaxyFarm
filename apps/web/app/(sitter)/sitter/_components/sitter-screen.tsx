@@ -493,6 +493,7 @@ export function SitterScreen({
                       photoUrl={photos[pet.animalId]}
                       coat={animalById.get(pet.animalId)?.color}
                       size="md"
+                      decorative
                     />
                     <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-density text-ink">
                       <SafetyBadge level={pet.safetyLevel} showLabel size="compact" />

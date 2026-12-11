@@ -13,10 +13,10 @@ import {
 } from "@galaxy-farm/core";
 
 /**
- * The Today screen's feeding and chores (spec §7).
+ * The Today screen's jobs (spec §7; look stage K2).
  *
- * The lists are the barn kiosk's day sheet, split into feeding and chores, and
- * each ticked line says who and when — the thing somebody away from the place
+ * The jobs are the barn kiosk's day sheet, under the place each one happens,
+ * and each ticked line says who and when — the thing somebody away from the place
  * opens the phone to find out. A kiosk tick is attributed to the screen and a
  * phone tick to the person, so both resolve through the same names map.
  */
@@ -189,45 +189,79 @@ beforeEach(() => {
   };
 });
 
-describe("the Today lists", () => {
+const COOP = { ...ZONE, ...base(901), name: "Coop", type: "coop" } as Zone;
+
+/** The egg round happens at the coop; everything else in the fixture has no one place. */
+const atTheCoop = () => {
+  stored.current = {
+    ...stored.current,
+    zones: [ZONE, COOP],
+    choreTemplates: (stored.current["choreTemplates"] as ChoreTemplate[]).map((template) => ({
+      ...template,
+      zoneId: COOP.id,
+    })),
+  };
+};
+
+describe("the top line", () => {
   it("counts the whole day sheet, the same number the kiosk shows", () => {
-    view();
+    const { container } = view();
 
     // One morning feeding round (half done), one template chore and three
     // written-down chores; three ticked.
-    expect(screen.getByText("3 of 5 done")).toBeInTheDocument();
+    expect(container.querySelector("[data-done-count]")).toHaveTextContent("3 of 5 done");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+    expect(screen.getByText("left").closest("p")).toHaveTextContent("2 left");
   });
 
-  it("folds feeding into one round per part of the day, the ticked pen included", () => {
+  it("shows the next seven days, today first and marked as today", () => {
     view();
 
-    const feeding = within(section("Feeding"));
-    expect(feeding.getByText("Morning cattle feeding")).toBeInTheDocument();
-    expect(feeding.getByText(/1 of 2 fed · Show calf ration left/)).toBeInTheDocument();
-    expect(feeding.queryByText("Senior ration")).toBeNull();
-    expect(feeding.queryByText("Collect eggs")).toBeNull();
+    const days = within(screen.getByRole("navigation", { name: "The next seven days" }));
+    expect(days.getAllByRole("listitem")).toHaveLength(7);
+    const today = days.getByRole("link", { name: /^Today/ });
+    expect(today).toHaveAttribute("aria-current", "date");
+    expect(today).toHaveAttribute("href", "#today-jobs");
+  });
+});
 
-    const chores = within(section("Chores"));
-    expect(chores.getByText("Collect eggs")).toBeInTheDocument();
-    expect(chores.getByText("Check Rosie")).toBeInTheDocument();
-    expect(chores.queryByText("Senior ration")).toBeNull();
+describe("jobs under the place they happen", () => {
+  it("puts a job with a place under that place, and the rest around the farm", () => {
+    atTheCoop();
+    view();
+
+    const coop = within(section("Coop"));
+    expect(coop.getByText("Collect eggs")).toBeInTheDocument();
+    expect(coop.queryByText("Morning cattle feeding")).toBeNull();
+
+    const around = within(section("Around the farm"));
+    expect(around.getByText("Morning cattle feeding")).toBeInTheDocument();
+    expect(around.getByText(/1 of 2 fed · Show calf ration left/)).toBeInTheDocument();
+    expect(around.queryByText("Collect eggs")).toBeNull();
+    // The round stands for its pens: they are not rows of their own.
+    expect(around.queryByText("Senior ration")).toBeNull();
+  });
+
+  it("gives a job no clock time to be done by", () => {
+    view();
+
+    expect(within(section("Jobs")).queryByText(/\bby \d/)).toBeNull();
   });
 
   it("opens a round to its pens and amounts without ticking it", async () => {
     view();
 
-    const feeding = within(section("Feeding"));
+    const around = within(section("Around the farm"));
     await userEvent.click(
-      feeding.getByRole("button", { name: "Show Morning cattle feeding pens and amounts" }),
+      around.getByRole("button", { name: "Show Morning cattle feeding pens and amounts" }),
     );
 
-    expect(feeding.getByText("Senior ration")).toBeInTheDocument();
-    expect(feeding.getByText("Show calf ration")).toBeInTheDocument();
-    expect(feeding.getByLabelText("Fed")).toBeInTheDocument();
-    expect(feeding.getByLabelText("Not fed yet")).toBeInTheDocument();
-    expect(feeding.getByRole("link", { name: /Feed page/ })).toHaveAttribute("href", "/admin/feed");
-    expect(feeding.getByRole("checkbox", { name: /Morning cattle feeding/ })).not.toBeChecked();
+    expect(around.getByText("Senior ration")).toBeInTheDocument();
+    expect(around.getByText("Show calf ration")).toBeInTheDocument();
+    expect(around.getByLabelText("Fed")).toBeInTheDocument();
+    expect(around.getByLabelText("Not fed yet")).toBeInTheDocument();
+    expect(around.getByRole("link", { name: /Feed page/ })).toHaveAttribute("href", "/admin/feed");
+    expect(around.getByRole("checkbox", { name: /Morning cattle feeding/ })).not.toBeChecked();
   });
 
   it("says who ticked each row and when", async () => {
@@ -272,8 +306,8 @@ describe("the Today lists", () => {
   });
 });
 
-describe("open work first (audit B1)", () => {
-  /** The morning round finished: every feeding done, chores still open. */
+describe("finished jobs fold into one line", () => {
+  /** The morning round finished: every job around the farm done, the eggs still to collect. */
   const fed = () => {
     stored.current = {
       ...stored.current,
@@ -293,49 +327,156 @@ describe("open work first (audit B1)", () => {
     };
   };
 
-  it("folds a finished list to one line, under the list with work left", async () => {
-    fed();
+  it("keeps the jobs left as rows and the finished ones as one line under them", async () => {
     view();
 
-    const feeding = section("Feeding");
-    expect(within(feeding).getByRole("heading")).toHaveTextContent("Feeding · 1 of 1 done");
-    expect(within(feeding).getByRole("list", { hidden: true })).not.toBeVisible();
-    // Chores still has the eggs to collect, so it is read first.
-    expect(
-      section("Chores").compareDocumentPosition(feeding) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const around = section("Around the farm");
+    expect(within(around).getByText("Morning cattle feeding")).toBeVisible();
+    expect(within(around).getByText("Check Rosie")).not.toBeVisible();
 
-    await userEvent.click(within(feeding).getByRole("button", { name: "Show" }));
-    expect(within(feeding).getByRole("list")).toBeVisible();
-    expect(within(feeding).getByRole("button", { name: "Hide" })).toHaveAttribute(
+    await userEvent.click(within(around).getByRole("button", { name: /^3 done/ }));
+    expect(within(around).getByText("Check Rosie")).toBeVisible();
+    expect(within(around).getByRole("button", { name: /^3 done/ })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
   });
 
-  it("keeps a list with work left open, finished rows and all", () => {
+  it("folds a finished place to its one line, after the places with work left", () => {
+    atTheCoop();
+    fed();
     view();
 
-    const chores = within(section("Chores"));
-    expect(chores.queryByRole("button", { name: "Show" })).toBeNull();
-    expect(chores.getByText("Check Rosie")).toBeVisible();
+    const around = section("Around the farm");
+    expect(within(around).getByRole("button", { name: /^4 done/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(within(around).getByText("Morning cattle feeding")).not.toBeVisible();
+    // The coop still has the eggs to collect, so it is read first.
+    expect(
+      section("Coop").compareDocumentPosition(around) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
+});
 
-  it("ticks an overdue chore from Needs you, without leaving the page", async () => {
-    const late = task(40, { title: "Trim the hedge", dueAt: new Date(NOW.getTime() - 60_000) });
-    stored.current = { ...stored.current, tasks: [...(stored.current["tasks"] as Task[]), late] };
+describe("what is late", () => {
+  it("leads with what was left from yesterday, and ticks it there", async () => {
+    const yesterday = new Date(NOW.getTime() - 86_400_000);
+    const owed = task(40, { title: "Trim the hedge", dueAt: yesterday });
+    stored.current = { ...stored.current, tasks: [...(stored.current["tasks"] as Task[]), owed] };
     writes.update.mockClear();
     view();
 
-    const needs = within(screen.getByRole("heading", { name: /^Needs you/ }).closest("section")!);
-    expect(needs.getByText("Trim the hedge")).toBeInTheDocument();
-    expect(needs.queryByRole("link", { name: "Open chores" })).toBeNull();
+    const leftover = section("Left from yesterday");
+    expect(within(leftover).getByText("Trim the hedge")).toBeInTheDocument();
+    expect(
+      within(leftover).getByText(
+        `from ${yesterday.toLocaleDateString("en-US", { weekday: "long" })}`,
+      ),
+    ).toBeInTheDocument();
+    // First of the jobs, ahead of every place.
+    expect(
+      leftover.compareDocumentPosition(section("Around the farm")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The morning round may be past due too, by the time of day this runs.
+    expect(screen.getByText(/^\d+ late$/)).toBeInTheDocument();
+    // Once on the page: it is not also a row in Needs you.
+    expect(screen.getAllByText("Trim the hedge")).toHaveLength(1);
 
-    await userEvent.click(needs.getByRole("button", { name: "Done: Trim the hedge" }));
+    await userEvent.click(within(leftover).getByRole("checkbox", { name: "Trim the hedge" }));
     expect(writes.update).toHaveBeenCalledWith(
-      late.id,
+      owed.id,
       expect.objectContaining({ completedBy: ACTOR }),
     );
+  });
+
+  it("says Late in a word on a job that is past due today", () => {
+    const late = task(41, { title: "Fix the latch", dueAt: new Date(NOW.getTime() - 60_000) });
+    stored.current = { ...stored.current, tasks: [...(stored.current["tasks"] as Task[]), late] };
+    view();
+
+    const row = within(section("Around the farm")).getByText("Fix the latch").closest("li")!;
+    expect(within(row).getByText("Late")).toBeInTheDocument();
+  });
+});
+
+describe("what is late, in the lines around the jobs", () => {
+  const OUTLINE = [
+    { lat: 39.1, lng: -84.5 },
+    { lat: 39.1, lng: -84.499 },
+    { lat: 39.101, lng: -84.499 },
+  ];
+  const DRAWN = { ...COOP, boundary: OUTLINE } as Zone;
+  const lateJob = (fields: Partial<Task>) =>
+    task(42, { title: "Fix the latch", dueAt: new Date(NOW.getTime() - 86_400_000), ...fields });
+  const withLate = (fields: Partial<Task>) => {
+    stored.current = {
+      ...stored.current,
+      zones: [ZONE, DRAWN],
+      tasks: [...(stored.current["tasks"] as Task[]), lateJob(fields)],
+    };
+  };
+
+  it("does not say nothing needs you while a job is late", () => {
+    withLate({});
+    view();
+
+    expect(screen.getByText(/^Nothing else needs you./)).toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing needs you./)).not.toBeInTheDocument();
+  });
+
+  it("names the place on the plan where a job is late", () => {
+    withLate({ zoneId: DRAWN.id });
+    const { container } = view();
+
+    expect(screen.getByRole("link", { name: /Late at Coop/ })).toHaveAttribute(
+      "href",
+      "/admin/map",
+    );
+    expect(container.querySelectorAll("[data-mark]")).toHaveLength(1);
+  });
+
+  it("does not call the place clear when the late job has no one place", () => {
+    withLate({});
+    const { container } = view();
+
+    expect(container.querySelector("[data-mark]")).toBeNull();
+    expect(screen.queryByText("Nothing late on the place")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open the plan/ })).toBeInTheDocument();
+  });
+});
+
+describe("the rest of the week, under today", () => {
+  it("lists a coming day's event under that day, and the strip goes to it", () => {
+    const when = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 2, 12);
+    const key = [
+      when.getFullYear(),
+      String(when.getMonth() + 1).padStart(2, "0"),
+      String(when.getDate()).padStart(2, "0"),
+    ].join("-");
+    stored.current = {
+      ...stored.current,
+      calendarEvents: [{ ...base(50), title: "Farrier", at: when, allDay: true }],
+    };
+    const { container } = view();
+
+    const day = container.querySelector(`#week-${key}`)!;
+    expect(within(day as HTMLElement).getByText("Farrier")).toBeInTheDocument();
+    // The egg round comes round every day, so it is not listed seven times.
+    expect(within(section("This week")).queryByText("Collect eggs")).not.toBeInTheDocument();
+
+    const days = within(screen.getByRole("navigation", { name: "The next seven days" }));
+    expect(days.getByRole("link", { name: /1 thing$/ })).toHaveAttribute("href", `#week-${key}`);
+    // A quiet day is not a link; its words are still in the cell.
+    expect(days.getAllByText("nothing on").length).toBeGreaterThan(0);
+  });
+
+  it("says so when the week is empty", () => {
+    view();
+
+    expect(screen.getByText("Nothing else is on the calendar this week.")).toBeInTheDocument();
   });
 });
 
@@ -348,7 +489,7 @@ describe("ticking off the egg round on the home screen", () => {
     view();
 
     await userEvent.click(
-      within(section("Chores")).getByRole("checkbox", { name: /Collect eggs/ }),
+      within(section("Around the farm")).getByRole("checkbox", { name: /Collect eggs/ }),
     );
 
     expect(navigation.pushed).toEqual(["/kiosk/eggs?from=/admin"]);
@@ -357,9 +498,9 @@ describe("ticking off the egg round on the home screen", () => {
   it("opens nothing when a finished chore is un-ticked", async () => {
     view();
 
-    await userEvent.click(
-      within(section("Chores")).getByRole("checkbox", { name: /Tank covers on/ }),
-    );
+    const around = within(section("Around the farm"));
+    await userEvent.click(around.getByRole("button", { name: /^3 done/ }));
+    await userEvent.click(around.getByRole("checkbox", { name: /Tank covers on/ }));
 
     expect(navigation.pushed).toEqual([]);
   });

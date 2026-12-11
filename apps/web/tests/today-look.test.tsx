@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Animal, Contact, Ulid, Zone } from "@galaxy-farm/core";
 
 /**
- * The stock catalog look on Today (packages/ui/src/tokens/catalog.css) is set on
- * the wrapper outside the data gate, so the desk is there before the records
- * are. These pin what the look relies on in the markup: the scope on the
- * skeleton, the masthead figures left out when they have no source, the breeding
- * facts drawn only from recorded dates, and ear tags only for customer cattle.
+ * What Today's look relies on in the markup (look stage K2): the page's name
+ * on the skeleton before the records are read, a top line that leaves out a
+ * count with no source, the small plan drawn only when the place has outlines,
+ * the breeding facts drawn only from recorded dates, and real tag shapes only
+ * for customer cattle. Made-up people and animals only.
  */
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -98,25 +98,48 @@ beforeEach(() => {
   stored.current = { zones: [ZONE], animals: [], zoneAssignments: [], waterSources: [] };
 });
 
-describe("the Today look on the first paint", () => {
-  it("puts the skeleton inside the catalog scope, so the desk shows before the data does", () => {
+describe("Today on the first paint", () => {
+  it("names the page on the skeleton, before the records are read", () => {
     gate.ready = false;
     const { container } = dashboard(document.createElement("div"));
-    const scope = container.querySelector('[data-look="catalog"]');
-    expect(scope).not.toBeNull();
-    expect(scope?.querySelector("h1")?.textContent).toBe("Today");
+    expect(container.querySelector("h1")?.textContent).toBe("Today");
+    expect(container.querySelector("[data-look]")).toBeNull();
   });
 });
 
-describe("the masthead figures", () => {
-  it("leaves out a figure that has no source, and keeps the others", () => {
+describe("the top of Today", () => {
+  it("leaves out the count when no chores are set up, and says so where the jobs go", () => {
     const { container } = dashboard(document.createElement("div"));
-    const figures = [...container.querySelectorAll(".look-figure")];
-    const captions = figures.map((figure) => figure.querySelector(".look-figure-cap")?.textContent);
-    // No chores are set up and no group is open, so only the late count has a source.
-    expect(captions).toEqual(["running late"]);
-    expect(container.querySelector(".look-figure-num")?.textContent).toBe("0");
-    expect(container.querySelector(".look-figure-num.is-late")).toBeNull();
+    // No chores and no feeding plans: a tile reading "0 of 0 done" would be a count with no source.
+    expect(container.querySelector("[data-done-count]")).toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(container.textContent).toContain("Nothing is on today's list.");
+  });
+
+  it("draws no plan for a place with no outlines", () => {
+    const { container } = dashboard(document.createElement("div"));
+    expect(container.querySelector('svg[aria-label="Plan of the place"]')).toBeNull();
+  });
+
+  it("draws the plan once a zone has an outline, linked to the full one", () => {
+    stored.current = {
+      ...stored.current,
+      zones: [
+        {
+          ...ZONE,
+          boundary: [
+            { lat: 39.1, lng: -84.5 },
+            { lat: 39.1, lng: -84.499 },
+            { lat: 39.101, lng: -84.499 },
+          ],
+        },
+      ],
+    };
+    const { container } = dashboard(document.createElement("div"));
+    const plan = container.querySelector('svg[aria-label="Plan of the place"]');
+    expect(plan?.querySelectorAll("path[data-zone]")).toHaveLength(1);
+    expect(plan?.closest("a")?.getAttribute("href")).toBe("/admin/map");
+    expect(plan?.closest("a")?.textContent).toBe("Nothing late on the place");
   });
 });
 
@@ -190,17 +213,18 @@ describe("the breeding group sheet", () => {
 
   it("draws a tag only for a customer's cow with a tag number, and counts only the customer cattle not drawn", () => {
     const { container } = render(<BreedingGroupEntry breeding={breeding() as never} />);
-    expect(container.querySelectorAll(".look-tag")).toHaveLength(1);
-    expect(container.querySelector(".look-tag-shape")?.textContent).toBe("14");
+    expect(container.querySelectorAll("[data-tag]")).toHaveLength(1);
+    // A real tag shape, not a colored box.
+    expect(container.querySelector("[data-tag] [data-tag-shape]")?.textContent).toBe("14");
     // The tag has her number, so the line under it is only whose she is.
-    expect(container.querySelector(".look-tag-caption")?.textContent).toBe("Owner");
+    expect(container.querySelector("[data-tag-owner]")?.textContent).toBe("Owner");
     // Bell is a customer's cow with no tag number. Clover is ours, so she is not counted.
-    expect(container.querySelector(".look-tags-more")?.textContent).toBe("and 1 more");
+    expect(container.querySelector("[data-tags-more]")?.textContent).toBe("and 1 more");
   });
 
   it("shows only the dates the record has: no Lutalyse without a given date, no derived heat date", () => {
     const { container } = render(<BreedingGroupEntry breeding={breeding() as never} />);
-    const labels = [...container.querySelectorAll(".look-fact-label")].map(
+    const labels = [...container.querySelectorAll("[data-fact] dt")].map(
       (node) => node.textContent,
     );
     expect(labels).toEqual(["CIDR in"]);
@@ -217,7 +241,7 @@ describe("the breeding group sheet", () => {
       },
     ];
     const { container } = render(<BreedingGroupEntry breeding={breeding(steps) as never} />);
-    const labels = [...container.querySelectorAll(".look-fact-label")].map(
+    const labels = [...container.querySelectorAll("[data-fact] dt")].map(
       (node) => node.textContent,
     );
     expect(labels).toEqual(["CIDR in", "Lutalyse"]);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Briefcase, CaretRight, GearSix } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
@@ -35,6 +35,9 @@ export const useMoreMenu = (): MoreControls => useContext(MoreContext);
 export function MoreMenuProvider({ children }: { readonly children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const controls = useMemo(() => ({ open: () => setOpen(true) }), []);
+  // The phone's own Back changes the page under the sheet: it closes with it.
+  const pathname = usePathname();
+  useEffect(() => setOpen(false), [pathname]);
   return (
     <MoreContext.Provider value={controls}>
       {children}

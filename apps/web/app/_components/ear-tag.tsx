@@ -47,6 +47,11 @@ const SIZE = {
   lg: { box: "min-h-14 min-w-20", number: "text-2xl", name: "text-base", half: "min-h-7 text-xl" },
 } as const;
 
+/** A long number (a customer's six digits) is set at the name's size and may break, so the tag never clips it. */
+function numberText(number: string, sizes: (typeof SIZE)[keyof typeof SIZE]): string {
+  return number.length > 5 ? `${sizes.name} [overflow-wrap:anywhere]` : sizes.number;
+}
+
 /**
  * Her coat, when a color is on file. None on file, or words with no color in
  * them ("mottled"), gets no ground: a made-up coat would be a wrong one.
@@ -81,7 +86,7 @@ export function EarTag({
 
   let tag: ReactNode;
   if (mark.by === "name") {
-    const text = mark.name === "" ? "No tag" : mark.name;
+    const text = mark.name !== "" ? mark.name : hasTag(animal) ? "Blank tag" : "No tag";
     const words = `${sizes.box} ${sizes.name} px-1.5 [overflow-wrap:anywhere] font-bold leading-tight`;
     tag = hasTag(animal) ? (
       // A name picked over her number goes on a paper tag: a pink one would say
@@ -89,7 +94,7 @@ export function EarTag({
       // still shows that color.
       <TagShape
         size={size}
-        swatch={animal.tagNumber === undefined ? swatchOf(animal.tagColor) : undefined}
+        swatch={(animal.tagNumber ?? "").trim() === "" ? swatchOf(animal.tagColor) : undefined}
         className="w-full"
         panelClassName={words}
       >
@@ -112,7 +117,7 @@ export function EarTag({
         size={size}
         swatch={swatchOf(mark.color)}
         className="w-full"
-        panelClassName={`${sizes.box} ${sizes.number} gf-numeric px-2 font-bold`}
+        panelClassName={`${sizes.box} ${numberText(mark.number, sizes)} gf-numeric px-2 font-bold`}
       >
         {mark.number}
       </TagShape>
@@ -127,6 +132,7 @@ export function EarTag({
         swatch={swatchOf(mark.color)}
         className="w-full"
         panelClassName={`${sizes.box} ${sizes.number} gf-numeric font-bold`}
+        role="img"
         aria-label={`Tags ${mark.number} and ${animal.secondTag}`}
       >
         <span className={`flex w-full flex-1 items-center justify-center px-2 ${sizes.half}`}>

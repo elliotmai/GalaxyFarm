@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
 
-import { TAG_SWATCH, buttonClass, showBorder } from "@galaxy-farm/ui";
+import { TAG_SWATCH, TagShape, buttonClass, showBorder } from "@galaxy-farm/ui";
 import {
   cardMark,
   labelerFor,
@@ -133,25 +133,26 @@ function CardTag({ cow }: { readonly cow: Animal }) {
   const swatch = mark.by === "tag" && mark.color !== undefined ? TAG_SWATCH[mark.color] : undefined;
   const coat = coatOf(cow);
   const tag = (
-    <span
-      className="look-tag-shape"
-      style={swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }}
+    <TagShape
+      size="sm"
+      swatch={swatch}
+      panelClassName="gf-numeric min-h-8 min-w-10 px-1.5 text-sm font-bold"
     >
       {mark.by === "tag" ? mark.number : mark.name.trim().charAt(0).toUpperCase()}
-    </span>
+    </TagShape>
   );
   const tile =
     coat === undefined ? (
       tag
     ) : (
-      <span data-coat={coat.pattern} className="rounded-sm p-[3px]" style={coat.style}>
+      <span data-coat={coat.pattern} className="rounded-density p-1" style={coat.style}>
         {tag}
       </span>
     );
   return cow.halterColor === undefined ? (
     tile
   ) : (
-    <span className="inline-flex rounded-sm" style={showBorder(cow.halterColor)}>
+    <span className="inline-flex rounded-density" style={showBorder(cow.halterColor)}>
       {tile}
     </span>
   );
@@ -198,55 +199,56 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
   const untagged = customers.length - tagged.length;
 
   return (
-    <section className="look-breed">
-      <p className="look-kicker">{day < 0 ? `${head} head` : `${head} head · day ${day}`}</p>
-      <h2 className="look-group-name">{group.name}</h2>
-      <p className="look-group-dek">{stage(day, group.startsOn, heatWatchStart(facts), now)}</p>
+    <section
+      aria-labelledby="today-group"
+      className="flex min-w-0 flex-col gap-3 rounded-density border border-rule bg-panel p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id="today-group" className="font-heading text-lg font-bold text-ink">
+            {group.name}
+          </h2>
+          <p className="m-0 text-density text-ink">
+            {stage(day, group.startsOn, heatWatchStart(facts), now)}
+          </p>
+          <p className="m-0 text-sm text-muted [font-variant-numeric:tabular-nums]">
+            {head} head, {bred} bred{comingIn === 0 ? "" : `, ${comingIn} coming in`}
+          </p>
+        </div>
+        <Link
+          href={heatCheck ? "/admin/cattle/group#heats" : "/admin/cattle/group"}
+          className={buttonClass("secondary")}
+        >
+          {heatCheck ? "Heat check" : "Open run sheet"}
+        </Link>
+      </div>
       {dates.length === 0 ? null : (
-        <dl className="look-facts">
+        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1">
           {dates.map((fact) => (
-            <div key={fact.label} className="look-fact">
-              <dt className="look-fact-label">{fact.label}</dt>
-              <dd className="look-fact-value m-0">{formatDay(fact.on)}</dd>
+            <div key={fact.label} data-fact className="flex items-baseline gap-2">
+              <dt className="text-sm text-muted">{fact.label}</dt>
+              <dd className="m-0 text-sm font-semibold text-ink">{formatDay(fact.on)}</dd>
             </div>
           ))}
         </dl>
       )}
       {tagged.length === 0 ? null : (
-        <div className="look-tags">
-          <div className="look-tag-group">
-            {tagged.map((cow) => (
-              <span key={cow.id} className="look-tag">
-                <CardTag cow={cow} />
-                {cow.ownerId !== undefined && owners.has(cow.ownerId) ? (
-                  <span className="look-tag-caption">{surnameOf(owners.get(cow.ownerId)!)}</span>
-                ) : null}
-              </span>
-            ))}
-          </div>
-          {untagged === 0 ? null : <span className="look-tags-more">{`and ${untagged} more`}</span>}
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+          {tagged.map((cow) => (
+            <span key={cow.id} data-tag className="flex flex-col items-center gap-1">
+              <CardTag cow={cow} />
+              {cow.ownerId !== undefined && owners.has(cow.ownerId) ? (
+                <span data-tag-owner className="text-xs text-muted">
+                  {surnameOf(owners.get(cow.ownerId)!)}
+                </span>
+              ) : null}
+            </span>
+          ))}
+          {untagged === 0 ? null : (
+            <span data-tags-more className="pb-1 text-sm text-muted">{`and ${untagged} more`}</span>
+          )}
         </div>
       )}
-      <p className="look-group-foot">
-        {bred} bred{comingIn === 0 ? "" : ` · ${comingIn} coming in`}
-      </p>
-      {/* The quiet button: paper and an ink edge on the day palette (look-raise),
-          and the app's own secondary button everywhere else, so night still has one. */}
-      <Link
-        href={heatCheck ? "/admin/cattle/group#heats" : "/admin/cattle/group"}
-        className={`look-btn look-raise ${buttonClass("secondary")}`}
-      >
-        {heatCheck ? "Heat check" : "Open run sheet"}
-      </Link>
     </section>
   );
-}
-
-/** The head in the open group as its entry counts them, or undefined when no group is showing. */
-export function breedingHead(breeding: GroupData, now: Date): number | undefined {
-  const { group, facts } = breeding;
-  if (group === undefined || facts === undefined) return undefined;
-  const { day } = phaseOf(group, now);
-  if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return undefined;
-  return groupCattle(facts).length;
 }

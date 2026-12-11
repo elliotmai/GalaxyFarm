@@ -64,6 +64,7 @@ import { referenceCount } from "@/lib/contact-links";
 import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { jumpTo } from "@/lib/jump";
 
 /**
  * Contacts (spec §5.1, §7 `/admin/contacts`).
@@ -567,6 +568,7 @@ export function ContactsScreen({
               <a
                 key={letter}
                 href={`#${letterAnchor(letter)}`}
+                onClick={jumpTo}
                 className="inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full px-2 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
               >
                 {letter}

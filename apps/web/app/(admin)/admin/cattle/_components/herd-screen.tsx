@@ -86,6 +86,7 @@ import { calvesHere, presentCowIds } from "@/lib/customer-calves";
 import { herdMatchesSearch } from "@/lib/herd-search";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { jumpTo } from "@/lib/jump";
 
 import { ageLabel, flagFor, HerdRow } from "./herd-row";
 import { PapersTable } from "./papers-table";
@@ -1122,6 +1123,7 @@ export function HerdScreen({
                 <a
                   key={group.key}
                   href={`#herd-${group.key}`}
+                  onClick={jumpTo}
                   className="inline-flex min-h-target min-w-target items-center justify-center rounded-density px-2 text-sm font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
                 >
                   {group.key}

@@ -40,7 +40,7 @@ export interface Need {
 
 /** The row's one button. A link when it leaves the page; a button otherwise. */
 const ACTION =
-  "look-btn inline-flex min-h-target shrink-0 items-center whitespace-nowrap rounded-density bg-action px-3.5 text-sm font-semibold text-action-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+  "inline-flex min-h-target shrink-0 items-center whitespace-nowrap rounded-density bg-action px-3 text-sm font-semibold text-action-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 function NeedItem({ need }: { readonly need: Need }) {
   const [open, setOpen] = useState(false);
@@ -72,7 +72,8 @@ function NeedItem({ need }: { readonly need: Need }) {
   return (
     <li>
       <NeedRow
-        icon={<Glyph aria-hidden size={22} weight="regular" />}
+        dense
+        icon={<Glyph aria-hidden size={18} weight="regular" />}
         kind={need.kind}
         title={need.title}
         sub={need.line === "" ? undefined : need.line}
@@ -100,12 +101,10 @@ export function AllClear({ children }: { readonly children: ReactNode }) {
 export function NeedsYou({ needs }: { readonly needs: readonly Need[] }) {
   return (
     <section aria-labelledby="today-needs" className="flex min-w-0 flex-col gap-2">
-      <h2 id="today-needs" className="gf-label look-sec">
-        Needs you · {needs.length}
+      <h2 id="today-needs" className="font-heading text-lg font-bold text-ink">
+        Needs you <span className="font-normal text-muted">{needs.length}</span>
       </h2>
-      <ul
-        className={`rounded-density border border-rule bg-panel px-4 look-sheet look-needs${needs.some((need) => need.kind === "overdue") ? " is-overdue" : ""}`}
-      >
+      <ul className="rounded-density border border-rule bg-panel px-4">
         {needs.map((need) => (
           <NeedItem key={need.key} need={need} />
         ))}

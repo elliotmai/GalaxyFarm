@@ -43,4 +43,10 @@ export const TODAY_STORES = [
   "maintenanceLogs",
   "meterReadings",
   "tankReadings",
+  // The week across the top and under the jobs is the calendar's own reads
+  // (lib/use-calendar-sources.ts).
+  "calendarEvents",
+  "syncProtocols",
+  "purchaseCandidates",
+  "plannedPlantings",
 ] as const satisfies readonly LocalStoreName[];

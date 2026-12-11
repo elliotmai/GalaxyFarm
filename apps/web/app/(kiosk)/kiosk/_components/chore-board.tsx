@@ -437,7 +437,9 @@ export function ChoreBoard({
           const done = section.entries.filter((entry) => entry.completedAt !== undefined);
           const folded = !expanded.has(section.label);
           const isNow = section.label === currentLabel;
-          const owed = section.label === "Owed from earlier";
+          // Red only while something here is still owed: a late chore ticked today stays in
+          // this section as finished, and a finished section is not an alarm.
+          const owed = section.label === "Owed from earlier" && todo.length > 0;
 
           return (
             <section
