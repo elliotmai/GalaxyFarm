@@ -1,6 +1,14 @@
 import Link from "next/link";
 
-import { AnimalRow, Callout, EmptyState, Section, StatusChip, buttonClass } from "@galaxy-farm/ui";
+import {
+  AnimalRow,
+  Callout,
+  EmptyState,
+  Section,
+  StatusChip,
+  buttonClass,
+  faceOf,
+} from "@galaxy-farm/ui";
 
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
 import type { CustomerAnimal, CustomerCalf } from "@/lib/account-store";
@@ -58,11 +66,7 @@ function AnimalList({
               className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
             >
               <AnimalRow
-                face={{
-                  name,
-                  tag: tag === undefined ? undefined : { number: tag, color: animal.face.tagColor },
-                  size: "md",
-                }}
+                face={{ ...faceOf(animal.face, name), size: "md" }}
                 title={name}
                 sub={[
                   tag !== undefined && name !== tag ? `Tag ${tag}` : undefined,
@@ -118,12 +122,7 @@ function CalfList({
             className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
           >
             <AnimalRow
-              face={{
-                name: calf.name,
-                coat: calf.color,
-                tag: calf.tag === undefined ? undefined : { number: calf.tag },
-                size: "md",
-              }}
+              face={{ ...faceOf(calf.mark, calf.name), size: "md" }}
               title={calf.name}
               sub={[
                 calf.dam === undefined ? undefined : `Calf of ${calf.dam}`,
@@ -159,12 +158,7 @@ function ListedCows({ cows }: { readonly cows: readonly OwnerCow[] }) {
               className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
             >
               <AnimalRow
-                face={{
-                  name,
-                  coat: cow.color,
-                  tag: cow.tag === "No tag" ? undefined : { number: cow.tag },
-                  size: "md",
-                }}
+                face={{ ...faceOf(cow.mark, name), size: "md" }}
                 title={name}
                 sub={listedLine(cow) || "Tap to add details"}
                 chip={<StatusChip kind="due" label="Not here yet" />}

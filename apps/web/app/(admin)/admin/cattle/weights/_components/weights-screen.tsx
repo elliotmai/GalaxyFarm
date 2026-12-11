@@ -22,6 +22,7 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -264,19 +265,7 @@ export function WeightsScreen({
                 );
                 const content = (
                   <AnimalRow
-                    face={{
-                      name: title,
-                      ...(row.animal?.color === undefined ? {} : { coat: row.animal.color }),
-                      ...(row.animal?.tagNumber === undefined
-                        ? {}
-                        : {
-                            tag: {
-                              number: row.animal.tagNumber,
-                              color: row.animal.tagColor,
-                            },
-                          }),
-                      size: "sm",
-                    }}
+                    face={{ ...faceOf(row.animal, title), size: "sm" }}
                     title={title}
                     sub={line}
                     chip={<Weight lb={row.latest?.weightLb} />}
@@ -307,6 +296,7 @@ export function WeightsScreen({
               return (
                 <Row
                   key={record.id}
+                  face={faceOf(animal, name)}
                   title={name}
                   href={animal === undefined ? undefined : animalHref(animal)}
                   line={facts(formatDate(record.date), record.context)}

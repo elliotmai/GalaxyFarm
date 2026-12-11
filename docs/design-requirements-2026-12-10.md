@@ -197,9 +197,36 @@ A note came with these answers: "ill likely do a garden during all seasons". The
 - What to record for a reptile. The owner types it; nothing is sourced.
 - Whether the egg withdrawal check also covers eggs given away or kept for the kitchen. The plan checks sales, and most eggs here are gifts.
 
+## The look, settled 2026-12-11
+
+The owner marked three blends drawn from his round-one picks. **Blend 1, "Navy and paper", is the look**: "i really like this! just shape ear tags like real cattle tags". He liked every part of it, the colors (navy on warm paper, which the app already has), the lettering (Zilla Slab for headings, Figtree for text), how you get around and how much is on one screen. From blend 2, "Bright blue", he liked some parts and they are added. Blend 3, "Blue ink", is "Not this one".
+
+| Screen | From Navy and paper (all liked) | Added from Bright blue | Not wanted |
+|---|---|---|---|
+| Today | A navy bar across the top with Ask one tap away. How many are left and how many are done, in one line. A small plan of the place at the top, with a red mark where something is late. Jobs listed under the place they happen. Yesterday's leftover first, in red. Finished jobs fold into one gray line. | The next seven days across the top. A tile that counts what's done. The rest of the week listed under today. | One button at the top to add anything. Jobs as tiles. |
+| Getting around | Four tabs at the bottom: Today, Animals, Places, Log. | The plan gets its own tab (Places) and more room. | Ask as its own tab. |
+| Animals | Cattle, poultry and pets switch at the top. A search box that is always showing. Ear tags grouped by where the animals are. A strip on the tag when something's up. Customers' cattle in the owner's color: tag number first, then the owner. | Three big filter buttons. Our herd as one grid of ear tags, name first. | |
+| One cow | Her name and the big news in one navy block. Her story in plain sentences, not a form. Where she is on the plan, with Move her beside it. Six buttons for what happened, the likely one first and filled in. Her latest entries on the same page. | What's coming sits above her history. Her history as a line to scroll back through. | |
+| Places and one pasture | A small plan showing where this is. This place's jobs first. Who's here right now, as ear tags. One log for everyone in the pasture. What's happened here lately. | A head count on every pasture and pen. Tap a place and its jobs and animals open under the plan. | |
+| Ask | Slides up over whatever screen you're on. The answer links straight to the animal. A few questions to tap instead of typing. One box to ask a question or say what happened. | Say what happened and it shows the entry before saving it. | |
+
+Bright blue's colors and lettering are not wanted.
+
+**Missing from all three**, in his words: "cattle need their details - pedigree, genetics, registrations, etc to be easily accessible". The cow page gets them one tap away (look stage K5, CATTLE-R32).
+
+**Asked for in the same message:**
+
+- Ear tags shaped like real cattle tags (look stage K1).
+- "show cattle will have colors assigned to them and those should show are borders around their tag". Built 2026-12-11: the color a show calf is given borders her tag or her face on every card (spec decision 82).
+- "make sure to not deprioritize the garden, poultry, equipment, and everything that has been identified in the design requirments". The mockups drew cattle; the look is for the whole farm. Each look stage below names the non-cattle screens it covers and is not done until they have it, and the look stages run beside the build steps of section 11, not ahead of them.
+- Later the same day: "if we have no tag on a cow or its a blank tag, she is typically defined by her color, owner, and any notable physical characteristics about her". Built 2026-12-11 (spec decision 81).
+
+**How the other areas take the same pattern.** This part is this document's reading, not the owner's words. The species switch on Animals covers the flocks and the pets beside the cattle. Places holds the coops, the garden beds, the shop and the machines beside the pastures and pens: each place page leads with its jobs, then what is there now, then one log. Today lists coop, garden, pet, machine and house jobs under the place they happen, the same as cattle jobs. A flock, a pet, a bed and a machine each get the cow page's shape: one navy block with the name and the big news, plain sentences, what's coming, the likely button first, and the history as a line.
+
 ## Contents
 
 - The owner's answers, 2026-12-10
+- The look, settled 2026-12-11
 - 1. The two people, and what each of them sees
 - 2. What every specialty needs from the same machinery
 - 3. Cattle ranching
@@ -670,6 +697,7 @@ His first screen (barn tablet or phone in landscape):
 | CATTLE-R23 | Customer messages are drafts the farm sends; app never sends | Both | Must | Have (decision 78) |
 | CATTLE-R27 | Deleted records kept in Trash for 30 days | Both | Must | Have (spec 4.5; record.ts 73) |
 | CATTLE-R29 | No more than five options at once on a phone form | B | Must | Not checked as a rule; audit A17, C12 |
+| CATTLE-R32 | A cow's details are one tap from her page: pedigree, genetics and registrations (the owner, 2026-12-11: "cattle need their details - pedigree, genetics, registrations, etc to be easily accessible") | A (B may use) | Must | Partly: the records exist on her tabs; not one tap from the top of her page (look stage K5) |
 
 Eleven further rows are in the full report (CATTLE-R3, R9, R11, R17, R20, R24, R25, R26, R28, R30, R31). R9 (CVI) and R31 (destination-state tests) matter most, since animals here do cross a state line. R3 (twins) is wanted now (the owner), along with flush records, which have no row yet.
 
@@ -1740,6 +1768,19 @@ Sizes follow the audit: S under half a day, M about a day, L several days. Audit
 | 6. Food and machine records: egg condition (cracked eggs out of kitchen stock, dirty eggs in), spray and manure intervals, the low-acid canning link, hour rules. | POULTRY-R2, R13; GARDEN-R7, R8, R19; EQUIP-R6, R7 (POULTRY-R14, a Could row, only if wanted) | Both | M | none (Q3, Q17, Q21 answered) |
 | 6a. Meat-bird batch: chick order, dates, the processor, counts, live and dressed weight (the owner: in this phase; assume a processor). | POULTRY-R15, R16, R17 | A | M | none (Q29 answered) |
 | 7. Barn writes for the old hand: no login and no PIN on the barn tablet (the owner, 2026-12-10; replaces the PIN rule of spec 4.4), Undo on one-tap writes, a confirm step on a death or a delete, 44 px targets, forms with no more than five choices (CATTLE-R29). Dad's link is not read-only: see step 1a. | AI-R18 (audit G4), AI-R30, CATTLE-R29, R30, PETS-R7, POULTRY-R20, SHOW-R19; audit C5, C6, D1 | B | M | none (Q32 answered) |
+
+### The look, beside the steps above
+
+The look was settled on 2026-12-11 ("The look, settled 2026-12-11"). Its stages run beside the Now steps: one look stage, then the next build step. No stage is done until the non-cattle screens it names have it.
+
+| Stage | Covers | Size |
+|---|---|---|
+| K1. The frame: a navy bar across the top with Ask one tap away, four tabs at the bottom (Today, Animals, Places, Log), and ear tags shaped like real cattle tags wherever a tag is drawn. | Every screen: cattle, breeding, shows, coop, garden, pets, machines, house | L |
+| K2. Today: left and done in one line, the next seven days across the top, a small plan with a red mark where something is late, jobs under the place they happen, yesterday's leftover first in red, finished jobs folded into one gray line, the rest of the week under today. | Jobs of every kind: cattle, coop, garden, pets, machines, house | L |
+| K3. Animals: the species switch, a search box that is always showing, three filter buttons, ear tags grouped by where the animals are, our herd as a grid with the name first, customers' cattle in the owner's color. | Cattle, flocks, pets | L |
+| K4. Places: the plan on its own tab with a head count on every pasture and pen; a place page with its jobs first, who is there now, one log for everyone and what happened lately. | Pastures, pens, coops, garden beds, the shop and the machines | L |
+| K5. One animal: the name and the big news in one navy block, her story in sentences, where she is with Move her, what's coming above her history, six buttons with the likely one first, the history as a line, and her details (pedigree, genetics, registrations) one tap away. | A cow first (CATTLE-R32); then a flock, a pet, a garden bed and a machine take the same shape | L |
+| K6. Ask: slides up over any screen, a few questions to tap, one box to ask or to say what happened, the entry shown before it is saved, answers that link to the animal. | Every screen | L |
 
 ### Next
 

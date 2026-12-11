@@ -1,10 +1,12 @@
 import {
   displayNameOr,
   isImage,
+  taggedForOwner,
   type Actor,
   type Animal,
   type Attachment,
   type Money,
+  type TaggedAnimal,
   type Ulid,
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
@@ -52,6 +54,8 @@ export interface OwnerShow {
 export interface OwnerShowCalf {
   readonly id: Ulid;
   readonly label: string;
+  /** What the calf's face is drawn from, once it is on the records. */
+  readonly mark?: TaggedAnimal | undefined;
   readonly halterColor: string;
   readonly packages: string;
   readonly startDate: Date;
@@ -140,6 +144,7 @@ export async function ownerShowCalves(
       return {
         id: enrollment.id,
         label: animal === undefined ? "Your calf" : displayNameOr(animal, "Your calf"),
+        ...(animal === undefined ? {} : { mark: taggedForOwner(animal) }),
         halterColor: enrollment.halterColor,
         packages: enrollment.packages.map((name) => PACKAGE_LABELS[name]).join(", "),
         startDate: enrollment.startDate,

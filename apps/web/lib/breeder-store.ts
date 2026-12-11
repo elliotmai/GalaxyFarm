@@ -5,11 +5,13 @@ import {
   encodeUlid,
   ownedName,
   systemClock,
+  taggedOf,
   type Animal,
   type Contact,
   type FeedingPlan,
   type FieldValue,
   type TagColor,
+  type TaggedAnimal,
   type Task,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -187,6 +189,8 @@ export interface BreederCow {
   readonly tagColor?: TagColor | undefined;
   readonly secondTag?: string | undefined;
   readonly secondTagColor?: TagColor | undefined;
+  /** What her tile is drawn from: her coat, her tags, and how she is called (decision 80). */
+  readonly tile: TaggedAnimal;
   readonly ours: boolean;
   /** "Ours", or the owner's name: the bunch she stands in. */
   readonly owner?: string | undefined;
@@ -240,6 +244,7 @@ export interface BreederView {
     readonly id: Ulid;
     readonly tag: string;
     readonly label: string;
+    readonly tile: TaggedAnimal;
     readonly standing: boolean;
     readonly firstSeen: Date;
     readonly breedBy: Date;
@@ -407,6 +412,7 @@ export async function breederView(
       tagColor: cow.tagColor,
       secondTag: cow.secondTag,
       secondTagColor: cow.secondTagColor,
+      tile: taggedOf(cow),
       ours: cow.ownership !== "client",
       owner:
         cow.ownership !== "client"
@@ -443,6 +449,7 @@ export async function breederView(
         id: cow.id,
         tag: tagOf(cow),
         label: labelOf(cow, contacts),
+        tile: taggedOf(cow),
         ours: false,
         done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
         sire: sireOf(facts, group, cow.id),
@@ -461,6 +468,7 @@ export async function breederView(
         id: cow.id,
         tag: tagOf(cow),
         label: labelOf(cow, contacts),
+        tile: taggedOf(cow),
         standing: heat.standing,
         firstSeen: clock.off(heat.first),
         breedBy: clock.off(breedBy),

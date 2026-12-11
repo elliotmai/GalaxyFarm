@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import {
+  AnimalFace,
   Button,
   Callout,
   Checkbox,
   EmptyState,
   Modal,
+  faceOf,
   SearchSelect,
   Section,
   Select,
@@ -449,13 +451,19 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   <button
                     type="button"
                     onClick={() => setTagging(cow.id)}
-                    className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                    className="flex min-h-target items-center gap-2 rounded-density border-2 border-dashed border-edge bg-canvas py-1 pl-1 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   >
-                    <span className="font-semibold text-ink">
-                      {ownerCowLabel(cow, api.contacts, { headed: true })}
-                    </span>
-                    <span className="text-sm text-action underline underline-offset-2">
-                      Put in her tag
+                    <AnimalFace
+                      {...faceOf(cow, ownerCowLabel(cow, api.contacts, { headed: true }))}
+                      size="sm"
+                    />
+                    <span className="flex flex-col items-start">
+                      <span className="font-semibold text-ink">
+                        {ownerCowLabel(cow, api.contacts, { headed: true })}
+                      </span>
+                      <span className="text-sm text-action underline underline-offset-2">
+                        Put in her tag
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -506,21 +514,27 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             .map((animal) => {
               const plan = planOf(animal.id)!;
               return (
-                <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span>
-                    {/* Usage showed taps on these names doing nothing: they open her page. */}
-                    <Link
-                      href={animalHref(animal)}
-                      className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                    >
-                      {cowLabelIn(animal, api.animals, api.contacts)}
-                    </Link>
-                    <span className="text-muted">
-                      {" "}
-                      · {plan.sireName ?? "sire not picked"}
-                      {plan.semenSource === undefined
-                        ? ""
-                        : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
+                <li key={animal.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <AnimalFace
+                      {...faceOf(animal, cowLabelIn(animal, api.animals, api.contacts))}
+                      size="sm"
+                    />
+                    <span>
+                      {/* Usage showed taps on these names doing nothing: they open her page. */}
+                      <Link
+                        href={animalHref(animal)}
+                        className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        {cowLabelIn(animal, api.animals, api.contacts)}
+                      </Link>
+                      <span className="text-muted">
+                        {" "}
+                        · {plan.sireName ?? "sire not picked"}
+                        {plan.semenSource === undefined
+                          ? ""
+                          : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
+                      </span>
                     </span>
                   </span>
                   {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
@@ -977,11 +991,7 @@ function AddOwner({
             label: ownerCowLabel(animal, api.contacts),
             sub: animal.status === "departed" ? "Here before" : undefined,
             defaultOn: animal.status === "expected",
-            color: animal.color,
-            tag:
-              animal.tagNumber === undefined
-                ? undefined
-                : { number: animal.tagNumber, color: animal.tagColor },
+            mark: animal,
           }));
   const straws: DropStraw[] = api.tank.map((straw) => ({
     id: straw.id,

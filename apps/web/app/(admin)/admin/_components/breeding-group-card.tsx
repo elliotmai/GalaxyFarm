@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
 
-import { buttonClass } from "@galaxy-farm/ui";
+import { TAG_SWATCH, buttonClass, showBorder } from "@galaxy-farm/ui";
 import {
+  cardMark,
   labelerFor,
   surnameOf,
   type Animal,
   type AnimalLabel,
   type Contact,
-  type TagColor,
   type Ulid,
 } from "@galaxy-farm/core";
 import {
@@ -25,6 +25,7 @@ import {
   type CatchJob,
 } from "@galaxy-farm/module-cattle";
 
+import { coatOf } from "@/app/_components/ear-tag";
 import { batchLabel, formatDay } from "@/app/(admin)/admin/cattle/group/_components/format";
 import type { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
 import type { Need } from "@/app/(admin)/admin/_components/needs-you";
@@ -122,19 +123,38 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
 }
 
 /**
- * The class that fills an ear tag. Only the three colours the mockup gives a
- * fill; the rest, and a tag with no colour on record, are paper with ink
- * numerals. Inventing a fill for the other six would put colours on the page
- * that nobody chose.
+ * One cow's tag on the card (decision 80): the tag in its own color with its
+ * number, on a ground of her coat. One who goes by a name shows its first
+ * letter on a paper tag. No tag color on record is paper; no coat on file is
+ * no ground, since a made-up coat would be a wrong one.
  */
-const TAG_FILL: Partial<Record<TagColor, string>> = {
-  yellow: " is-yellow",
-  red: " is-red",
-  green: " is-green",
-};
-
-function tagFill(color: TagColor | undefined): string {
-  return color === undefined ? "" : (TAG_FILL[color] ?? "");
+function CardTag({ cow }: { readonly cow: Animal }) {
+  const mark = cardMark(cow);
+  const swatch = mark.by === "tag" && mark.color !== undefined ? TAG_SWATCH[mark.color] : undefined;
+  const coat = coatOf(cow);
+  const tag = (
+    <span
+      className="look-tag-shape"
+      style={swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }}
+    >
+      {mark.by === "tag" ? mark.number : mark.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+  const tile =
+    coat === undefined ? (
+      tag
+    ) : (
+      <span data-coat={coat.pattern} className="rounded-sm p-[3px]" style={coat.style}>
+        {tag}
+      </span>
+    );
+  return cow.halterColor === undefined ? (
+    tile
+  ) : (
+    <span className="inline-flex rounded-sm" style={showBorder(cow.halterColor)}>
+      {tile}
+    </span>
+  );
 }
 
 /** The group, as one entry: its name, stage, head and bred, and the way into its run sheet. */
@@ -197,7 +217,7 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
           <div className="look-tag-group">
             {tagged.map((cow) => (
               <span key={cow.id} className="look-tag">
-                <span className={`look-tag-shape${tagFill(cow.tagColor)}`}>{cow.tagNumber}</span>
+                <CardTag cow={cow} />
                 {cow.ownerId !== undefined && owners.has(cow.ownerId) ? (
                   <span className="look-tag-caption">{surnameOf(owners.get(cow.ownerId)!)}</span>
                 ) : null}

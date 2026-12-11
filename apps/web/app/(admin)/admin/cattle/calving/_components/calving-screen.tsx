@@ -23,6 +23,7 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import {
   startOfDay,
@@ -378,14 +379,7 @@ export function CalvingScreen({
                 );
                 return (
                   <li key={record.id} className="flex items-center gap-3 py-2 pl-density pr-2">
-                    <AnimalFace
-                      name={name}
-                      coat={dam?.color}
-                      size="sm"
-                      {...(dam?.tagNumber === undefined
-                        ? {}
-                        : { tag: { number: dam.tagNumber, color: dam.tagColor } })}
-                    />
+                    <AnimalFace {...faceOf(dam, name)} size="sm" />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       {dam === undefined ? (
                         <span className="font-semibold text-muted">{name}</span>

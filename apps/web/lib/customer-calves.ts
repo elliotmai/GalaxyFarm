@@ -10,7 +10,15 @@
  * portal and the tests all read one definition of "a calf here".
  */
 
-import { ageInDays, displayName, isOnFarm, type Animal, type Ulid } from "@galaxy-farm/core";
+import {
+  ageInDays,
+  displayName,
+  isOnFarm,
+  taggedOf,
+  type Animal,
+  type TaggedAnimal,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   WEANED_BY_DAYS,
   cowsStillHere,
@@ -29,6 +37,8 @@ export interface CalfFacts {
   /** What the calf is called on screen: its name, or its tag, or its color. */
   readonly label: string;
   readonly tag?: string | undefined;
+  /** What its card is drawn from: its coat, its tag, and how it is called. */
+  readonly mark: TaggedAnimal;
   readonly sex: Animal["sex"];
   readonly ownerId?: Ulid | undefined;
   readonly bornOn?: Date | undefined;
@@ -154,6 +164,7 @@ export function calvesHere(input: CalfInput): CalfFacts[] {
       id: animal.id,
       label: label(animal),
       ...(tag === undefined ? {} : { tag }),
+      mark: taggedOf(animal),
       sex: animal.sex,
       ...(animal.ownerId === undefined ? {} : { ownerId: animal.ownerId }),
       ...(bornOn === undefined ? {} : { bornOn }),

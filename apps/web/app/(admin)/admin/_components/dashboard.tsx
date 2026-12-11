@@ -30,6 +30,8 @@ import {
   SkeletonScreen,
   StatRow,
   Tile,
+  AnimalFace,
+  faceOf,
 } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
@@ -1042,9 +1044,17 @@ function PenBoard({
                 <Pill>Empty</Pill>
               ) : (
                 row.occupants.map((animal) => (
-                  <Pill key={animal.id} tone={animal.safetyLevel >= 3 ? "danger" : "neutral"}>
+                  <span
+                    key={animal.id}
+                    className={`inline-flex items-center gap-2 rounded-density border py-0.5 pl-0.5 pr-3 text-sm ${
+                      animal.safetyLevel >= 3
+                        ? "border-danger font-semibold text-danger"
+                        : "border-rule text-ink"
+                    }`}
+                  >
+                    <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
                     {label(animal)}
-                  </Pill>
+                  </span>
                 ))
               )
             }

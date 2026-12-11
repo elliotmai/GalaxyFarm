@@ -213,11 +213,11 @@ describe("The breeding workspace", () => {
 
     const cows = within(screen.getByRole("region", { name: "Cows to breed" }));
     const rows = cows.getAllByRole("button").map((button) => button.textContent);
-    // Rosie first (a date on her), then the open cows by name; Duchess is
+    // Each row opens with her face's letter. Rosie first (a date on her), then the open cows by name; Duchess is
     // carrying past the season and is not asked about.
-    expect(rows[0]).toMatch(/^Rosie.*Calves.*Planned$/);
-    expect(rows[1]).toMatch(/^Marigold.*Open.*To plan$/);
-    expect(rows[2]).toMatch(/^Pearl.*came back open.*To plan$/);
+    expect(rows[0]).toMatch(/^R?Rosie.*Calves.*Planned$/);
+    expect(rows[1]).toMatch(/^M?Marigold.*Open.*To plan$/);
+    expect(rows[2]).toMatch(/^P?Pearl.*came back open.*To plan$/);
     expect(rows.join(" ")).not.toMatch(/Duchess/);
   });
 

@@ -10,6 +10,7 @@ import {
   StatusChip,
   buttonClass,
   type StatusKind,
+  faceOf,
 } from "@galaxy-farm/ui";
 
 import { formatDay, formatShort, portalPage } from "@/app/(account)/account/_components/portal";
@@ -247,14 +248,7 @@ export default async function AccountHomePage() {
                       className="flex min-h-[4.5rem] items-center px-density py-3 hover:bg-canvas"
                     >
                       <AnimalRow
-                        face={{
-                          name: ownName(animal),
-                          tag:
-                            animal.face.tagNumber === undefined
-                              ? undefined
-                              : { number: animal.face.tagNumber, color: animal.face.tagColor },
-                          size: "md",
-                        }}
+                        face={{ ...faceOf(animal.face, ownName(animal)), size: "md" }}
                         title={ownName(animal)}
                         sub={
                           animal.calfAtSide === undefined
@@ -300,11 +294,7 @@ export default async function AccountHomePage() {
                             <li key={face.id}>
                               <AnimalRow
                                 face={{
-                                  name: face.name ?? face.tagNumber ?? "Cow",
-                                  tag:
-                                    face.tagNumber === undefined
-                                      ? undefined
-                                      : { number: face.tagNumber, color: face.tagColor },
+                                  ...faceOf(face, face.name ?? face.tagNumber ?? "Cow"),
                                   size: "sm",
                                 }}
                                 title={face.name ?? face.tagNumber ?? "Cow"}

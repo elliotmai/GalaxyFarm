@@ -363,19 +363,22 @@ export function displayNameOr(
 }
 
 /**
- * An untagged, unnamed animal by how she looks: "blue tag" when she has a tag
- * with no number on file, otherwise her color and marks as they were typed
- * ("Red Horned"). Never lowercased: the color is the farm's word for her.
+ * An unnamed animal with no tag, or a blank one, by how she looks (Eli,
+ * 2026-12-11): her color and what stands out about her, as they were typed
+ * ("Red horned white sock"). Never lowercased: the color is the farm's word
+ * for her. Her owner is said by the caller. The color of a blank tag is all
+ * there is to say only when nothing about her looks is on file: "blue tag".
  */
 function lookName(
   animal: Pick<Animal, "tagColor"> & Partial<Pick<Animal, "color" | "marks" | "horns">>,
 ): string {
-  if (animal.tagColor !== undefined) return `${animal.tagColor} tag`;
   const horns = animal.horns === undefined ? undefined : HORNS_LABELS[animal.horns].toLowerCase();
-  return [animal.color, horns, animal.marks]
+  const looks = [animal.color, horns, animal.marks]
     .map((part) => part?.trim() ?? "")
     .filter((part) => part !== "")
     .join(" ");
+  if (looks !== "") return looks;
+  return animal.tagColor === undefined ? "" : `${animal.tagColor} tag`;
 }
 
 /** Her owner's names, as far as they are known. */
@@ -384,8 +387,13 @@ export interface OwnerNames {
   readonly last?: string | undefined;
 }
 
-export type NamedAnimal = Pick<Animal, "name" | "tagNumber" | "tagColor" | "ownership"> &
-  Partial<Pick<Animal, "color" | "marks" | "callName" | "nameParts" | "horns" | "breed">>;
+/** What an animal is called and marked by, whoever owns her. */
+export type MarkedAnimal = Pick<Animal, "name" | "tagNumber" | "tagColor"> &
+  Partial<
+    Pick<Animal, "color" | "marks" | "callName" | "nameParts" | "horns" | "breed" | "halterColor">
+  >;
+
+export type NamedAnimal = MarkedAnimal & Pick<Animal, "ownership">;
 
 const clean = (value: string | undefined): string => value?.trim().replace(/\s+/g, " ") ?? "";
 
@@ -402,7 +410,7 @@ export function normalNameParts(parts: readonly string[] | undefined): NamePart[
  * is said as whose she is.
  */
 export function composeName(
-  animal: NamedAnimal,
+  animal: MarkedAnimal,
   parts: readonly NamePart[],
   owner: OwnerNames | undefined,
 ): string {
@@ -439,7 +447,8 @@ export function composeName(
   }
   const said = words.filter((word) => word !== "").join(" ");
   // Only whose she is, with nothing of hers: "Butch's" alone is not a name.
-  return /'s$/.test(said) && words.filter((word) => word !== "").length === 1 ? "" : said;
+  // Her own name may end the same way ("Moe's"), and that one stands.
+  return first !== "" && said === `${first}'s` ? "" : said;
 }
 
 /**
@@ -448,8 +457,10 @@ export function composeName(
  * number, "Waller Green 75" (customer cattle always carry their owner, so a
  * tag that repeats across owners still says whose cow it is). With no tag
  * color on file a bare number says too little, so she goes by her owner's last
- * name, "Waller 52"; an untagged one by her owner's last name and her tag color
- * or how she looks: "Haney blue tag", "Morrison horned heifer".
+ * name, "Waller 52"; one with no tag, or a blank one, by her owner's last name,
+ * her color and what stands out about her: "Morrison Red horned white sock"
+ * (Eli, 2026-12-11), and by the blank tag's color only when nothing about her
+ * looks is on file: "Haney blue tag".
  *
  * Our own animals read as `displayName` does unless pieces were picked for
  * them, and so does a customer's whose owner is not known here. `owner` may
@@ -483,6 +494,76 @@ export function ownedName(animal: NamedAnimal, owner: OwnerNames | string | unde
   const goesBy = own === "" ? clean(animal.callName) : own;
   if (surname === "") return goesBy === "" ? "Unnamed" : goesBy;
   return goesBy === "" ? `${surname} cow` : `${surname} ${goesBy}`;
+}
+
+/** What marks an animal's card: her ear tag, or the name she goes by. */
+export type CardMark =
+  | { readonly by: "tag"; readonly number: string; readonly color?: TagColor | undefined }
+  | { readonly by: "name"; readonly name: string };
+
+const TAG_PARTS: readonly NamePart[] = ["tagColor", "tagNumber"];
+const OWNER_PARTS: readonly NamePart[] = ["ownerFirst", "ownerLast"];
+
+/**
+ * What her card is marked with (decision 80): her ear tag, in its color with
+ * its number, when she is called by her tag, and her name when she is called
+ * by a name.
+ *
+ * She goes by her tag unless pieces were picked for her that leave the tag
+ * out: "Philly", "Butch's Longhorn". So a customer's "Green 75" shows her tag,
+ * and so does our own "Andromeda 6001A", whose name leads the line beside it
+ * (decision 65). One with no tag number has only a name to go by. The name is
+ * hers alone, without her owner's or her tag's: it is what the card's letter
+ * is taken from, so "Philly Green tag" with no number on file is "Philly".
+ */
+export function cardMark(animal: MarkedAnimal): CardMark {
+  const number = clean(animal.tagNumber);
+  // Whose she is says nothing of her: "Butch's" alone is no pick, as in `ownedName`.
+  const hers = (normalNameParts(animal.nameParts) ?? []).filter(
+    (part) => !OWNER_PARTS.includes(part),
+  );
+  const picked = composeName(animal, hers, undefined);
+  const saysTag = picked === "" || hers.some((part) => TAG_PARTS.includes(part));
+  if (number !== "" && saysTag) return { by: "tag", number, color: animal.tagColor };
+  const named = composeName(
+    animal,
+    hers.filter((part) => !TAG_PARTS.includes(part)),
+    undefined,
+  );
+  return {
+    by: "name",
+    name: named || clean(animal.name) || clean(animal.callName) || lookName(animal),
+  };
+}
+
+/** A marked animal with both her tags: what a card or an ear-tag tile is drawn from. */
+export type TaggedAnimal = MarkedAnimal & Pick<Animal, "secondTag" | "secondTagColor">;
+
+/** Only that much of her record, for a view that should not carry the rest of it. */
+export function taggedOf(animal: Animal): TaggedAnimal {
+  return {
+    name: animal.name,
+    callName: animal.callName,
+    nameParts: animal.nameParts,
+    tagNumber: animal.tagNumber,
+    tagColor: animal.tagColor,
+    secondTag: animal.secondTag,
+    secondTagColor: animal.secondTagColor,
+    color: animal.color,
+    marks: animal.marks,
+    horns: animal.horns,
+    breed: animal.breed,
+    halterColor: animal.halterColor,
+  };
+}
+
+/**
+ * The same for her owner's own pages. What the farm calls her and the pieces
+ * it picked to say her by are the farm's words, not her owner's, so they stay
+ * here: her owner's card shows her tag, or the name her owner gave her.
+ */
+export function taggedForOwner(animal: Animal): TaggedAnimal {
+  return { ...taggedOf(animal), callName: undefined, nameParts: undefined };
 }
 
 /** A contact, as far as a label needs to know them. */

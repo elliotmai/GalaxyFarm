@@ -1,4 +1,12 @@
-import { Callout, DetailList, EmptyState, HalterSwatch, Section } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  Callout,
+  DetailList,
+  EmptyState,
+  HalterSwatch,
+  Section,
+  faceOf,
+} from "@galaxy-farm/ui";
 import { formatMoney } from "@galaxy-farm/core";
 
 import { formatDay, portalPage } from "@/app/(account)/account/_components/portal";
@@ -61,13 +69,16 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
       className="flex flex-col gap-5 rounded-density border border-rule bg-panel p-density"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex flex-col gap-1">
-          <h2 id={`calf-${calf.id}`} className="text-ink">
-            {calf.label}
-          </h2>
-          <span className="text-density text-muted">
-            {calf.packages}
-            {gone ? ` · went home ${formatDay(calf.endedOn as Date, timeZone)}` : ""}
+        <span className="flex min-w-0 items-center gap-3">
+          <AnimalFace {...faceOf(calf.mark, calf.label)} size="md" />
+          <span className="flex min-w-0 flex-col gap-1">
+            <h2 id={`calf-${calf.id}`} className="text-ink">
+              {calf.label}
+            </h2>
+            <span className="text-density text-muted">
+              {calf.packages}
+              {gone ? ` · went home ${formatDay(calf.endedOn as Date, timeZone)}` : ""}
+            </span>
           </span>
         </span>
         <HalterSwatch

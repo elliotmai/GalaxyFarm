@@ -2,8 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 
-import type { TagColor } from "@galaxy-farm/core";
-import { AnimalRow, Checkbox, Select, TextArea, TextInput } from "@galaxy-farm/ui";
+import {
+  AnimalRow,
+  Checkbox,
+  Select,
+  TextArea,
+  TextInput,
+  faceOf,
+  type FaceAnimal,
+} from "@galaxy-farm/ui";
 import {
   GROUP_SERVICE_LABELS,
   GROUP_SERVICES,
@@ -39,8 +46,8 @@ export interface DropCow {
   /** Ticked when the form opens. */
   readonly defaultOn?: boolean | undefined;
   readonly ours?: boolean | undefined;
-  readonly color?: string | undefined;
-  readonly tag?: { readonly number: string; readonly color?: TagColor | undefined } | undefined;
+  /** What her face is drawn from: her coat, her tag, and how she is called. */
+  readonly mark?: FaceAnimal | undefined;
 }
 
 export interface DropStraw {
@@ -279,11 +286,7 @@ export function DropOffForm({
                   }`}
                 >
                   <AnimalRow
-                    face={{
-                      name: cow.label,
-                      coat: cow.color,
-                      tag: cow.tag,
-                    }}
+                    face={faceOf(cow.mark, cow.label)}
                     title={cow.label}
                     sub={cow.sub}
                     chip={

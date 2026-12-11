@@ -6,7 +6,6 @@ import {
   startOfDay,
   type Animal,
   type AnimalLabel,
-  type TagColor,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -24,6 +23,7 @@ import {
   type HealthRecord,
 } from "@galaxy-farm/module-cattle";
 import { outstandingPetCare } from "@galaxy-farm/module-pets";
+import { faceOf, type AnimalFaceProps } from "@galaxy-farm/ui";
 import {
   headCountOn,
   type EggLog,
@@ -77,10 +77,8 @@ export interface AnimalEntry {
   readonly group: AnimalGroup;
   /** What the round badge says: the ear tag, a flock's headcount, or a letter. */
   readonly badge: string | undefined;
-  /** The animal's ear tag and its color, when she has a tag. Drives the face. */
-  readonly tag?: { readonly number: string; readonly color?: TagColor | undefined } | undefined;
-  /** Her coat, as the farm says it, for the face when there is no photo. */
-  readonly coat?: string | undefined;
+  /** An animal's face: her coat, and her ear tag or her letter by how she is called. */
+  readonly face?: AnimalFaceProps | undefined;
   readonly title: string;
   /** What the list is sorted by, when that is not the title: an animal's name or tag as before. */
   readonly sortTitle?: string | undefined;
@@ -342,8 +340,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       // dog's row is not a dash in a circle; an untagged calf keeps the dash,
       // which is the herd's way of saying "tag her".
       badge: tag ?? (group === "cattle" ? undefined : what.charAt(0)),
-      tag: tag === undefined ? undefined : { number: tag, color: animal.tagColor },
-      coat: animal.color,
+      face: faceOf(animal, title),
       title,
       sortTitle: animalTitle(animal),
       line,

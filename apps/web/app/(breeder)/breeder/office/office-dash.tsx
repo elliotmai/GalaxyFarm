@@ -33,7 +33,7 @@ import {
 } from "@galaxy-farm/ui";
 
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
-import { EarTag } from "@/app/_components/ear-tag";
+import { EarTag, RowTag } from "@/app/_components/ear-tag";
 import {
   addOfficeNote,
   logHayDelivery,
@@ -403,9 +403,10 @@ function OfficeDashBody({
                           {hots.map((hot) => (
                             <li
                               key={hot.id}
-                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-3"
+                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-1"
                             >
-                              <span className="flex min-w-0 items-baseline gap-3">
+                              <RowTag animal={hot.tile} />
+                              <span className="flex min-w-0 flex-1 items-baseline gap-3">
                                 <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
                                   {hot.label}
                                 </span>
@@ -475,15 +476,16 @@ function OfficeDashBody({
                         away.done ? (
                           <li
                             key={away.id}
-                            className="border border-rule px-3 py-2 text-base text-muted"
+                            className="flex items-center gap-2 border border-rule py-1 pl-1 pr-3 text-base text-muted"
                           >
-                            {away.label} · Bred
+                            <RowTag animal={away.tile} />
+                            <span>{away.label} · Bred</span>
                           </li>
                         ) : (
                           <li key={away.id}>
                             <button
                               type="button"
-                              className={CHIP}
+                              className={`${CHIP} py-1 !pl-1`}
                               onClick={() =>
                                 setSheet({
                                   kind: "bull",
@@ -493,6 +495,7 @@ function OfficeDashBody({
                                 })
                               }
                             >
+                              <RowTag animal={away.tile} />
                               {away.label}
                               <span className="text-action">Bred</span>
                             </button>
@@ -1194,15 +1197,7 @@ function RosterTile({ cow, onPick }: { readonly cow: BreederCow; readonly onPick
       aria-label={`${hasOwner ? `${cow.owner}, ${cow.tag}` : cow.label}: ${state.label}. Log a heat`}
       className="flex min-h-[4.5rem] w-full items-center gap-3 border-2 border-edge bg-canvas px-3 py-2 text-left text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50"
     >
-      <EarTag
-        animal={{
-          tagNumber: cow.tag,
-          tagColor: cow.tagColor,
-          secondTag: cow.secondTag,
-          secondTagColor: cow.secondTagColor,
-        }}
-        size="md"
-      />
+      <EarTag animal={cow.tile} size="md" />
       <span className="flex min-w-0 flex-1 flex-col">
         {hasOwner ? (
           <>
@@ -1257,6 +1252,7 @@ function HeatSheet({
         <p className="text-density text-muted">Tap her tag.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2 border-2 border-action p-2">
+          <RowTag animal={cow.tile} />
           <span className="mr-2 flex flex-col">
             <span className="font-heading text-3xl font-semibold text-ink">{cow.label}</span>
             <span className="text-sm text-muted">
@@ -1315,14 +1311,7 @@ function HeatSheet({
                               : "border-edge"
                     }`}
                   >
-                    <EarTag
-                      animal={{
-                        tagNumber: candidate.tag,
-                        tagColor: candidate.tagColor,
-                        secondTag: candidate.secondTag,
-                        secondTagColor: candidate.secondTagColor,
-                      }}
-                    />
+                    <EarTag animal={candidate.tile} />
                     {state === undefined ? null : (
                       <span className="bg-canvas px-1 text-center text-xs font-semibold text-ink">
                         {state}

@@ -24,6 +24,7 @@ import {
   Tile,
   useConfirmDelete,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -248,6 +249,10 @@ export function SalesScreen({
                         return (
                           <Row
                             key={row.animalId}
+                            face={faceOf(
+                              animal,
+                              animal === undefined ? "Unknown animal" : label(animal),
+                            )}
                             title={animal === undefined ? "Unknown animal" : label(animal)}
                             href={animal === undefined ? undefined : animalHref(animal)}
                             line={facts(
@@ -470,14 +475,7 @@ function SalesTab({
                   className="rounded-density border border-rule bg-panel p-density"
                 >
                   <AnimalRow
-                    face={{
-                      name,
-                      coat: animal?.color,
-                      tag:
-                        animal?.tagNumber === undefined
-                          ? undefined
-                          : { number: animal.tagNumber, color: animal.tagColor },
-                    }}
+                    face={faceOf(animal, name)}
                     title={name}
                     owner={buyer?.name}
                     sub={
@@ -654,6 +652,7 @@ function AcquisitionsTab({
               return (
                 <Row
                   key={record.id}
+                  face={faceOf(animal, name)}
                   title={name}
                   line={facts(formatDate(record.date), record.type.replace(/_/g, " "))}
                   chip={<Figure>{money(record.price)}</Figure>}
@@ -879,6 +878,7 @@ function ProcessingTab({
               return (
                 <Row
                   key={record.id}
+                  face={faceOf(animal, name)}
                   title={name}
                   href={animal === undefined ? undefined : animalHref(animal)}
                   line={facts(

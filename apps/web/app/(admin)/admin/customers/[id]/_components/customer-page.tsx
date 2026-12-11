@@ -35,7 +35,7 @@ import { OwnerHerd } from "@/app/(admin)/admin/contacts/_components/owner-herd";
 import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { CustomerForms } from "./customer-forms";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
-import { TAG_SWATCH } from "@/app/_components/ear-tag";
+import { RowTag } from "@/app/_components/ear-tag";
 import { animalHref } from "@/lib/animal-slug";
 import { labelerFor } from "@/lib/cattle-names";
 import { askReplyDraft } from "@/lib/customer-draft";
@@ -114,7 +114,6 @@ function Fact({
 
 function CowCard({ member, label, now }: { member: HerdMember; label: string; now: Date }) {
   const { animal, where, breedings } = member;
-  const swatch = animal.tagColor === undefined ? undefined : TAG_SWATCH[animal.tagColor];
   const facts = [animal.color, animal.breed, ageLabel(animal, now)]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
@@ -126,17 +125,7 @@ function CowCard({ member, label, now }: { member: HerdMember; label: string; no
         href={animalHref(animal)}
         className="flex min-h-[84px] items-center gap-3 rounded-density p-2.5 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        <span
-          aria-hidden="true"
-          className="flex h-[62px] w-[54px] shrink-0 items-center justify-center rounded-t-md rounded-b-xl border border-ink/25 font-heading text-xl font-bold tabular-nums"
-          style={
-            swatch === undefined
-              ? { backgroundColor: "var(--gf-raised)" }
-              : { backgroundColor: swatch.bg, color: swatch.ink }
-          }
-        >
-          {animal.tagNumber ?? "–"}
-        </span>
+        <RowTag animal={animal} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate font-semibold text-ink">{label}</span>
           {facts === "" ? null : <span className="truncate text-sm text-muted">{facts}</span>}

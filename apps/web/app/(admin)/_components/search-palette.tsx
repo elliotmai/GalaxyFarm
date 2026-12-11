@@ -13,7 +13,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { AnimalFace, Modal } from "@galaxy-farm/ui";
+import { AnimalFace, Modal, faceOf } from "@galaxy-farm/ui";
 import type { Animal, BaseRecord, Contact, Ulid, Zone } from "@galaxy-farm/core";
 import { isPet } from "@galaxy-farm/module-pets";
 import type { BreedingGroup, SemenInventory } from "@galaxy-farm/module-cattle";
@@ -164,14 +164,7 @@ function ResultRows({
             onClick={() => onPick(row)}
             className="flex min-h-target items-center gap-3 px-3 py-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action"
           >
-            {row.face === undefined ? null : (
-              <AnimalFace
-                name={row.face.name}
-                coat={row.face.coat}
-                size="sm"
-                {...(row.face.tag === undefined ? {} : { tag: row.face.tag })}
-              />
-            )}
+            {row.face === undefined ? null : <AnimalFace {...row.face} size="sm" />}
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-density font-semibold text-ink">{row.title}</span>
               {row.line === "" ? null : (
@@ -275,13 +268,7 @@ function SearchPalette({
       line: [ownerLine, [animal.species, animal.status].filter(Boolean).join(" · ")]
         .filter(Boolean)
         .join(" · "),
-      face: {
-        name: label(animal),
-        coat: animal.color,
-        ...(animal.tagNumber === undefined
-          ? {}
-          : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
-      },
+      face: faceOf(animal, label(animal)),
     };
   };
 

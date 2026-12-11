@@ -220,21 +220,26 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                         key={hot.id}
                         className="flex flex-col gap-3 rounded-density border-2 border-heat bg-heat-tint p-density"
                       >
-                        <span className="flex flex-col">
-                          {ownerOf(hot.id) === undefined ? null : (
-                            <span data-owner className="text-density font-semibold text-ink">
-                              {ownerOf(hot.id)}
+                        <span className="flex items-start gap-3">
+                          <span className="flex w-24 shrink-0 justify-center">
+                            <EarTag size="md" animal={hot.tile} />
+                          </span>
+                          <span className="flex min-w-0 flex-col">
+                            {ownerOf(hot.id) === undefined ? null : (
+                              <span data-owner className="text-density font-semibold text-ink">
+                                {ownerOf(hot.id)}
+                              </span>
+                            )}
+                            <span className="font-heading text-3xl font-semibold tabular-nums">
+                              {hot.label}
                             </span>
-                          )}
-                          <span className="font-heading text-3xl font-semibold tabular-nums">
-                            {hot.label}
+                            <span className="text-density text-ink">
+                              {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
+                            </span>
+                            {sireFor(hot.id) === undefined ? null : (
+                              <span className="text-density text-ink">To {sireFor(hot.id)}</span>
+                            )}
                           </span>
-                          <span className="text-density text-ink">
-                            {hot.standing ? "Seen standing" : "Heat patch"} {time(hot.firstSeen)}
-                          </span>
-                          {sireFor(hot.id) === undefined ? null : (
-                            <span className="text-density text-ink">To {sireFor(hot.id)}</span>
-                          )}
                         </span>
                         <Button
                           variant="primary"
@@ -275,13 +280,18 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                 key={away.id}
                 className="flex flex-col gap-3 rounded-density border-2 border-rule bg-panel p-density"
               >
-                <span className="flex flex-col">
-                  <span className="font-heading text-3xl font-semibold tabular-nums">
-                    {away.label}
+                <span className="flex items-start gap-3">
+                  <span className="flex w-24 shrink-0 justify-center">
+                    <EarTag size="md" animal={away.tile} />
                   </span>
-                  {away.sire === undefined ? null : (
-                    <span className="text-density text-ink">To {away.sire}</span>
-                  )}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-heading text-3xl font-semibold tabular-nums">
+                      {away.label}
+                    </span>
+                    {away.sire === undefined ? null : (
+                      <span className="text-density text-ink">To {away.sire}</span>
+                    )}
+                  </span>
                 </span>
                 {away.done ? (
                   <span className="text-density font-semibold text-calm">Bred</span>
@@ -354,15 +364,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                         ].join(" ")}
                       >
                         <span className="flex w-24 shrink-0 justify-center">
-                          <EarTag
-                            size="md"
-                            animal={{
-                              tagNumber: candidate.tag,
-                              tagColor: candidate.tagColor,
-                              secondTag: candidate.secondTag,
-                              secondTagColor: candidate.secondTagColor,
-                            }}
-                          />
+                          <EarTag size="md" animal={candidate.tile} />
                         </span>
                         {/* One line: the name the "Breed now" card and her sheet
                             call her by. Her owner is the heading above, and her

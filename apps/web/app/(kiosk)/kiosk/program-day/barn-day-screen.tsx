@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import { HalterSwatch, PageBody, useToast } from "@galaxy-farm/ui";
+import { AnimalFace, HalterSwatch, PageBody, faceOf, useToast } from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
   BARN_PARTS,
@@ -177,8 +177,11 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                         showName
                         size="kiosk"
                       />
-                      <span className="font-heading text-lg leading-tight text-ink">
-                        {calf.label}
+                      <span className="flex items-center gap-2">
+                        <AnimalFace {...faceOf(calf.animal, calf.label)} size="sm" />
+                        <span className="font-heading text-lg leading-tight text-ink">
+                          {calf.label}
+                        </span>
                       </span>
                       <span className="text-sm font-normal text-muted">
                         {calf.owner} · day {calf.day}

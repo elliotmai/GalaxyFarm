@@ -19,6 +19,7 @@ import {
   StatusChip,
   Tile,
   type SearchOption,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -300,13 +301,7 @@ export function PairingPlanner({
         option: { value: `animal:${animal.id}`, label: name },
         ref: { kind: "animal", id: animal.id },
         // Her own face off what is already on the animal; no lookup, no fetch.
-        face: {
-          name,
-          ...(animal.color === undefined ? {} : { coat: animal.color }),
-          ...(animal.tagNumber === undefined
-            ? {}
-            : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
-        },
+        face: faceOf(animal, name),
       });
     }
     const sexOf = inferAncestorSexes(outsiders, [...profiles, ...outsiders]);

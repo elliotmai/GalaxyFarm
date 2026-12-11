@@ -31,6 +31,8 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  faceOf,
+  AnimalFace,
 } from "@galaxy-farm/ui";
 import { asDate, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -557,18 +559,25 @@ export function BreedingScreen({
                         });
                         const dam = damOf(record);
                         return (
-                          <li key={record.id} className="flex flex-col gap-0.5 px-density py-3">
-                            {dam === undefined ? (
-                              <span className="font-semibold text-muted">Unknown</span>
-                            ) : (
-                              <Link href={animalHref(dam)} className={`${LINK} font-semibold`}>
-                                {label(dam)}
-                              </Link>
-                            )}
-                            <span className="text-sm text-muted">
-                              Day {daysBred(record, now)} · due{" "}
-                              {formatDate(projectedDueDate(record, gestationDays))} · window{" "}
-                              {formatDate(window.from)} – {formatDate(window.to)} · {record.method}
+                          <li key={record.id} className="flex items-center gap-3 px-density py-3">
+                            <AnimalFace
+                              {...faceOf(dam, dam === undefined ? "Unknown" : label(dam))}
+                              size="sm"
+                            />
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              {dam === undefined ? (
+                                <span className="font-semibold text-muted">Unknown</span>
+                              ) : (
+                                <Link href={animalHref(dam)} className={`${LINK} font-semibold`}>
+                                  {label(dam)}
+                                </Link>
+                              )}
+                              <span className="text-sm text-muted">
+                                Day {daysBred(record, now)} · due{" "}
+                                {formatDate(projectedDueDate(record, gestationDays))} · window{" "}
+                                {formatDate(window.from)} – {formatDate(window.to)} ·{" "}
+                                {record.method}
+                              </span>
                             </span>
                           </li>
                         );
@@ -589,14 +598,7 @@ export function BreedingScreen({
                         return (
                           <li key={record.id} className="px-density py-3">
                             <AnimalRow
-                              face={{
-                                name,
-                                ...(dam?.color === undefined ? {} : { coat: dam.color }),
-                                ...(dam?.tagNumber === undefined
-                                  ? {}
-                                  : { tag: { number: dam.tagNumber, color: dam.tagColor } }),
-                                size: "md",
-                              }}
+                              face={{ ...faceOf(dam, name), size: "md" }}
                               title={
                                 dam === undefined ? (
                                   name

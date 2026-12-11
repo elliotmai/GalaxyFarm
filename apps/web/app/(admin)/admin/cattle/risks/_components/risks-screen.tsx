@@ -13,6 +13,7 @@ import {
   SkeletonScreen,
   StatusChip,
   type StatusKind,
+  faceOf,
 } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
@@ -216,14 +217,7 @@ export function RisksScreen({ propertyId }: { readonly propertyId: Ulid }) {
                     className="block w-full min-h-target p-density text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action"
                   >
                     <AnimalRow
-                      face={{
-                        name: title,
-                        ...(animal?.color === undefined ? {} : { coat: animal.color }),
-                        ...(animal?.tagNumber === undefined
-                          ? {}
-                          : { tag: { number: animal.tagNumber, color: animal.tagColor } }),
-                        size: "sm",
-                      }}
+                      face={{ ...faceOf(animal, title), size: "sm" }}
                       title={title}
                       sub={facts(...[...new Set(risks.map((risk) => RISK_LABELS[risk.kind]))])}
                       chip={<StatusChip kind={KIND[worst]} label={SEVERITY_LABEL[worst]} />}

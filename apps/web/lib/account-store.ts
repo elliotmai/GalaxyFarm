@@ -1,4 +1,12 @@
-import { displayNameOr, type Actor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  displayNameOr,
+  taggedForOwner,
+  type Actor,
+  type Animal,
+  type Contact,
+  type TaggedAnimal,
+  type Ulid,
+} from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
@@ -71,19 +79,8 @@ export type HistoryEntry =
     }
   | { readonly kind: "calved"; readonly at: Date };
 
-/** What an ear tag needs to be drawn: numbers and colors. */
-export type TagFace = Pick<
-  Animal,
-  "tagNumber" | "tagColor" | "secondTag" | "secondTagColor" | "name"
->;
-
-const faceOf = (animal: Animal): TagFace => ({
-  tagNumber: animal.tagNumber,
-  tagColor: animal.tagColor,
-  secondTag: animal.secondTag,
-  secondTagColor: animal.secondTagColor,
-  name: animal.name,
-});
+/** What her card is drawn from: her tags, her coat, and how she is called (decision 80). */
+export type TagFace = TaggedAnimal;
 
 /** Tag order as people read it: 7, 12, 104, not 104, 12, 7. */
 const byTag = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -110,6 +107,8 @@ export interface CustomerCalf {
   /** What it is called: its name, else its tag, else its color. */
   readonly name: string;
   readonly tag?: string | undefined;
+  /** What its card is drawn from. */
+  readonly mark: TaggedAnimal;
   readonly color?: string | undefined;
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
@@ -140,6 +139,8 @@ export interface CustomerCowPlan {
   readonly dropOffId: Ulid;
   readonly animalId: Ulid;
   readonly tag: string;
+  /** What her face is drawn from; unset when she is no longer on their list. */
+  readonly mark?: TaggedAnimal | undefined;
   readonly sireName?: string | undefined;
   readonly semen?: string | undefined;
   readonly semenSource?: string | undefined;
@@ -368,7 +369,7 @@ export async function customerView(
       return {
         id: animal.id,
         tag: tagOf(animal),
-        face: faceOf(animal),
+        face: taggedForOwner(animal),
         here: presentNow.has(animal.id),
         calfAtSide: (() => {
           const calfId = calfOfDam.get(animal.id);
@@ -406,6 +407,7 @@ export async function customerView(
       return {
         id: calf.id,
         name: calf.name ?? nameOfCalf(calf) ?? "Calf",
+        mark: taggedForOwner(calf),
         ...(calf.tagNumber === undefined ? {} : { tag: calf.tagNumber }),
         ...(calf.color === undefined ? {} : { color: calf.color }),
         ...(calf.marks === undefined ? {} : { identification: calf.marks }),
@@ -443,6 +445,9 @@ export async function customerView(
           dropOffId: drop.id,
           animalId: plan.animalId,
           tag: tagById.get(plan.animalId) ?? "No tag",
+          mark: ((cow) => (cow === undefined ? undefined : taggedForOwner(cow)))(
+            animalById.get(plan.animalId),
+          ),
           sireName: plan.sireName,
           semenSource: plan.semenSource,
           semen: plan.semenSource === undefined ? undefined : SEMEN_SOURCE_LABELS[plan.semenSource],
@@ -475,7 +480,7 @@ export async function customerView(
           .map((id) => animalById.get(id))
           .filter((animal): animal is Animal => animal !== undefined)
           .sort((a, b) => byTag(tagOf(a), tagOf(b)))
-          .map((animal) => ({ id: animal.id, ...faceOf(animal) })),
+          .map((animal) => ({ id: animal.id, ...taggedForOwner(animal) })),
         droppedOffOn: earliest(groupDrops.map((drop) => drop.droppedOffOn)),
         pickedUpOn: allPickedUp ? latestOf(groupDrops.map((drop) => drop.pickedUpOn)) : undefined,
         pickUpOn: latestOf(groupDrops.map((drop) => drop.pickUpOn)),

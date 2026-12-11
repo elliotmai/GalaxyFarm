@@ -20,6 +20,8 @@ export const COLOR_SUGGESTIONS = [
   "Black baldie",
   "Red baldie",
   "Red, white face",
+  "Black and white",
+  "Red and white",
   "Roan",
   "Red roan",
   "Blue roan",

@@ -11,6 +11,7 @@ import {
   useToast,
   type StatusKind,
   useHashSearch,
+  faceOf,
 } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
@@ -211,7 +212,7 @@ function StepRow({
   return (
     <li className="px-density py-2">
       <AnimalRow
-        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        face={faceOf(cow, ownerCowLabel(cow, api.contacts))}
         title={ownerCowLabel(cow, api.contacts)}
         sub={
           left.length < job.steps.length
@@ -257,7 +258,7 @@ function BreedRow({
   return (
     <li className="px-density py-2">
       <AnimalRow
-        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        face={faceOf(cow, ownerCowLabel(cow, api.contacts))}
         title={ownerCowLabel(cow, api.contacts)}
         sub={`First seen ${formatTime(first)}`}
         chip={
@@ -297,11 +298,7 @@ function PickupRows({
         return (
           <li key={drop.id} className="px-density py-2">
             <AnimalRow
-              face={{
-                name: owner?.name ?? "Owner",
-                coat: cows[0]?.color,
-                tag: cows[0] === undefined ? undefined : tagOf(cows[0]),
-              }}
+              face={faceOf(cows[0], owner?.name ?? "Owner")}
               title={owner?.name ?? "Owner"}
               sub={cows.map((cow) => ownerCowLabel(cow, api.contacts)).join(", ")}
               chip={<StatusChip kind="due" label="Due back" />}
@@ -332,8 +329,4 @@ function DoneButton({
       {label}
     </Button>
   );
-}
-
-function tagOf(cow: Animal) {
-  return cow.tagNumber === undefined ? undefined : { number: cow.tagNumber, color: cow.tagColor };
 }

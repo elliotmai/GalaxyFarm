@@ -200,6 +200,8 @@ export interface RecordCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
   /** What this is: the animal's name, the zone, the dam. */
   readonly title: ReactNode;
   readonly subtitle?: ReactNode;
+  /** Who the card is about, before the title: an animal's face. */
+  readonly mark?: ReactNode;
   /** Pills and badges, under the title. */
   readonly meta?: ReactNode;
   /** Buttons, opposite the title. */
@@ -224,6 +226,7 @@ export interface RecordCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
 export function RecordCard({
   title,
   subtitle,
+  mark,
   meta,
   actions,
   tone = "neutral",
@@ -248,9 +251,12 @@ export function RecordCard({
       {...rest}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="text-density font-semibold text-ink">{title}</div>
-          {subtitle === undefined ? null : <div className="text-sm text-muted">{subtitle}</div>}
+        <div className="flex min-w-0 items-center gap-3">
+          {mark}
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="text-density font-semibold text-ink">{title}</div>
+            {subtitle === undefined ? null : <div className="text-sm text-muted">{subtitle}</div>}
+          </div>
         </div>
         {actions === undefined ? null : (
           <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>

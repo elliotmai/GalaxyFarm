@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Button, EmptyState, PageBody, PageHeader, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PageHeader, faceOf, useToast } from "@galaxy-farm/ui";
 import { type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   breedingGroupSchema,
@@ -427,6 +427,7 @@ export function BreedingWorkspace({
                         .map((entry) => (
                           <PickRow
                             key={entry.animal.id}
+                            face={faceOf(entry.animal, entry.name)}
                             title={entry.name}
                             line={entry.line}
                             chip={

@@ -53,7 +53,17 @@ const view = {
   group: { name: "December group", startsOn: new Date(), phase: "heat_watch", day: 8 },
   needsBred: [],
   watch: [],
-  cows: [{ id: COW, tag: "18", label: "Waller 18", ours: false, owner: "Bob Waller", done: false }],
+  cows: [
+    {
+      id: COW,
+      tag: "18",
+      label: "Waller 18",
+      tile: { name: undefined, tagNumber: "18", tagColor: undefined },
+      ours: false,
+      owner: "Bob Waller",
+      done: false,
+    },
+  ],
   visits: [],
   feedings: [],
   tank: [],

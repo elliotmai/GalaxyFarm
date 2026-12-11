@@ -24,6 +24,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -379,14 +380,7 @@ export function AnimalScreen({
           line. The badge is the ear tag — what somebody at the chute reads. */}
       <AnimalHeader
         badge={tag}
-        mark={
-          <AnimalFace
-            name={title}
-            coat={animal.color}
-            {...(tag === undefined ? {} : { tag: { number: tag, color: animal.tagColor } })}
-            size="md"
-          />
-        }
+        mark={<AnimalFace {...faceOf(animal, title)} size="md" />}
         title={title}
         chip={
           flag === undefined ? undefined : flag.kind === "safety" ? (

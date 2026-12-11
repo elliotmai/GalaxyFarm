@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  StatusChip,
+  type AnimalFaceProps,
+  type StatusKind,
+  type Tone,
+} from "@galaxy-farm/ui";
 
 /**
  * The pieces the three panes are built from.
@@ -49,12 +55,15 @@ export function Pane({
 }
 
 export function PickRow({
+  face,
   title,
   line,
   chip,
   selected,
   onPick,
 }: {
+  /** Her face, when the row is one animal. */
+  readonly face?: AnimalFaceProps | undefined;
   readonly title: string;
   readonly line: string;
   readonly chip?: { readonly label: string; readonly tone: Tone } | undefined;
@@ -73,6 +82,7 @@ export function PickRow({
           (selected ? "bg-raised shadow-[inset_4px_0_0_var(--gf-action)]" : "hover:bg-canvas")
         }
       >
+        {face === undefined ? null : <AnimalFace {...face} size="sm" />}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-semibold">{title}</span>
           {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}

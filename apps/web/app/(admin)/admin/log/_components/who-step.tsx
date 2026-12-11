@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { useMemo, useState } from "react";
 
-import { Button, TextInput, useScrollFade } from "@galaxy-farm/ui";
+import { AnimalFace, Button, TextInput, faceOf, useScrollFade } from "@galaxy-farm/ui";
 import {
   type Animal,
   type Contact,
@@ -338,6 +338,7 @@ export function WhoStep({
                     >
                       {on ? <Check aria-hidden size={14} weight="bold" /> : null}
                     </span>
+                    <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
                     <span className="flex min-w-0 flex-1 flex-col gap-px">
                       <span className="truncate font-semibold text-ink">{label(animal)}</span>
                       {line === "" ? null : (
@@ -354,6 +355,7 @@ export function WhoStep({
                   href={groupHeatHref(animal.id)}
                   className="flex min-h-[58px] w-full items-center gap-3 px-4 py-1.5 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
                 >
+                  <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
                     <span className="truncate font-semibold text-ink">{label(animal)}</span>
                     <span className="text-sm text-muted">

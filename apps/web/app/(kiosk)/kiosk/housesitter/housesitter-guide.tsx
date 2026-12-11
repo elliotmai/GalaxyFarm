@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 
-import { Callout, SafetyBadge, Tabs, type TabDefinition } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  Callout,
+  SafetyBadge,
+  Tabs,
+  faceOf,
+  type TabDefinition,
+} from "@galaxy-farm/ui";
 import type {
   Animal,
   ChoreTemplate,
@@ -223,11 +230,20 @@ export function HousesitterGuide({
                             ) : (
                               <ul className="flex flex-col gap-0.5">
                                 {pen.animals.map((animal) => (
-                                  <li key={animal.id}>
-                                    {animal.name}
-                                    {animal.safetyNotes === undefined ? null : (
-                                      <span className="text-muted"> — {animal.safetyNotes}</span>
-                                    )}
+                                  <li key={animal.id} className="flex items-center gap-3">
+                                    <AnimalFace
+                                      {...faceOf(
+                                        animals.find((one) => one.id === animal.id),
+                                        animal.name,
+                                      )}
+                                      size="sm"
+                                    />
+                                    <span className="min-w-0">
+                                      {animal.name}
+                                      {animal.safetyNotes === undefined ? null : (
+                                        <span className="text-muted"> — {animal.safetyNotes}</span>
+                                      )}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>

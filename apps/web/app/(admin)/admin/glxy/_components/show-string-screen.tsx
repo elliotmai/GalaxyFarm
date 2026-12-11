@@ -13,6 +13,7 @@ import {
   StatusChip,
   buttonClass,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -205,7 +206,6 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
   const done = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
   const gone = calf.enrollment.endedOn !== undefined;
   const color = calf.enrollment.halterColor;
-  const tag = calf.animal?.tagNumber;
   const endedOn = gone
     ? new Date(calf.enrollment.endedOn as Date).toLocaleDateString("en-US", {
         month: "short",
@@ -219,11 +219,7 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
         className="block p-density hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
         <AnimalRow
-          face={{
-            name: calf.label,
-            coat: calf.animal?.color,
-            tag: tag === undefined ? undefined : { number: tag, color: calf.animal?.tagColor },
-          }}
+          face={faceOf(calf.animal, calf.label)}
           title={calf.label}
           owner={calf.ours ? undefined : calf.owner}
           sub={

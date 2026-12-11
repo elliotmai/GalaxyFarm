@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { useScrollFade } from "@galaxy-farm/ui";
+import { AnimalFace, useScrollFade, type AnimalFaceProps } from "@galaxy-farm/ui";
 
 /**
  * The record-list pieces the cattle screens share (spec §8).
@@ -41,6 +41,8 @@ export function Rows({
 }
 
 export interface RowProps {
+  /** Her face, when the row is one animal: `faceOf(animal, name)`. */
+  readonly face?: AnimalFaceProps | undefined;
   readonly title: ReactNode;
   readonly line?: string | undefined;
   readonly chip?: ReactNode;
@@ -62,9 +64,20 @@ const ROW_TARGET =
   "hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action";
 
 /** One record: a bold title, one muted line, at most one chip. */
-export function Row({ title, line, chip, notes, href, onSelect, selectLabel, action }: RowProps) {
+export function Row({
+  face,
+  title,
+  line,
+  chip,
+  notes,
+  href,
+  onSelect,
+  selectLabel,
+  action,
+}: RowProps) {
   const body = (
     <>
+      {face === undefined ? null : <AnimalFace {...face} size="sm" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-semibold">{title}</span>
         {line === undefined || line === "" ? null : (

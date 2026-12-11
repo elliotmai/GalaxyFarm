@@ -1,20 +1,22 @@
 import type { ReactNode } from "react";
 
-import type { TagColor } from "@galaxy-farm/core";
+import { cardMark, type MarkedAnimal, type TagColor } from "@galaxy-farm/core";
 
-import { readableInk } from "../tokens/contrast.js";
+import { readableInk, relativeLuminance } from "../tokens/contrast.js";
 
 /**
  * An animal's face in a list (redesign: visual 2).
  *
- * The photo when there is one, else her coat color as a tile with her tag in
- * its tag color, else the first letter of her name. A list of animals is read
- * by face before it is read by word, so a row with no face is a row of text.
+ * The photo when there is one, else her coat as a tile, one color or mixed,
+ * with her ear tag in its tag color when she goes by her tag, or the first
+ * letter of her name when she goes by a name (decision 80). A list of animals
+ * is read by face before it is read by word, so a row with no face is a row of
+ * text.
  *
  * Plain props, no data: the caller resolves the photo URL (the photo lives
  * behind a presigned key, which is not this package's concern) and computes the
  * name with `ownedName` from core, so the rule for how an animal is called
- * stays in one place (decision 71).
+ * stays in one place (decision 71). `faceOf` builds the rest off her record.
  */
 
 export type AnimalFaceSize = "sm" | "md" | "lg";
@@ -41,25 +43,55 @@ export const TAG_SWATCH: Readonly<Record<TagColor, { readonly bg: string; readon
   };
 
 /**
- * Coat tiles, from the farm's own words for color. `Animal.color` is free text
- * ("red", "black baldie", "light red"), so the first matching word wins and
- * anything unrecognized falls back to a stable tone chosen by hashing her name
- * (so the same animal is the same tile every time, on every device).
+ * A tag's edge on a coat: a dark line inside a light one, so a tag the color
+ * of the coat under it, light or dark, still has an outline.
+ */
+export const TAG_EDGE = "border-black/20 shadow-[0_0_0_1px_rgb(255_255_255/0.35)]";
+
+/**
+ * The farm's own words for a coat color. `Animal.color` is free text ("red",
+ * "black baldie", "red and white", "blue roan"), so every color word in it is
+ * found, in the order it was written. A word matches from its start, so
+ * "reddish" and "blonde" count. The two-word shades come first, or "light red"
+ * would be read as "red".
  */
 const COAT_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["light red", "#C98A6B"],
+  ["dark red", "#6B2E22"],
   ["red", "#8E4A32"],
   ["black", "#2E2A27"],
   ["white", "#E8E2D4"],
   ["gray", "#8B8E92"],
   ["grey", "#8B8E92"],
+  ["silver", "#A9ACAF"],
+  ["smok", "#8F877E"],
+  ["charcoal", "#4A4744"],
   ["yellow", "#C9A66B"],
+  ["gold", "#C39A4E"],
+  ["buckskin", "#C2A26E"],
+  ["fawn", "#C9AD86"],
+  ["orange", "#C27236"],
+  ["bay", "#7B4328"],
+  ["liver", "#5A3626"],
   ["blond", "#D2B27A"],
+  ["cream", "#E3D6B8"],
+  ["tan", "#BF9E73"],
   ["dun", "#B8A27C"],
+  ["chocolate", "#553726"],
   ["brown", "#6B4A33"],
+  // A blue roan's blue: black hair through white, not a tag's blue.
+  ["blue", "#66727F"],
 ];
 
-const FALLBACK_TONES = ["#7A5C43", "#A07A55", "#5E4B3C", "#B5906A", "#6E6258", "#9C8068"] as const;
+const WHITE = "#E8E2D4";
+const BLACK = "#2E2A27";
+const RED = "#8E4A32";
+const BRINDLE_BROWN = "#7A5A3C";
+// Hair of the other shade through a coat: light through a dark one, dark through a light one.
+const LIGHT_HAIR = "rgba(250, 247, 240, 0.55)";
+const DARK_HAIR = "rgba(30, 24, 20, 0.55)";
+
+const FALLBACK_TONES = ["#7A5C43", "#A67F59", "#5E4B3C", "#B5906A", "#6E6258", "#9C8068"] as const;
 
 /** djb2: small, stable across devices, and good enough to spread names over six tones. */
 function hash(text: string): number {
@@ -70,13 +102,150 @@ function hash(text: string): number {
   return value;
 }
 
-/** The tile's ground and the ink that reads on it. */
-export function coatTone(coat: string | undefined, name: string): { bg: string; ink: string } {
-  const word = coat?.trim().toLowerCase() ?? "";
-  const known = COAT_WORDS.find(([key]) => word.includes(key));
-  const bg =
-    known?.[1] ?? FALLBACK_TONES[hash(name.trim().toLowerCase() || "?") % FALLBACK_TONES.length]!;
-  return { bg, ink: readableInk(bg, ["#FFFCF6", "#1F1A14"]) };
+/**
+ * Every color word in the coat, in the order written; a repeat said twice
+ * running counts once. "Reddish brown" is a brown, not red and brown: a shade
+ * word ("reddish", "greyish") colors the tile only when it is all there is.
+ */
+function coatColors(words: string): string[] {
+  let rest = words;
+  const found: Array<readonly [number, string]> = [];
+  const shades: Array<readonly [number, string]> = [];
+  for (const [word, hex] of COAT_WORDS) {
+    rest = rest.replace(
+      new RegExp(`\\b${word}(d?ish)?`, "g"),
+      (match: string, shade: string | undefined, at: number) => {
+        (shade === undefined ? found : shades).push([at, hex]);
+        // Blanked, so "light red" is not found again as "red".
+        return " ".repeat(match.length);
+      },
+    );
+  }
+  return (found.length > 0 ? found : shades)
+    .sort((left, right) => left[0] - right[0])
+    .map(([, hex]) => hex)
+    .filter((hex, index, all) => hex !== all[index - 1]);
+}
+
+/**
+ * How a coat is drawn. `solid` is one color. `two` is a second color across a
+ * corner ("red and white"). `face` is a white face on a colored body ("black
+ * baldie", "red, white face"). `roan` is white hair through the coat, `brindle`
+ * dark stripes over it, `spots` patches of a second color.
+ */
+export type CoatPattern = "solid" | "two" | "face" | "roan" | "brindle" | "spots";
+
+/** What to spread into a `style`: the ground color, and the marks over it when the coat is mixed. */
+export interface CoatStyle {
+  readonly backgroundColor: string;
+  readonly backgroundImage?: string;
+  readonly backgroundSize?: string;
+  readonly backgroundPosition?: string;
+}
+
+export interface CoatTone {
+  /** The coat's main color: the tile's ground, and what the ink is measured against. */
+  readonly bg: string;
+  /**
+   * Reads at 4.5:1 or better on `bg`. Corner and edge marks keep clear of the
+   * middle, where the letter sits; hair through the whole coat (roan, brindle)
+   * does not, so the face sets its letter on a clear patch of the ground.
+   */
+  readonly ink: string;
+  readonly pattern: CoatPattern;
+  /**
+   * False when the ground was made up: no coat on file, or no color word in
+   * it. A face still needs a tile; a tag tile draws no coat it does not know.
+   */
+  readonly known: boolean;
+  readonly style: CoatStyle;
+}
+
+const patch = (color: string, at: string, size: string) =>
+  `radial-gradient(ellipse ${size} at ${at}, ${color} 0 97%, transparent 100%)`;
+
+/** The marks over the ground, as hard-edged layers: a coat has patches, not a fade. */
+function coatMarks(pattern: CoatPattern, second: string): Omit<CoatStyle, "backgroundColor"> {
+  switch (pattern) {
+    case "solid":
+      return {};
+    case "two":
+      // The far corner, so the middle of the tile stays the main color.
+      return { backgroundImage: `linear-gradient(135deg, transparent 0 66%, ${second} 66% 100%)` };
+    case "face":
+      // A blaze down from the top edge.
+      return { backgroundImage: patch(second, "50% 0%", "30% 34%") };
+    case "spots":
+      return {
+        backgroundImage: [
+          patch(second, "84% 16%", "30% 26%"),
+          patch(second, "12% 86%", "28% 24%"),
+        ].join(", "),
+      };
+    case "brindle":
+      return {
+        backgroundImage: `repeating-linear-gradient(105deg, ${second} 0 2px, transparent 2px 7px)`,
+      };
+    case "roan": {
+      const fleck = `radial-gradient(circle, ${second} 0 1px, transparent 1.4px)`;
+      return {
+        backgroundImage: `${fleck}, ${fleck}`,
+        backgroundSize: "5px 5px, 5px 5px",
+        backgroundPosition: "0 0, 2.5px 2.5px",
+      };
+    }
+  }
+}
+
+/**
+ * The tile's ground, the marks over it, and the ink that reads on it.
+ *
+ * A coat with no color word in it falls back to a stable tone chosen by
+ * hashing her name, so the same animal is the same tile every time, on every
+ * device.
+ */
+export function coatTone(coat: string | undefined, name: string): CoatTone {
+  const words = coat?.trim().toLowerCase() ?? "";
+  const colors = coatColors(words);
+  const fallback = FALLBACK_TONES[hash(name.trim().toLowerCase() || "?") % FALLBACK_TONES.length]!;
+
+  let pattern: CoatPattern = "solid";
+  let bg = colors[0] ?? fallback;
+  let second = colors[1] ?? WHITE;
+
+  if (/spot|speck|paint|pie[bd]|pinto|patch/.test(words)) {
+    pattern = "spots";
+    // White patches on a white coat would not show.
+    if (colors[1] === undefined && bg === WHITE) second = BLACK;
+  } else if (/roan/.test(words)) {
+    pattern = "roan";
+    // A roan with no color said is a red roan.
+    bg = colors[0] ?? RED;
+    // White hair would not show through a white or cream coat.
+    second = relativeLuminance(bg) > 0.5 ? DARK_HAIR : LIGHT_HAIR;
+  } else if (/brindle/.test(words)) {
+    pattern = "brindle";
+    bg = colors[0] ?? BRINDLE_BROWN;
+    // Dark stripes would not show on a black coat.
+    second = relativeLuminance(bg) < 0.06 ? LIGHT_HAIR : DARK_HAIR;
+  } else if (/\bbald|white[- ]?fac|brockle|blaze/.test(words)) {
+    pattern = "face";
+    // "Red, white face": the body is the color that is not the face.
+    bg = colors.find((color) => color !== WHITE) ?? fallback;
+    second = WHITE;
+  } else if (colors.length > 1) {
+    pattern = "two";
+  }
+
+  return {
+    bg,
+    ink: readableInk(bg, ["#FFFCF6", "#1F1A14"]),
+    pattern,
+    // A roan or a brindle with no color said has its usual one; a white face
+    // or spots with no body color said has only the made-up tone.
+    known: bg !== fallback,
+    style: { backgroundColor: bg, ...coatMarks(pattern, second) },
+  };
 }
 
 export interface AnimalFaceTag {
@@ -85,40 +254,110 @@ export interface AnimalFaceTag {
 }
 
 export interface AnimalFaceProps {
-  /** Her name as the farm says it (`ownedName`). Alt text, and the initial when there is no tag. */
+  /** Her name as the farm says it (`ownedName`). Alt text, and the initial when nothing else is given. */
   readonly name: string;
   /** A resolved photo URL. Omit for the coat tile. */
   readonly photoUrl?: string | undefined;
   /** `Animal.color`, the farm's words for her coat. */
   readonly coat?: string | undefined;
-  /** Her ear tag, when she has one. A tag replaces the initial. */
+  /** Her ear tag, when she goes by it. A tag replaces the initial. */
   readonly tag?: AnimalFaceTag | undefined;
+  /**
+   * The name she goes by, when that is not her tag. Its first letter marks the
+   * tile: a customer's list name starts with her owner's, which is not hers.
+   */
+  readonly goesBy?: string | undefined;
+  /**
+   * The color a show calf was given (`Animal.halterColor`, a hex): drawn as a
+   * border around her face, so she is picked out by it in any list (Eli,
+   * 2026-12-11).
+   */
+  readonly showColor?: string | undefined;
+  /** True where her name is written beside the face, so a screen reader does not read it twice. */
+  readonly decorative?: boolean | undefined;
   readonly size?: AnimalFaceSize;
 }
 
-export function AnimalFace({ name, photoUrl, coat, tag, size = "md" }: AnimalFaceProps) {
+/** What a face needs of an animal: how she looks and how she is called. */
+export type FaceAnimal = MarkedAnimal;
+
+/**
+ * Her face off her own record: her coat, and her ear tag or her name by how
+ * she is called (`cardMark`, decision 80). `name` is the list name the caller
+ * already has from `ownedName`. One place, so every list draws her the same.
+ */
+export function faceOf(animal: FaceAnimal | undefined, name: string): AnimalFaceProps {
+  // A record whose animal is gone is not an animal called "Unknown": no letter of it.
+  if (animal === undefined) return { name, goesBy: "?", decorative: true };
+  const mark = cardMark(animal);
+  return {
+    name,
+    coat: animal.color,
+    // Every list writes her name beside her face.
+    decorative: true,
+    ...(animal.halterColor === undefined ? {} : { showColor: animal.halterColor }),
+    ...(mark.by === "tag"
+      ? { tag: { number: mark.number, color: mark.color } }
+      : mark.name === ""
+        ? {}
+        : { goesBy: mark.name }),
+  };
+}
+
+/** A show calf's border: her color, with a thin dark line outside it so a white one still shows. */
+export function showBorder(color: string | undefined) {
+  return color === undefined
+    ? undefined
+    : ({ border: `3px solid ${color}`, outline: "1px solid rgb(0 0 0 / 0.3)" } as const);
+}
+
+export function AnimalFace({
+  name,
+  photoUrl,
+  coat,
+  tag,
+  goesBy,
+  showColor,
+  decorative,
+  size = "md",
+}: AnimalFaceProps) {
   const px = FACE_PX[size];
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
+  const initial = (goesBy ?? name).trim().charAt(0).toUpperCase() || "?";
   const tone = coatTone(coat, name);
   const swatch = tag?.color === undefined ? undefined : TAG_SWATCH[tag.color];
   // Smaller text in a small face: a pill that overflows the tile is worse than
   // a smaller number.
-  const pillText = size === "sm" ? "text-[10px]" : size === "md" ? "text-xs" : "text-sm";
+  const pillText =
+    size === "sm" ? "px-1 text-[10px]" : size === "md" ? "px-1.5 text-xs" : "px-1.5 text-sm";
+  const haired = tone.pattern === "roan" || tone.pattern === "brindle";
 
   return (
     <span
-      role="img"
-      aria-label={name}
-      className="relative inline-block shrink-0 overflow-hidden rounded-density bg-raised align-middle"
-      style={{ width: px, height: px }}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : name}
+      aria-hidden={decorative || undefined}
+      data-face
+      data-show-color={showColor}
+      className="relative box-border inline-block shrink-0 overflow-hidden rounded-density bg-raised align-middle"
+      style={{ width: px, height: px, ...showBorder(showColor) }}
     >
       {photoUrl === undefined ? (
         <span
           aria-hidden
+          data-coat={tone.pattern}
           className="flex h-full w-full items-center justify-center font-semibold"
-          style={{ backgroundColor: tone.bg, color: tone.ink, fontSize: px * 0.4 }}
+          style={{ ...tone.style, color: tone.ink, fontSize: px * 0.4 }}
         >
-          {tag === undefined ? initial : null}
+          {tag !== undefined ? null : haired ? (
+            <span
+              className="rounded-sm px-[0.2em] leading-tight"
+              style={{ backgroundColor: tone.bg }}
+            >
+              {initial}
+            </span>
+          ) : (
+            initial
+          )}
         </span>
       ) : (
         // Lazy and sized: the browser reserves the square before the photo
@@ -135,7 +374,7 @@ export function AnimalFace({ name, photoUrl, coat, tag, size = "md" }: AnimalFac
       )}
       {tag === undefined ? null : (
         <span
-          className={`gf-numeric absolute bottom-0.5 inset-x-0 mx-auto w-fit max-w-[92%] truncate rounded-full px-1.5 font-semibold leading-tight ${swatch === undefined ? "border border-edge bg-panel text-ink" : ""} ${pillText}`}
+          className={`gf-numeric absolute bottom-0.5 inset-x-0 mx-auto w-fit max-w-full truncate rounded-full border font-semibold leading-tight ${swatch === undefined ? "border-edge bg-panel text-ink" : TAG_EDGE} ${pillText}`}
           style={
             swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }
           }

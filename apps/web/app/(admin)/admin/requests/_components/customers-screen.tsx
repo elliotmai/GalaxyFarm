@@ -20,6 +20,8 @@ import {
   buttonClass,
   useConfirmDelete,
   useToast,
+  AnimalFace,
+  faceOf,
 } from "@galaxy-farm/ui";
 
 import { Check } from "@phosphor-icons/react/dist/ssr";
@@ -321,6 +323,7 @@ function AddToGroupSheet({
       sub: cow.status === "departed" ? `${cowLine(cow)} · here before` : cowLine(cow),
       // New ones ticked; cows from an earlier round only when picked.
       defaultOn: cow.status === "expected",
+      mark: cow.mark,
       calf:
         cow.calf === undefined
           ? undefined
@@ -711,7 +714,8 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
           </summary>
           <ul className="mt-1 flex flex-col gap-1 text-sm">
             {owner.cows.map((cow) => (
-              <li key={cow.id} className="flex flex-wrap items-baseline gap-x-2">
+              <li key={cow.id} className="flex flex-wrap items-center gap-x-2">
+                <AnimalFace {...faceOf(cow.mark, cowLabelOf(cow))} size="sm" />
                 <span>
                   {cowLine(cow)}
                   {cow.calf === undefined ? null : <> · calf {cow.calf.tag}</>}

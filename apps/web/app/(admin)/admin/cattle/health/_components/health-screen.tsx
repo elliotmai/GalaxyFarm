@@ -20,6 +20,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -232,6 +233,7 @@ export function HealthScreen({
                 return (
                   <Row
                     key={status.animalId}
+                    face={faceOf(animal, nameOf(status.animalId))}
                     title={nameOf(status.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={facts(status.product, `clears ${formatDate(status.clearsOn)}`)}
@@ -251,6 +253,7 @@ export function HealthScreen({
                 return (
                   <Row
                     key={entry.record.id}
+                    face={faceOf(animal, nameOf(entry.record.animalId))}
                     title={nameOf(entry.record.animalId)}
                     href={animal === undefined ? undefined : animalHref(animal)}
                     line={entry.record.product ?? kindLabel(entry.record.type)}
@@ -318,6 +321,7 @@ export function HealthScreen({
                 return (
                   <Row
                     key={record.id}
+                    face={faceOf(byId.get(record.animalId), nameOf(record.animalId))}
                     title={nameOf(record.animalId)}
                     onSelect={() => setPanel(record)}
                     selectLabel={`Edit ${record.type} for ${nameOf(record.animalId)} on ${formatDate(record.date)}`}

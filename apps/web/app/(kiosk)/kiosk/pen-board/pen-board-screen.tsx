@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { Button, Card, Modal, PageBody, SafetyBadge, useToast } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  Button,
+  Card,
+  Modal,
+  PageBody,
+  SafetyBadge,
+  faceOf,
+  useToast,
+} from "@galaxy-farm/ui";
 import {
   effectiveSafetyLevel,
   isOnFarm,
@@ -200,9 +209,10 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                         <button
                           type="button"
                           onClick={() => setMoving(animal)}
-                          className="min-h-target w-full rounded-density border border-edge px-3 text-left text-density text-ink hover:border-action"
+                          className="flex min-h-target w-full items-center gap-3 rounded-density border border-edge px-2 py-1 text-left text-density text-ink hover:border-action"
                         >
-                          {label(animal)}
+                          <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
+                          <span className="min-w-0">{label(animal)}</span>
                         </button>
                       </li>
                     ))}

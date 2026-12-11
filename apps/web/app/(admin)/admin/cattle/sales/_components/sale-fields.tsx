@@ -9,6 +9,7 @@ import {
   Select,
   StatusChip,
   TextInput,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { ownedName, type Animal } from "@galaxy-farm/core";
 
@@ -78,14 +79,7 @@ export function SaleFields({
 
       {chosen === undefined ? null : (
         <AnimalRow
-          face={{
-            name: ownedName(chosen, ownerNamesFor(chosen)),
-            coat: chosen.color,
-            tag:
-              chosen.tagNumber === undefined
-                ? undefined
-                : { number: chosen.tagNumber, color: chosen.tagColor },
-          }}
+          face={faceOf(chosen, ownedName(chosen, ownerNamesFor(chosen)))}
           title={ownedName(chosen, ownerNamesFor(chosen))}
           sub={chosen.color ?? undefined}
           chip={

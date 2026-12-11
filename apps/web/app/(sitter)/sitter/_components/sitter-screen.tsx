@@ -1,7 +1,7 @@
 import { CaretRight, Phone } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 
-import { AnimalFace, Callout, EmptyState, SafetyBadge } from "@galaxy-farm/ui";
+import { AnimalFace, Callout, EmptyState, SafetyBadge, faceOf } from "@galaxy-farm/ui";
 import type { ChoreEntry, Ulid } from "@galaxy-farm/core";
 import { composeGuide, doNotHandleList } from "@galaxy-farm/module-housesitting";
 import { petBriefings, petsOnFarm } from "@galaxy-farm/module-pets";
@@ -419,14 +419,8 @@ export function SitterScreen({
                         return (
                           <li key={animal.id} className="flex min-w-0 items-center gap-3">
                             <AnimalFace
-                              name={animal.name}
+                              {...faceOf(record, animal.name)}
                               photoUrl={photos[animal.id]}
-                              coat={record?.color}
-                              tag={
-                                record?.tagNumber === undefined
-                                  ? undefined
-                                  : { number: record.tagNumber, color: record.tagColor }
-                              }
                               size="sm"
                             />
                             <span className="min-w-0">
