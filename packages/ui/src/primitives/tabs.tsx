@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react/dist/ssr";
 
 import { SEGMENT_TRACK_CLASS, segmentClass } from "./button-styles.js";
 import { readHashValue, setHashValue, useHashSnapshot } from "./hash-state.js";
+import { revealTab, useScrollFade } from "./scroll-fade.js";
 
 /**
  * Tabs (spec §8).
@@ -81,12 +82,6 @@ const MORE_ABOVE = 5;
 /** Tabs a phone shows before "More". The selected tab takes the last place when it is one of the rest. */
 const PHONE_SHOWN = 4;
 /**
- * How far the fade reaches in from an overflowing edge. A selected tab is
- * scrolled to clear of it, so its focus ring is never under the fade.
- */
-const FADE_PX = 24;
-
-/**
  * Whether this is a phone-width screen. Read after mount and never in the first
  * render, so the server and the first client render draw the same strip. With no
  * matchMedia (jsdom, some older browsers) every tab stays on screen.
@@ -103,67 +98,6 @@ function usePhoneWidth(): boolean {
     return () => query.removeEventListener("change", update);
   }, []);
   return phone;
-}
-
-interface Overflow {
-  readonly left: boolean;
-  readonly right: boolean;
-}
-
-/**
- * Which edges of a scrolling strip have something cut off. Read on scroll and on
- * resize, so the fade comes and goes with the content, and a strip that fits
- * never shows one.
- */
-function useOverflow(
-  strip: RefObject<HTMLDivElement | null>,
-  layoutKey: string,
-): [Overflow, () => void] {
-  const [overflow, setOverflow] = useState<Overflow>({ left: false, right: false });
-  const measure = useCallback(() => {
-    const el = strip.current;
-    if (el == null) return;
-    const left = el.scrollLeft > 1;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-    setOverflow((was) => (was.left === left && was.right === right ? was : { left, right }));
-  }, [strip]);
-  useEffect(() => {
-    measure();
-    const el = strip.current;
-    if (el == null || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    // A count or a label that grows makes the row wider without resizing the strip,
-    // so each tab is watched as well.
-    for (const child of Array.from(el.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, [strip, measure, layoutKey]);
-  return [overflow, measure];
-}
-
-/**
- * The fade, as a mask on the strip. A mask only paints, so taps go through it
- * to the tab underneath.
- */
-function fadeMask(overflow: Overflow): CSSProperties | undefined {
-  if (!overflow.left && !overflow.right) return undefined;
-  const start = overflow.left ? `transparent 0, #000 ${FADE_PX}px` : "#000 0";
-  const end = overflow.right ? `#000 calc(100% - ${FADE_PX}px), transparent 100%` : "#000 100%";
-  const image = `linear-gradient(to right, ${start}, ${end})`;
-  return { maskImage: image, WebkitMaskImage: image };
-}
-
-/**
- * Scrolls the strip, never the page, until the tab sits clear of the fade. Measured
- * from bounding boxes, so it does not depend on which element is the offset parent.
- */
-function revealTab(strip: HTMLElement, tab: HTMLElement): void {
-  const edges = strip.getBoundingClientRect();
-  const box = tab.getBoundingClientRect();
-  const left = edges.left + FADE_PX;
-  const right = edges.right - FADE_PX;
-  if (box.left < left) strip.scrollLeft -= left - box.left;
-  else if (box.right > right) strip.scrollLeft += box.right - right;
 }
 
 export function Tabs({
@@ -248,7 +182,6 @@ export function Tabs({
       ? tabs.slice(0, PHONE_SHOWN - 1).concat(tabs.slice(picked, picked + 1))
       : tabs.slice(0, PHONE_SHOWN);
   const rest = collapsed ? tabs.filter((tab) => !visible.includes(tab)) : [];
-  const visibleKey = visible.map((tab) => tab.id).join(",");
   const menuId = `${baseId}-more`;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuShown = collapsed && menuOpen;
@@ -280,18 +213,8 @@ export function Tabs({
     if (menuShown) menu.current?.querySelector<HTMLButtonElement>("[role=menuitemradio]")?.focus();
   }, [menuShown]);
 
-  // The open tab is always on screen: a strip wider than a phone scrolls it
-  // into view rather than leaving "you are here" past the edge. The strip
-  // scrolls, never the page. Runs again when the phone layout changes, since
-  // that moves tabs in and out of the strip.
-  const strip = useRef<HTMLDivElement>(null);
-  const [overflow, measure] = useOverflow(strip, visibleKey);
-  useEffect(() => {
-    const track = strip.current;
-    const tab = refs.current.get(active);
-    if (track == null || tab == null) return;
-    revealTab(track, tab);
-  }, [active, collapsed]);
+  // The strip also brings the open tab into view, on load and on each change.
+  const strip = useScrollFade<HTMLDivElement>();
 
   // Once, on arrival: the tab a legacy `?tab=` link names, if the hash does not
   // name one. Read straight from the address, and not written back to it.
@@ -357,17 +280,17 @@ export function Tabs({
     <div>
       <div className={collapsed ? "relative flex items-stretch gap-2" : undefined}>
         <div
-          ref={strip}
+          ref={strip.ref}
           role="tablist"
           aria-label={label}
           onKeyDown={onKeyDown}
           // A tab reached by the keyboard (Tab into the strip, or an arrow) is scrolled
           // clear of the fade, so its focus ring is never under it.
           onFocus={(event) => {
-            if (strip.current != null) revealTab(strip.current, event.target as HTMLElement);
+            const track = strip.ref.current;
+            if (track != null) revealTab(track, event.target as HTMLElement);
           }}
-          onScroll={measure}
-          style={fadeMask(overflow)}
+          style={strip.style}
           className={collapsed ? `${SEGMENT_TRACK_CLASS} min-w-0 flex-1` : SEGMENT_TRACK_CLASS}
         >
           {visible.map((tab) => {

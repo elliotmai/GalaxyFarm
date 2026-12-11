@@ -42,12 +42,23 @@ const PHASE_WORDS = {
   after: "Breeding done",
 } as const;
 
-function day(date: Date): string {
+/**
+ * A day in the farm's zone. The server and the device must write the same text,
+ * so neither may use its own zone (audit A27).
+ */
+export function day(date: Date, timeZone: string): string {
   return new Date(date).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    timeZone,
   });
+}
+
+/** A server read's value with the farm's zone, read alongside it so both come in one read. */
+export interface Zoned<T> {
+  readonly timeZone: string;
+  readonly data: T;
 }
 
 function Block({
@@ -244,19 +255,46 @@ export function BusinessScreen({
   notes,
   showString,
   screens,
+  timeZone,
+  fallbackTimeZone,
 }: {
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly requests: Promise<Read<RequestCounts>>;
-  readonly office: Promise<Read<OfficeView>>;
-  readonly notes: Promise<Read<readonly OfficeNote[]>>;
+  readonly office: Promise<Read<Zoned<OfficeView>>>;
+  readonly notes: Promise<Read<Zoned<readonly OfficeNote[]>>>;
   readonly showString: Promise<Read<ShowStringSummary>>;
   /** How many barn and office screens are paired. Absent: no set-up line. */
   readonly screens?: Promise<Read<number>>;
+  /**
+   * The farm's zone on its own, so the group line gets it even when the office
+   * read fails. Absent: the zone is taken from the office read.
+   */
+  readonly timeZone?: Promise<string>;
+  /**
+   * The zone the group line uses until the farm's is known.
+   * The group is read from the device, so it cannot wait for the server's zone.
+   */
+  readonly fallbackTimeZone: string;
 }) {
   const breeding = useGroup(propertyId, actorId, undefined);
   // Undefined while the device's store is still being read, and when no group runs.
   const group = breeding.loading ? undefined : runningGroup(breeding, new Date());
+
+  // The group is drawn only after the device has read it, never on the server,
+  // so its zone can arrive after the first paint without a hydration mismatch.
+  const [zone, setZone] = useState(fallbackTimeZone);
+  useEffect(() => {
+    let live = true;
+    const farm =
+      timeZone ?? office.then((result) => (result.ok ? result.value.timeZone : undefined));
+    void farm.then((found) => {
+      if (live && found !== undefined) setZone(found);
+    });
+    return () => {
+      live = false;
+    };
+  }, [timeZone, office]);
 
   const [anyFailed, setAnyFailed] = useState(false);
   useEffect(() => {
@@ -296,7 +334,7 @@ export function BusinessScreen({
                 <ServerHint
                   read={office}
                   fallback={tab.hint}
-                  pick={(view) => {
+                  pick={({ data: view }) => {
                     const low = view.tank.filter((line) => line.low).length;
                     return low > 0 ? `${low} running low` : undefined;
                   }}
@@ -340,7 +378,7 @@ export function BusinessScreen({
               <>
                 <p className="text-density text-ink">
                   {group.phase === "before"
-                    ? `Starts ${day(group.startsOn)}`
+                    ? `Starts ${day(group.startsOn, zone)}`
                     : `Day ${group.day}: ${PHASE_WORDS[group.phase]}`}
                 </p>
                 <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -409,7 +447,7 @@ export function BusinessScreen({
             </ServerPanel>
             {/* Its own read: who is coming and going is the office's, not the asks'. */}
             <ServerPanel read={office} what="who is due in and out" reserve="h-10">
-              {(view) =>
+              {({ data: view, timeZone }) =>
                 view.movements.length === 0 ? (
                   <p className="text-density text-muted">
                     Nobody due in or out in the next two weeks.
@@ -425,7 +463,9 @@ export function BusinessScreen({
                           {move.owner} {move.kind === "arriving" ? "drops off" : "picks up"}
                           {move.head > 0 ? `, ${move.head} head` : ""}
                         </span>
-                        <span className="text-density tabular-nums text-muted">{day(move.on)}</span>
+                        <span className="text-density tabular-nums text-muted">
+                          {day(move.on, timeZone)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -436,7 +476,9 @@ export function BusinessScreen({
 
           <Block title="The board">
             <ServerPanel read={notes} what="the board" reserve="h-40">
-              {(list) => <OfficeBoard notes={list} titled={false} />}
+              {({ data: list, timeZone }) => (
+                <OfficeBoard notes={list} timeZone={timeZone} titled={false} />
+              )}
             </ServerPanel>
           </Block>
         </div>

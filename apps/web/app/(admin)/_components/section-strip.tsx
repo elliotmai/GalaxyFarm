@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useScrollFade } from "@galaxy-farm/ui";
 
 import {
   BUSINESS_TABS,
@@ -30,23 +30,6 @@ import type { NavItem } from "@/app/(admin)/_components/nav-groups";
  * it, and so it survives navigation without remounting.
  */
 
-/** Scrolls a strip so its current item is on screen, without moving the page. */
-function useCurrentInView(current: string | undefined) {
-  const track = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const strip = track.current;
-    const here = strip?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (strip == null || here == null) return;
-    const left = here.offsetLeft - strip.offsetLeft;
-    const right = left + here.offsetWidth;
-    if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left - 16);
-    else if (right > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollLeft = right - strip.clientWidth + 16;
-    }
-  }, [current]);
-  return track;
-}
-
 function Strip({
   items,
   current,
@@ -60,10 +43,12 @@ function Strip({
   /** The second level: pills under the underline, never a second underline. */
   readonly quiet?: boolean;
 }) {
-  const track = useCurrentInView(current);
+  // The shared hook fades the strip and scrolls its current link into view.
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
-      ref={track}
+      ref={fade.ref}
+      style={fade.style}
       // A `nav` rather than a tablist: these are links to routes, not panels
       // swapped in place.
       aria-label={label}

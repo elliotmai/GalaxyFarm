@@ -2,7 +2,7 @@
 
 import { CaretRight, PencilSimple } from "@phosphor-icons/react/dist/ssr";
 
-import { TagMark } from "@galaxy-farm/ui";
+import { TagMark, useScrollFade } from "@galaxy-farm/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -117,8 +117,11 @@ export function ChipRow<K extends string>({
   readonly value: K;
   readonly onChange: (key: K) => void;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="group"
       aria-label={label}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"

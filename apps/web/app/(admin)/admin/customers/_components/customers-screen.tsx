@@ -16,6 +16,7 @@ import {
   TextInput,
   useHashSearch,
   useHashTab,
+  useScrollFade,
   useToast,
 } from "@galaxy-farm/ui";
 import {
@@ -285,6 +286,7 @@ export function CustomersScreen({
     if (first !== undefined) firstRow.set(first.contact.id, letter);
   }
 
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <PageBody>
       <PageHeader
@@ -306,6 +308,8 @@ export function CustomersScreen({
       <div
         role="group"
         aria-label="Filter customers"
+        ref={fade.ref}
+        style={fade.style}
         className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"
       >
         {FILTERS.map(({ key, label }) => {

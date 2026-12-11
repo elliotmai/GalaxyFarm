@@ -1,0 +1,201 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ToastProvider } from "@galaxy-farm/ui";
+import type { Ulid } from "@galaxy-farm/core";
+
+/**
+ * One calf on the program, the one-tap writes on her page: a barn step ticked
+ * or unticked (the tick is its own undo, so no toast), and "She is back on the
+ * program", which has an Undo that puts back the day she went home.
+ */
+
+const stored = vi.hoisted(() => ({ current: {} as Record<string, readonly unknown[]> }));
+
+vi.mock("@/lib/local/use-records", () => ({
+  useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+}));
+
+const saved = vi.hoisted(() => ({
+  created: [] as Record<string, unknown>[],
+  updated: [] as { id: string; patch: Record<string, unknown> }[],
+  removed: [] as { id: string; reason: string }[],
+  restored: [] as string[],
+}));
+
+vi.mock("@/lib/local/mutations", () => ({
+  useMutations: () => ({
+    create: async (input: Record<string, unknown>) => {
+      saved.created.push(input);
+      return { ok: true, value: { id: "01ARZ3NDEKTSV4RRFFQ69G5L02", ...input } };
+    },
+    update: async (id: string, patch: Record<string, unknown>) => {
+      saved.updated.push({ id, patch });
+      return { ok: true, value: { id, ...patch } };
+    },
+    remove: async (id: string, reason: string) => {
+      saved.removed.push({ id, reason });
+      return { ok: true, value: {} };
+    },
+    restoreRecord: async (id: string) => {
+      saved.restored.push(id);
+      return { ok: true, value: {} };
+    },
+  }),
+}));
+
+vi.mock("@/app/_components/photo-panel", () => ({ PhotoPanel: () => null }));
+
+const { CalfScreen } = await import("../app/(admin)/admin/glxy/[id]/_components/calf-screen.js");
+
+const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
+const ACTOR = "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid;
+const ENROLLMENT = "01ARZ3NDEKTSV4RRFFQ69G5E01" as Ulid;
+const ANIMAL = "01ARZ3NDEKTSV4RRFFQ69G5A01" as Ulid;
+const TICK = "01ARZ3NDEKTSV4RRFFQ69G5T01" as Ulid;
+
+const base = {
+  propertyId: PROPERTY,
+  createdAt: new Date("2026-01-01"),
+  updatedAt: new Date("2026-01-01"),
+};
+
+/** Noon today, as the screen writes a tick: the barn day is read off it. */
+function noonToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+}
+
+function enrollment(extra: Record<string, unknown> = {}) {
+  return {
+    ...base,
+    id: ENROLLMENT,
+    animalId: ANIMAL,
+    halterColor: "#1f3a5f",
+    startDate: new Date("2026-11-01T12:00:00"),
+    packages: [],
+    active: true,
+    ...extra,
+  };
+}
+
+const CLOVER = {
+  ...base,
+  id: ANIMAL,
+  species: "cattle",
+  name: "Clover",
+  sex: "female",
+  dobIsEstimate: false,
+  status: "active",
+  ownership: "own",
+  safetyLevel: 1,
+  photoKeys: [],
+};
+
+/** The screen as the store holds it now: `stored` is read on every render. */
+function tree() {
+  return (
+    <ToastProvider>
+      <CalfScreen propertyId={PROPERTY} actorId={ACTOR} enrollmentId={ENROLLMENT} />
+    </ToastProvider>
+  );
+}
+
+function view(record: Record<string, unknown>, logs: readonly unknown[] = []) {
+  stored.current = {
+    programEnrollments: [record],
+    animals: [CLOVER],
+    contacts: [],
+    trainingLogs: logs,
+    showEntries: [],
+    cattleProfiles: [],
+    weightRecords: [],
+  };
+  return render(tree());
+}
+
+beforeEach(() => {
+  saved.created = [];
+  saved.updated = [];
+  saved.removed = [];
+  saved.restored = [];
+});
+
+describe("a calf's barn steps", () => {
+  it("ticking a step writes it and says nothing, the tick is its own undo", async () => {
+    const user = userEvent.setup();
+    view(enrollment());
+
+    await user.click(screen.getByRole("button", { name: /Breakfast inside/ }));
+
+    expect(saved.created.at(-1)?.["routineStep"]).toBe("breakfast");
+    expect(screen.queryByText(/ticked/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("tapping a ticked step again takes the tick back off", async () => {
+    const user = userEvent.setup();
+    const tick = {
+      ...base,
+      id: TICK,
+      enrollmentId: ENROLLMENT,
+      loggedOn: noonToday(),
+      activity: "Breakfast inside",
+      milestonesAchieved: [],
+      visibleToOwner: false,
+      routineStep: "breakfast",
+    };
+    view(enrollment(), [tick]);
+
+    await user.click(screen.getByRole("button", { name: /Breakfast inside/ }));
+
+    expect(saved.removed).toEqual([{ id: TICK, reason: "Unticked" }]);
+    expect(saved.created).toEqual([]);
+  });
+});
+
+describe("She is back on the program", () => {
+  it("Undo puts the day she went home and the active flag back", async () => {
+    const user = userEvent.setup();
+    const wentHome = new Date("2026-12-01T12:00:00");
+    const { rerender } = view(enrollment({ active: false, endedOn: wentHome }));
+
+    await user.click(screen.getByRole("button", { name: "She is back on the program" }));
+
+    expect(saved.updated.at(-1)?.patch).toEqual({ active: true, endedOn: undefined });
+
+    // The store now holds what was just written, as it does on a device.
+    stored.current = {
+      ...stored.current,
+      programEnrollments: [enrollment({ active: true, endedOn: undefined })],
+    };
+    rerender(tree());
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(saved.updated.at(-1)).toEqual({
+      id: ENROLLMENT,
+      patch: { active: false, endedOn: wentHome },
+    });
+  });
+
+  it("Undo does not write over a later going-home day", async () => {
+    const user = userEvent.setup();
+    const { rerender } = view(enrollment({ active: false, endedOn: new Date("2026-12-01") }));
+
+    await user.click(screen.getByRole("button", { name: "She is back on the program" }));
+    const writes = saved.updated.length;
+
+    // She goes home again after that, on the tenth.
+    const wentHomeAgain = new Date("2026-12-10T12:00:00");
+    stored.current = {
+      ...stored.current,
+      programEnrollments: [enrollment({ active: false, endedOn: wentHomeAgain })],
+    };
+    rerender(tree());
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(saved.updated.length).toBe(writes);
+    expect(screen.getByText("Changed since, not undone")).toBeTruthy();
+  });
+});

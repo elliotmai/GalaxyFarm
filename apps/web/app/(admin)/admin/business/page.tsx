@@ -2,14 +2,17 @@ import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
 
-import { BusinessScreen } from "@/app/(admin)/admin/business/_components/business-screen";
+import { BusinessScreen, type Zoned } from "@/app/(admin)/admin/business/_components/business-screen";
 import type { Read } from "@/app/(admin)/admin/business/_components/server-panel";
+import { DEFAULT_TIMEZONE } from "@/lib/board-api";
+import { database } from "@/lib/credential-store";
 import { currentActor } from "@/lib/auth";
 import { customersBoard } from "@/lib/customer-flow-store";
 import { withDeadline } from "@/lib/deadline";
 import { listDevices, isPaired, isRevoked } from "@/lib/device-store";
 import { showStringSummary } from "@/lib/glxy-portal-store";
 import { listNotes, officeView } from "@/lib/office-store";
+import { farmTimeZone } from "@/lib/sitter-store";
 
 export const metadata = { title: "Business" };
 export const dynamic = "force-dynamic";
@@ -41,10 +44,30 @@ export default async function BusinessPage() {
       },
     );
 
+  /**
+   * The farm's zone, read alongside the reads below. It never rejects: a farm
+   * whose zone cannot be read is written in the default zone. Every date a
+   * panel prints is written in this zone on the server and on the device.
+   */
+  const timeZone = withDeadline(
+    farmTimeZone(database(), actor.propertyId),
+    "the farm's zone",
+  ).then(
+    (zone) => zone ?? DEFAULT_TIMEZONE,
+    (error: unknown) => {
+      console.error("[business:zone]", error);
+      return DEFAULT_TIMEZONE;
+    },
+  );
+  const zoned = <T,>(read: Promise<T>): Promise<Zoned<T>> =>
+    Promise.all([read, timeZone]).then(([data, zone]) => ({ timeZone: zone, data }));
+
   return (
     <BusinessScreen
       propertyId={actor.propertyId}
       actorId={actor.id}
+      timeZone={timeZone}
+      fallbackTimeZone={DEFAULT_TIMEZONE}
       requests={settle(
         customersBoard(actor.propertyId, now).then((board) => {
           const asks = board.owners.flatMap((owner) => owner.asks);
@@ -55,8 +78,8 @@ export default async function BusinessPage() {
         }),
         "the customers",
       )}
-      office={settle(officeView(actor.propertyId, now), "the office")}
-      notes={settle(listNotes(actor.propertyId), "the board")}
+      office={settle(zoned(officeView(actor.propertyId, now)), "the office")}
+      notes={settle(zoned(listNotes(actor.propertyId)), "the board")}
       showString={settle(showStringSummary(actor.propertyId, now), "the show string")}
       // Only an owner can open Settings, Devices (devices.manage), so the line
       // that points there is handed over only to one.

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { useScrollFade } from "@galaxy-farm/ui";
+
 /**
  * The record-list pieces the cattle screens share (spec §8).
  *
@@ -136,8 +138,11 @@ export function ChipRow({
   readonly label: string;
   readonly children: ReactNode;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="group"
       aria-label={label}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"

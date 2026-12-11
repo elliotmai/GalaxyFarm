@@ -5,7 +5,15 @@ import { useEffect, useMemo, useState } from "react";
 
 import { CaretRight, EnvelopeSimple, Phone, ChatCircleText } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, EmptyState, PageBody, PageHeader, buttonClass, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  EmptyState,
+  PageBody,
+  PageHeader,
+  buttonClass,
+  useScrollFade,
+  useToast,
+} from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
@@ -344,6 +352,9 @@ export function CustomerPage({
   // link lands on it. "To check" exists only when there is something to check.
   const sections = ALL_TABS.filter((key) => key !== "review" || (profile?.reviews.length ?? 0) > 0);
   const [tab, setTab] = useHashTab<Tab>(undefined, sections, "herd");
+  // The tab row scrolls sideways on a phone: it fades the cut side, and brings the
+  // open tab into view on load and on each change (audit A10).
+  const tabStrip = useScrollFade<HTMLDivElement>();
 
   if (contact === undefined || profile === undefined) {
     return (
@@ -569,6 +580,8 @@ export function CustomerPage({
       <div
         role="tablist"
         aria-label="Customer sections"
+        ref={tabStrip.ref}
+        style={tabStrip.style}
         className="-mx-1 flex gap-1 overflow-x-auto border-b border-rule px-1 [scrollbar-width:none]"
       >
         {tabs.map((item) => (

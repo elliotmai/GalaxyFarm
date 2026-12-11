@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 
-import { Button, PlusIcon, StatusChip, type StatusKind, type Tone } from "@galaxy-farm/ui";
+import {
+  Button,
+  PlusIcon,
+  StatusChip,
+  type StatusKind,
+  type Tone,
+  useScrollFade,
+} from "@galaxy-farm/ui";
 
 /**
  * The small parts every Land screen is built from — pastures, the property
@@ -158,8 +165,11 @@ export function ChipGroup({
   readonly onChange: (key: string) => void;
   readonly trailing?: ReactNode;
 }) {
+  const fade = useScrollFade<HTMLDivElement>();
   return (
     <div
+      ref={fade.ref}
+      style={fade.style}
       role="group"
       aria-label={label}
       className="-mx-1 flex items-center gap-1 overflow-x-auto px-1"

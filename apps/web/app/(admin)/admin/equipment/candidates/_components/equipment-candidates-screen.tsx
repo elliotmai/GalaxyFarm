@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   Button,
@@ -87,7 +87,6 @@ export function EquipmentCandidatesScreen({
   readonly actorId: Ulid;
 }) {
   const params = useSearchParams();
-  const router = useRouter();
   const query = { propertyId };
   const { records: all, loading } = useRecords<PurchaseCandidate>("purchaseCandidates", query);
   const { records: allItems } = useRecords<RoadmapItem>("roadmapItems", query);
@@ -112,6 +111,13 @@ export function EquipmentCandidatesScreen({
 
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
+
+  // The candidates as they stand now, for an Undo tapped after something else
+  // changed one.
+  const latestCandidates = useRef(all);
+  useEffect(() => {
+    latestCandidates.current = all;
+  }, [all]);
 
   const [panel, setPanel] = useState<Panel | undefined>();
   /** "", "over", "soon" or "closed" — the chip that is on. */
@@ -214,6 +220,12 @@ export function EquipmentCandidatesScreen({
       return;
     }
 
+    const before: Partial<PurchaseCandidate> = {
+      status: candidate.status,
+      planStatus: candidate.planStatus,
+      realizedAs: candidate.realizedAs,
+      realizedAt: candidate.realizedAt,
+    };
     await api.update(candidate.id, {
       status: "purchased",
       planStatus: "realized",
@@ -225,10 +237,26 @@ export function EquipmentCandidatesScreen({
       message: `Bought. ${candidate.title} is in the fleet.`,
       tone: "success",
       action: {
-        label: "Open it",
-        onAct: () => router.push(`/admin/equipment/${created.value.id}`),
+        label: "Undo",
+        onAct: () => void undoPurchase(candidate.id, created.value.id, before),
       },
     });
+  }
+
+  /**
+   * Takes a purchase back: the machine it made goes to Trash and the candidate
+   * goes back to how it was. Not if the candidate has been changed since.
+   */
+  async function undoPurchase(id: Ulid, machineId: Ulid, before: Partial<PurchaseCandidate>) {
+    const now = latestCandidates.current.find((entry) => entry.id === id);
+    if (now === undefined || now.status !== "purchased" || now.realizedAs !== machineId) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const restored = await api.update(id, before);
+    // crud-guard: allow-unconfirmed — the Undo on the toast for a purchase just made.
+    const removed = await fleetApi.remove(machineId, "Undone");
+    if (!restored.ok || !removed.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   async function setStatus(candidate: PurchaseCandidate, status: CandidateStatus) {
@@ -237,7 +265,13 @@ export function EquipmentCandidatesScreen({
       return;
     }
 
-    await api.update(candidate.id, {
+    // What passing changes, written back as it was if this is undone.
+    const before: Partial<PurchaseCandidate> = {
+      status: candidate.status,
+      planStatus: candidate.planStatus,
+      abandonedReason: candidate.abandonedReason,
+    };
+    const result = await api.update(candidate.id, {
       status,
       // Passing is an ending, and §5.1 wants the ending kept rather than the
       // record thrown away.
@@ -245,11 +279,34 @@ export function EquipmentCandidatesScreen({
         ? { planStatus: "abandoned" as const, abandonedReason: "Passed on it" }
         : {}),
     } as Partial<PurchaseCandidate>);
+    if (!result.ok) {
+      show({ message: "Could not save that", tone: "danger" });
+      return;
+    }
 
     show({
       message: `${candidate.title} · ${status.replace(/_/g, " ")}`,
       tone: status === "passed" || status === "gone" ? "warning" : "success",
+      action: {
+        label: "Undo",
+        onAct: () => void undoStatus(candidate.id, status, before),
+      },
     });
+  }
+
+  /** Puts a candidate's status back, unless it has moved on since the tap. */
+  async function undoStatus(
+    id: Ulid,
+    written: CandidateStatus,
+    before: Partial<PurchaseCandidate>,
+  ) {
+    const now = latestCandidates.current.find((entry) => entry.id === id);
+    if (now === undefined || now.status !== written) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const result = await api.update(id, before);
+    if (!result.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   async function remove(candidate: PurchaseCandidate) {

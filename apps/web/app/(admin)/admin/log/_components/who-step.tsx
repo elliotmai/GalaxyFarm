@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { useMemo, useState } from "react";
 
-import { Button, TextInput } from "@galaxy-farm/ui";
+import { Button, TextInput, useScrollFade } from "@galaxy-farm/ui";
 import {
   type Animal,
   type Contact,
@@ -228,6 +228,7 @@ export function WhoStep({
   }
 
   const count = selected.length;
+  const fade = useScrollFade<HTMLDivElement>();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -247,6 +248,8 @@ export function WhoStep({
           <div
             role="group"
             aria-label="Quick groups"
+            ref={fade.ref}
+            style={fade.style}
             className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0"
           >
             {groups.map((group) => {

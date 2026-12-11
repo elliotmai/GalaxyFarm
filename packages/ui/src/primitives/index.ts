@@ -18,6 +18,7 @@ export * from "./layout.js";
 export * from "./modal.js";
 export * from "./pull-to-refresh.js";
 export * from "./read-state.js";
+export * from "./scroll-fade.js";
 export * from "./search-select.js";
 export * from "./skeleton.js";
 export * from "./status-chip.js";

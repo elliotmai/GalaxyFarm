@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import {
@@ -138,6 +138,12 @@ export function CalfScreen({
       })[0],
     [enrollments, enrollmentId, animals, contacts, logs, today],
   );
+  // The enrollment as it stands now. A toast's Undo is built on the tap, so it
+  // would otherwise write back a day that something later has changed.
+  const latestEnrollment = useRef<ProgramEnrollment | undefined>(undefined);
+  useEffect(() => {
+    latestEnrollment.current = enrollments.find((entry) => entry.id === enrollmentId);
+  }, [enrollments, enrollmentId]);
 
   if (loading) {
     return (
@@ -188,21 +194,27 @@ export function CalfScreen({
   // same ticks the list below shows, so the two cannot disagree.
   const stepsDone = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
 
+  // A tick is its own undo: the step shows as done and a tap on it takes the
+  // tick back, as on the barn screen and the chores card. So there is no
+  // success toast here, and only a failure is said out loud.
   async function toggleStep(key: string) {
     const tick = calf?.ticked.get(key);
-    const result =
-      tick === undefined
-        ? await logMutations.create({
-            enrollmentId,
-            loggedOn: noonToday(),
-            activity: calf?.steps.find((step) => step.key === key)?.label ?? key,
-            milestonesAchieved: [],
-            visibleToOwner: false,
-            routineStep: key,
-          })
-        : // crud-guard: allow-unconfirmed — an untick; tapping again puts it back, like the barn board
-          await logMutations.remove(tick.id, "Unticked");
-    if (!result.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+    if (tick === undefined) {
+      const label = calf?.steps.find((step) => step.key === key)?.label ?? key;
+      const made = await logMutations.create({
+        enrollmentId,
+        loggedOn: noonToday(),
+        activity: label,
+        milestonesAchieved: [],
+        visibleToOwner: false,
+        routineStep: key,
+      });
+      if (!made.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+      return;
+    }
+    // crud-guard: allow-unconfirmed — an untick; tapping the step again puts it back.
+    const removed = await logMutations.remove(tick.id, "Unticked");
+    if (!removed.ok) show({ message: "That tick could not be saved.", tone: "danger" });
   }
 
   async function saveDetails(values: EnrollValues): Promise<string | undefined> {
@@ -232,7 +244,33 @@ export function CalfScreen({
       active: true,
       endedOn: undefined,
     });
-    if (!result.ok) show({ message: "That could not be saved.", tone: "danger" });
+    if (!result.ok) {
+      show({ message: "That could not be saved.", tone: "danger" });
+      return;
+    }
+    // Undo puts back the day she went home and the active flag as they were.
+    const before = { active: enrollment.active, endedOn: enrollment.endedOn };
+    show({
+      message: "She is back on the program",
+      tone: "success",
+      action: { label: "Undo", onAct: () => void undoBackOn(before) },
+    });
+  }
+
+  /**
+   * Puts the going-home day back, but only while she is still back on the
+   * program. If she has gone home since, that later day is the true one and
+   * this says so rather than writing over it.
+   */
+  async function undoBackOn(before: Pick<ProgramEnrollment, "active" | "endedOn">) {
+    const now = latestEnrollment.current;
+    if (now === undefined) return;
+    if (now.active !== true || now.endedOn !== undefined) {
+      show({ message: "Changed since, not undone", tone: "warning" });
+      return;
+    }
+    const result = await enrollMutations.update(enrollment.id, before);
+    if (!result.ok) show({ message: "Could not save that", tone: "danger" });
   }
 
   return (

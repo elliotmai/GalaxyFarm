@@ -10,6 +10,8 @@ import type { OfficeNote } from "@/lib/office-store";
 export interface OfficeNotes {
   readonly notes: readonly OfficeNote[];
   readonly unavailable: boolean;
+  /** The farm's zone, so note times read the same on the server and the device. */
+  readonly timeZone?: string | undefined;
 }
 
 /**
@@ -87,7 +89,12 @@ function Board({ notes, open }: { readonly notes: Promise<OfficeNotes>; readonly
         </span>
       </summary>
       <div className="pt-3">
-        <OfficeBoard notes={board.notes} unavailable={board.unavailable} titled={false} />
+        <OfficeBoard
+          notes={board.notes}
+          unavailable={board.unavailable}
+          titled={false}
+          timeZone={board.timeZone}
+        />
       </div>
     </details>
   );

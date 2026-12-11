@@ -43,12 +43,16 @@ const quiet = (overrides: Partial<Business> = {}) => (
   <BusinessScreen
     propertyId={PROPERTY}
     actorId={ACTOR}
+    fallbackTimeZone="America/Chicago"
     requests={landed({ ok: true as const, value: { toContact: 0, ready: 0 } })}
     office={landed({
       ok: true as const,
-      value: { tank: [], straws: 0, movements: [], groups: [] },
+      value: {
+        timeZone: "America/Chicago",
+        data: { tank: [], straws: 0, movements: [], groups: [] },
+      },
     })}
-    notes={landed({ ok: true as const, value: [] })}
+    notes={landed({ ok: true as const, value: { timeZone: "America/Chicago", data: [] } })}
     showString={landed({
       ok: true as const,
       value: { onProgram: 0, customers: 0, running: 0, stepsToday: 0, doneToday: 0 },
