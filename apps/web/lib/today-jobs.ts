@@ -4,6 +4,7 @@ import {
   dayKey,
   isOnProperty,
   openAssignments,
+  startOfDay,
   type Animal,
   type CalendarEntry,
   type ChoreEntry,
@@ -121,9 +122,22 @@ export function jobsByPlace(sheet: readonly ChoreEntry[], context: PlaceContext)
   };
 }
 
+/** "Left from yesterday" when that is true of all of it; "Left over" when some of it is older. */
+export function leftoverTitle(entries: readonly ChoreEntry[], now: Date): string {
+  const yesterday = addCalendarDays(startOfDay(now), -1);
+  return entries.every((entry) => entry.dueAt >= yesterday) ? "Left from yesterday" : "Left over";
+}
+
 /** Whether the small plan draws this zone: on the place, in use, and outlined. */
 export function isDrawn(zone: Zone): boolean {
   return isOnProperty(zone) && zone.active && zone.boundary !== undefined;
+}
+
+/** Where a place shows on the plan: itself when it is outlined, else the nearest outlined place that holds it. */
+export function drawnPlace(id: Ulid | undefined, zones: readonly Zone[]): Ulid | undefined {
+  if (id === undefined) return undefined;
+  const chain = [zones.find((zone) => zone.id === id), ...ancestorsOf(zones, id)];
+  return chain.find((zone) => zone !== undefined && isDrawn(zone))?.id;
 }
 
 /**
@@ -134,12 +148,7 @@ export function isDrawn(zone: Zone): boolean {
  * plan. A job at a place the plan cannot show is not marked at all.
  */
 export function latePlaces(jobs: JobsByPlace, context: PlaceContext): Map<Ulid, number> {
-  const zoneById = new Map(context.zones.map((zone) => [zone.id, zone]));
-  const drawn = (id: Ulid | undefined): Ulid | undefined => {
-    if (id === undefined) return undefined;
-    const chain = [zoneById.get(id), ...ancestorsOf(context.zones, id)];
-    return chain.find((zone) => zone !== undefined && isDrawn(zone))?.id;
-  };
+  const drawn = (id: Ulid | undefined) => drawnPlace(id, context.zones);
 
   const late = [
     ...jobs.leftover,

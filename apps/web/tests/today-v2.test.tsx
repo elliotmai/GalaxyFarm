@@ -433,7 +433,7 @@ describe("what is late, in the lines around the jobs", () => {
 
     expect(screen.getByRole("link", { name: /Late at Coop/ })).toHaveAttribute(
       "href",
-      "/admin/map",
+      "/admin/farm",
     );
     expect(container.querySelectorAll("[data-mark]")).toHaveLength(1);
   });

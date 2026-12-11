@@ -79,8 +79,13 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
   const outdoors = live.filter((zone) => !zone.indoor);
   const indoors = live.filter((zone) => zone.indoor);
 
-  // The one place picked: a zone id, or NONE.
-  const [picked, setPicked] = useState(KEEP);
+  // The one place picked: a zone id, or NONE. A move opened from a place's page
+  // (`?to=`) starts on that place; one that is not a live place picks nothing.
+  const [picked, setPicked] = useState(() =>
+    typeof window === "undefined"
+      ? KEEP
+      : (new URLSearchParams(window.location.search).get("to") ?? KEEP),
+  );
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

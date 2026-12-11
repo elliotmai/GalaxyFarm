@@ -138,7 +138,7 @@ describe("the top of Today", () => {
     const { container } = dashboard(document.createElement("div"));
     const plan = container.querySelector('svg[aria-label="Plan of the place"]');
     expect(plan?.querySelectorAll("path[data-zone]")).toHaveLength(1);
-    expect(plan?.closest("a")?.getAttribute("href")).toBe("/admin/map");
+    expect(plan?.closest("a")?.getAttribute("href")).toBe("/admin/farm");
     expect(plan?.closest("a")?.textContent).toBe("Nothing late on the place");
   });
 });

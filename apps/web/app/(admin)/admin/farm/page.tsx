@@ -1,79 +1,22 @@
-import Link from "next/link";
-import {
-  CaretRight,
-  Circle,
-  CurrencyDollar,
-  Grains,
-  Plant,
-  PottedPlant,
-  Tractor,
-} from "@phosphor-icons/react/dist/ssr";
-import type { Icon } from "@phosphor-icons/react";
+import { redirect } from "next/navigation";
 
-import { PageBody, PageHeader } from "@galaxy-farm/ui";
-
-import { NAV } from "@/app/(admin)/_components/nav-groups";
+import { PlacesScreen } from "@/app/(admin)/admin/farm/_components/places-screen";
+import { currentActor } from "@/lib/auth";
 
 export const metadata = { title: "Places" };
 
 /**
- * The Farm room (spec §7; Eli, 2026-12-01): the land and what the place runs
- * on, one card each. A hay field, a second garden or a new barn joins as a
- * card here, never as a new tab.
+ * Places (spec §7; look K4): the plan of the farm with a head count on every
+ * pasture and pen, every place as a line under it, the machines, and what the
+ * place runs on.
  *
- * Drawn from the Farm room in `nav-groups.ts`, so the cards and the nav cannot
- * drift apart.
+ * The address stays `/admin/farm`, the room this has always been. The server
+ * only establishes who is asking; everything drawn is read from the device's
+ * own store, so the tab opens the same with no signal (§4.2).
  */
+export default async function FarmPage() {
+  const actor = await currentActor();
+  if (actor === undefined) redirect("/login?next=/admin/farm");
 
-const HINTS: Readonly<Record<string, string>> = {
-  "/admin/pastures": "Who is in each pen, water, and what was seeded. The map is one tap in.",
-  "/admin/feed": "What is on hand, how long it lasts, what each pen is fed, and the shelf.",
-  "/admin/equipment": "Tractors and trailers, service by hours or by date.",
-  "/admin/garden": "Today's jobs, the beds, the seed box, the pantry and the layout.",
-  "/admin/reports": "What the place spent and sold, by month and by year.",
-};
-
-const ICONS: Readonly<Record<string, Icon>> = {
-  "/admin/pastures": Plant,
-  "/admin/feed": Grains,
-  "/admin/equipment": Tractor,
-  "/admin/garden": PottedPlant,
-  "/admin/reports": CurrencyDollar,
-};
-
-export default function FarmPage() {
-  const sections = NAV.find((room) => room.href === "/admin/farm")?.sections ?? [];
-
-  return (
-    <PageBody>
-      <PageHeader title="Places" />
-      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {sections.map((section) => {
-          const Glyph = ICONS[section.href] ?? Circle;
-          return (
-            <li key={section.href} className="flex">
-              <Link
-                href={section.href}
-                prefetch
-                className="flex w-full items-center gap-3.5 rounded-density border border-rule bg-panel p-3.5 shadow-card transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action active:scale-[0.98]"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-density bg-raised text-action">
-                  <Glyph aria-hidden size={26} weight="duotone" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-heading text-lg font-semibold leading-tight text-ink">
-                    {section.label}
-                  </span>
-                  {HINTS[section.href] === undefined ? null : (
-                    <span className="text-sm leading-snug text-muted">{HINTS[section.href]}</span>
-                  )}
-                </span>
-                <CaretRight aria-hidden size={20} className="shrink-0 text-muted" />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </PageBody>
-  );
+  return <PlacesScreen propertyId={actor.propertyId} actorId={actor.id} />;
 }

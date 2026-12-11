@@ -92,6 +92,7 @@ export const OWNER_RECORD_PREFIXES = [
   "/admin/cattle/",
   "/admin/chickens/flock/",
   "/admin/equipment/",
+  "/admin/farm/",
   "/admin/glxy/",
   "/admin/horses/",
   "/admin/pets/",

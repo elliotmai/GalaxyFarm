@@ -33,7 +33,6 @@ import {
   encodeUlid,
   isOnFarm,
   moveToZone,
-  surnameOf,
   zoneAssignmentSchema,
   type Animal,
   type AnimalStatus,
@@ -84,7 +83,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { animalHref, animalTitle } from "@/lib/animal-slug";
 import { groupByPlace } from "@/lib/herd-places";
-import { UNKNOWN_OWNER, ownerSwatch, ownerSwatches } from "@/lib/owner-color";
+import { ownerBands } from "@/lib/owner-color";
 import { TagTile } from "@/app/_components/tag-tile";
 import { labelerFor } from "@/lib/cattle-names";
 import { calvesHere, presentCowIds } from "@/lib/customer-calves";
@@ -350,31 +349,7 @@ export function HerdScreen({
         "Owner not recorded")
       : undefined;
   // The band on a customer's tag: her owner's last name, in that owner's color.
-  const contactById = useMemo(
-    () => new Map(contacts.map((contact) => [contact.id, contact] as const)),
-    [contacts],
-  );
-  const ownerColors = useMemo(
-    () =>
-      ownerSwatches(
-        allCattle
-          .filter((animal) => isTheirs(animal) && isOnFarm(animal))
-          .flatMap((animal) => (animal.ownerId === undefined ? [] : [animal.ownerId as string])),
-      ),
-    [allCattle],
-  );
-  const bandOf = (animal: Animal) => {
-    if (!isTheirs(animal)) return undefined;
-    const contact = animal.ownerId === undefined ? undefined : contactById.get(animal.ownerId);
-    // No owner on her record, or an owner whose contact is gone: said, not guessed.
-    if (animal.ownerId === undefined) return { name: "No owner", swatch: UNKNOWN_OWNER };
-    if (contact === undefined) return { name: "Not on file", swatch: UNKNOWN_OWNER };
-    return {
-      name: surnameOf(contact),
-      // One found by a search after she has left has no color among those here.
-      swatch: ownerColors.get(animal.ownerId) ?? ownerSwatch(animal.ownerId),
-    };
-  };
+  const bandOf = useMemo(() => ownerBands(allCattle, contacts), [allCattle, contacts]);
   const theirsOnFarm = allCattle.filter((animal) => isTheirs(animal) && isOnFarm(animal)).length;
   const oursOnFarm = allCattle.filter((animal) => !isTheirs(animal) && isOnFarm(animal)).length;
 

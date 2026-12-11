@@ -253,6 +253,7 @@ export type JobWhere = (entry: ChoreEntry) => string | undefined;
 export function JobList({
   id,
   title,
+  heading: Heading = "h3",
   open,
   done,
   tone,
@@ -264,6 +265,8 @@ export function JobList({
 }: {
   readonly id: string;
   readonly title: string;
+  /** The heading's level, for a page where the list sits right under the title. */
+  readonly heading?: "h2" | "h3";
   readonly open: readonly ChoreEntry[];
   readonly done: readonly ChoreEntry[];
   /** "late" for what was left from an earlier day: the heading and its rows read in red. */
@@ -420,14 +423,14 @@ export function JobList({
   return (
     <section aria-labelledby={id} data-place={id} className="flex min-w-0 flex-col gap-2">
       <div className="flex min-h-7 items-baseline justify-between gap-3">
-        <h3
+        <Heading
           id={id}
           className={`font-heading text-lg font-bold ${
             tone === "late" ? "text-danger" : open.length === 0 ? "text-muted" : "text-ink"
           }`}
         >
           {title}
-        </h3>
+        </Heading>
         {open.length === 0 ? (
           fold
         ) : (

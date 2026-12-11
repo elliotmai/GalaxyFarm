@@ -1,3 +1,5 @@
+import { isOnFarm, surnameOf, type Animal, type Contact } from "@galaxy-farm/core";
+
 /**
  * An owner's color, for the band on a customer's ear tag (look K3).
  *
@@ -57,4 +59,42 @@ export function ownerSwatches(ownerIds: Iterable<string>): Map<string, OwnerSwat
     colors.set(ownerId, OWNER_SWATCHES[slot] as OwnerSwatch);
   }
   return colors;
+}
+
+/** What a customer's tag carries along its foot: the owner's last name, in that owner's color. */
+export interface OwnerBand {
+  readonly name: string;
+  readonly swatch: OwnerSwatch;
+}
+
+/**
+ * The band for each customer's cow, worked out once for a whole herd so one
+ * owner is one color on every screen that draws them. Our own cattle have no
+ * band. No owner on her record, or an owner whose contact is gone, is said and
+ * not guessed.
+ */
+export function ownerBands(
+  cattle: readonly Animal[],
+  contacts: readonly Contact[],
+): (animal: Animal | undefined) => OwnerBand | undefined {
+  const contactById = new Map(contacts.map((contact) => [contact.id, contact] as const));
+  // The owners whose cattle are here now are the ones kept apart.
+  const colors = ownerSwatches(
+    cattle.flatMap((animal) =>
+      animal.ownership === "client" && isOnFarm(animal) && animal.ownerId !== undefined
+        ? [animal.ownerId as string]
+        : [],
+    ),
+  );
+  return (animal) => {
+    if (animal === undefined || animal.ownership !== "client") return undefined;
+    if (animal.ownerId === undefined) return { name: "No owner", swatch: UNKNOWN_OWNER };
+    const contact = contactById.get(animal.ownerId);
+    if (contact === undefined) return { name: "Not on file", swatch: UNKNOWN_OWNER };
+    return {
+      name: surnameOf(contact),
+      // One found by a search after she has left has no color among those here.
+      swatch: colors.get(animal.ownerId) ?? ownerSwatch(animal.ownerId),
+    };
+  };
 }

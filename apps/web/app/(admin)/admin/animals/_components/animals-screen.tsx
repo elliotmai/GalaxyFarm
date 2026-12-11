@@ -23,8 +23,6 @@ import { useLegacyQuery } from "@/lib/use-hash-state";
 import type { Icon } from "@phosphor-icons/react";
 
 import {
-  isOnFarm,
-  surnameOf,
   type Animal,
   type Contact,
   type Ulid,
@@ -50,7 +48,7 @@ import {
 } from "@/app/(admin)/admin/animals/_components/animal-entries";
 import { AnimalTile } from "@/app/(admin)/admin/animals/_components/animal-tile";
 import { ViewToggle, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
-import { UNKNOWN_OWNER, ownerSwatch, ownerSwatches } from "@/lib/owner-color";
+import { ownerBands } from "@/lib/owner-color";
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
 import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
@@ -251,33 +249,11 @@ export function AnimalsScreen({
       ),
     [animals],
   );
-  const contactById = useMemo(
-    () => new Map(contacts.map((contact) => [contact.id, contact] as const)),
-    [contacts],
+  // The same pick the cattle page makes, so an owner is one color on both.
+  const bandOf = useMemo(
+    () => ownerBands([...cattleById.values()], contacts),
+    [cattleById, contacts],
   );
-  const ownerColors = useMemo(
-    () =>
-      ownerSwatches(
-        // The owners whose cattle are here now, as the cattle page picks them, so an owner is one color on both.
-        [...cattleById.values()].flatMap((animal) =>
-          animal.ownership === "client" && isOnFarm(animal) && animal.ownerId !== undefined
-            ? [animal.ownerId as string]
-            : [],
-        ),
-      ),
-    [cattleById],
-  );
-  const bandOf = (animal: Animal | undefined) => {
-    if (animal === undefined || animal.ownership !== "client") return undefined;
-    const contact = animal.ownerId === undefined ? undefined : contactById.get(animal.ownerId);
-    if (animal.ownerId === undefined) return { name: "No owner", swatch: UNKNOWN_OWNER };
-    return contact === undefined
-      ? { name: "Not on file", swatch: UNKNOWN_OWNER }
-      : {
-          name: surnameOf(contact),
-          swatch: ownerColors.get(animal.ownerId) ?? ownerSwatch(animal.ownerId),
-        };
-  };
   const facts = viewFacts(view, zones, classes);
 
   // On a species page the chips are its classes, counted before the search.

@@ -3,7 +3,6 @@
 import {
   Baby,
   CalendarCheck,
-  CaretRight,
   CloudArrowUp,
   Cow,
   Envelope,
@@ -17,24 +16,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
-import {
-  buttonClass,
-  CardGrid,
-  EmptyState,
-  PageBody,
-  PageHeader,
-  Pill,
-  RecordCard,
-  SafetyBadge,
-  SkeletonScreen,
-  StatRow,
-  Tile,
-  AnimalFace,
-  faceOf,
-} from "@galaxy-farm/ui";
+import { buttonClass, EmptyState, PageBody, PageHeader, SkeletonScreen } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
-  effectiveSafetyLevel,
   frostRisk,
   projectEvents,
   startOfDay,
@@ -42,7 +26,6 @@ import {
   type Animal,
   type AnimalLabel,
   type ChoreEntry,
-  type SafetyLevel,
   type WatchSettings,
   type Ulid,
   type Zone,
@@ -97,6 +80,7 @@ import {
   ELSEWHERE,
   jobsByPlace,
   latePlaces,
+  leftoverTitle,
   weekAhead,
   type JobsByPlace,
   type WeekDay,
@@ -115,10 +99,11 @@ import { jumpTo } from "@/lib/jump";
  * red, finished jobs folded to one gray line. The rest of the week is listed
  * under that.
  *
- * Everything here is derived from records rather than entered — the pen board
- * from assignments, the effective safety level from the animals standing in a
- * zone, the freeze list from which tanks lack heaters. §2: derive, don't
- * duplicate.
+ * Everything here is derived from records rather than entered: where a job
+ * happens from where its animal stands, the freeze list from which tanks lack
+ * heaters. §2: derive, don't duplicate. Who is standing where, with each
+ * place's handling level, is the Places tab (look K4); the small plan here is
+ * the way to it.
  *
  * Reads come from the device's store, so this renders at the same speed with
  * no signal as with five bars.
@@ -525,8 +510,7 @@ function Today({
   const [focus] = useTodayFocus({ immediate: true });
 
   // Pens hold stock, not pets (§5.8). A dog with a placement behind him — a
-  // mis-drag on the property map writes one — must not put a pen "in use" or
-  // hand it his handling level on the board below.
+  // mis-drag on the property map writes one — must not file his jobs under a pen.
   const placements = penAssignments(assignments, animals);
 
   // Covers, ice and the garden are chores now, on this list and the kiosk's;
@@ -671,20 +655,12 @@ function Today({
       ) : null}
 
       <WeekList week={week} />
-
-      <AroundThePlace zones={zones} animals={animals} placements={placements} label={label} />
     </PageBody>
   );
 }
 
 /** How many days the strip across the top and the list under the jobs cover, today included. */
 const WEEK_DAYS = 7;
-
-/** "Left from yesterday" when that is true of all of it; "Left over" when some of it is older. */
-function leftoverTitle(entries: readonly ChoreEntry[], now: Date): string {
-  const yesterday = addCalendarDays(startOfDay(now), -1);
-  return entries.every((entry) => entry.dueAt >= yesterday) ? "Left from yesterday" : "Left over";
-}
 
 /**
  * The day's jobs under the place they happen (lib/today-jobs.ts), on the same
@@ -1138,7 +1114,7 @@ function PlanCard({
 
   return (
     <Link
-      href="/admin/map"
+      href="/admin/farm"
       className="flex min-w-0 items-stretch overflow-hidden rounded-density border border-rule bg-panel hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:flex-col"
     >
       {/* Beside its words on a phone, so the plan costs one short row; over them on a laptop. */}
@@ -1156,171 +1132,5 @@ function PlanCard({
         {caption}
       </span>
     </Link>
-  );
-}
-
-/**
- * Standing facts, folded shut at the foot of the page.
- *
- * Not today's work, so not on today's screen unless asked for: the counts
- * somebody repeats on the phone and who is standing in which pen. Kept as one
- * quiet fold rather than dropped, because nothing else in the app puts the
- * pen board's effective safety levels side by side.
- */
-function AroundThePlace({
-  zones,
-  animals,
-  placements,
-  label,
-}: {
-  readonly zones: readonly Zone[];
-  readonly animals: readonly Animal[];
-  readonly placements: readonly ZoneAssignment[];
-  readonly label: AnimalLabel;
-}) {
-  const inUse = new Set(placements.filter((a) => a.periodTo === undefined).map((a) => a.zoneId))
-    .size;
-
-  return (
-    <details className="group rounded-density border border-rule bg-panel">
-      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-2 font-semibold text-ink">
-          <CaretRight
-            aria-hidden
-            size={16}
-            weight="bold"
-            className="text-muted transition-transform group-open:rotate-90"
-          />
-          Around the place
-        </span>
-        <span className="text-sm text-muted">{inUse} in use</span>
-      </summary>
-
-      <div className="flex flex-col gap-density border-t border-rule p-density">
-        <StatRow>
-          {/*
-            Cattle, not every animal on the place. One Animal model serves every
-            species (§2), so the unfiltered list is the herd plus the flock, the
-            dogs and the horses — and a tile labeled "Cattle" that counts the
-            hens is wrong in the quietest possible way.
-          */}
-          <Tile
-            label="Cattle"
-            value={animals.filter((a) => a.species === "cattle" && a.status === "active").length}
-            tone="identity"
-          />
-          <Tile
-            label="Pens in use"
-            value={inUse}
-            hint={`of ${zones.filter((z) => z.active).length} active`}
-          />
-          <Tile label="Zones resting" value={zones.filter((z) => z.resting).length} tone="calm" />
-        </StatRow>
-
-        <PenBoard zones={zones} animals={animals} assignments={placements} label={label} />
-      </div>
-    </details>
-  );
-}
-
-interface PenRow {
-  readonly zone: Zone;
-  readonly occupants: readonly Animal[];
-  readonly safety: SafetyLevel;
-}
-
-/**
- * Who is where, and how careful to be.
- *
- * Cards rather than a table (§8). A table is the right shape for comparing
- * forty rows on one number; this is nine pens where the question is "what is
- * in this one and do I need to be careful", which is three facts about each
- * and no comparison at all. The accent edge carries the safety level, so a pen
- * holding a fresh cow is findable by color before anybody reads a word.
- *
- * The safety shown is the *effective* level — the higher of the zone's own
- * baseline and whatever is standing in it. A quiet pen holding a fresh cow is
- * not a quiet pen, and a board that showed the baseline would say it was.
- */
-function PenBoard({
-  zones,
-  animals,
-  assignments,
-  label,
-}: {
-  readonly zones: readonly Zone[];
-  readonly animals: readonly Animal[];
-  readonly assignments: readonly ZoneAssignment[];
-  readonly label: AnimalLabel;
-}) {
-  const byId = new Map(animals.map((animal) => [animal.id, animal]));
-
-  const rows: PenRow[] = zones
-    // An area is not a place — it is North, holding four pens — so it must not
-    // sit on the board as an empty card among them. Same reason
-    // `working_facility` exists: the board is what is standing where, and a
-    // row nothing can stand in is a row that trains people to skim it.
-    .filter((zone) => zone.active && zone.type !== "area")
-    .map((zone) => {
-      // The open assignment is the current one — a closed period is history,
-      // and history is never overwritten (§5.1).
-      const occupants = assignments
-        .filter((a) => a.zoneId === zone.id && a.periodTo === undefined)
-        .map((a) => byId.get(a.animalId))
-        .filter((animal): animal is Animal => animal !== undefined);
-
-      return {
-        zone,
-        occupants,
-        safety: effectiveSafetyLevel(
-          zone.baselineSafetyLevel,
-          occupants.map((animal) => animal.safetyLevel),
-        ),
-      };
-    });
-
-  return (
-    <CardGrid columns={3}>
-      {rows.map((row) => {
-        const raised = row.safety > row.zone.baselineSafetyLevel;
-
-        return (
-          <RecordCard
-            key={row.zone.id}
-            title={row.zone.name}
-            subtitle={row.zone.resting ? "Resting" : row.zone.indoor ? "Indoor" : undefined}
-            // Level 3 and up is the point at which somebody should not walk
-            // in without thinking, so that is where the card turns.
-            tone={row.safety >= 4 ? "danger" : row.safety >= 3 ? "identity" : "calm"}
-            actions={
-              <SafetyBadge
-                level={row.safety}
-                size="default"
-                {...(raised ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") } : {})}
-              />
-            }
-            meta={
-              row.occupants.length === 0 ? (
-                <Pill>Empty</Pill>
-              ) : (
-                row.occupants.map((animal) => (
-                  <span
-                    key={animal.id}
-                    className={`inline-flex items-center gap-2 rounded-density border py-0.5 pl-0.5 pr-3 text-sm ${
-                      animal.safetyLevel >= 3
-                        ? "border-danger font-semibold text-danger"
-                        : "border-rule text-ink"
-                    }`}
-                  >
-                    <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
-                    {label(animal)}
-                  </span>
-                ))
-              )
-            }
-          />
-        );
-      })}
-    </CardGrid>
   );
 }
