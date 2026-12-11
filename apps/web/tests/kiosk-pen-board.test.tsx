@@ -134,7 +134,10 @@ describe("Pen Board", () => {
   });
 
   it("puts her back and says why when the farm refuses the move", async () => {
-    actions.moveKioskAnimal.mockResolvedValue({ ok: false, error: "This screen has been unpaired." });
+    actions.moveKioskAnimal.mockResolvedValue({
+      ok: false,
+      error: "This screen has been unpaired.",
+    });
     render(
       <ToastProvider>
         <PenBoardScreen propertyId={PROPERTY} />

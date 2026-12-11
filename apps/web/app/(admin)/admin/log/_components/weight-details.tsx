@@ -125,9 +125,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       >
         {animals.map((animal, index) => (
           <li key={animal.id} className="flex items-center gap-3 px-3.5 py-2">
-            <span className="min-w-0 flex-1 truncate font-medium text-ink">
-              {label(animal)}
-            </span>
+            <span className="min-w-0 flex-1 truncate font-medium text-ink">{label(animal)}</span>
             <span className="w-32 shrink-0">
               <TextInput
                 label={`Weight of ${label(animal)} (lb)`}

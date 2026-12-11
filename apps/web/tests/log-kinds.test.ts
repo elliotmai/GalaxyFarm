@@ -181,7 +181,9 @@ describe("who each kind is for (audit A17)", () => {
       const offered = (Object.keys(herd) as Name[]).filter((name) =>
         eligible(kind, herd[name], NOW),
       );
-      expect(offered, kind).toEqual((Object.keys(herd) as Name[]).filter((n) => table[kind].includes(n)));
+      expect(offered, kind).toEqual(
+        (Object.keys(herd) as Name[]).filter((n) => table[kind].includes(n)),
+      );
     }
   });
 

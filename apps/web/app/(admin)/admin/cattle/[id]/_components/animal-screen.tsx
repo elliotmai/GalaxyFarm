@@ -108,11 +108,7 @@ import { HerdPanels } from "@/app/(admin)/admin/cattle/[id]/_components/herd-pan
 import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genetics-panel";
 import { ageLabel, flagFor } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { PhotoPanel } from "@/app/_components/photo-panel";
-import {
-  CATTLE_SECTION_SEGMENTS,
-  animalHref,
-  resolveAnimalSlug,
-} from "@/lib/animal-slug";
+import { CATTLE_SECTION_SEGMENTS, animalHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
 import { useHashTab, useHashValue } from "@/lib/use-hash-state";
 import { useMutations } from "@/lib/local/mutations";

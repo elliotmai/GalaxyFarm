@@ -50,9 +50,8 @@ vi.mock("@/lib/invoicing", () => ({
   }),
 }));
 
-const { InvoiceBuilder } = await import(
-  "../app/(admin)/admin/customers/[id]/_components/invoice-builder.js"
-);
+const { InvoiceBuilder } =
+  await import("../app/(admin)/admin/customers/[id]/_components/invoice-builder.js");
 
 function pastBill(): GroupInvoice {
   return {

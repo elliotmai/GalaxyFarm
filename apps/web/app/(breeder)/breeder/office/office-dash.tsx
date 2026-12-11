@@ -1184,13 +1184,7 @@ function stateOf(cow: BreederCow): { readonly kind: StatusKind; readonly label: 
  * under it; ours lead with our name. Never "Theirs": with no owner on file the
  * tag is the line.
  */
-function RosterTile({
-  cow,
-  onPick,
-}: {
-  readonly cow: BreederCow;
-  readonly onPick: () => void;
-}) {
+function RosterTile({ cow, onPick }: { readonly cow: BreederCow; readonly onPick: () => void }) {
   const state = stateOf(cow);
   const hasOwner = !cow.ours && cow.owner !== undefined && cow.owner !== "";
   return (

@@ -158,7 +158,11 @@ describe("the one Add chore form", () => {
     await user.click(screen.getByRole("button", { name: "Add chore" }));
 
     expect(made.current["choreTemplates"]).toEqual([
-      expect.objectContaining({ title: "Check the water", recurrence: "daily", recurrenceDays: [] }),
+      expect.objectContaining({
+        title: "Check the water",
+        recurrence: "daily",
+        recurrenceDays: [],
+      }),
     ]);
   });
 
@@ -173,7 +177,11 @@ describe("the one Add chore form", () => {
     await user.click(screen.getByRole("button", { name: "Add chore" }));
 
     expect(made.current["choreTemplates"]).toEqual([
-      expect.objectContaining({ title: "Rake the yard", recurrence: "monthly", recurrenceDays: [15] }),
+      expect.objectContaining({
+        title: "Rake the yard",
+        recurrence: "monthly",
+        recurrenceDays: [15],
+      }),
     ]);
   });
 

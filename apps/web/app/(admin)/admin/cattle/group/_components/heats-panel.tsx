@@ -28,13 +28,7 @@ import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import type { BreederStraw } from "@/lib/breeder-store";
 
-import {
-  formatTime,
-  fromDateTimeInput,
-  ownerCowLabel,
-  TAG_TILE,
-  tagDetailIn,
-} from "./format";
+import { formatTime, fromDateTimeInput, ownerCowLabel, TAG_TILE, tagDetailIn } from "./format";
 import { heatReport } from "./heat-report";
 import type { BredChoice, GroupApi, HeatKind } from "./use-group";
 

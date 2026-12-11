@@ -471,9 +471,7 @@ function SearchPalette({
         )
       ) : sections.length === 0 && results.departed.length === 0 ? (
         <p role="status" className="text-sm text-muted">
-          {reading
-            ? "Looking on this device…"
-            : `Nothing on this device is called “${words}”.`}
+          {reading ? "Looking on this device…" : `Nothing on this device is called “${words}”.`}
         </p>
       ) : (
         <div className="flex flex-col gap-4">

@@ -9,7 +9,11 @@ import type { Ulid } from "@galaxy-farm/core";
  */
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
-const base = { propertyId: PROPERTY, createdAt: new Date(2026, 0, 1), updatedAt: new Date(2026, 0, 1) };
+const base = {
+  propertyId: PROPERTY,
+  createdAt: new Date(2026, 0, 1),
+  updatedAt: new Date(2026, 0, 1),
+};
 
 const at = (daysAhead: number, hour: number) => {
   const date = new Date();
@@ -20,7 +24,13 @@ const at = (daysAhead: number, hour: number) => {
 
 const RECORDS: Readonly<Record<string, readonly unknown[]>> = {
   calendarEvents: [
-    { ...base, id: "01ARZ3NDEKTSV4RRFFQ69G5E01", title: "Vet, preg checks", at: at(3, 9), allDay: false },
+    {
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5E01",
+      title: "Vet, preg checks",
+      at: at(3, 9),
+      allDay: false,
+    },
   ],
   tasks: [
     { ...base, id: "01ARZ3NDEKTSV4RRFFQ69G5T01", title: "Refill chicken feeder", dueAt: at(0, 23) },
@@ -40,9 +50,8 @@ vi.mock("@/app/_components/sync-provider", () => ({
 }));
 vi.mock("@/app/(kiosk)/kiosk/_components/kiosk-weather", () => ({ KioskWeather: () => null }));
 
-const { CalendarBoardScreen } = await import(
-  "../app/(kiosk)/kiosk/calendar/calendar-board-screen.js"
-);
+const { CalendarBoardScreen } =
+  await import("../app/(kiosk)/kiosk/calendar/calendar-board-screen.js");
 
 describe("Calendar board", () => {
   it("lists events, and counts a day's chores in one line", () => {

@@ -165,7 +165,9 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       ) : pens.length === 0 && caughtUp === false ? (
         <KioskFetching what="the pens" />
       ) : pens.length === 0 ? (
-        <KioskQuiet>No pens yet. Pens, pastures and stalls are drawn on the owner&apos;s map.</KioskQuiet>
+        <KioskQuiet>
+          No pens yet. Pens, pastures and stalls are drawn on the owner&apos;s map.
+        </KioskQuiet>
       ) : (
         <div className="gf-kiosk-zone-grid grid grid-cols-1 gap-density md:grid-cols-2 lg:grid-cols-3">
           {pens.map(({ zone, occupants }) => {

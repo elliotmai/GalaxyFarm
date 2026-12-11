@@ -43,7 +43,14 @@ const { UpNextPanel } =
 const NOW = new Date(2026, 3, 10, 9);
 
 function job(kind: GardenJob["kind"]): GardenJob {
-  return { id: `${kind}:${SEEDLING}`, kind, varietyId: VARIETY, plantingId: SEEDLING, due: NOW, overdue: false };
+  return {
+    id: `${kind}:${SEEDLING}`,
+    kind,
+    varietyId: VARIETY,
+    plantingId: SEEDLING,
+    due: NOW,
+    overdue: false,
+  };
 }
 
 function view(planting: Planting) {

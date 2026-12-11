@@ -206,7 +206,9 @@ export function WhoStep({
   const shown = needle === "" ? candidates : candidates.filter(matches);
   // Customers' cows somebody typed for under Heat: not on this list, so say where they go.
   const elsewhere =
-    needle === "" ? [] : animals.filter((animal) => belongsInGroup(kind, animal) && matches(animal));
+    needle === ""
+      ? []
+      : animals.filter((animal) => belongsInGroup(kind, animal) && matches(animal));
 
   const chosen = new Set(selected);
 

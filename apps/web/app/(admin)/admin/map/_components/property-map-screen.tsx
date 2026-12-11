@@ -87,7 +87,9 @@ import { useRecords } from "@/lib/local/use-records";
 
 /** How she is named in a message: her label, or the word for a cow nobody has named. */
 function namedOr(label: AnimalLabel, animal: Animal, fallback: string): string {
-  return animal.ownership === "client" || animal.name !== undefined || animal.tagNumber !== undefined
+  return animal.ownership === "client" ||
+    animal.name !== undefined ||
+    animal.tagNumber !== undefined
     ? label(animal)
     : fallback;
 }

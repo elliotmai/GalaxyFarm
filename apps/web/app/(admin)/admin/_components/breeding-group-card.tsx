@@ -88,10 +88,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
           key: `breed-${batch.at.getTime()}`,
           kind: batch.late ? "overdue" : "heat",
           icon: Heart,
-          title:
-            cows.length === 1
-              ? `${label(cows[0]!)} is in heat`
-              : `${cows.length} in heat`,
+          title: cows.length === 1 ? `${label(cows[0]!)} is in heat` : `${cows.length} in heat`,
           line: cows.length === 1 ? when : `${names(cows, label)} · ${when}`,
           action: "Breed",
           href: "/admin/cattle/group",
@@ -175,9 +172,7 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
   // their owner).
   const owners = new Map<Ulid, Contact>(breeding.contacts.map((contact) => [contact.id, contact]));
   const customers = groupCattle(facts).filter((cow) => cow.ownership === "client");
-  const tagged = customers
-    .filter((cow) => (cow.tagNumber ?? "").trim() !== "")
-    .slice(0, 4);
+  const tagged = customers.filter((cow) => (cow.tagNumber ?? "").trim() !== "").slice(0, 4);
   // The count under the tags is the customer cattle not drawn: our own cattle
   // never get a tag here, so they are not "more to come".
   const untagged = customers.length - tagged.length;
@@ -202,18 +197,14 @@ export function BreedingGroupEntry({ breeding }: { readonly breeding: GroupData 
           <div className="look-tag-group">
             {tagged.map((cow) => (
               <span key={cow.id} className="look-tag">
-                <span className={`look-tag-shape${tagFill(cow.tagColor)}`}>
-                  {cow.tagNumber}
-                </span>
+                <span className={`look-tag-shape${tagFill(cow.tagColor)}`}>{cow.tagNumber}</span>
                 {cow.ownerId !== undefined && owners.has(cow.ownerId) ? (
                   <span className="look-tag-caption">{surnameOf(owners.get(cow.ownerId)!)}</span>
                 ) : null}
               </span>
             ))}
           </div>
-          {untagged === 0 ? null : (
-            <span className="look-tags-more">{`and ${untagged} more`}</span>
-          )}
+          {untagged === 0 ? null : <span className="look-tags-more">{`and ${untagged} more`}</span>}
         </div>
       )}
       <p className="look-group-foot">

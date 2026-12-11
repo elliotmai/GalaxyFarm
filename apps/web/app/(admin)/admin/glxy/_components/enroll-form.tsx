@@ -137,10 +137,7 @@ export function EnrollForm({
         .filter((animal) => !enrolledAnimalIds.has(animal.id) || animal.id === initial?.animalId)
         .map((animal) => ({
           value: animal.id,
-          label:
-            animal.ownership === "client"
-              ? label(animal)
-              : displayNameOr(animal, "A calf"),
+          label: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "A calf"),
           group: animal.ownership === "client" ? "Customers' cattle" : "Ours",
         }))
         .sort(

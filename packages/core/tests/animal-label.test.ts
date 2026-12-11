@@ -42,30 +42,29 @@ describe("the cattle label", () => {
     expect(label(theirs({ tagNumber: "75", tagColor: "green" }), headed)).toBe("Green 75");
     expect(label(theirs({ name: "Longhorn", tagNumber: "106J" }), headed)).toBe("Longhorn 106J");
     expect(label(theirs({}), headed)).toBe("Unnamed");
-    expect(label(ours({ name: "Andromeda", tagNumber: "6001A" }), headed)).toBe(
-      "Andromeda 6001A",
-    );
+    expect(label(ours({ name: "Andromeda", tagNumber: "6001A" }), headed)).toBe("Andromeda 6001A");
   });
 
   it("says whose a picked name is, unless the pick already says it", () => {
-    expect(label(theirs({ breed: "Brahman", horns: "horned", nameParts: ["horns", "breed"] }))).toBe(
-      "Waller Horned Brahman",
+    expect(
+      label(theirs({ breed: "Brahman", horns: "horned", nameParts: ["horns", "breed"] })),
+    ).toBe("Waller Horned Brahman");
+    expect(label(theirs({ breed: "Longhorn", nameParts: ["breed", "ownerFirst"] }))).toBe(
+      "Bob's Longhorn",
     );
     expect(
-      label(theirs({ breed: "Longhorn", nameParts: ["breed", "ownerFirst"] })),
-    ).toBe("Bob's Longhorn");
-    expect(label(theirs({ breed: "Longhorn", nameParts: ["breed", "ownerFirst"] }), { headed: true })).toBe(
-      "Longhorn",
-    );
+      label(theirs({ breed: "Longhorn", nameParts: ["breed", "ownerFirst"] }), { headed: true }),
+    ).toBe("Longhorn");
   });
 
   it("leaves the owner off when her owner is not on file", () => {
     expect(
-      labelerFor([])(
-        { ownership: "client", ownerId: WALLER, tagNumber: "52", tagColor: "green" } as Parameters<
-          typeof label
-        >[0],
-      ),
+      labelerFor([])({
+        ownership: "client",
+        ownerId: WALLER,
+        tagNumber: "52",
+        tagColor: "green",
+      } as Parameters<typeof label>[0]),
     ).toBe("Green 52");
   });
 });

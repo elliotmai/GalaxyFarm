@@ -437,7 +437,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                     onClick={() => setTagging(cow.id)}
                     className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   >
-                    <span className="font-semibold text-ink">{ownerCowLabel(cow, api.contacts, { headed: true })}</span>
+                    <span className="font-semibold text-ink">
+                      {ownerCowLabel(cow, api.contacts, { headed: true })}
+                    </span>
                     <span className="text-sm text-action underline underline-offset-2">
                       Put in her tag
                     </span>
@@ -650,7 +652,10 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             propertyId={api.propertyId}
             actorId={api.actorId}
             onSaved={(saved) => {
-              show({ message: `Saved ${ownerCowLabel(saved, api.contacts, { headed: true })}`, tone: "success" });
+              show({
+                message: `Saved ${ownerCowLabel(saved, api.contacts, { headed: true })}`,
+                tone: "success",
+              });
               setEditing(undefined);
             }}
             onCancel={() => setEditing(undefined)}
@@ -1239,7 +1244,9 @@ function CalvesLine({
       {pairs.map(({ cow, calf }) => {
         const words = (
           <>
-            <span className="font-semibold text-ink">{ownerCowLabel(cow, contacts, { headed: true })}</span>
+            <span className="font-semibold text-ink">
+              {ownerCowLabel(cow, contacts, { headed: true })}
+            </span>
             <span className="text-muted">
               {" "}
               with her {calf.sex === "male" ? "bull" : "heifer"} calf (
@@ -1383,7 +1390,10 @@ function CalfSheet({
             }}
             options={[
               { value: "", label: "Pick her" },
-              ...dams.map((cow) => ({ value: cow.id, label: ownerCowLabel(cow, contacts, { headed: true }) })),
+              ...dams.map((cow) => ({
+                value: cow.id,
+                label: ownerCowLabel(cow, contacts, { headed: true }),
+              })),
             ]}
             {...(errors.dam === undefined ? {} : { error: errors.dam })}
           />

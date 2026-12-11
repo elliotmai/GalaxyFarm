@@ -427,18 +427,16 @@ const LATE_ROWS = 3;
  */
 function choreNeeds(chores: ChoreSheet): Need[] {
   const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
-  const rows = late.slice(0, LATE_ROWS).map(
-    (entry): Need => ({
-      key: `chore-${entry.id}`,
-      kind: "overdue",
-      icon: ListChecks,
-      title: entry.title,
-      line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
-      action: "Done",
-      actionLabel: `Done: ${entry.title}`,
-      onAct: () => void chores.tick(entry),
-    }),
-  );
+  const rows = late.slice(0, LATE_ROWS).map((entry): Need => ({
+    key: `chore-${entry.id}`,
+    kind: "overdue",
+    icon: ListChecks,
+    title: entry.title,
+    line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
+    action: "Done",
+    actionLabel: `Done: ${entry.title}`,
+    onAct: () => void chores.tick(entry),
+  }));
   const rest = late.slice(LATE_ROWS);
   if (rest.length === 0) return rows;
 
@@ -602,12 +600,7 @@ function Today({
         <TodayOffice notes={office} open={false} />
       ) : null}
 
-      <AroundThePlace
-        zones={zones}
-        animals={animals}
-        placements={placements}
-        label={label}
-      />
+      <AroundThePlace zones={zones} animals={animals} placements={placements} label={label} />
     </PageBody>
   );
 }
@@ -977,9 +970,7 @@ function PenBoard({
               <SafetyBadge
                 level={row.safety}
                 size="default"
-                {...(raised
-                  ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") }
-                  : {})}
+                {...(raised ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") } : {})}
               />
             }
             meta={

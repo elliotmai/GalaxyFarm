@@ -32,7 +32,10 @@ import { findUser } from "@/lib/user-store";
  */
 
 export type BreederActionResult =
-  | { readonly ok: true; /** The record just written, when it can be taken back. */ readonly id?: string }
+  | {
+      readonly ok: true;
+      /** The record just written, when it can be taken back. */ readonly id?: string;
+    }
   | { readonly ok: false; readonly error: string };
 
 const REFUSED = "This link no longer works. Ask for a new one.";

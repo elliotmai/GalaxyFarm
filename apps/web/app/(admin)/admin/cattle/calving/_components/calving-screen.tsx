@@ -713,8 +713,8 @@ function RecordCalving({
           )}
           {damOnFile === undefined || damOnFile.status !== "departed" ? null : (
             <p className="-mt-2 text-sm text-muted">
-              {label(damOnFile)} has gone home. Record her calving here only if she calved on
-              the farm.
+              {label(damOnFile)} has gone home. Record her calving here only if she calved on the
+              farm.
             </p>
           )}
           {/* Where the calf's sire will come from, said before it is saved. */}
@@ -1022,8 +1022,8 @@ function AfterCalving({
       done ? null : (
         <div className="flex flex-col gap-3 rounded-density bg-raised p-density">
           <p className="text-sm text-ink">
-            {label(dam)} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests
-            level {suggested} until weaning.
+            {label(dam)} is at level {dam.safetyLevel}. With a calf at side, §5.1 suggests level{" "}
+            {suggested} until weaning.
           </p>
           <span className="flex flex-wrap gap-2">
             <Button

@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
 
-import { BusinessScreen, type Zoned } from "@/app/(admin)/admin/business/_components/business-screen";
+import {
+  BusinessScreen,
+  type Zoned,
+} from "@/app/(admin)/admin/business/_components/business-screen";
 import type { Read } from "@/app/(admin)/admin/business/_components/server-panel";
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
@@ -49,10 +52,7 @@ export default async function BusinessPage() {
    * whose zone cannot be read is written in the default zone. Every date a
    * panel prints is written in this zone on the server and on the device.
    */
-  const timeZone = withDeadline(
-    farmTimeZone(database(), actor.propertyId),
-    "the farm's zone",
-  ).then(
+  const timeZone = withDeadline(farmTimeZone(database(), actor.propertyId), "the farm's zone").then(
     (zone) => zone ?? DEFAULT_TIMEZONE,
     (error: unknown) => {
       console.error("[business:zone]", error);

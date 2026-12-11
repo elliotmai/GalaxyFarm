@@ -27,7 +27,10 @@ const saved = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/local/use-records", () => ({
-  useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: stored.loading }),
+  useRecords: (store: string) => ({
+    records: stored.current[store] ?? [],
+    loading: stored.loading,
+  }),
   useRecord: (store: string, id: string | undefined) => ({
     record: (stored.current[store] ?? []).find((r) => (r as { id: string }).id === id),
     loading: false,

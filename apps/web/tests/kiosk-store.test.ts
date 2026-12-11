@@ -12,11 +12,7 @@ import type { EggLog } from "@galaxy-farm/module-poultry";
 
 import type { FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 
-import {
-  logEggsForKiosk,
-  moveAnimalForKiosk,
-  removeEggLogForKiosk,
-} from "../lib/kiosk-store.js";
+import { logEggsForKiosk, moveAnimalForKiosk, removeEggLogForKiosk } from "../lib/kiosk-store.js";
 import { logHay, takeBackHay } from "../lib/office-store.js";
 
 /**
@@ -180,7 +176,8 @@ describe("removeEggLogForKiosk", () => {
 describe("takeBackHay", () => {
   const HAY = id(70);
   const office = { propertyId: PROPERTY, deviceId: "office-screen" };
-  const stored = (loadId: Ulid) => repositoryFor<FeedPurchase>(db, "feedPurchases").findById(loadId);
+  const stored = (loadId: Ulid) =>
+    repositoryFor<FeedPurchase>(db, "feedPurchases").findById(loadId);
 
   beforeEach(async () => {
     await repositoryFor<FeedType>(db, "feedTypes").save({
@@ -202,7 +199,11 @@ describe("takeBackHay", () => {
   it("takes a load just put in back off, as a tombstone", async () => {
     const loadId = await putIn();
 
-    const outcome = await takeBackHay({ ...office, id: loadId }, new Date(NOW.getTime() + 60_000), db);
+    const outcome = await takeBackHay(
+      { ...office, id: loadId },
+      new Date(NOW.getTime() + 60_000),
+      db,
+    );
 
     expect(outcome.ok).toBe(true);
     expect((await stored(loadId))?.deletedAt).toBeInstanceOf(Date);
@@ -211,7 +212,11 @@ describe("takeBackHay", () => {
   it("leaves a load alone after a quarter of an hour, and another property's always", async () => {
     const loadId = await putIn();
 
-    const late = await takeBackHay({ ...office, id: loadId }, new Date(NOW.getTime() + 16 * 60_000), db);
+    const late = await takeBackHay(
+      { ...office, id: loadId },
+      new Date(NOW.getTime() + 16 * 60_000),
+      db,
+    );
     const elsewhere = await takeBackHay(
       { ...office, propertyId: OTHER_PROPERTY, id: loadId },
       NOW,

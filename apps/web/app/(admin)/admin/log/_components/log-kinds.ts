@@ -172,14 +172,16 @@ export const WHO: Readonly<Record<AnimalKind, WhoRule>> = {
     sex: "female",
     minMonths: BREEDING_MONTHS,
     whose: "ours",
-    empty: "No cows or heifers of ours old enough to breed. A customer's cow is logged in her breeding group.",
+    empty:
+      "No cows or heifers of ours old enough to breed. A customer's cow is logged in her breeding group.",
   },
   breeding: {
     species: "cattle",
     sex: "female",
     minMonths: BREEDING_MONTHS,
     whose: "ours",
-    empty: "No cows or heifers of ours old enough to breed. A customer's cow is logged in her breeding group.",
+    empty:
+      "No cows or heifers of ours old enough to breed. A customer's cow is logged in her breeding group.",
   },
   // Ours to sell, and a customer's cow to hand to her new owner from the same step.
   sale: { species: "cattle", whose: "own-rule", empty: "No cattle here to sell or transfer." },

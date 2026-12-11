@@ -658,11 +658,15 @@ html:has([data-theme="flying-day"] [data-look="catalog"]) {
 
 /* Pressed state. Without motion it is an instant change of depth, no travel. */
 [data-theme="flying-day"] [data-look="catalog"] .look-btn:not(:disabled):active {
-  box-shadow: 0 0 0 var(--look-action-edge), 0 2px 4px rgb(60 42 20 / 0.35);
+  box-shadow:
+    0 0 0 var(--look-action-edge),
+    0 2px 4px rgb(60 42 20 / 0.35);
 }
 
 [data-theme="flying-day"] [data-look="catalog"] .look-raise:not(:disabled):active {
-  box-shadow: 0 0 0 var(--look-ink), 0 2px 4px rgb(60 42 20 / 0.2);
+  box-shadow:
+    0 0 0 var(--look-ink),
+    0 2px 4px rgb(60 42 20 / 0.2);
 }
 
 @media (prefers-reduced-motion: no-preference) {

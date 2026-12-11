@@ -21,7 +21,10 @@ const DAY = `[data-theme="flying-day"] ${SCOPE}`;
 // The two rules that paint the desk on the root and the html ground. They name
 // the scope inside :has(), which is the only way to reach an ancestor from here.
 const DESK_ROOT = '[data-theme="flying-day"]:has([data-look="catalog"])';
-const ROOT_RULES = new Set([DESK_ROOT, 'html:has([data-theme="flying-day"] [data-look="catalog"])']);
+const ROOT_RULES = new Set([
+  DESK_ROOT,
+  'html:has([data-theme="flying-day"] [data-look="catalog"])',
+]);
 
 // The two forms of the cover, as the media queries that switch them.
 const COMPACT = "@media (max-width: 79.99rem)";
@@ -131,14 +134,18 @@ describe("catalog.css scope", () => {
   });
 
   it("allows the :has() root rules and nothing else that names the scope from above", () => {
-    const fromAbove = all.flatMap((rule) => rule.selectors).filter((selector) => selector.includes(":has("));
+    const fromAbove = all
+      .flatMap((rule) => rule.selectors)
+      .filter((selector) => selector.includes(":has("));
     expect(fromAbove.every((selector) => ROOT_RULES.has(selector))).toBe(true);
   });
 
   it("keeps colour and depth out of the structure block, so a night surface keeps its own", () => {
     // An ear tag is a physical object, the same on either palette, so its colours are structure.
     const structure = all.filter(
-      (rule) => rule.selectors.every((s) => s.startsWith(SCOPE)) && !rule.selectors.some((s) => s.includes(".look-tag-shape")),
+      (rule) =>
+        rule.selectors.every((s) => s.startsWith(SCOPE)) &&
+        !rule.selectors.some((s) => s.includes(".look-tag-shape")),
     );
     const painted = structure.filter((rule) =>
       /(^|[\s;{])(color|background-color|background-image|box-shadow)\s*:/.test(rule.body),
@@ -155,7 +162,9 @@ describe("catalog.css scope", () => {
     const sheet = print.find((rule) => rule.selectors.some((s) => s.endsWith(".look-sheet")));
     expect(sheet?.body).toMatch(/box-shadow:\s*none/);
     expect(sheet?.body).toMatch(/background-image:\s*none/);
-    const tagHole = print.find((rule) => rule.selectors.some((s) => s.endsWith(".look-tag-shape::before")));
+    const tagHole = print.find((rule) =>
+      rule.selectors.some((s) => s.endsWith(".look-tag-shape::before")),
+    );
     expect(tagHole?.body).toMatch(/box-shadow:\s*none/);
   });
 
@@ -199,7 +208,8 @@ describe("the cover's two forms", () => {
   });
 
   it("keeps each form's figures overlap inside that form's cover padding, so the sheet covers no text", () => {
-    const bottom = (body: string) => Number(/padding:\s*[\d.]+px\s+[\d.]+px\s+([\d.]+)px/.exec(body)![1]);
+    const bottom = (body: string) =>
+      Number(/padding:\s*[\d.]+px\s+[\d.]+px\s+([\d.]+)px/.exec(body)![1]);
     const overlap = (body: string) => Number(/margin-top:\s*-([\d.]+)px/.exec(body)![1]);
     const coverCompact = ruleFor(compact, `${SCOPE} .look-cover`, COMPACT);
     const coverFull = ruleFor(all, `${SCOPE} .look-cover`, undefined);

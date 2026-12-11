@@ -342,7 +342,7 @@ export function HealthScreen({
 
         {panel === "closed" ? null : (
           <AddHealth
-          label={label}
+            label={label}
             key={panel === "new" ? "new" : panel.id}
             animals={animals}
             meds={meds}
@@ -725,8 +725,8 @@ function AddHealth({
             to sell her. */}
         {clears === undefined ? null : (
           <p className="text-sm text-muted sm:col-span-2">
-            {animal === undefined ? "This animal" : label(animal)} will not be clear for sale
-            until <span className="font-medium text-ink">{formatDate(clears)}</span>
+            {animal === undefined ? "This animal" : label(animal)} will not be clear for sale until{" "}
+            <span className="font-medium text-ink">{formatDate(clears)}</span>
           </p>
         )}
 

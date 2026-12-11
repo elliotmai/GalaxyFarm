@@ -65,9 +65,8 @@ vi.mock("@/app/_components/sync-provider", () => ({
 
 const { ToastProvider, ConfirmProvider } = await import("@galaxy-farm/ui");
 const { Dashboard } = await import("../app/(admin)/admin/_components/dashboard.js");
-const { BreedingGroupEntry } = await import(
-  "../app/(admin)/admin/_components/breeding-group-card.js"
-);
+const { BreedingGroupEntry } =
+  await import("../app/(admin)/admin/_components/breeding-group-card.js");
 
 const ZONE = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FZ1" as Ulid,
@@ -168,7 +167,12 @@ describe("the breeding group sheet", () => {
       startsOn: new Date(),
       animalIds: [CUSTOMER_TAGGED.id, CUSTOMER_BLANK.id, OUR_TAGGED.id],
     };
-    const owner = { id: OWNER, propertyId: PROPERTY, name: "Test Owner", lastName: "Owner" } as unknown as Contact;
+    const owner = {
+      id: OWNER,
+      propertyId: PROPERTY,
+      name: "Test Owner",
+      lastName: "Owner",
+    } as unknown as Contact;
     return {
       group,
       facts: {
@@ -185,9 +189,7 @@ describe("the breeding group sheet", () => {
   }
 
   it("draws a tag only for a customer's cow with a tag number, and counts only the customer cattle not drawn", () => {
-    const { container } = render(
-      <BreedingGroupEntry breeding={breeding() as never} />,
-    );
+    const { container } = render(<BreedingGroupEntry breeding={breeding() as never} />);
     expect(container.querySelectorAll(".look-tag")).toHaveLength(1);
     expect(container.querySelector(".look-tag-shape")?.textContent).toBe("14");
     // The tag has her number, so the line under it is only whose she is.
@@ -198,16 +200,26 @@ describe("the breeding group sheet", () => {
 
   it("shows only the dates the record has: no Lutalyse without a given date, no derived heat date", () => {
     const { container } = render(<BreedingGroupEntry breeding={breeding() as never} />);
-    const labels = [...container.querySelectorAll(".look-fact-label")].map((node) => node.textContent);
+    const labels = [...container.querySelectorAll(".look-fact-label")].map(
+      (node) => node.textContent,
+    );
     expect(labels).toEqual(["CIDR in"]);
   });
 
   it("shows the Lutalyse date when it is recorded", () => {
     const steps = [
-      { id: "s1", groupId: GROUP_ID, animalId: CUSTOMER_TAGGED.id, step: "lutalyse", doneAt: new Date() },
+      {
+        id: "s1",
+        groupId: GROUP_ID,
+        animalId: CUSTOMER_TAGGED.id,
+        step: "lutalyse",
+        doneAt: new Date(),
+      },
     ];
     const { container } = render(<BreedingGroupEntry breeding={breeding(steps) as never} />);
-    const labels = [...container.querySelectorAll(".look-fact-label")].map((node) => node.textContent);
+    const labels = [...container.querySelectorAll(".look-fact-label")].map(
+      (node) => node.textContent,
+    );
     expect(labels).toEqual(["CIDR in", "Lutalyse"]);
   });
 });

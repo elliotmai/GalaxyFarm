@@ -29,7 +29,10 @@ import { tickChore } from "@/lib/sitter-store";
  */
 
 export type KioskResult =
-  | { readonly ok: true; /** The record just written, when it can be taken back. */ readonly id?: string }
+  | {
+      readonly ok: true;
+      /** The record just written, when it can be taken back. */ readonly id?: string;
+    }
   | { readonly ok: false; readonly error: string };
 
 async function kioskActor() {

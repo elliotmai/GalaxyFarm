@@ -232,11 +232,7 @@ export function EggsBoardScreen({
             onClick={logCount}
             className="gf-kiosk-egg-log"
           >
-            {pending
-              ? "Logging…"
-              : count === 0
-                ? "Count the eggs first"
-                : `Log ${eggs(count)}`}
+            {pending ? "Logging…" : count === 0 ? "Count the eggs first" : `Log ${eggs(count)}`}
           </button>
 
           {todays.length === 0 ? null : (

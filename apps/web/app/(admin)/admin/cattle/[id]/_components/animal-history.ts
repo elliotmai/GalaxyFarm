@@ -281,9 +281,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
         title: "Born",
         line: facts(
           formatDate(record.date),
-          dam === undefined
-            ? undefined
-            : `out of ${(input.label ?? NAMED_BY_NAME_AND_TAG)(dam)}`,
+          dam === undefined ? undefined : `out of ${(input.label ?? NAMED_BY_NAME_AND_TAG)(dam)}`,
         ),
       });
     }

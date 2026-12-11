@@ -1,4 +1,10 @@
-import { displayNameOr, ownedName, ownerNamesById, type Animal, type Contact } from "@galaxy-farm/core";
+import {
+  displayNameOr,
+  ownedName,
+  ownerNamesById,
+  type Animal,
+  type Contact,
+} from "@galaxy-farm/core";
 
 /**
  * Cattle called the way the farm says them. Ours by name and tag,
