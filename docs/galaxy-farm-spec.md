@@ -116,7 +116,7 @@ Roles from day one, cheap to add now and painful later:
 | `member` | Everything operational (the two of you are both owners; this exists for future family/employees) |
 | `customer` | `/account` only — their animals, milestones, forms, invoices |
 | `housesitter` | `/sitter` only — care guide, today's chores (check-off), emergency info; time-boxed access window |
-| `breeder` | `/breeder` only (including `/breeder/office`, the office tablet), from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding |
+| `breeder` | `/breeder` only (including `/breeder/office`, the office tablet), from a link made on the breeding group screen (no account; token stored hashed, revocable): log heats, mark cows in the current breeding group bred, tick the group's feeding. Amended 2026-12-11 (design requirements, build step 1b): the same page is the Simple view, so the link also counts a feed on the shelf (a `correction` entry), enters a semen-tank nitrogen reading, and reads and ticks today's house list, the last only while a trip on the books says somebody is away. It reads no other record and holds none on the phone |
 | `kiosk` | Device-scoped token; read + whitelisted quick actions (log eggs, complete chores, move animals between pens). PIN unlock for anything else |
 
 Permission checks live in the application layer (use cases declare required capability), not in UI conditionals.
@@ -552,7 +552,7 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/settings/apps            connected apps (tokens)
 /admin/settings/notifications   who is told what
 /admin/settings/watch           what Today watches for
-/admin/settings/display         how the app looks on this device
+/admin/settings/display         Simple or Full view, and how the app looks, on this device
 /admin/settings/trash           deleted records, restore, owner-only purge (§4.5 clause 4)
 
 /account                        customer portal home: their breeding group's CIDR and Lutalyse
@@ -574,13 +574,15 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /account/shows                  their show calves with GLXY: notes marked for them, milestones,
                                 days worked, shows and results, photos, the bill so far
 /sitter                         housesitter view
-/breeder                        breeder's view: mark bred, needs bred, log a heat, feed
+/breeder                        breeder's view, and the Simple view: what needs him (tank, withdrawals),
+                                mark bred, needs bred, log a heat, feed; feed on hand with a count;
+                                the house list while somebody is away; tank, groups and office at the foot
 /breeder/link                   opens the breeder's link and signs him in
 /breeder/groups                 he sets groups up: start one, add an owner with head, what the
                                 farm does for them and a note; a row changes who is down
 /breeder/office                 the office tablet: the breeder's view beside the whiteboard,
                                 the tank, and who is coming and going this fortnight
-/kiosk                          pen board · feed room (/kiosk/feed-room: scoop totals, pen by pen, ticked as fed) ·
+/kiosk                          pen board · feed room (/kiosk/feed-room: scoop totals, pen by pen, ticked as fed, then what is on hand) ·
                                 calendar · chores · egg entry · housesitter mode ·
                                 barn day (/kiosk/program-day: step × calf, ticked as done) ·
                                 ZNT office (/kiosk/office: the group, whiteboard and tank)

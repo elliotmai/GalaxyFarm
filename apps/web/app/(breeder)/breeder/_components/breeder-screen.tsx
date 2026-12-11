@@ -33,7 +33,8 @@ import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format"
 /**
  * The breeder's page, in the order he works it: who to breed now, then
  * logging a heat by tag, then the group's feeding. Big type, plain words,
- * one tap for each thing.
+ * one tap for each thing. The feed shelf, the house list and the way to the
+ * groups sit around it in `SimpleFrame`.
  *
  * Tapping a tag opens her choices in a sheet at the bottom of the screen,
  * where his thumb is, and "Bred" opens the bull list the same way (audit G1).
@@ -417,12 +418,6 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
           </ul>
         </section>
       )}
-
-      {/* Last on the page: setting groups up is the odd day's job, and breeding
-          is every day's. */}
-      <Link href="/breeder/groups" className={buttonClass("secondary", { block: true })}>
-        Groups: who is coming
-      </Link>
 
       {sheet?.kind === "heat" && sheetCow !== undefined ? (
         <Modal

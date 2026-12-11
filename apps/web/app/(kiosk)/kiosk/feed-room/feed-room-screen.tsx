@@ -3,14 +3,16 @@
 import { useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import { PageBody, useToast } from "@galaxy-farm/ui";
+import { PageBody, StatusChip, useToast } from "@galaxy-farm/ui";
 import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
-import type { FeedType } from "@galaxy-farm/module-feed";
+import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
+import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { feedRoomDay, type FeedRoomStop } from "@/lib/feed-room";
+import { feedShelf, shelfAmount, shelfDays } from "@/lib/feed-shelf";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -23,6 +25,10 @@ import { useRecords } from "@/lib/local/use-records";
  * The ticks are the feeding chores themselves, written through the same
  * kiosk action under the same ids, so a pen fed here is fed on Today's
  * Chores, the phone and the sitter's screen too.
+ *
+ * Under the columns, what is on the shelf (design requirements 2026-12-10,
+ * build step 1b): the same lines the old hand's page shows, read off this
+ * screen's own copy. Reading only here; the count is entered on his page.
  */
 
 /** Noon on the day in this device's timezone; see `ChoreBoard`. */
@@ -37,6 +43,10 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: feeds } = useRecords<FeedType>("feedTypes", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
+  const { records: purchases } = useRecords<FeedPurchase>("feedPurchases", query);
+  const { records: consumption } = useRecords<FeedConsumption>("feedConsumption", query);
+  const { records: flocks } = useRecords<Flock>("flocks", query);
+  const { records: flockAdjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
   const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
   const [, startTransition] = useTransition();
@@ -48,6 +58,21 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const times = useMemo(
     () => feedRoomDay({ plans, zones, feeds, animals, tasks, date: today }),
     [plans, zones, feeds, animals, tasks, today],
+  );
+
+  const shelf = useMemo(
+    () =>
+      feedShelf({
+        feeds,
+        purchases,
+        consumption,
+        plans,
+        animals,
+        flocks,
+        flockAdjustments,
+        now: today,
+      }),
+    [feeds, purchases, consumption, plans, animals, flocks, flockAdjustments, today],
   );
 
   const isDone = (stop: FeedRoomStop): boolean => overrides.get(stop.id) ?? stop.done;
@@ -219,6 +244,44 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
             </section>
           ))}
         </div>
+      )}
+
+      {loading || shelf.length === 0 ? null : (
+        <section aria-labelledby="on-hand" className="flex flex-col gap-2 bg-raised p-2">
+          <h2 id="on-hand" className="text-xl text-ink">
+            On hand
+          </h2>
+          <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+            {shelf.map((line) => {
+              const days = shelfDays(line);
+              return (
+                <li
+                  key={line.feedTypeId}
+                  className="flex items-center justify-between gap-3 bg-panel p-3"
+                >
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-lg text-ink">
+                    {line.name}
+                    {line.onHand <= 0 ? (
+                      <StatusChip kind="danger" label="Out" />
+                    ) : line.low ? (
+                      <StatusChip kind="due" label="Low" />
+                    ) : null}
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end">
+                    <span className="text-lg font-semibold tabular-nums text-ink">
+                      {shelfAmount(line)}
+                    </span>
+                    {line.overUsed ? (
+                      <span className="text-sm text-muted">More was used than bought</span>
+                    ) : days === undefined || line.onHand <= 0 ? null : (
+                      <span className="text-sm text-muted">{days}</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </PageBody>
   );

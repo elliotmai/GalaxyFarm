@@ -24,6 +24,7 @@ import {
   wipeNote,
 } from "@/lib/office-store";
 import { isDeviceLive } from "@/lib/device-store";
+import { countFeed as countFeedOnShelf, readTank, tickSitterChore } from "@/lib/simple-view";
 import { findUser } from "@/lib/user-store";
 
 /**
@@ -436,5 +437,89 @@ export async function undoHayDelivery(input: { id: string }): Promise<BreederAct
     new Date(),
   );
   refreshOffice();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/* ------------------------------------------------------------------------
+ * The Simple view (build step 1b): his other two jobs, and the tank
+ * ---------------------------------------------------------------------- */
+
+function refreshSimple() {
+  revalidatePath("/breeder");
+  // The shed, the tank card and Today all read what these write.
+  revalidatePath("/admin");
+}
+
+/** What is on the shelf right now, counted by whoever is standing there. */
+export async function countFeed(input: {
+  feedTypeId: string;
+  quantity: number;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.feedTypeId)) return { ok: false, error: "That feed is not on file." };
+  const result = await countFeedOnShelf(
+    {
+      propertyId: who.actor.propertyId,
+      deviceId: who.deviceId,
+      feedTypeId: input.feedTypeId,
+      // A number as sent, or nothing: a blank must not arrive as a count of zero.
+      quantity: typeof input.quantity === "number" ? input.quantity : Number.NaN,
+    },
+    new Date(),
+  );
+  refreshSimple();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** The nitrogen level off the dipstick, so a "read the tank" notice can be answered here. */
+export async function logTankReading(input: {
+  tank: string;
+  inches: number;
+  frost: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (typeof input.tank !== "string" || input.tank.length > 80) {
+    return { ok: false, error: "That tank holds no straws now." };
+  }
+  const result = await readTank(
+    {
+      propertyId: who.actor.propertyId,
+      deviceId: who.deviceId,
+      tank: input.tank,
+      inches: typeof input.inches === "number" ? input.inches : Number.NaN,
+      frost: input.frost === true,
+      readBy: await signature(who),
+    },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/kiosk/office");
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** A job on the house list, ticked while he is housesitting. */
+export async function tickHouseChore(input: {
+  id: string;
+  done: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (typeof input.id !== "string" || input.id.length === 0 || input.id.length > 200) {
+    return { ok: false, error: "That job is not on today's list." };
+  }
+  const result = await tickSitterChore(
+    {
+      propertyId: who.actor.propertyId,
+      actorId: who.actor.id,
+      deviceId: who.deviceId,
+      id: input.id,
+      done: input.done === true,
+    },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/sitter");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
