@@ -4,7 +4,7 @@ import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, type ReactNode } from "react";
 
 import { Button } from "@galaxy-farm/ui";
-import { displayName, type Animal, type CrudError, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type CrudError, type Ulid } from "@galaxy-farm/core";
 
 import type { LogKind } from "./log-kinds";
 import { todayInput } from "@/lib/date-input";
@@ -37,8 +37,8 @@ export interface DetailsProps {
   readonly onSaved: (summary: SavedSummary) => void;
 }
 
-export function whoLine(animals: readonly Animal[]): string {
-  const names = animals.map((animal) => displayName(animal));
+export function whoLine(animals: readonly Animal[], label: AnimalLabel): string {
+  const names = animals.map((animal) => label(animal));
   if (names.length <= 4) return names.join(", ");
   return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
 }

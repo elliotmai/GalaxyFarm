@@ -37,6 +37,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Heats and services — one tile, because they are one trip to the cow.
  *
@@ -63,6 +64,7 @@ export function BreedingDetails(props: DetailsProps) {
 }
 
 function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const api = useMutations<HeatRecord>(
     "heatRecords",
     "heatRecords",
@@ -118,7 +120,7 @@ function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
   return (
     <DetailsForm
       title="Heat"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       switcher={<KindSwitch kind={kind} options={SWITCH} onKind={onKind} />}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}
@@ -158,6 +160,7 @@ function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
 }
 
 function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const gestationDays = useGestationDays(propertyId);
   const { records: everyone } = useRecords<Animal>("animals", query);
@@ -287,7 +290,7 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
   return (
     <DetailsForm
       title="Breeding"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       switcher={<KindSwitch kind={kind} options={SWITCH} onKind={onKind} />}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}

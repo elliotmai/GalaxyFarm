@@ -64,8 +64,8 @@ describe("the customer name follows the profile", () => {
       [profile(COW, "horned"), profile(OTHER, undefined)],
     );
 
-    expect(ownedName(cow as Animal, owner)).toBe("Horned Brahman");
+    expect(ownedName(cow as Animal, owner)).toBe("Waller Horned Brahman");
     // A horn-less record with a name part for horns says nothing about horns.
-    expect(ownedName(other as Animal, owner)).toBe("Brahman");
+    expect(ownedName(other as Animal, owner)).toBe("Waller Brahman");
   });
 });

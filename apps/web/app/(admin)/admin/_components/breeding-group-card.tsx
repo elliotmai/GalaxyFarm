@@ -5,9 +5,10 @@ import { Heart, Syringe, Truck } from "@phosphor-icons/react/dist/ssr";
 
 import { buttonClass } from "@galaxy-farm/ui";
 import {
-  ownedName,
+  labelerFor,
   surnameOf,
   type Animal,
+  type AnimalLabel,
   type Contact,
   type TagColor,
   type Ulid,
@@ -61,18 +62,8 @@ function stage(day: number, startsOn: Date, watchFrom: Date | undefined, now: Da
   return `Day ${day}: after breeding`;
 }
 
-/**
- * How a cow is called here: ours by her name, a customer's by her owner's
- * last name and what she goes by (decisions 68 and 71, `ownedName`).
- */
-function calledBy(cow: Animal, owners: ReadonlyMap<Ulid, Contact>): string {
-  const owner =
-    cow.ownership === "client" && cow.ownerId !== undefined ? owners.get(cow.ownerId) : undefined;
-  return ownedName(cow, owner === undefined ? undefined : { last: surnameOf(owner) });
-}
-
-function names(cows: readonly Animal[], owners: ReadonlyMap<Ulid, Contact>, max = 4): string {
-  const shown = cows.slice(0, max).map((cow) => calledBy(cow, owners));
+function names(cows: readonly Animal[], label: AnimalLabel, max = 4): string {
+  const shown = cows.slice(0, max).map((cow) => label(cow));
   return cows.length > max ? `${shown.join(", ")} and ${cows.length - max} more` : shown.join(", ");
 }
 
@@ -86,7 +77,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
   const { day } = phaseOf(group, now);
   if (day < SHOW_FROM_DAY || day > SHOW_TO_DAY) return [];
 
-  const owners = new Map<Ulid, Contact>(contacts.map((contact) => [contact.id, contact]));
+  const label = labelerFor(contacts);
   const rows: Need[] = [];
   for (const job of catchList(facts, now) as CatchJob<Animal>[]) {
     if (job.kind === "breed") {
@@ -99,9 +90,9 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
           icon: Heart,
           title:
             cows.length === 1
-              ? `${calledBy(cows[0]!, owners)} is in heat`
+              ? `${label(cows[0]!)} is in heat`
               : `${cows.length} in heat`,
-          line: cows.length === 1 ? when : `${names(cows, owners)} · ${when}`,
+          line: cows.length === 1 ? when : `${names(cows, label)} · ${when}`,
           action: "Breed",
           href: "/admin/cattle/group",
         });
@@ -114,7 +105,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
         kind: "due",
         icon: Truck,
         title: `${job.label}: ${job.cows.length}`,
-        line: names(job.cows, owners),
+        line: names(job.cows, label),
         action: "Run sheet",
         href: "/admin/cattle/group",
       });
@@ -125,7 +116,7 @@ export function breedingNeeds(breeding: GroupData, now: Date): Need[] {
       kind: job.late ? "overdue" : "due",
       icon: Syringe,
       title: `${job.label}: ${job.cows.length}`,
-      line: [job.late ? "Late" : undefined, names(job.cows, owners)].filter(Boolean).join(" · "),
+      line: [job.late ? "Late" : undefined, names(job.cows, label)].filter(Boolean).join(" · "),
       action: "Run sheet",
       href: "/admin/cattle/group",
     });

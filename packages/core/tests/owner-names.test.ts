@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { fullName, normalNameParts, ownedName, splitFullName, surnameOf } from "../src/index.js";
+import {
+  fullName,
+  normalNameParts,
+  ownedName,
+  ownerNamesOf,
+  splitFullName,
+  surnameOf,
+  type Ulid,
+} from "../src/index.js";
 
 /**
  * Customers' cattle go by the owner's last name (Eli, 2026-12-01): "I need to
@@ -49,6 +57,22 @@ describe("ownedName", () => {
       "Morrison horned heifer",
     );
     expect(ownedName({ ...client }, "Morrison")).toBe("Morrison cow");
+    expect(ownedName({ ...client, color: "black", horns: "horned" }, "Morrison")).toBe(
+      "Morrison black horned",
+    );
+  });
+
+  it("says a business by its whole company name, and gives no first name for it", () => {
+    const farm = ownerNamesOf({
+      id: "01KDVDNA00K7VF2PAYH5SD1M8B" as Ulid,
+      name: "Waller Farms",
+      company: "Waller Farms",
+    });
+    expect(farm).toEqual({ last: "Waller Farms" });
+    expect(ownedName({ ...client, tagNumber: "52" }, farm)).toBe("Waller Farms 52");
+    expect(
+      ownedName({ ...client, tagNumber: "52", nameParts: ["ownerFirst", "tagNumber"] }, farm),
+    ).toBe("Waller Farms 52");
   });
 
   it("leaves our own cattle, and an owner not on file, as Name Tag", () => {
@@ -68,6 +92,12 @@ describe("names picked per animal (Eli, 2026-12-03)", () => {
       ownedName(
         { ...client, name: "Paisley", callName: "Philly", tagNumber: "9", nameParts: ["callName"] },
         owner,
+      ),
+    ).toBe("Waller Philly");
+    expect(
+      ownedName(
+        { ...client, name: "Paisley", callName: "Philly", tagNumber: "9", nameParts: ["callName"] },
+        undefined,
       ),
     ).toBe("Philly");
   });
@@ -97,7 +127,7 @@ describe("names picked per animal (Eli, 2026-12-03)", () => {
         { ...client, horns: "horned", breed: "Brahman", nameParts: ["horns", "breed"] },
         owner,
       ),
-    ).toBe("Horned Brahman");
+    ).toBe("Waller Horned Brahman");
     expect(
       ownedName({ ...client, tagNumber: "52", nameParts: ["ownerLast", "tagNumber"] }, owner),
     ).toBe("Waller 52");
@@ -111,7 +141,7 @@ describe("names picked per animal (Eli, 2026-12-03)", () => {
       ),
     ).toBe("Waller Green 75");
     expect(ownedName({ ...client, tagColor: "blue", nameParts: ["tagColor"] }, owner)).toBe(
-      "Blue tag",
+      "Waller Blue tag",
     );
   });
 

@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
-import { displayName } from "@galaxy-farm/core";
 import {
   weightRecordSchema,
   WEIGHT_CONTEXTS,
@@ -24,6 +23,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Weights, one or a run of them (spec §5.2, issue #20).
  *
@@ -35,6 +35,7 @@ import {
  */
 
 export function WeightDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const api = useMutations<WeightRecord>(
     "weightRecords",
     "weightRecords",
@@ -73,7 +74,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
 
         if (!result.ok) {
           setError(
-            `${displayName(animal)}: ${errorText(result.error)}${saved === 0 ? "" : ` (saved for ${forCount(saved)} before this)`}`,
+            `${label(animal)}: ${errorText(result.error)}${saved === 0 ? "" : ` (saved for ${forCount(saved)} before this)`}`,
           );
           // Keep what was not saved yet on screen to correct; drop the rest.
           setWeights((current) =>
@@ -102,7 +103,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
   return (
     <DetailsForm
       title="Weight"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(weighed.length === 0 ? animals.length : weighed.length)}`}
       busy={busy}
@@ -125,11 +126,11 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
         {animals.map((animal, index) => (
           <li key={animal.id} className="flex items-center gap-3 px-3.5 py-2">
             <span className="min-w-0 flex-1 truncate font-medium text-ink">
-              {displayName(animal)}
+              {label(animal)}
             </span>
             <span className="w-32 shrink-0">
               <TextInput
-                label={`Weight of ${displayName(animal)} (lb)`}
+                label={`Weight of ${label(animal)} (lb)`}
                 hideLabel
                 placeholder="lb"
                 type="number"

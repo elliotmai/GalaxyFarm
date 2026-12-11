@@ -31,6 +31,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * A treatment for one animal or a run of them (spec §5.2, issue #17).
  *
@@ -61,6 +62,7 @@ function formatDate(value: Date): string {
 }
 
 export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records } = useRecords<HealthRecord>("healthRecords", query);
   const { records: meds } = useRecords<MedInventory>("medInventory", query);
@@ -248,7 +250,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   return (
     <DetailsForm
       title="Treatment"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(animals.length)}`}
       submitDisabled={!named}

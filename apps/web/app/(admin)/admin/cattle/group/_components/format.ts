@@ -1,53 +1,22 @@
-import { surnameOf, type Animal, type Contact } from "@galaxy-farm/core";
-import type { GroupCow } from "@galaxy-farm/module-cattle";
+import { labelerFor, type Animal, type Contact } from "@galaxy-farm/core";
 
 /**
- * How a cow is named on the group screens: name, a space, then what is painted
- * on her ear (Eli, 2026-12-01: "Name space Tag"). A customer's cow usually has
- * only a tag, and an untagged one only her stand-in name.
- */
-export function cowLabel(
-  cow: Pick<GroupCow, "tagNumber" | "name"> & { readonly secondTag?: string | undefined },
-): string {
-  const tag =
-    cow.tagNumber === undefined
-      ? undefined
-      : cow.secondTag === undefined
-        ? cow.tagNumber
-        : `${cow.tagNumber} / ${cow.secondTag}`;
-  if (cow.name !== undefined && tag !== undefined) return `${cow.name} ${tag}`;
-  return tag ?? cow.name ?? "No tag";
-}
-
-/**
- * `cowLabel`, with a customer's cow called by her owner's last name first:
- * "Waller 52", "Haney blue tag" (Eli, 2026-12-01). For lists where owners'
- * cows are mixed together, like a catch list or a toast.
+ * The cattle label (decision 68) with a second tag added after the first:
+ * "Waller 52 / 53". Lists of mixed owners' cows use it, as do the group's
+ * toasts and sheets. `headed` is for one owner's own card or sheet, which
+ * already says whose cows they are.
  */
 export function ownerCowLabel(
   cow: Pick<Animal, "tagNumber" | "name" | "tagColor" | "ownership" | "ownerId"> & {
     readonly secondTag?: string | undefined;
   },
   contacts: readonly Pick<Contact, "id" | "name" | "lastName">[],
+  { headed = false }: { readonly headed?: boolean } = {},
 ): string {
-  const own = cow.tagNumber === undefined && cow.name === undefined ? undefined : cowLabel(cow);
-  const owner =
-    cow.ownership === "client" && cow.ownerId !== undefined
-      ? contacts.find((contact) => contact.id === cow.ownerId)
-      : undefined;
-  if (owner === undefined) return own ?? "No tag";
-  const surname = surnameOf(owner);
-  if (own !== undefined) return `${surname} ${own}`;
-  return cow.tagColor === undefined ? `${surname} cow` : `${surname} ${cow.tagColor} tag`;
-}
-
-/** An owner's last name, for a list of their cows: "Waller". */
-export function ownerSurname(
-  ownerId: string | undefined,
-  contacts: readonly Pick<Contact, "id" | "name" | "lastName">[],
-): string | undefined {
-  const owner = contacts.find((contact) => contact.id === ownerId);
-  return owner === undefined ? undefined : surnameOf(owner);
+  const label = labelerFor(contacts)(cow, { headed });
+  return cow.secondTag === undefined || cow.tagNumber === undefined
+    ? label
+    : `${label} / ${cow.secondTag}`;
 }
 
 export function formatDay(date: Date): string {
@@ -140,11 +109,16 @@ export function tagDetailIn(
   return detail.length === 0 ? undefined : detail.join(", ");
 }
 
-/** `cowLabel`, with the color and marks added where the tag is shared. */
+/** `ownerCowLabel`, with the color and marks added where the tag is shared. */
 export function cowLabelIn(
-  cow: Pick<Animal, "id" | "tagNumber" | "name" | "tagColor" | "color" | "marks" | "ownerId">,
+  cow: Pick<
+    Animal,
+    "id" | "tagNumber" | "name" | "tagColor" | "color" | "marks" | "ownerId" | "ownership"
+  >,
   herd: readonly Pick<Animal, "id" | "tagNumber" | "ownerId">[],
+  contacts: readonly Pick<Contact, "id" | "name" | "lastName">[],
 ): string {
+  const label = ownerCowLabel(cow, contacts);
   const detail = tagDetailIn(cow, herd);
-  return detail === undefined ? cowLabel(cow) : `${cowLabel(cow)} · ${detail}`;
+  return detail === undefined ? label : `${label} · ${detail}`;
 }

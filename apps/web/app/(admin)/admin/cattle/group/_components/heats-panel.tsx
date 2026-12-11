@@ -29,7 +29,6 @@ import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import type { BreederStraw } from "@/lib/breeder-store";
 
 import {
-  cowLabel,
   formatTime,
   fromDateTimeInput,
   ownerCowLabel,
@@ -192,7 +191,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                       key={candidate.id}
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={`${cowLabel(candidate)}${state === undefined ? "" : `, ${state}`}`}
+                      aria-label={`${ownerCowLabel(candidate, api.contacts)}${state === undefined ? "" : `, ${state}`}`}
                       onClick={() => {
                         setPicked(chosen ? undefined : candidate.id);
                         setChoosing(false);
@@ -259,7 +258,7 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
           <HeatCard
             cow={{
               id: cow.id,
-              label: cowLabel(cow),
+              label: ownerCowLabel(cow, api.contacts),
               ownerId: cow.ownerId,
               ownerName:
                 cow.ownership === "client"

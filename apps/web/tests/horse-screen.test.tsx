@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Animal, Ulid } from "@galaxy-farm/core";
+import { labelerFor, type Animal, type Ulid } from "@galaxy-farm/core";
 
 /**
  * One horse's page and the herd list (spec §7 `/admin/horses/[id]`,
@@ -133,6 +133,7 @@ describe("the horses list", () => {
       health: [],
       breedings: [],
       calvings: [],
+      label: labelerFor([]),
       now: new Date("2026-10-30"),
     })
       .map((entry) => entry.href)

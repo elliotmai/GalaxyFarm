@@ -3,7 +3,14 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { endOfDay, startOfDay, type ChoreEntry, type Task, type Ulid } from "@galaxy-farm/core";
+import {
+  endOfDay,
+  labelerFor,
+  startOfDay,
+  type ChoreEntry,
+  type Task,
+  type Ulid,
+} from "@galaxy-farm/core";
 
 /**
  * The one Add chore form (audit B21), the Repeating tab's name, the link from
@@ -288,6 +295,7 @@ describe("Today's chore row", () => {
         animals={[]}
         zones={[]}
         actorId={ACTOR}
+        label={labelerFor([])}
       />,
     );
     return tick;

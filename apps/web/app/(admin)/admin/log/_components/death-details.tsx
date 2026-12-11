@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button, Modal, TextInput, useToast } from "@galaxy-farm/ui";
-import { animalSchema, displayName, type Animal } from "@galaxy-farm/core";
+import { animalSchema, type Animal } from "@galaxy-farm/core";
 
 import { formatDay } from "@/lib/date-input";
 import { beforeDeath, deathPatch } from "@/lib/herd-events";
@@ -19,6 +19,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Death, from the Log: one date and one cause for an animal or a run of them.
  *
@@ -31,6 +32,7 @@ import {
  * in a toast, which puts each animal back exactly as it was.
  */
 export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const api = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const { show } = useToast();
 
@@ -48,7 +50,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
     const failed: string[] = [];
     for (const animal of recorded) {
       const result = await api.update(animal.id, beforeDeath(animal));
-      if (!result.ok) failed.push(displayName(animal));
+      if (!result.ok) failed.push(label(animal));
     }
     if (failed.length > 0) {
       show({ message: `Could not put back ${failed.join(", ")}`, tone: "danger" });
@@ -58,7 +60,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
       headline: "Taken back",
       detail:
         recorded.length === 1
-          ? `${displayName(recorded[0] as Animal)} is as before. Nothing was recorded.`
+          ? `${label(recorded[0] as Animal)} is as before. Nothing was recorded.`
           : `All ${recorded.length} are as before. Nothing was recorded.`,
     });
   }
@@ -72,7 +74,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
         const result = await api.update(animal.id, deathPatch({ diedOn: atNoon(date), cause }));
         if (!result.ok) {
           setError(
-            `${displayName(animal)}: ${errorText(result.error)}${recorded.length === 0 ? "" : ` (recorded for ${forCount(recorded.length)} before this)`}`,
+            `${label(animal)}: ${errorText(result.error)}${recorded.length === 0 ? "" : ` (recorded for ${forCount(recorded.length)} before this)`}`,
           );
           return;
         }
@@ -84,13 +86,13 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
         message:
           one === undefined
             ? `Death recorded for ${forCount(recorded.length)}`
-            : `Death recorded for ${displayName(one)}`,
+            : `Death recorded for ${label(one)}`,
         action: { label: "Undo", onAct: undoAll },
       });
       onSaved({
         headline: `Recorded for ${forCount(recorded.length)}`,
         detail: `Died ${formatDay(date)}. ${
-          one === undefined ? "Each one's page" : `${displayName(one)}'s page`
+          one === undefined ? "Each one's page" : `${label(one)}'s page`
         } keeps every record.`,
         followUp: (
           <Button variant="ghost" onClick={undoAll}>
@@ -107,7 +109,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
     <>
       <DetailsForm
         title="Death"
-        who={whoLine(animals)}
+        who={whoLine(animals, label)}
         onSubmit={() => {
           setError(undefined);
           if (date === "") return setError("Say the day it happened.");
@@ -137,7 +139,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
           title={
             one === undefined
               ? `Record that these ${animals.length} died on ${formatDay(date, { year: false })}?`
-              : `Record that ${displayName(one)} died on ${formatDay(date, { year: false })}?`
+              : `Record that ${label(one)} died on ${formatDay(date, { year: false })}?`
           }
           description="Every record stays on the animal's page. You can undo this."
           onClose={() => setConfirming(false)}
@@ -153,7 +155,7 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
           {one === undefined ? (
             <ul className="flex list-disc flex-col gap-1 pl-5 text-density text-ink">
               {animals.map((animal) => (
-                <li key={animal.id}>{displayName(animal)}</li>
+                <li key={animal.id}>{label(animal)}</li>
               ))}
             </ul>
           ) : null}

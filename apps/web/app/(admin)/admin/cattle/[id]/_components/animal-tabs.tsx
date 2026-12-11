@@ -76,6 +76,7 @@ import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/re
 import { useMutations } from "@/lib/local/mutations";
 import { usePedigreeSource } from "@/lib/pedigree-source";
 import { breedingsOf, type CowBreeding } from "@/lib/customer-profile";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -590,6 +591,7 @@ function Parents({
     [outsiders, profiles],
   );
 
+  const label = useAnimalLabel(propertyId);
   const options = (sex: "male" | "female"): SearchOption[] => [
     ...animals
       .filter(
@@ -600,9 +602,9 @@ function Parents({
       )
       .map((entry) => ({
         value: `animal:${entry.id}`,
-        label: displayName(entry),
+        label: label(entry),
         ...(entry.tagNumber === undefined ? {} : { detail: entry.tagNumber }),
-        group: "Ours",
+        group: entry.ownership === "client" ? "Customers' cattle" : "Ours",
       })),
     ...[...outsiders]
       .filter((entry) => canBe(sexes.get(entry.id), sex))

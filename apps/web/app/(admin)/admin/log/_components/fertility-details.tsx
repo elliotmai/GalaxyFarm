@@ -24,6 +24,7 @@ import {
   type DetailsProps,
 } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Breeding soundness exam on a bull, from the Log (spec §5.2).
  *
@@ -38,6 +39,7 @@ function optionalNumber(value: string): number | undefined {
 }
 
 export function FertilityDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const api = useMutations<FertilityTest>(
     "fertilityTests",
     "fertilityTests",
@@ -107,7 +109,7 @@ export function FertilityDetails({ propertyId, actorId, animals, onSaved }: Deta
   return (
     <DetailsForm
       title="Fertility test"
-      who={whoLine(bulls)}
+      who={whoLine(bulls, label)}
       onSubmit={() => void submit()}
       submitLabel={`Save for ${forCount(bulls.length)}`}
       submitDisabled={bulls.length === 0}

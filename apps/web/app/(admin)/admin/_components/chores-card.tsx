@@ -9,10 +9,10 @@ import { Pill, tickBoxClass, useToast } from "@galaxy-farm/ui";
 import {
   choreDaySheet,
   choreProgress,
-  displayName,
   startOfDay,
   taskSchema,
   type Animal,
+  type AnimalLabel,
   type ChoreEntry,
   type ChoreTemplate,
   type Task,
@@ -285,6 +285,7 @@ export function TickList({
   actorId,
   names,
   action,
+  label,
 }: {
   readonly id: string;
   readonly title: string;
@@ -296,6 +297,7 @@ export function TickList({
   readonly names?: Promise<PeopleNames> | undefined;
   /** One link beside the heading, to the screen that owns the list. */
   readonly action?: { readonly href: string; readonly label: string } | undefined;
+  readonly label: AnimalLabel;
 }) {
   const { busy, tick, rounds } = chores;
   /** Rounds somebody opened to see the pens. Opening one ticks nothing. */
@@ -319,7 +321,7 @@ export function TickList({
   const where = (entry: ChoreEntry): string | undefined => {
     if (entry.animalId !== undefined) {
       const animal = animals.find((candidate) => candidate.id === entry.animalId);
-      return animal === undefined ? undefined : displayName(animal);
+      return animal === undefined ? undefined : label(animal);
     }
     if (entry.zoneId !== undefined) return zones.find((zone) => zone.id === entry.zoneId)?.name;
     return undefined;

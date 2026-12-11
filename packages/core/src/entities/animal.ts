@@ -3,6 +3,7 @@ import { z } from "zod";
 import { safetyLevelSchema, type SafetyLevel } from "../value-objects/safety-level.js";
 import { ulidSchema, type Ulid } from "../types/ids.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
+import { isBusiness, splitFullName, surnameOf, type Contact } from "./contact.js";
 
 /**
  * One Animal model, many species (spec §2).
@@ -367,10 +368,11 @@ export function displayNameOr(
  * ("Red Horned"). Never lowercased: the color is the farm's word for her.
  */
 function lookName(
-  animal: Pick<Animal, "tagColor"> & Partial<Pick<Animal, "color" | "marks">>,
+  animal: Pick<Animal, "tagColor"> & Partial<Pick<Animal, "color" | "marks" | "horns">>,
 ): string {
   if (animal.tagColor !== undefined) return `${animal.tagColor} tag`;
-  return [animal.color, animal.marks]
+  const horns = animal.horns === undefined ? undefined : HORNS_LABELS[animal.horns].toLowerCase();
+  return [animal.color, horns, animal.marks]
     .map((part) => part?.trim() ?? "")
     .filter((part) => part !== "")
     .join(" ");
@@ -441,7 +443,7 @@ export function composeName(
 }
 
 /**
- * How a customer's animal is named in a list (Eli, 2026-12-03): by the pieces
+ * How a customer's animal is named in a list (decision 71): by the pieces
  * picked for her, or by default her owner's last name and her tag color and
  * number, "Waller Green 75" (customer cattle always carry their owner, so a
  * tag that repeats across owners still says whose cow it is). With no tag
@@ -459,7 +461,18 @@ export function ownedName(animal: NamedAnimal, owner: OwnerNames | string | unde
   const parts = normalNameParts(animal.nameParts);
   if (parts !== undefined) {
     const picked = composeName(animal, parts, names);
-    if (picked !== "") return picked;
+    if (picked !== "") {
+      // A customer's cow always says whose she is. A pick that already said so
+      // (her owner's first or last name) is left as picked.
+      const saidOwner = parts.some(
+        (part) =>
+          (part === "ownerFirst" && clean(names?.first) !== "") ||
+          (part === "ownerLast" && surname !== ""),
+      );
+      return animal.ownership === "client" && surname !== "" && !saidOwner
+        ? `${surname} ${picked}`
+        : picked;
+    }
   }
   const own = displayNameOr(animal, lookName(animal));
   if (animal.ownership !== "client") return own === "" ? "Unnamed" : own;
@@ -467,9 +480,57 @@ export function ownedName(animal: NamedAnimal, owner: OwnerNames | string | unde
     const tagged = composeName(animal, DEFAULT_NAME_PARTS, undefined);
     return surname === "" ? tagged : `${surname} ${tagged}`;
   }
-  if (clean(animal.callName) !== "" && own === "") return clean(animal.callName);
-  if (surname === "") return own === "" ? "Unnamed" : own;
-  return own === "" ? `${surname} cow` : `${surname} ${own}`;
+  const goesBy = own === "" ? clean(animal.callName) : own;
+  if (surname === "") return goesBy === "" ? "Unnamed" : goesBy;
+  return goesBy === "" ? `${surname} cow` : `${surname} ${goesBy}`;
+}
+
+/** A contact, as far as a label needs to know them. */
+type OwnerContact = Pick<Contact, "id" | "name" | "lastName"> &
+  Partial<Pick<Contact, "firstName" | "company">>;
+
+/** Her owner's first and last name, as far as they are on file. */
+export function ownerNamesOf(contact: OwnerContact): OwnerNames {
+  const first = contact.firstName?.trim();
+  const lastName = contact.lastName?.trim();
+  return {
+    first:
+      first !== undefined && first !== ""
+        ? first
+        : // A contact entered as one line: everything before the last word. A
+          // business is its company, so it has no first name to say.
+          lastName !== undefined && lastName !== ""
+          ? undefined
+          : isBusiness(contact)
+            ? undefined
+            : splitFullName(contact.name).firstName,
+    last: surnameOf(contact),
+  };
+}
+
+/** Each owner's names, by their contact id. */
+export function ownerNamesById(contacts: readonly OwnerContact[]): Map<Ulid, OwnerNames> {
+  return new Map(contacts.map((contact) => [contact.id, ownerNamesOf(contact)]));
+}
+
+/**
+ * How any cattle list names an animal (decision 68): ours by Name Tag, a
+ * customer's by her owner's last name and what she goes by. `headed` is for a
+ * list that is one owner's already (their card, their pick-up), which needs no
+ * prefix.
+ */
+export type AnimalLabel = (
+  animal: NamedAnimal & Pick<Animal, "ownerId">,
+  options?: { readonly headed?: boolean },
+) => string;
+
+export function labelerFor(contacts: readonly OwnerContact[]): AnimalLabel {
+  const owners = ownerNamesById(contacts);
+  return (animal, { headed = false } = {}) =>
+    ownedName(
+      animal,
+      headed || animal.ownerId === undefined ? undefined : owners.get(animal.ownerId),
+    );
 }
 
 /**

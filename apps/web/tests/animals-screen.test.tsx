@@ -86,7 +86,7 @@ describe("the Animals list", () => {
 
     // Rows go to each species' own screen.
     // Animal links carry the id only (the record's URL rule), never the name or tag.
-    expect(screen.getByRole("link", { name: /Rosie/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /Rosie 214/ }).getAttribute("href")).toBe(
       `/admin/cattle/${ROSIE.id}`,
     );
     expect(screen.getByRole("link", { name: /Biscuit/ }).getAttribute("href")).toBe(
@@ -162,7 +162,7 @@ describe("the Animals list", () => {
     await user.type(screen.getByLabelText("Find an animal"), "214");
     const list = screen.getByRole("list", { name: "Animals on this property" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByText("Rosie")).toBeTruthy();
+    expect(within(list).getByText("Rosie 214")).toBeTruthy();
   });
 
   it("selects several and hands them to the Log", async () => {
@@ -175,9 +175,9 @@ describe("the Animals list", () => {
     // A flock is not an animal the Log can take, so it is not offered.
     expect(screen.queryByRole("checkbox", { name: "Layers" })).toBeNull();
 
-    await user.click(screen.getByRole("checkbox", { name: "Rosie" }));
+    await user.click(screen.getByRole("checkbox", { name: "Rosie 214" }));
     await user.click(screen.getByRole("checkbox", { name: "Biscuit" }));
-    expect(screen.getByRole("checkbox", { name: "Rosie" }).getAttribute("aria-checked")).toBe(
+    expect(screen.getByRole("checkbox", { name: "Rosie 214" }).getAttribute("aria-checked")).toBe(
       "true",
     );
     expect(screen.getByText("2 selected")).toBeTruthy();
@@ -236,7 +236,7 @@ describe("filtering and grouping", () => {
     expect(window.location.search).toBe("");
     const list = screen.getByRole("list", { name: "Animals on this property" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByText("Rosie")).toBeTruthy();
+    expect(within(list).getByText("Rosie 214")).toBeTruthy();
   });
 
   it("narrows by sex, and groups by where with the unplaced last", async () => {
@@ -262,7 +262,7 @@ describe("filtering and grouping", () => {
     render(<AnimalsScreen propertyId={PROPERTY} />);
     const list = screen.getByRole("list", { name: "Animals on this property" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByText("Rosie")).toBeTruthy();
+    expect(within(list).getByText("Rosie 214")).toBeTruthy();
   });
 
   it("reads an old ?where= link into the hash and drops it from the query", async () => {
@@ -271,7 +271,7 @@ describe("filtering and grouping", () => {
     expect(window.location.search).toBe("");
     expect(window.location.hash).toBe(`#where=${BARN.id}&sex=female`);
     const list = screen.getByRole("list", { name: "Animals on this property" });
-    expect(within(list).getByText("Rosie")).toBeTruthy();
+    expect(within(list).getByText("Rosie 214")).toBeTruthy();
   });
 
   it("lets a hash that already has the filter win over an old ?-style one", async () => {

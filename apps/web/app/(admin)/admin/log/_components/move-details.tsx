@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import {
-  displayNameOr,
   assignmentInSlot,
   conflictingAssignments,
   encodeUlid,
@@ -27,6 +26,7 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { DetailsForm, forCount, whoLine, type DetailsProps } from "./log-parts";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Moving animals (spec §5.1) — outside and inside, separately.
  *
@@ -56,6 +56,7 @@ const KEEP = "";
 const NONE = "none";
 
 export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
   const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
@@ -179,7 +180,11 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           // was asked for, and the calves get a line of their own.
           if (changed) {
             const calf = everyone.find((candidate) => candidate.id === member.animalId);
-            followers.push(calf === undefined ? "a calf" : displayNameOr(calf, "a calf"));
+            followers.push(
+              calf === undefined || (calf.name === undefined && calf.tagNumber === undefined)
+                ? "a calf"
+                : label(calf),
+            );
           }
           continue;
         }
@@ -214,7 +219,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
   return (
     <DetailsForm
       title="Move"
-      who={whoLine(animals)}
+      who={whoLine(animals, label)}
       onSubmit={() => void submit()}
       submitLabel={`Move ${forCount(animals.length)}`}
       submitDisabled={!canMove}

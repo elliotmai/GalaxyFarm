@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { displayNameOr } from "@galaxy-farm/core";
 import { useRouter } from "next/navigation";
 import {
   createContext,
@@ -272,12 +271,12 @@ function SearchPalette({
     return {
       key: animal.id,
       href: animalPage(animal),
-      title: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
+      title: label(animal),
       line: [ownerLine, [animal.species, animal.status].filter(Boolean).join(" · ")]
         .filter(Boolean)
         .join(" · "),
       face: {
-        name: animal.ownership === "client" ? label(animal) : displayNameOr(animal, "Untagged"),
+        name: label(animal),
         coat: animal.color,
         ...(animal.tagNumber === undefined
           ? {}

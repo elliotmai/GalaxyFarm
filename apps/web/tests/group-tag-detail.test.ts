@@ -10,7 +10,7 @@ describe("a tag two cows share is told apart by color and marks", () => {
   it("adds the color when another cow of the same owner has the same tag", () => {
     const herd = [cow("a", { color: "Red" }), cow("b", { color: "Roan" })];
     expect(tagDetailIn(herd[0] as never, herd as never)).toBe("Red");
-    expect(cowLabelIn(herd[1] as never, herd as never)).toBe("ZZ1 · Roan");
+    expect(cowLabelIn(herd[1] as never, herd as never, [])).toBe("ZZ1 · Roan");
   });
 
   it("says nothing when the tag is unique in the herd", () => {

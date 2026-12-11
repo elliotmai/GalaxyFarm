@@ -5,6 +5,7 @@ import {
   KIND_LABELS,
   startOfDay,
   type Animal,
+  type AnimalLabel,
   type TagColor,
   type Ulid,
   type Zone,
@@ -81,6 +82,8 @@ export interface AnimalEntry {
   /** Her coat, as the farm says it, for the face when there is no photo. */
   readonly coat?: string | undefined;
   readonly title: string;
+  /** What the list is sorted by, when that is not the title: an animal's name or tag as before. */
+  readonly sortTitle?: string | undefined;
   /** "Cow · 7 yr · Pasture 3" — already joined. */
   readonly line: string;
   readonly flag: HerdFlag | undefined;
@@ -180,6 +183,8 @@ export interface EntryInputs {
   readonly eggLogs?: readonly EggLog[];
   /** The farm's gestation setting. Optional: the default when a list does not pass it. */
   readonly defaultGestationDays?: number;
+  /** Names an animal the way every cattle list does (decision 68). */
+  readonly label: AnimalLabel;
   readonly now: Date;
 }
 
@@ -277,7 +282,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
 
   const rows: AnimalEntry[] = animals.map((animal) => {
     const group = groupOf(animal);
-    const title = animalTitle(animal);
+    const title = input.label(animal);
     const outside = outsideOf.get(animal.id);
     const inside = insideOf.get(animal.id);
     const kind =
@@ -340,6 +345,7 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       tag: tag === undefined ? undefined : { number: tag, color: animal.tagColor },
       coat: animal.color,
       title,
+      sortTitle: animalTitle(animal),
       line,
       flag,
       href: hrefOf(animal, group, input),
@@ -394,7 +400,9 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
   return rows.sort(
     (left, right) =>
       GROUPS.indexOf(left.group) - GROUPS.indexOf(right.group) ||
-      left.title.localeCompare(right.title, undefined, { numeric: true }),
+      (left.sortTitle ?? left.title).localeCompare(right.sortTitle ?? right.title, undefined, {
+        numeric: true,
+      }),
   );
 }
 

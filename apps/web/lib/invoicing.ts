@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
+import { labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   buildGroupInvoiceLines,
   draftOrderLines,
@@ -21,7 +21,6 @@ import {
   type SemenOrderLine,
 } from "@galaxy-farm/module-cattle";
 
-import { cowLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -157,11 +156,12 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
       .reduce((total, row) => total + row.strawsOnHand, 0);
     const period = lastStoragePeriod(asOf);
 
+    const label = labelerFor(input.contacts);
     const lines: InvoiceLine[] = buildGroupInvoiceLines({
       dropOff: drop,
       cows: input.animals
         .filter((animal) => drop.animalIds.includes(animal.id))
-        .map((animal) => ({ id: animal.id, label: cowLabel(animal) })),
+        .map((animal) => ({ id: animal.id, label: label(animal, { headed: true }) })),
       steps: steps.records,
       breedings: breedings.records,
       semen,

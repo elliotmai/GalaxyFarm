@@ -6,10 +6,12 @@ import {
   isGroupingType,
   isOnFarm,
   isOnProperty,
+  labelerFor,
   occupantsOf,
   resolveCareInstructions,
   resolveZoneInstructions,
   type Animal,
+  type AnimalLabel,
   type ResolvedInstruction,
   type Ulid,
   type Zone,
@@ -105,6 +107,7 @@ export function zoneShapes(
   animals: readonly Animal[],
   assignments: readonly ZoneAssignment[],
   at: Date,
+  labelOf: AnimalLabel = labelerFor([]),
 ): SpatialShape[] {
   const onFarm = animals.filter(isOnFarm);
   const animalById = new Map(onFarm.map((animal) => [animal.id, animal]));
@@ -143,7 +146,7 @@ export function zoneShapes(
         instructions: asInstructions(
           resolveZoneInstructions(
             zone,
-            occupants.map((animal) => ({ ...animal, name: displayName(animal) })),
+            occupants.map((animal) => ({ ...animal, name: labelOf(animal) })),
             ancestorsOf(zones, zone.id),
           ),
         ),
@@ -192,6 +195,7 @@ export function animalChips(
   assignments: readonly ZoneAssignment[],
   at: Date,
   enrollments: readonly HalterEnrollment[] = [],
+  labelOf: AnimalLabel = labelerFor([]),
 ): SpatialChip[] {
   const zoneById = new Map(zones.map((zone) => [zone.id, zone]));
   const halters = new Map(
@@ -200,8 +204,11 @@ export function animalChips(
       .map((enrollment) => [enrollment.animalId, enrollment.halterColor]),
   );
 
+  // Sorted by the name a list has always sorted by, whatever the label says.
   return animals
     .filter((animal) => isOnFarm(animal) && !isPet(animal))
+    .slice()
+    .sort((left, right) => displayName(left).localeCompare(displayName(right)))
     .map((animal) => {
       const open = assignments.filter(
         (assignment) =>
@@ -243,7 +250,7 @@ export function animalChips(
 
       return {
         id: animal.id,
-        label: displayName(animal),
+        label: labelOf(animal),
         ...(where === undefined ? {} : { shapeId: where.zoneId }),
         rank: animal.safetyLevel,
         // Why she is that level, kept beside the level rather than folded in
@@ -257,7 +264,7 @@ export function animalChips(
         // cannot drift into disagreeing about the same cow.
         instructions: asInstructions(
           resolveCareInstructions({
-            animal: { ...animal, name: displayName(animal) },
+            animal: { ...animal, name: labelOf(animal) },
             zones: held,
             groups,
           }),
@@ -272,6 +279,5 @@ export function animalChips(
               accentLabel: halter.trim() === "" ? DEFAULT_HALTER_NAME : halterName(halter),
             }),
       };
-    })
-    .sort((left, right) => left.label.localeCompare(right.label));
+    });
 }

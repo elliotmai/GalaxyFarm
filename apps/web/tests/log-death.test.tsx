@@ -17,6 +17,11 @@ import type { SavedSummary } from "../app/(admin)/admin/log/_components/log-part
 
 const writes = vi.hoisted(() => [] as { id: string; patch: Record<string, unknown> }[]);
 
+vi.mock("@/lib/local/use-animal-label", async () => {
+  const { labelerFor } = await import("@galaxy-farm/core");
+  return { useAnimalLabel: () => labelerFor([]) };
+});
+
 vi.mock("@/lib/local/mutations", () => ({
   useMutations: () => ({
     update: async (id: string, patch: Record<string, unknown>) => {

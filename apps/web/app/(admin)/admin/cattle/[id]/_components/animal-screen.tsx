@@ -28,7 +28,6 @@ import {
 import {
   animalSchema,
   animalsWithoutOutside,
-  displayNameOr,
   effectiveSlot,
   formatMoney,
   herdClash,
@@ -110,7 +109,6 @@ import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genet
 import { ageLabel, flagFor } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import {
-  animalTitle,
   CATTLE_SECTION_SEGMENTS,
   animalHref,
   resolveAnimalSlug,
@@ -122,7 +120,7 @@ import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { NotFoundTitle } from "@/lib/not-found-title";
 import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
-import { ownerNamesById } from "@/lib/cattle-names";
+import { labelerFor, ownerNamesById } from "@/lib/cattle-names";
 
 /**
  * One animal (spec §7, §5.2; V2 Animal).
@@ -161,6 +159,7 @@ export function AnimalScreen({
   const contactQuery = useMemo(() => ({ propertyId }), [propertyId]);
   const { records: contacts } = useRecords<Contact>("contacts", contactQuery);
   const owners = useMemo(() => ownerNamesById(contacts), [contacts]);
+  const label = useMemo(() => labelerFor(contacts), [contacts]);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
   const { records: outsiders } = useRecords<ExternalAnimal>("externalAnimals", { propertyId });
   const gestationDays = useGestationDays(propertyId);
@@ -222,7 +221,7 @@ export function AnimalScreen({
   const owner = animal.ownerId === undefined ? undefined : owners.get(animal.ownerId);
   // A customer's cow is titled the way she is called in every list: "Philly",
   // "Green 75" (Eli, 2026-12-03). Ours keep their own name.
-  const title = animal.ownership === "client" ? ownedName(animal, owner) : animalTitle(animal);
+  const title = ownedName(animal, owner);
   const profile = profiles.find((entry) => entry.animalId === animal.id);
 
   /**
@@ -295,6 +294,7 @@ export function AnimalScreen({
     animals,
     outsiders,
     gestationDays,
+    label,
     zones,
     placements,
     health,
@@ -317,7 +317,7 @@ export function AnimalScreen({
     if (ref.kind === "animal") {
       const parent = animals.find((entry) => entry.id === ref.id);
       if (parent === undefined) return undefined;
-      return { label: displayNameOr(parent, "Unnamed"), href: animalHref(parent) };
+      return { label: label(parent), href: animalHref(parent) };
     }
     const outside = outsiders.find((entry) => entry.id === ref.id);
     if (outside === undefined) return undefined;
@@ -329,7 +329,7 @@ export function AnimalScreen({
   const sireLabelOf = (record: BreedingRecord): string => {
     if (record.bullId !== undefined) {
       const bull = animals.find((entry) => entry.id === record.bullId);
-      if (bull !== undefined) return displayNameOr(bull, "Unnamed");
+      if (bull !== undefined) return label(bull);
     }
     if (record.sireExternalId !== undefined) {
       const outside = outsiders.find((entry) => entry.id === record.sireExternalId);
@@ -495,6 +495,7 @@ export function AnimalScreen({
 
       <Deeper
         animal={animal}
+        recordName={title}
         profile={profile}
         profiles={profiles}
         outsiders={outsiders}
@@ -566,6 +567,7 @@ type DeeperView = (typeof DEEPER)[number]["id"];
 
 function Deeper({
   animal,
+  recordName,
   profile,
   profiles,
   outsiders,
@@ -575,6 +577,8 @@ function Deeper({
   actorId,
 }: {
   readonly animal: Animal;
+  /** How the photos and papers name her: her title on the page. */
+  readonly recordName: string;
   readonly profile: CattleProfile | undefined;
   /** Everything on file, so the parents can settle what this animal is. */
   readonly profiles: readonly CattleProfile[];
@@ -659,7 +663,7 @@ function Deeper({
         actorId={actorId}
         ownerEntity="Animal"
         ownerId={animal.id}
-        recordName={animalTitle(animal)}
+        recordName={recordName}
       />
     );
   }

@@ -235,12 +235,6 @@ const CONDITIONS: readonly CarrierCondition[] = ["free", "carrier", "unknown"];
 /** Her tag as the owner typed it; "No tag" when she has none. */
 const tagOf = (animal: Animal) => animal.tagNumber ?? "No tag";
 
-/** How a cow is named on a list: her tag, or her color when she has none. */
-export function cowLabel(cow: Pick<OwnerCow, "tag" | "color" | "identification">): string {
-  if (cow.tag !== "No tag") return cow.tag;
-  return [cow.color, cow.identification].filter(Boolean).join(", ") || "No tag";
-}
-
 /** An owner's cows, each with her calf at side, by tag. */
 export async function ownerCows(
   propertyId: Ulid,

@@ -21,7 +21,7 @@ import {
   useToast,
   useHashTab,
 } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   boosterDue,
@@ -53,6 +53,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { toDateInput } from "@/lib/date-input";
 
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 /**
  * Health, and the withdrawal clock (spec §5.2, issue #17).
  *
@@ -80,6 +81,7 @@ export function HealthScreen({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
+  const label = useAnimalLabel(propertyId);
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: records_, loading } = useRecords<HealthRecord>("healthRecords", query);
@@ -145,7 +147,7 @@ export function HealthScreen({
       // withdrawal hold, and an animal wrongly cleared for slaughter is not a
       // record-keeping mistake.
       tier: "elevated",
-      recordName: `${record.type} for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
+      recordName: `${record.type} for ${animal === undefined ? "an animal" : label(animal)} on ${formatDate(record.date)}`,
       entity: "health record",
       dependents:
         ends === undefined || ends <= now
@@ -159,7 +161,7 @@ export function HealthScreen({
             ],
       consequence:
         ends !== undefined && ends > now
-          ? `${animal === undefined ? "This animal" : displayName(animal)} is under withdrawal until ${formatDate(ends)}. Deleting this treatment removes that hold.`
+          ? `${animal === undefined ? "This animal" : label(animal)} is under withdrawal until ${formatDate(ends)}. Deleting this treatment removes that hold.`
           : undefined,
       action: "Delete",
     });
@@ -184,7 +186,7 @@ export function HealthScreen({
   const shown = sorted.filter((record) => FILTERS[filter].keep(record, now));
   const nameOf = (id: Ulid) => {
     const animal = byId.get(id);
-    return animal === undefined ? "Unknown animal" : displayName(animal);
+    return animal === undefined ? "Unknown animal" : label(animal);
   };
 
   const add = (
@@ -340,6 +342,7 @@ export function HealthScreen({
 
         {panel === "closed" ? null : (
           <AddHealth
+          label={label}
             key={panel === "new" ? "new" : panel.id}
             animals={animals}
             meds={meds}
@@ -396,6 +399,7 @@ type Api = ReturnType<typeof useMutations<HealthRecord>>;
  * your hand is the authority, not the record of it.
  */
 function AddHealth({
+  label,
   animals,
   meds,
   api,
@@ -407,6 +411,7 @@ function AddHealth({
   onDelete,
   defaultAnimalId,
 }: {
+  readonly label: AnimalLabel;
   readonly animals: readonly Animal[];
   readonly meds: readonly MedInventory[];
   readonly api: Api;
@@ -634,7 +639,7 @@ function AddHealth({
             )
             .map((entry) => ({
               value: entry.id,
-              label: `${displayName(entry)}${heldSet.has(entry.id) ? " · under withdrawal" : ""}`,
+              label: `${label(entry)}${heldSet.has(entry.id) ? " · under withdrawal" : ""}`,
             }))}
           required
         />
@@ -720,7 +725,7 @@ function AddHealth({
             to sell her. */}
         {clears === undefined ? null : (
           <p className="text-sm text-muted sm:col-span-2">
-            {animal === undefined ? "This animal" : displayName(animal)} will not be clear for sale
+            {animal === undefined ? "This animal" : label(animal)} will not be clear for sale
             until <span className="font-medium text-ink">{formatDate(clears)}</span>
           </p>
         )}
@@ -736,7 +741,7 @@ function AddHealth({
             href={animalHref(animal)}
             className="inline-flex min-h-target items-center text-sm text-action underline-offset-2 hover:underline sm:col-span-2"
           >
-            Open {displayName(animal)}&rsquo;s page
+            Open {label(animal)}&rsquo;s page
           </Link>
         )}
       </form>

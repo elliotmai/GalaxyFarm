@@ -23,7 +23,7 @@ import {
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   averageDailyGain,
   lifetimeGain,
@@ -144,7 +144,7 @@ export function WeightsScreen({
     const animal = byId.get(record.animalId);
     const confirmed = await confirmDelete({
       tier: "standard",
-      recordName: `${record.weightLb} lb for ${animal === undefined ? "an animal" : displayName(animal)} on ${formatDate(record.date)}`,
+      recordName: `${record.weightLb} lb for ${animal === undefined ? "an animal" : label(animal)} on ${formatDate(record.date)}`,
       entity: "weight",
       // Every gain figure is derived from the series, so removing a point
       // silently moves them all. Saying which ones is the difference between a
@@ -329,7 +329,13 @@ export function WeightsScreen({
         )}
 
         {adding ? (
-          <AddWeight cattle={cattle} weights={weights} api={api} onClose={() => setAdding(false)} />
+          <AddWeight
+            cattle={cattle}
+            weights={weights}
+            label={label}
+            api={api}
+            onClose={() => setAdding(false)}
+          />
         ) : null}
       </div>
     </PageBody>
@@ -355,11 +361,13 @@ function TrashIcon() {
 function AddWeight({
   cattle,
   weights,
+  label,
   api,
   onClose,
 }: {
   /** The herd, already narrowed to cattle — never the whole menagerie. */
   readonly cattle: readonly Animal[];
+  readonly label: AnimalLabel;
   /** Every weight on the place, to compare a new one against the last. */
   readonly weights: readonly WeightRecord[];
   readonly api: ReturnType<typeof useMutations<WeightRecord>>;
@@ -457,7 +465,7 @@ function AddWeight({
           placeholder="Choose an animal"
           options={cattle
             .filter((entry) => entry.status === "active")
-            .map((entry) => ({ value: entry.id, label: displayName(entry) }))}
+            .map((entry) => ({ value: entry.id, label: label(entry) }))}
           required
         />
         <TextInput

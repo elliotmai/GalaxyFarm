@@ -68,7 +68,7 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
-import { cowLabel, cowLabelIn, formatDay, ownerCowLabel } from "./format";
+import { cowLabelIn, formatDay, ownerCowLabel } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
 import { PickUpSheet } from "./pickup-sheet";
 
@@ -136,7 +136,7 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
                 .map((cow) => (
                   <Checkbox
                     key={cow.id}
-                    label={cowLabel(cow)}
+                    label={ownerCowLabel(cow, api.contacts)}
                     checked={group.animalIds.includes(cow.id)}
                     onChange={() => void api.toggleOurs(cow.id)}
                   />
@@ -437,7 +437,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                     onClick={() => setTagging(cow.id)}
                     className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   >
-                    <span className="font-semibold text-ink">{cowLabel(cow)}</span>
+                    <span className="font-semibold text-ink">{ownerCowLabel(cow, api.contacts, { headed: true })}</span>
                     <span className="text-sm text-action underline underline-offset-2">
                       Put in her tag
                     </span>
@@ -451,7 +451,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   <button
                     type="button"
                     onClick={() => setEditing(cow.id)}
-                    aria-label={`Edit ${cowLabel(cow)}`}
+                    aria-label={`Edit ${ownerCowLabel(cow, api.contacts, { headed: true })}`}
                     className="flex min-h-target min-w-target items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
                   >
                     <EarTag animal={cow} />
@@ -463,6 +463,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           <CalvesLine
             cows={cows}
             calfOf={calfOf}
+            contacts={api.contacts}
             canEdit={drop.pickedUpOn === undefined}
             onOpen={(calfId) => setCalfSheet({ calfId })}
           />
@@ -496,7 +497,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                       href={animalHref(animal)}
                       className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                     >
-                      {cowLabelIn(animal, api.animals)}
+                      {cowLabelIn(animal, api.animals, api.contacts)}
                     </Link>
                     <span className="text-muted">
                       {" "}
@@ -542,8 +543,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   key={animal.id}
                   label={
                     calfOf(animal.id) === undefined
-                      ? cowLabel(animal)
-                      : `${cowLabel(animal)} + calf`
+                      ? ownerCowLabel(animal, api.contacts, { headed: true })
+                      : `${ownerCowLabel(animal, api.contacts, { headed: true })} + calf`
                   }
                   checked={!notComing.has(animal.id)}
                   onChange={(event) => {
@@ -580,6 +581,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               <ReturningPicker
                 cows={onFile}
                 herd={api.animals}
+                contacts={api.contacts}
                 chosen={backAgain}
                 onChange={setBackAgain}
               />
@@ -613,6 +615,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           owner={owner?.name ?? "this owner"}
           ownerId={drop.ownerId}
           animals={api.animals}
+          contacts={api.contacts}
           onSave={async (cow) => {
             const result = await api.addNewCow(drop, cow);
             if (!result.ok) {
@@ -620,7 +623,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               return;
             }
             show({
-              message: `${cowLabel(result.value)} added for ${owner?.name ?? "this owner"}`,
+              message: `${ownerCowLabel(result.value, api.contacts, { headed: true })} added for ${owner?.name ?? "this owner"}`,
               tone: "success",
             });
             setAddingNew(false);
@@ -634,7 +637,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
 
       {editingCow === undefined ? null : (
         <Modal
-          title={cowLabel(editingCow)}
+          title={ownerCowLabel(editingCow, api.contacts, { headed: true })}
           description="Her tags, color, breed, age and what she is called. Her breeding, heats and calvings carry over."
           onClose={() => setEditing(undefined)}
         >
@@ -647,7 +650,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             propertyId={api.propertyId}
             actorId={api.actorId}
             onSaved={(saved) => {
-              show({ message: `Saved ${cowLabel(saved)}`, tone: "success" });
+              show({ message: `Saved ${ownerCowLabel(saved, api.contacts, { headed: true })}`, tone: "success" });
               setEditing(undefined);
             }}
             onCancel={() => setEditing(undefined)}
@@ -665,6 +668,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {taggingCow === undefined ? null : (
         <TagCow
           cow={taggingCow}
+          title={ownerCowLabel(taggingCow, api.contacts, { headed: true })}
           taken={known}
           onMore={() => {
             setTagging(undefined);
@@ -677,7 +681,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               return;
             }
             show({
-              message: `Saved ${cowLabel({ name: tags.name, tagNumber: tags.tagNumber })}${tags.secondTag ? `, second tag ${tags.secondTag}` : ""}`,
+              message: `Saved ${ownerCowLabel({ ...taggingCow, name: tags.name, tagNumber: tags.tagNumber }, api.contacts, { headed: true })}${tags.secondTag ? `, second tag ${tags.secondTag}` : ""}`,
               tone: "success",
             });
             setTagging(undefined);
@@ -689,6 +693,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {calfSheet === undefined ? null : (
         <CalfSheet
           owner={owner?.name ?? "this owner"}
+          contacts={api.contacts}
           dams={calfSheet.calfId === undefined ? withoutCalf : cows}
           damId={
             calfSheet.damId ??
@@ -712,7 +717,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             }
             const dam = cows.find((cow) => cow.id === damId);
             show({
-              message: `Calf saved with ${dam === undefined ? "her" : cowLabel(dam)}`,
+              message: `Calf saved with ${dam === undefined ? "her" : ownerCowLabel(dam, api.contacts, { headed: true })}`,
               tone: "success",
             });
             setCalfSheet(undefined);
@@ -735,7 +740,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             email={owner?.emails[0]?.address}
             draft={pickupReadyDraft({
               ownerName: owner?.name ?? "there",
-              cows: herePickUp.map((cow) => cowLabel(cow)),
+              cows: herePickUp.map((cow) => ownerCowLabel(cow, api.contacts, { headed: true })),
               pickUpOn: formatDay(drop.pickUpOn),
             })}
           />
@@ -753,10 +758,12 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
 function ReturningPicker({
   cows,
   herd,
+  contacts,
   chosen,
   onChange,
 }: {
   cows: readonly Animal[];
+  contacts: GroupApi["contacts"];
   /** Every animal on file, so a tag two of them share is told apart by color. */
   herd: readonly Animal[];
   chosen: ReadonlySet<Ulid>;
@@ -776,7 +783,7 @@ function ReturningPicker({
         {shown.map((cow) => (
           <Checkbox
             key={cow.id}
-            label={cowLabelIn(cow, herd)}
+            label={cowLabelIn(cow, herd, contacts)}
             checked={chosen.has(cow.id)}
             onChange={(event) => {
               const next = new Set(chosen);
@@ -801,11 +808,13 @@ function ReturningPicker({
  */
 function TagCow({
   cow,
+  title,
   taken,
   onSave,
   onMore,
   onClose,
 }: {
+  title: string;
   cow: {
     name?: string | undefined;
     tagNumber?: string | undefined;
@@ -857,7 +866,7 @@ function TagCow({
 
   return (
     <Modal
-      title={cowLabel(cow)}
+      title={title}
       description="Her name and what is in her ears this year. Her breeding, heats and calvings carry over."
       onClose={onClose}
       footer={
@@ -1088,12 +1097,14 @@ function NewCow({
   owner,
   ownerId,
   animals,
+  contacts,
   onSave,
   onClose,
 }: {
   owner: string;
   ownerId: Ulid;
   animals: readonly Animal[];
+  contacts: GroupApi["contacts"];
   onSave: (cow: {
     tagNumber?: string | undefined;
     tagColor?: TagColor | undefined;
@@ -1134,7 +1145,7 @@ function NewCow({
       animals,
     );
     if (clash !== undefined) {
-      const message = `${cowLabel(clash)} is already in ${owner}'s herd with the same tag, color and marks. Pick her from their herd, or add marks that tell them apart.`;
+      const message = `${ownerCowLabel(clash, contacts, { headed: true })} is already in ${owner}'s herd with the same tag, color and marks. Pick her from their herd, or add marks that tell them apart.`;
       setErrors({ marks: message });
       return;
     }
@@ -1208,10 +1219,12 @@ function NewCow({
 function CalvesLine({
   cows,
   calfOf,
+  contacts,
   canEdit,
   onOpen,
 }: {
   cows: readonly Animal[];
+  contacts: GroupApi["contacts"];
   calfOf: (cowId: Ulid) => Animal | undefined;
   canEdit: boolean;
   onOpen: (calfId: Ulid) => void;
@@ -1226,7 +1239,7 @@ function CalvesLine({
       {pairs.map(({ cow, calf }) => {
         const words = (
           <>
-            <span className="font-semibold text-ink">{cowLabel(cow)}</span>
+            <span className="font-semibold text-ink">{ownerCowLabel(cow, contacts, { headed: true })}</span>
             <span className="text-muted">
               {" "}
               with her {calf.sex === "male" ? "bull" : "heifer"} calf (
@@ -1272,11 +1285,13 @@ function CalfSheet({
   dams,
   damId,
   calf,
+  contacts,
   onSave,
   onRemove,
   onClose,
 }: {
   owner: string;
+  contacts: GroupApi["contacts"];
   dams: readonly Animal[];
   damId: Ulid | undefined;
   calf: Animal | undefined;
@@ -1337,7 +1352,7 @@ function CalfSheet({
   return (
     <Modal
       title={calf === undefined ? "Calf at side" : "Her calf"}
-      description={`${owner}'s, with ${mother === undefined ? "its mother" : cowLabel(mother)}. It is here while she is, goes home with her, and counts as one head with her.`}
+      description={`${owner}'s, with ${mother === undefined ? "its mother" : ownerCowLabel(mother, contacts, { headed: true })}. It is here while she is, goes home with her, and counts as one head with her.`}
       onClose={onClose}
       footer={
         <>
@@ -1368,7 +1383,7 @@ function CalfSheet({
             }}
             options={[
               { value: "", label: "Pick her" },
-              ...dams.map((cow) => ({ value: cow.id, label: cowLabel(cow) })),
+              ...dams.map((cow) => ({ value: cow.id, label: ownerCowLabel(cow, contacts, { headed: true }) })),
             ]}
             {...(errors.dam === undefined ? {} : { error: errors.dam })}
           />

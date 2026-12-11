@@ -28,12 +28,12 @@ import {
   Tile,
 } from "@galaxy-farm/ui";
 import {
-  displayNameOr,
   addCalendarDays,
   effectiveSafetyLevel,
   frostRisk,
   type Forecast,
   type Animal,
+  type AnimalLabel,
   type SafetyLevel,
   type WatchSettings,
   type Ulid,
@@ -75,6 +75,7 @@ import {
 import type { OpenAskSummary } from "@/lib/customer-flow-store";
 import type { HayProjection } from "@galaxy-farm/module-feed";
 import { hayStatus, useHayProjection } from "@/lib/hay-projection";
+import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
 import type { WeatherChores } from "@/lib/use-weather-chores";
@@ -478,6 +479,7 @@ function Today({
   const calving = useCalvingWatch(propertyId);
   const weaning = useWeaningWatch(propertyId);
   const chores = useChoreSheet(propertyId, actorId);
+  const label = useAnimalLabel(propertyId);
   // The open group is read once here and handed to both its own entry and the
   // rows it adds to "Needs you" (see breeding-group-card.tsx).
   const breeding = useGroup(propertyId, actorId, undefined);
@@ -589,6 +591,7 @@ function Today({
         <ChoresBlock
           chores={chores}
           animals={animals}
+          label={label}
           zones={zones}
           actorId={actorId}
           names={peopleNamesPromise}
@@ -599,7 +602,12 @@ function Today({
         <TodayOffice notes={office} open={false} />
       ) : null}
 
-      <AroundThePlace zones={zones} animals={animals} placements={placements} />
+      <AroundThePlace
+        zones={zones}
+        animals={animals}
+        placements={placements}
+        label={label}
+      />
     </PageBody>
   );
 }
@@ -615,12 +623,14 @@ function ChoresBlock({
   zones,
   actorId,
   names,
+  label,
 }: {
   readonly chores: ChoreSheet;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
+  readonly label: AnimalLabel;
 }) {
   const { done, total } = chores.progress;
   const share = total === 0 ? 0 : done / total;
@@ -679,6 +689,7 @@ function ChoresBlock({
               zones={zones}
               actorId={actorId}
               names={names}
+              label={label}
             />
           </div>
         ))}
@@ -841,10 +852,12 @@ function AroundThePlace({
   zones,
   animals,
   placements,
+  label,
 }: {
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly placements: readonly ZoneAssignment[];
+  readonly label: AnimalLabel;
 }) {
   const inUse = new Set(placements.filter((a) => a.periodTo === undefined).map((a) => a.zoneId))
     .size;
@@ -885,7 +898,7 @@ function AroundThePlace({
           <Tile label="Zones resting" value={zones.filter((z) => z.resting).length} tone="calm" />
         </StatRow>
 
-        <PenBoard zones={zones} animals={animals} assignments={placements} />
+        <PenBoard zones={zones} animals={animals} assignments={placements} label={label} />
       </div>
     </details>
   );
@@ -914,10 +927,12 @@ function PenBoard({
   zones,
   animals,
   assignments,
+  label,
 }: {
   readonly zones: readonly Zone[];
   readonly animals: readonly Animal[];
   readonly assignments: readonly ZoneAssignment[];
+  readonly label: AnimalLabel;
 }) {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
 
@@ -963,7 +978,7 @@ function PenBoard({
                 level={row.safety}
                 size="default"
                 {...(raised
-                  ? { raisedBy: row.occupants.map((a) => a.name ?? "an occupant").join(", ") }
+                  ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") }
                   : {})}
               />
             }
@@ -973,7 +988,7 @@ function PenBoard({
               ) : (
                 row.occupants.map((animal) => (
                   <Pill key={animal.id} tone={animal.safetyLevel >= 3 ? "danger" : "neutral"}>
-                    {displayNameOr(animal, "Untagged")}
+                    {label(animal)}
                   </Pill>
                 ))
               )
