@@ -261,18 +261,111 @@ describe("the customers' side", () => {
         },
       ],
     };
-    view();
+    const { container } = view();
+
+    // The herd opens on everybody here, and a customer's tag wears her owner's band.
+    expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Boarder/ })).toBeInTheDocument();
+    expect(
+      [...container.querySelectorAll("[data-owner-band]")].map((band) => band.textContent),
+    ).toEqual(["Haney"]);
 
     await userEvent.click(screen.getByRole("button", { name: /Customers'/ }));
 
     expect(screen.getByRole("link", { name: /Boarder/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Andromeda/ })).toBeNull();
     // At home is on Haney's page, not here.
     expect(screen.queryByRole("link", { name: /Homebody/ })).toBeNull();
-    // Her pencil goes to her owner's page rather than opening an editor here.
+    // Her pencil is on the list, and goes to her owner's page rather than opening an editor here.
+    await userEvent.click(screen.getAllByRole("button", { name: "List" })[0] as HTMLElement);
     expect(screen.getByRole("link", { name: /Edit in Butch Haney's herd/ })).toHaveAttribute(
       "href",
       `/admin/contacts?open=${OWNER}`,
     );
+  });
+});
+
+describe("the herd as ear tags", () => {
+  it("groups the tags by where the cattle stand, with the unplaced last", () => {
+    const zone = (id: string, name: string, indoor: boolean) => ({
+      id: id as Ulid,
+      propertyId: PROPERTY,
+      name,
+      type: indoor ? "barn" : "pasture",
+      indoor,
+      active: true,
+      resting: false,
+    });
+    const NORTH = zone("01ARZ3NDEKTSV4RRFFQ69G5Z01", "North pasture", false);
+    const BARN = zone("01ARZ3NDEKTSV4RRFFQ69G5Z02", "Barn", true);
+    const placed = (id: string, zoneId: Ulid) => ({
+      id,
+      propertyId: PROPERTY,
+      animalId: ANDROMEDA.id,
+      zoneId,
+      slot: "outside",
+      periodFrom: new Date("2026-01-02"),
+    });
+    stored.current = {
+      ...stored.current,
+      zones: [BARN, NORTH],
+      // Shut in the barn tonight and out on the pasture: she is drawn once, on the pasture.
+      zoneAssignments: [
+        placed("01ARZ3NDEKTSV4RRFFQ69G5P01", BARN.id),
+        placed("01ARZ3NDEKTSV4RRFFQ69G5P02", NORTH.id),
+      ],
+    };
+    view();
+
+    const north = screen.getByRole("list", { name: "North pasture" });
+    expect(within(north).getAllByRole("link")).toHaveLength(1);
+    expect(within(north).getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Barn" })).toBeNull();
+    const loose = screen.getByRole("list", { name: "No pen or pasture" });
+    expect(within(loose).getByRole("link", { name: /Cassiopeia/ })).toBeInTheDocument();
+    // The loose ends come after the places.
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(["North pasture1 head", "No pen or pasture1 head"]);
+  });
+
+  it("heads a picked pen with that pen, not the pasture she is also on", () => {
+    const zone = (id: string, name: string, indoor: boolean) => ({
+      id: id as Ulid,
+      propertyId: PROPERTY,
+      name,
+      type: indoor ? "barn" : "pasture",
+      indoor,
+      active: true,
+      resting: false,
+    });
+    const NORTH = zone("01ARZ3NDEKTSV4RRFFQ69G5Z01", "North pasture", false);
+    const BARN = zone("01ARZ3NDEKTSV4RRFFQ69G5Z02", "Barn", true);
+    const placed = (id: string, zoneId: Ulid) => ({
+      id,
+      propertyId: PROPERTY,
+      animalId: ANDROMEDA.id,
+      zoneId,
+      slot: "outside",
+      periodFrom: new Date("2026-01-02"),
+    });
+    stored.current = {
+      ...stored.current,
+      zones: [BARN, NORTH],
+      zoneAssignments: [
+        placed("01ARZ3NDEKTSV4RRFFQ69G5P01", BARN.id),
+        placed("01ARZ3NDEKTSV4RRFFQ69G5P02", NORTH.id),
+      ],
+    };
+    window.history.replaceState(null, "", `/admin/cattle#pen=${BARN.id}`);
+    try {
+      view();
+      const barn = screen.getByRole("list", { name: "Barn" });
+      expect(within(barn).getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "North pasture" })).toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });
 
@@ -287,7 +380,7 @@ describe("the herd in the hash", () => {
     expect(screen.getByRole("link", { name: /Andromeda/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Cassiopeia/ })).toBeNull();
 
-    const box = screen.getByPlaceholderText("Name, tag, color, owner, or notes");
+    const box = screen.getByPlaceholderText("Find by name or tag");
     await userEvent.clear(box);
     await userEvent.type(box, "Cass");
     await waitFor(() => expect(window.location.hash).toBe("#q=Cass"));

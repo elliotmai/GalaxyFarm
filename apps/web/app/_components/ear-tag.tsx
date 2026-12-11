@@ -43,8 +43,20 @@ export function matchesTag(animal: EarTagAnimal, query: string, extra = ""): boo
 // A name is longer than a number, so it is set smaller and may wrap on the tag.
 // The heights leave room for the tag's neck above the panel.
 const SIZE = {
-  md: { box: "min-h-12 min-w-16", number: "text-xl", name: "text-sm", half: "min-h-6 text-lg" },
-  lg: { box: "min-h-14 min-w-20", number: "text-2xl", name: "text-base", half: "min-h-7 text-xl" },
+  md: {
+    box: "min-h-12 min-w-16",
+    number: "text-xl",
+    name: "text-sm",
+    lead: "text-base",
+    half: "min-h-6 text-lg",
+  },
+  lg: {
+    box: "min-h-14 min-w-20",
+    number: "text-2xl",
+    name: "text-base",
+    lead: "text-lg",
+    half: "min-h-7 text-xl",
+  },
 } as const;
 
 /** A long number (a customer's six digits) is set at the name's size and may break, so the tag never clips it. */
@@ -72,22 +84,50 @@ const swatchOf = (color: TagColor | undefined) =>
 /**
  * The tag face. Fills the button it sits in; the button owns the border, the
  * selected ring and anything said under the number.
+ *
+ * Two things can be added to a tag for the herd grid (look K3). `lead` is her
+ * name, set first on a tag that shows a number, with the number small under
+ * it: our own herd goes by name. `foot` is the bands across the bottom of the
+ * tag: whose she is, and what is up with her. With neither, the tag is drawn
+ * as it always was.
  */
 export function EarTag({
   animal,
   size = "md",
+  lead,
+  foot,
 }: {
   readonly animal: EarTagAnimal;
   readonly size?: keyof typeof SIZE;
+  readonly lead?: string | undefined;
+  readonly foot?: ReactNode;
 }) {
   const mark = cardMark(animal);
   const sizes = SIZE[size];
   const coat = coatOf(animal);
+  const dressed = foot !== undefined && foot !== null && foot !== false;
+  const named = (lead ?? "").trim();
+  // With bands under it, what is written sits in its own padded box, so the
+  // bands can run from edge to edge of the tag.
+  const pad = (padding: string) => (dressed ? "" : padding);
+  const body = (children: ReactNode, padding: string) =>
+    dressed ? (
+      <>
+        <span
+          className={`flex w-full flex-1 flex-col items-center justify-center py-0.5 ${padding}`}
+        >
+          {children}
+        </span>
+        {foot}
+      </>
+    ) : (
+      children
+    );
 
   let tag: ReactNode;
   if (mark.by === "name") {
     const text = mark.name !== "" ? mark.name : hasTag(animal) ? "Blank tag" : "No tag";
-    const words = `${sizes.box} ${sizes.name} px-1.5 [overflow-wrap:anywhere] font-bold leading-tight`;
+    const words = `${sizes.box} ${sizes.name} ${pad("px-1.5")} [overflow-wrap:anywhere] font-bold leading-tight`;
     tag = hasTag(animal) ? (
       // A name picked over her number goes on a paper tag: a pink one would say
       // her tag is how she is known. A tag with a color and no number on file
@@ -98,18 +138,45 @@ export function EarTag({
         className="w-full"
         panelClassName={words}
       >
-        {text}
+        {body(text, "px-1.5")}
       </TagShape>
     ) : (
       // Nothing in her ear, so no tag is drawn: a plain plate with her name.
       <span
         data-no-tag
-        className={`flex w-full items-center justify-center text-center ${words} ${
-          coat === undefined ? "" : `rounded-density border bg-panel text-ink ${TAG_EDGE}`
+        className={`flex w-full ${
+          dressed ? "flex-col overflow-hidden" : "items-center justify-center"
+        } text-center ${words} ${
+          coat === undefined && !dressed
+            ? ""
+            : `rounded-density border bg-panel text-ink ${TAG_EDGE}`
         }`}
       >
-        {text}
+        {body(text, "px-1.5")}
       </span>
+    );
+  } else if (named !== "" && named !== mark.number && animal.secondTag === undefined) {
+    tag = (
+      // Name first, her number small under it, on her tag's own color.
+      <TagShape
+        size={size}
+        swatch={swatchOf(mark.color)}
+        className="w-full"
+        panelClassName={`${sizes.box} ${pad("px-1.5")} font-bold leading-tight`}
+      >
+        {body(
+          <>
+            <span
+              data-tag-lead
+              className={`[overflow-wrap:anywhere] ${named.length > 8 ? sizes.name : sizes.lead}`}
+            >
+              {named}
+            </span>
+            <span className="gf-numeric text-xs font-semibold">{mark.number}</span>
+          </>,
+          "px-1.5",
+        )}
+      </TagShape>
     );
   } else if (animal.secondTag === undefined) {
     tag = (
@@ -117,9 +184,9 @@ export function EarTag({
         size={size}
         swatch={swatchOf(mark.color)}
         className="w-full"
-        panelClassName={`${sizes.box} ${numberText(mark.number, sizes)} gf-numeric px-2 font-bold`}
+        panelClassName={`${sizes.box} ${numberText(mark.number, sizes)} gf-numeric ${pad("px-2")} font-bold`}
       >
-        {mark.number}
+        {body(mark.number, "px-2")}
       </TagShape>
     );
   } else {
@@ -135,9 +202,22 @@ export function EarTag({
         role="img"
         aria-label={`Tags ${mark.number} and ${animal.secondTag}`}
       >
-        <span className={`flex w-full flex-1 items-center justify-center px-2 ${sizes.half}`}>
-          {mark.number}
-        </span>
+        {named === "" || named === mark.number ? (
+          <span className={`flex w-full flex-1 items-center justify-center px-2 ${sizes.half}`}>
+            {mark.number}
+          </span>
+        ) : (
+          // Her name leads on the first tag's half, with that tag's number under it.
+          <span className="flex w-full flex-1 flex-col items-center justify-center px-1.5 py-0.5 font-sans leading-tight">
+            <span
+              data-tag-lead
+              className={`[overflow-wrap:anywhere] ${named.length > 8 ? sizes.name : sizes.lead}`}
+            >
+              {named}
+            </span>
+            <span className="gf-numeric text-xs font-semibold">{mark.number}</span>
+          </span>
+        )}
         <span
           className={`flex w-full flex-1 items-center justify-center border-t border-black/20 px-2 ${sizes.half} ${
             second === undefined ? "bg-panel text-ink" : ""
@@ -148,6 +228,7 @@ export function EarTag({
         >
           {animal.secondTag}
         </span>
+        {dressed ? foot : null}
       </TagShape>
     );
   }

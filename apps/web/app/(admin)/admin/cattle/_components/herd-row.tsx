@@ -6,8 +6,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AnimalFace, Pill, SafetyBadge, faceOf, type Tone } from "@galaxy-farm/ui";
-import { ageInDays, type Animal, type SafetyLevel } from "@galaxy-farm/core";
+import { ageInDays, safetyLabel, type Animal, type SafetyLevel } from "@galaxy-farm/core";
 import type { CarrierCondition, GeneticDefect } from "@galaxy-farm/module-cattle";
+
+import type { TagStrip } from "@/app/_components/tag-tile";
 
 /**
  * One animal in the herd list (spec §7, §8).
@@ -185,6 +187,20 @@ export function flagFor({
   // Somebody else's calf, here on purpose — worth knowing, never urgent.
   if (animal.status === "boarding") return { kind: "pill", tone: "identity", label: "Boarding" };
   return undefined;
+}
+
+/**
+ * The strip on her tag in the herd grid (look K3): only what wants somebody
+ * today, or that she has left. "No pen" and "Boarding" stay off it: the group
+ * she is drawn under and the owner's band already say those.
+ */
+export function stripFor(flag: HerdFlag | undefined, onFarm: boolean): TagStrip | undefined {
+  if (flag === undefined) return undefined;
+  if (flag.kind === "safety") return { tone: "danger", label: safetyLabel(flag.level) };
+  if (flag.tone === "danger" || flag.tone === "action") {
+    return { tone: flag.tone, label: flag.label };
+  }
+  return onFarm ? undefined : { tone: "neutral", label: flag.label };
 }
 
 const DAY = 86_400_000;

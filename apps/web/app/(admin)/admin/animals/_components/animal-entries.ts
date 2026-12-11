@@ -508,14 +508,21 @@ export interface EntrySection {
  * the catch-all ("Not placed", "Unknown") last, where a list of loose ends
  * belongs.
  */
-export function groupEntries(entries: readonly AnimalEntry[], by: GroupBy): EntrySection[] {
+export function groupEntries(
+  entries: readonly AnimalEntry[],
+  by: GroupBy,
+  // The tiles file an animal with no pen or pasture under the barn or stall she is in, as the cattle page does.
+  { standing = false }: { readonly standing?: boolean } = {},
+): EntrySection[] {
   if (by === "") return [{ label: "", entries }];
 
   const LAST = "￿";
   const labelOf = (entry: AnimalEntry): string => {
     switch (by) {
       case "where":
-        return entry.outside?.name ?? `${LAST}Not placed`;
+        return (
+          entry.outside?.name ?? (standing ? entry.inside?.name : undefined) ?? `${LAST}Not placed`
+        );
       case "kind":
         return entry.kind;
       case "sex":

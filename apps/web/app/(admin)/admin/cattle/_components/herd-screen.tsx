@@ -33,6 +33,7 @@ import {
   encodeUlid,
   isOnFarm,
   moveToZone,
+  surnameOf,
   zoneAssignmentSchema,
   type Animal,
   type AnimalStatus,
@@ -68,6 +69,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
+import { ViewToggle, segmentClass, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
 import {
   HerdIdentityFields,
   identityFields,
@@ -81,6 +83,9 @@ import {
 } from "@/app/(admin)/admin/animals/_components/species-glance";
 import { useMutations } from "@/lib/local/mutations";
 import { animalHref, animalTitle } from "@/lib/animal-slug";
+import { groupByPlace } from "@/lib/herd-places";
+import { UNKNOWN_OWNER, ownerSwatch, ownerSwatches } from "@/lib/owner-color";
+import { TagTile } from "@/app/_components/tag-tile";
 import { labelerFor } from "@/lib/cattle-names";
 import { calvesHere, presentCowIds } from "@/lib/customer-calves";
 import { herdMatchesSearch } from "@/lib/herd-search";
@@ -88,7 +93,7 @@ import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { jumpTo } from "@/lib/jump";
 
-import { ageLabel, flagFor, HerdRow } from "./herd-row";
+import { ageLabel, flagFor, HerdRow, stripFor } from "./herd-row";
 import { PapersTable } from "./papers-table";
 
 /**
@@ -103,9 +108,11 @@ import { PapersTable } from "./papers-table";
  * assignment: it closes one and opens another, so where a cow was in March
  * survives. History is free precisely because nothing is overwritten.
  *
- * The list is a list, not a table. Each row is the tag, the name, one line and
- * one chip (`herd-row.tsx`); everything else is on the animal's own page or in
- * the editor, which is a side panel on a laptop and a bottom sheet on a phone.
+ * The herd opens as ear tags grouped by where the cattle stand (look K3): our
+ * own by name, a customer's by her number with her owner's band. The list is
+ * the other way to see it, a list and not a table. Each row is the tag, the
+ * name, one line and one chip (`herd-row.tsx`); everything else is on the
+ * animal's own page or in the editor, which is a side panel on a laptop and a bottom sheet on a phone.
  * The class chips are the filter people reach for, and the rest of the filters
  * sit behind one button — with whatever is on always said out loud above the
  * list, so a narrowed herd never looks like a smaller one.
@@ -138,12 +145,21 @@ interface Filters {
   readonly unplacedOnly: boolean;
 }
 
-type Whose = "ours" | "customers";
+type Whose = "all" | "ours" | "customers";
+type Layout = "tags" | "list" | "papers";
 
 /** A customer's animal: boarded or brought for breeding, not ours. */
 const isTheirs = (animal: Animal) => animal.ownership === "client";
 
+const LAYOUTS: readonly ViewChoice<Layout>[] = [
+  { key: "tags", label: "Tags" },
+  { key: "list", label: "List" },
+  // The papers table is for a desktop screen, so a phone is not offered it.
+  { key: "papers", label: "Papers", wideOnly: true },
+];
+
 const WHOSE_TABS: readonly { readonly key: Whose; readonly label: string }[] = [
+  { key: "all", label: "All" },
   { key: "ours", label: "Ours" },
   { key: "customers", label: "Customers'" },
 ];
@@ -220,13 +236,13 @@ export function HerdScreen({
   // names never go in the address.
   const [search, setSearch] = useHashSearch("q");
   /**
-   * Our own cattle or the customers' boarded and bred ones. They are run as
-   * two different jobs, so the herd is shown one side at a time. A pen is the
-   * exception: whoever is standing in it is in it, so a pen shows both.
+   * Everybody on the place, our own cattle, or the customers' boarded and bred
+   * ones. The herd opens on everybody, since a pasture holds both; the two
+   * sides are run as different jobs, so each is one press away.
    */
-  const [whose, setWhose] = useHashTab<Whose>("whose", ["ours", "customers"], "ours");
-  /** The list, or the papers table (desktop; the list is what a phone shows). */
-  const [layout, setLayout] = useHashTab<"list" | "papers">("layout", ["list", "papers"], "list");
+  const [whose, setWhose] = useHashTab<Whose>("whose", ["all", "ours", "customers"], "all");
+  /** Ear tags by place, the list, or the papers table (desktop only). */
+  const [layout, setLayout] = useHashTab<Layout>("layout", ["tags", "list", "papers"], "tags");
   // The search is done here, not in the store: it has to find a name with its
   // accents, a tag written as "tag 75", an owner, and cattle that have left.
   const searching = search.trim() !== "";
@@ -313,7 +329,12 @@ export function HerdScreen({
   // The customers' side is the cows of theirs that are here now; the rest of
   // a customer's herd lives on their own page (Eli, 2026-12-02).
   const onSide = (animal: Animal) =>
-    penView || (whose === "customers" ? isTheirs(animal) && isOnFarm(animal) : !isTheirs(animal));
+    penView ||
+    (whose === "customers"
+      ? isTheirs(animal) && isOnFarm(animal)
+      : whose === "ours"
+        ? !isTheirs(animal)
+        : !isTheirs(animal) || isOnFarm(animal));
   // The side being looked at, or all of them in a pen. Counts and the alert
   // read this, so "12 steers" means 12 of ours on the ours side.
   const herd = useMemo(() => allCattle.filter(onSide), [allCattle, penView, whose]);
@@ -328,6 +349,32 @@ export function HerdScreen({
       ? ((animal.ownerId === undefined ? undefined : ownerName.get(animal.ownerId)) ??
         "Owner not recorded")
       : undefined;
+  // The band on a customer's tag: her owner's last name, in that owner's color.
+  const contactById = useMemo(
+    () => new Map(contacts.map((contact) => [contact.id, contact] as const)),
+    [contacts],
+  );
+  const ownerColors = useMemo(
+    () =>
+      ownerSwatches(
+        allCattle
+          .filter((animal) => isTheirs(animal) && isOnFarm(animal))
+          .flatMap((animal) => (animal.ownerId === undefined ? [] : [animal.ownerId as string])),
+      ),
+    [allCattle],
+  );
+  const bandOf = (animal: Animal) => {
+    if (!isTheirs(animal)) return undefined;
+    const contact = animal.ownerId === undefined ? undefined : contactById.get(animal.ownerId);
+    // No owner on her record, or an owner whose contact is gone: said, not guessed.
+    if (animal.ownerId === undefined) return { name: "No owner", swatch: UNKNOWN_OWNER };
+    if (contact === undefined) return { name: "Not on file", swatch: UNKNOWN_OWNER };
+    return {
+      name: surnameOf(contact),
+      // One found by a search after she has left has no color among those here.
+      swatch: ownerColors.get(animal.ownerId) ?? ownerSwatch(animal.ownerId),
+    };
+  };
   const theirsOnFarm = allCattle.filter((animal) => isTheirs(animal) && isOnFarm(animal)).length;
   const oursOnFarm = allCattle.filter((animal) => !isTheirs(animal) && isOnFarm(animal)).length;
 
@@ -899,6 +946,29 @@ export function HerdScreen({
       ? restGroups
       : [{ key: "attention", title: "Needs attention", animals: attention }, ...restGroups];
 
+  /**
+   * The herd as ear tags, by where they stand. Inside a place, whoever wants
+   * somebody today comes first, then our own by name, then the customers' by
+   * owner and number.
+   */
+  const tagOrder = [...animals].sort(
+    (left, right) =>
+      Number(!attentionIds.has(left.id)) - Number(!attentionIds.has(right.id)) ||
+      Number(isTheirs(left)) - Number(isTheirs(right)) ||
+      titleOf(left).localeCompare(titleOf(right), undefined, { numeric: true }),
+  );
+  // A pen picked in Filters is one group under that pen's name: whoever is in
+  // it is in it, whichever of her two places she would otherwise be drawn under.
+  const placeGroups = penView
+    ? [
+        {
+          key: filters.zoneId,
+          title: zones.find((zone) => zone.id === filters.zoneId)?.name ?? "This pen",
+          animals: tagOrder,
+        },
+      ]
+    : groupByPlace(tagOrder, zones, assignments);
+
   /** Letter jumps, shown only where the list is split by letter. */
   const letterJumps =
     restGroups.length > 1 && restGroups[0]?.title?.length === 1 ? restGroups : undefined;
@@ -929,94 +999,17 @@ export function HerdScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      <header className="flex items-center justify-between gap-density">
-        {/* The count is a fact, said beside the title rather than under it. */}
+      {/* The top is three short rows (look K3): the species, the search, whose. The tags start under them. */}
+      <header className="flex">
         <SpeciesSwitcher propertyId={propertyId} current="/admin/cattle" detail={`${head} head`} />
-        {/* Hidden on a phone by a wrapper, not a class on the button: the
-            button's own `inline-flex` wins over a `hidden` passed in. */}
-        <span className="block">
-          <Button variant="primary" onClick={() => startCreate()}>
-            <PlusIcon />
-            Add animal
-          </Button>
-        </span>
       </header>
-
-      {/* The cattle page's own jobs and facts (decision 45). */}
-      <nav aria-label="Quick actions for cattle" className="grid grid-cols-4 gap-2">
-        {CATTLE_ACTIONS.map((action) => (
-          <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
-            <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
-            {action.label}
-          </Link>
-        ))}
-      </nav>
-      <CattleGlance propertyId={propertyId} />
-
-      {/* The papers table is for a desktop screen; a phone keeps the list. */}
-      <div role="group" aria-label="Layout" className="hidden gap-1 md:flex">
-        {(
-          [
-            ["list", "List"],
-            ["papers", "Papers"],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            variant={layout === key ? "primary" : "ghost"}
-            aria-pressed={layout === key}
-            onClick={() => setLayout(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {penView ? (
-        <p className="text-sm text-muted">Everybody in this pen, ours and customers' together.</p>
-      ) : (
-        <div
-          role="group"
-          aria-label="Whose cattle"
-          className="grid grid-cols-2 gap-1 rounded-density border border-rule bg-panel p-1"
-        >
-          {WHOSE_TABS.map((tab) => {
-            const on = whose === tab.key;
-            const count = tab.key === "ours" ? oursOnFarm : theirsOnFarm;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  setWhose(tab.key);
-                  // A class picked on one side may not exist on the other.
-                  setFilters({ ...filters, cattleClass: "" });
-                }}
-                className={[
-                  "inline-flex min-h-target items-center justify-center gap-2 rounded-density px-3 text-sm",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
-                  on
-                    ? "bg-action/15 font-semibold text-action"
-                    : "font-medium text-muted hover:text-ink",
-                ].join(" ")}
-              >
-                {tab.label}
-                <span className="gf-numeric text-xs opacity-80">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {unsexed === 0 ? null : <p className="text-sm text-muted">{unsexed} with no sex recorded</p>}
 
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <TextInput
             label="Search"
             hideLabel
-            placeholder="Name, tag, color, owner, or notes"
+            placeholder="Find by name or tag"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -1024,7 +1017,57 @@ export function HerdScreen({
         <Button aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
           Filters{panelFilters === 0 ? "" : ` (${panelFilters})`}
         </Button>
+        <Button onClick={() => startCreate()}>
+          <PlusIcon />
+          {/* One span, so the button's gap does not open a second space before "animal". */}
+          <span>
+            Add<span className="sr-only md:not-sr-only"> animal</span>
+          </span>
+        </Button>
       </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {penView ? (
+          <p className="text-sm text-muted">Everybody in this pen, ours and customers' together.</p>
+        ) : (
+          <div
+            role="group"
+            aria-label="Whose cattle"
+            className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-density border border-rule bg-panel p-1 md:max-w-md"
+          >
+            {WHOSE_TABS.map((tab) => {
+              const on = whose === tab.key;
+              const count =
+                tab.key === "ours" ? oursOnFarm : tab.key === "customers" ? theirsOnFarm : head;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setWhose(tab.key);
+                    // A class picked on one side may not exist on the other.
+                    setFilters({ ...filters, cattleClass: "" });
+                  }}
+                  className={segmentClass(on)}
+                >
+                  {tab.label}
+                  <span className="gf-numeric text-xs">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <ViewToggle
+          label="Show the herd as"
+          choices={LAYOUTS}
+          value={layout}
+          onPick={setLayout}
+          className="hidden md:flex"
+        />
+      </div>
+
+      {unsexed === 0 ? null : <p className="text-sm text-muted">{unsexed} with no sex recorded</p>}
 
       {/*
         The one alert this screen keeps, as one line. An animal with no pen is
@@ -1115,6 +1158,35 @@ export function HerdScreen({
                   }
                 : {})}
         />
+      ) : layout === "tags" ? (
+        <div className="flex flex-col gap-density">
+          {placeGroups.map((group) => (
+            <section key={group.key} className="flex flex-col gap-2">
+              <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold text-ink">
+                {group.title}
+                <span className="gf-numeric text-sm font-normal text-muted">
+                  {group.animals.length} head
+                </span>
+              </h2>
+              <ul
+                aria-label={group.title}
+                className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 p-0"
+              >
+                {group.animals.map((animal) => (
+                  <li key={animal.id} className="flex min-w-0">
+                    <TagTile
+                      animal={animal}
+                      href={animalHref(animal)}
+                      name={label(animal)}
+                      owner={bandOf(animal)}
+                      strip={stripFor(flagOf(animal), isOnFarm(animal))}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       ) : (
         <div className="flex flex-col gap-density">
           {letterJumps === undefined ? null : (
@@ -1180,6 +1252,26 @@ export function HerdScreen({
           ))}
         </div>
       )}
+
+      {/* On a phone the choice of tags or list sits under the herd, out of the way of the tags. */}
+      <ViewToggle
+        label="Show the herd as"
+        choices={LAYOUTS}
+        value={layout}
+        onPick={setLayout}
+        className="flex self-start md:hidden"
+      />
+
+      {/* The cattle page's own jobs and facts (decision 45), under the herd since look K3. */}
+      <nav aria-label="Quick actions for cattle" className="grid grid-cols-4 gap-2">
+        {CATTLE_ACTIONS.map((action) => (
+          <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
+            <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
+            {action.label}
+          </Link>
+        ))}
+      </nav>
+      <CattleGlance propertyId={propertyId} />
 
       {filtersOpen ? (
         <Modal
