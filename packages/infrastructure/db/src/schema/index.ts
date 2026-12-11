@@ -2288,6 +2288,43 @@ export const reminderSends = pgTable(
 );
 
 /**
+ * The scales under the semen tanks (migration 0068).
+ *
+ * **Deliberately outside `allTables`**: a scale talks to the server by its own
+ * key, never through sync, and no barn device should hold its key hash. One
+ * row per tank. The weights themselves are not kept: `state` holds the small
+ * running picture the alert rules need (`tank-scale.ts`), so a report costs one
+ * read and one write however long the scale has run.
+ */
+export const tankScales = pgTable(
+  "tank_scales",
+  {
+    id: text("id").primaryKey(),
+    propertyId: text("property_id").notNull(),
+    /** As typed on the straws kept in it; null is the one tank nobody named. */
+    tank: text("tank"),
+    /** SHA-256 of the key the ESP32 sends. The key itself is shown once and kept nowhere. */
+    keyHash: text("key_hash").notNull(),
+    capacityLiters: doublePrecision("capacity_liters").notNull(),
+    zeroRaw: doublePrecision("zero_raw"),
+    countsPerKg: doublePrecision("counts_per_kg"),
+    fullTotalKg: doublePrecision("full_total_kg"),
+    dryKg: doublePrecision("dry_kg"),
+    minLn2Kg: doublePrecision("min_ln2_kg"),
+    state: jsonb("state").$type<unknown>().notNull(),
+    /** Which alerts went out and when, so none is sent twice in a row. */
+    alertLedger: jsonb("alert_ledger").$type<Record<string, number>>().notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+    retiredAt: timestamp("retired_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    uniqueIndex("tank_scales_key_hash_idx").on(table.keyHash),
+    index("tank_scales_property_idx").on(table.propertyId),
+  ],
+);
+
+/**
  * What a customer asks the farm for from the portal (breeding, boarding or
  * anything else), and what the farm said (spec §5.7).
  *

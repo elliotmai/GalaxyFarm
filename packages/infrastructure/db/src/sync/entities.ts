@@ -84,6 +84,9 @@ export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMet
  *
  * `reminder_sends` joined it with the reminder job: which notices have gone
  * out already. The job's own memory, read by nothing else.
+ *
+ * `tank_scales` joined it with the scales under the semen tanks: each one's
+ * key hash, calibration and running state, read and written on the server.
  */
 export const UNTRACKED_TABLES: readonly string[] = [
   "kiosk_pins",
@@ -98,6 +101,7 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "customer_contacts",
   "office_notes",
   "reminder_sends",
+  "tank_scales",
 ];
 
 export const SYNCED_ENTITIES: readonly string[] = Object.keys(allTables).filter(

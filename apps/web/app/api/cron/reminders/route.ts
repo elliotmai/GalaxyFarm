@@ -9,6 +9,7 @@ import { cronAuthorized } from "@/lib/cron-auth";
 import { database } from "@/lib/credential-store";
 import { isTimeZone } from "@/lib/farm-time";
 import { runReminders, type ReminderRun } from "@/lib/reminder-job";
+import { ownerNotifier, watchScales } from "@/lib/tank-scale-store";
 
 /**
  * /api/cron/reminders: the due list, sent to phones (`lib/reminder-job.ts`).
@@ -55,6 +56,13 @@ export async function POST(request: Request) {
       console.error("[reminders]", property.id, error);
       summary.push({ propertyId: property.id, error: "This farm's reminders did not run" });
     }
+  }
+
+  // A scale that has gone quiet cannot raise anything itself.
+  try {
+    await watchScales(db, now, ownerNotifier());
+  } catch (error) {
+    console.error("[scales:watch]", error);
   }
 
   return NextResponse.json({ ranAt: now.toISOString(), properties: summary });
