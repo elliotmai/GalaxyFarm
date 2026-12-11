@@ -2,6 +2,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
+import { APPEARANCE_KEY } from "@/lib/appearance-boot";
+
 /**
  * Light, dark, or whatever the device says — for the admin surface only.
  *
@@ -18,7 +20,9 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type Appearance = "light" | "dark" | "device";
 
-export const APPEARANCE_KEY = "gf-appearance";
+// The key and the before-paint script live in `appearance-boot.ts`, which the
+// server layout can import as plain values; this file is client-only.
+export { APPEARANCE_KEY };
 
 /** The `data-theme` each choice paints with. */
 export const THEME_FOR: Readonly<Record<Appearance, string>> = {
@@ -63,11 +67,3 @@ export function useAppearance(): readonly [Appearance, (next: Appearance) => voi
 
   return [appearance, set] as const;
 }
-
-/**
- * Run before the first paint, inline in the layout, so a device set to dark
- * does not flash white on every page load while React hydrates.
- */
-export const APPEARANCE_BOOT_SCRIPT = `try{var a=localStorage.getItem(${JSON.stringify(
-  APPEARANCE_KEY,
-)});var t=a==="dark"?"flying-night":a==="device"?"flying-auto":"flying-day";var s=document.currentScript&&document.currentScript.parentElement;if(s)s.setAttribute("data-theme",t)}catch(e){}`;

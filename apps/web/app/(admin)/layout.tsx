@@ -12,7 +12,7 @@ import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
 import { SearchPaletteProvider } from "@/app/(admin)/_components/search-palette";
 import { ShareProvider } from "@/app/(admin)/_components/share-button";
 import { ThemeSync } from "@/app/(admin)/_components/theme-sync";
-import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
+import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance-boot";
 import { Refreshable } from "@/app/(admin)/_components/refreshable";
 import { SectionStrip } from "@/app/(admin)/_components/section-strip";
 import { OpenInAppHint } from "@/app/_components/open-in-app-hint";
