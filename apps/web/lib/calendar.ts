@@ -1,5 +1,6 @@
 import {
   choreCalendarEntries,
+  DEFAULT_TANK_CHECK_DAYS,
   EVENT_KIND_MODULE,
   openAssignments,
   projectedId,
@@ -19,6 +20,7 @@ import {
   cattleCalendarEntries,
   groupDay,
   ourBreedings,
+  semenTankEntries,
   STEP_DAYS,
   type BreedingGroup,
   type BreedingRecord,
@@ -26,7 +28,10 @@ import {
   type CalvingRecord,
   type HealthRecord,
   type MedInventory,
+  type SemenInventory,
   type SyncProtocol,
+  type TankReading,
+  type TankRule,
 } from "@galaxy-farm/module-cattle";
 import {
   equipmentCalendarEntries,
@@ -105,6 +110,10 @@ export interface CalendarSources {
   readonly groups?: readonly BreedingGroup[];
   readonly dropOffs?: readonly GroupDropOff[];
   readonly contacts?: readonly Contact[];
+  /** The semen tank's nitrogen: its readings, the straws in it, and the farm's rule. */
+  readonly tankReadings?: readonly TankReading[];
+  readonly semen?: readonly SemenInventory[];
+  readonly tankRule?: TankRule;
 }
 
 export interface CalendarHorizon {
@@ -166,6 +175,11 @@ export function projectedCalendarEntries(
     ),
     ...gardenEntries(sources),
     ...groupEntries(sources),
+    ...semenTankEntries({
+      readings: sources.tankReadings ?? [],
+      straws: sources.semen ?? [],
+      rule: sources.tankRule ?? { checkEveryDays: DEFAULT_TANK_CHECK_DAYS },
+    }),
   ];
 }
 

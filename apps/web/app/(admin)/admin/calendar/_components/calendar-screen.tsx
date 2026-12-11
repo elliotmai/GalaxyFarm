@@ -68,6 +68,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useHashList, useHashTab } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
+import { useTankSources } from "@/lib/use-due-list";
 
 /**
  * The unified calendar (spec §6, §7 `/admin/calendar`).
@@ -156,6 +157,7 @@ export function CalendarScreen({
   const { records: groups } = useRecords<BreedingGroup>("breedingGroups", query);
   const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
+  const tank = useTankSources(propertyId);
 
   const calendarEvents = useMutations<CalendarEvent>(
     "calendarEvents",
@@ -221,6 +223,7 @@ export function CalendarScreen({
           groups,
           dropOffs,
           contacts,
+          ...tank,
         },
         { from: period.from, days: period.days, now },
       ),
@@ -252,6 +255,7 @@ export function CalendarScreen({
       groups,
       dropOffs,
       contacts,
+      tank,
       period,
       now,
     ],

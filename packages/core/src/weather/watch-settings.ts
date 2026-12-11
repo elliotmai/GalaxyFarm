@@ -60,6 +60,9 @@ export const DEFAULT_WEANING_LEAD_DAYS = 14;
  */
 export const DEFAULT_WEANING_BATCH_WINDOW_DAYS = 21;
 
+/** Once a quarter, which is how often the owner reads the semen tank (question 11). */
+export const DEFAULT_TANK_CHECK_DAYS = 91;
+
 export interface WatchTrigger {
   readonly enabled: boolean;
   /**
@@ -93,6 +96,16 @@ export interface WatchSettings {
   readonly weaningBatchWindowDays: number;
   readonly frostF: number;
   readonly hardFreezeF: number;
+  /** How often the semen tank's nitrogen is read, in days (AI-R5). */
+  readonly tankCheckDays: number;
+  /**
+   * The tank maker's minimum nitrogen depth, in inches (AI-R6).
+   *
+   * Unset until the owner enters it. No figure is guessed, because the right
+   * one is printed on the tank and a wrong one either cries wolf or stays
+   * quiet while the straws thaw.
+   */
+  readonly tankMinimumInches?: number | undefined;
   readonly triggers: Readonly<Record<WatchSignal, WatchTrigger>>;
 }
 
@@ -117,6 +130,7 @@ export const DEFAULT_WATCH_SETTINGS: WatchSettings = {
   weaningBatchWindowDays: DEFAULT_WEANING_BATCH_WINDOW_DAYS,
   frostF: DEFAULT_FROST_F,
   hardFreezeF: DEFAULT_HARD_FREEZE_F,
+  tankCheckDays: DEFAULT_TANK_CHECK_DAYS,
   triggers: {
     cold_snap: { enabled: true, leadHours: 24 },
     pressure_fall: { enabled: true, leadHours: 12 },
@@ -144,6 +158,11 @@ export const watchSettingsSchema = z
     weaningBatchWindowDays: z.number().int().min(0).max(120),
     frostF: z.number().min(-40).max(80),
     hardFreezeF: z.number().min(-40).max(80),
+    // Optional in what is stored, unlike the rest: a property saved before the
+    // tank settings existed must still pass when its name is edited, and
+    // `resolveWatchSettings` fills the interval from the default on read.
+    tankCheckDays: z.number().int().min(1).max(366).optional(),
+    tankMinimumInches: z.number().min(0.5).max(60).optional(),
     triggers: z.object({
       cold_snap: triggerSchema,
       pressure_fall: triggerSchema,

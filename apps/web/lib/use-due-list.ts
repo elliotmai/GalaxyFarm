@@ -1,0 +1,136 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { startOfDay, type Animal, type DueItem, type Property, type Ulid } from "@galaxy-farm/core";
+import {
+  ourBreedings,
+  type BreedingRecord,
+  type CalvingRecord,
+  type HealthRecord,
+  type MedInventory,
+  type SemenInventory,
+  type TankReading,
+} from "@galaxy-farm/module-cattle";
+import type {
+  Equipment,
+  MaintenanceLog,
+  MaintenanceRule,
+  MeterReading,
+} from "@galaxy-farm/module-equipment";
+
+import type { CalendarSources } from "@/lib/calendar";
+import { farmDueList, tankRule } from "@/lib/due-list";
+import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useRecords } from "@/lib/local/use-records";
+
+/**
+ * The due list on this device (X-R2): what Today's "Needs you" rows and the
+ * barn board's card read. Worked out from the device's own stores, so it is
+ * there with no signal, and the hourly notice on the server is the same list.
+ */
+
+/** The semen tank's part of the calendar, for every screen that draws one. */
+export function useTankSources(
+  propertyId: Ulid,
+): Required<Pick<CalendarSources, "tankReadings" | "semen" | "tankRule">> {
+  const { records: tankReadings } = useRecords<TankReading>("tankReadings", { propertyId });
+  const { records: semen } = useRecords<SemenInventory>("semenInventory", { propertyId });
+  const { records: properties } = useRecords<Property>("properties", { propertyId });
+  const settings = properties.find((row) => row.id === propertyId)?.watchSettings;
+  const { checkEveryDays, minimumInches } = tankRule(settings);
+
+  return useMemo(
+    () => ({ tankReadings, semen, tankRule: { checkEveryDays, minimumInches } }),
+    [tankReadings, semen, checkEveryDays, minimumInches],
+  );
+}
+
+export interface DueView {
+  readonly items: readonly DueItem[];
+  /** Where a tap on a row lands. Built from ids only. */
+  readonly hrefFor: (item: DueItem) => string;
+}
+
+export function useDueList(propertyId: Ulid, now: Date): DueView {
+  const query = { propertyId };
+  const { records: animals } = useRecords<Animal>("animals", query);
+  const { records: everyBreeding } = useRecords<BreedingRecord>("breedingRecords", query);
+  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
+  const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: meds } = useRecords<MedInventory>("medInventory", query);
+  const { records: equipment } = useRecords<Equipment>("equipment", query);
+  const { records: maintenanceRules } = useRecords<MaintenanceRule>("maintenanceRules", query);
+  const { records: maintenanceLogs } = useRecords<MaintenanceLog>("maintenanceLogs", query);
+  const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
+  const tank = useTankSources(propertyId);
+  const defaultGestationDays = useGestationDays(propertyId);
+
+  // The list only changes when a record does or the day turns over.
+  const day = startOfDay(now).getTime();
+
+  return useMemo(() => {
+    const breedings = ourBreedings(everyBreeding, animals);
+    const items = farmDueList(
+      {
+        propertyId,
+        defaultGestationDays,
+        animals,
+        breedings,
+        calvings,
+        health,
+        meds,
+        equipment,
+        maintenanceRules,
+        maintenanceLogs,
+        meterReadings,
+        ...tank,
+      },
+      new Date(day),
+    );
+
+    const hrefFor = (item: DueItem): string => {
+      const id = item.source?.id;
+      switch (item.kind) {
+        case "tank_check":
+        case "tank_alert":
+          return "/admin/cattle/supplies";
+        case "med_expiration":
+          return "/admin/cattle/supplies";
+        case "paper_expiry":
+          return id === undefined ? "/admin/equipment" : `/admin/equipment/${id}`;
+        case "maintenance_due": {
+          const rule = maintenanceRules.find((one) => one.id === id);
+          return rule === undefined ? "/admin/equipment" : `/admin/equipment/${rule.equipmentId}`;
+        }
+        case "withdrawal_end":
+        case "booster_due": {
+          const record = health.find((one) => one.id === id);
+          return record === undefined ? "/admin/calendar" : `/admin/cattle/${record.animalId}`;
+        }
+        case "preg_check_due": {
+          const record = everyBreeding.find((one) => one.id === id);
+          return record === undefined ? "/admin/calendar" : `/admin/cattle/${record.damId}`;
+        }
+        default:
+          return "/admin/calendar";
+      }
+    };
+
+    return { items, hrefFor };
+  }, [
+    propertyId,
+    defaultGestationDays,
+    animals,
+    everyBreeding,
+    calvings,
+    health,
+    meds,
+    equipment,
+    maintenanceRules,
+    maintenanceLogs,
+    meterReadings,
+    tank,
+    day,
+  ]);
+}

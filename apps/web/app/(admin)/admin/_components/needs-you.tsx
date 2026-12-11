@@ -50,7 +50,7 @@ function NeedItem({ need }: { readonly need: Need }) {
   const label = need.action;
   const action =
     label === undefined ? undefined : need.href !== undefined ? (
-      <Link href={need.href} className={ACTION}>
+      <Link href={need.href} className={ACTION} aria-label={need.actionLabel}>
         {label}
       </Link>
     ) : need.detail !== undefined ? (

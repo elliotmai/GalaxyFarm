@@ -147,6 +147,25 @@ describe("maintenanceDue", () => {
     expect(maintenanceDue([rule()], [], [reading()], AT)[0]?.dueAtMiles).toBe(5000);
   });
 
+  it("measures from the meter on the service day when the miles were left blank", () => {
+    // EQUIP-R6. A blank used to count as zero, so the next 5,000-mile change
+    // on a 96,000-mile truck was "due at 5,000" and overdue on the spot.
+    const blank: MaintenanceLog = { ...serviced, miles: undefined };
+    const atService = reading({ id: id(24), value: 92_400, readOn: new Date("2026-03-28") });
+    const due = maintenanceDue([rule()], [blank], [atService, reading()], AT);
+
+    expect(due[0]?.dueAtMiles).toBe(97_400);
+    expect(due[0]?.overdue).toBe(false);
+  });
+
+  it("falls to the first reading after the service when none came before it", () => {
+    const blank: MaintenanceLog = { ...serviced, miles: undefined };
+    const due = maintenanceDue([rule()], [blank], [reading()], AT);
+
+    expect(due[0]?.dueAtMiles).toBe(101_000);
+    expect(due[0]?.overdue).toBe(false);
+  });
+
   it("skips a meter trigger on a machine with no readings", () => {
     // Otherwise every unread machine would report due at zero.
     expect(maintenanceDue([rule()], [], [], AT)).toEqual([]);

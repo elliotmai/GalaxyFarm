@@ -75,6 +75,7 @@ const LABELS: Record<LocalStoreName, string> = {
   showEntries: "Show entries",
   medInventory: "Medicine",
   semenInventory: "Semen",
+  tankReadings: "Nitrogen readings",
   semenOrders: "Semen orders",
   invoiceDrafts: "Invoice drafts",
   qbCustomerLinks: "QuickBooks links",

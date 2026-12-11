@@ -14,6 +14,7 @@ import {
   type EquipmentStatus,
 } from "@galaxy-farm/module-equipment";
 
+import { toDateInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 
 import { KitFormPanel as FormPanel } from "./kit-controls";
@@ -70,12 +71,12 @@ export function MachineForm({
   const [model, setModel] = useState(machine?.model ?? "");
   const [year, setYear] = useState(machine?.year === undefined ? "" : String(machine.year));
   const [vin, setVin] = useState(machine?.vin ?? "");
-  const [purchasedOn, setPurchasedOn] = useState(
-    machine?.purchasedOn === undefined ? "" : machine.purchasedOn.toISOString().slice(0, 10),
-  );
+  const [purchasedOn, setPurchasedOn] = useState(toDateInput(machine?.purchasedOn));
   const [price, setPrice] = useState(
     machine?.purchasePrice === undefined ? "" : (machine.purchasePrice.cents / 100).toFixed(2),
   );
+  const [registration, setRegistration] = useState(toDateInput(machine?.registrationExpiresOn));
+  const [insurance, setInsurance] = useState(toDateInput(machine?.insuranceExpiresOn));
   const [notes, setNotes] = useState(machine?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -97,6 +98,10 @@ export function MachineForm({
         purchasedOn: purchasedOn === "" ? undefined : new Date(`${purchasedOn}T12:00:00`),
         // Blank is "not recorded", not a machine that cost nothing.
         purchasePrice: price.trim() === "" ? undefined : fromDollars(Number(price)),
+        // Blank is "no date on record", which is also how one is taken off.
+        registrationExpiresOn:
+          registration === "" ? undefined : new Date(`${registration}T12:00:00`),
+        insuranceExpiresOn: insurance === "" ? undefined : new Date(`${insurance}T12:00:00`),
         notes: notes.trim() === "" ? undefined : notes.trim(),
       };
 
@@ -186,6 +191,20 @@ export function MachineForm({
         numeric
         value={price}
         onChange={(event) => setPrice(event.target.value)}
+      />
+      <TextInput
+        label="Registration runs out"
+        hint="You get a reminder 30 days before."
+        type="date"
+        value={registration}
+        onChange={(event) => setRegistration(event.target.value)}
+      />
+      <TextInput
+        label="Insurance runs out"
+        hint="You get a reminder 30 days before."
+        type="date"
+        value={insurance}
+        onChange={(event) => setInsurance(event.target.value)}
       />
       <TextInput
         label="Notes"

@@ -51,6 +51,8 @@ export const SEARCHABLE_FIELDS = {
   showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
+  // A reading is found through its tank, never by typing a depth.
+  tankReadings: ["tank", "readBy", "notes"],
   // An order is found through its date and the bulls on it.
   semenOrders: ["vendor", "notes"],
   // A draft is found through its owner, never by typing.

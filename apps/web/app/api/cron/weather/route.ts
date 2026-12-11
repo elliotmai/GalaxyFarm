@@ -23,6 +23,7 @@ import {
 import type { Crop, PlannedPlanting, Variety } from "@galaxy-farm/module-garden";
 
 import { markChanged } from "@/lib/change-stamp";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { database } from "@/lib/credential-store";
 import {
   frostAlerts,
@@ -31,6 +32,7 @@ import {
   type GardenAlert,
 } from "@/lib/garden-watch";
 import { alertNotifier, noChannelReason } from "@/lib/notifier";
+import { ntfySend, ntfyTopic } from "@/lib/ntfy";
 import { listUsers } from "@/lib/user-store";
 import { weatherSnapshot } from "@/lib/weather-service";
 
@@ -63,16 +65,6 @@ import { weatherSnapshot } from "@/lib/weather-service";
  */
 
 export const dynamic = "force-dynamic";
-
-function authorized(request: Request): boolean {
-  const expected = process.env["CRON_SECRET"];
-  if (expected === undefined || expected === "") return false;
-
-  const offered =
-    request.headers.get("authorization")?.replace(/^Bearer /i, "") ??
-    request.headers.get("x-cron-secret");
-  return offered === expected;
-}
 
 /**
  * The calendar entry one watch card produces.
@@ -195,6 +187,15 @@ async function runGardenWatch(
   const digests = gardenDigests(alerts.filter((alert) => !seen.has(alert.key)));
   if (digests.length === 0) return { written: alerts.length, notified: 0 };
 
+  // A frost warning also goes to the owner's ntfy topic (GARDEN-R5): it has to
+  // reach somebody who does not read email, and it does not wait on the email
+  // and push channels below being set up.
+  const frost = digests.find((digest) => digest.trigger === "frost_warning");
+  const ownerTopic = ntfyTopic("owner");
+  if (frost !== undefined && ownerTopic !== undefined) {
+    await ntfySend(ownerTopic, { title: frost.subject, body: frost.body, tags: ["snowflake"] });
+  }
+
   const send = alertNotifier();
   if (send === undefined) {
     // §6 treats an unreachable third party as something to report and skip.
@@ -240,7 +241,9 @@ async function runGardenWatch(
 }
 
 export async function POST(request: Request) {
-  if (!authorized(request)) {
+  // The site's own scheduled function calls this (`netlify/functions/weather.mts`)
+  // with the key every cron route shares; `CRON_SECRET` still works when set.
+  if (!cronAuthorized(request)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   }
 

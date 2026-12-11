@@ -48,6 +48,7 @@ import {
   qbImportRowSchema,
   groupInvoiceSchema,
   syncProtocolSchema,
+  tankReadingSchema,
   weightRecordSchema,
 } from "@galaxy-farm/module-cattle";
 
@@ -144,6 +145,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   showEntries: showEntrySchema,
   medInventory: medInventorySchema,
   semenInventory: semenInventorySchema,
+  tankReadings: tankReadingSchema,
   semenOrders: semenOrderSchema,
   invoiceDrafts: groupInvoiceSchema,
   qbCustomerLinks: qbCustomerLinkSchema,

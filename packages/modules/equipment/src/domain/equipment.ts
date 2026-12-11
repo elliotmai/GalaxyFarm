@@ -35,6 +35,14 @@ export interface Equipment extends BaseRecord {
   readonly status: EquipmentStatus;
   readonly purchasedOn?: Date | undefined;
   readonly purchasePrice?: Money | undefined;
+  /**
+   * When the registration and the insurance run out (EQUIP-R13).
+   *
+   * Two dates and nothing else: the reminder is the point, and the papers
+   * themselves stay in the glovebox. A title has no expiry, so it has no date.
+   */
+  readonly registrationExpiresOn?: Date | undefined;
+  readonly insuranceExpiresOn?: Date | undefined;
   readonly photoKeys: readonly string[];
   readonly notes?: string | undefined;
 }
@@ -49,6 +57,8 @@ export const equipmentSchema = baseRecordSchema.extend({
   status: z.enum(EQUIPMENT_STATUSES),
   purchasedOn: z.coerce.date().optional(),
   purchasePrice: moneySchema.optional(),
+  registrationExpiresOn: z.coerce.date().optional(),
+  insuranceExpiresOn: z.coerce.date().optional(),
   photoKeys: z.array(z.string()),
   notes: z.string().max(5000).optional(),
 }) as unknown as z.ZodType<Equipment>;
@@ -218,6 +228,41 @@ export function lastService(
 }
 
 /**
+ * The meter as it stood at a service (EQUIP-R6).
+ *
+ * The form lets the hours be left blank, and a blank used to count as zero: on
+ * a 400-hour tractor the next 100-hour service was "due at 100", so the job
+ * showed overdue the moment it was logged. A blank now reads the meter off the
+ * reading nearest the day, the last one on or before it or else the first one
+ * after. A rule that has never been serviced still measures from zero, since
+ * nothing on record says otherwise.
+ */
+export function meterAtService(
+  log: Pick<MaintenanceLog, "equipmentId" | "performedOn" | "hours" | "miles"> | undefined,
+  kind: MeterKind,
+  readings: readonly MeterReading[],
+): number {
+  if (log === undefined) return 0;
+
+  const typed = log[kind];
+  if (typed !== undefined) return typed;
+
+  const servicedAt = log.performedOn.getTime();
+  let before: MeterReading | undefined;
+  let after: MeterReading | undefined;
+  for (const reading of readings) {
+    if (reading.equipmentId !== log.equipmentId || reading.kind !== kind) continue;
+    const readAt = reading.readOn.getTime();
+    if (readAt <= servicedAt) {
+      if (before === undefined || readAt > before.readOn.getTime()) before = reading;
+    } else if (after === undefined || readAt < after.readOn.getTime()) {
+      after = reading;
+    }
+  }
+  return (before ?? after)?.value ?? 0;
+}
+
+/**
  * The date a months-triggered rule next comes due.
  *
  * Its own function because the calendar wants the date without the rest of the
@@ -283,11 +328,11 @@ export function maintenanceDue(
     const candidates: MaintenanceDue[] = [];
 
     if (rule.everyHours !== undefined && hours !== undefined) {
-      const target = (last?.hours ?? 0) + rule.everyHours;
+      const target = meterAtService(last, "hours", readings) + rule.everyHours;
       candidates.push({ rule, reason: "hours", dueAtHours: target, overdue: hours >= target });
     }
     if (rule.everyMiles !== undefined && miles !== undefined) {
-      const target = (last?.miles ?? 0) + rule.everyMiles;
+      const target = meterAtService(last, "miles", readings) + rule.everyMiles;
       candidates.push({ rule, reason: "miles", dueAtMiles: target, overdue: miles >= target });
     }
     const target = maintenanceDueOn(rule, last?.performedOn);

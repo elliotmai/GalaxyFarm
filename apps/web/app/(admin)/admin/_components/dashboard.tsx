@@ -2,12 +2,16 @@
 
 import {
   Baby,
+  CalendarCheck,
   CaretRight,
   CloudArrowUp,
   Cow,
   Envelope,
   ListChecks,
   Package,
+  Syringe,
+  ThermometerCold,
+  Wrench,
 } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
@@ -78,6 +82,8 @@ import { hayStatus, useHayProjection } from "@/lib/hay-projection";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
+import { dueLine } from "@/lib/due-list";
+import { useDueList, type DueView } from "@/lib/use-due-list";
 import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
@@ -454,6 +460,59 @@ function choreNeeds(chores: ChoreSheet): Need[] {
   ];
 }
 
+/** How many dated reminders get a row of their own before the rest share one. */
+const DUE_ROWS = 3;
+
+/**
+ * The due list as "Needs you" rows (X-R2): service owed on a machine, papers
+ * running out, a withdrawal ending, a preg check, the nitrogen check. An alert
+ * on the semen tank comes back separately, because it leads the whole list.
+ * Medicine going out of date is on the due list too and is left to its own row.
+ */
+function dueNeeds(due: DueView): { readonly alerts: Need[]; readonly coming: Need[] } {
+  const row = (item: DueView["items"][number]): Need => ({
+    key: `due-${item.id}`,
+    kind: item.urgent || item.late ? "overdue" : "due",
+    icon:
+      item.kind === "tank_check" || item.kind === "tank_alert"
+        ? ThermometerCold
+        : item.module === "equipment"
+          ? Wrench
+          : item.kind === "preg_check_due"
+            ? CalendarCheck
+            : Syringe,
+    title: item.title,
+    line: dueLine(item),
+    action: "Open",
+    actionLabel: `Open: ${item.title}`,
+    href: due.hrefFor(item),
+  });
+
+  const items = due.items.filter((item) => item.kind !== "med_expiration");
+  const dated = items.filter((item) => !item.urgent);
+  const rest = dated.slice(DUE_ROWS);
+
+  return {
+    alerts: items.filter((item) => item.urgent).map(row),
+    coming: [
+      ...dated.slice(0, DUE_ROWS).map(row),
+      ...(rest.length === 0
+        ? []
+        : [
+            {
+              key: "due-more",
+              kind: rest.some((item) => item.late) ? "overdue" : "due",
+              icon: CalendarCheck,
+              title: `${rest.length} more coming due`,
+              line: names(rest.map((item) => item.title)),
+              action: "Calendar",
+              href: "/admin/calendar",
+            } satisfies Need,
+          ]),
+    ],
+  };
+}
+
 function Today({
   propertyId,
   actorId,
@@ -483,6 +542,7 @@ function Today({
   const breeding = useGroup(propertyId, actorId, undefined);
   const medicines = useRecords<MedInventory>("medInventory", { propertyId });
   const hay = useHayProjection(propertyId, now);
+  const due = dueNeeds(useDueList(propertyId, now));
   const sync = useSync();
   const askSummary = useSettled(asks);
   const needsHeight = useNeedsHeight(asks !== undefined && askSummary === undefined);
@@ -500,13 +560,16 @@ function Today({
   const jobs = chores.weather.jobs;
 
   // The order is the order of the audit's list: heats, protocol steps, requests,
-  // medicine, changes not sent, then calving, weaning and overdue chores. A row
-  // exists only when something is owed.
+  // medicine, what is coming due, changes not sent, then calving, weaning and
+  // overdue chores. A semen tank at risk leads all of it: nothing else on the
+  // list is lost for good by waiting. A row exists only when something is owed.
   const needs = [
+    ...due.alerts,
     ...breedingNeeds(breeding, now),
     asksNeed(askSummary),
     medicineNeed(medicines.records, now),
     hayNeed(hay),
+    ...due.coming,
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
@@ -521,6 +584,7 @@ function Today({
     "requests",
     "medicine",
     "hay",
+    "due dates",
     "changes",
     "calving",
     "weaning",

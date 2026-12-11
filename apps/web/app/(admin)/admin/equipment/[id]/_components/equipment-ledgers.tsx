@@ -386,6 +386,20 @@ export function DetailsTab({
               label: "Paid",
               value: machine.purchasePrice === undefined ? "" : formatMoney(machine.purchasePrice),
             },
+            {
+              label: "Registration runs out",
+              value:
+                machine.registrationExpiresOn === undefined
+                  ? ""
+                  : formatDate(machine.registrationExpiresOn),
+            },
+            {
+              label: "Insurance runs out",
+              value:
+                machine.insuranceExpiresOn === undefined
+                  ? ""
+                  : formatDate(machine.insuranceExpiresOn),
+            },
             { label: "Notes", value: machine.notes ?? "", wide: true },
           ]}
           columns={3}

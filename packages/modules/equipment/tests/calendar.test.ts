@@ -116,17 +116,95 @@ describe("equipmentCalendarEntries", () => {
     expect(entries).toEqual([]);
   });
 
-  it("prefers the months date for a rule that has both triggers", () => {
-    // The date is the trigger that genuinely names a day. Reporting the hours
-    // one would leave the month it is due in unreachable from the calendar.
+  it("keeps the months date while the hours have not come up", () => {
+    // The date is the trigger that names a day ahead of time. The service was
+    // at 200 hours and the meter reads 260, so the 100 hours are not up yet.
     const entries = equipmentCalendarEntries({
       rules: [rule({ everyHours: 100 })],
-      logs: [log()],
+      logs: [log({ hours: 200 })],
       readings: [reading()],
     });
 
     expect(entries[0]?.at).toEqual(new Date("2026-08-31T00:00:00Z"));
     expect(entries[0]?.detail).toBe("every 100 hours · every 6 months");
+  });
+
+  it("moves to the reading day once the hours are over, though a months date exists", () => {
+    // EQUIP-R7. Serviced at 150 hours, read at 260 on August 5: 10 hours over.
+    // The months date is August 31, and an overdue engine cannot wait for it.
+    const entries = equipmentCalendarEntries({
+      rules: [rule({ everyHours: 100 })],
+      logs: [log({ hours: 150 })],
+      readings: [reading()],
+    });
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.at).toEqual(new Date("2026-08-05T00:00:00Z"));
+  });
+
+  it("stays on the months date when that is the earlier of the two", () => {
+    const entries = equipmentCalendarEntries({
+      rules: [rule({ everyHours: 100, everyMonths: 3 })],
+      logs: [log({ hours: 150 })],
+      readings: [reading()],
+    });
+
+    // March 1 plus three months is May 31, well before the August reading.
+    expect(entries[0]?.at).toEqual(new Date("2026-05-31T00:00:00Z"));
+  });
+
+  it("does not call a service with the hours left blank overdue", () => {
+    // EQUIP-R6. Read at 240 in February, serviced in March with no hours
+    // typed, read at 260 in August: 20 hours into a 100-hour interval.
+    const entries = equipmentCalendarEntries({
+      rules: [rule({ everyMonths: undefined, everyHours: 100 })],
+      logs: [log()],
+      readings: [
+        reading({ id: id(5), value: 240, readOn: new Date("2026-02-20T00:00:00Z") }),
+        reading(),
+      ],
+    });
+
+    expect(entries).toEqual([]);
+  });
+
+  it("keeps the day a meter rule came due when the meter is read again", () => {
+    const first = reading();
+    const again = reading({ id: id(5), value: 300, readOn: new Date("2026-08-20T00:00:00Z") });
+    const entries = equipmentCalendarEntries({
+      rules: [rule({ everyMonths: undefined, everyHours: 250 })],
+      readings: [again, first],
+    });
+
+    expect(entries[0]?.at).toEqual(new Date("2026-08-05T00:00:00Z"));
+  });
+
+  it("puts registration and insurance on the day each runs out", () => {
+    // EQUIP-R13.
+    const entries = equipmentCalendarEntries({
+      equipment: [
+        tractor({
+          registrationExpiresOn: new Date("2027-03-31T12:00:00Z"),
+          insuranceExpiresOn: new Date("2027-01-15T12:00:00Z"),
+        }),
+      ],
+    });
+
+    expect(entries.map((entry) => [entry.kind, entry.title, entry.at.toISOString()])).toEqual([
+      ["paper_expiry", "Kubota M6 — registration runs out", "2027-03-31T12:00:00.000Z"],
+      ["paper_expiry", "Kubota M6 — insurance runs out", "2027-01-15T12:00:00.000Z"],
+    ]);
+    expect(new Set(entries.map((entry) => entry.id)).size).toBe(2);
+  });
+
+  it("drops the papers of a machine that is sold", () => {
+    const entries = equipmentCalendarEntries({
+      equipment: [
+        tractor({ status: "sold", registrationExpiresOn: new Date("2027-03-31T12:00:00Z") }),
+      ],
+    });
+
+    expect(entries).toEqual([]);
   });
 
   it("stops asking for oil once a machine is sold", () => {

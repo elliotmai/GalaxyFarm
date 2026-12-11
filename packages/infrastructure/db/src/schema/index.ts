@@ -704,6 +704,29 @@ export const semenInventory = pgTable(
  * A semen order (0058): one shipment of straws for the farm's tank and for
  * customers, each line with the vendor's price and one shipping total.
  */
+/**
+ * The nitrogen in the semen tank, read off the dipstick (AI-R5, migration 0067).
+ *
+ * There is no tank table: a tank is whatever the straw lines call it, and a
+ * reading belongs to the tank whose name it carries.
+ */
+export const tankReadings = pgTable(
+  "tank_readings",
+  {
+    ...baseColumns,
+    /** As typed on the straws kept in it; null is the one tank nobody named. */
+    tank: text("tank"),
+    readOn: timestamp("read_on", { withTimezone: true, mode: "date" }).notNull(),
+    /** Fractional on purpose: a dipstick reads 6.5. */
+    inches: doublePrecision("inches").notNull(),
+    frost: boolean("frost").notNull(),
+    source: text("source").notNull(),
+    readBy: text("read_by"),
+    notes: text("notes"),
+  },
+  baseIndexes("tank_readings"),
+);
+
 export const semenOrders = pgTable(
   "semen_orders",
   {
@@ -1033,6 +1056,12 @@ export const equipment = pgTable(
     purchasePrice: jsonb("purchase_price").$type<{ cents: number }>(),
     photoKeys: text("photo_keys").array().notNull().default([]),
     notes: text("notes"),
+    /** The papers that lapse (EQUIP-R13). A title has no end date, so only these two. */
+    registrationExpiresOn: timestamp("registration_expires_on", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    insuranceExpiresOn: timestamp("insurance_expires_on", { withTimezone: true, mode: "date" }),
   },
   baseIndexes("equipment"),
 );
@@ -2182,6 +2211,7 @@ export const allTables = {
   showEntries,
   medInventory,
   semenInventory,
+  tankReadings,
   semenOrders,
   qbCustomerLinks,
   herdHistoryEvents,
@@ -2239,6 +2269,23 @@ export const allTables = {
   syncAudit,
   syncFieldMeta,
 };
+
+/**
+ * Which reminders have already gone to which phones (migration 0067).
+ *
+ * **Deliberately outside `allTables`**: it is the reminder job's own memory,
+ * written after a notice is sent so the next hour's run does not send it
+ * again. No screen reads it. The key is `<audience>|<due item id>|<day>`.
+ */
+export const reminderSends = pgTable(
+  "reminder_sends",
+  {
+    propertyId: text("property_id").notNull(),
+    key: text("key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [primaryKey({ name: "reminder_sends_pk", columns: [table.propertyId, table.key] })],
+);
 
 /**
  * What a customer asks the farm for from the portal (breeding, boarding or

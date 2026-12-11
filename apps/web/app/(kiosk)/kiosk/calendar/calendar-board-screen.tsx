@@ -40,6 +40,7 @@ import { projectedCalendarEntries } from "@/lib/calendar";
 import { dayLabel } from "@/lib/chores";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { useTankSources } from "@/lib/use-due-list";
 
 /**
  * The Calendar board (spec §4.4, §5.1 "Unified calendar").
@@ -193,6 +194,7 @@ function useCalendarStore(propertyId: Ulid) {
   const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
   const { records: choreTemplates } = useRecords<ChoreTemplate>("choreTemplates", query);
+  const tank = useTankSources(propertyId);
 
   const store = useMemo(
     () => ({
@@ -218,6 +220,7 @@ function useCalendarStore(propertyId: Ulid) {
         meterReadings,
         tasks,
         choreTemplates,
+        ...tank,
       },
     }),
     [
@@ -242,6 +245,7 @@ function useCalendarStore(propertyId: Ulid) {
       tasks,
       choreTemplates,
       gestationDays,
+      tank,
     ],
   );
 

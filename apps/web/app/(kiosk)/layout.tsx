@@ -13,6 +13,7 @@ import { findDevice } from "@/lib/device-store";
 import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 import "./kiosk.css";
+import { DayKeyed } from "@/app/_components/day-keyed";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { snapshotScope } from "@/lib/open-snapshot";
@@ -111,7 +112,9 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       <SyncProvider pushEnabled={actor.role === "owner" || actor.role === "member"} quietOvernight>
         <ToastProvider>
           <ConfirmProvider>
-            <main className="gf-kiosk-main p-density">{children}</main>
+            <main className="gf-kiosk-main p-density">
+              <DayKeyed>{children}</DayKeyed>
+            </main>
           </ConfirmProvider>
         </ToastProvider>
       </SyncProvider>

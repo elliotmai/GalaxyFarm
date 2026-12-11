@@ -4,6 +4,7 @@ import {
   lastService,
   latestReading,
   maintenanceDueOn,
+  meterAtService,
   type Equipment,
   type MaintenanceLog,
   type MaintenanceRule,
@@ -24,9 +25,14 @@ import {
  * not move, and it is the honest answer to "when did this come due" — while a
  * meter rule that is not yet due stays on the equipment screen, where a number
  * rather than a date is the right way to say how far off it is.
+ *
+ * A machine's registration and insurance dates ride along (EQUIP-R13): each is
+ * a row on the day it runs out, which is what lets the due list warn about it
+ * a month ahead.
  */
 
 const MAINTENANCE_RULES = "maintenanceRules";
+const EQUIPMENT = "equipment";
 
 export interface EquipmentCalendarInput {
   readonly equipment?: readonly Equipment[];
@@ -49,9 +55,16 @@ export function equipmentCalendarEntries(input: EquipmentCalendarInput): Calenda
       .map((machine) => machine.id),
   );
 
-  return rules
+  const papers = (input.equipment ?? [])
+    .filter((machine) => !retired.has(machine.id))
+    .flatMap((machine) => [
+      ...paperEntry(machine, "registration", machine.registrationExpiresOn),
+      ...paperEntry(machine, "insurance", machine.insuranceExpiresOn),
+    ]);
+
+  const service = rules
     .filter((rule) => rule.active && !retired.has(rule.equipmentId))
-    .flatMap((rule) => {
+    .flatMap((rule): CalendarEntry[] => {
       const at = dueOn(rule, logs, readings);
       if (at === undefined) return [];
 
@@ -68,14 +81,39 @@ export function equipmentCalendarEntries(input: EquipmentCalendarInput): Calenda
         },
       ];
     });
+
+  return [...service, ...papers];
+}
+
+function paperEntry(
+  machine: Equipment,
+  paper: "registration" | "insurance",
+  expiresOn: Date | undefined,
+): CalendarEntry[] {
+  if (expiresOn === undefined) return [];
+
+  return [
+    {
+      // One machine has two papers, so the paper is part of the row's identity.
+      id: `${projectedId("paper_expiry", EQUIPMENT, machine.id)}:${paper}`,
+      kind: "paper_expiry",
+      module: "equipment",
+      title: `${machine.name} — ${paper} runs out`,
+      at: expiresOn,
+      allDay: true,
+      source: { entity: EQUIPMENT, id: machine.id },
+    },
+  ];
 }
 
 /**
  * The day this rule belongs on, or nothing.
  *
- * The months trigger wins when a rule has one, because it is the trigger that
- * genuinely names a day. Only a rule with no months interval at all falls back
- * to its meter, and then only once the meter has passed it.
+ * Whichever trigger comes up first (EQUIP-R7). The months date is the one that
+ * names a day ahead of time, so a rule that has one always has a row. A meter
+ * trigger has a day only once a reading has passed it, and when that day is
+ * the earlier of the two the row moves there: an engine 10 hours over its
+ * interval is owed now, whatever the date three weeks off says.
  */
 function dueOn(
   rule: MaintenanceRule,
@@ -84,12 +122,15 @@ function dueOn(
 ): Date | undefined {
   const last = lastService(logs, rule.id);
 
-  const byDate = maintenanceDueOn(rule, last?.performedOn);
-  if (byDate !== undefined) return byDate;
+  const days = [
+    maintenanceDueOn(rule, last?.performedOn),
+    meterOverdueOn(rule.equipmentId, "hours", rule.everyHours, last, readings),
+    meterOverdueOn(rule.equipmentId, "miles", rule.everyMiles, last, readings),
+  ].filter((day): day is Date => day !== undefined);
 
-  return (
-    meterOverdueOn(rule.equipmentId, "hours", rule.everyHours, last?.hours, readings) ??
-    meterOverdueOn(rule.equipmentId, "miles", rule.everyMiles, last?.miles, readings)
+  return days.reduce<Date | undefined>(
+    (first, day) => (first === undefined || day < first ? day : first),
+    undefined,
   );
 }
 
@@ -97,7 +138,7 @@ function meterOverdueOn(
   equipmentId: Ulid,
   kind: "hours" | "miles",
   interval: number | undefined,
-  lastServicedAt: number | undefined,
+  last: MaintenanceLog | undefined,
   readings: readonly MeterReading[],
 ): Date | undefined {
   if (interval === undefined) return undefined;
@@ -105,8 +146,15 @@ function meterOverdueOn(
   const reading = latestReading(readings, equipmentId, kind);
   if (reading === undefined) return undefined;
 
-  const target = (lastServicedAt ?? 0) + interval;
-  return reading.value >= target ? reading.readOn : undefined;
+  const target = meterAtService(last, kind, readings) + interval;
+  if (reading.value < target) return undefined;
+
+  // The first reading that was over, not the latest: the day it came due does
+  // not move each time somebody reads the meter again.
+  return readings
+    .filter((each) => each.equipmentId === equipmentId && each.kind === kind)
+    .filter((each) => each.value >= target)
+    .reduce((first, each) => (each.readOn < first ? each.readOn : first), reading.readOn);
 }
 
 /** "Every 100 hours · every 6 months" — why this row is on this day. */

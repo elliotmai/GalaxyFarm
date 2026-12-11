@@ -16,6 +16,7 @@ const ONE: Partial<Record<LocalStoreName, string>> = {
   weightRecords: "Weight",
   healthRecords: "Health record",
   heatRecords: "Heat",
+  tankReadings: "Nitrogen reading",
   trainingLogs: "Training note",
   showEntries: "Show entry",
   herdHistoryEvents: "History entry",

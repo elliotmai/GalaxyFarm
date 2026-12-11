@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import type { Ulid } from "@galaxy-farm/core";
+import { can, type Ulid } from "@galaxy-farm/core";
 import { pullSince, retryOnDroppedConnection, syncedEntities } from "@galaxy-farm/infra-db";
 
 import { syncErrorResponse } from "@/lib/api-errors";
@@ -31,10 +31,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
-  // A customer's device holds only their own animals, which is a different
-  // query than "everything on the property" — until /account is built, they
-  // get nothing rather than everything.
-  if (actor.role === "customer") {
+  // A pull is scoped to a property, not to a capability, so it is for the
+  // roles that may read the whole record. A customer's device holds only their
+  // own animals and a housesitter reads the care guide from the server
+  // (lib/sitter-store.ts): both get nothing here rather than everything, and a
+  // housesitter's stops with their window.
+  if (!can(actor, "records.read", new Date())) {
     return NextResponse.json({ pages: [] });
   }
 

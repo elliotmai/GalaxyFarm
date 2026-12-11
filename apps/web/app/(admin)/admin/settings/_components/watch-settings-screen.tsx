@@ -250,6 +250,38 @@ export function WatchSettingsScreen({
       </Section>
 
       <Section
+        title="Semen tank"
+        description="When the nitrogen is due to be read, and the depth below which the straws are at risk."
+      >
+        <div className="grid grid-cols-1 gap-density sm:grid-cols-2 lg:grid-cols-3">
+          <TextInput
+            label="Read the nitrogen every (days)"
+            hint={`Default ${DEFAULT_WATCH_SETTINGS.tankCheckDays}, about once a quarter.`}
+            type="number"
+            min="1"
+            value={String(settings.tankCheckDays)}
+            onChange={(event) => change({ tankCheckDays: Number(event.target.value) })}
+          />
+          <TextInput
+            label="Minimum depth (inches)"
+            hint="The tank maker's number. Left blank, a low tank is not flagged."
+            type="number"
+            step="0.5"
+            min="0.5"
+            value={
+              settings.tankMinimumInches === undefined ? "" : String(settings.tankMinimumInches)
+            }
+            onChange={(event) =>
+              change({
+                tankMinimumInches:
+                  event.target.value === "" ? undefined : Number(event.target.value),
+              })
+            }
+          />
+        </div>
+      </Section>
+
+      <Section
         title="Which signals speak up"
         description="Off means it is never computed. Lead time is how far ahead you hear about it."
       >

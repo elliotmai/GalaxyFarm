@@ -35,4 +35,12 @@ export const TODAY_STORES = [
   "semenInventory",
   // The "Needs you" list shows medicine that is expired or running low.
   "medInventory",
+  // And what is coming due: shots and withdrawals, service and papers on the
+  // machines, the nitrogen in the semen tank (lib/use-due-list.ts).
+  "healthRecords",
+  "equipment",
+  "maintenanceRules",
+  "maintenanceLogs",
+  "meterReadings",
+  "tankReadings",
 ] as const satisfies readonly LocalStoreName[];
