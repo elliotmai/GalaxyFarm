@@ -18,6 +18,8 @@
  * weight costs one read and one write however long the scale has been running.
  */
 
+import { z } from "zod";
+
 /** Liters to kilograms for liquid nitrogen at the boil. */
 export const LN2_KG_PER_LITER = 0.807;
 
@@ -482,3 +484,44 @@ export function dueScaleAlerts(
   }
   return { send, ledger: next };
 }
+
+/** What a scale's board posts. One report per reporting window. */
+export const scaleIngestSchema = z.object({
+  points: z
+    .array(
+      z.object({
+        /** Seconds before this request that the report was taken: the board has no clock to trust. */
+        agoS: z.number().min(0).max(86_400),
+        raw: z.number().finite(),
+        min: z.number().finite(),
+        max: z.number().finite(),
+      }),
+    )
+    .min(1)
+    .max(48),
+  fw: z.string().max(40).optional(),
+  rssi: z.number().optional(),
+});
+
+/** What the Tanks screen asks the server to do to a scale. */
+export const scaleActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("create"),
+    tank: z.string().trim().max(80).optional(),
+    capacityLiters: z.number().min(5).max(120),
+  }),
+  z.object({ action: z.literal("zero"), id: z.string() }),
+  z.object({ action: z.literal("weight"), id: z.string(), knownKg: z.number().min(1).max(500) }),
+  z.object({ action: z.literal("full"), id: z.string() }),
+  z.object({ action: z.literal("filled"), id: z.string() }),
+  z.object({
+    action: z.literal("settings"),
+    id: z.string(),
+    capacityLiters: z.number().min(5).max(120).optional(),
+    dryKg: z.number().min(1).max(200).nullable().optional(),
+    minLn2Kg: z.number().min(0).max(100).nullable().optional(),
+  }),
+  z.object({ action: z.literal("retire"), id: z.string() }),
+]);
+
+export type ScaleAction = z.infer<typeof scaleActionSchema>;

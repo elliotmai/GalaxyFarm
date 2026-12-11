@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { and, eq, isNull } from "drizzle-orm";
-import { z } from "zod";
 
 import { encodeUlid, type Ulid } from "@galaxy-farm/core";
 import { tankScales, type Database } from "@galaxy-farm/infra-db";
@@ -14,9 +13,11 @@ import {
   rawToKg,
   readScale,
   scaleAlerts,
+  scaleIngestSchema,
   semenTankName,
   stepScale,
   type AlertLedger,
+  type ScaleAction,
   type ScaleAlert,
   type ScaleCalibration,
   type ScalePoint,
@@ -60,23 +61,6 @@ function rowState(row: Row): ScaleState {
     ? EMPTY_SCALE_STATE
     : (state as ScaleState);
 }
-
-export const ingestSchema = z.object({
-  points: z
-    .array(
-      z.object({
-        /** Seconds before this request that the report was taken: the board has no clock to trust. */
-        agoS: z.number().min(0).max(86_400),
-        raw: z.number().finite(),
-        min: z.number().finite(),
-        max: z.number().finite(),
-      }),
-    )
-    .min(1)
-    .max(48),
-  fw: z.string().max(40).optional(),
-  rssi: z.number().optional(),
-});
 
 export type Notifier = (alert: ScaleAlert) => Promise<boolean>;
 
@@ -141,7 +125,7 @@ export async function ingest(
     .limit(1);
   if (row === undefined) return { status: 401, body: { ok: false, error: "unknown key" } };
 
-  const parsed = ingestSchema.safeParse(payload);
+  const parsed = scaleIngestSchema.safeParse(payload);
   if (!parsed.success) return { status: 400, body: { ok: false, error: "bad report" } };
 
   const calibration = rowCalibration(row);
@@ -274,28 +258,6 @@ export async function listScales(db: Database, propertyId: Ulid, now: Date): Pro
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .map((row) => scaleView(row, now));
 }
-
-export const actionSchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal("create"),
-    tank: z.string().trim().max(80).optional(),
-    capacityLiters: z.number().min(5).max(120),
-  }),
-  z.object({ action: z.literal("zero"), id: z.string() }),
-  z.object({ action: z.literal("weight"), id: z.string(), knownKg: z.number().min(1).max(500) }),
-  z.object({ action: z.literal("full"), id: z.string() }),
-  z.object({ action: z.literal("filled"), id: z.string() }),
-  z.object({
-    action: z.literal("settings"),
-    id: z.string(),
-    capacityLiters: z.number().min(5).max(120).optional(),
-    dryKg: z.number().min(1).max(200).nullable().optional(),
-    minLn2Kg: z.number().min(0).max(100).nullable().optional(),
-  }),
-  z.object({ action: z.literal("retire"), id: z.string() }),
-]);
-
-export type ScaleAction = z.infer<typeof actionSchema>;
 
 export type ActionResult =
   | { readonly ok: true; readonly key?: string; readonly scale?: ScaleView }

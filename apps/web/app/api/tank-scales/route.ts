@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { can } from "@galaxy-farm/core";
+import { scaleActionSchema } from "@galaxy-farm/module-cattle";
 
 import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
-import { actionSchema, applyAction, listScales } from "@/lib/tank-scale-store";
+import { applyAction, listScales } from "@/lib/tank-scale-store";
 
 /**
  * The scales under the semen tanks, for the Tanks screen.
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   } catch {
     body = null;
   }
-  const parsed = actionSchema.safeParse(body);
+  const parsed = scaleActionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   try {
     const result = await applyAction(database(), actor.propertyId, parsed.data, now);
