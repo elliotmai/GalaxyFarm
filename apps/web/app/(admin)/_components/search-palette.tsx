@@ -405,7 +405,7 @@ function SearchPalette({
   const first = sections[0]?.rows[0];
 
   return (
-    <Modal title="Search" onClose={onClose}>
+    <Modal title="Ask or search" onClose={onClose}>
       <form
         role="search"
         onSubmit={(event) => {

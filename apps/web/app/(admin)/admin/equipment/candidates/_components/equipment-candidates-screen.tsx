@@ -483,7 +483,7 @@ export function EquipmentCandidatesScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Equipment to buy"
           facts={loading ? undefined : facts}
           action={

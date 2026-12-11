@@ -21,7 +21,7 @@ describe("the way up", () => {
   it("takes a section, and any of its tabs, to its room", () => {
     expect(parentOf("/admin/cattle")).toEqual({ href: "/admin/animals", label: "Animals" });
     expect(parentOf("/admin/cattle/health")).toEqual({ href: "/admin/animals", label: "Animals" });
-    expect(parentOf("/admin/supplies")).toEqual({ href: "/admin/farm", label: "Farm" });
+    expect(parentOf("/admin/supplies")).toEqual({ href: "/admin/farm", label: "Places" });
     expect(parentOf("/admin/requests")).toEqual({ href: "/admin/business", label: "Business" });
     expect(parentOf("/admin/calendar")).toEqual({ href: "/admin", label: "Today" });
   });

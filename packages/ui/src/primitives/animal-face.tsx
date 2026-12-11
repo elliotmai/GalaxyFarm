@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cardMark, type MarkedAnimal, type TagColor } from "@galaxy-farm/core";
 
 import { readableInk, relativeLuminance } from "../tokens/contrast.js";
+import { TagShape } from "./tag-shape.js";
 
 /**
  * An animal's face in a list (redesign: visual 2).
@@ -373,14 +374,15 @@ export function AnimalFace({
         />
       )}
       {tag === undefined ? null : (
-        <span
-          className={`gf-numeric absolute bottom-0.5 inset-x-0 mx-auto w-fit max-w-full truncate rounded-full border font-semibold leading-tight ${swatch === undefined ? "border-edge bg-panel text-ink" : TAG_EDGE} ${pillText}`}
-          style={
-            swatch === undefined ? undefined : { backgroundColor: swatch.bg, color: swatch.ink }
-          }
+        // Her tag, in its own shape and color, hanging at the foot of her face.
+        <TagShape
+          size="xs"
+          swatch={swatch}
+          className="absolute inset-x-0 bottom-0.5 mx-auto w-fit max-w-full"
+          panelClassName={`gf-numeric font-bold leading-tight ${pillText}`}
         >
-          {tag.number}
-        </span>
+          <span className="block max-w-full truncate">{tag.number}</span>
+        </TagShape>
       )}
     </span>
   );

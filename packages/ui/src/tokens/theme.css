@@ -188,10 +188,10 @@
   --gf-touch-target: 44px;
   --gf-text-size: 16px;
   --gf-gap: 14px;
-  --gf-radius: 10px;
-  --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
-  --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
-  --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
+  --gf-radius: 6px;
+  --gf-font-display: var(--font-serif-loaded, "Zilla Slab"), Georgia, serif;
+  --gf-font-ui: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
+  --gf-font-numeric: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
 }
 
 /* A wide screen worked with a mouse. A tablet is as wide and is touched, so
@@ -202,10 +202,10 @@
     --gf-touch-target: 36px;
     --gf-text-size: 15px;
     --gf-gap: 12px;
-    --gf-radius: 8px;
-    --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
-    --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
-    --gf-font-numeric: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
+    --gf-radius: 6px;
+    --gf-font-display: var(--font-serif-loaded, "Zilla Slab"), Georgia, serif;
+    --gf-font-ui: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
+    --gf-font-numeric: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
   }
 }
 
@@ -214,10 +214,10 @@
   --gf-touch-target: 36px;
   --gf-text-size: 15px;
   --gf-gap: 12px;
-  --gf-radius: 8px;
-  --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
-  --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
-  --gf-font-numeric: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
+  --gf-radius: 6px;
+  --gf-font-display: var(--font-serif-loaded, "Zilla Slab"), Georgia, serif;
+  --gf-font-ui: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
+  --gf-font-numeric: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
 }
 
 [data-density="mobile"] {
@@ -225,10 +225,10 @@
   --gf-touch-target: 44px;
   --gf-text-size: 16px;
   --gf-gap: 14px;
-  --gf-radius: 10px;
-  --gf-font-display: var(--font-serif-loaded, "Source Serif 4"), Georgia, serif;
-  --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
-  --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
+  --gf-radius: 6px;
+  --gf-font-display: var(--font-serif-loaded, "Zilla Slab"), Georgia, serif;
+  --gf-font-ui: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
+  --gf-font-numeric: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
 }
 
 [data-density="kiosk"] {
@@ -238,8 +238,8 @@
   --gf-gap: 20px;
   --gf-radius: 0px;
   --gf-font-display: var(--font-cond-loaded, "Barlow Condensed"), "Arial Narrow", sans-serif;
-  --gf-font-ui: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
-  --gf-font-numeric: var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif;
+  --gf-font-ui: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
+  --gf-font-numeric: var(--font-sans-loaded, "Figtree"), system-ui, sans-serif;
 }
 
 /* Tag numbers, registration numbers, serials — the same on every surface. */
@@ -303,13 +303,13 @@
     /* Bigger and tighter since the 2026-12 redesign: the page title is the
        one place the serif gets to be a headline. */
     font-size: 2em;
+    /* Zilla Slab's bold is the name on the gate; it needs no tightening. */
+    font-weight: 700;
     line-height: 1.1;
-    letter-spacing: -0.02em;
   }
 
   [data-theme] h2 {
     font-size: 1.35em;
-    letter-spacing: -0.01em;
   }
 
   [data-theme] h3 {
@@ -449,6 +449,112 @@
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.015em;
+}
+
+/*
+ * An ear tag, shaped like the ones in the herd's ears (Eli, 2026-12-11): a wide
+ * panel, shoulders that slope in, a short neck, and the button hole in the
+ * neck (see `primitives/tag-shape.tsx`).
+ *
+ * Two boxes, so it holds its shape at any width: the neck is a set size and
+ * the panel takes whatever its number or name needs. The shoulders are the
+ * panel's top corners, each as wide as the space beside the neck. The tag's
+ * color and ink arrive in `--gf-tag-bg` and `--gf-tag-ink`; without them it is
+ * a paper tag.
+ *
+ * In the components layer, so a utility on the tag or its panel (a width, a
+ * text size) still wins.
+ */
+@layer components {
+  .gf-tag {
+    --gf-tag-bg: var(--gf-panel);
+    --gf-tag-ink: var(--gf-text);
+    --gf-tag-edge: rgb(0 0 0 / 0.24);
+    --gf-tag-neck: 8px;
+    --gf-tag-neck-w: 18px;
+    --gf-tag-hole: 6px;
+    --gf-tag-shoulder: 9px;
+    --gf-tag-corner: 8px;
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-top: var(--gf-tag-neck);
+    color: var(--gf-tag-ink);
+  }
+
+  .gf-tag--xs {
+    --gf-tag-neck: 3px;
+    --gf-tag-neck-w: 8px;
+    --gf-tag-hole: 2px;
+    --gf-tag-shoulder: 4px;
+    --gf-tag-corner: 3px;
+  }
+
+  .gf-tag--sm {
+    --gf-tag-neck: 6px;
+    --gf-tag-neck-w: 14px;
+    --gf-tag-hole: 5px;
+    --gf-tag-shoulder: 7px;
+    --gf-tag-corner: 6px;
+  }
+
+  .gf-tag--lg {
+    --gf-tag-neck: 10px;
+    --gf-tag-neck-w: 22px;
+    --gf-tag-hole: 7px;
+    --gf-tag-shoulder: 11px;
+    --gf-tag-corner: 10px;
+  }
+
+  /* The neck. It stands on the panel's top edge and covers the line under it. */
+  .gf-tag::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 1;
+    width: var(--gf-tag-neck-w);
+    height: calc(var(--gf-tag-neck) + 2px);
+    transform: translateX(-50%);
+    border: 1px solid var(--gf-tag-edge);
+    border-bottom: 0;
+    border-radius: calc(var(--gf-tag-neck-w) / 3) calc(var(--gf-tag-neck-w) / 3) 0 0;
+    background: var(--gf-tag-bg);
+  }
+
+  /* The hole the button goes through: a dark dot with a light rim, so it shows on a white tag and a black one. */
+  .gf-tag::after {
+    content: "";
+    position: absolute;
+    top: calc((var(--gf-tag-neck) + 2px - var(--gf-tag-hole)) / 2 + 1px);
+    left: 50%;
+    z-index: 2;
+    width: var(--gf-tag-hole);
+    height: var(--gf-tag-hole);
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.38);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4);
+  }
+
+  .gf-tag-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--gf-tag-edge);
+    border-radius: calc(50% - var(--gf-tag-neck-w) / 2) calc(50% - var(--gf-tag-neck-w) / 2)
+      var(--gf-tag-corner) var(--gf-tag-corner) / var(--gf-tag-shoulder) var(--gf-tag-shoulder)
+      var(--gf-tag-corner) var(--gf-tag-corner);
+    background: var(--gf-tag-bg);
+    /* A light line outside the edge, so a dark tag still reads on a dark coat. */
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.3);
+    text-align: center;
+  }
 }
 
 /*

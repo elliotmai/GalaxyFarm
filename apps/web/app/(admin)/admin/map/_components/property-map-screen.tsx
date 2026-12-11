@@ -530,7 +530,7 @@ export function PropertyMapScreen({
   return (
     <PageBody>
       <PageHeader
-        eyebrow="Farm"
+        eyebrow="Places"
         title="Property map"
         subtitle={`${drawnCount} of ${zones.length} zones drawn`}
       />

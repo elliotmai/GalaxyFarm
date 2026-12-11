@@ -475,7 +475,7 @@ export function GardenLayoutScreen({
   return (
     <PageBody>
       <PageHeader
-        eyebrow="Farm"
+        eyebrow="Places"
         title="Garden layout"
         subtitle={`${drawn} of ${inZone.length} bed${inZone.length === 1 ? "" : "s"} drawn`}
       />

@@ -7,6 +7,7 @@ import { AdminNav, BottomTabs } from "@/app/(admin)/_components/admin-nav";
 import { BackLink } from "@/app/(admin)/_components/back-link";
 import { FirstSyncGate } from "@/app/(admin)/_components/first-sync-gate";
 import { KeepShells } from "@/app/(admin)/_components/keep-shells";
+import { MoreMenuProvider } from "@/app/(admin)/_components/more-menu";
 import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
 import { SearchPaletteProvider } from "@/app/(admin)/_components/search-palette";
 import { ShareProvider } from "@/app/(admin)/_components/share-button";
@@ -76,66 +77,69 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <ConfirmProvider>
             <SearchPaletteProvider propertyId={actor.propertyId}>
               <ShareProvider>
-                <div className="flex min-h-screen flex-col md:flex-row">
-                  {/*
+                {/* Inside Share: the More menu holds the share button. */}
+                <MoreMenuProvider>
+                  <div className="flex min-h-screen flex-col md:flex-row">
+                    {/*
                 Sticky and full height so the sidebar scrolls in its own right.
                 That is what preserves its position across a navigation: the
                 layout does not remount, so the scrolled element survives — and
                 a nav that jumps back to the top every time you click a link is
                 the thing that makes a long list unusable.
               */}
-                  {/*
+                    {/*
                 Sticky on both, for two different reasons. On a laptop it is a
                 full-height column that scrolls in its own right, which is what
                 preserves its position across a navigation — the layout does
                 not remount, so the scrolled element survives, and a nav that
                 jumps to the top on every click makes a long list unusable.
 
-                On a phone it is a bar: the farm name, the sync state, and the
-                Menu button. Sticking that means the way out of a page is still
+                On a phone it is the navy bar: the farm name or the way up,
+                the sync state, Ask and More. Sticking that means the way out of a page is still
                 on screen forty rows into the herd, rather than back at the top
                 where you would have to scroll to reach it.
               */}
-                  <aside
-                    data-theme="flying-iron"
-                    className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r"
-                  >
-                    <AdminNav propertyId={actor.propertyId} farmName={farmName} />
-                  </aside>
-                  {/* Tighter gutters on a phone: 14px of padding either side of a
+                    <aside
+                      data-theme="flying-iron"
+                      className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r"
+                    >
+                      <AdminNav propertyId={actor.propertyId} farmName={farmName} />
+                    </aside>
+                    {/* Tighter gutters on a phone: 14px of padding either side of a
                   375px screen is 7% of the width, and every table and form
                   inside is competing for the rest. */}
-                  {/* The bottom padding on a phone clears the tab bar and the
+                    {/* The bottom padding on a phone clears the tab bar and the
                   home-indicator inset, so the last row of a list scrolls clear
                   of it rather than under it. Nothing else floats. */}
-                  {/* Capped on a wide monitor: past ~80rem a row of text or a list
+                    {/* Capped on a wide monitor: past ~80rem a row of text or a list
                   stretches so far that the eye loses the line, and the
                   controls at the right edge drift away from what they act on. */}
-                  <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
-                    <OpenInAppHint />
-                    <Refreshable>
-                      {/*
+                    <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
+                      <OpenInAppHint />
+                      <Refreshable>
+                        {/*
                     In the layout rather than in each screen, so a page cannot
                     forget it and so it survives a navigation without
                     remounting — which is what keeps a thirteen-tab strip from
                     losing its scroll every time you change view.
                   */}
-                      {/*
+                        {/*
                     The way back, in the same place on every page that has one
                     — above the strip, where a thumb looks for it.
                   */}
-                      <BackLink />
-                      <SectionStrip />
-                      {/* When this page was drawn, for the screens that show the
+                        <BackLink />
+                        <SectionStrip />
+                        {/* When this page was drawn, for the screens that show the
                           server's copy with no signal (audit J2). */}
-                      <NoSignalNote renderedAt={Date.now()} />
-                      {/* A device that has not pulled the farm yet says so, on
+                        <NoSignalNote renderedAt={Date.now()} />
+                        {/* A device that has not pulled the farm yet says so, on
                           every screen, in place of empty lists (audit A14). */}
-                      <FirstSyncGate>{children}</FirstSyncGate>
-                    </Refreshable>
-                  </main>
-                </div>
-                <BottomTabs />
+                        <FirstSyncGate>{children}</FirstSyncGate>
+                      </Refreshable>
+                    </main>
+                  </div>
+                  <BottomTabs />
+                </MoreMenuProvider>
               </ShareProvider>
             </SearchPaletteProvider>
           </ConfirmProvider>

@@ -1,8 +1,10 @@
 /**
  * The shape of the admin nav (spec §7, §8).
  *
- * Four rooms that never change: Today, Animals, Farm, Business (Eli,
- * 2026-12-01). The farm will grow — a bigger herd, more flocks, pigs, a hay
+ * Four rooms that never change: Today, Animals, Places, Business (Eli,
+ * 2026-12-01; Farm became Places with the look settled 2026-12-11). On a phone
+ * the bar along the bottom is Today, Animals, Places and Log (`PHONE_TABS`),
+ * and Business is in the More menu on the navy bar. The farm will grow — a bigger herd, more flocks, pigs, a hay
  * field, a second business — and every one of those arrives as a card inside
  * a room, never as a new tab. Settings is the gear in the top bar, and Log is
  * a button beside search, so neither costs a tab.
@@ -59,9 +61,10 @@ export const NAV: readonly NavDestination[] = [
     ],
   },
   {
-    // The land and what the place runs on. A hay field joins as a card.
+    // The land and what the place runs on. A hay field joins as a card. The
+    // address stays `/admin/farm`: links and the page's own name are unchanged.
     href: "/admin/farm",
-    label: "Farm",
+    label: "Places",
     sections: [
       { href: "/admin/pastures", label: "Pastures & pens" },
       { href: "/admin/feed", label: "Feed & supplies" },
@@ -137,11 +140,27 @@ export function businessTabFor(pathname: string): BusinessTab | undefined {
   );
 }
 
-/** The bar and the rail: the four rooms, nothing else. */
+/** The rail on a tablet or a laptop: the four rooms, nothing else. */
 export const BAR: readonly NavDestination[] = NAV;
 
-/** The button beside search: log anything, for one animal or several. */
+/** Log anything, for one animal or several: a tab on a phone, a button on the rail. */
 export const LOG_HREF = "/admin/log";
+
+/**
+ * The four tabs along the bottom of a phone (the look settled 2026-12-11):
+ * Today, Animals, Places, Log. Business is not here; it is in the More menu
+ * on the navy bar, and on the rail from tablet width up.
+ */
+export const PHONE_TABS: readonly NavItem[] = [
+  ...NAV.filter((room) => room.href !== "/admin/business").map(({ href, label }) => ({
+    href,
+    label,
+  })),
+  { href: LOG_HREF, label: "Log" },
+];
+
+/** The room the More menu opens: work done for other people. */
+export const BUSINESS_HREF = "/admin/business";
 
 /** The gear in the top bar. */
 export const SETTINGS_HREF = "/admin/settings";

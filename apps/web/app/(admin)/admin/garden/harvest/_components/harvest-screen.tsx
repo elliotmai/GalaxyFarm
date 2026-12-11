@@ -87,7 +87,7 @@ export function HarvestScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Farm" title="Harvest & pantry" subtitle={facts} />
+      <PageHeader eyebrow="Places" title="Harvest & pantry" subtitle={facts} />
 
       <Tabs
         label="Harvest"

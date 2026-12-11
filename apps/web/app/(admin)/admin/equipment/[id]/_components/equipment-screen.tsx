@@ -352,7 +352,7 @@ export function EquipmentScreen({
       <PageHeader
         // Plain words, not a link: the way back is the layout's Back, above
         // every page, and a second one here only disagreed with it.
-        eyebrow="Farm"
+        eyebrow="Places"
         title={machine.name}
         subtitle={line(
           [machine.year, machine.make, machine.model].filter(Boolean).join(" "),

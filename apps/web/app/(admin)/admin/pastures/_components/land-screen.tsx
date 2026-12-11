@@ -99,7 +99,7 @@ export function LandScreen({
   return (
     <PageBody>
       <PageHeader
-        eyebrow="Farm"
+        eyebrow="Places"
         title="Pastures and water"
         subtitle={facts}
         actions={

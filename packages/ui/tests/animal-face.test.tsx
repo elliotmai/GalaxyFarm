@@ -88,8 +88,10 @@ describe("AnimalFace", () => {
     const { container, rerender } = render(
       <AnimalFace name="Juno" tag={{ number: "75", color: "green" }} />,
     );
-    const pill = screen.getByText("75");
-    expect(pill.style.backgroundColor).toBe(hex(TAG_SWATCH.green.bg));
+    // The tag is the real shape (neck and hole), in the tag's own color.
+    const tag = screen.getByText("75").closest<HTMLElement>("[data-tag-shape]");
+    expect(tag?.getAttribute("data-tag-shape")).toBe("xs");
+    expect(tag?.style.getPropertyValue("--gf-tag-bg")).toBe(TAG_SWATCH.green.bg);
     expect(container.textContent).not.toContain("J");
 
     rerender(<AnimalFace name="Juno" />);
@@ -348,9 +350,3 @@ describe("coat and tag tones", () => {
     });
   }
 });
-
-function hex(value: string): string {
-  const v = value.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(v.slice(i, i + 2), 16));
-  return `rgb(${r}, ${g}, ${b})`;
-}

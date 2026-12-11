@@ -67,7 +67,7 @@ describe("AdminNav", () => {
     renderNav();
 
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    for (const label of ["Today", "Animals", "Farm", "Business", "Settings"]) {
+    for (const label of ["Today", "Animals", "Places", "Business", "Settings"]) {
       expect(within(nav).getAllByRole("link", { name: new RegExp(label) }).length).toBeGreaterThan(
         0,
       );
@@ -118,20 +118,20 @@ describe("AdminNav", () => {
 });
 
 describe("BottomTabs", () => {
-  it("is the four rooms, with nothing raised over the page", () => {
+  it("is Today, Animals, Places and Log, with nothing raised over the page", () => {
     at("/admin");
     render(<BottomTabs />);
     const names = within(screen.getByRole("navigation", { name: "Main" }))
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names).toEqual(["Today", "Animals", "Farm", "Business"]);
+    expect(names).toEqual(["Today", "Animals", "Places", "Log"]);
   });
 
-  it("lights Farm inside a farm section", () => {
+  it("lights Places inside one of its sections", () => {
     at("/admin/garden/harvest");
     render(<BottomTabs />);
     const current = lit(screen.getByRole("navigation", { name: "Main" }));
-    expect(current.map((link) => link.textContent)).toEqual(["Farm"]);
+    expect(current.map((link) => link.textContent)).toEqual(["Places"]);
   });
 });
 

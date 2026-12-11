@@ -14,7 +14,7 @@ import { PageBody, PageHeader } from "@galaxy-farm/ui";
 
 import { NAV } from "@/app/(admin)/_components/nav-groups";
 
-export const metadata = { title: "Farm" };
+export const metadata = { title: "Places" };
 
 /**
  * The Farm room (spec §7; Eli, 2026-12-01): the land and what the place runs
@@ -46,7 +46,7 @@ export default function FarmPage() {
 
   return (
     <PageBody>
-      <PageHeader title="Farm" />
+      <PageHeader title="Places" />
       <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map((section) => {
           const Glyph = ICONS[section.href] ?? Circle;

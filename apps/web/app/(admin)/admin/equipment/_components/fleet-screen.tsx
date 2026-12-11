@@ -243,7 +243,7 @@ export function FleetScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Equipment"
           facts={loading ? undefined : facts}
           action={addButton}

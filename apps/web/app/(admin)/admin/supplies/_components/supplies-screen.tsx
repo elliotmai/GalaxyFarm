@@ -127,7 +127,7 @@ export function SuppliesScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Supplies"
           facts={loading ? undefined : facts}
           action={

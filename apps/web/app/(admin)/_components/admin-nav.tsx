@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Barn,
   Briefcase,
   CaretLeft,
+  ChatCircleText,
   Circle,
   Cow,
   GearSix,
-  MagnifyingGlass,
+  List,
+  MapTrifold,
   Monitor,
+  NotePencil,
   Plus,
   SunHorizon,
 } from "@phosphor-icons/react/dist/ssr";
@@ -21,8 +23,10 @@ import type { Ulid } from "@galaxy-farm/core";
 
 import {
   BAR,
+  BUSINESS_HREF,
   KIOSK_HREF,
   LOG_HREF,
+  PHONE_TABS,
   SETTINGS_HREF,
   barDestinationFor,
   sectionFor,
@@ -31,6 +35,7 @@ import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { HiveSlot } from "@/app/(admin)/_components/hive-slot";
 import { SyncStatus } from "@/app/(admin)/_components/sync-status";
 import { markWentUp, useUpParent } from "@/app/(admin)/_components/back-link";
+import { useMoreMenu } from "@/app/(admin)/_components/more-menu";
 import { useSearchPalette } from "@/app/(admin)/_components/search-palette";
 import { ShareButton } from "@/app/(admin)/_components/share-button";
 import { useFarmName } from "@/lib/branding";
@@ -38,28 +43,30 @@ import { useFarmName } from "@/lib/branding";
 export { NAV, isCurrent } from "@/app/(admin)/_components/nav-groups";
 
 /**
- * The admin navigation (spec §7, §8; Eli, 2026-12-01).
+ * The admin navigation (spec §7, §8; the look settled 2026-12-11).
  *
- * Four rooms that never change: Today, Animals, Farm, Business. On a phone
- * they are the tab bar along the bottom (`BottomTabs`), and this component is
- * the top bar: the ranch's mark and name, the gear for Settings, and a row
- * with search and Log. On a laptop it is the rail: the same four, with search,
- * Log and the gear.
+ * On a phone this component is the navy bar across the top: the way up or the
+ * ranch's mark and name, the sync dot, Ask one tap away, and More. The tabs
+ * along the bottom (`BottomTabs`) are Today, Animals, Places and Log. Business
+ * and Settings are in More.
  *
- * Nothing floats over the page. Log sits beside search rather than as a raised
- * button over the bar, and every page's own Add is in its title row.
+ * On a tablet or a laptop it is the rail: Ask, Log, the four rooms (Today,
+ * Animals, Places, Business), the wall boards and Settings.
+ *
+ * Nothing floats over the page, and every page's own Add is in its title row.
  */
 
 /**
- * One Phosphor icon per room, keyed by href so the data in `nav-groups.ts`
- * stays free of markup. The current tab takes the filled weight, so it is told
- * by shape as well as color.
+ * One Phosphor icon per destination, keyed by href so the data in
+ * `nav-groups.ts` stays free of markup. The current one takes the filled
+ * weight, so it is told by shape as well as color.
  */
 const ICONS: Readonly<Record<string, Icon>> = {
   "/admin": SunHorizon,
   "/admin/animals": Cow,
-  "/admin/farm": Barn,
-  "/admin/business": Briefcase,
+  "/admin/farm": MapTrifold,
+  [BUSINESS_HREF]: Briefcase,
+  [LOG_HREF]: NotePencil,
 };
 
 export function NavIcon({
@@ -97,21 +104,21 @@ export function AdminNav({
   // component and cannot see the device, so a name saved in Settings would sit
   // there unread until a deploy.
   const name = useFarmName(propertyId, farmName);
-  const search = useSearchPalette();
+  const ask = useSearchPalette();
+  const more = useMoreMenu();
   const settingsHere = inSettings(pathname);
   const log = logHref({ from: pathname });
 
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
       {/*
-        One row, on a phone and a laptop (redesign: visual 5). On a room's own
-        page the left is the mark and the farm's name. Anywhere else it is the
-        way up, "‹ Cattle", on a phone; on a laptop the way up stays in the
-        page (`BackLink`), so the bar keeps the name there. Search is an icon,
-        Log is the one filled thing, Settings is the gear. Nothing else is on
+        One row. On a room's own page the left is the mark and the farm's name.
+        Anywhere else it is the way up, "‹ Cattle", on a phone; on a laptop the
+        way up stays in the page (`BackLink`), so the bar keeps the name there.
+        On a phone the right is the sync dot, Ask, and More: nothing else is on
         the bar, so the page starts higher up the screen.
       */}
-      <div className="flex items-center justify-between gap-2 px-density py-2 md:pb-3 md:pt-3">
+      <div className="flex min-h-14 items-center justify-between gap-2 px-density py-1.5 md:pb-3 md:pt-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {/* Inside Hive: Hive's button goes here and Hive drops its own bar
               (Hive's hive-chrome.js, loaded in the root layout). Empty otherwise.
@@ -122,16 +129,16 @@ export function AdminNav({
               href={up.href}
               data-up-link
               onClick={() => markWentUp(up.href)}
-              className="-ml-1 flex min-h-target min-w-0 max-w-[12rem] items-center gap-1 rounded-density px-1 text-sm font-medium text-action focus-visible:outline-2 focus-visible:outline-action md:hidden"
+              className="-ml-1 flex min-h-target min-w-0 max-w-[12rem] items-center gap-1 rounded-density px-1 font-heading text-lg font-semibold text-ink focus-visible:outline-2 focus-visible:outline-action md:hidden"
             >
-              <CaretLeft aria-hidden size={18} weight="bold" className="shrink-0" />
+              <CaretLeft aria-hidden size={18} weight="bold" className="shrink-0 text-action" />
               <span className="truncate">{up.label}</span>
               <span className="sr-only"> — up</span>
             </Link>
           )}
           <Link
             href="/admin"
-            className={`${up === undefined ? "flex" : "hidden md:flex"} min-h-target min-w-0 items-center gap-2 font-semibold text-ink`}
+            className={`${up === undefined ? "flex" : "hidden md:flex"} min-h-target min-w-0 items-center gap-2 font-heading text-lg font-bold text-ink`}
           >
             <Logomark size="small" decorative />
             <span className="truncate">{name}</span>
@@ -142,32 +149,24 @@ export function AdminNav({
             pill is on the rail from tablet width up. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:hidden">
           <SyncStatus variant="dot" />
-          <ShareButton variant="bar" />
           <button
             type="button"
-            aria-label="Search"
-            onClick={search.open}
-            className="flex min-h-target min-w-target items-center justify-center rounded-full text-ink hover:bg-raised"
+            onClick={ask.open}
+            aria-haspopup="dialog"
+            className="flex min-h-target shrink-0 items-center gap-1.5 rounded-density px-3 text-sm font-semibold text-ink shadow-[inset_0_0_0_1.5px_rgb(246_240_228/0.6)] hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
           >
-            <MagnifyingGlass aria-hidden size={22} weight="bold" />
+            <ChatCircleText aria-hidden size={19} weight="bold" />
+            Ask
           </button>
-          <Link
-            href={log}
-            prefetch
-            aria-current={pathname === LOG_HREF ? "page" : undefined}
-            className="flex min-h-target shrink-0 items-center gap-1 rounded-density bg-action px-3 text-sm font-semibold text-action-ink"
+          <button
+            type="button"
+            onClick={more.open}
+            aria-haspopup="dialog"
+            aria-label="More: Business, Settings, share"
+            className="flex min-h-target min-w-target items-center justify-center rounded-density text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
           >
-            <Plus aria-hidden size={16} weight="bold" />
-            Log
-          </Link>
-          <Link
-            href={SETTINGS_HREF}
-            aria-label="Settings"
-            aria-current={settingsHere ? "page" : undefined}
-            className="flex min-h-target min-w-target items-center justify-center rounded-full text-ink hover:bg-raised"
-          >
-            <GearSix aria-hidden size={22} weight={settingsHere ? "fill" : "regular"} />
-          </Link>
+            <List aria-hidden size={24} weight="bold" />
+          </button>
         </div>
       </div>
 
@@ -176,11 +175,12 @@ export function AdminNav({
           <SyncStatus />
           <button
             type="button"
-            onClick={search.open}
+            onClick={ask.open}
+            aria-haspopup="dialog"
             className="flex h-10 min-h-target items-center gap-2 rounded-density border border-rule bg-canvas px-3 text-sm text-muted hover:text-ink"
           >
-            <MagnifyingGlass aria-hidden size={18} weight="bold" />
-            <span className="flex-1 text-left">Search</span>
+            <ChatCircleText aria-hidden size={18} weight="bold" />
+            <span className="flex-1 text-left">Ask or search</span>
             <kbd className="rounded border border-rule bg-panel px-1.5 text-xs">⌘K</kbd>
           </button>
           <ShareButton variant="rail" />
@@ -203,8 +203,9 @@ export function AdminNav({
                 key={destination.href}
                 href={destination.href}
                 // See `next.config.ts`: four rooms is a small set to fetch whole.
-                // Not Business: see the bottom bar below.
-                prefetch={destination.href !== "/admin/business"}
+                // Not Business: it still asks the server for four panels, and a
+                // prefetch would run those reads on every screen.
+                prefetch={destination.href !== BUSINESS_HREF}
                 aria-current={here ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-density px-3 text-density ${
                   here ? "bg-action/10 font-semibold text-ink" : "text-ink hover:bg-raised"
@@ -220,8 +221,8 @@ export function AdminNav({
         </div>
 
         {/* The wall boards, for a tablet or laptop only: this whole column is
-            hidden on a phone, whose bar stays the four rooms. They open in the
-            kiosk's own screen, which has its way back here. */}
+            hidden on a phone. They open in the kiosk's own screen, which has
+            its way back here. */}
         <Link
           href={KIOSK_HREF}
           className="mt-auto flex min-h-11 items-center gap-3 rounded-density px-3 text-density text-ink hover:bg-raised"
@@ -249,11 +250,15 @@ export function AdminNav({
 }
 
 /**
- * Today, Animals, Farm, Business along the bottom of a phone.
+ * Today, Animals, Places, Log along the bottom of a phone (the look settled
+ * 2026-12-11).
  *
- * Where a thumb rests, always on screen, one tap from any room to any other.
- * Hidden from a laptop, which has the rail. The page reserves room for it (see
- * the admin layout) so the last row of a list is never under the bar.
+ * Where a thumb rests, always on screen, one tap from any of the four to any
+ * other. On the page's own paper, with the current tab marked by a bar across
+ * its top, a filled icon and heavier lettering, so it is told by shape and not
+ * by color alone. Hidden from a laptop, which has the rail. The page reserves
+ * room for it (see the admin layout) so the last row of a list is never under
+ * the bar.
  */
 export function BottomTabs() {
   const pathname = usePathname();
@@ -262,35 +267,28 @@ export function BottomTabs() {
   return (
     <nav
       aria-label="Main"
-      data-theme="flying-iron"
       // globals.css reads this to tell the toast stack how tall the bar is.
       data-bottom-tabs
-      className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-rule bg-panel px-1 pb-[var(--safe-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-rule bg-panel pb-[var(--safe-bottom)] md:hidden"
     >
-      {BAR.map((destination) => {
-        const here = current?.href === destination.href;
+      {PHONE_TABS.map((tab) => {
+        const isLog = tab.href === LOG_HREF;
+        const here = isLog ? pathname === LOG_HREF : current?.href === tab.href;
         return (
           <Link
-            key={destination.href}
-            href={destination.href}
-            // Business still asks the server for four panels, and a prefetch
-            // would run those reads on every screen that shows this bar.
-            prefetch={destination.href !== "/admin/business"}
+            key={tab.href}
+            // Log remembers the page it was opened from, to close back to.
+            href={isLog ? logHref({ from: pathname }) : tab.href}
+            prefetch
             aria-current={here ? "page" : undefined}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${
-              here ? "font-semibold text-action" : "font-medium text-muted"
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action ${
+              here
+                ? "font-bold text-action shadow-[inset_0_3px_0_var(--gf-action)]"
+                : "font-medium text-muted"
             }`}
           >
-            {/* The current tab sits in a tinted pill as well as taking the
-                action ink, so it is told by shape and not by color alone. */}
-            <span
-              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                here ? "bg-action/20" : ""
-              }`}
-            >
-              <NavIcon href={destination.href} size={22} current={here} />
-            </span>
-            {destination.label}
+            <NavIcon href={tab.href} size={22} current={here} />
+            {tab.label}
           </Link>
         );
       })}

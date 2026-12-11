@@ -8,6 +8,12 @@ import { EarTag, RowTag, type EarTagAnimal } from "../app/_components/ear-tag.js
 
 afterEach(cleanup);
 
+/** The tag she is drawn on: the real shape, with its color in `--gf-tag-bg`. */
+function tagOf(text: string): HTMLElement | null {
+  return screen.getByText(text).closest<HTMLElement>("[data-tag-shape]");
+}
+const tagColor = (text: string) => tagOf(text)?.style.getPropertyValue("--gf-tag-bg");
+
 /** jsdom gives colors back as rgb(); compare on that. */
 function rgb(hex: string): string {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -25,7 +31,7 @@ describe("an ear tag tile (decision 80)", () => {
   it("shows her tag number on the tag's color, on her coat", () => {
     const { container } = render(<EarTag animal={green75} />);
     const number = screen.getByText("75");
-    expect(number.style.backgroundColor).toBe(rgb(TAG_SWATCH.green.bg));
+    expect(tagColor("75")).toBe(TAG_SWATCH.green.bg);
     const coat = container.querySelector("[data-coat]") as HTMLElement;
     expect(coat.getAttribute("data-coat")).toBe("face");
     expect(coat.style.backgroundColor).toBe(rgb(coatTone("black", "x").bg));
@@ -52,15 +58,15 @@ describe("an ear tag tile (decision 80)", () => {
         }}
       />,
     );
-    const name = screen.getByText("Philly");
-    // The plate is plain: a pink tile would say her tag is how she is known.
-    expect(name.style.backgroundColor).toBe("");
+    // A paper tag: a pink one would say her tag is how she is known.
+    expect(tagOf("Philly")).not.toBeNull();
+    expect(tagColor("Philly")).toBe("");
     expect(screen.queryByText("12")).toBeNull();
   });
 
   it("keeps our own named cow's tag on the tile", () => {
     render(<EarTag animal={{ name: "Andromeda", tagNumber: "6001A", tagColor: "yellow" }} />);
-    expect(screen.getByText("6001A").style.backgroundColor).toBe(rgb(TAG_SWATCH.yellow.bg));
+    expect(tagColor("6001A")).toBe(TAG_SWATCH.yellow.bg);
     expect(screen.queryByText("Andromeda")).toBeNull();
   });
 
@@ -69,7 +75,7 @@ describe("an ear tag tile (decision 80)", () => {
       <EarTag animal={{ name: undefined, tagNumber: "9", tagColor: "blue" }} />,
     );
     expect(container.querySelector("[data-coat]")).toBeNull();
-    expect(screen.getByText("9").style.backgroundColor).toBe(rgb(TAG_SWATCH.blue.bg));
+    expect(tagColor("9")).toBe(TAG_SWATCH.blue.bg);
   });
 
   it("borders a show calf's tag in the color she was given", () => {
@@ -99,17 +105,20 @@ describe("an ear tag tile (decision 80)", () => {
 
   it("names one with no tag number, and keeps a tag color that is on file", () => {
     render(<EarTag animal={{ name: "Juno", tagNumber: undefined, tagColor: "blue" }} />);
-    expect(screen.getByText("Juno").style.backgroundColor).toBe(rgb(TAG_SWATCH.blue.bg));
+    expect(tagColor("Juno")).toBe(TAG_SWATCH.blue.bg);
   });
 
   it("says No tag for one with nothing to go by", () => {
     render(<EarTag animal={{ name: undefined, tagNumber: undefined, tagColor: undefined }} />);
-    expect(screen.getByText("No tag")).toBeTruthy();
+    // Nothing in her ear, so no tag is drawn: a plain plate.
+    expect(tagOf("No tag")).toBeNull();
+    expect(screen.getByText("No tag").hasAttribute("data-no-tag")).toBe(true);
   });
 
   it("splits two tags, each in its own color", () => {
     render(<EarTag animal={{ ...green75, secondTag: "1204", secondTagColor: "yellow" }} />);
-    expect(screen.getByLabelText("Tags 75 and 1204")).toBeTruthy();
+    expect(screen.getByLabelText("Tags 75 and 1204")).toBe(tagOf("75"));
+    expect(tagColor("75")).toBe(TAG_SWATCH.green.bg);
     expect(screen.getByText("1204").style.backgroundColor).toBe(rgb(TAG_SWATCH.yellow.bg));
   });
 });
@@ -117,7 +126,8 @@ describe("an ear tag tile (decision 80)", () => {
 describe("a tag in a list row", () => {
   it("is her tag in its color on a square of her coat", () => {
     const { container } = render(<RowTag animal={green75} />);
-    expect(screen.getByText("75").style.backgroundColor).toBe(rgb(TAG_SWATCH.green.bg));
+    expect(tagColor("75")).toBe(TAG_SWATCH.green.bg);
+    expect(tagOf("75")?.getAttribute("data-tag-shape")).toBe("sm");
     expect(container.querySelector("[data-coat]")?.getAttribute("data-coat")).toBe("face");
   });
 
@@ -127,12 +137,14 @@ describe("a tag in a list row", () => {
         animal={{ name: "Paisley", nameParts: ["name"], tagNumber: "12", tagColor: "pink" }}
       />,
     );
-    expect(screen.getByText("P")).toBeTruthy();
+    // A tag is in her ear, so her letter is on a paper tag.
+    expect(tagOf("P")).not.toBeNull();
+    expect(tagColor("P")).toBe("");
     expect(screen.queryByText("12")).toBeNull();
   });
 
   it("is a dash for one with no tag and no name", () => {
     render(<RowTag animal={{ name: undefined, tagNumber: undefined, tagColor: undefined }} />);
-    expect(screen.getByText("–")).toBeTruthy();
+    expect(tagOf("–")).toBeNull();
   });
 });

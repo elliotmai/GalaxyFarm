@@ -60,7 +60,7 @@ export function GardenTodayScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Farm" title="Garden today" subtitle={`${inGround} in the ground`} />
+      <PageHeader eyebrow="Places" title="Garden today" subtitle={`${inGround} in the ground`} />
 
       <UpNextPanel
         planned={planned}

@@ -216,7 +216,7 @@ export function CattleFeedScreen({
           href="/admin/feed#view=plan"
           className="inline-flex min-h-target items-center self-start text-sm font-medium text-action underline-offset-2 hover:underline"
         >
-          All species: Farm › Feed › Plan
+          All species: Places › Feed › Plan
         </Link>
 
         {view === "plans" ? (

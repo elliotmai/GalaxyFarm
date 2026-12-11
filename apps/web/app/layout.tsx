@@ -32,8 +32,8 @@ const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
  * same bargain in smaller print. The files are committed beside this one; the
  * build reads them off disk.
  *
- * All four are SIL Open Font License, which is what makes redistributing them
- * in the repository fine. Latin subsets only — 409 KB for the set, and they
+ * All of them are SIL Open Font License, which is what makes redistributing them
+ * in the repository fine. Latin subsets only — about 250 KB for the set, and they
  * would ship to the browser either way.
  *
  * Which face is used where is a property of the density, not of this file:
@@ -48,10 +48,16 @@ const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
  * heading rendered in the system serif while the file it wanted sat loaded and
  * unused.
  */
-const sourceSerif = localFont({
+/*
+ * The look settled on 2026-12-11 (Navy and paper): Zilla Slab for names and
+ * headings, Figtree for everything read in a line. The variables keep their
+ * old names, serif and sans, since that is still what each one is.
+ */
+const zillaSlab = localFont({
   src: [
-    { path: "./fonts/source-serif-4-latin-400.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/source-serif-4-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/zilla-slab-latin-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/zilla-slab-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/zilla-slab-latin-700.woff2", weight: "700", style: "normal" },
   ],
   variable: "--font-serif-loaded",
   display: "swap",
@@ -62,7 +68,7 @@ const sourceSerif = localFont({
  * The stock catalog look (packages/ui/src/tokens/catalog.css) only. The 400 file
  * is a variable build whose wght axis runs 200 to 900, so the one file gives the
  * look its bold headings; the italic is the one face the shared family lacks.
- * Kept apart from sourceSerif so no other screen's serif changes.
+ * Kept apart so no other screen takes it; it goes when the catalog look does.
  */
 const sourceSerifLook = localFont({
   src: [
@@ -74,12 +80,9 @@ const sourceSerifLook = localFont({
   fallback: ["Georgia", "serif"],
 });
 
-const plexSans = localFont({
-  src: [
-    { path: "./fonts/ibm-plex-sans-latin-400.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/ibm-plex-sans-latin-500.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/ibm-plex-sans-latin-600.woff2", weight: "600", style: "normal" },
-  ],
+// One variable file: its wght axis runs 300 to 900, so every weight is one fetch.
+const figtree = localFont({
+  src: [{ path: "./fonts/figtree-latin-wght.woff2", weight: "300 900", style: "normal" }],
   variable: "--font-sans-loaded",
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
@@ -166,7 +169,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${sourceSerif.variable} ${sourceSerifLook.variable} ${plexSans.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
+      className={`${zillaSlab.variable} ${sourceSerifLook.variable} ${figtree.variable} ${barlowCondensed.variable} ${plexMono.variable}`}
     >
       {/*
         suppressHydrationWarning on <body>: attributes an outside script puts on
