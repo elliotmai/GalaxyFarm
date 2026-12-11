@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { can, isUlid, type Actor, type Ulid } from "@galaxy-farm/core";
 
 import { currentActor, signIn } from "@/lib/auth";
+import { addBoardOwner, createBoardGroup, type GroupCaller } from "@/lib/board-groups";
 import {
   breederLinkLive,
   breederLogHeat,
@@ -174,6 +175,143 @@ export async function tickFeeding(input: {
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/* ------------------------------------------------------------------------
+ * Setting a group up (Eli, 2026-12-10): a new group, and who is coming to it
+ * with how many head, what the farm does for them, and a note. The same
+ * writers Hive's chatbot uses, so the group screen reads them as its own.
+ * ---------------------------------------------------------------------- */
+
+const GROUP_GONE = "That group is not open any more. Go back and pick it again.";
+const PICK_AGAIN = "Pick the owner from the list again.";
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+const groupCaller = (who: { actor: Actor; deviceId: string }): GroupCaller => ({
+  propertyId: who.actor.propertyId,
+  deviceId: who.deviceId,
+  from: who.actor.role === "kiosk" ? "the office tablet" : "the breeder's link",
+});
+
+function refreshGroups() {
+  revalidatePath("/breeder");
+  revalidatePath("/breeder/groups");
+  revalidatePath("/kiosk/office");
+}
+
+export async function startGroup(input: {
+  name: string;
+  startsOn: string;
+  notes?: string;
+  /** One per open form, so a try again finds the group the first try started. */
+  key?: string;
+  at?: number;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  const startsOn = text(input.startsOn) ?? "";
+  if (!DAY.test(startsOn)) return { ok: false, error: "Pick the day the CIDRs go in." };
+  // A slip of the year would put a group years off onto every screen.
+  const days = (new Date(`${startsOn}T12:00:00Z`).getTime() - Date.now()) / 86_400_000;
+  if (!(days > -31 && days < 367)) {
+    return { ok: false, error: "That day is too far off. Pick one within the next year." };
+  }
+  const result = await createBoardGroup(
+    groupCaller(who),
+    {
+      name: text(input.name) ?? "",
+      startsOn,
+      notes: text(input.notes),
+      key: text(input.key),
+      at: typeof input.at === "number" ? input.at : undefined,
+    },
+    new Date(),
+  );
+  refreshGroups();
+  return result.ok ? { ok: true, id: result.group.id } : { ok: false, error: result.error };
+}
+
+/**
+ * An owner coming to a group. Somebody already in it is changed, never added
+ * twice: their head count is set to what is sent.
+ */
+export async function addGroupOwner(input: {
+  groupId: string;
+  /** A customer on file, or... */
+  ownerId?: string;
+  /** ...a new owner by name, with a phone if he has it. */
+  ownerName?: string;
+  phone?: string;
+  head: number;
+  service: string;
+  ownerPullsCidrs?: boolean;
+  droppedOffOn?: string;
+  breedingOn?: string;
+  site?: string;
+  notes?: string;
+  /** The form was showing the entry they already have in this group. */
+  changing?: boolean;
+}): Promise<
+  BreederActionResult & {
+    readonly owner?: string;
+    readonly head?: number;
+    /** They were in the group already, and this changed their entry. */
+    readonly changed?: boolean;
+  }
+> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.groupId)) return { ok: false, error: GROUP_GONE };
+  const ownerId = text(input.ownerId);
+  if (ownerId !== undefined && !isUlid(ownerId)) return { ok: false, error: PICK_AGAIN };
+  const head = Number(input.head);
+  if (!Number.isInteger(head) || head < 1) {
+    return { ok: false, error: "Say how many head they are bringing." };
+  }
+  const service = text(input.service);
+  const result = await addBoardOwner(
+    groupCaller(who),
+    input.groupId,
+    {
+      ...(ownerId === undefined
+        ? { ownerName: text(input.ownerName), phone: text(input.phone) }
+        : { ownerId }),
+      head,
+      service,
+      ...(service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
+      ...(service === "on_site"
+        ? { breedingOn: text(input.breedingOn), site: text(input.site) }
+        : { droppedOffOn: text(input.droppedOffOn) }),
+      notes: text(input.notes),
+      // His form showed the note they had, so an emptied box means take it off.
+      clearNotes: input.changing === true && text(input.notes) === undefined,
+    },
+    new Date(),
+  );
+  refreshGroups();
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.code === "no_group"
+          ? GROUP_GONE
+          : result.code === "no_owner"
+            ? PICK_AGAIN
+            : result.code === "which_owner"
+              ? "More than one customer has that name. Pick the right one from the list."
+              : result.error,
+    };
+  }
+  return {
+    ok: true,
+    id: result.dropOff.id,
+    owner: result.owner.name,
+    head: result.headCount,
+    changed: !result.dropOff.new,
+  };
 }
 
 /** Opening the link: the token from the address signs him in. */

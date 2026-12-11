@@ -12,14 +12,20 @@ import { addBoardOwner } from "@/lib/board-groups";
  * bringing to a group:
  *
  *   { ownerId? | ownerName, phone?, droppedOffOn?, pickUpOn?, tags?, head?,
- *     tagColor?, service?, ownerPullsCidrs?, notes?, key?, at?, dryRun? }
+ *     tagColor?, service?, ownerPullsCidrs?, breedingOn?, site?, notes?,
+ *     key?, at?, dryRun? }
+ *
+ * `breedingOn` and `site` go with the service "on_site": the day the farm
+ * goes to breed at their place, and where.
  *
  * Hive passes only, from an owner or member (`lib/board-groups.ts`).
  */
 
 export const dynamic = "force-dynamic";
 
-const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+// A blank is nothing sent: `breedingOn: ""` on an ordinary booking is no day to refuse.
+const str = (value: unknown) =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const now = new Date();
@@ -46,6 +52,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           service: str(body["service"]),
           ownerPullsCidrs:
             typeof body["ownerPullsCidrs"] === "boolean" ? body["ownerPullsCidrs"] : undefined,
+          breedingOn: str(body["breedingOn"]),
+          site: str(body["site"]),
           notes: str(body["notes"]),
           key: str(body["key"]),
           at: typeof body["at"] === "number" ? body["at"] : undefined,

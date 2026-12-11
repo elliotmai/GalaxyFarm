@@ -71,6 +71,19 @@ export function groupAccess(
   return can({ id: token.id, role: token.role, propertyId: token.propertyId }, capability, now);
 }
 
+/**
+ * Who is asking. A board caller is its token. The breeder's link sets groups
+ * up through the same functions (Eli, 2026-12-10): it has no token, so it
+ * names the device its writes are stamped with and where a contact it makes
+ * came from. Who may call is checked before this, by `groupAccess` or by the
+ * breeder's actions.
+ */
+export type GroupCaller =
+  | Pick<ApiToken, "propertyId" | "id" | "via">
+  | { readonly propertyId: Ulid; readonly deviceId: string; readonly from: string };
+
+const stampOf = (who: GroupCaller) => ("deviceId" in who ? who.deviceId : apiTokenDeviceId(who));
+
 /* ------------------------------------------------------------------------
  * Helpers
  * ---------------------------------------------------------------------- */
@@ -136,6 +149,11 @@ export interface BoardGroup {
     readonly ownerId: string;
     readonly owner: string;
     readonly service: string;
+    /** The service as it is sent back on a write, and what goes with it. */
+    readonly serviceKey: GroupService;
+    readonly ownerPullsCidrs?: boolean | undefined;
+    readonly breedingOn?: string | undefined;
+    readonly site?: string | undefined;
     readonly droppedOffOn: string;
     readonly pickUpOn?: string | undefined;
     readonly pickedUpOn?: string | undefined;
@@ -162,11 +180,11 @@ export interface BoardGroups {
 
 /** The open groups (not closed), soonest first, with who is in each. */
 export async function boardGroups(
-  token: ApiToken,
+  who: Pick<ApiToken, "propertyId">,
   now: Date,
   db: Database = database(),
 ): Promise<BoardGroups> {
-  const propertyId = token.propertyId;
+  const propertyId = who.propertyId;
   const [timeZone, groups, drops, animals, contacts] = await Promise.all([
     farmZone(propertyId, db),
     repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
@@ -211,6 +229,14 @@ export async function boardGroups(
             ownerId: drop.ownerId,
             owner: nameOf(drop.ownerId),
             service: GROUP_SERVICE_LABELS[drop.service ?? "full"],
+            serviceKey: drop.service ?? "full",
+            ...(drop.service === "own_cidr"
+              ? { ownerPullsCidrs: drop.ownerPullsCidrs === true }
+              : {}),
+            ...(drop.breedingOn === undefined
+              ? {}
+              : { breedingOn: dayIn(drop.breedingOn, timeZone) }),
+            ...(drop.site === undefined ? {} : { site: drop.site }),
             droppedOffOn: dayIn(drop.droppedOffOn, timeZone),
             ...(drop.pickUpOn === undefined ? {} : { pickUpOn: dayIn(drop.pickUpOn, timeZone) }),
             ...(drop.pickedUpOn === undefined
@@ -256,7 +282,12 @@ export async function boardGroups(
 
 export type GroupWriteOutcome<T> =
   | ({ readonly ok: true; readonly saved: boolean } & T)
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /** Which refusal, for a screen that says it in its own words. */
+      readonly code?: "no_group" | "no_owner" | "which_owner";
+    };
 
 interface Keyed {
   readonly key?: string | undefined;
@@ -289,7 +320,7 @@ export interface NewGroupInput extends Keyed {
 }
 
 export async function createBoardGroup(
-  token: ApiToken,
+  who: GroupCaller,
   input: NewGroupInput,
   now: Date,
   db: Database = database(),
@@ -307,7 +338,7 @@ export async function createBoardGroup(
   const notes = input.notes?.trim() || undefined;
   if ((notes?.length ?? 0) > 5000) return { ok: false, error: "Keep the notes shorter." };
 
-  const propertyId = token.propertyId;
+  const propertyId = who.propertyId;
   const timeZone = await farmZone(propertyId, db);
   const at = input.at ?? now.getTime();
   const id = keyedId(input.key, at, 0);
@@ -343,7 +374,7 @@ export async function createBoardGroup(
   const saved = await writeRecords(
     db,
     propertyId,
-    apiTokenDeviceId(token),
+    stampOf(who),
     [{ entity: "breedingGroups", operation: "create", recordId: id, after: group }],
     now,
   );
@@ -370,7 +401,13 @@ export interface AddOwnerInput extends Keyed {
   readonly tagColor?: string | undefined;
   readonly service?: string | undefined;
   readonly ownerPullsCidrs?: boolean | undefined;
+  /** Breeding at their farm: the day the farm goes (`YYYY-MM-DD`), and where. */
+  readonly breedingOn?: string | undefined;
+  readonly site?: string | undefined;
+  /** A note not sent is kept as it was... */
   readonly notes?: string | undefined;
+  /** ...so taking one off is said outright (a form whose note box was emptied). */
+  readonly clearNotes?: boolean | undefined;
 }
 
 export interface AddOwnerResult {
@@ -407,7 +444,7 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
   const phone = input.phone?.trim() ?? "";
   if (phone !== "" && (lastDigits(phone).length < 7 || phone.length > 40))
     return "That phone number looks wrong.";
-  for (const day of [input.droppedOffOn, input.pickUpOn]) {
+  for (const day of [input.droppedOffOn, input.pickUpOn, input.breedingOn]) {
     if (day !== undefined && !validDay(day)) return "Give days as YYYY-MM-DD.";
   }
   const tags = input.tags ?? [];
@@ -436,8 +473,7 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
   ) {
     return `Service is one of ${GROUP_SERVICES.join(", ")}.`;
   }
-  if (input.service === "on_site")
-    return "Breeding at their farm needs the group screen: it takes a site and a day.";
+  if ((input.site?.trim().length ?? 0) > 500) return "Keep the place under 500 characters.";
   if ((input.notes?.length ?? 0) > 2000) return "Keep the note under 2,000 characters.";
   return undefined;
 }
@@ -453,7 +489,7 @@ export function addOwnerProblem(input: AddOwnerInput): string | undefined {
  * count set to it, never added to, so the same write twice changes nothing.
  */
 export async function addBoardOwner(
-  token: ApiToken,
+  who: GroupCaller,
   groupId: string,
   input: AddOwnerInput,
   now: Date,
@@ -461,7 +497,7 @@ export async function addBoardOwner(
 ): Promise<GroupWriteOutcome<AddOwnerResult>> {
   const problem = addOwnerProblem(input);
   if (problem !== undefined) return { ok: false, error: problem };
-  const propertyId = token.propertyId;
+  const propertyId = who.propertyId;
   const at = input.at ?? now.getTime();
   const [timeZone, group, contacts, drops, animals] = await Promise.all([
     farmZone(propertyId, db),
@@ -471,7 +507,11 @@ export async function addBoardOwner(
     repositoryFor<Animal>(db, "animals").list({ propertyId }),
   ]);
   if (group === undefined || group.propertyId !== propertyId || !live(group)) {
-    return { ok: false, error: "No such group. Read the groups again for its id." };
+    return {
+      ok: false,
+      error: "No such group. Read the groups again for its id.",
+      code: "no_group",
+    };
   }
   if (group.closedOn !== undefined) return { ok: false, error: `${group.name} is closed.` };
 
@@ -484,8 +524,24 @@ export async function addBoardOwner(
   let owner: Contact | undefined;
   let newOwner = false;
   if ((input.ownerId ?? "").trim() !== "") {
-    owner = customers.find((contact) => contact.id === input.ownerId);
-    if (owner === undefined) return { ok: false, error: "No customer with that id." };
+    owner =
+      customers.find((contact) => contact.id === input.ownerId) ??
+      // Somebody already in the group can still be changed after their
+      // customer tag came off: the read lists them, so the write takes them.
+      contacts.find(
+        (contact) =>
+          live(contact) &&
+          contact.id === input.ownerId &&
+          drops.some(
+            (drop) =>
+              live(drop) &&
+              drop.groupId === group.id &&
+              drop.ownerId === contact.id &&
+              drop.pickedUpOn === undefined,
+          ),
+      );
+    if (owner === undefined)
+      return { ok: false, error: "No customer with that id.", code: "no_owner" };
   } else {
     const name = input.ownerName!.trim();
     const phone = input.phone?.trim() ?? "";
@@ -501,6 +557,7 @@ export async function addBoardOwner(
       return {
         ok: false,
         error: `More than one customer is called ${name}: ${found.map((c) => `${c.name} (id ${c.id})`).join(", ")}. Send the ownerId.`,
+        code: "which_owner",
       };
     }
     owner = found[0];
@@ -517,7 +574,7 @@ export async function addBoardOwner(
         tags: ["customer"],
         phones: phone === "" ? [] : [{ label: "Mobile", number: phone }],
         emails: [],
-        notes: "Added from Hive",
+        notes: `Added from ${"deviceId" in who ? who.from : "Hive"}`,
       };
       if (!contactSchema.safeParse(owner).success)
         return { ok: false, error: "Those owner details could not be saved." };
@@ -533,15 +590,47 @@ export async function addBoardOwner(
       drop.ownerId === owner.id &&
       drop.pickedUpOn === undefined,
   );
-  const droppedOffOn =
-    input.droppedOffOn !== undefined
-      ? zonedNoon(input.droppedOffOn, timeZone)
-      : (existing?.droppedOffOn ?? group.startsOn);
-  const pickUpOn =
-    input.pickUpOn !== undefined ? zonedNoon(input.pickUpOn, timeZone) : existing?.pickUpOn;
+  // A new booking for somebody whose card says not to: the group screen's Add
+  // owner refuses it too. An entry made before the mark can still be changed.
+  if (existing === undefined && owner.doNotBook === true) {
+    return { ok: false, error: `${owner.name} is marked "Don't take their cattle".` };
+  }
   const service: GroupService =
     (input.service as GroupService | undefined) ?? existing?.service ?? "full";
-  const notes = input.notes?.trim() || existing?.notes;
+  // Breeding at their farm: nothing is dropped off, so the day is the visit
+  // and there is no pick-up, as the group screen's Add owner writes it.
+  const onSite = service === "on_site";
+  const breedingOn = !onSite
+    ? undefined
+    : input.breedingOn !== undefined
+      ? zonedNoon(input.breedingOn, timeZone)
+      : existing?.breedingOn;
+  const site = onSite ? input.site?.trim() || existing?.site : undefined;
+  if (input.service === "on_site" && (breedingOn === undefined || site === undefined)) {
+    return { ok: false, error: "Breeding at their farm needs the day and the place." };
+  }
+  // Sent for cows that are coming here, they would be dropped without a word.
+  if (!onSite && (input.breedingOn !== undefined || (input.site ?? "").trim() !== "")) {
+    return {
+      ok: false,
+      error: "A breeding day and a place go with breeding at their farm (service on_site).",
+    };
+  }
+  // A visit day is not a drop-off day: cows that are coming here after all
+  // are down for the group's start until somebody says when.
+  const droppedOffOn =
+    breedingOn ??
+    (input.droppedOffOn !== undefined
+      ? zonedNoon(input.droppedOffOn, timeZone)
+      : existing === undefined || (existing.service === "on_site" && !onSite)
+        ? group.startsOn
+        : existing.droppedOffOn);
+  const pickUpOn = onSite
+    ? undefined
+    : input.pickUpOn !== undefined
+      ? zonedNoon(input.pickUpOn, timeZone)
+      : existing?.pickUpOn;
+  const notes = input.notes?.trim() || (input.clearNotes === true ? undefined : existing?.notes);
 
   // The cows. Only cows already in their herd are named now; the rest are a
   // head count, identified at the trailer (Eli, 2026-12-01).
@@ -596,22 +685,40 @@ export async function addBoardOwner(
   const before = existing === undefined ? undefined : dropHead(existing);
 
   const dropId = existing?.id ?? keyedId(input.key, at, 99);
+  // The days, the place and who pulls the CIDRs are set again below, so a
+  // change of service never leaves a visit day on a drop-off, a pick-up on a
+  // visit, or "they pull them" waiting for the next time it is own_cidr.
+  const {
+    pickUpOn: _pickUpOn,
+    breedingOn: _breedingOn,
+    site: _site,
+    notes: _notes,
+    ownerPullsCidrs: _ownerPullsCidrs,
+    ...carried
+  } = (existing ?? {
+    id: dropId,
+    propertyId,
+    createdAt: now,
+    groupId: group.id,
+    ownerId: owner.id,
+  }) as Partial<GroupDropOff>;
   const drop: GroupDropOff = {
-    ...(existing ?? {
-      id: dropId,
-      propertyId,
-      createdAt: now,
-      groupId: group.id,
-      ownerId: owner.id,
-    }),
+    ...carried,
     updatedAt: now,
     droppedOffOn,
     ...(pickUpOn === undefined ? {} : { pickUpOn }),
+    ...(breedingOn === undefined ? {} : { breedingOn }),
+    ...(site === undefined ? {} : { site }),
     animalIds,
     expectedHead,
     service,
     ...(service === "own_cidr"
-      ? { ownerPullsCidrs: input.ownerPullsCidrs ?? existing?.ownerPullsCidrs ?? false }
+      ? {
+          ownerPullsCidrs:
+            input.ownerPullsCidrs ??
+            (existing?.service === "own_cidr" ? existing.ownerPullsCidrs : undefined) ??
+            false,
+        }
       : {}),
     ...(notes === undefined ? {} : { notes }),
   } as GroupDropOff;
@@ -652,13 +759,17 @@ export async function addBoardOwner(
     added.length > 0 ||
     expectedHead !== (existing.expectedHead ?? existing.animalIds.length) ||
     writes.some((write) => write.entity === "contacts") ||
-    (input.droppedOffOn !== undefined &&
-      droppedOffOn.getTime() !== existing.droppedOffOn.getTime()) ||
+    droppedOffOn.getTime() !== existing.droppedOffOn.getTime() ||
     (input.pickUpOn !== undefined && pickUpOn?.getTime() !== existing.pickUpOn?.getTime()) ||
     (input.service !== undefined && service !== existing.service) ||
-    ((input.notes?.trim() || undefined) !== undefined && notes !== existing.notes);
+    (input.ownerPullsCidrs !== undefined &&
+      service === "own_cidr" &&
+      input.ownerPullsCidrs !== (existing.ownerPullsCidrs ?? false)) ||
+    breedingOn?.getTime() !== existing.breedingOn?.getTime() ||
+    site !== existing.site ||
+    notes !== existing.notes;
   if (!changed) return { ok: true, saved: false, ...result };
-  const saved = await writeRecords(db, propertyId, apiTokenDeviceId(token), writes, now);
+  const saved = await writeRecords(db, propertyId, stampOf(who), writes, now);
   return saved.ok ? { ok: true, saved: true, ...result } : saved;
 }
 

@@ -2,10 +2,19 @@
 
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ComponentProps } from "react";
 
-import { Button, Callout, Modal, StatusChip, useHashSearch, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  buttonClass,
+  Callout,
+  Modal,
+  StatusChip,
+  useHashSearch,
+  useToast,
+} from "@galaxy-farm/ui";
 
 import {
   logHeat,
@@ -33,7 +42,7 @@ import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format"
  * the heading over the bunch (G3).
  */
 
-const PHASE_WORDS = {
+export const PHASE_WORDS = {
   before: "Starts soon",
   cidr: "CIDRs in",
   heat_watch: "Watching for heat",
@@ -163,6 +172,10 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
       <>
         <h1 className="text-ink">Breeding group</h1>
         <p className="text-density text-muted">There is no breeding group on right now.</p>
+        {/* He can start the next one himself (Eli, 2026-12-10). */}
+        <Link href="/breeder/groups" className={buttonClass("primary", { block: true })}>
+          Set up a group
+        </Link>
       </>
     );
   }
@@ -404,6 +417,12 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
           </ul>
         </section>
       )}
+
+      {/* Last on the page: setting groups up is the odd day's job, and breeding
+          is every day's. */}
+      <Link href="/breeder/groups" className={buttonClass("secondary", { block: true })}>
+        Groups: who is coming
+      </Link>
 
       {sheet?.kind === "heat" && sheetCow !== undefined ? (
         <Modal

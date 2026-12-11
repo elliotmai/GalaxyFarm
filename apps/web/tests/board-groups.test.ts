@@ -37,6 +37,7 @@ const {
   keyedId,
   logBoardBreeding,
 } = await import("../lib/board-groups.js");
+const { breederGroups } = await import("../lib/breeder-groups.js");
 
 const MIGRATIONS_DIR = join(process.cwd(), "packages/infrastructure/db/migrations");
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -326,6 +327,331 @@ describe("heats and breedings", () => {
     ).toMatchObject({
       saved: false,
       skipped: [expect.stringContaining("already bred")],
+    });
+  });
+});
+
+/**
+ * The breeder's link sets groups up through the same writers (Eli,
+ * 2026-12-10): a group, and who is coming with how many head, what the farm
+ * does for them, and a note. It has no token, so it names its own stamp.
+ */
+describe("from the breeder's link", () => {
+  const DAD = {
+    propertyId: PROPERTY,
+    deviceId: "breeder:01ARZ3NDEKTSV4RRFFQ69G5FK1",
+    from: "the breeder's link",
+  };
+  // A later write wins; two at one instant from one device do not.
+  const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+  const drops = async () =>
+    (await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId: PROPERTY })).filter(
+      (drop) => drop.deletedAt === undefined,
+    );
+
+  it("starts a group and puts a new owner in it, stamped with his link", async () => {
+    const made = await createBoardGroup(
+      DAD,
+      { name: "January Group", startsOn: "2027-01-06", notes: "Fall calvers" },
+      NOW,
+      db,
+    );
+    expect(made).toMatchObject({ ok: true, saved: true, group: { name: "January Group" } });
+    const groupId = (made as { group: { id: string } }).group.id;
+
+    const added = await addBoardOwner(
+      DAD,
+      groupId,
+      {
+        ownerName: "Nell Ortega",
+        phone: "940 555 0188",
+        head: 6,
+        service: "own_cidr",
+        ownerPullsCidrs: true,
+        notes: "Gate code is on the sheet",
+      },
+      NOW,
+      db,
+    );
+    expect(added).toMatchObject({
+      ok: true,
+      saved: true,
+      owner: { name: "Nell Ortega", new: true },
+      dropOff: { new: true, service: "They do CIDRs" },
+      headCount: 6,
+    });
+
+    const contacts = await repositoryFor<Contact>(db, "contacts").list({ propertyId: PROPERTY });
+    const nell = contacts.find((contact) => contact.name === "Nell Ortega");
+    expect(nell).toMatchObject({ tags: ["customer"], notes: "Added from the breeder's link" });
+    const [drop] = (await drops()).filter((candidate) => candidate.groupId === groupId);
+    expect(drop).toMatchObject({
+      ownerId: nell?.id,
+      expectedHead: 6,
+      service: "own_cidr",
+      ownerPullsCidrs: true,
+      notes: "Gate code is on the sheet",
+    });
+
+    // Whose write it was is on the record's field stamps.
+    const stamps = await client.query("select * from sync_field_meta where record_id = $1", [
+      groupId,
+    ]);
+    expect(JSON.stringify(stamps.rows)).toContain(DAD.deviceId);
+
+    // The group screen and Hive read it back with what a form needs to change it.
+    const read = await boardGroups(OWNER, NOW, db);
+    expect(read.groups.find((group) => group.id === groupId)).toMatchObject({
+      notes: "Fall calvers",
+      owners: [{ owner: "Nell Ortega", head: 6, serviceKey: "own_cidr", ownerPullsCidrs: true }],
+    });
+  });
+
+  it("changes somebody already in the group and never adds them twice", async () => {
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 3, notes: "Two are heifers" }, NOW, db);
+    const changed = await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 5, service: "own_cidr_lutalyse", clearNotes: true },
+      later(1),
+      db,
+    );
+    expect(changed).toMatchObject({
+      ok: true,
+      saved: true,
+      dropOff: { new: false, service: "They do CIDRs and Lutalyse" },
+      headCount: 5,
+      headBefore: 3,
+    });
+    const all = await drops();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ expectedHead: 5, service: "own_cidr_lutalyse" });
+    expect(all[0]?.notes).toBeUndefined();
+
+    // A note not sent is kept; who pulls the CIDRs is a change of its own.
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 5, notes: "Call first" }, later(2), db);
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 5, service: "own_cidr" }, later(3), db);
+    const pulls = await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 5, service: "own_cidr", ownerPullsCidrs: true },
+      later(4),
+      db,
+    );
+    expect(pulls).toMatchObject({ ok: true, saved: true });
+    expect((await drops())[0]).toMatchObject({ notes: "Call first", ownerPullsCidrs: true });
+  });
+
+  it("takes the day and the place for breeding at their farm", async () => {
+    expect(
+      await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 8, service: "on_site" }, NOW, db),
+    ).toEqual({ ok: false, error: "Breeding at their farm needs the day and the place." });
+
+    const visit = await addBoardOwner(
+      DAD,
+      GROUP,
+      {
+        ownerId: BUTCH,
+        head: 8,
+        service: "on_site",
+        breedingOn: "2026-12-12",
+        site: "North lot, off the county road",
+      },
+      NOW,
+      db,
+    );
+    expect(visit).toMatchObject({
+      ok: true,
+      saved: true,
+      dropOff: { service: "Breeding at their farm", droppedOffOn: "2026-12-12" },
+    });
+    const [onSite] = await drops();
+    expect(onSite).toMatchObject({ service: "on_site", site: "North lot, off the county road" });
+    expect(onSite?.breedingOn?.getTime()).toBe(onSite?.droppedOffOn.getTime());
+    expect(onSite?.pickUpOn).toBeUndefined();
+
+    // His form reads the visit back, to change it.
+    const read = await breederGroups(PROPERTY, NOW, db);
+    expect(read.groups[0]?.owners[0]).toMatchObject({
+      serviceKey: "on_site",
+      breedingOn: "2026-12-12",
+      site: "North lot, off the county road",
+    });
+
+    // The place alone is a change. The day is kept when it is not sent again.
+    const moved = await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 8, service: "on_site", site: "South trap" },
+      later(1),
+      db,
+    );
+    expect(moved).toMatchObject({ ok: true, saved: true, dropOff: { droppedOffOn: "2026-12-12" } });
+    expect((await drops())[0]).toMatchObject({ site: "South trap" });
+
+    // A visit day sent for cows that are coming here is refused, not dropped.
+    expect(
+      await addBoardOwner(
+        DAD,
+        GROUP,
+        { ownerId: BUTCH, head: 8, service: "full", breedingOn: "2026-12-12" },
+        later(2),
+        db,
+      ),
+    ).toEqual({
+      ok: false,
+      error: "A breeding day and a place go with breeding at their farm (service on_site).",
+    });
+    // So is a place on its own.
+    expect(
+      await addBoardOwner(
+        DAD,
+        GROUP,
+        { ownerId: BUTCH, head: 8, service: "full", site: "North lot" },
+        later(2),
+        db,
+      ),
+    ).toMatchObject({ ok: false });
+
+    // Bringing them here after all: the visit day and the place come off, and
+    // with no day said they are down for the group's start, not the visit day.
+    const back = await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 8, service: "full" },
+      later(3),
+      db,
+    );
+    expect(back).toMatchObject({ ok: true, saved: true, dropOff: { droppedOffOn: "2026-12-02" } });
+    const [here] = await drops();
+    expect(here).toMatchObject({ service: "full" });
+    expect(here?.breedingOn).toBeUndefined();
+    expect(here?.site).toBeUndefined();
+  });
+
+  it("never leaves 'they pull the CIDRs' waiting behind another service", async () => {
+    await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 5, service: "own_cidr", ownerPullsCidrs: true },
+      NOW,
+      db,
+    );
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 5, service: "full" }, later(1), db);
+    expect((await drops())[0]?.ownerPullsCidrs).toBeUndefined();
+    // Back to their own CIDRs with nothing said: the farm pulls them.
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 5, service: "own_cidr" }, later(2), db);
+    expect((await drops())[0]).toMatchObject({ service: "own_cidr", ownerPullsCidrs: false });
+
+    // An entry saved before this, with the tick left on behind "Everything here".
+    const repo = repositoryFor<GroupDropOff>(db, "groupDropOffs");
+    const [stale] = await drops();
+    await repo.save({ ...stale!, service: "full", ownerPullsCidrs: true });
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 5, service: "own_cidr" }, later(3), db);
+    expect((await drops())[0]).toMatchObject({ service: "own_cidr", ownerPullsCidrs: false });
+  });
+
+  it("takes a new drop-off day alone as a change, and the same day again as none", async () => {
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 3 }, NOW, db);
+    const moved = await addBoardOwner(
+      DAD,
+      GROUP,
+      { ownerId: BUTCH, head: 3, droppedOffOn: "2026-12-04" },
+      later(1),
+      db,
+    );
+    expect(moved).toMatchObject({ ok: true, saved: true, dropOff: { droppedOffOn: "2026-12-04" } });
+    expect(
+      await addBoardOwner(
+        DAD,
+        GROUP,
+        { ownerId: BUTCH, head: 3, droppedOffOn: "2026-12-04" },
+        later(2),
+        db,
+      ),
+    ).toMatchObject({ ok: true, saved: false });
+  });
+
+  it("says which refusal it was, for a screen that words it itself", async () => {
+    const entry = { head: 2 };
+    expect(
+      await addBoardOwner(DAD, "01ARZ3NDEKTSV4RRFFQ69G5FG9", { ...entry, ownerId: BUTCH }, NOW, db),
+    ).toMatchObject({ ok: false, code: "no_group" });
+    expect(
+      await addBoardOwner(DAD, GROUP, { ...entry, ownerId: "01ARZ3NDEKTSV4RRFFQ69G5FC9" }, NOW, db),
+    ).toMatchObject({ ok: false, code: "no_owner" });
+    // Somebody on file who is no customer, and has nothing down in the group.
+    await repositoryFor<Contact>(db, "contacts").save({
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FC3" as Ulid,
+      name: "Ike Brandt",
+      tags: ["vet"],
+      phones: [],
+      emails: [],
+    } as Contact);
+    expect(
+      await addBoardOwner(DAD, GROUP, { ...entry, ownerId: "01ARZ3NDEKTSV4RRFFQ69G5FC3" }, NOW, db),
+    ).toMatchObject({ ok: false, code: "no_owner" });
+    await repositoryFor<Contact>(db, "contacts").save({
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FC2" as Ulid,
+      name: "Butch Walker",
+      tags: ["customer"],
+      phones: [],
+      emails: [],
+    } as Contact);
+    expect(
+      await addBoardOwner(DAD, GROUP, { ...entry, ownerName: "Butch Walker" }, NOW, db),
+    ).toMatchObject({ ok: false, code: "which_owner" });
+    expect(await drops()).toHaveLength(0);
+  });
+
+  it("still changes somebody in the group after their card was marked or their tag came off", async () => {
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 3 }, NOW, db);
+    const butch = await repositoryFor<Contact>(db, "contacts").findById(BUTCH);
+    await repositoryFor<Contact>(db, "contacts").save({ ...butch!, doNotBook: true, tags: [] });
+
+    expect(
+      await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 4 }, later(1), db),
+    ).toMatchObject({ ok: true, saved: true, headCount: 4, headBefore: 3 });
+    expect(await drops()).toHaveLength(1);
+  });
+
+  it("refuses a new booking for an owner whose card says not to", async () => {
+    const butch = await repositoryFor<Contact>(db, "contacts").findById(BUTCH);
+    await repositoryFor<Contact>(db, "contacts").save({ ...butch!, doNotBook: true });
+    expect(await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 2 }, NOW, db)).toEqual({
+      ok: false,
+      error: 'Butch Walker is marked "Don\'t take their cattle".',
+    });
+    expect(await drops()).toHaveLength(0);
+  });
+
+  it("shows him owners by name only, and tells two of one name apart", async () => {
+    await repositoryFor<Contact>(db, "contacts").save({
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FC2" as Ulid,
+      name: "Butch Walker",
+      tags: ["customer"],
+      phones: [{ label: "Mobile", number: "(817) 555-0177" }],
+      emails: [],
+    } as Contact);
+    await addBoardOwner(DAD, GROUP, { ownerId: BUTCH, head: 4 }, NOW, db);
+
+    const view = await breederGroups(PROPERTY, NOW, db);
+    expect(view.customers.map((customer) => customer.label).sort()).toEqual([
+      "Butch Walker (phone ending 0101)",
+      "Butch Walker (phone ending 0177)",
+    ]);
+    // No whole phone number leaves the server.
+    expect(JSON.stringify(view)).not.toMatch(/555/);
+    expect(view.groups[0]).toMatchObject({
+      name: "December Group",
+      startsOn: "2026-12-02",
+      // Nine days after the CIDRs go in: the Friday, for a Wednesday start.
+      ownerDropDay: "2026-12-11",
+      headCount: 4,
+      owners: [{ owner: "Butch Walker", head: 4, serviceKey: "full", pickedUp: false }],
     });
   });
 });

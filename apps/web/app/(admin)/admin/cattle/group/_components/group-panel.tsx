@@ -92,6 +92,12 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
 
   return (
     <div className="flex flex-col gap-density">
+      {group.notes === undefined || group.notes.trim() === "" ? null : (
+        <p className="whitespace-pre-wrap text-sm text-ink">
+          <span className="font-semibold">Group note: </span>
+          {group.notes}
+        </p>
+      )}
       <Section
         title="Owners"
         description="Who is coming and how many head. When they arrive, pick which cattle they brought."
@@ -402,6 +408,14 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
 
       {serviceLine(drop) === undefined ? null : (
         <p className="text-sm font-semibold text-ink">{serviceLine(drop)}</p>
+      )}
+      {/* What was said about them when they were put down for the group, from
+          the breeder's link or Hive. */}
+      {drop.notes === undefined || drop.notes.trim() === "" ? null : (
+        <p className="whitespace-pre-wrap text-sm text-ink">
+          <span className="font-semibold">Note: </span>
+          {drop.notes}
+        </p>
       )}
 
       {!onSite && drop.pickedUpOn === undefined ? (

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { StatusChip } from "@galaxy-farm/ui";
+import { buttonClass, StatusChip } from "@galaxy-farm/ui";
 
 import { openBreederLink } from "@/app/(breeder)/breeder/_actions";
 
@@ -48,6 +48,14 @@ export function LinkSignIn() {
             ? "This link no longer works. Ask for a new one."
             : "Open the link you were sent to get in, or ask for a new one."}
       </p>
+      {state === "none" ? (
+        // A phone already let in can land here with the token gone from the
+        // address (a reload after an update). A full load, not a client one:
+        // this page may be the one kept from the build before.
+        <a href="/breeder" className={buttonClass("secondary")}>
+          Already opened it here? Go to the breeding page
+        </a>
+      ) : null}
     </div>
   );
 }
