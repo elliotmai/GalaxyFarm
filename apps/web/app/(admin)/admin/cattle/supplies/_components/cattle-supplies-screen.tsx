@@ -55,6 +55,7 @@ import {
 
 import { OrdersTab } from "./orders-tab";
 import { TankNitrogen } from "./tank-nitrogen";
+import { TankScales } from "./tank-scales";
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -458,6 +459,7 @@ function SemenTab({
   return (
     <>
       <TankNitrogen straws={straws} propertyId={propertyId} actorId={actorId} />
+      <TankScales />
       {straws.length === 0 ? (
         <EmptyState
           title="The tank is empty"

@@ -50,6 +50,8 @@ export * from "./domain/risks.js";
 export * from "./domain/profit-and-loss.js";
 export * from "./domain/semen-inventory.js";
 export * from "./domain/tank-reading.js";
+export * from "./domain/tank-scale.js";
+export * from "./domain/tank-scale-sim.js";
 export * from "./domain/semen-order.js";
 export * from "./domain/sire-ranking.js";
 export * from "./domain/sync-protocol.js";
