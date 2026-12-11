@@ -1,5 +1,7 @@
 # Garden: processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: the old hand does not keep the garden; no printed weekly sheet; the owner expects to garden in every season; sprays and manure are both used on food beds.
+
 Scope: read-only review of the repo, the spec, the audit and the decisions note, plus a few web checks. Repo facts cite a file and line. "not checked" marks anything I did not open. Outside numbers cite a URL or are marked "expert judgment, unverified".
 
 ## 1. The work itself

@@ -1,5 +1,7 @@
 # Chickens (laying hens and meat birds): processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: the old hand does not handle poultry; the meat-bird batch is in this phase; cracked eggs are left out of kitchen stock and dirty eggs count; most eggs are given away; no printed coop sheet.
+
 Scope note. The farm keeps laying flocks in one coop, sells or gives away some eggs, and has no meat-bird operation in the app. Meat birds are covered here as a planned batch for a later phase, because the owner asked for the specialty. Facts about the app today cite a file path or a spec section. Anything I did not check is marked "not checked".
 
 What the app holds today, in brief:

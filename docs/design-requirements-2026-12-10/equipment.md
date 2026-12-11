@@ -1,5 +1,7 @@
 # Farm equipment management: processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: whoever fills a machine reads its meter; reminders go out through ntfy; the barn tablet has no PIN; printed cards and sheets wait until asked for; machines are not one of the old hand's jobs.
+
 Scope: the fleet (tractor, implements, gooseneck trailer, hay bale buggy, trucks, ATV or UTV, mowers, chainsaws, generator, squeeze chute and handling gear), parts on the shelf, fuel, road paperwork, lending, and what to buy next. Read-only research. Repo facts are cited by file. Anything not checked is marked "not checked".
 
 ## 1. The work itself

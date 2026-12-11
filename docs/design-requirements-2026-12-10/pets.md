@@ -1,5 +1,7 @@
 # Household pets (dogs and cats, farm dogs and barn cats): processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: reptiles are in scope (a gecko now, snakes likely); no dog is licensed; reminders go out through ntfy; printed cards wait until asked for.
+
 Scope: the dogs and cats of one family farm. Reptiles exist in the app (spec 5.8, `packages/modules/pets/src/domain/pet.ts:38`) and are out of scope except where they share screens. Horses, cattle and poultry are out of scope.
 
 Evidence labels: "app" means a file path is cited. "Source" means a URL is cited. "Expert judgment, unverified" means I did not check it against a source.
