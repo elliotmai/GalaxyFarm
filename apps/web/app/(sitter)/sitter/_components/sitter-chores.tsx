@@ -4,12 +4,13 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { useRouter } from "next/navigation";
 
-import { Suspense, use, useState, useTransition } from "react";
+import { Suspense, use, useEffect, useRef, useState, useTransition } from "react";
 
-import { Pill, tickBoxClass } from "@galaxy-farm/ui";
+import { tickBoxClass } from "@galaxy-farm/ui";
 import { choreProgress, type ChoreEntry, type Ulid, type Zone } from "@galaxy-farm/core";
 
 import { setChoreDone } from "@/app/(sitter)/sitter/_components/chore-actions";
+import { Tally } from "@/app/_components/tally";
 import { wallClock, zonedNoon } from "@/lib/farm-time";
 import type { PeopleNames } from "@/lib/people-names";
 
@@ -17,11 +18,12 @@ import type { PeopleNames } from "@/lib/people-names";
  * Today's chores, and the tick that finishes them (spec §5.10, §4.3).
  *
  * The one thing a housesitter may write, drawn the way the admin Today screen
- * and the barn board draw the same list: one row per chore, the whole row the
- * target, a box that fills in, and a finished row staying put — struck
- * through, saying who and when — because that line is what whoever is away is
- * checking. What is left leads; what is done sinks below it; a finished day
- * says so in one green line.
+ * draws the same list: left and done in one line, one row per chore, the whole
+ * row the target, a box that fills in. A row ticked on this screen stays where
+ * it was, struck through, so a slip of the thumb is undone in the same spot.
+ * What was already finished when the page opened folds into one gray line,
+ * saying who and when once it is opened. A finished day says so in one green
+ * line. No clock times: a job is left, late or done.
  *
  * The write goes to a server action and the page re-reads. This surface has no
  * local store (a sitter's device holds nothing, see `lib/sitter-store.ts`), so
@@ -119,6 +121,18 @@ export function SitterChores({
   const [, startTransition] = useTransition();
   const [ticks, setTicks] = useState<ReadonlyMap<string, LocalTick>>(new Map());
   const [error, setError] = useState<string | undefined>();
+  /** Rows ticked or unticked on this screen: they keep their place until the page is opened again. */
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  /** Jobs finished before this screen opened are one line until somebody asks to see them. */
+  const [showDone, setShowDone] = useState(false);
+  // A job unticked inside the opened fold goes back on the list above, and the
+  // keyboard's place goes with it instead of dropping to the top of the page.
+  const follow = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (follow.current === undefined) return;
+    document.getElementById(`sitter-chore-${follow.current}`)?.focus();
+    follow.current = undefined;
+  });
 
   // What the screen shows: the page's rows, with this device's own ticks laid
   // over them until the page has caught up (or for good, if a refresh fails
@@ -161,12 +175,16 @@ export function SitterChores({
   const screenDay = `${wall.getFullYear()}-${String(wall.getMonth() + 1).padStart(2, "0")}-${String(wall.getDate()).padStart(2, "0")}`;
 
   const progress = choreProgress(shown);
-  const open = shown.filter((entry) => entry.completedAt === undefined);
-  const done = shown.filter((entry) => entry.completedAt !== undefined);
+  const isOpen = (entry: ChoreEntry) => entry.completedAt === undefined;
+  const late = shown.filter((entry) => isOpen(entry) && entry.overdue).length;
+  const listed = shown.filter((entry) => isOpen(entry) || touched.has(entry.id));
+  const folded = shown.filter((entry) => !isOpen(entry) && !touched.has(entry.id));
 
   function toggle(entry: ChoreEntry) {
     const next = entry.completedAt === undefined;
     setError(undefined);
+    if (!next && !touched.has(entry.id)) follow.current = entry.id;
+    setTouched((before) => new Set(before).add(entry.id));
     setTicks((before) => new Map(before).set(entry.id, { done: next, at: new Date() }));
 
     startTransition(async () => {
@@ -205,9 +223,9 @@ export function SitterChores({
     const finished = entry.completedAt !== undefined;
     const late = !finished && entry.overdue;
     const facts = [
+      entry.carriedOver ? "From an earlier day" : undefined,
       entry.detail,
       zoneName(entry.zoneId),
-      `by ${timeLabel(entry.dueAt, timeZone)}`,
     ].filter((part): part is string => part !== undefined && part !== "");
 
     const face = (
@@ -221,23 +239,19 @@ export function SitterChores({
           >
             {entry.title}
           </span>
-          <span
-            className={[
-              "text-sm [font-variant-numeric:tabular-nums]",
-              late ? "font-medium text-danger" : "text-muted",
-            ].join(" ")}
-          >
-            {finished ? (
-              <DoneLine entry={entry} timeZone={timeZone} actorId={actorId} names={names} />
-            ) : (
-              <>
-                {late ? "Late · " : ""}
-                {facts.join(" · ")}
-              </>
-            )}
-          </span>
+          {finished || facts.length > 0 ? (
+            <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
+              {finished ? (
+                <DoneLine entry={entry} timeZone={timeZone} actorId={actorId} names={names} />
+              ) : (
+                facts.join(" · ")
+              )}
+            </span>
+          ) : null}
         </span>
-        {entry.carriedOver && !finished ? <Pill tone="danger">Owed</Pill> : null}
+        {/* Late is a word of its own, not a color on the line: every row the
+            count calls late says so, one left from an earlier day included. */}
+        {late ? <span className="shrink-0 text-sm font-bold text-danger">Late</span> : null}
       </>
     );
 
@@ -250,6 +264,7 @@ export function SitterChores({
           <label className="flex min-h-[64px] cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-canvas">
             <input
               type="checkbox"
+              id={`sitter-chore-${entry.id}`}
               className="peer sr-only"
               checked={finished}
               onChange={() => toggle(entry)}
@@ -263,12 +278,13 @@ export function SitterChores({
     );
   };
 
+  const rows =
+    "flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel";
+
   return (
     <section aria-labelledby="sitter-today" className="flex min-w-0 flex-col gap-2.5">
-      <h2 id="sitter-today" className="gf-label">
-        Today
-        {shown.length === 0 ? "" : progress.open === 0 ? " · done" : ` · ${progress.open} to do`}
-        {mayTick ? "" : " · read-only"}
+      <h2 id="sitter-today" className="font-heading text-lg font-bold text-ink">
+        Today{mayTick ? "" : " · read-only"}
       </h2>
 
       {entries.length === 0 ? (
@@ -283,24 +299,7 @@ export function SitterChores({
               <span className="font-semibold">All done for today. Thank you.</span>
             </p>
           ) : (
-            <div className="flex flex-col gap-2 rounded-density border border-rule bg-panel px-4 py-3">
-              <span className="text-density font-semibold text-ink [font-variant-numeric:tabular-nums]">
-                {progress.done} of {progress.total} done
-              </span>
-              <div
-                role="progressbar"
-                aria-label="Chores done today"
-                aria-valuemin={0}
-                aria-valuemax={progress.total}
-                aria-valuenow={progress.done}
-                className="h-2 overflow-hidden rounded-full bg-raised"
-              >
-                <div
-                  className="h-full rounded-full bg-action transition-[width]"
-                  style={{ width: `${Math.round(progress.fraction * 100)}%` }}
-                />
-              </div>
-            </div>
+            <Tally done={progress.done} total={progress.total} left={progress.open} late={late} />
           )}
 
           {error === undefined ? null : (
@@ -309,10 +308,30 @@ export function SitterChores({
             </p>
           )}
 
-          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
-            {open.map(row)}
-            {done.map(row)}
-          </ul>
+          {listed.length === 0 ? null : <ul className={rows}>{listed.map(row)}</ul>}
+
+          {folded.length === 0 ? null : (
+            <>
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={showDone}
+                  aria-controls="sitter-done"
+                  onClick={() => setShowDone((was) => !was)}
+                  className="-my-2 inline-flex min-h-target items-center gap-1.5 py-2 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                >
+                  <Check aria-hidden size={14} weight="bold" />
+                  <span>{folded.length} done</span>
+                  <span className="font-medium underline underline-offset-2">
+                    {showDone ? "Hide" : "Show"}
+                  </span>
+                </button>
+              </div>
+              <ul id="sitter-done" hidden={!showDone} className={rows}>
+                {folded.map(row)}
+              </ul>
+            </>
+          )}
         </>
       )}
     </section>

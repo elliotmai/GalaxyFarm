@@ -138,7 +138,6 @@ describe("the page when the guide could not be read", () => {
   it("states no fact it does not know", () => {
     render(
       <SitterScreen
-        farmName="Flying Double M"
         view={EMPTY_SITTER_VIEW}
         chores={[]}
         day={NOW}

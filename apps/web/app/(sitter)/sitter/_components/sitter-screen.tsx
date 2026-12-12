@@ -32,7 +32,8 @@ import { guideIncludes, type SitterView } from "@/lib/sitter-store";
  *   than sitting in their pen's section. Somebody reading the top of a phone
  *   screen and no further has to have read that part.
  * - **Today's jobs come next**, ticked in place — the one write a housesitter
- *   has, and the reason they opened the page this morning.
+ *   has, and the reason they opened the page this morning. Left and done are
+ *   one line, and what was already finished folds to one gray line.
  * - **Help is one tap away from anywhere.** A bar pinned to the foot of the
  *   screen rings the first emergency number, and the full list sits straight
  *   under the jobs. Scrolling to the bottom of a guide to find the vet's
@@ -84,32 +85,22 @@ function Column({
   );
 }
 
-function Header({
-  farmName,
-  title,
-  day,
-  timeZone,
-}: {
-  farmName: string;
-  title: string;
-  day?: Date;
-  timeZone?: string;
-}) {
+/** The guide's name and the day on one line. The farm's name is on the bar above. */
+function Header({ title, day, timeZone }: { title: string; day?: Date; timeZone?: string }) {
   return (
-    <header className="flex flex-col gap-1">
-      <p className="gf-label">{farmName}</p>
+    <header className="flex flex-wrap items-baseline gap-x-3">
       <h1 className="text-ink">{title}</h1>
       {day === undefined || timeZone === undefined ? null : (
-        <p className="text-sm text-muted">{formatDay(day, timeZone)}</p>
+        <p className="m-0 text-density text-muted">{formatDay(day, timeZone)}</p>
       )}
     </header>
   );
 }
 
-/** A small label over a list — the admin's section heading. */
+/** A section's heading, in the same slab the owner's Today sets its places in. */
 function Label({ id, children }: { readonly id?: string; readonly children: ReactNode }) {
   return (
-    <h2 id={id} className="gf-label">
+    <h2 id={id} className="font-heading text-lg font-bold text-ink">
       {children}
     </h2>
   );
@@ -207,7 +198,6 @@ function NoCallBar() {
 }
 
 export function SitterScreen({
-  farmName,
   view,
   chores,
   day,
@@ -219,7 +209,6 @@ export function SitterScreen({
   unavailable,
   photos = {},
 }: {
-  readonly farmName: string;
   /** Records on the sitter's wall clock (`onWallClock`), for judging "today". */
   readonly view: SitterView;
   /** Real instants, for the browser to show in its own zone. */
@@ -242,7 +231,7 @@ export function SitterScreen({
   if (closed !== undefined) {
     return (
       <Column callBar={false}>
-        <Header farmName={farmName} title="Care guide" />
+        <Header title="Care guide" />
         <Callout tone="danger" title="This visit is over">
           <p>
             Your access ran {formatDate(closed.from)} to {formatDate(closed.to)}. An out-of-date
@@ -261,7 +250,7 @@ export function SitterScreen({
   if (unavailable !== undefined) {
     return (
       <Column callBar={false}>
-        <Header farmName={farmName} title="Care guide" />
+        <Header title="Care guide" />
         <Callout tone="danger" title="Could not load the guide" actions={<TryAgain />}>
           {unavailable}
         </Callout>
@@ -311,7 +300,7 @@ export function SitterScreen({
 
   return (
     <Column callBar={first !== undefined}>
-      <Header farmName={farmName} title={composed.title} day={day} timeZone={timeZone} />
+      <Header title={composed.title} day={day} timeZone={timeZone} />
 
       {guide === undefined ? (
         <EmptyState

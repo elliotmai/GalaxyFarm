@@ -1,5 +1,8 @@
 import type { Viewport } from "next";
 
+import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
+import { Wordmark } from "@galaxy-farm/ui";
+
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
@@ -22,6 +25,8 @@ export const viewport: Viewport = {
   ],
 };
 
+const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
+
 /**
  * sitter surface. Daylight by default, night when the device is set to it
  * (spec §8 v0.9) — a housesitter is doing the same chores at the same hours on
@@ -33,6 +38,13 @@ export default async function SitterLayout({ children }: { children: React.React
   return (
     <div data-surface="sitter" data-theme="flying-auto">
       {snapshot === undefined ? null : <OpenSnapshotBoot scope={snapshot} />}
+      {/* The farm's navy bar, as on every other surface: a guest can see whose
+          page this is before reading a word of it. */}
+      <header data-theme="flying-iron" className="border-b border-rule bg-panel">
+        <div className="mx-auto flex min-h-12 w-full max-w-2xl items-center px-4">
+          <Wordmark farmName={farmName} size="small" />
+        </div>
+      </header>
       {children}
       {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
           parts are asked for again on open and on coming back. */}

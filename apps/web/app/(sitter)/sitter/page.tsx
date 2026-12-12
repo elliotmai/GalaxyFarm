@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { can, FALLBACK_FARM_NAME, startOfDay } from "@galaxy-farm/core";
+import { can, startOfDay } from "@galaxy-farm/core";
 
 import { SitterScreen } from "@/app/(sitter)/sitter/_components/sitter-screen";
 import { sitterPhotoUrls } from "@/app/(sitter)/sitter/_components/sitter-photos";
@@ -46,7 +46,6 @@ export default async function SitterPage() {
   if (actor === undefined) redirect("/login?next=/sitter");
 
   const now = new Date();
-  const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
 
   // Outside the window there is nothing to fetch, so nothing is fetched.
   // And nothing from the visit stays behind on the phone.
@@ -56,7 +55,6 @@ export default async function SitterPage() {
     return (
       <KeepLastGood state="forget" loadedAt={now} scope={scope} timeZone={timeZone}>
         <SitterScreen
-          farmName={farmName}
           view={EMPTY_SITTER_VIEW}
           chores={[]}
           day={now}
@@ -150,7 +148,6 @@ export default async function SitterPage() {
       frozenNote="Ticking is off until it loads."
     >
       <SitterScreen
-        farmName={farmName}
         view={local}
         photos={photos}
         chores={chores}

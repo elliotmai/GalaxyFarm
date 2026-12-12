@@ -130,7 +130,9 @@ export function SimpleFrame({
                     : ROW
                 }
               >
-                <span className="flex min-w-0 flex-1 flex-col">
+                {/* A width of its own to start from: on a phone the button drops
+                    under the words instead of squeezing them into half the card. */}
+                <span className="flex min-w-0 flex-1 basis-56 flex-col">
                   <span className="flex flex-wrap items-center gap-2 text-density font-semibold text-ink">
                     {item.title}
                     {/* Said, not only outlined in red. */}

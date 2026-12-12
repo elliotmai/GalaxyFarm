@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { choreDaySheet, type Contact, type Task, type Ulid } from "@galaxy-farm/core";
@@ -101,7 +101,6 @@ function renderGuide(
 
   return render(
     <SitterScreen
-      farmName="Flying Double M"
       view={full}
       chores={chores}
       day={NOW}
@@ -122,21 +121,93 @@ describe("today's jobs come first", () => {
     expect(headings.indexOf("Who to ring")).toBeGreaterThan(0);
   });
 
-  it("leads with what is left and sinks what is done, each a real checkbox", () => {
+  it("lists what is left, and folds what was already done into one line", () => {
     renderGuide();
 
-    const boxes = screen.getAllByRole("checkbox");
-    expect(boxes).toHaveLength(3);
-    expect(boxes[0]).not.toBeChecked();
-    expect(boxes[0]?.closest("label")).toHaveTextContent("Hay to the cows");
-    expect(boxes[1]).toBeChecked();
+    const left = screen.getAllByRole("checkbox");
+    expect(left).toHaveLength(1);
+    expect(left[0]).not.toBeChecked();
+    expect(left[0]?.closest("label")).toHaveTextContent("Hay to the cows");
+
+    const fold = screen.getByRole("button", { name: /2 done/ });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(fold);
+
+    const all = screen.getAllByRole("checkbox");
+    expect(all).toHaveLength(3);
+    expect(all[1]).toBeChecked();
+    expect(all[2]).toBeChecked();
   });
 
-  it("counts the day the way the barn board does", () => {
-    renderGuide();
+  it("keeps a row it just ticked where it was, so a slip is undone in the same spot", () => {
+    const more = { ...hay, id: id(7), title: "Fill the trough" } as Task;
+    renderGuide([hay, more]);
 
-    expect(screen.getByText("2 of 3 done")).toBeInTheDocument();
+    const titles = () =>
+      screen.getAllByRole("checkbox").map((box) => box.closest("label")?.textContent?.slice(0, 8));
+    const before = titles();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Hay to the cows/ }));
+
+    expect(screen.getByRole("checkbox", { name: /Hay to the cows/ })).toBeChecked();
+    expect(titles()).toEqual(before);
+    expect(screen.queryByRole("button", { name: /done/ })).not.toBeInTheDocument();
+  });
+
+  it("puts a job unticked inside the fold back on the list, and keeps the keyboard on it", () => {
+    renderGuide();
+    fireEvent.click(screen.getByRole("button", { name: /2 done/ }));
+
+    const hensBox = screen.getByRole("checkbox", { name: /Let the hens out/ });
+    hensBox.focus();
+    fireEvent.click(hensBox);
+
+    const moved = screen.getByRole("checkbox", { name: /Let the hens out/ });
+    expect(moved).not.toBeChecked();
+    expect(moved.closest("ul")).not.toHaveAttribute("id", "sitter-done");
+    expect(moved).toHaveFocus();
+    expect(screen.getByRole("button", { name: /1 done/ })).toBeInTheDocument();
+  });
+
+  it("says a job left from an earlier day is late, in the row and in the count", () => {
+    const owed = {
+      ...hay,
+      id: id(8),
+      title: "Fix the gate",
+      dueAt: new Date(2026, 8, 16, 7, 0),
+    } as Task;
+    renderGuide([owed]);
+
+    const row = screen.getByRole("checkbox", { name: /Fix the gate/ }).closest("label");
+    expect(row).toHaveTextContent("From an earlier day");
+    expect(row).toHaveTextContent("Late");
+    expect(screen.getByText("1 late")).toBeInTheDocument();
+  });
+
+  it("says left and done in one line, with no clock time on a job", () => {
+    const { container } = renderGuide();
+
+    expect(screen.getByText("left").closest("p")).toHaveTextContent("1 left");
+    expect(container.querySelector("[data-done-count]")).toHaveTextContent("2 of 3 done");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByRole("checkbox").closest("label")).not.toHaveTextContent(/\d:\d\d/);
+  });
+
+  it("marks a late job with the word, and counts it", () => {
+    const evening = {
+      ...hay,
+      id: id(7),
+      title: "Shut the hens in",
+      dueAt: new Date(2026, 8, 17, 19, 0),
+    } as Task;
+    renderGuide([hay, evening]);
+
+    expect(screen.getByText("1 late")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: /Hay to the cows/ }).closest("label"),
+    ).toHaveTextContent("Late");
+    expect(
+      screen.getByRole("checkbox", { name: /Shut the hens in/ }).closest("label"),
+    ).not.toHaveTextContent("Late");
   });
 
   it("says who ticked each one", async () => {
@@ -161,7 +232,6 @@ describe("today's jobs come first", () => {
     const chores = choreDaySheet({ tasks: [hay], templates: [] }, NOW, NOW);
     render(
       <SitterScreen
-        farmName="Flying Double M"
         view={{ ...EMPTY_SITTER_VIEW, guide, tasks: [hay] }}
         chores={chores}
         day={NOW}
