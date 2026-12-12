@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Ulid } from "@galaxy-farm/core";
+import { dayKey, type Ulid } from "@galaxy-farm/core";
 
 import {
   bedAreaSqFt,
@@ -12,9 +12,14 @@ import {
 } from "../src/domain/beds.js";
 import {
   DEFAULT_ROTATION_YEARS,
+  LOW_ACID_SOURCES,
   expectedHarvestDate,
   gardenCareLogSchema,
+  harvestAllowedFrom,
+  harvestHold,
   harvestLogSchema,
+  heldOn,
+  type GardenCareLog,
   plantingSchema,
   preservationLogSchema,
   rotationWarning,
@@ -376,5 +381,156 @@ describe("frostDatesFor", () => {
   it("accepts a season plan", () => {
     const plan = { id: id(51), ...base, name: "2027", year: 2027, active: true };
     expect(seasonPlanSchema.safeParse(plan).success).toBe(true);
+  });
+});
+
+describe("pre-harvest intervals (GARDEN-R7)", () => {
+  const BED = id(1);
+  const TOMATOES = { id: id(10), bedId: BED };
+  const LETTUCE = { id: id(11), bedId: BED };
+
+  const spray = (over: Partial<GardenCareLog> = {}): GardenCareLog => ({
+    id: id(50),
+    ...base,
+    bedId: BED,
+    plantingId: TOMATOES.id,
+    action: "pest_treatment",
+    performedOn: new Date("2027-06-07T12:00:00Z"),
+    product: "Spinosad",
+    rate: "2 oz per gallon",
+    preHarvestDays: 7,
+    ...over,
+  });
+
+  it("accepts a spray with its product, rate and interval, and manure as its own action", () => {
+    expect(gardenCareLogSchema.safeParse(spray()).success).toBe(true);
+    const manure = spray({
+      id: id(51),
+      plantingId: undefined,
+      action: "manure",
+      preHarvestDays: 120,
+    });
+    expect(gardenCareLogSchema.safeParse(manure).success).toBe(true);
+  });
+
+  it("refuses an interval that is not a whole number of days, or is negative", () => {
+    expect(gardenCareLogSchema.safeParse(spray({ preHarvestDays: 2.5 })).success).toBe(false);
+    expect(gardenCareLogSchema.safeParse(spray({ preHarvestDays: -1 })).success).toBe(false);
+  });
+
+  it("allows harvest on the day the interval runs out, counted in calendar days", () => {
+    expect(dayKey(harvestAllowedFrom(spray()) as Date)).toBe("2027-06-14");
+    // No interval typed: nothing is held, and nothing is guessed.
+    expect(harvestAllowedFrom(spray({ preHarvestDays: undefined }))).toBeUndefined();
+  });
+
+  it("allows it the same day when the label says zero days", () => {
+    const hold = harvestHold(TOMATOES, [spray({ preHarvestDays: 0 })]);
+    expect(hold).toBeDefined();
+    expect(heldOn(hold!, new Date("2027-06-07T12:00:00Z"))).toBe(false);
+  });
+
+  it("holds the planting that was sprayed, and not its neighbor in the same bed", () => {
+    const care = [spray()];
+    expect(harvestHold(TOMATOES, care)?.entry.id).toBe(id(50));
+    expect(harvestHold(LETTUCE, care)).toBeUndefined();
+  });
+
+  it("holds everything in a bed for something spread on the bed itself", () => {
+    const manure = spray({
+      id: id(52),
+      plantingId: undefined,
+      action: "manure",
+      preHarvestDays: 120,
+    });
+    expect(harvestHold(TOMATOES, [manure])?.entry.id).toBe(id(52));
+    expect(harvestHold(LETTUCE, [manure])?.entry.id).toBe(id(52));
+    // And nothing in another bed.
+    expect(harvestHold({ id: id(12), bedId: id(2) }, [manure])).toBeUndefined();
+  });
+
+  it("takes the hold that runs longest, not the one logged last", () => {
+    const manure = spray({
+      id: id(53),
+      plantingId: undefined,
+      action: "manure",
+      performedOn: new Date("2027-04-01T12:00:00Z"),
+      preHarvestDays: 120,
+    });
+    const hold = harvestHold(TOMATOES, [manure, spray()]);
+    expect(hold?.entry.id).toBe(id(53));
+    expect(dayKey(hold!.allowedFrom)).toBe("2027-07-30");
+  });
+
+  it("holds a picking the day before, and lets it go on the day", () => {
+    const hold = harvestHold(TOMATOES, [spray()]);
+    expect(heldOn(hold!, new Date("2027-06-13T12:00:00Z"))).toBe(true);
+    expect(heldOn(hold!, new Date("2027-06-14T12:00:00Z"))).toBe(false);
+  });
+
+  it("holds nothing picked before the day it went on", () => {
+    const hold = harvestHold(TOMATOES, [spray()]);
+    expect(heldOn(hold!, new Date("2027-06-06T12:00:00Z"))).toBe(false);
+    expect(heldOn(hold!, new Date("2027-06-07T12:00:00Z"))).toBe(true);
+    // A zero-day label holds nothing on any day.
+    const none = harvestHold(TOMATOES, [spray({ preHarvestDays: 0 })]);
+    expect(heldOn(none!, new Date("2027-06-06T12:00:00Z"))).toBe(false);
+  });
+
+  it("asked of a day, finds what holds that day and not a later spray that runs longer", () => {
+    const early = spray({
+      id: id(60),
+      performedOn: new Date("2027-05-20T12:00:00Z"),
+      preHarvestDays: 7,
+    });
+    const late = spray({ id: id(61), preHarvestDays: 30 });
+    const care = [early, late];
+    const on = (day: string) => harvestHold(TOMATOES, care, new Date(`${day}T12:00:00Z`));
+
+    expect(on("2027-05-19")).toBeUndefined();
+    expect(on("2027-05-24")?.entry.id).toBe(id(60));
+    // Between the two: the first has run out and the second is not on yet.
+    expect(on("2027-05-28")).toBeUndefined();
+    expect(on("2027-06-10")?.entry.id).toBe(id(61));
+    expect(on("2027-07-07")).toBeUndefined();
+  });
+
+  it("ignores care with no interval: watering holds nothing", () => {
+    const watered = spray({ id: id(54), action: "water", preHarvestDays: undefined });
+    expect(harvestHold(TOMATOES, [watered])).toBeUndefined();
+  });
+});
+
+describe("jar lots and low-acid canning (GARDEN-R8, R19)", () => {
+  const jars = {
+    id: id(60),
+    ...base,
+    label: "Green beans",
+    method: "canned" as const,
+    quantity: 7,
+    unit: "quart" as const,
+    preservedOn: new Date("2027-07-12"),
+  };
+
+  it("carries a lot and the low-acid mark, both optional", () => {
+    const marked = preservationLogSchema.safeParse({ ...jars, lot: "0712-A", lowAcid: true });
+    expect(marked.success).toBe(true);
+    expect(marked.data?.lot).toBe("0712-A");
+    expect(marked.data?.lowAcid).toBe(true);
+    expect(preservationLogSchema.safeParse(jars).data?.lowAcid).toBeUndefined();
+  });
+
+  it("refuses a lot longer than a lid can hold", () => {
+    expect(preservationLogSchema.safeParse({ ...jars, lot: "x".repeat(61) }).success).toBe(false);
+  });
+
+  it("links out for the process times and stores none of them", () => {
+    expect(LOW_ACID_SOURCES.length).toBeGreaterThan(0);
+    for (const source of LOW_ACID_SOURCES) {
+      expect(source.href).toMatch(/^https:\/\/[a-z.]+\.(edu|gov)\//);
+      // A link and a name for it: no minutes, pounds or feet to go stale.
+      expect(Object.keys(source).sort()).toEqual(["from", "href", "label"]);
+      expect(`${source.label} ${source.from}`).not.toMatch(/[0-9]/);
+    }
   });
 });

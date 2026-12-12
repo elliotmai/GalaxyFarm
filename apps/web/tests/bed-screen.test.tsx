@@ -237,6 +237,103 @@ describe("one garden bed", () => {
     ]);
   });
 
+  it("says what a spray is holding back, above what is ripening, until the day it clears", () => {
+    // GARDEN-R7. Sprayed "today" with a week to wait: the crop is not to be
+    // picked yet, whatever its days to maturity say.
+    const today = new Date();
+    const sprayedOn = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+    stored.current = garden({
+      gardenCareLogs: [
+        {
+          ...base("01ARZ3NDEKTSV4RRFFQ69G5K02"),
+          bedId: BED,
+          plantingId: PLANTING,
+          action: "pest_treatment",
+          performedOn: sprayedOn,
+          product: "Spinosad",
+          rate: "2 oz per gallon",
+          preHarvestDays: 7,
+        },
+      ],
+    });
+    view();
+
+    const coming = within(screen.getByRole("list", { name: "Coming up" })).getAllByRole("listitem");
+    expect(coming[0]?.textContent).toContain("Wait to pick Purple Ridge · Tomato");
+    expect(coming[0]?.textContent).toContain("Harvest allowed from");
+    expect(coming[0]?.textContent).toContain("Spinosad on");
+    expect(coming[0]?.textContent).toContain("Held");
+    // One line for a held crop: nothing beside it calls the same crop ready.
+    expect(coming.some((row) => row.textContent?.includes("ready to pick"))).toBe(false);
+    // And the entry itself carries its rate and interval in the history.
+    const past = screen.getByRole("list", { name: /^History for / });
+    expect(
+      within(past).getByText(/2 oz per gallon · 7 days before harvest, pick from/),
+    ).toBeTruthy();
+  });
+
+  it("does not call a ripe crop ready, or lead with Picked, while a spray holds it", () => {
+    const today = new Date();
+    stored.current = garden({
+      plantings: [
+        {
+          ...base(PLANTING),
+          bedId: BED,
+          varietyId: PURPLE,
+          method: "transplant",
+          plantedOn: new Date("2026-05-03T12:00:00"),
+          status: "harvesting",
+        },
+      ],
+      gardenCareLogs: [
+        {
+          ...base("01ARZ3NDEKTSV4RRFFQ69G5K02"),
+          bedId: BED,
+          action: "pest_treatment",
+          performedOn: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12),
+          product: "Spinosad",
+          preHarvestDays: 7,
+        },
+      ],
+    });
+    const { container } = view();
+
+    const news = container.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toContain("Wait to pick");
+    expect(news).not.toContain("Ready to pick");
+    expect(container.querySelector("[data-animal-actions] [data-lead]")?.textContent).not.toBe(
+      "Picked",
+    );
+  });
+
+  it("stops saying so once the interval has run out", () => {
+    stored.current = garden({
+      gardenCareLogs: [
+        {
+          ...base("01ARZ3NDEKTSV4RRFFQ69G5K03"),
+          bedId: BED,
+          action: "manure",
+          performedOn: new Date("2026-01-05T12:00:00"),
+          preHarvestDays: 120,
+        },
+      ],
+    });
+    view();
+
+    expect(screen.queryByText(/^Wait to pick/)).toBeNull();
+  });
+
+  it("sends a spray or manure to the form that takes its interval", async () => {
+    const user = userEvent.setup();
+    view();
+    const actions = screen.getByRole("navigation", { name: "Log for this bed" });
+    await user.click(within(actions).getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this bed" });
+    expect(within(more).getByRole("link", { name: "Spray or manure" }).getAttribute("href")).toBe(
+      `/admin/garden/plantings?careFor=${BED}`,
+    );
+  });
+
   it("keeps what grew here and the soil notes one tap away", async () => {
     const user = userEvent.setup();
     view();

@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -478,7 +479,7 @@ export function SeasonPlanPanel({
       varietyId: "",
       method: "direct_sow",
       bedId: "",
-      windowFrom: dateInputValue(new Date()),
+      windowFrom: todayInput(),
       windowTo: "",
       quantity: "",
       notes: "",

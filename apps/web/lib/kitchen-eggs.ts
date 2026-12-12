@@ -77,7 +77,7 @@ export interface PendingEggRecord {
   readonly deletedAt: Date | null;
   /** `collectedOn` or `disposedOn`. */
   readonly on: Date;
-  /** `total` or `quantity`. */
+  /** A collection's `total` less its cracked eggs, or a disposition's `quantity`. */
   readonly quantity: number;
   /** Only for a disposition. */
   readonly kind: string | null;
@@ -112,6 +112,17 @@ export function farmDay(at: Date, timeZone: string): string {
   } catch {
     return at.toISOString().slice(0, 10);
   }
+}
+
+/**
+ * What a collection adds to kitchen stock: its count less the cracked ones
+ * (POULTRY-R2). Dirty eggs are washed and count. A total that is not usable
+ * goes through untouched, so `toKitchenRecord` still sends it as deleted.
+ */
+export function kitchenCount(total: number, cracked: number | null | undefined): number {
+  if (cracked === null || cracked === undefined || cracked <= 0) return total;
+  if (!Number.isInteger(total) || total < 0) return total;
+  return Math.max(0, total - cracked);
 }
 
 const DISPOSITION_KINDS = new Set(["kept", "given", "sold"]);

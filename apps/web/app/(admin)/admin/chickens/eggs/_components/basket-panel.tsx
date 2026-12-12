@@ -1,6 +1,6 @@
 import { RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { EmptyState, Section } from "@galaxy-farm/ui";
-import type { EggLog } from "@galaxy-farm/module-poultry";
+import { soundEggs, type EggLog } from "@galaxy-farm/module-poultry";
 
 /**
  * What is in the basket, and when it came in (redesign: the eggs basket list).
@@ -26,11 +26,13 @@ export function BasketPanel({
   /** The count in the basket now, derived from the logs and the gone-out entries. */
   readonly basket: number;
 }) {
-  const byDay = new Map<string, { readonly date: Date; total: number }>();
+  const byDay = new Map<string, { readonly date: Date; total: number; cracked: number }>();
   for (const log of logs) {
     const key = dayKey(log.collectedOn);
-    const day = byDay.get(key) ?? { date: log.collectedOn, total: 0 };
+    const day = byDay.get(key) ?? { date: log.collectedOn, total: 0, cracked: 0 };
     day.total += log.total;
+    // What stayed out of the basket (POULTRY-R2), said beside the day's count.
+    day.cracked += log.total - soundEggs(log);
     byDay.set(key, day);
   }
   const days = [...byDay.values()].sort(
@@ -42,7 +44,8 @@ export function BasketPanel({
     <Section title="In the basket">
       <p className="text-sm text-muted">
         {basket} egg{basket === 1 ? "" : "s"} now. An egg given or sold is not tied to the
-        collection it came from, so the basket is one count, not a count per batch.
+        collection it came from, so the basket is one count, not a count per batch. Cracked eggs are
+        left out of it.
       </p>
       {shown.length === 0 ? (
         <EmptyState
@@ -65,6 +68,9 @@ export function BasketPanel({
               </span>
               <span className="gf-numeric font-semibold text-ink">
                 {day.total} egg{day.total === 1 ? "" : "s"}
+                {day.cracked === 0 ? null : (
+                  <span className="font-normal text-muted"> · {day.cracked} cracked</span>
+                )}
               </span>
             </li>
           ))}

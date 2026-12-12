@@ -80,6 +80,12 @@ interface Draft {
   /** Ticked to log eggs that leave on a day they are held. */
   readonly override: boolean;
   readonly holdReason: string;
+  /**
+   * Graded, and washed, before they left (POULTRY-R13). A ticked box is a
+   * mark on the record; an unticked one is no claim, and nothing is saved.
+   */
+  readonly graded: boolean;
+  readonly washed: boolean;
 }
 
 function blank(): Draft {
@@ -92,7 +98,48 @@ function blank(): Draft {
     notes: "",
     override: false,
     holdReason: "",
+    graded: false,
+    washed: false,
   };
+}
+
+/**
+ * Graded or washed (POULTRY-R13): asked only of eggs that leave the place.
+ * Most are gifts and neither; the two boxes are there for the dozen that goes
+ * to a market table.
+ */
+function LeavingChecks({
+  draft,
+  onChange,
+}: {
+  readonly draft: Draft;
+  readonly onChange: (next: Draft) => void;
+}) {
+  if (draft.kind === "kept") return null;
+  return (
+    <div className="grid grid-cols-2 gap-density">
+      <Checkbox
+        label="Graded"
+        checked={draft.graded}
+        onChange={(event) => onChange({ ...draft, graded: event.target.checked })}
+      />
+      <Checkbox
+        label="Washed"
+        checked={draft.washed}
+        onChange={(event) => onChange({ ...draft, washed: event.target.checked })}
+      />
+    </div>
+  );
+}
+
+/** "graded, washed" for an entry that was marked; nothing for one that was not. */
+function leavingLine(entry: EggDisposition): string | undefined {
+  if (entry.kind === "kept") return undefined;
+  const parts = [
+    entry.graded === true ? "graded" : undefined,
+    entry.washed === true ? "washed" : undefined,
+  ].filter((part) => part !== undefined);
+  return parts.length === 0 ? undefined : parts.join(", ");
 }
 
 /**
@@ -281,6 +328,10 @@ export function DispositionsPanel({
           ? undefined
           : fromDollars(Number(source.price)),
       notes: source.notes.trim() === "" ? undefined : source.notes.trim(),
+      // Only eggs that leave carry them; kept eggs are nobody's business.
+      // Sent as undefined when unticked, which takes a mark off on an edit.
+      graded: source.kind !== "kept" && source.graded ? true : undefined,
+      washed: source.kind !== "kept" && source.washed ? true : undefined,
     };
   }
 
@@ -337,6 +388,8 @@ export function DispositionsPanel({
       notes: entry.notes ?? "",
       override: entry.holdReason !== undefined,
       holdReason: entry.holdReason ?? "",
+      graded: entry.graded === true,
+      washed: entry.washed === true,
     });
     setErrors({});
   }
@@ -443,6 +496,7 @@ export function DispositionsPanel({
                 formatDate(entry.disposedOn),
                 contactName(entry.contactId),
                 entry.price === undefined ? undefined : formatMoney(entry.price),
+                leavingLine(entry),
                 entry.holdReason === undefined
                   ? undefined
                   : `Logged past a hold: ${entry.holdReason}`,
@@ -552,6 +606,7 @@ export function DispositionsPanel({
               error={errors["price"]}
               onChange={(event) => setDraft({ ...draft, price: event.target.value })}
             />
+            <LeavingChecks draft={draft} onChange={setDraft} />
             <TextArea
               label="Note"
               rows={2}
@@ -568,7 +623,7 @@ export function DispositionsPanel({
           key={editing.id}
           placement="side"
           title={`Edit ${KIND_LABEL[editing.kind]} ${editing.quantity}`}
-          description="Correct the count, the day, who, or what they brought."
+          description="Correct the count, the day, who, what they brought, or how they left."
           onClose={closeEdit}
           footer={
             <>
@@ -656,6 +711,7 @@ export function DispositionsPanel({
               error={errors["price"]}
               onChange={(event) => setEditDraft({ ...editDraft, price: event.target.value })}
             />
+            <LeavingChecks draft={editDraft} onChange={setEditDraft} />
             <TextArea
               label="Note"
               rows={3}

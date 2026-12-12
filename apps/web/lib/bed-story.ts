@@ -58,13 +58,15 @@ export function bedStory(input: BedStoryInput): string[] {
 
 /**
  * The news for one bed, in the order it matters: that it is out of use, then
- * something ready to pick, then two crops that should not share it, then that
+ * a ripe crop a spray or manure is holding back, then something ready to pick, then two crops that should not share it, then that
  * it is empty. A planted bed with nothing to say reads how many are growing.
  */
 export function bedNews(input: {
   readonly bed: Pick<Bed, "active">;
   /** Crops being picked now. */
   readonly picking: readonly string[];
+  /** Ripe crops inside a pre-harvest interval today (GARDEN-R7). */
+  readonly held?: readonly string[] | undefined;
   /** Bad pairs sharing the bed. */
   readonly clashes: readonly { readonly a: string; readonly b: string }[];
   /** How many plantings are in the ground. */
@@ -72,6 +74,18 @@ export function bedNews(input: {
   readonly fill?: string | undefined;
 }): AnimalNews {
   if (!input.bed.active) return { text: "Switched off", tone: "plain" };
+  // Said before ready: food picked inside an interval goes where it must not.
+  if (input.held !== undefined && input.held.length > 0) {
+    // What else is ripe is still said, after the wait. A crop with one
+    // planting held and another free is said once, as a wait.
+    const others = input.picking.filter((name) => !input.held?.includes(name));
+    const free = others.length === 0 ? "" : `; ${crops(others).toLowerCase()} ready`;
+    return {
+      text: "Wait to pick",
+      detail: `${crops(input.held).toLowerCase()}${free}`,
+      tone: "danger",
+    };
+  }
   if (input.picking.length > 0) {
     return { text: "Ready to pick", detail: crops(input.picking).toLowerCase(), tone: "plain" };
   }

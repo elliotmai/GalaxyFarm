@@ -17,6 +17,12 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import {
+  conditionCount,
+  describeCondition,
+  EggConditionFields,
+  NO_CONDITION,
+} from "@/app/(admin)/admin/chickens/eggs/_components/egg-condition-fields";
 import { EggHoldNote } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
@@ -59,6 +65,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
     return Number.isFinite(said) && said > 0 ? Math.min(Math.trunc(said), MOST_SAID) : 0;
   });
   const [rows, setRows] = useState<readonly EggBreakdown[]>([]);
+  const [condition, setCondition] = useState(NO_CONDITION);
   const [notes, setNotes] = useLogDraft("eggs.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -86,6 +93,8 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
         zoneId: chosenFlock?.zoneId,
         collectedOn: atNoon(collectedOn),
         total,
+        cracked: conditionCount(condition.cracked),
+        dirty: conditionCount(condition.dirty),
         breakdown: [...rows],
         notes: notes.trim() === "" ? undefined : notes.trim(),
       } as never);
@@ -95,9 +104,10 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
         return;
       }
 
+      const noted = describeCondition(result.value);
       onSaved({
         headline: `${total} egg${total === 1 ? "" : "s"} saved`,
-        detail: `${chosenFlock === undefined ? "Whole place" : chosenFlock.name} · ${alreadyThatDay + total} that day.`,
+        detail: `${chosenFlock === undefined ? "Whole place" : chosenFlock.name} · ${alreadyThatDay + total} that day${noted === undefined ? "" : ` · ${noted}`}.`,
       });
     } finally {
       setBusy(false);
@@ -179,12 +189,17 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
 
       <details
         className="rounded-density border border-rule bg-panel"
-        open={rows.length > 0 || notes !== "" ? true : undefined}
+        open={
+          rows.length > 0 || notes !== "" || condition.cracked !== "" || condition.dirty !== ""
+            ? true
+            : undefined
+        }
       >
         <summary className="flex min-h-target cursor-pointer items-center px-3 text-sm font-medium text-ink">
-          Breakdown and note
+          Cracked, dirty, breakdown and note
         </summary>
         <div className="flex flex-col gap-density border-t border-rule p-density">
+          <EggConditionFields value={condition} total={total} onChange={setCondition} />
           <BreakdownEditor rows={rows} onChange={setRows} />
           <TextArea
             label="Note"

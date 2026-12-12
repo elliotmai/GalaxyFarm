@@ -8,6 +8,7 @@ import {
   bedAreaSqFt,
   expectedHarvestDate,
   gardenCareLogSchema,
+  harvestHold,
   type Bed,
   type Crop,
   type GardenCareAction,
@@ -35,6 +36,8 @@ import {
   CARE_ACTION_LABEL,
   STATUS_LABEL,
   formatDate,
+  holdSource,
+  intervalLine,
 } from "@/app/(admin)/admin/garden/_components/labels";
 import { pronounOf, storyDay } from "@/lib/animal-story";
 import { bedNews, bedStory } from "@/lib/bed-story";
@@ -148,7 +151,11 @@ export function BedScreen({
   const cropNames = (rows: readonly Planting[]) => [
     ...new Set(rows.map((planting) => cropOf(planting)?.name ?? nameOf(planting))),
   ];
-  const picking = inGround.filter((planting) => planting.status === "harvesting");
+  // A ripe crop inside a pre-harvest interval is not ready, whatever its
+  // status says (GARDEN-R7): it is not news to pick, and Picked does not lead.
+  const onHold = (planting: Planting) => harvestHold(planting, care, now) !== undefined;
+  const ripe = inGround.filter((planting) => planting.status === "harvesting");
+  const picking = ripe.filter((planting) => !onHold(planting));
   const report = bedReport(bed, plantings, varieties, crops);
   const fill = inGround.length === 0 ? undefined : fillLabel(report.fill);
 
@@ -164,6 +171,7 @@ export function BedScreen({
   const news = bedNews({
     bed,
     picking: cropNames(picking),
+    held: cropNames(ripe.filter(onHold)),
     clashes: report.clashes,
     growing: inGround.length,
     fill,
@@ -195,9 +203,10 @@ export function BedScreen({
     });
   }
 
-  // What is growing toward a picking, soonest first.
+  // What is growing toward a picking, soonest first. A crop that is held has
+  // its own row below, and no second one calling it ready.
   const ahead: TimelineRow[] = inGround
-    .filter((planting) => planting.status === "growing")
+    .filter((planting) => planting.status === "growing" && !onHold(planting))
     .flatMap((planting): TimelineRow[] => {
       const variety = byId(varieties).get(planting.varietyId);
       const expected =
@@ -220,13 +229,34 @@ export function BedScreen({
     })
     .sort((left, right) => left.date.getTime() - right.date.getTime());
 
+  // What a spray or manure is holding back, and until when (GARDEN-R7). Said
+  // first, ahead of whatever else is ripening.
+  const held: TimelineRow[] = inGround
+    .flatMap((planting): TimelineRow[] => {
+      const hold = harvestHold(planting, care, now);
+      if (hold === undefined) return [];
+      return [
+        {
+          key: `hold:${planting.id}`,
+          date: hold.allowedFrom,
+          title: `Wait to pick ${nameOf(planting)}`,
+          line: line(
+            `Harvest allowed from ${formatDate(hold.allowedFrom)}`,
+            holdSource(hold.entry),
+          ),
+          chip: { tone: "danger", label: "Held" },
+        },
+      ];
+    })
+    .sort((left, right) => left.date.getTime() - right.date.getTime());
+
   // Everything planted, done and picked here in one line, newest first.
   const past: TimelineRow[] = [
     ...careHere.map((entry): TimelineRow => ({
       key: `care:${entry.id}`,
       date: entry.performedOn,
       title: CARE_ACTION_LABEL[entry.action],
-      line: line(formatDate(entry.performedOn), entry.product),
+      line: line(formatDate(entry.performedOn), entry.product, entry.rate, intervalLine(entry)),
       notes: entry.notes,
     })),
     ...here.flatMap((planting): TimelineRow[] =>
@@ -351,6 +381,10 @@ export function BedScreen({
               <ActionButton icon="soil" onClick={() => void did("amend", bed)}>
                 Soil amended
               </ActionButton>
+              {/* A product with a label needs its interval, so it gets the form. */}
+              <ActionLink icon="spray" href={`/admin/garden/plantings?careFor=${bed.id}`}>
+                Spray or manure
+              </ActionLink>
             </>
           }
         >
@@ -385,7 +419,7 @@ export function BedScreen({
         </WhatHappened>
       )}
 
-      <ComingUpSection rows={ahead} />
+      <ComingUpSection rows={[...held, ...ahead]} />
 
       <HistorySection rows={past} name={bed.name} />
     </PageBody>

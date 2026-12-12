@@ -36,6 +36,13 @@ export interface EggLog extends BaseRecord {
   readonly zoneId?: Ulid | undefined;
   readonly collectedOn: Date;
   readonly total: number;
+  /**
+   * Of the total, how many came in cracked and how many dirty (POULTRY-R2).
+   * A cracked egg stays out of the basket and the kitchen; a dirty one is
+   * washed and still counts. One egg can be both, so the two are not summed.
+   */
+  readonly cracked?: number | undefined;
+  readonly dirty?: number | undefined;
   readonly breakdown: readonly EggBreakdown[];
   readonly notes?: string | undefined;
 }
@@ -66,8 +73,18 @@ export const eggLogSchema = baseRecordSchema
     zoneId: ulidSchema.optional(),
     collectedOn: z.coerce.date(),
     total: z.number().int().min(0),
+    cracked: z.number().int().min(0).optional(),
+    dirty: z.number().int().min(0).optional(),
     breakdown: z.array(eggBreakdownSchema),
     notes: z.string().max(1000).optional(),
+  })
+  .refine((log) => (log.cracked ?? 0) <= log.total, {
+    message: "More cracked eggs than were collected",
+    path: ["cracked"],
+  })
+  .refine((log) => (log.dirty ?? 0) <= log.total, {
+    message: "More dirty eggs than were collected",
+    path: ["dirty"],
   })
   .refine(
     (log) =>
@@ -93,6 +110,13 @@ export interface EggDisposition extends BaseRecord {
    * (POULTRY-R12, X-R11): the one override, on the record.
    */
   readonly holdReason?: string | undefined;
+  /**
+   * Whether these eggs were graded, and whether they were washed, before they
+   * left (POULTRY-R13). Blank means nobody said, which is not the same as no:
+   * the screens write a mark or nothing, never a no.
+   */
+  readonly graded?: boolean | undefined;
+  readonly washed?: boolean | undefined;
 }
 
 export const eggDispositionSchema = baseRecordSchema
@@ -104,6 +128,8 @@ export const eggDispositionSchema = baseRecordSchema
     price: moneySchema.optional(),
     notes: z.string().max(1000).optional(),
     holdReason: z.string().trim().min(1).max(500).optional(),
+    graded: z.boolean().optional(),
+    washed: z.boolean().optional(),
   })
   .refine((entry) => entry.kind === "sold" || entry.price === undefined, {
     message: "Only a sale carries a price",
@@ -157,7 +183,18 @@ export function layRate(
 }
 
 /**
- * What is still in the basket: collected, less everything that left it.
+ * The eggs of a collection that are fit for the kitchen: all but the cracked
+ * ones (POULTRY-R2). Dirty eggs are washed and count. Never below zero, so a
+ * record that says more cracked than collected cannot take eggs out of stock.
+ */
+export function soundEggs(log: Pick<EggLog, "total" | "cracked">): number {
+  return Math.max(0, log.total - (log.cracked ?? 0));
+}
+
+/**
+ * What is still in the basket: collected and sound, less everything that left
+ * it. Cracked eggs never go in, so they are not counted here; the trends and
+ * the lay rate still count every egg laid.
  *
  * Derived from the two logs rather than stored, for §4.5's reason — the log
  * entries carry the CRUD and the total re-derives, so correcting a miscounted
@@ -181,7 +218,7 @@ export function eggsOnHand(
 ): number {
   const collected = logs
     .filter((log) => log.collectedOn <= at)
-    .reduce((total, log) => total + log.total, 0);
+    .reduce((total, log) => total + soundEggs(log), 0);
 
   return dispositions
     .filter((entry) => entry.disposedOn <= at)

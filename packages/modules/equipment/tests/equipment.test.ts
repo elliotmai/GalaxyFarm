@@ -143,8 +143,22 @@ describe("maintenanceDue", () => {
     expect(maintenanceDue([rule({ active: false })], [], [reading()], AT)).toEqual([]);
   });
 
-  it("measures from the first reading when nothing has been serviced yet", () => {
+  it("measures from zero when nothing has been serviced yet", () => {
+    // Nothing on record says when it was last done, so it is owed.
     expect(maintenanceDue([rule()], [], [reading()], AT)[0]?.dueAtMiles).toBe(5000);
+  });
+
+  it("reports an overdue meter over a months date that has not come up (EQUIP-R7)", () => {
+    // Serviced on Apr 1 at 92,000: the 12-month date is next spring, but the
+    // truck has run 6,500 miles on a 5,000-mile rule. The miles are the news.
+    const both = rule({ everyMonths: 12 });
+    const far = reading({ id: id(25), value: 98_500 });
+    const due = maintenanceDue([both], [serviced], [far], AT);
+
+    expect(due).toHaveLength(1);
+    expect(due[0]?.reason).toBe("miles");
+    expect(due[0]?.dueAtMiles).toBe(97_000);
+    expect(due[0]?.overdue).toBe(true);
   });
 
   it("measures from the meter on the service day when the miles were left blank", () => {

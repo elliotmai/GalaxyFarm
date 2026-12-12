@@ -7,6 +7,7 @@ import { addCalendarDays, startOfDay, type Ulid } from "@galaxy-farm/core";
 import type {
   Bed,
   Crop,
+  GardenCareLog,
   HarvestLog,
   Planting,
   PreservationLog,
@@ -52,6 +53,8 @@ export function HarvestScreen({
   const { records: varieties } = useRecords<Variety>("varieties", query);
   const { records: crops } = useRecords<Crop>("crops", query);
   const { records: beds } = useRecords<Bed>("beds", query);
+  // Only to warn about a picking inside a spray's or manure's interval.
+  const { records: care } = useRecords<GardenCareLog>("gardenCareLogs", query);
 
   const [tab, setTab] = useState("pantry");
   /** A picking the harvest log sent over to be put by, until the form opens. */
@@ -116,6 +119,7 @@ export function HarvestScreen({
             <HarvestLogPanel
               harvests={harvests}
               pantry={pantry}
+              care={care}
               plantings={plantings}
               beds={beds}
               varieties={varieties}

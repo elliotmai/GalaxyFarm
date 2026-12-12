@@ -53,6 +53,26 @@ describe("the news on a garden bed", () => {
     ).toEqual({ text: "Ready to pick", detail: "tomato and basil", tone: "plain" });
   });
 
+  it("says to wait on a ripe crop a spray is holding back, before anything is ready", () => {
+    expect(bedNews({ bed, picking: ["Basil"], held: ["Tomato"], clashes: [], growing: 2 })).toEqual(
+      { text: "Wait to pick", detail: "tomato; basil ready", tone: "danger" },
+    );
+    expect(bedNews({ bed, picking: [], held: ["Tomato"], clashes: [], growing: 1 }).detail).toBe(
+      "tomato",
+    );
+    // One crop with a planting held and another free is said once, as a wait.
+    expect(
+      bedNews({ bed, picking: ["Tomato", "Basil"], held: ["Tomato"], clashes: [], growing: 3 })
+        .detail,
+    ).toBe("tomato; basil ready");
+    expect(
+      bedNews({ bed, picking: ["Tomato"], held: ["Tomato"], clashes: [], growing: 2 }).detail,
+    ).toBe("tomato");
+    expect(bedNews({ bed, picking: ["Basil"], held: [], clashes: [], growing: 2 }).text).toBe(
+      "Ready to pick",
+    );
+  });
+
   it("names two crops that should not share a bed", () => {
     expect(
       bedNews({ bed, picking: [], clashes: [{ a: "Tomato", b: "Potato" }], growing: 2 }),

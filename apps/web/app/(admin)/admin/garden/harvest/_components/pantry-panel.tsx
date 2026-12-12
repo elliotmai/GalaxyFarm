@@ -1,10 +1,13 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useEffect, useState } from "react";
 
 import {
   Button,
+  Callout,
+  Checkbox,
   EmptyState,
   Modal,
   Section,
@@ -17,6 +20,7 @@ import {
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
+  LOW_ACID_SOURCES,
   PRESERVATION_METHODS,
   preservationLogSchema,
   type Crop,
@@ -76,8 +80,43 @@ interface Draft {
   readonly unit: PreservationLog["unit"];
   readonly preservedOn: string;
   readonly storageLocation: string;
+  readonly lot: string;
+  readonly lowAcid: boolean;
   readonly harvestLogId: string;
   readonly notes: string;
+}
+
+/**
+ * Where a low-acid batch sends the canner (GARDEN-R8, R19).
+ *
+ * Links and nothing else. The time and the pressure depend on the food, the
+ * jar and the altitude, and a number kept here would be the one nobody
+ * updated. The extension tables are the rule.
+ */
+function LowAcidNote() {
+  return (
+    <Callout tone="neutral" title="Low-acid food needs a pressure canner">
+      <p>
+        The time and pressure depend on the food, the jar size and your altitude. None of them is
+        kept here. Read them off the extension tables:
+      </p>
+      <ul className="m-0 mt-1 flex list-none flex-col gap-2 p-0">
+        {LOW_ACID_SOURCES.map((source) => (
+          <li key={source.href}>
+            <a
+              className="inline-flex min-h-target items-center text-action underline"
+              href={source.href}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {source.label}, {source.from}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Callout>
+  );
 }
 
 export function PantryPanel({
@@ -140,8 +179,10 @@ export function PantryPanel({
       method: "canned",
       quantity: "",
       unit: "jar",
-      preservedOn: dateInputValue(new Date()),
+      preservedOn: todayInput(),
       storageLocation: "",
+      lot: "",
+      lowAcid: false,
       harvestLogId: startFrom.id,
       notes: "",
     });
@@ -162,8 +203,10 @@ export function PantryPanel({
       method: "canned",
       quantity: "",
       unit: "jar",
-      preservedOn: dateInputValue(new Date()),
+      preservedOn: todayInput(),
       storageLocation: "",
+      lot: "",
+      lowAcid: false,
       harvestLogId: "",
       notes: "",
     });
@@ -179,6 +222,8 @@ export function PantryPanel({
       unit: entry.unit,
       preservedOn: dateInputValue(entry.preservedOn),
       storageLocation: entry.storageLocation ?? "",
+      lot: entry.lot ?? "",
+      lowAcid: entry.lowAcid === true,
       harvestLogId: entry.harvestLogId ?? "",
       notes: entry.notes ?? "",
     });
@@ -203,14 +248,23 @@ export function PantryPanel({
     setErrors({});
 
     const text = optionalText;
+    const preservedOn = dateFromInput(draft.preservedOn);
+    if (preservedOn === undefined) {
+      setErrors({ preservedOn: "Pick the day it was put by." });
+      return;
+    }
+
     const fields = {
       label: draft.label.trim(),
       method: draft.method,
       // Optional, and zero is allowed: a batch eaten down to nothing.
       quantity: optionalNumber(draft.quantity),
       unit: draft.unit,
-      preservedOn: dateFromInput(draft.preservedOn) ?? new Date(),
+      preservedOn,
       storageLocation: text(draft.storageLocation),
+      lot: text(draft.lot),
+      // Only a canned batch can be one: freezing and drying need no canner.
+      lowAcid: draft.method === "canned" && draft.lowAcid ? true : undefined,
       harvestLogId: draft.harvestLogId === "" ? undefined : (draft.harvestLogId as Ulid),
       notes: text(draft.notes),
     };
@@ -350,6 +404,8 @@ export function PantryPanel({
                       PRESERVATION_LABEL[entry.method],
                       formatDate(entry.preservedOn),
                       entry.storageLocation,
+                      entry.lot === undefined ? undefined : `Lot ${entry.lot}`,
+                      entry.lowAcid === true && entry.method === "canned" ? "Low-acid" : undefined,
                     ]
                       .filter((part) => part !== undefined)
                       .join(" · ")}
@@ -358,6 +414,9 @@ export function PantryPanel({
                   />
                 ))}
             </RowList>
+            {shown.some((entry) => entry.lowAcid === true && entry.method === "canned") ? (
+              <LowAcidNote />
+            ) : null}
           </Section>
         </>
       )}
@@ -446,7 +505,28 @@ export function PantryPanel({
                 error={errors["storageLocation"]}
                 onChange={(event) => setDraft({ ...draft, storageLocation: event.target.value })}
               />
+              <TextInput
+                label="Lot"
+                placeholder="0814-A"
+                hint="The code on the lids, so a jar leads back to this batch."
+                maxLength={60}
+                value={draft.lot}
+                error={errors["lot"]}
+                onChange={(event) => setDraft({ ...draft, lot: event.target.value })}
+              />
             </div>
+
+            {draft.method !== "canned" ? null : (
+              <>
+                <Checkbox
+                  label="Low-acid food"
+                  hint="Vegetables, beans, corn, meat, soup. Not fruit, jam or pickles."
+                  checked={draft.lowAcid}
+                  onChange={(event) => setDraft({ ...draft, lowAcid: event.target.checked })}
+                />
+                {draft.lowAcid ? <LowAcidNote /> : null}
+              </>
+            )}
 
             <Select
               label="From which harvest"
@@ -465,7 +545,7 @@ export function PantryPanel({
             <TextArea
               label="Notes"
               rows={3}
-              placeholder="Recipe, processing time, how it turned out"
+              placeholder="Recipe, how long it was processed, how it turned out"
               value={draft.notes}
               error={errors["notes"]}
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -309,7 +310,7 @@ export function PlantingsPanel({
     setDraft({
       ...BLANK,
       bedId: focusedBedId ?? openBeds[0]?.id ?? "",
-      plantedOn: dateInputValue(new Date()),
+      plantedOn: todayInput(),
     });
     setErrors({});
   }
@@ -343,7 +344,7 @@ export function PlantingsPanel({
       setDraft((current) =>
         current === undefined
           ? current
-          : { ...current, status: "growing", plantedOn: dateInputValue(new Date()) },
+          : { ...current, status: "growing", plantedOn: todayInput() },
       );
     } else if (startNew === true) {
       arrived.current = true;

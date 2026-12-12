@@ -159,7 +159,10 @@ export function FleetScreen({
   function lineFor(machine: Equipment): string {
     const hours = meters.get(meterKey(machine.id, "hours"))?.value;
     const miles = meters.get(meterKey(machine.id, "miles"))?.value;
-    const next = (dueByEquipment.get(machine.id) ?? [])[0];
+    // What is late leads (EQUIP-R7): the line must not name a job three weeks
+    // off while the chip beside it says one is overdue.
+    const entries = dueByEquipment.get(machine.id) ?? [];
+    const next = entries.find((entry) => entry.overdue) ?? entries[0];
     return [
       describe(machine) === "" ? machine.category : describe(machine),
       hours === undefined ? undefined : `${num(hours, 1)} hrs`,

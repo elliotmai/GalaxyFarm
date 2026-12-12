@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useState } from "react";
 
 import {
@@ -17,6 +18,7 @@ import {
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
   gardenCareLogSchema,
+  harvestAllowedFrom,
   type Bed,
   type Crop,
   type GardenCareAction,
@@ -28,9 +30,12 @@ import {
 import {
   CARE_ACTION_LABEL,
   CARE_ACTION_OPTIONS,
+  NO_INTERVAL,
   dateFromInput,
   dateInputValue,
   formatDate,
+  intervalLine,
+  optionalNumber,
   optionalText,
 } from "@/app/(admin)/admin/garden/_components/labels";
 import {
@@ -65,12 +70,24 @@ interface Draft {
   readonly action: GardenCareAction;
   readonly performedOn: string;
   readonly product: string;
+  readonly rate: string;
+  readonly preHarvestDays: string;
   readonly notes: string;
 }
 
 /** The picker holds both kinds, prefixed, because they are one question. */
 const BED = "bed:";
 const PLANTING = "planting:";
+
+/** The day the form's own figures allow picking again, while they make sense. */
+function allowedFrom(draft: Draft): Date | undefined {
+  if (NO_INTERVAL.has(draft.action)) return undefined;
+  const days = optionalNumber(draft.preHarvestDays);
+  const on = dateFromInput(draft.performedOn);
+  if (days === undefined || !Number.isInteger(days) || days < 0) return undefined;
+  if (on === undefined || Number.isNaN(on.getTime())) return undefined;
+  return harvestAllowedFrom({ performedOn: on, preHarvestDays: days });
+}
 
 export function CareLogPanel({
   care,
@@ -81,6 +98,7 @@ export function CareLogPanel({
   loading,
   propertyId,
   actorId,
+  startForBedId,
 }: {
   readonly care: readonly GardenCareLog[];
   readonly beds: readonly Bed[];
@@ -90,6 +108,8 @@ export function CareLogPanel({
   readonly loading: boolean;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
+  /** A bed's page handing over "Spray or manure": the form opens on that bed. */
+  readonly startForBedId?: Ulid | undefined;
 }) {
   const api = useMutations<GardenCareLog>(
     "gardenCareLogs",
@@ -103,7 +123,21 @@ export function CareLogPanel({
   const { show } = useToast();
 
   const [editing, setEditing] = useState<GardenCareLog | undefined>();
-  const [draft, setDraft] = useState<Draft | undefined>();
+  const [draft, setDraft] = useState<Draft | undefined>(() =>
+    startForBedId === undefined
+      ? undefined
+      : {
+          target: `${BED}${startForBedId}`,
+          // A product with a label is why they came: the one-tap buttons on
+          // the bed already cover water and weeds.
+          action: "pest_treatment",
+          performedOn: todayInput(),
+          product: "",
+          rate: "",
+          preHarvestDays: "",
+          notes: "",
+        },
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const bedName = (id: Ulid | undefined) =>
@@ -157,8 +191,10 @@ export function CareLogPanel({
     setDraft({
       target: "",
       action: "water",
-      performedOn: dateInputValue(new Date()),
+      performedOn: todayInput(),
       product: "",
+      rate: "",
+      preHarvestDays: "",
       notes: "",
     });
     setErrors({});
@@ -176,6 +212,8 @@ export function CareLogPanel({
       action: entry.action,
       performedOn: dateInputValue(entry.performedOn),
       product: entry.product ?? "",
+      rate: entry.rate ?? "",
+      preHarvestDays: entry.preHarvestDays === undefined ? "" : String(entry.preHarvestDays),
       notes: entry.notes ?? "",
     });
     setErrors({});
@@ -202,14 +240,28 @@ export function CareLogPanel({
     const id = draft.target.slice(draft.target.indexOf(":") + 1) as Ulid;
     const planting = isPlanting ? byId(plantings).get(id) : undefined;
 
+    // The day starts the pre-harvest interval, so a blank is refused and
+    // not quietly read as today.
+    const performedOn = dateFromInput(draft.performedOn);
+    if (performedOn === undefined) {
+      setErrors({ performedOn: "Pick the day it was done." });
+      return;
+    }
+
     const fields = {
       // A planting entry carries its bed too, so "what has this bed had done
       // to it" is one query rather than a join the caller has to remember.
       bedId: isPlanting ? planting?.bedId : draft.target === "" ? undefined : id,
       plantingId: isPlanting ? id : undefined,
       action: draft.action,
-      performedOn: dateFromInput(draft.performedOn) ?? new Date(),
+      performedOn,
       product: optionalText(draft.product),
+      // Water and weeding put nothing on the crop: a figure typed before the
+      // action was changed must not go on holding the harvest.
+      rate: NO_INTERVAL.has(draft.action) ? undefined : optionalText(draft.rate),
+      preHarvestDays: NO_INTERVAL.has(draft.action)
+        ? undefined
+        : optionalNumber(draft.preHarvestDays),
       notes: optionalText(draft.notes),
     };
 
@@ -318,7 +370,13 @@ export function CareLogPanel({
                 key={entry.id}
                 title={`${CARE_ACTION_LABEL[entry.action]} · ${targetLabel(entry)}`}
                 openLabel={`Edit ${CARE_ACTION_LABEL[entry.action]} — ${targetLabel(entry)}, ${formatDate(entry.performedOn)}`}
-                line={[formatDate(entry.performedOn), entry.product, entry.notes]
+                line={[
+                  formatDate(entry.performedOn),
+                  entry.product,
+                  entry.rate,
+                  intervalLine(entry),
+                  entry.notes,
+                ]
                   .filter((part) => part !== undefined)
                   .join(" · ")}
                 onOpen={() => startEdit(entry)}
@@ -392,12 +450,44 @@ export function CareLogPanel({
                 error={errors["product"]}
                 onChange={(event) => setDraft({ ...draft, product: event.target.value })}
               />
+              {NO_INTERVAL.has(draft.action) ? null : (
+                <>
+                  <TextInput
+                    label="Rate"
+                    placeholder="2 oz per gallon"
+                    value={draft.rate}
+                    error={errors["rate"]}
+                    onChange={(event) => setDraft({ ...draft, rate: event.target.value })}
+                  />
+                  <TextInput
+                    label="Days before harvest"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    numeric
+                    hint="The pre-harvest interval on the label. Manure gets one too."
+                    value={draft.preHarvestDays}
+                    error={errors["preHarvestDays"]}
+                    onChange={(event) => setDraft({ ...draft, preHarvestDays: event.target.value })}
+                  />
+                </>
+              )}
             </div>
+
+            {allowedFrom(draft) === undefined ? null : (
+              // Said as it is typed: the date is the point of the two fields.
+              <p role="status" className="text-density text-ink">
+                Harvest allowed from{" "}
+                <span className="font-semibold">{formatDate(allowedFrom(draft) as Date)}</span>. The
+                bed and the harvest form will say so until then.
+              </p>
+            )}
 
             <TextArea
               label="Notes"
               rows={3}
-              placeholder="Rate, dilution, what it was for, whether it worked"
+              placeholder="What it was for, whether it worked"
               value={draft.notes}
               error={errors["notes"]}
               onChange={(event) => setDraft({ ...draft, notes: event.target.value })}

@@ -105,11 +105,11 @@ export const SEARCHABLE_FIELDS = {
   // came from and what last year's germination test said.
   seedInventory: ["source", "germinationNotes"],
   plantings: ["notes"],
-  gardenCareLogs: ["product", "notes"],
+  gardenCareLogs: ["product", "rate", "notes"],
   harvestLogs: ["notes"],
   // The label is the whole point of a pantry search: somebody is standing in
   // front of a shelf reading jars.
-  preservationLogs: ["label", "storageLocation", "notes"],
+  preservationLogs: ["label", "storageLocation", "lot", "notes"],
   seasonPlans: ["name", "notes"],
   plannedPlantings: ["notes", "abandonedReason"],
   contacts: ["name", "company", "address", "notes"],

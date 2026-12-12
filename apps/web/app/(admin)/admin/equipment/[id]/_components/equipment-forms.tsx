@@ -420,9 +420,24 @@ export function ServiceForm({
   const initialMiles = editing === undefined ? miles : editing.miles;
   const [atHours, setAtHours] = useState(initialHours === undefined ? "" : String(initialHours));
   const [atMiles, setAtMiles] = useState(initialMiles === undefined ? "" : String(initialMiles));
+  /** Whether somebody typed a meter figure, which then stays theirs. */
+  const [meterTyped, setMeterTyped] = useState(false);
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+
+  /**
+   * The prefill is today's meter. For work done on another day it would put
+   * today's hours on last month's service, so an untouched box goes blank and
+   * the job reads the meter off the reading nearest that day (EQUIP-R6).
+   */
+  function changeDay(next: string) {
+    setPerformedOn(next);
+    if (editing !== undefined || meterTyped) return;
+    const isToday = next === today();
+    setAtHours(isToday && hours !== undefined ? String(hours) : "");
+    setAtMiles(isToday && miles !== undefined ? String(miles) : "");
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -499,18 +514,21 @@ export function ServiceForm({
         label="Done"
         type="date"
         value={performedOn}
-        onChange={(event) => setPerformedOn(event.target.value)}
+        onChange={(event) => changeDay(event.target.value)}
         required
       />
       <TextInput
         label="Hours at the time"
-        hint="What the next interval counts from."
+        hint="What the next interval counts from. Left blank, it is read off the meter reading nearest that day."
         type="number"
         inputMode="decimal"
         step="0.1"
         numeric
         value={atHours}
-        onChange={(event) => setAtHours(event.target.value)}
+        onChange={(event) => {
+          setMeterTyped(true);
+          setAtHours(event.target.value);
+        }}
       />
       <TextInput
         label="Miles at the time"
@@ -518,7 +536,10 @@ export function ServiceForm({
         inputMode="decimal"
         numeric
         value={atMiles}
-        onChange={(event) => setAtMiles(event.target.value)}
+        onChange={(event) => {
+          setMeterTyped(true);
+          setAtMiles(event.target.value);
+        }}
       />
       <TextInput
         label="Cost ($)"

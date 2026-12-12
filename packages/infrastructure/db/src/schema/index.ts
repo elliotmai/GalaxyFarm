@@ -1350,6 +1350,9 @@ export const eggLogs = pgTable(
     zoneId: text("zone_id"),
     collectedOn: timestamp("collected_on", { withTimezone: true, mode: "date" }).notNull(),
     total: integer("total").notNull(),
+    /** Of the total: cracked ones stay out of the kitchen, dirty ones count. Migration 0076. */
+    cracked: integer("cracked"),
+    dirty: integer("dirty"),
     breakdown: jsonb("breakdown")
       .$type<{ color: string; size: string; count: number }[]>()
       .notNull()
@@ -1373,6 +1376,9 @@ export const eggDispositions = pgTable(
     notes: text("notes"),
     /** Why they went while a flock's eggs were held. Migration 0072. */
     holdReason: text("hold_reason"),
+    /** Graded, and washed, before they left. Null means nobody said. Migration 0076. */
+    graded: boolean("graded"),
+    washed: boolean("washed"),
   },
   baseIndexes("egg_dispositions"),
 );
@@ -1519,6 +1525,9 @@ export const gardenCareLogs = pgTable(
     action: text("action").notNull(),
     performedOn: timestamp("performed_on", { withTimezone: true, mode: "date" }).notNull(),
     product: text("product"),
+    /** How much went on, and the days from it to a safe picking. Migration 0076. */
+    rate: text("rate"),
+    preHarvestDays: integer("pre_harvest_days"),
     notes: text("notes"),
   },
   baseIndexes("garden_care_logs"),
@@ -1556,6 +1565,9 @@ export const preservationLogs = pgTable(
     unit: text("unit").notNull(),
     preservedOn: timestamp("preserved_on", { withTimezone: true, mode: "date" }).notNull(),
     storageLocation: text("storage_location"),
+    /** The lid code, and whether it is a low-acid food. Migration 0076. */
+    lot: text("lot"),
+    lowAcid: boolean("low_acid"),
     notes: text("notes"),
   },
   baseIndexes("preservation_logs"),

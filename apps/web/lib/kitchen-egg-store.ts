@@ -12,6 +12,7 @@ import {
 
 import {
   KITCHEN_BATCH_SIZE,
+  kitchenCount,
   kitchenEggConfig,
   parseKitchenEggResponse,
   settledIds,
@@ -95,7 +96,8 @@ export async function pendingEggRecords(
       updatedAt: eggLogs.updatedAt,
       deletedAt: eggLogs.deletedAt,
       on: eggLogs.collectedOn,
-      quantity: eggLogs.total,
+      total: eggLogs.total,
+      cracked: eggLogs.cracked,
     })
     .from(eggLogs)
     .leftJoin(kitchenEggSends, sentFor("eggLogs", eggLogs.id))
@@ -131,7 +133,13 @@ export async function pendingEggRecords(
     .limit(limit);
 
   return [
-    ...logs.map((row) => ({ entity: "eggLogs" as const, kind: null, ...row })),
+    ...logs.map(({ total, cracked, ...row }) => ({
+      entity: "eggLogs" as const,
+      kind: null,
+      ...row,
+      // Cracked eggs never reach the kitchen (POULTRY-R2).
+      quantity: kitchenCount(total, cracked),
+    })),
     ...dispositions.map((row) => ({ entity: "eggDispositions" as const, ...row })),
   ]
     .sort((left, right) => left.updatedAt.getTime() - right.updatedAt.getTime())

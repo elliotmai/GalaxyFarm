@@ -217,9 +217,9 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   varieties: ["name", "source", "notes"],
   seedInventory: ["source", "germinationNotes"],
   plantings: ["notes"],
-  gardenCareLogs: ["product", "notes"],
+  gardenCareLogs: ["product", "rate", "notes"],
   harvestLogs: ["notes"],
-  preservationLogs: ["label", "storageLocation", "notes"],
+  preservationLogs: ["label", "storageLocation", "lot", "notes"],
   seasonPlans: ["name", "notes"],
   plannedPlantings: ["notes", "abandonedReason"],
   // A serial number is what somebody has in their hand at a parts counter, so

@@ -3,7 +3,9 @@ import { z } from "zod";
 import {
   addCalendarDays,
   baseRecordSchema,
+  startOfDay,
   ulidSchema,
+  withdrawalClearDay,
   type BaseRecord,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -95,6 +97,7 @@ export const GARDEN_CARE_ACTIONS = [
   "weed",
   "pest_treatment",
   "amend",
+  "manure",
 ] as const;
 export type GardenCareAction = (typeof GARDEN_CARE_ACTIONS)[number];
 
@@ -104,6 +107,14 @@ export interface GardenCareLog extends BaseRecord {
   readonly action: GardenCareAction;
   readonly performedOn: Date;
   readonly product?: string | undefined;
+  /** How much went on, in the label's own words: "2 oz per gallon". */
+  readonly rate?: string | undefined;
+  /**
+   * The pre-harvest interval: days from this to a safe picking (GARDEN-R7).
+   * Typed off the product label, or the grower's own rule for manure. The app
+   * keeps no table of intervals, so a blank one holds nothing.
+   */
+  readonly preHarvestDays?: number | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -114,6 +125,8 @@ export const gardenCareLogSchema = baseRecordSchema
     action: z.enum(GARDEN_CARE_ACTIONS),
     performedOn: z.coerce.date(),
     product: z.string().max(160).optional(),
+    rate: z.string().max(120).optional(),
+    preHarvestDays: z.number().int().min(0).max(730).optional(),
     notes: z.string().max(2000).optional(),
   })
   .refine((log) => log.bedId !== undefined || log.plantingId !== undefined, {
@@ -167,6 +180,14 @@ export interface PreservationLog extends BaseRecord {
   readonly unit: "jar" | "quart" | "pint" | "bag" | "lb";
   readonly preservedOn: Date;
   readonly storageLocation?: string | undefined;
+  /** The code on the lid that ties a jar back to this batch (GARDEN-R8). */
+  readonly lot?: string | undefined;
+  /**
+   * A canned low-acid food: vegetables, beans, meat, soup. It needs a pressure
+   * canner, and its entry links out to the extension process times. No time or
+   * pressure is stored here (GARDEN-R19).
+   */
+  readonly lowAcid?: boolean | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -178,8 +199,88 @@ export const preservationLogSchema = baseRecordSchema.extend({
   unit: z.enum(["jar", "quart", "pint", "bag", "lb"]),
   preservedOn: z.coerce.date(),
   storageLocation: z.string().max(160).optional(),
+  lot: z.string().max(60).optional(),
+  lowAcid: z.boolean().optional(),
   notes: z.string().max(2000).optional(),
 }) as unknown as z.ZodType<PreservationLog>;
+
+/**
+ * Where a low-acid entry sends the canner (GARDEN-R8, R19). Links, not rules:
+ * the process time depends on the food, the jar and the altitude, and the
+ * extension tables are the ones kept current.
+ */
+export const LOW_ACID_SOURCES = [
+  {
+    label: "Process times by food and jar size",
+    from: "University of Minnesota Extension",
+    href: "https://extension.umn.edu/preserving-and-preparing/canning-quick-reference-guides",
+  },
+  {
+    label: "Pressure and time at your altitude",
+    from: "National Center for Home Food Preservation",
+    href: "https://nchfp.uga.edu/how/can/general-information/ensuring-safe-canned-foods/",
+  },
+] as const;
+
+/** The first day a crop may be picked again after one spray or spreading. */
+export function harvestAllowedFrom(
+  entry: Pick<GardenCareLog, "performedOn" | "preHarvestDays">,
+): Date | undefined {
+  // The same day arithmetic as every other withdrawal (X-R11).
+  return entry.preHarvestDays === undefined
+    ? undefined
+    : withdrawalClearDay(entry.performedOn, entry.preHarvestDays);
+}
+
+export interface HarvestHold {
+  /** The first day picking is allowed. */
+  readonly allowedFrom: Date;
+  /** The spray or spreading that sets it. */
+  readonly entry: GardenCareLog;
+}
+
+/**
+ * What holds a planting's harvest (GARDEN-R7).
+ *
+ * An entry against the planting holds that planting. An entry against the bed
+ * itself holds everything standing in it, whenever it was planted: manure
+ * spread in March still counts for the lettuce sown in April. Of several, the
+ * one that runs longest wins.
+ *
+ * Asked of a day, only what holds on that day counts: a spray holds nothing
+ * picked before it went on, and one that has run out holds nothing. Without a
+ * day it is whatever ever held, for the caller to ask `heldOn` about.
+ */
+export function harvestHold(
+  planting: Pick<Planting, "id" | "bedId">,
+  care: readonly GardenCareLog[],
+  on?: Date,
+): HarvestHold | undefined {
+  let held: HarvestHold | undefined;
+  for (const entry of care) {
+    const applies =
+      entry.plantingId === planting.id ||
+      (entry.plantingId === undefined &&
+        entry.bedId !== undefined &&
+        entry.bedId === planting.bedId);
+    if (!applies) continue;
+    const allowedFrom = harvestAllowedFrom(entry);
+    if (allowedFrom === undefined) continue;
+    const hold = { allowedFrom, entry };
+    if (on !== undefined && !heldOn(hold, on)) continue;
+    if (held === undefined || allowedFrom > held.allowedFrom) held = hold;
+  }
+  return held;
+}
+
+/**
+ * Whether a picking on this day falls inside the hold: on or after the day it
+ * went on, and before the day it clears. Warns, never blocks.
+ */
+export function heldOn(hold: HarvestHold, day: Date): boolean {
+  const picked = startOfDay(day);
+  return picked >= startOfDay(hold.entry.performedOn) && picked < hold.allowedFrom;
+}
 
 /**
  * When to expect a harvest.

@@ -4,8 +4,10 @@ import {
   PLANTING_METHODS,
   PLANTING_STATUSES,
   PRESERVATION_METHODS,
+  harvestAllowedFrom,
   type BedType,
   type GardenCareAction,
+  type GardenCareLog,
   type HarvestLog,
   type PlantingMethod,
   type PlantingStatus,
@@ -67,7 +69,14 @@ export const CARE_ACTION_LABEL: Readonly<Record<GardenCareAction, string>> = {
   weed: "Weeded",
   pest_treatment: "Pest treatment",
   amend: "Amended the soil",
+  manure: "Spread manure",
 };
+
+/**
+ * Care that puts nothing on the crop, so it carries no rate and no
+ * pre-harvest interval (GARDEN-R7).
+ */
+export const NO_INTERVAL: ReadonlySet<GardenCareAction> = new Set(["water", "weed"]);
 
 export const CARE_ACTION_OPTIONS = GARDEN_CARE_ACTIONS.map((action) => ({
   value: action,
@@ -139,6 +148,23 @@ export function quantityLabel(
 
 export function formatDate(value: Date): string {
   return value.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** What set a hold, in a few words: "Spinosad on Jun 7, 2026". */
+export function holdSource(
+  entry: Pick<GardenCareLog, "action" | "product" | "performedOn">,
+): string {
+  return `${entry.product ?? CARE_ACTION_LABEL[entry.action]} on ${formatDate(entry.performedOn)}`;
+}
+
+/** "7 days before harvest, pick from Jun 14, 2026", or nothing with no interval. */
+export function intervalLine(
+  entry: Pick<GardenCareLog, "performedOn" | "preHarvestDays">,
+): string | undefined {
+  const from = harvestAllowedFrom(entry);
+  if (from === undefined || entry.preHarvestDays === undefined) return undefined;
+  const days = entry.preHarvestDays;
+  return `${days} day${days === 1 ? "" : "s"} before harvest, pick from ${formatDate(from)}`;
 }
 
 /** An optional number field: blank is "not given", not zero and not an error. */
