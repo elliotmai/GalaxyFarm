@@ -40,6 +40,7 @@ export * from "./domain/maine-upgrade.js";
 export * from "./domain/mating-analysis.js";
 export * from "./domain/med-inventory.js";
 export * from "./domain/pedigree.js";
+export * from "./domain/official-id.js";
 export * from "./domain/processing-record.js";
 export * from "./domain/parsers/index.js";
 export * from "./domain/refresh.js";

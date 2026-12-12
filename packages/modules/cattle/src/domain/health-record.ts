@@ -45,6 +45,23 @@ export const ALL_HEALTH_RECORD_TYPES = [
 ] as const;
 export type HealthRecordType = (typeof ALL_HEALTH_RECORD_TYPES)[number];
 
+/**
+ * The entries that give the animal something out of a bottle. These must name
+ * it (CATTLE-R7): a treatment with no product cannot be checked against a
+ * label, a residue question or a recall. An exam, an injury, a trim or a
+ * float gives nothing, so it needs none.
+ */
+export const PRODUCT_HEALTH_RECORD_TYPES: readonly HealthRecordType[] = [
+  "vaccination",
+  "treatment",
+  "deworming",
+];
+
+/** Does an entry of this type have to say what was given? */
+export function needsProduct(type: HealthRecordType): boolean {
+  return PRODUCT_HEALTH_RECORD_TYPES.includes(type);
+}
+
 export const ROUTES = [
   "subcutaneous",
   "intramuscular",
@@ -60,6 +77,11 @@ export interface HealthRecord extends BaseRecord {
   readonly type: HealthRecordType;
   readonly date: Date;
   readonly product?: string | undefined;
+  /**
+   * The lot on the bottle, copied at the time of treatment like the withdrawal
+   * days: the bottle is used up and deleted long before a recall asks.
+   */
+  readonly lotNumber?: string | undefined;
   /** The stock this drew from, so on-hand decrements and cost is known. */
   readonly medInventoryId?: Ulid | undefined;
   readonly dose?: Quantity | undefined;
@@ -86,6 +108,7 @@ export const healthRecordSchema = baseRecordSchema
     type: z.enum(ALL_HEALTH_RECORD_TYPES),
     date: z.coerce.date(),
     product: z.string().max(160).optional(),
+    lotNumber: z.string().max(80).optional(),
     medInventoryId: ulidSchema.optional(),
     dose: quantitySchema.optional(),
     route: z.enum(ROUTES).optional(),
@@ -99,6 +122,14 @@ export const healthRecordSchema = baseRecordSchema
   .refine((record) => record.boosterDueOn === undefined || record.boosterDueOn > record.date, {
     message: "A booster is due after the shot, not before it",
     path: ["boosterDueOn"],
+  })
+  .refine((record) => !needsProduct(record.type) || (record.product ?? "").trim() !== "", {
+    message: "Say what was given: the name on the bottle",
+    path: ["product"],
+  })
+  .refine((record) => record.dose === undefined || record.dose.amount > 0, {
+    message: "A dose is more than zero",
+    path: ["dose"],
   }) as unknown as z.ZodType<HealthRecord>;
 
 /**

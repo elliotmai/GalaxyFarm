@@ -23,7 +23,12 @@ import {
   type OwnershipChange,
   type Ulid,
 } from "@galaxy-farm/core";
-import type { SaleRecord } from "@galaxy-farm/module-cattle";
+import {
+  deliveryRefusal,
+  type HealthRecord,
+  type ProcessingRecord,
+  type SaleRecord,
+} from "@galaxy-farm/module-cattle";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { planSaleRedo } from "@/lib/cattle-sale";
@@ -308,6 +313,22 @@ export function TrashScreen({
     try {
       const before = await local.repository(row.store).findById(row.record.id);
       if (before === undefined) return;
+
+      // A delivery to the processor comes back under the rule a new one is
+      // held to (CATTLE-R6): a treatment written down since it was deleted can
+      // put that day inside a withdrawal, and nothing overrides that.
+      if (row.store === "processingRecords") {
+        const delivery = before as unknown as ProcessingRecord;
+        const health = await local.repository<HealthRecord>("healthRecords").list({ propertyId });
+        const refusal = deliveryRefusal(health, delivery.animalId, delivery.deliveredOn);
+        if (refusal !== undefined) {
+          show({
+            message: `Not restored. She was under withdrawal until ${refusal.clearsOn.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })} on that delivery day.`,
+            tone: "danger",
+          });
+          return;
+        }
+      }
 
       // Through the outbox like any other edit. Saving straight to the device
       // left the tombstone on the server and on every other screen.

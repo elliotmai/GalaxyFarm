@@ -237,13 +237,30 @@ describe("the pet page", () => {
     expect(within(panel).queryByLabelText("Pet")).toBeNull();
     expect((within(panel).getByLabelText("What") as HTMLSelectElement).value).toBe("deworming");
     await user.type(within(panel).getByLabelText(/Product/), "Drontal");
+    await user.type(within(panel).getByLabelText(/^Lot/), "DR-118");
     await user.click(within(panel).getByRole("button", { name: "Record it" }));
 
     expect(stored.writes[0]).toMatchObject({
       animalId: DOG.id,
       type: "deworming",
       product: "Drontal",
+      lotNumber: "DR-118",
     });
+  });
+
+  it("asks a lot only of an entry that gives something, and must name the product", async () => {
+    const user = userEvent.setup();
+    view();
+
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    await user.click(within(actions).getByRole("button", { name: /Wormed/ }));
+    const panel = screen.getByRole("dialog");
+    expect((within(panel).getByLabelText(/Product/) as HTMLInputElement).required).toBe(true);
+
+    // A check-up gives nothing: no lot to read, and no product to name.
+    await user.selectOptions(within(panel).getByLabelText("What"), "exam");
+    expect(within(panel).queryByLabelText(/^Lot/)).toBeNull();
+    expect((within(panel).getByLabelText(/Product/) as HTMLInputElement).required).toBe(false);
   });
 
   it("merges the vet, the feeding plan and the Log's notes into one History, newest first", () => {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { safetyLevelSchema, type SafetyLevel } from "../value-objects/safety-level.js";
 import { ulidSchema, type Ulid } from "../types/ids.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
+import { animalIdentifiersSchema, type AnimalIdentifier } from "./identifier.js";
 import { isBusiness, splitFullName, surnameOf, type Contact } from "./contact.js";
 
 /**
@@ -205,6 +206,11 @@ export interface Animal extends BaseRecord {
   readonly secondTag?: string | undefined;
   readonly secondTagColor?: TagColor | undefined;
   /**
+   * The numbers she is known by off the farm: the official eartag, the
+   * calfhood vaccination tag, a tattoo (CATTLE-R8). One of each kind.
+   */
+  readonly identifiers?: readonly AnimalIdentifier[] | undefined;
+  /**
    * Her color, in the farm's words: "red", "black baldie", "light red".
    *
    * Required when an animal is added or edited (Eli, 2026-12-01): with no tag
@@ -257,6 +263,7 @@ export const animalSchema = baseRecordSchema
     tagColor: z.enum(TAG_COLORS).optional(),
     secondTag: z.string().max(40).optional(),
     secondTagColor: z.enum(TAG_COLORS).optional(),
+    identifiers: animalIdentifiersSchema.optional(),
     color: z.string().trim().min(1).max(80).optional(),
     marks: z.string().max(300).optional(),
     breed: z.string().max(80).optional(),

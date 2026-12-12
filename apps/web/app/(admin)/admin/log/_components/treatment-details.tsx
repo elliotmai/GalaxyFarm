@@ -19,6 +19,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { MoreDisclosure } from "@/app/(admin)/_components/animal-page";
+import { DOSE_UNITS } from "@/lib/dose-units";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -45,15 +46,6 @@ import { useAnimalLabel } from "@/lib/local/use-animal-label";
  * the health screen gives: a label change next year must not move a date
  * somebody has already sold an animal against.
  */
-
-/** What a dose is measured in when it does not come out of a counted bottle. */
-const DOSE_UNITS: readonly { readonly value: Unit; readonly label: string }[] = [
-  { value: "ml", label: "mL" },
-  { value: "cc", label: "cc" },
-  { value: "each", label: "tablet or bolus" },
-  { value: "oz", label: "oz" },
-  { value: "lb", label: "lb" },
-];
 
 /** How many last-used products are offered as chips above Product. */
 const RECENT_PRODUCTS = 5;
@@ -110,6 +102,11 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   // Not kept across a refresh: the bottle picked with them (`medId`) is not,
   // and a product kept without its bottle would be saved against the wrong one.
   const [product, setProduct] = useState(lastUsed?.product ?? "");
+  // The lot is the bottle's, so it starts from the bottle and never from the
+  // last treatment: last month's lot on this month's bottle is a wrong record.
+  const [lot, setLot] = useState(
+    () => meds.find((entry) => entry.id === lastUsed?.medInventoryId)?.lotNumber ?? "",
+  );
   const [route, setRoute] = useState<AdministrationRoute>(lastUsed?.route ?? "subcutaneous");
   const [date, setDate] = useState(todayValue);
   const [withdrawal, setWithdrawal] = useState("");
@@ -136,6 +133,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
     const med = meds.find((entry) => entry.id === id);
     if (med === undefined) return;
     setProduct(med.product);
+    setLot(med.lotNumber ?? "");
     if (med.defaultWithdrawalDays !== undefined) setWithdrawal(String(med.defaultWithdrawalDays));
   }
 
@@ -145,6 +143,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
     // A bottle since used up is not in the fridge any more: leave no stale choice behind.
     const med = meds.find((entry) => entry.id === record.medInventoryId);
     setMedId(med?.id ?? "");
+    setLot(med?.lotNumber ?? "");
     if (record.route !== undefined) setRoute(record.route);
     if (med?.defaultWithdrawalDays !== undefined) setWithdrawal(String(med.defaultWithdrawalDays));
   }
@@ -196,6 +195,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
           type,
           date: atNoon(date),
           product: product.trim(),
+          lotNumber: lot.trim() === "" ? undefined : lot.trim(),
           medInventoryId: medId === "" ? undefined : (medId as Ulid),
           dose: dose.trim() === "" ? undefined : { amount: Number(dose), unit: doseUnit },
           route,
@@ -335,6 +335,12 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
             value: med.id,
             label: `${med.product} · ${med.onHand.amount} ${med.onHand.unit}`,
           }))}
+        />
+        <TextInput
+          label="Lot"
+          hint="Off the bottle. A bottle from the fridge fills it in."
+          value={lot}
+          onChange={(event) => setLot(event.target.value)}
         />
         <Select
           label="Route"

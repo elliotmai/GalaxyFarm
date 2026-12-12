@@ -28,6 +28,7 @@ import {
 import {
   HEALTH_RECORD_TYPES,
   healthRecordSchema,
+  needsProduct,
   type HealthRecord,
   type HealthRecordType,
 } from "@galaxy-farm/module-cattle";
@@ -74,6 +75,7 @@ interface Draft {
   readonly type: HealthRecordType;
   readonly date: string;
   readonly product: string;
+  readonly lotNumber: string;
   readonly vetContactId: string;
   readonly administeredBy: string;
   readonly cost: string;
@@ -87,6 +89,7 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
     type,
     date: todayInput(),
     product: "",
+    lotNumber: "",
     vetContactId: "",
     administeredBy: "",
     cost: "",
@@ -109,6 +112,8 @@ function fields(source: Draft) {
     type: source.type,
     date: new Date(`${source.date}T12:00:00`),
     product: text(source.product),
+    // Only an entry that gives something has a bottle to read a lot off.
+    lotNumber: needsProduct(source.type) ? text(source.lotNumber) : undefined,
     vetContactId: source.vetContactId === "" ? undefined : (source.vetContactId as Ulid),
     administeredBy: text(source.administeredBy),
     cost: source.cost.trim() === "" ? undefined : fromDollars(Number(source.cost)),
@@ -453,10 +458,20 @@ export function RecordVisit({
           <TextInput
             label="Product"
             hint="Rabies, Bravecto, Heartgard."
+            required={needsProduct(draft.type)}
             value={draft.product}
             error={errors["product"]}
             onChange={(event) => setDraft({ ...draft, product: event.target.value })}
           />
+          {needsProduct(draft.type) ? (
+            <TextInput
+              label="Lot"
+              hint="Off the vial or the vet's certificate."
+              value={draft.lotNumber}
+              error={errors["lotNumber"]}
+              onChange={(event) => setDraft({ ...draft, lotNumber: event.target.value })}
+            />
+          ) : null}
           <div className="grid grid-cols-2 gap-density">
             <Select
               label="Vet"
@@ -535,6 +550,7 @@ export function EditVisit({
     type: entry.type,
     date: entry.date.toISOString().slice(0, 10),
     product: entry.product ?? "",
+    lotNumber: entry.lotNumber ?? "",
     vetContactId: entry.vetContactId ?? "",
     administeredBy: entry.administeredBy ?? "",
     cost: entry.cost === undefined ? "" : String(entry.cost.cents / 100),
@@ -644,10 +660,20 @@ export function EditVisit({
         />
         <TextInput
           label="Product"
+          required={needsProduct(editDraft.type)}
           value={editDraft.product}
           error={errors["product"]}
           onChange={(event) => setEditDraft({ ...editDraft, product: event.target.value })}
         />
+        {needsProduct(editDraft.type) ? (
+          <TextInput
+            label="Lot"
+            hint="Off the vial or the vet's certificate."
+            value={editDraft.lotNumber}
+            error={errors["lotNumber"]}
+            onChange={(event) => setEditDraft({ ...editDraft, lotNumber: event.target.value })}
+          />
+        ) : null}
         <Select
           label="Vet"
           value={editDraft.vetContactId}

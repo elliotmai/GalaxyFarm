@@ -6,6 +6,7 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
+  Callout,
   Checkbox,
   EmptyState,
   HalterSwatch,
@@ -20,7 +21,12 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
-import type { CattleProfile, WeightRecord } from "@galaxy-farm/module-cattle";
+import {
+  animalsUnderWithdrawal,
+  type CattleProfile,
+  type HealthRecord,
+  type WeightRecord,
+} from "@galaxy-farm/module-cattle";
 import {
   BARN_PARTS,
   BARN_PART_LABELS,
@@ -90,6 +96,7 @@ export function CalfScreen({
   const { records: shows } = useRecords<ShowEntry>("showEntries", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: weights } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: health } = useRecords<HealthRecord>("healthRecords", query);
   const animalMutations = useMutations<Animal>(
     "animals",
     "animals",
@@ -190,6 +197,16 @@ export function CalfScreen({
   const lastWeigh = weights
     .filter((entry) => entry.deletedAt === undefined && entry.animalId === enrollment.animalId)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+  // A drug she is still held for. Going home is not the food chain, so it is
+  // said, not refused: whoever takes her has to know the day (SHOW-R6).
+  const held = animalsUnderWithdrawal(
+    health.filter((record) => record.animalId === enrollment.animalId),
+    today,
+  )[0];
+  const heldUntil =
+    held === undefined
+      ? undefined
+      : `${shortDay(held.clearsOn)}${held.product === undefined ? "" : ` (${held.product})`}`;
   // The routine meter: how many of today's steps are ticked. Counted from the
   // same ticks the list below shows, so the two cannot disagree.
   const stepsDone = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
@@ -296,6 +313,9 @@ export function CalfScreen({
             <StatusChip kind="done" label={`Went home ${shortDay(enrollment.endedOn as Date)}`} />
           ) : (
             <StatusChip kind="info" label="On the program" />
+          )}
+          {heldUntil === undefined ? null : (
+            <StatusChip kind="withheld" label={`Under withdrawal until ${heldUntil}`} />
           )}
           <HalterSwatch color={color} name={halterName(color) ?? "Halter"} showName />
           <span className="text-muted">
@@ -586,11 +606,22 @@ export function CalfScreen({
             </div>
           }
         >
-          {calf.ours ? null : (
-            <p className="text-density text-ink">
-              Final bill: {formatMoney(bill.total)} for {bill.days} days.
-            </p>
-          )}
+          <div className="flex flex-col gap-density">
+            {heldUntil === undefined ? null : (
+              <Callout tone="danger" title={`She is under withdrawal until ${heldUntil}`}>
+                <p>
+                  {calf.ours
+                    ? "She must not be sold for slaughter or taken to a processor before then."
+                    : "Tell her owner: she must not be sold for slaughter or taken to a processor before then."}
+                </p>
+              </Callout>
+            )}
+            {calf.ours ? null : (
+              <p className="text-density text-ink">
+                Final bill: {formatMoney(bill.total)} for {bill.days} days.
+              </p>
+            )}
+          </div>
         </Modal>
       ) : null}
 

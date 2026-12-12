@@ -1,4 +1,4 @@
-import type { Money } from "@galaxy-farm/core";
+import { dayKey, type Money } from "@galaxy-farm/core";
 
 /**
  * CSV export (spec §6: "All exportable to CSV").
@@ -27,6 +27,8 @@ export type CsvValue = string | number | Money | Date | undefined | null;
  * the value that breaks a naive join, and notes are the field most likely to
  * carry one.
  */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 export function csvCell(value: CsvValue): string {
   if (value === undefined || value === null) return "";
 
@@ -40,7 +42,12 @@ export function csvCell(value: CsvValue): string {
           : // Money: whole cents as dollars, unformatted, so it sums.
             (value.cents / 100).toFixed(2);
 
-  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  // A typed cell that starts like a formula is one, to a spreadsheet: a note
+  // reading `=HYPERLINK(...)` runs when the file is opened. A leading
+  // apostrophe makes it text. Only typed text: a number or money is ours.
+  const safe = typeof value === "string" && FORMULA_START.test(text) ? `'${text}` : text;
+
+  return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 export interface CsvColumn<T> {
@@ -73,7 +80,8 @@ export function csvFilename(report: string, on: Date): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return `galaxy-farm-${slug}-${on.toISOString().slice(0, 10)}.csv`;
+  // The farm's day, not UTC's: an export at 8 pm must not be dated tomorrow.
+  return `galaxy-farm-${slug}-${dayKey(on)}.csv`;
 }
 
 /**

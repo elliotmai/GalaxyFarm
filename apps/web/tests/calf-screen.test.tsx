@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -197,5 +197,60 @@ describe("She is back on the program", () => {
 
     expect(saved.updated.length).toBe(writes);
     expect(screen.getByText("Changed since, not undone")).toBeTruthy();
+  });
+});
+
+describe("a calf under a drug withdrawal", () => {
+  /** A treatment given two days ago that holds her for another 16. */
+  function treated() {
+    const given = noonToday();
+    given.setDate(given.getDate() - 2);
+    return {
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5H01",
+      animalId: ANIMAL,
+      type: "treatment",
+      date: given,
+      product: "Draxxin",
+      withdrawalDays: 18,
+    };
+  }
+
+  function viewTreated(health: readonly unknown[]) {
+    const rendered = view(enrollment());
+    stored.current = { ...stored.current, healthRecords: health };
+    rendered.rerender(tree());
+    return rendered;
+  }
+
+  it("says so on her page, with the drug", () => {
+    viewTreated([treated()]);
+
+    expect(screen.getByText(/Under withdrawal until .+ \(Draxxin\)/)).toBeTruthy();
+  });
+
+  it("warns, and still lets her go home", async () => {
+    const user = userEvent.setup();
+    viewTreated([treated()]);
+
+    await user.click(screen.getByRole("button", { name: "She went home" }));
+    expect(screen.getByText(/She is under withdrawal until/)).toBeTruthy();
+    expect(screen.getByText(/must not be sold for slaughter/)).toBeTruthy();
+
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "She went home" }),
+    );
+    expect(saved.updated.at(-1)?.patch["active"]).toBe(false);
+  });
+
+  it("says nothing once the withdrawal has passed, or for another animal", async () => {
+    const user = userEvent.setup();
+    const old = { ...treated(), date: new Date("2026-01-01T12:00:00") };
+    const other = { ...treated(), id: "01ARZ3NDEKTSV4RRFFQ69G5H02", animalId: TICK };
+    viewTreated([old, other]);
+
+    expect(screen.queryByText(/Under withdrawal/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "She went home" }));
+    expect(screen.queryByText(/under withdrawal/)).toBeNull();
   });
 });

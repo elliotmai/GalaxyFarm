@@ -176,7 +176,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   breedingRecords: ["notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
   weightRecords: ["notes"],
-  healthRecords: ["product", "notes", "administeredBy"],
+  healthRecords: ["product", "lotNumber", "notes", "administeredBy"],
   heatRecords: ["notes", "observedBy"],
   breedingGroups: ["name", "notes"],
   groupDropOffs: ["notes"],

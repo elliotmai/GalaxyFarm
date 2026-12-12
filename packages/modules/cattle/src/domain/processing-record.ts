@@ -1,14 +1,19 @@
 import { z } from "zod";
 
 import {
+  addCalendarDays,
   baseRecordSchema,
+  daysBetween,
   moneySchema,
+  startOfDay,
   sumMoney,
   ulidSchema,
   type BaseRecord,
   type Money,
   type Ulid,
 } from "@galaxy-farm/core";
+
+import type { HealthRecord, WithdrawalStatus } from "./health-record.js";
 
 /**
  * The packer (spec §5.2).
@@ -84,6 +89,49 @@ export const processingRecordSchema = baseRecordSchema
       path: ["collectedOn"],
     },
   ) as unknown as z.ZodType<ProcessingRecord>;
+
+/**
+ * Why an animal cannot go to the processor on a given day, or undefined when
+ * she is clear.
+ *
+ * A delivery is the food chain by definition, so a withdrawal that has not
+ * passed on the delivery day refuses it and nothing overrides that (the owner,
+ * 2026-12-10: a sale can be overridden, a packer delivery cannot). Judged on
+ * the day she is delivered, not on the day the record is typed: a delivery
+ * booked for after she clears is fine, and one written down late is held to
+ * the day it happened, so a treatment given after that day does not count
+ * against it. The latest clearance is the one returned.
+ *
+ * Day against day, not instant against instant: she clears on the calendar
+ * day so many days after the day she was treated, whatever time either was
+ * written down. Counting 24-hour days instead lands an hour off across a
+ * clock change, which can refuse the very day the screen names, or let a
+ * delivery through on the day before she clears.
+ */
+export function deliveryRefusal(
+  health: readonly HealthRecord[],
+  animalId: Ulid,
+  deliveredOn: Date,
+): WithdrawalStatus | undefined {
+  const day = startOfDay(deliveredOn);
+  let latest: WithdrawalStatus | undefined;
+
+  for (const record of health) {
+    if (record.animalId !== animalId || startOfDay(record.date) > day) continue;
+    if (record.withdrawalDays === undefined) continue;
+    const clearsOn = addCalendarDays(startOfDay(record.date), record.withdrawalDays);
+    if (clearsOn <= day) continue;
+    if (latest !== undefined && latest.clearsOn >= clearsOn) continue;
+    latest = {
+      animalId,
+      clearsOn,
+      product: record.product,
+      daysRemaining: daysBetween(day, clearsOn),
+    };
+  }
+
+  return latest;
+}
 
 /**
  * Hanging weight as a percentage of live weight.

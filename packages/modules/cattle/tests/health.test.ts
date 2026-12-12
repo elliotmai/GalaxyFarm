@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { quantity, type Ulid } from "@galaxy-farm/core";
+import { quantity, startOfDay, type Ulid } from "@galaxy-farm/core";
 
 import {
   animalsUnderWithdrawal,
@@ -9,6 +9,7 @@ import {
   healthRecordSchema,
   isClearForSale,
   isUnderWithdrawal,
+  needsProduct,
   withdrawalEndDate,
   type HealthRecord,
 } from "../src/domain/health-record.js";
@@ -20,6 +21,7 @@ import {
   medInventorySchema,
   type MedInventory,
 } from "../src/domain/med-inventory.js";
+import { deliveryRefusal } from "../src/domain/processing-record.js";
 import {
   averageDailyGain,
   lifetimeGain,
@@ -146,6 +148,87 @@ describe("isClearForSale", () => {
   });
 });
 
+describe("deliveryRefusal", () => {
+  // Every form saves a day at noon; treated 1 August with 18 days clears on the 19th.
+  const treated = health({ date: new Date("2026-08-01T12:00:00Z") });
+  const on = (day: string) => new Date(`${day}T12:00:00Z`);
+
+  it("refuses a delivery the day before she clears, and names what holds her", () => {
+    const refusal = deliveryRefusal([treated], id(2), on("2026-08-18"));
+    expect(refusal?.clearsOn).toEqual(startOfDay(on("2026-08-19")));
+    expect(refusal?.daysRemaining).toBe(1);
+    expect(refusal?.product).toBe("Draxxin");
+  });
+
+  it("allows a delivery on the day she clears", () => {
+    expect(deliveryRefusal([treated], id(2), on("2026-08-19"))).toBeUndefined();
+  });
+
+  it("holds to the later of two withdrawals", () => {
+    const longer = health({
+      id: id(3),
+      date: on("2026-08-05"),
+      product: "Nuflor",
+      withdrawalDays: 28,
+    });
+    const refusal = deliveryRefusal([treated, longer], id(2), on("2026-08-20"));
+    expect(refusal?.clearsOn).toEqual(startOfDay(on("2026-09-02")));
+    expect(refusal?.product).toBe("Nuflor");
+  });
+
+  it("ignores another animal's withdrawal", () => {
+    expect(deliveryRefusal([treated], id(99), on("2026-08-10"))).toBeUndefined();
+  });
+
+  it("does not count a treatment given after the delivery day", () => {
+    // A delivery typed in late, for a day before she was treated.
+    expect(deliveryRefusal([treated], id(2), on("2026-07-30"))).toBeUndefined();
+  });
+
+  it("counts a treatment given on the delivery day", () => {
+    expect(deliveryRefusal([treated], id(2), on("2026-08-01"))).toBeDefined();
+  });
+
+  it("allows the clearance day when the clocks change inside the withdrawal", () => {
+    // Local noon, as the forms save it. 18 days of 24 hours from 1 March lands
+    // at 1 pm on the 19th where the clocks go forward on the 8th: held to the
+    // instant, noon on the 19th would still be refused.
+    const march = health({ date: new Date(2026, 2, 1, 12) });
+
+    expect(deliveryRefusal([march], id(2), new Date(2026, 2, 18, 12))).toBeDefined();
+    expect(deliveryRefusal([march], id(2), new Date(2026, 2, 19, 12))).toBeUndefined();
+
+    // And the other way, where they go back on 1 November.
+    const october = health({ date: new Date(2026, 9, 25, 12) });
+    expect(deliveryRefusal([october], id(2), new Date(2026, 10, 11, 12))).toBeDefined();
+    expect(deliveryRefusal([october], id(2), new Date(2026, 10, 12, 12))).toBeUndefined();
+  });
+
+  it("counts calendar days from a treatment written just after midnight on a clock change", () => {
+    // Half past midnight on the day the clocks go back, one day of withdrawal:
+    // 24 hours on is 11:30 that same night, but she clears the next day.
+    const fallBack = health({ date: new Date(2026, 10, 1, 0, 30), withdrawalDays: 1 });
+    expect(deliveryRefusal([fallBack], id(2), new Date(2026, 10, 1, 12))?.daysRemaining).toBe(1);
+    expect(deliveryRefusal([fallBack], id(2), new Date(2026, 10, 2, 12))).toBeUndefined();
+
+    // Late on the night before they go forward: 24 hours on is half past
+    // midnight two days later, but she clears the very next day.
+    const springForward = health({ date: new Date(2026, 2, 7, 23, 30), withdrawalDays: 1 });
+    expect(deliveryRefusal([springForward], id(2), new Date(2026, 2, 7, 12))).toBeDefined();
+    expect(deliveryRefusal([springForward], id(2), new Date(2026, 2, 8, 12))).toBeUndefined();
+  });
+
+  it("is held to the day whatever the time of day either was written at", () => {
+    const morning = health({ date: new Date(2026, 7, 1, 6, 30) });
+
+    expect(deliveryRefusal([morning], id(2), new Date(2026, 7, 18, 23, 0))).toBeDefined();
+    expect(deliveryRefusal([morning], id(2), new Date(2026, 7, 19, 0, 5))).toBeUndefined();
+    // Treated in the evening, delivered that morning: the same day counts.
+    const evening = health({ date: new Date(2026, 7, 1, 19) });
+    expect(deliveryRefusal([evening], id(2), new Date(2026, 7, 1, 8))).toBeDefined();
+  });
+});
+
 describe("boosterDue", () => {
   const shot = health({
     id: id(10),
@@ -218,6 +301,41 @@ describe("healthRecordSchema", () => {
       boosterDueOn: new Date("2026-07-01"),
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("what a treatment has to say (CATTLE-R7)", () => {
+  const issues = (over: Partial<HealthRecord>) => {
+    const parsed = healthRecordSchema.safeParse(health(over));
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join("."));
+  };
+
+  it("refuses a treatment, a vaccination or a worming that names no product", () => {
+    for (const type of ["treatment", "vaccination", "deworming"] as const) {
+      expect(needsProduct(type)).toBe(true);
+      expect(issues({ type, product: undefined })).toEqual(["product"]);
+      expect(issues({ type, product: "   " })).toEqual(["product"]);
+    }
+  });
+
+  it("asks no product of an exam, an injury, a trim or a float", () => {
+    for (const type of ["exam", "injury", "farrier", "dental"] as const) {
+      expect(needsProduct(type)).toBe(false);
+      expect(issues({ type, product: undefined, withdrawalDays: undefined })).toEqual([]);
+    }
+  });
+
+  it("refuses a dose of nothing, and keeps a real one with its unit", () => {
+    expect(issues({ dose: quantity(0, "ml") })).toEqual(["dose"]);
+    expect(issues({ dose: quantity(-2, "ml") })).toEqual(["dose"]);
+
+    const parsed = healthRecordSchema.parse(health({ dose: quantity(6, "ml") }));
+    expect(parsed.dose).toEqual({ amount: 6, unit: "ml" });
+  });
+
+  it("keeps the lot off the bottle", () => {
+    const parsed = healthRecordSchema.parse(health({ lotNumber: "A1234" }));
+    expect(parsed.lotNumber).toBe("A1234");
   });
 });
 

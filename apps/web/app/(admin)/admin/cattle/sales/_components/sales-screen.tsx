@@ -40,10 +40,9 @@ import {
 import {
   acquisitionRecordSchema,
   animalProfitAndLoss,
-  animalsUnderWithdrawal,
+  deliveryRefusal,
   dressingPercentage,
   herdRollup,
-  isClearForSale,
   netSaleProceeds,
   processingRecordSchema,
   saleRecordSchema,
@@ -138,7 +137,6 @@ export function SalesScreen({
   /** Whether the current tab's form panel is open. */
   const [adding, setAdding] = useState(false);
 
-  const now = new Date();
   // Every animal on the place, for reading a record back. One Animal model
   // serves every species (§2), so a row written before an animal changed hands
   // still finds its name here whatever it is.
@@ -295,7 +293,7 @@ export function SalesScreen({
             ) : active === "acquisitions" ? (
               <AcquisitionsTab {...shared} acquisitions={acquisitions} />
             ) : (
-              <ProcessingTab {...shared} processing={processing} health={health} now={now} />
+              <ProcessingTab {...shared} processing={processing} health={health} />
             )
           }
         </Tabs>
@@ -738,16 +736,15 @@ function AcquisitionsTab({
  * The withdrawal gate here is the serious one. A sale can be to another
  * producer; delivery to a processor is the food chain by definition, and an
  * animal delivered inside a withdrawal is a residue violation rather than a
- * data-quality annoyance. The override exists because custom-exempt harvest
- * for the owner's own freezer is a real case — but it is typed, not ticked,
- * and what gets typed goes on the record.
+ * data-quality annoyance. So there is no override (the owner, 2026-12-10):
+ * the rule is `deliveryRefusal` in the cattle module, judged on the delivery
+ * day, and the only way past it is a day on or after she clears.
  */
 function ProcessingTab({
   cattle,
   processing,
   health,
   byId,
-  now,
   propertyId,
   actorId,
   open,
@@ -755,7 +752,6 @@ function ProcessingTab({
 }: PanelProps & {
   readonly processing: readonly ProcessingRecord[];
   readonly health: readonly HealthRecord[];
-  readonly now: Date;
 }) {
   const label = useAnimalLabel(propertyId);
   const formId = useId();
@@ -774,17 +770,17 @@ function ProcessingTab({
   const [live, setLive] = useState("");
   const [hanging, setHanging] = useState("");
   const [cost, setCost] = useState("");
-  const [override, setOverride] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
   const chosen = cattle.find((entry) => entry.id === animalId);
-  const clear = animalId === "" || isClearForSale(health, animalId as Ulid, now);
-  const withdrawal =
-    animalId === ""
+  const who = chosen === undefined ? "That animal" : label(chosen);
+  // Held to the day typed in the form, not to today.
+  const deliveredOn = delivered === "" ? undefined : new Date(`${delivered}T12:00:00`);
+  const refusal =
+    animalId === "" || deliveredOn === undefined
       ? undefined
-      : animalsUnderWithdrawal(health, now).find((entry) => entry.animalId === animalId);
-  const blocked = !clear && override.trim() === "";
+      : deliveryRefusal(health, animalId as Ulid, deliveredOn);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -794,9 +790,9 @@ function ProcessingTab({
       setError("Choose the animal");
       return;
     }
-    if (blocked) {
+    if (refusal !== undefined) {
       setError(
-        `${chosen === undefined ? "That animal" : label(chosen)} is under withdrawal and must not enter the food chain until ${formatDate(withdrawal?.clearsOn)}.`,
+        `${who} is under withdrawal and must not enter the food chain before ${formatDate(refusal.clearsOn)}.`,
       );
       return;
     }
@@ -805,16 +801,11 @@ function ProcessingTab({
     try {
       const result = await api.create({
         animalId: animalId as Ulid,
-        deliveredOn: new Date(`${delivered}T12:00:00`),
+        deliveredOn: deliveredOn ?? new Date(`${delivered}T12:00:00`),
         ...(live === "" ? {} : { liveScaleWeightLb: Number(live) }),
         ...(hanging === "" ? {} : { hangingWeightLb: Number(hanging) }),
         ...(cost === "" ? {} : { processingCost: fromDollars(Number(cost)) }),
         cutLines: [],
-        ...(clear
-          ? {}
-          : {
-              notes: `Delivered under withdrawal (clears ${formatDate(withdrawal?.clearsOn)}). ${override.trim()}`,
-            }),
       } as never);
 
       if (!result.ok) {
@@ -829,11 +820,7 @@ function ProcessingTab({
       setLive("");
       setHanging("");
       setCost("");
-      setOverride("");
-      show({
-        message: clear ? "Delivery recorded" : "Delivery recorded under a withdrawal override",
-        tone: clear ? "success" : "warning",
-      });
+      show({ message: "Delivery recorded", tone: "success" });
     } finally {
       setBusy(false);
     }
@@ -918,8 +905,8 @@ function ProcessingTab({
             <PanelFooter
               formId={formId}
               busy={busy}
-              disabled={blocked}
-              label={clear ? "Record delivery" : "Record delivery under override"}
+              disabled={refusal !== undefined}
+              label="Record delivery"
               onClose={onClose}
             />
           }
@@ -938,27 +925,12 @@ function ProcessingTab({
                 .filter((entry) => entry.status === "active")
                 .map((entry) => ({
                   value: entry.id,
-                  label: `${label(entry)}${isClearForSale(health, entry.id, now) ? "" : " · under withdrawal"}`,
+                  // Judged on the day in the form, as the save is: a label
+                  // for today would contradict a delivery booked for after she clears.
+                  label: `${label(entry)}${deliveredOn === undefined || deliveryRefusal(health, entry.id, deliveredOn) === undefined ? "" : " · under withdrawal that day"}`,
                 }))}
               required
             />
-
-            {clear ? null : (
-              <Callout
-                tone="danger"
-                title={`${chosen === undefined ? "That animal" : label(chosen)} is under withdrawal until ${formatDate(withdrawal?.clearsOn)}`}
-              >
-                <div className="flex flex-col gap-density pt-2">
-                  <p>Delivering it now is a residue violation, not a paperwork problem.</p>
-                  <TextInput
-                    label="If you are doing this anyway, say why"
-                    hint="Goes on the record — for custom-exempt harvest for your own freezer."
-                    value={override}
-                    onChange={(event) => setOverride(event.target.value)}
-                  />
-                </div>
-              </Callout>
-            )}
 
             <TextInput
               label="Delivered"
@@ -967,6 +939,21 @@ function ProcessingTab({
               onChange={(event) => setDelivered(event.target.value)}
               required
             />
+
+            {refusal === undefined ? null : (
+              // Under the date it is judged on, and the reason the button is off.
+              <Callout
+                tone="danger"
+                title={`${who} is under withdrawal until ${formatDate(refusal.clearsOn)}`}
+              >
+                <p>
+                  {refusal.product === undefined ? "" : `${refusal.product}. `}A delivery to the
+                  processor is the food chain, so it cannot be recorded for a day before then.
+                  Nothing overrides this. Pick a delivery day on or after{" "}
+                  {formatDate(refusal.clearsOn)}.
+                </p>
+              </Callout>
+            )}
             <TextInput
               label="Live weight (lb)"
               type="number"

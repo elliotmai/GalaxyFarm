@@ -32,7 +32,13 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
-import { expiringSoon, isExpired, type MedInventory } from "@galaxy-farm/module-cattle";
+import {
+  cattleOwingOfficialTag,
+  expiringSoon,
+  isExpired,
+  type MedInventory,
+} from "@galaxy-farm/module-cattle";
+import type { ProgramEnrollment } from "@galaxy-farm/module-business";
 
 import { AfterMount } from "@/lib/device-clock";
 
@@ -50,6 +56,7 @@ import {
 } from "@/app/(admin)/admin/_components/chores-card";
 import { Tally } from "@/app/_components/tally";
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
+import { officialTagNeed } from "@/app/(admin)/admin/_components/official-tag-need";
 import {
   BreedingGroupEntry,
   breedingNeeds,
@@ -501,6 +508,13 @@ function Today({
   // rows it adds to "Needs you" (see breeding-group-card.tsx).
   const breeding = useGroup(propertyId, actorId, undefined);
   const medicines = useRecords<MedInventory>("medInventory", { propertyId });
+  // The show string, because a shown animal is owed an official eartag at any age.
+  const enrollments = useRecords<ProgramEnrollment>("programEnrollments", { propertyId });
+  const shownIds = new Set(
+    enrollments.records
+      .filter((entry) => entry.active && entry.endedOn === undefined)
+      .map((entry) => entry.animalId),
+  );
   const hay = useHayProjection(propertyId, now);
   const due = dueNeeds(useDueList(propertyId, now));
   const sync = useSync();
@@ -532,6 +546,8 @@ function Today({
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
+    // Last: owed before she next crosses a state line, not today.
+    officialTagNeed(cattleOwingOfficialTag(animals, now, shownIds), label),
   ].filter((need): need is Need => need !== undefined);
 
   // With nothing owed, one small line says what was checked. Covers are named
@@ -546,6 +562,7 @@ function Today({
     "changes",
     "calving",
     "weaning",
+    "official eartags",
     coversFine(jobs),
   ].filter((part): part is string => part !== undefined);
   const lateCount = chores.sheet.filter(

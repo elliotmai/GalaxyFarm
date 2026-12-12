@@ -190,6 +190,11 @@ export const animals = pgTable(
     tagColor: text("tag_color"),
     secondTag: text("second_tag"),
     secondTagColor: text("second_tag_color"),
+    /** Official eartag, calfhood tag, tattoo: one of each kind (0070). */
+    identifiers:
+      jsonb("identifiers").$type<
+        { kind: string; value: string; checkedOn?: string | undefined }[]
+      >(),
     /** Required on every add and edit since 0054; older rows may be blank. */
     color: text("color"),
     /** Brands, build, markings: the physical identifier of the herd key. */
@@ -493,6 +498,7 @@ export const healthRecords = pgTable(
     type: text("type").notNull(),
     date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
     product: text("product"),
+    lotNumber: text("lot_number"),
     medInventoryId: text("med_inventory_id"),
     dose: jsonb("dose").$type<{ amount: number; unit: string }>(),
     route: text("route"),

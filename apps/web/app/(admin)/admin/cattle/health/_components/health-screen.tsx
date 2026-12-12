@@ -22,7 +22,7 @@ import {
   useHashTab,
   faceOf,
 } from "@galaxy-farm/ui";
-import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
+import { type Animal, type AnimalLabel, type Ulid, type Unit } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   boosterDue,
@@ -32,6 +32,7 @@ import {
   isExpired,
   isUnderWithdrawal,
   medInventorySchema,
+  needsProduct,
   ROUTES,
   withdrawalEndDate,
   type AdministrationRoute,
@@ -50,6 +51,9 @@ import {
   ScreenHeader,
 } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { animalHref } from "@/lib/animal-slug";
+import { csvFilename, downloadCsv, toCsv } from "@/lib/csv";
+import { treatmentColumns } from "@/lib/treatment-export";
+import { DOSE_UNITS } from "@/lib/dose-units";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { toDateInput } from "@/lib/date-input";
@@ -270,7 +274,26 @@ export function HealthScreen({
           </Section>
         )}
 
-        <Section title="Treatments">
+        <Section
+          title="Treatments"
+          {...(shown.length === 0
+            ? {}
+            : {
+                // The rows on screen, so a filter is also what gets exported.
+                actions: (
+                  <Button
+                    onClick={() =>
+                      downloadCsv(
+                        csvFilename("Treatments", now),
+                        toCsv(treatmentColumns(nameOf), shown),
+                      )
+                    }
+                  >
+                    Export CSV
+                  </Button>
+                ),
+              })}
+        >
           <ChipRow label="Show">
             {(Object.keys(FILTERS) as Filter[]).map((key) => (
               <Chip
@@ -328,6 +351,7 @@ export function HealthScreen({
                     line={facts(
                       kindLabel(record.type),
                       record.product,
+                      record.dose !== undefined && `${record.dose.amount} ${record.dose.unit}`,
                       formatDate(record.date),
                       record.administeredBy,
                       ends !== undefined && !under && `cleared ${formatDate(ends)}`,
@@ -450,6 +474,15 @@ function AddHealth({
   const [type, setType] = useState<HealthRecordType>(editing?.type ?? "vaccination");
   const [medId, setMedId] = useState(editing?.medInventoryId ?? lastUsed?.medInventoryId ?? "");
   const [product, setProduct] = useState(editing?.product ?? lastUsed?.product ?? "");
+  // The lot is the bottle's: a new entry starts from the bottle it defaults
+  // to, never from the last treatment's lot.
+  const [lot, setLot] = useState(
+    () =>
+      editing?.lotNumber ??
+      (editing === undefined
+        ? (meds.find((entry) => entry.id === lastUsed?.medInventoryId)?.lotNumber ?? "")
+        : ""),
+  );
   const [route, setRoute] = useState<AdministrationRoute>(
     editing?.route ?? lastUsed?.route ?? "subcutaneous",
   );
@@ -457,13 +490,16 @@ function AddHealth({
   const [withdrawal, setWithdrawal] = useState(
     editing?.withdrawalDays === undefined ? "" : String(editing.withdrawalDays),
   );
-  const [dose, setDose] = useState("");
+  const [dose, setDose] = useState(editing?.dose === undefined ? "" : String(editing.dose.amount));
+  const [looseUnit, setLooseUnit] = useState<Unit>(editing?.dose?.unit ?? "ml");
   const [by, setBy] = useState(editing?.administeredBy ?? "");
   const [booster, setBooster] = useState(
     editing?.boosterDueOn === undefined ? "" : editing.boosterDueOn.toISOString().slice(0, 10),
   );
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
+  // What the record's own rules refused, said on the field it is about.
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
   // The bottle the farmer has been warned is out of date. Pressing record again
   // with the same bottle keeps it; choosing another asks again.
@@ -474,10 +510,20 @@ function AddHealth({
     const med = meds.find((entry) => entry.id === id);
     if (med === undefined) return;
     setProduct(med.product);
+    setLot(med.lotNumber ?? "");
     if (med.defaultWithdrawalDays !== undefined) setWithdrawal(String(med.defaultWithdrawalDays));
   }
 
   const chosenMed = meds.find((entry) => entry.id === medId);
+  // A bottle from the fridge is counted in its own unit; anything else says its own.
+  // A record corrected against the same bottle keeps the unit it was written
+  // with: the bottle may have been recounted in another unit since.
+  const doseUnit =
+    chosenMed === undefined
+      ? looseUnit
+      : editing?.dose !== undefined && editing.medInventoryId === chosenMed.id
+        ? editing.dose.unit
+        : chosenMed.onHand.unit;
 
   // Shown before saving, because the clearance date is the point of the record
   // and a mistyped withdrawal is invisible until somebody tries to sell her.
@@ -489,6 +535,7 @@ function AddHealth({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+    setFieldErrors({});
 
     if (animalId === "") {
       setError("Choose the animal");
@@ -541,7 +588,10 @@ function AddHealth({
         type,
         date: new Date(`${date}T12:00:00`),
         product: product.trim() === "" ? undefined : product.trim(),
+        lotNumber: lot.trim() === "" ? undefined : lot.trim(),
         medInventoryId: medId === "" ? undefined : (medId as Ulid),
+        // Kept on the record (CATTLE-R7), whether or not it came out of the fridge.
+        dose: dose.trim() === "" ? undefined : { amount: Number(dose), unit: doseUnit },
         route,
         administeredBy: by.trim() === "" ? undefined : by.trim(),
         withdrawalDays: withdrawal === "" ? undefined : Number(withdrawal),
@@ -555,11 +605,27 @@ function AddHealth({
           : await api.update(editing.id, payload as Partial<HealthRecord>);
 
       if (!result.ok) {
-        setError(
-          result.error.kind === "validation"
-            ? humanizeValidationMessage(result.error.issues[0]?.message ?? "That is not valid")
-            : "Could not save that",
-        );
+        if (result.error.kind !== "validation") {
+          setError("Could not save that");
+          return;
+        }
+        // On the field when the field is on this form, under it when not.
+        const onField: Record<string, string> = {};
+        for (const issue of result.error.issues) {
+          const field = String(issue.path[0]);
+          if (field === "product" || field === "dose") {
+            onField[field] ??= humanizeValidationMessage(issue.message);
+          }
+        }
+        setFieldErrors(onField);
+        // Anything refused about a field with no slot of its own is said under
+        // the form, with the field errors and not instead of them.
+        const other = result.error.issues.find((issue) => {
+          const field = String(issue.path[0]);
+          return field !== "product" && field !== "dose";
+        });
+        if (other !== undefined) setError(humanizeValidationMessage(other.message));
+        else if (Object.keys(onField).length === 0) setError("That is not valid");
         return;
       }
 
@@ -673,8 +739,17 @@ function AddHealth({
         />
         <TextInput
           label="Product"
+          hint="What was given: the name on the bottle."
+          required={needsProduct(type)}
           value={product}
+          error={fieldErrors["product"]}
           onChange={(event) => setProduct(event.target.value)}
+        />
+        <TextInput
+          label="Lot"
+          hint="Off the bottle. A bottle from the fridge fills it in."
+          value={lot}
+          onChange={(event) => setLot(event.target.value)}
         />
         <Select
           label="Route"
@@ -683,10 +758,10 @@ function AddHealth({
           options={toOptions(ROUTES)}
         />
         <TextInput
-          label={chosenMed === undefined ? "Dose" : `Dose (${chosenMed.onHand.unit})`}
+          label={chosenMed === undefined ? "Dose" : `Dose (${doseUnit})`}
           hint={
             editing !== undefined
-              ? "An edit does not draw a second dose, or put the first back."
+              ? "Changing it corrects the record. It does not draw a second dose, or put the first back."
               : chosenMed === undefined
                 ? "Choose from the fridge to draw it out of stock."
                 : `Comes off the ${chosenMed.onHand.amount} ${chosenMed.onHand.unit} on hand.`
@@ -695,9 +770,25 @@ function AddHealth({
           inputMode="decimal"
           numeric
           value={dose}
-          disabled={editing !== undefined}
+          error={fieldErrors["dose"]}
           onChange={(event) => setDose(event.target.value)}
         />
+        {/* Only a loose dose needs its unit asked for; a bottle counts in its own. */}
+        {chosenMed === undefined ? (
+          <Select
+            label="Dose unit"
+            value={looseUnit}
+            onChange={(event) => setLooseUnit(event.target.value as Unit)}
+            // A record keeps the unit it was written with, whatever it was:
+            // left out of the list, the box would show the first unit while
+            // the save kept the old one.
+            options={
+              DOSE_UNITS.some((unit) => unit.value === looseUnit)
+                ? DOSE_UNITS
+                : [...DOSE_UNITS, { value: looseUnit, label: looseUnit }]
+            }
+          />
+        ) : null}
         <TextInput
           label="Withdrawal (days)"
           hint="Copied from the label. Blank means none."

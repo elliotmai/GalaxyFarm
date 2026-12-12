@@ -107,6 +107,7 @@ import {
 } from "@/app/(admin)/admin/cattle/[id]/_components/animal-tabs";
 import { HerdPanels } from "@/app/(admin)/admin/cattle/[id]/_components/herd-panels";
 import { GeneticsPanel } from "@/app/(admin)/admin/cattle/[id]/_components/genetics-panel";
+import { OfficialIdSection } from "@/app/(admin)/admin/cattle/[id]/_components/official-id-section";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import { CATTLE_SECTION_SEGMENTS, animalHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { compositionLookup, compositionOfAnimal } from "@/lib/composition";
@@ -714,6 +715,7 @@ function Deeper({
       return (
         <div className="flex flex-col gap-density">
           {papers}
+          <OfficialIdSection animal={animal} propertyId={propertyId} actorId={actorId} />
           <Registrations
             animal={animal}
             profile={profile}
