@@ -264,7 +264,8 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   // the beds and what is in them, the seed box, the pantry, then the drawing.
   "/admin/garden": [
     { href: "/admin/garden", label: "Today" },
-    { href: "/admin/garden/plantings", label: "Beds" },
+    // `owns`: a bed's own page sits under Beds, so its way up reads "Beds".
+    { href: "/admin/garden/plantings", label: "Beds", owns: ["/admin/garden/bed/"] },
     { href: "/admin/garden/seeds", label: "Seeds" },
     { href: "/admin/garden/harvest", label: "Pantry" },
     { href: "/admin/garden/layout", label: "Layout" },

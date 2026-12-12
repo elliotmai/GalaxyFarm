@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
@@ -61,6 +62,8 @@ export interface LandRowProps {
   readonly chip?: RowChip | undefined;
   /** What tapping the row does — nearly always opening the editor. */
   readonly onOpen?: () => void;
+  /** The record's own page, where it has one: the row is then a link to it. */
+  readonly href?: string;
   /** The accessible name for that, when the title alone does not say it. */
   readonly openLabel?: string;
   /** One quick action beside the row: the one-tap toggle a panel keeps. */
@@ -76,7 +79,16 @@ export interface LandRowProps {
  * opens the record. The quick action sits beside it rather than inside — a
  * button nested in a button is two targets the browser has to guess between.
  */
-export function LandRow({ title, line, chip, onOpen, openLabel, action, quiet }: LandRowProps) {
+export function LandRow({
+  title,
+  line,
+  chip,
+  onOpen,
+  href,
+  openLabel,
+  action,
+  quiet,
+}: LandRowProps) {
   const face = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -99,7 +111,15 @@ export function LandRow({ title, line, chip, onOpen, openLabel, action, quiet }:
 
   return (
     <li className="flex items-center bg-panel">
-      {onOpen === undefined ? (
+      {href !== undefined ? (
+        <Link
+          href={href}
+          aria-label={openLabel}
+          className={`${faceClass} hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
+        >
+          {face}
+        </Link>
+      ) : onOpen === undefined ? (
         <div className={faceClass}>{face}</div>
       ) : (
         <button

@@ -23,6 +23,7 @@ import {
   headOf,
   hereSince,
   jobsHere,
+  placeHref,
   withInside,
   type Head,
   type JobsHere,
@@ -37,8 +38,7 @@ import type { Places } from "./use-places";
  * the buttons that act on everybody there at once.
  */
 
-/** A place's own page. The address carries the id and nothing else. */
-export const placeHref = (id: Ulid) => `/admin/farm/${id}`;
+export { placeHref };
 
 const shortDay = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" });

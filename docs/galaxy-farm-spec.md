@@ -477,8 +477,10 @@ Route: `/admin/supplies`. Builds in Phase 2.
                                 QuickBooks by hand (drafts only; nothing is sent)
 
 /admin/cattle                   herd list
-/admin/cattle/[id]              profile tabs: overview · pedigree · breeding · health ·
-                                weights · feeding · finance · photos
+/admin/cattle/[id]              one animal (decision 85): news · story · details chips
+                                (pedigree · registrations · genetics · money · details ·
+                                weights · breeding · photos) · where · what happened ·
+                                coming up · history
 /admin/cattle/group             breeding group: today's catch list, heats, owners and their cattle, feeding, breeder's link
 /admin/cattle/breeding          heat log, sync protocols, semen tank, breedings, preg checks
 /admin/cattle/calving
@@ -500,8 +502,9 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/chickens/flock           Chickens: every flock and bird kept by name, on the species-page
                                 shape (decision 44); add a flock
 /admin/chickens/headcount       the flocks' headcount log and the losses line
-/admin/chickens/flock/[id]      one flock, by name: headcount, eggs this week, coop chores,
-                                one history (headcount · eggs · notes), photos, details
+/admin/chickens/flock/[id]      one flock, by name, on the one-animal shape (decision 85):
+                                count and today's eggs, where, what happened, eggs this
+                                week, coop chores, one history, photos, details
 /admin/chickens/eggs            logs + trends
 /admin/chickens/coop            the coop's RFID readers, live from Hive: who is on a nest, who is
                                 probably in or out, a week of each hen's visits, tags, reader health
@@ -509,7 +512,11 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/garden/layout            visual designer (beds/rows, rotation warnings); a bed's row opens
                                 its record under plantings ?tab=beds&bed=
 /admin/garden/plantings         + beds, care logs, season plan; ?tab=beds|care|plan opens a tab,
-                                ?bed=<id> opens that bed's editor
+                                ?bed=<id> opens that bed's editor, ?plantIn=<id> a new
+                                planting on that bed
+/admin/garden/bed/[id]          one garden bed, on the one-animal shape (decision 85): what is
+                                growing and what is ready, where it is, watered · planted ·
+                                picked · weeded · fed, what is ripening, one history
 /admin/garden/seeds             seed box · crops & varieties, with plant search (§5.5) — names
                                 come from the built-in table and GET api/plants/search?q=
                                 (built-in + GBIF, cached, session-checked); how a pick
@@ -523,13 +530,15 @@ Route: `/admin/supplies`. Builds in Phase 2.
 /admin/pets/cats/care           Cat care: the cats' vet visits, medicine and rations (decision 46)
 /admin/pets/reptiles            Reptiles, on the species-page shape; add a gecko (decision 48)
 /admin/pets/reptiles/care       Reptile care: vet visits, medicine and feeding (decision 48)
-/admin/pets/[id]                one pet: what a sitter needs (handling, food, medicine)
-                                first, then shot · medicine · worming · vet · ration · note ·
-                                photo, coming up, one history, photos; slug per lib/animal-slug
+/admin/pets/[id]                one pet, on the one-animal shape (decision 85): what a
+                                sitter needs (handling, food, medicine) first, then what
+                                happened (the care due next leads), coming up, one history,
+                                photos; slug per lib/animal-slug
 /admin/horses                   Horses, on the species-page shape (decision 44); add a horse
 /admin/horses/roadmap           horse goals and purchases planned (active)
-/admin/horses/[id]              one horse: move · note · photo · edit, coming up, one history,
-                                photos; its slug steps around the section's own views
+/admin/horses/[id]              one horse, on the one-animal shape (decision 85): Farrier
+                                leads, coming up, one history, photos; its slug steps
+                                around the section's own views
 /admin/horses/pens              shell — which horse is in which trap
 /admin/horses/feeding           shell — rations, and what a horse costs to keep
 /admin/horses/breeding          shell — covers, foaling dates, what a cross was for
@@ -854,3 +863,5 @@ The point of expressing §4.1 and §4.5 as *executable* checks rather than prose
 83. **Animals: the species switch always shows, the tags stand by place, and a customer's cow wears her owner's color** (§8, amends 45, builds on 80 and 81; look stage K3, 2026-12-11). The title menu of decision 45 is now a row of cells that is always showing on every animal page: Cattle, Horses, Chickens, Pets and All, each with how many are on the farm. Dogs, cats and reptiles share the Pets cell, and a pet page spells them out in a second row. The Animals tab still reopens the species looked at last. Under the switch is a search box that is always showing, then three buttons on the cattle page: All, Ours and Customers', each with its count. The page opens on All. Cattle are drawn as ear tags grouped by the pen or pasture they stand in (an outdoor place before a stall), then those off the farm, those with no pen or pasture, and those that have left. Our own lead with the name, with the tag number small under it. A customer's cow leads with her tag number, and a band under the tag carries the owner's last name on the owner's color. That color is worked out from the owner's record, so it is the same on every screen and two owners here together do not share one; the tag keeps its own color. A strip along the bottom of a tag says the one thing that is up: a withdrawal, a handling warning, a calving due, or that she has left. A list and the papers table are the other two views of the same herd. Flocks and pets are tiles in the same grid: a flock by its head count, a pet by its face.
 
 84. **Places: the plan gets its own tab, every place its own page** (§8, builds on 83; look stage K4, 2026-12-11). The Places tab (`/admin/farm`) opens on the plan of the farm, larger than on Today, with a head count written on every pasture, pen, stall and coop; a count turns red where a job is late, and a 0 or a name is left off where pens crowd each other. Tapping a place on the plan opens it under the plan: its jobs, who is standing there as ear tags, one button to log for all of them, and a link to its own page. The place picked is kept in the address, so Back from a cow returns to it. Under the plan every place is a line, the ones with no outline too: places with no area first, then each area with the pens in it, then places away from the farm; a barn's stalls are set in under it. A line says how many are there, or Empty, or how many beds; what is late or still to do; and the handling level when it is 3 or more. Then the machines still on the books, with one that is down or overdue for service first, since a machine has no place on file. Then the rest of what the place runs on (pastures and pens, feed and supplies, equipment, the garden, money). A place has its own page (`/admin/farm/[id]`), in this order: a small plan showing where it is; its jobs, yesterday's leftover first; who is there now; one log for everyone there (Collect eggs for a coop), and Move in or out; the beds in a garden with what is growing in each; the places inside it; and what happened there lately (moves in and out by the day, pasture care, each finished job once, the last egg count). An empty place offers Move animals in, which opens the Log's move with that place already picked. Stock is counted by the head (cattle and horses) and poultry by the bird; pets are not counted, and a pet's placement is not a placement (as on the map). A cow counts once, in the pasture or pen she stands in, not the stall she is shut in at night; a barn's count and jobs take in its stalls; an animal with no pen still counts in the total on the place. Today's small plan now opens Places, and Today's Around the place fold (cattle on the place, pens in use, a card for each pen) is gone: its counts and handling levels are on Places.
+
+85. **One animal's page: the news, her story, where she is, what happened, what's coming, her history** (§8, builds on 80, 81 and 84; look stage K5, CATTLE-R32, 2026-12-11). A cow's page (`/admin/cattle/[id]`) reads top to bottom in one order. A navy block holds her tag or initial, her name, whose she is when she is a customer's ("Belongs to" and the owner), Edit, and one line of news when there is any: that she died or left, then a withdrawal she is under, then a calving due, then care that is due or late. Having no pen is not news, and neither is boarding. A handling level of 4 or 5 is the chip beside her name, with its notes under it. Under the block her story is a few sentences: her age and class, her breed makeup (the first three parts, then "among others"), her dam and sire by name, her last heat or her due date, her last calf, her last weight. Then her coat. Then her details as chips that stay closed until one is tapped, and the one open is kept in the address: Pedigree, Registrations, Genetics, Money, Details, Weights, Breeding, Photos. Then where she is: a small plan with her place marked, the place's name linking to its page, since when, and Move her. Then "What happened?": five buttons and More, the likely one first and filled navy (In heat for an open cow or heifer, Calved for a bred one, Weighed for a calf, Fertility test for a bull, Treated otherwise), each opening the Log with her picked. Then Coming up, then History as one line with a dot for each entry, the first twelve and Show all. A horse, a pet, a flock, a machine and a garden bed take the same shape in their own words. A horse leads with Farrier, and its news is the farrier coming due or late. A pet leads with whichever care is due next; its news is care that is late, then no feeding plan, then that it is on medication. A flock's badge is its count, its news is today's eggs, its story the count and the breeds, and Move them opens the move form. A machine's news is that it is down, sold or retired, then a service overdue, then its meter; its ledgers (Meters, Maintenance, Service log, Fuel, Details) are the chips; its buttons are Meter read, Serviced and Fueled, with Serviced first when a service is overdue; its history is every reading, service and fill in one line. The machine page's tabs, its large meter number and its overdue list are gone: the news line, Coming up and the chips carry what they showed, and the meter is said in the story when something else is the news. A garden bed has a page of its own (`/admin/garden/bed/[id]`), reached from the beds list and from the garden's place page: its news is that it is switched off, then what is ready to pick, then two crops that should not share it, then Empty, else how many are growing; its story is its kind and size, what is growing and how full it is, and when it was last watered; its place is the garden it is in, with no move; Watered, Weeded, Fed, Pests treated and Soil amended are one tap each, written for today with Undo, while Planted opens a new planting on that bed and Picked opens the harvest log; Picked leads once something is ripe, Watered otherwise; Coming up is what is ripening, by its expected day; its history is everything planted, done and picked there; What grew here and its details are the chips, and Edit opens the bed's editor on the beds list. Each of these pages waits for every table it reads from the device and then paints once, so nothing says "No pen or pasture" for a beat and nothing under it moves.

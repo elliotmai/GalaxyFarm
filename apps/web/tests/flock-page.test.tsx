@@ -31,6 +31,7 @@ const stored = vi.hoisted(() => ({
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
   useRecord: () => ({ record: undefined, loading: false }),
 }));
 
@@ -148,17 +149,29 @@ describe("the flock page", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "The big coop" })).toBeTruthy();
     // 18 to start, 4 taken: the count is derived, never typed.
-    expect(screen.getByText(/14 birds today/)).toBeTruthy();
-    expect(screen.getByText(/Hen house/)).toBeTruthy();
+    expect(document.querySelector("[data-animal-story]")?.textContent).toMatch(
+      /^14 birds today\. .+, kept since \w+ \d{4}\.$/,
+    );
+    // The name and the news in one navy block, the count where a cow has her tag.
+    const hero = document.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(hero.getAttribute("data-theme")).toBe("flying-iron");
+    expect(hero.querySelector("[data-animal-news]")?.textContent).toBe("No eggs collected today");
 
+    // Which coop, with Move them beside it.
+    const where = document.querySelector("[data-animal-where]") as HTMLElement;
+    expect(within(where).getByRole("link", { name: "Hen house" })).toBeTruthy();
+    expect(within(where).getByRole("button", { name: "Move them" })).toBeTruthy();
+
+    expect(screen.getByRole("heading", { level: 2, name: "What happened?" })).toBeTruthy();
     const actions = screen.getByRole("navigation", { name: "Log for this flock" });
-    expect(
-      within(actions)
-        .getByRole("link", { name: /Collect eggs/ })
-        .getAttribute("href"),
-    ).toBe(`/admin/log?kind=eggs&flock=${FLOCK.id}&from=%2Fadmin%2Fchickens%2Fflock%2F${FLOCK.id}`);
-    expect(within(actions).getByRole("button", { name: /Headcount/ })).toBeTruthy();
-    expect(within(actions).getByRole("button", { name: /Move/ })).toBeTruthy();
+    const eggs = within(actions).getByRole("link", { name: /Eggs collected/ });
+    expect(eggs.getAttribute("href")).toBe(
+      `/admin/log?kind=eggs&flock=${FLOCK.id}&from=%2Fadmin%2Fchickens%2Fflock%2F${FLOCK.id}`,
+    );
+    // Eggs lead, filled in, and nothing else is.
+    expect([...actions.querySelectorAll("[data-lead]")]).toEqual([eggs]);
+    expect(within(actions).getByRole("button", { name: /Count changed/ })).toBeTruthy();
+    expect(within(actions).getByRole("button", { name: /Moved/ })).toBeTruthy();
     expect(within(actions).getByRole("button", { name: /Note/ })).toBeTruthy();
     expect(within(actions).getByLabelText("Photo")).toBeTruthy();
     // Health records belong to animals; a flock has no treatment to write.
@@ -203,7 +216,7 @@ describe("the flock page", () => {
     const user = userEvent.setup();
     view();
 
-    await user.click(screen.getByRole("button", { name: /Headcount/ }));
+    await user.click(screen.getByRole("button", { name: /Count changed/ }));
     const panel = screen.getByRole("dialog");
     await user.selectOptions(within(panel).getByLabelText(/What happened/), "hatched");
     await user.clear(within(panel).getByLabelText(/How many/));
@@ -232,7 +245,9 @@ describe("the flock page", () => {
     const user = userEvent.setup();
     view();
 
-    await user.click(screen.getByRole("button", { name: /Move/ }));
+    // Beside the coop's name, where a cow's page has Move her.
+    const where = document.querySelector("[data-animal-where]") as HTMLElement;
+    await user.click(within(where).getByRole("button", { name: "Move them" }));
     const panel = screen.getByRole("dialog");
     await user.click(within(panel).getByRole("button", { name: "Move them" }));
 

@@ -57,11 +57,17 @@ function day(date: Date): string {
 }
 
 export function HerdPanels({
+  only,
   animal,
   animals,
   propertyId,
   actorId,
 }: {
+  /**
+   * Which part to draw. The color prompt sits near the top of her page, where
+   * it is seen; whose herd she is in and her notes sit under her history.
+   */
+  readonly only: "color" | "herd";
   readonly animal: Animal;
   readonly animals: readonly Animal[];
   readonly propertyId: Ulid;
@@ -80,11 +86,14 @@ export function HerdPanels({
   const ownerName = (id: Ulid | undefined) =>
     id === undefined ? "Ours" : (names.get(id) ?? "An owner not on file");
 
+  if (only === "color") {
+    return needsColor(animal) ? (
+      <ColorPrompt animal={animal} animals={animals} propertyId={propertyId} actorId={actorId} />
+    ) : null;
+  }
+
   return (
     <>
-      {needsColor(animal) ? (
-        <ColorPrompt animal={animal} animals={animals} propertyId={propertyId} actorId={actorId} />
-      ) : null}
       <OwnerSection
         animal={animal}
         animals={animals}

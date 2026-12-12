@@ -19,6 +19,7 @@ const stored = vi.hoisted(() => ({ current: {} as Record<string, readonly unknow
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
 }));
 
 /** Every write, with the store it went to. */
@@ -275,7 +276,8 @@ describe("Prices left blank", () => {
     machineWithHistory();
     wrap(<EquipmentScreen equipmentId={MACHINE} propertyId={PROPERTY} actorId={ACTOR} />);
 
-    await user.click(screen.getByRole("tab", { name: "Fuel" }));
+    // The fuel ledger is one tap from the top of the page.
+    await user.click(screen.getByRole("button", { name: "Fuel" }));
     await user.click(screen.getByRole("button", { name: "Record fill" }));
     const panel = screen.getByRole("dialog", { name: "Record a fill" });
     await user.type(within(panel).getByLabelText(/^Gallons/), "20");

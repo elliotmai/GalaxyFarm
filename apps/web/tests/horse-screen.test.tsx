@@ -24,6 +24,7 @@ const stored = vi.hoisted(() => ({
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
   useRecord: () => ({ record: undefined, loading: false }),
 }));
 
@@ -148,21 +149,67 @@ describe("the horse page", () => {
     wrap(<HorseScreen slug="juniper" propertyId={PROPERTY} actorId={ACTOR} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Juniper" })).toBeTruthy();
-    expect(screen.getByText(/Horse · Mare · .* · North Trap/)).toBeTruthy();
+    expect(document.querySelector("[data-animal-story]")?.textContent).toMatch(
+      /^\w+-year-old mare\.$/,
+    );
+
+    const where = document.querySelector("[data-animal-where]") as HTMLElement;
+    expect(within(where).getByRole("link", { name: "North Trap" }).getAttribute("href")).toBe(
+      `/admin/farm/${ZONE}`,
+    );
+    expect(within(where).getByRole("link", { name: "Move her" }).getAttribute("href")).toBe(
+      `/admin/log?kind=move&animals=${MARE.id}&from=%2Fadmin%2Fhorses%2Fjuniper`,
+    );
   });
 
-  it("opens the Log for a move and a note, closing back to this page", () => {
+  it("makes a farrier visit that is late the news", () => {
+    stored.current = {
+      ...stored.current,
+      healthRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5H01",
+          animalId: MARE.id,
+          type: "farrier",
+          date: new Date(Date.now() - 70 * 86_400_000),
+          boosterDueOn: new Date(Date.now() - 14 * 86_400_000),
+        },
+      ],
+    };
     wrap(<HorseScreen slug="juniper" propertyId={PROPERTY} actorId={ACTOR} />);
 
-    const actions = screen.getByRole("navigation", { name: "Record for this horse" });
+    const news = document.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toMatch(/^Farrier overdue/);
+    expect(news).toContain("was due");
+  });
+
+  it("shows six buttons, the farrier first, with a move and the camera under More", async () => {
+    const user = userEvent.setup();
+    wrap(<HorseScreen slug="juniper" propertyId={PROPERTY} actorId={ACTOR} />);
+
+    const actions = screen.getByRole("navigation", { name: "Log for this horse" });
+    const tiles = [...actions.querySelectorAll("a, button")];
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "Farrier",
+      "Shot",
+      "Wormed",
+      "Weighed",
+      "Note",
+      "More",
+    ]);
+    expect(tiles.filter((tile) => tile.hasAttribute("data-lead"))).toEqual([tiles[0]]);
+
     const from = "from=%2Fadmin%2Fhorses%2Fjuniper";
-    expect(within(actions).getByRole("link", { name: /Move/ }).getAttribute("href")).toBe(
-      `/admin/log?kind=move&animals=${MARE.id}&${from}`,
-    );
     expect(within(actions).getByRole("link", { name: /Note/ }).getAttribute("href")).toBe(
       `/admin/log?kind=note&animals=${MARE.id}&${from}`,
     );
-    expect(within(actions).getByLabelText("Photo")).toBeTruthy();
+
+    await user.click(within(actions).getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this horse" });
+    expect(within(more).getByRole("link", { name: /Moved/ }).getAttribute("href")).toBe(
+      `/admin/log?kind=move&animals=${MARE.id}&${from}`,
+    );
+    expect(within(more).getByRole("button", { name: /Dental/ })).toBeTruthy();
+    expect(within(more).getByLabelText("Photo")).toBeTruthy();
   });
 
   it("reads her moves and notes into one History, newest first", () => {

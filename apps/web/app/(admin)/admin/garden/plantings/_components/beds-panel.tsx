@@ -40,6 +40,7 @@ import {
   RowList,
   StatusLine,
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
+import { bedHref } from "@/lib/bed-story";
 import { byId } from "@/lib/garden";
 import { bedReport, fillLabel } from "@/lib/garden-plan";
 import { useMutations } from "@/lib/local/mutations";
@@ -345,7 +346,9 @@ export function BedsPanel({
                 <LandRow
                   key={bed.id}
                   title={bed.name}
-                  openLabel={`Edit ${bed.name}`}
+                  // The bed has a page of its own (look K5); its Edit comes back here.
+                  href={bedHref(bed.id)}
+                  openLabel={`Open ${bed.name}`}
                   line={lineFor(bed)}
                   chip={
                     !bed.active
@@ -355,7 +358,6 @@ export function BedsPanel({
                         : undefined
                   }
                   quiet={!bed.active}
-                  onOpen={() => startEdit(bed)}
                   action={
                     bed.active ? (
                       <RowAction

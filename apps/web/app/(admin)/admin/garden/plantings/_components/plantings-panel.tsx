@@ -120,6 +120,7 @@ export function PlantingsPanel({
   propertyId,
   actorId,
   focusedBedId,
+  startNew,
   openPlantingId,
   newVarietyId,
   onNeedsBeds,
@@ -134,6 +135,8 @@ export function PlantingsPanel({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly focusedBedId?: Ulid;
+  /** Open a new planting on arrival: a bed's page sent "Planted" here. */
+  readonly startNew?: boolean;
   /** Open this planting's editor on arrival — Up next's "Planted" with no bed yet. */
   readonly openPlantingId?: Ulid;
   /** Start a new planting of this variety on arrival — Up next's "Sow more". */
@@ -342,6 +345,9 @@ export function PlantingsPanel({
           ? current
           : { ...current, status: "growing", plantedOn: dateInputValue(new Date()) },
       );
+    } else if (startNew === true) {
+      arrived.current = true;
+      startCreate();
     } else if (newVarietyId !== undefined) {
       arrived.current = true;
       startCreate();

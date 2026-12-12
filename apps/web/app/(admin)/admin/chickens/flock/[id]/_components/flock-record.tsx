@@ -35,6 +35,14 @@ import {
   type FlockAdjustment,
 } from "@galaxy-farm/module-poultry";
 
+import {
+  AnimalHeader,
+  AnimalStory,
+  HeroEdit,
+  HistorySection,
+  WhereBlock,
+  type TimelineRow,
+} from "@/app/(admin)/_components/animal-page";
 import { Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { CoopDoorLine } from "@/app/(admin)/admin/chickens/coop/_components/coop-door-line";
@@ -60,21 +68,23 @@ import {
 import { RecordChange } from "@/app/(admin)/admin/chickens/flock/_components/headcount-panel";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
+import { THEY, type AnimalNews } from "@/lib/animal-story";
 import { animalTitle } from "@/lib/animal-slug";
 import { birdsOfFlock, flockHref, resolveFlockSlug } from "@/lib/flock-slug";
 import { useMutations } from "@/lib/local/mutations";
-import { useRecords } from "@/lib/local/use-records";
+import type { LocalStoreName } from "@/lib/local/store";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
 
 /**
  * One flock (spec §7 `/admin/chickens/flock/[id]`, §5.4; the cow page's V2).
  *
- * Read top to bottom it answers what the cow's page does: which birds these
- * are, what do I want to record about them, what is coming, how are they
- * laying, and what has happened. The top is the flock's row opened — the
- * count in the badge, the name, one line — then the big buttons, then
- * "Coming up" when the coop has chores on it, a week of eggs, the birds kept
- * by name, one History newest first, the photos, and the flock's fields behind
- * one disclosure where the editor and delete live.
+ * Read top to bottom it answers what the cow's page does (look K5): which
+ * birds these are and the news, in one navy block with the count where a cow
+ * has her tag; a sentence about them; which coop, with Move them beside it;
+ * what happened, eggs first; "Coming up" when the coop has chores on it; a
+ * week of eggs; the birds kept by name; one History as a line, newest first;
+ * the photos; and the flock's fields behind one disclosure where the editor
+ * and delete live.
  *
  * The headcount is never a field here either (§4.5). It is the opening count
  * plus the log, worked out as of tonight, and the History carries every entry
@@ -84,12 +94,20 @@ import { useRecords } from "@/lib/local/use-records";
  * record is found on the device, as the herd's are.
  */
 
-/** How much History shows before "Show all" — about a phone screen. */
-const HISTORY_PAGE = 12;
-
 const BASE = "/admin/chickens/flock";
 
 type Open = FlockAction | "edit" | undefined;
+
+/** Every table the page draws from, so it paints once with all of it (no jump as each read lands). */
+const READS: readonly LocalStoreName[] = [
+  "flocks",
+  "flockAdjustments",
+  "eggLogs",
+  "zones",
+  "choreTemplates",
+  "animals",
+  "zoneAssignments",
+];
 
 export function FlockRecordScreen({
   slug,
@@ -109,9 +127,9 @@ export function FlockRecordScreen({
   const { records: chores } = useRecords<ChoreTemplate>("choreTemplates", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", query);
+  const ready = useStoresReady(READS, propertyId);
 
   const [open, setOpen] = useState<Open>();
-  const [showAll, setShowAll] = useState(false);
 
   // One clock for the whole render, so the count, the egg week and the chores
   // cannot disagree with each other at midnight.
@@ -126,7 +144,7 @@ export function FlockRecordScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <p className="text-muted">Looking…</p>;
 
   if (found === undefined) {
     return (
@@ -154,51 +172,78 @@ export function FlockRecordScreen({
   const trend = eggTrend(inputs);
   const count = trend.headCount;
   const ahead = comingUp(inputs);
-  const past = history(inputs);
-  const pastShown = showAll ? past : past.slice(0, HISTORY_PAGE);
+  // The headcount's sign is the point of its row, so it keeps its color on the line.
+  const past: TimelineRow[] = history(inputs).map((row) => ({
+    key: row.key,
+    date: row.date,
+    title: row.title,
+    line: row.line,
+    notes: row.notes,
+    chip: row.chip,
+    ...(row.direction === undefined
+      ? {}
+      : {
+          titleNode: (
+            <>
+              <span className={row.direction > 0 ? "text-calm" : "text-danger"}>
+                {row.title.split(" ")[0]}
+              </span>{" "}
+              {row.title.split(" ").slice(1).join(" ")}
+            </>
+          ),
+        }),
+  }));
   const birds = birdsOfFlock(flock, flocks, animals, placements);
 
-  const facts = [
-    flock.breedMix ?? SPECIES_LABEL[flock.species],
-    `${count} ${flock.species === "quail" ? "quail" : count === 1 ? "bird" : "birds"} today`,
-    coop?.name,
-    // A flock has no hatch date, so its age is how long it has been on file.
-    `kept since ${flock.createdAt.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`,
-  ]
-    .filter((part) => part !== undefined && part !== "")
-    .join(" · ");
+  // Them in a sentence or two. A flock has no hatch date, so its age is how
+  // long it has been on file.
+  const story = [
+    `${count} ${flock.species === "quail" ? "quail" : count === 1 ? "bird" : "birds"} today.`,
+    `${flock.breedMix ?? SPECIES_LABEL[flock.species]}, kept since ${flock.createdAt.toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`,
+  ];
 
-  // The flock row's one chip, worked out the same way.
-  const chip = !flock.active ? (
-    <StatusChip kind="neutral" label="Switched off" />
-  ) : count === 0 ? (
-    <StatusChip kind="overdue" label="Empty" />
-  ) : coop === undefined ? (
-    <StatusChip kind="due" label="No coop" />
-  ) : undefined;
+  // The one thing to know first: that the flock is off or empty, or today's eggs.
+  const news: AnimalNews = !flock.active
+    ? { text: "Switched off", tone: "plain" }
+    : count === 0
+      ? { text: "Empty", tone: "plain" }
+      : trend.today === 0
+        ? { text: "No eggs collected today", tone: "plain" }
+        : {
+            text: `${trend.today} ${trend.today === 1 ? "egg" : "eggs"} today`,
+            detail:
+              trend.rate === undefined ? undefined : `${trend.rate.toFixed(2)} per bird a day`,
+            tone: "plain",
+          };
 
   const peak = trend.days.reduce((most, day) => Math.max(most, day.total), 0);
 
   return (
     <PageBody>
-      <header className="flex flex-col gap-2">
-        <div className="flex min-w-0 items-center gap-3">
-          {/* The count, where a cow's page has her tag: the number somebody
-              at the coop door checks first. */}
-          <span className="gf-numeric flex h-14 min-w-[3.5rem] max-w-[7rem] shrink-0 items-center justify-center rounded-full bg-raised px-2 font-semibold text-action">
-            <span className="truncate">{count}</span>
-            <span className="sr-only"> bird{count === 1 ? "" : "s"}</span>
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="break-words text-ink">{flock.name}</h1>
-              {chip}
-            </div>
-            <p className="text-sm text-muted">{facts}</p>
-            <CoopDoorLine />
-          </div>
-        </div>
-      </header>
+      {/* The count, where a cow's page has her tag: the number somebody at
+          the coop door checks first. */}
+      <AnimalHeader
+        badge={String(count)}
+        title={flock.name}
+        facts=""
+        news={news}
+        share={story}
+        action={<HeroEdit onClick={() => setOpen("edit")} />}
+      >
+        <CoopDoorLine />
+      </AnimalHeader>
+
+      <AnimalStory sentences={story} />
+
+      <WhereBlock
+        they={THEY}
+        zones={zones}
+        zone={coop}
+        label={coop?.name ?? ""}
+        now={asOf}
+        noneLabel="No coop"
+        onMove={() => setOpen("move")}
+      />
 
       <FlockActions
         flockId={flock.id}
@@ -276,27 +321,7 @@ export function FlockRecordScreen({
         </Section>
       )}
 
-      <Section
-        title="History"
-        description={past.length === 0 ? undefined : `${past.length} on file`}
-      >
-        <div className="flex flex-col gap-2">
-          <Rows label={`History for ${flock.name}`}>
-            {pastShown.map((row) => (
-              <FlockItem key={row.key} row={row} />
-            ))}
-          </Rows>
-          {past.length > HISTORY_PAGE ? (
-            <button
-              type="button"
-              onClick={() => setShowAll((was) => !was)}
-              className="inline-flex min-h-target items-center self-start text-sm font-semibold text-action underline-offset-2 hover:underline"
-            >
-              {showAll ? "Show fewer" : `Show all ${past.length}`}
-            </button>
-          ) : null}
-        </div>
-      </Section>
+      <HistorySection rows={past} name={flock.name} />
 
       <PhotoPanel
         propertyId={propertyId}
@@ -476,7 +501,7 @@ function Details({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((was) => !was)}
         className="flex min-h-target w-full items-center justify-between gap-3 rounded-density border border-rule bg-panel px-4 py-3 text-left font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       >

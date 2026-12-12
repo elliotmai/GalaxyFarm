@@ -12,7 +12,6 @@ import {
   PageBody,
   SafetyBadge,
   Section,
-  StatusChip,
   optionLabel,
 } from "@galaxy-farm/ui";
 import {
@@ -35,27 +34,30 @@ import {
 
 import {
   ActionButton,
-  ActionGrid,
   ActionLink,
   AnimalHeader,
+  AnimalStory,
   ComingUpSection,
   deathRows,
+  HeroEdit,
   HistorySection,
   MoreDisclosure,
   PhotoAction,
   noteRows,
   undatedNotes,
+  WhatHappened,
+  WhereBlock,
 } from "@/app/(admin)/_components/animal-page";
 import { comingUp, history } from "@/app/(admin)/admin/cattle/[id]/_components/animal-history";
-import { facts } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
-import { ageLabel } from "@/app/(admin)/admin/cattle/_components/herd-row";
 import { HORSE_SEX_LABELS, HorseEditor } from "@/app/(admin)/admin/horses/_components/horse-editor";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import { RecordVisit } from "@/app/(admin)/admin/pets/_components/pet-health-panel";
 import { HorseWeightForm } from "@/app/(admin)/admin/horses/_components/horse-weight-form";
 import { HORSE_SECTION_SEGMENTS, horseHref, resolveAnimalSlug } from "@/lib/animal-slug";
-import { useRecords } from "@/lib/local/use-records";
+import { animalNews, animalStory, pronounOf } from "@/lib/animal-story";
+import type { LocalStoreName } from "@/lib/local/store";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
 
 /** What the horse page has open: a health visit of one type, or a weight. */
 type HorsePanel =
@@ -64,11 +66,12 @@ type HorsePanel =
 /**
  * One horse (spec §7, §5.9; V2 Animal).
  *
- * The cow's page, for a module that is still mostly shells. Who she is and
- * where she stands; the buttons that have a real write path behind them today
- * — Move and Note through the ＋ Log, which already takes a horse for both, the
- * camera, and her own details; then Coming up, one History, the photos, and
- * handling and details behind one disclosure.
+ * The cow's page (look K5), for a module that is still mostly shells. Her name
+ * and the news in one navy block, her story in a sentence or two, where she is
+ * with Move her beside it; then six buttons for what happened, the farrier
+ * first; then Coming up, one History, the photos, and handling and details
+ * behind one disclosure. Move and Note go through the ＋ Log, which already
+ * takes a horse for both.
  *
  * Health and weight are the pet page's health visit form and the shared weight
  * log, with the horse's own visit types (farrier, dental) added. The Log's
@@ -79,6 +82,16 @@ type HorsePanel =
  * moves, health and weights are the same rows, and the breeding inputs are
  * simply empty until §5.9's breeding shell is filled in.
  */
+/** Every table the page draws from, so it paints once with all of it (no jump as each read lands). */
+const READS: readonly LocalStoreName[] = [
+  "animals",
+  "zones",
+  "zoneAssignments",
+  "healthRecords",
+  "weightRecords",
+  "contacts",
+];
+
 export function HorseScreen({
   slug,
   propertyId,
@@ -97,6 +110,7 @@ export function HorseScreen({
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
   const { records: weightRecords } = useRecords<WeightRecord>("weightRecords", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
+  const ready = useStoresReady(READS, propertyId);
 
   const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<HorsePanel | undefined>();
@@ -117,7 +131,7 @@ export function HorseScreen({
     if (moveTo !== undefined) router.replace(horseHref(moveTo));
   }, [moveTo, router]);
 
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <p className="text-muted">Looking…</p>;
 
   if (found === undefined) {
     return (
@@ -147,21 +161,33 @@ export function HorseScreen({
   const standing = openAssignments(placements, horse.id).map((entry) => ({
     zone: zones.find((candidate) => candidate.id === entry.zoneId),
     slot: effectiveSlot(entry, indoorZoneIds),
+    since: entry.periodFrom,
   }));
   const outside = standing.find((entry) => entry.slot === "outside");
   const inside = standing.find((entry) => entry.slot === "inside");
   const where = [outside?.zone?.name, inside?.zone?.name].filter(Boolean).join(" and ");
-  const zone = (outside ?? inside)?.zone;
-
-  const line = facts(
-    "Horse",
-    HORSE_SEX_LABELS[horse.sex],
-    ageLabel(horse, asOf),
-    where === "" ? (horse.status === "active" ? "No pen" : optionLabel(horse.status)) : where,
-    horse.ownership === "client" ? "Client horse" : undefined,
-  );
+  const here = outside ?? inside;
+  const zone = here?.zone;
+  const they = pronounOf(horse);
+  const working = horse.status === "active" || horse.status === "boarding";
 
   const horseWeights = weightRecords.filter((record) => record.animalId === horse.id);
+  const lastWeight = [...horseWeights].sort(
+    (left, right) => right.date.getTime() - left.date.getTime(),
+  )[0];
+  const belongsTo =
+    horse.ownership === "client"
+      ? // Whose she is may not be on this device; that she is not ours still is.
+        (contacts.find((contact) => contact.id === horse.ownerId)?.name ?? "a customer")
+      : undefined;
+  // Her story: what she is and how old, and her last weight.
+  const story = animalStory({
+    animal: horse,
+    kind: horse.sex === "unknown" ? "horse" : HORSE_SEX_LABELS[horse.sex].toLowerCase(),
+    now: asOf,
+    lastWeight:
+      lastWeight === undefined ? undefined : { lb: lastWeight.weightLb, on: lastWeight.date },
+  });
   const timeline = {
     animal: horse,
     animals,
@@ -183,6 +209,15 @@ export function HorseScreen({
     asOf,
     14,
   )[0];
+  // The one thing to know first, in the navy block: that she has gone, or the farrier.
+  const news = animalNews({
+    animal: horse,
+    care:
+      farrierNext === undefined
+        ? undefined
+        : { label: "Farrier", dueOn: farrierNext.dueOn, overdue: farrierNext.overdue },
+    now: asOf,
+  });
   const past = [...history(timeline), ...noteRows(horse), ...deathRows(horse)].sort(
     (left, right) => right.date.getTime() - left.date.getTime(),
   );
@@ -200,18 +235,15 @@ export function HorseScreen({
         badge={horse.tagNumber ?? "Horse"}
         title={name}
         chip={
-          <>
-            {horse.safetyLevel >= 4 ? (
-              <SafetyBadge level={horse.safetyLevel} size="compact" />
-            ) : null}
-            {farrierNext === undefined ? null : farrierNext.overdue ? (
-              <StatusChip kind="overdue" label="Farrier overdue" />
-            ) : (
-              <StatusChip kind="due" label="Farrier due" />
-            )}
-          </>
+          horse.safetyLevel >= 4 ? (
+            <SafetyBadge level={horse.safetyLevel} size="compact" />
+          ) : undefined
         }
-        facts={line}
+        // A customer's horse says whose she is under her name.
+        facts={belongsTo === undefined ? "" : `Belongs to ${belongsTo}`}
+        news={news}
+        share={belongsTo === undefined ? story : [`Belongs to ${belongsTo}`, ...story]}
+        action={<HeroEdit onClick={() => setEditing(true)} />}
       >
         {/* Why she is a handful, said before anybody goes into her pen. */}
         {horse.safetyLevel >= 4 && horse.safetyNotes !== undefined && horse.safetyNotes !== "" ? (
@@ -219,56 +251,72 @@ export function HorseScreen({
         ) : null}
       </AnimalHeader>
 
-      <ActionGrid label="Record for this horse">
-        <ActionLink
-          icon="move"
-          href={logHref({ kind: "move", animals: [horse.id], from: pathname })}
-        >
-          Move
-        </ActionLink>
-        <ActionLink
-          icon="note"
-          href={logHref({ kind: "note", animals: [horse.id], from: pathname })}
-        >
-          Note
-        </ActionLink>
-        <PhotoAction animalId={horse.id} propertyId={propertyId} actorId={actorId} />
-        <ActionButton icon="edit" onClick={() => setEditing(true)}>
-          Edit
-        </ActionButton>
-      </ActionGrid>
+      <AnimalStory sentences={story} />
 
-      {/* Four tiles for the day-to-day; the rest waits under More. */}
-      <ActionGrid label="Health and weight">
-        <ActionButton icon="treatment" onClick={() => setPanel({ kind: "visit", type: "farrier" })}>
+      {here === undefined && !working ? null : (
+        <WhereBlock
+          they={they}
+          zones={zones}
+          zone={zone}
+          label={where}
+          since={here?.since}
+          now={asOf}
+          moveHref={
+            working ? logHref({ kind: "move", animals: [horse.id], from: pathname }) : undefined
+          }
+        />
+      )}
+
+      {/* The farrier comes round oftener than anything else a horse has done. */}
+      <WhatHappened
+        subject="horse"
+        more={
+          <>
+            <ActionButton
+              icon="medicine"
+              onClick={() => setPanel({ kind: "visit", type: "treatment" })}
+            >
+              Medicine
+            </ActionButton>
+            <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
+              Vet visit
+            </ActionButton>
+            <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
+              Dental
+            </ActionButton>
+            <ActionLink
+              icon="move"
+              href={logHref({ kind: "move", animals: [horse.id], from: pathname })}
+            >
+              Moved
+            </ActionLink>
+            <PhotoAction animalId={horse.id} propertyId={propertyId} actorId={actorId} />
+          </>
+        }
+      >
+        <ActionButton
+          lead
+          icon="treatment"
+          onClick={() => setPanel({ kind: "visit", type: "farrier" })}
+        >
           Farrier
         </ActionButton>
         <ActionButton icon="shot" onClick={() => setPanel({ kind: "visit", type: "vaccination" })}>
           Shot
         </ActionButton>
         <ActionButton icon="worming" onClick={() => setPanel({ kind: "visit", type: "deworming" })}>
-          Worming
+          Wormed
         </ActionButton>
         <ActionButton icon="weight" onClick={() => setPanel({ kind: "weight" })}>
-          Weight
+          Weighed
         </ActionButton>
-      </ActionGrid>
-      <MoreDisclosure label="Medicine, vet visit, dental">
-        <ActionGrid label="More health records">
-          <ActionButton
-            icon="medicine"
-            onClick={() => setPanel({ kind: "visit", type: "treatment" })}
-          >
-            Medicine
-          </ActionButton>
-          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
-            Vet visit
-          </ActionButton>
-          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "dental" })}>
-            Dental
-          </ActionButton>
-        </ActionGrid>
-      </MoreDisclosure>
+        <ActionLink
+          icon="note"
+          href={logHref({ kind: "note", animals: [horse.id], from: pathname })}
+        >
+          Note
+        </ActionLink>
+      </WhatHappened>
 
       <ComingUpSection rows={ahead} />
 

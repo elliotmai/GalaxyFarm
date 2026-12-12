@@ -20,6 +20,7 @@ const stored = vi.hoisted(() => ({ current: {} as Record<string, readonly unknow
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
 }));
 
 const saved = vi.hoisted(() => ({ created: [] as Record<string, unknown>[] }));
@@ -134,9 +135,17 @@ describe("One machine", () => {
     const user = userEvent.setup();
     wrap(<EquipmentScreen equipmentId={MACHINE} propertyId={PROPERTY} actorId={ACTOR} />);
 
-    expect(screen.getByText("Overdue: Repack wheel bearings (on miles)")).toBeTruthy();
+    // What is late is the news, with how late, and it leads what is coming up.
+    const news = document.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toContain("Repack wheel bearings overdue");
+    expect(news).toContain("by 30,000 miles");
+    // The job is the likely thing to record, so it is the button filled in.
+    expect(document.querySelector("[data-animal-actions] [data-lead]")?.textContent).toBe(
+      "Serviced",
+    );
 
-    await user.click(screen.getByRole("button", { name: "Record it" }));
+    const coming = screen.getByRole("list", { name: "Coming up" });
+    await user.click(within(coming).getByRole("button", { name: "Record Repack wheel bearings" }));
     const panel = screen.getByRole("dialog", { name: "Record work done" });
     // The rule's words, and the meter carried across so the interval counts
     // from what the gauge said rather than from memory.
@@ -152,13 +161,43 @@ describe("One machine", () => {
     const user = userEvent.setup();
     wrap(<EquipmentScreen equipmentId={MACHINE} propertyId={PROPERTY} actorId={ACTOR} />);
 
-    expect(screen.getByText("40,000 miles")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Read meter" }));
+    // The reading is a line of its history, and its ledger is one tap away.
+    const past = screen.getByRole("list", { name: /^History for / });
+    expect(within(past).getByText("40,000 miles")).toBeTruthy();
+    const ledgers = screen.getByRole("group", { name: "Its ledgers and details" });
+    expect(
+      within(ledgers)
+        .getAllByRole("button")
+        .map((chip) => chip.textContent),
+    ).toEqual(["Meters", "Maintenance", "Service log", "Fuel", "Details"]);
+
+    await user.click(screen.getByRole("button", { name: /Meter read/ }));
     const panel = screen.getByRole("dialog", { name: "Read the meter" });
     await user.type(within(panel).getByLabelText(/^Reading/), "41000");
     await user.click(within(panel).getByRole("button", { name: "Record reading" }));
 
     expect(saved.created[0]).toMatchObject({ equipmentId: MACHINE, value: 41000 });
+  });
+
+  it("still says the meter when something else is the news", () => {
+    wrap(<EquipmentScreen equipmentId={MACHINE} propertyId={PROPERTY} actorId={ACTOR} />);
+    // The overdue job leads, so the reading is said in the story under it.
+    const story = document.querySelector("[data-animal-story]")?.textContent ?? "";
+    expect(story).toContain("Odometer at 40,000 mi");
+  });
+
+  it("lists nothing as coming up for a machine that has been sold", () => {
+    stored.current = {
+      ...stored.current,
+      equipment: (stored.current["equipment"] ?? []).map((machine) => ({
+        ...(machine as object),
+        status: "sold",
+      })),
+    };
+    wrap(<EquipmentScreen equipmentId={MACHINE} propertyId={PROPERTY} actorId={ACTOR} />);
+    expect(document.querySelector("[data-animal-news]")?.textContent).toContain("Sold");
+    expect(screen.queryByRole("list", { name: "Coming up" })).toBeNull();
+    expect(screen.getByText("Nothing coming up.")).toBeTruthy();
   });
 });
 

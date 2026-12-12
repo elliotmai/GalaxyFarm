@@ -16,7 +16,6 @@ import {
   PlusIcon,
   SafetyBadge,
   Section,
-  StatusChip,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -43,16 +42,20 @@ import {
 
 import {
   ActionButton,
-  ActionGrid,
   ActionLink,
   AnimalHeader,
+  AnimalStory,
   ComingUpSection,
   deathRows,
+  HeroEdit,
   HistorySection,
   MoreDisclosure,
   PhotoAction,
   noteRows,
   undatedNotes,
+  WhatHappened,
+  WhereBlock,
+  type ActionIconName,
   type TimelineRow,
 } from "@/app/(admin)/_components/animal-page";
 import { formatDate } from "@/app/(admin)/admin/cattle/[id]/_components/animal-history";
@@ -66,7 +69,6 @@ import {
 } from "@/app/(admin)/admin/pets/_components/pet-health-panel";
 import {
   PetEditor,
-  petAgeLabel,
   petSpeciesLabel,
   petSpeciesOf,
 } from "@/app/(admin)/admin/pets/_components/pet-panel";
@@ -75,24 +77,28 @@ import { setUpOverride } from "@/app/(admin)/_components/up-override";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import { describePlanLine } from "@/lib/feed-lines";
 import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-slug";
+import { animalNews, animalStory, pronounOf, type AnimalNews } from "@/lib/animal-story";
 import { careRecordsFor, currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
-import { useRecords } from "@/lib/local/use-records";
+import type { LocalStoreName } from "@/lib/local/store";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
 
 /**
  * One dog or one cat (spec §7, §5.8; V2 Animal).
  *
- * The cow's page, with the household's priorities. Straight under the name is
- * what a sitter — or the other owner, standing at the back door — checks on
- * the spot: whether he bites, what he eats, what he is on, and anything else
- * the guide says. It is `petBriefing`, the function the housesitter guide
- * itself calls, so what is read here is word for word what a helper will read.
+ * The cow's page (look K5), with the household's priorities. His name and the
+ * news in one navy block, then straight under it what a sitter — or the other
+ * owner, standing at the back door — checks on the spot: whether he bites,
+ * what he eats, what he is on, and anything else the guide says. It is
+ * `petBriefing`, the function the housesitter guide itself calls, so what is
+ * read here is word for word what a helper will read.
  *
- * Then the buttons. A shot, a medicine, a worming and a vet visit open the
- * pets screen's own visit form in a side panel, already on this pet; the
- * ration opens the feeding form; Note goes to the ＋ Log, which writes notes for
- * every animal; Photo is the camera. None of them is a new write path — the
- * Log's treatment form is cattle-shaped (withdrawal, the medicine fridge), so
- * a dog's shot stays on the form that asks for its next-due date instead.
+ * Then six buttons for what happened, the care that is due next first. A shot,
+ * a medicine, a worming and a vet visit open the pets screen's own visit form
+ * in a side panel, already on this pet; Note goes to the ＋ Log, which writes
+ * notes for every animal; the feeding plan, a move and the camera wait under
+ * More. None of them is a new write path — the Log's treatment form is
+ * cattle-shaped (withdrawal, the medicine fridge), so a dog's shot stays on
+ * the form that asks for its next-due date instead.
  *
  * Then Coming up (care the vet said would come round), one History newest
  * first, the photos, and the rest — rations in full, the vet, the details —
@@ -114,12 +120,35 @@ const PET_UP: Readonly<Record<PetSpecies, Parent>> = {
   reptile: { href: "/admin/pets/reptiles", label: "Reptiles" },
 };
 
+/** The visits a pet's page logs, as answers to "What happened?". */
+const VISIT_TILES: readonly {
+  readonly type: HealthRecordType;
+  readonly icon: ActionIconName;
+  readonly label: string;
+}[] = [
+  { type: "vaccination", icon: "shot", label: "Shot" },
+  { type: "deworming", icon: "worming", label: "Wormed" },
+  { type: "exam", icon: "vet", label: "Vet visit" },
+  { type: "treatment", icon: "medicine", label: "Medicine" },
+];
+
 /** The page's own panels: at most one open at a time. */
 type Panel =
   | { readonly kind: "visit"; readonly type: HealthRecordType }
   | { readonly kind: "edit-visit"; readonly entry: HealthRecord }
   | { readonly kind: "ration"; readonly plan: FeedingPlan | undefined }
   | { readonly kind: "pet" };
+
+/** Every table the page draws from, so it paints once with all of it (no jump as each read lands). */
+const READS: readonly LocalStoreName[] = [
+  "animals",
+  "healthRecords",
+  "feedingPlans",
+  "feedTypes",
+  "contacts",
+  "zones",
+  "zoneAssignments",
+];
 
 export function PetScreen({
   slug,
@@ -140,6 +169,7 @@ export function PetScreen({
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: zones } = useRecords<Zone>("zones", query);
   const { records: assignments } = useRecords<ZoneAssignment>("zoneAssignments", query);
+  const ready = useStoresReady(READS, propertyId);
 
   const [panel, setPanel] = useState<Panel | undefined>();
   const sitterId = useId();
@@ -170,7 +200,7 @@ export function PetScreen({
     return setUpOverride(pathname, up);
   }, [pathname, up]);
 
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <p className="text-muted">Looking…</p>;
 
   if (found === undefined) {
     return (
@@ -216,33 +246,48 @@ export function PetScreen({
   // for a sitter to do, nothing coming up.
   const died = pet.status === "deceased";
   const care = died ? [] : outstandingPetCare(careRecordsFor(mine), asOf, LOOK_AHEAD_DAYS);
-  const overdue = care.some((need) => need.status === "overdue");
 
-  // The same one chip the list row shows, with overdue care ahead of the
-  // ration: an overdue shot is the one thing on this page a helper cannot fix.
-  const chip = died ? undefined : briefing.handleWithCare ? (
-    <SafetyBadge level={pet.safetyLevel} size="compact" />
-  ) : overdue ? (
-    <StatusChip kind="overdue" label="Care overdue" />
-  ) : briefing.feeding.length === 0 ? (
-    <StatusChip kind="due" label="No feeding plan" />
-  ) : briefing.medicines.length > 0 ? (
-    <StatusChip kind="info" label="On medication" />
-  ) : undefined;
+  // The chip is how he handles; the news is the one thing to know first, with
+  // overdue care ahead of the ration: an overdue shot is the one thing on this
+  // page a helper cannot fix.
+  const chip =
+    !died && briefing.handleWithCare ? (
+      <SafetyBadge level={pet.safetyLevel} size="compact" />
+    ) : undefined;
+  const late = care.find((need) => need.status === "overdue");
+  const quiet: AnimalNews | undefined =
+    died || !isOnFarm(pet)
+      ? undefined
+      : briefing.feeding.length === 0
+        ? { text: "No feeding plan", tone: "plain" }
+        : briefing.medicines.length > 0
+          ? { text: "On medication", tone: "plain" }
+          : undefined;
+  const news =
+    animalNews({
+      animal: pet,
+      care:
+        late === undefined ? undefined : { label: late.label, dueOn: late.dueOn, overdue: true },
+      now: asOf,
+    }) ?? quiet;
 
-  // Where he is: a guardian dog's pasture or a barn cat's barn when one is
-  // recorded, and otherwise simply whether he is home.
+  const they = pronounOf(pet);
+  const story = animalStory({
+    animal: pet,
+    kind: `${pet.sex === "male" || pet.sex === "female" ? `${pet.sex} ` : ""}${petSpeciesLabel(pet).toLowerCase()}`,
+    now: asOf,
+  });
+
+  // Where he is, when it is on the place: a guardian dog's pasture or a barn
+  // cat's barn. A pet with none is at home, which needs no saying.
   const placed = openAssignments(assignments, pet.id)
-    .map((assignment) => zones.find((zone) => zone.id === assignment.zoneId))
-    .filter((zone): zone is Zone => zone !== undefined)
-    .sort((left, right) => Number(left.indoor) - Number(right.indoor))
-    .map((zone) => (zone.indoor ? `inside ${zone.name}` : zone.name));
-  const where = !isOnFarm(pet)
-    ? optionLabel(pet.status)
-    : placed.length > 0
-      ? placed.join(" · ")
-      : "At home";
-  const line = facts(petSpeciesLabel(pet), optionLabel(pet.sex), petAgeLabel(pet, asOf), where);
+    .map((assignment) => ({
+      zone: zones.find((zone) => zone.id === assignment.zoneId),
+      since: assignment.periodFrom,
+    }))
+    .filter((entry): entry is { zone: Zone; since: Date } => entry.zone !== undefined)
+    .sort((left, right) => Number(left.zone.indoor) - Number(right.zone.indoor));
+  const moveHref = logHref({ kind: "move", animals: [pet.id], from: pathname });
 
   const contactName = (id: Ulid | undefined) =>
     id === undefined ? undefined : contacts.find((held) => held.id === id)?.name;
@@ -298,9 +343,15 @@ export function PetScreen({
     ...deathRows(pet, () => setPanel({ kind: "pet" })),
   ].sort((left, right) => right.date.getTime() - left.date.getTime());
 
-  // The ration tile edits the one he has, or writes the first. With several,
+  // The feeding plan tile edits the one he has, or writes the first. With several,
   // it writes another — each is a row in the disclosure to open on its own.
   const onlyRation = rations.length === 1 ? rations[0] : undefined;
+
+  // The care that is due next leads the buttons; a shot when nothing is.
+  const nextType = mine.find((record) => record.id === care[0]?.recordId)?.type;
+  const visitTiles = [...VISIT_TILES].sort(
+    (left, right) => Number(right.type === nextType) - Number(left.type === nextType),
+  );
 
   // Today's meal: every daily line of every live plan for him, morning first.
   // A plan on a weekly or alternate-day cycle is not today's meal, so it is not
@@ -324,25 +375,39 @@ export function PetScreen({
         badge={pet.tagNumber ?? petSpeciesLabel(pet)}
         title={name}
         chip={chip}
-        facts={line}
+        facts=""
+        news={news}
+        share={story}
+        action={<HeroEdit onClick={() => setPanel({ kind: "pet" })} />}
       />
 
-      {died ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-density border border-rule bg-panel p-4">
-          <p className="min-w-0 flex-1 text-density text-ink">
-            {pet.diedOn === undefined ? "Died." : `Died ${formatDate(pet.diedOn)}.`} {name}&rsquo;s
-            records stay on this page.
-          </p>
-          <Button aria-haspopup="dialog" onClick={() => setPanel({ kind: "pet" })}>
-            Edit
-          </Button>
-        </section>
-      ) : null}
+      <AnimalStory sentences={story} />
+
+      {placed.length === 0 ? null : (
+        <WhereBlock
+          they={they}
+          zones={zones}
+          zone={placed[0]?.zone}
+          label={placed.map((entry) => entry.zone.name).join(" and ")}
+          since={placed[0]?.since}
+          now={asOf}
+          moveHref={died || !isOnFarm(pet) ? undefined : moveHref}
+        />
+      )}
 
       {died ? null : (
-        <Card weight="action" title="Today's meal">
+        <Card weight="record" title="Today's meal">
           {todaysMeals.length === 0 ? (
-            <p className="text-sm">No daily meal is written for him. Feeding below sets one.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="m-0 text-sm">No daily meal is written for {they.object}.</p>
+              <Button
+                variant="secondary"
+                aria-haspopup="dialog"
+                onClick={() => setPanel({ kind: "ration", plan: onlyRation })}
+              >
+                Write a feeding plan
+              </Button>
+            </div>
           ) : (
             <ul className="flex flex-col gap-1.5 text-sm">
               {todaysMeals.map((meal) => (
@@ -428,43 +493,40 @@ export function PetScreen({
       )}
 
       {died ? null : (
-        <ActionGrid label="Record for this pet">
-          {/* The day-to-day four lead; Medicine waits under the disclosure below. */}
-          <ActionButton icon="food" onClick={() => setPanel({ kind: "ration", plan: onlyRation })}>
-            Feeding
-          </ActionButton>
-          <ActionButton
-            icon="shot"
-            onClick={() => setPanel({ kind: "visit", type: "vaccination" })}
-          >
-            Shot
-          </ActionButton>
-          <ActionButton
-            icon="worming"
-            onClick={() => setPanel({ kind: "visit", type: "deworming" })}
-          >
-            Worming
-          </ActionButton>
-          <ActionButton icon="vet" onClick={() => setPanel({ kind: "visit", type: "exam" })}>
-            Vet visit
-          </ActionButton>
-          <ActionLink
-            icon="move"
-            href={logHref({ kind: "move", animals: [pet.id], from: pathname })}
-          >
-            Move
-          </ActionLink>
+        <WhatHappened
+          subject="pet"
+          more={
+            <>
+              <ActionButton
+                icon="food"
+                onClick={() => setPanel({ kind: "ration", plan: onlyRation })}
+              >
+                Feeding plan
+              </ActionButton>
+              <ActionLink icon="move" href={moveHref}>
+                Moved
+              </ActionLink>
+              <PhotoAction animalId={pet.id} propertyId={propertyId} actorId={actorId} />
+            </>
+          }
+        >
+          {visitTiles.map((tile, index) => (
+            <ActionButton
+              key={tile.type}
+              lead={index === 0}
+              icon={tile.icon}
+              onClick={() => setPanel({ kind: "visit", type: tile.type })}
+            >
+              {tile.label}
+            </ActionButton>
+          ))}
           <ActionLink
             icon="note"
             href={logHref({ kind: "note", animals: [pet.id], from: pathname })}
           >
             Note
           </ActionLink>
-          <PhotoAction animalId={pet.id} propertyId={propertyId} actorId={actorId} />
-          <ActionButton icon="edit" onClick={() => setPanel({ kind: "pet" })}>
-            Edit
-          </ActionButton>
-        </ActionGrid>
+        </WhatHappened>
       )}
 
       {died ? null : <ComingUpSection rows={ahead} />}
@@ -480,14 +542,6 @@ export function PetScreen({
       />
 
       <MoreDisclosure label="Feeding, vet and details">
-        <ActionGrid label="More health records">
-          <ActionButton
-            icon="medicine"
-            onClick={() => setPanel({ kind: "visit", type: "treatment" })}
-          >
-            Medicine
-          </ActionButton>
-        </ActionGrid>
         <Section
           title="Feeding"
           actions={

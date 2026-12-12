@@ -79,7 +79,10 @@ export function PlantingsScreen({
   const [tab, setTab] = useState("next");
   /** Up next asking the plantings tab to open a planting, or start a sowing. */
   const [handoff, setHandoff] = useState<
-    { readonly openPlantingId: Ulid } | { readonly newVarietyId: Ulid } | undefined
+    | { readonly openPlantingId: Ulid }
+    | { readonly newVarietyId: Ulid }
+    | { readonly startNew: true }
+    | undefined
   >();
   const [focusedBed, setFocusedBed] = useState<Ulid | undefined>();
   /** A bed the address asked to open — the layout's bed rows link here. */
@@ -107,6 +110,13 @@ export function PlantingsScreen({
     if (bed !== null && bed !== "") {
       setTab("beds");
       setOpenBed(bed as Ulid);
+    }
+    // A bed's own page hands over "Planted": the form opens on that bed.
+    const plantIn = params.get("plantIn");
+    if (plantIn !== null && plantIn !== "") {
+      setFocusedBed(plantIn as Ulid);
+      setHandoff({ startNew: true });
+      setTab("plantings");
     }
     // Today's jobs hand a planting or a sowing over by address, the same way
     // Up next does in place.

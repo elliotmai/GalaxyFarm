@@ -25,6 +25,7 @@ const stored = vi.hoisted(() => ({
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
   useRecord: () => ({ record: undefined, loading: false }),
 }));
 
@@ -146,7 +147,11 @@ describe("the pet page", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Biscuit" })).toBeTruthy();
-    expect(screen.getByText(/Dog · Male/)).toBeTruthy();
+    expect(document.querySelector("[data-animal-story]")?.textContent).toMatch(
+      /^\w+-year-old male dog\.$/,
+    );
+    // He eats and nothing is late, so the news is what he is on.
+    expect(document.querySelector("[data-animal-news]")?.textContent).toBe("On medication");
 
     const sitter = screen.getByRole("region", { name: "What a sitter needs" });
     expect(within(sitter).getByText("Bites if you reach for his bowl.")).toBeTruthy();
@@ -160,19 +165,72 @@ describe("the pet page", () => {
   it("opens the Log for a note and closes back to this page", () => {
     view();
 
-    const actions = screen.getByRole("navigation", { name: "Record for this pet" });
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
     expect(within(actions).getByRole("link", { name: /Note/ }).getAttribute("href")).toBe(
       `/admin/log?kind=note&animals=${DOG.id}&from=%2Fadmin%2Fpets%2Fbiscuit`,
     );
-    expect(within(actions).getByLabelText("Photo")).toBeTruthy();
+  });
+
+  it("shows six buttons, the care that is due next first, and the rest under More", async () => {
+    const user = userEvent.setup();
+    view();
+
+    expect(screen.getByRole("heading", { level: 2, name: "What happened?" })).toBeTruthy();
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    // His next dose of medicine is what is coming up, so Medicine leads.
+    const tiles = [...actions.querySelectorAll("a, button")];
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "Medicine",
+      "Shot",
+      "Wormed",
+      "Vet visit",
+      "Note",
+      "More",
+    ]);
+    expect(tiles.filter((tile) => tile.hasAttribute("data-lead"))).toEqual([tiles[0]]);
+
+    await user.click(within(actions).getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this pet" });
+    expect(within(more).getByRole("button", { name: /Feeding plan/ })).toBeTruthy();
+    expect(within(more).getByRole("link", { name: /Moved/ }).getAttribute("href")).toBe(
+      `/admin/log?kind=move&animals=${DOG.id}&from=%2Fadmin%2Fpets%2Fbiscuit`,
+    );
+    expect(within(more).getByLabelText("Photo")).toBeTruthy();
+  });
+
+  it("makes overdue care the news, ahead of the ration", () => {
+    stored.current = {
+      ...stored.current,
+      feedingPlans: [],
+      healthRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5H02",
+          animalId: DOG.id,
+          type: "vaccination",
+          product: "Rabies",
+          date: new Date("2025-09-20"),
+          boosterDueOn: new Date(Date.now() - 30 * 86_400_000),
+        },
+      ],
+    };
+    view();
+
+    const news = document.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toMatch(/^Rabies overdue/);
+    expect(news).toContain("was due");
+    // Nothing is written for him to eat, and the card is the way to write it.
+    expect(screen.getByRole("button", { name: "Write a feeding plan" })).toBeTruthy();
+    // The shot that is late leads the buttons.
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    expect(actions.querySelector("[data-lead]")?.textContent).toBe("Shot");
   });
 
   it("records a worming through the pets screen's own form, already on him", async () => {
     const user = userEvent.setup();
     view();
 
-    const actions = screen.getByRole("navigation", { name: "Record for this pet" });
-    await user.click(within(actions).getByRole("button", { name: /Worming/ }));
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    await user.click(within(actions).getByRole("button", { name: /Wormed/ }));
 
     const panel = screen.getByRole("dialog");
     // One pet, so it is not asked which.
@@ -228,7 +286,7 @@ describe("the pet page", () => {
     };
     view();
 
-    expect(screen.getByText(/Died Dec 10, 2026\..*records stay on this page\./)).toBeTruthy();
+    expect(document.querySelector("[data-animal-news]")?.textContent).toMatch(/^Died December 10/);
     // Nothing to feed, nothing for a sitter to do, nothing to record.
     expect(screen.queryByText("Today's meal")).toBeNull();
     expect(screen.queryByText("What a sitter needs")).toBeNull();

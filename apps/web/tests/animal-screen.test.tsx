@@ -7,11 +7,12 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
 /**
  * One animal's page (spec §7, V2 Animal).
  *
- * The page is an identity block, its buttons into the Log flow, Coming up,
- * one merged History, and a disclosure holding the deeper views. Pinned here:
- * the buttons carry the Log's query contract for *this* animal, History
- * merges every kind of record newest first, and the views behind the
- * disclosure — the papers above all — are still reachable and still write.
+ * The page is a navy block with her name and the news, her story in
+ * sentences, her details one tap away, where she is, six buttons into the Log
+ * flow, Coming up, and one merged History (look K5). Pinned here: the buttons
+ * carry the Log's query contract for *this* animal, History merges every kind
+ * of record newest first, and the details (the papers above all) are one tap
+ * from the top and still write.
  */
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -24,6 +25,7 @@ const stored = vi.hoisted(() => ({
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
   useRecord: () => ({ record: undefined, loading: false }),
 }));
 
@@ -110,28 +112,175 @@ describe("the animal page", () => {
     expect(screen.getAllByText("42").length).toBeGreaterThan(0);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
 
-    // Four tiles lead, chosen by her state; the rest sit under More.
+    // Six buttons: five lead, chosen by her state, the likeliest first and
+    // filled in; the sixth is More, with the rest under it.
+    expect(screen.getByRole("heading", { level: 2, name: "What happened?" })).toBeTruthy();
     const actions = screen.getByRole("navigation", { name: "Log for this animal" });
-    expect(within(actions).getAllByRole("link")).toHaveLength(4);
-    expect(within(actions).getByRole("link", { name: /Heat/ }).getAttribute("href")).toBe(
+    const leading = within(actions).getAllByRole("link");
+    expect(leading.map((link) => link.textContent)).toEqual([
+      "In heat",
+      "Bred",
+      "Treated",
+      "Weighed",
+      "Moved",
+    ]);
+    expect(leading[0]?.hasAttribute("data-lead")).toBe(true);
+    expect(leading.filter((link) => link.hasAttribute("data-lead"))).toHaveLength(1);
+    expect(leading[0]?.getAttribute("href")).toBe(
       `/admin/log?kind=heat&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    const moreButton = within(actions).getByRole("button", { name: "More" });
+    expect(moreButton.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(moreButton);
+    expect(moreButton.getAttribute("aria-expanded")).toBe("true");
     const more = screen.getByRole("navigation", { name: "More things to log for this animal" });
-    // Death shows for a live animal; Photo is the camera and is not a link.
-    expect(within(more).getAllByRole("link")).toHaveLength(4);
+    // Died shows for a live animal; Photo is the camera and is not a link.
+    expect(within(more).getAllByRole("link")).toHaveLength(3);
     expect(within(more).getByLabelText("Photo")).toBeTruthy();
     expect(
       within(actions)
-        .getByRole("link", { name: /Treatment/ })
+        .getByRole("link", { name: /Treated/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=treatment&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);
     expect(
       within(more)
-        .getByRole("link", { name: /Calving/ })
+        .getByRole("link", { name: /Calved/ })
         .getAttribute("href"),
     ).toBe(`/admin/log?kind=calving&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`);
+  });
+
+  it("says her name and the news in one navy block, then her story in sentences", () => {
+    const BRED = "01ARZ3NDEKTSV4RRFFQ69G5B01";
+    const due = new Date();
+    due.setDate(due.getDate() + 3);
+    const bredOn = new Date(due.getTime() - 283 * 86_400_000);
+    stored.current = {
+      animals: [COW],
+      breedingRecords: [
+        {
+          id: BRED,
+          damId: COW.id,
+          method: "AI",
+          sireName: "Ridgeline",
+          date: bredOn,
+          gestationDays: 283,
+        },
+      ],
+    };
+    const { container } = view();
+
+    const hero = container.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(hero.getAttribute("data-theme")).toBe("flying-iron");
+    expect(within(hero).getByRole("heading", { level: 1, name: "Daisy 42" })).toBeTruthy();
+    const news = hero.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toMatch(/^Due \w+day, \w+ \d+/);
+    expect(news).toContain("in 3 days");
+
+    const story = container.querySelector("[data-animal-story]")?.textContent ?? "";
+    expect(story).toMatch(/^Seven-year-old cow\. Bred .+ by AI to Ridgeline\.$/);
+    // A bred cow leads with Calved.
+    const actions = screen.getByRole("navigation", { name: "Log for this animal" });
+    expect(within(actions).getAllByRole("link")[0]?.textContent).toBe("Calved");
+  });
+
+  it("shows where she is, with Move her beside it", () => {
+    stored.current = {
+      animals: [COW],
+      zones: [{ id: ZONE, name: "Pasture 3", type: "pasture", indoor: false, active: true }],
+      zoneAssignments: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5M01",
+          animalId: COW.id,
+          zoneId: ZONE,
+          periodFrom: new Date("2026-03-01T12:00:00"),
+          slot: "outside",
+        },
+      ],
+    };
+    const { container } = view();
+
+    const where = container.querySelector("[data-animal-where]") as HTMLElement;
+    expect(within(where).getByRole("link", { name: "Pasture 3" }).getAttribute("href")).toBe(
+      `/admin/farm/${ZONE}`,
+    );
+    expect(where.textContent).toContain("Since March 1");
+    expect(within(where).getByRole("link", { name: "Move her" }).getAttribute("href")).toBe(
+      `/admin/log?kind=move&animals=${COW.id}&from=%2Fadmin%2Fcattle%2F42`,
+    );
+  });
+
+  it("says whose a customer's cow is, under her name", () => {
+    const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid;
+    stored.current = {
+      animals: [{ ...COW, ownership: "client", ownerId: OWNER, status: "boarding" }],
+      contacts: [{ id: OWNER, name: "Dana Whitlow", tags: [], emails: [], phones: [] }],
+    };
+    const { container } = view();
+
+    const hero = container.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(within(hero).getByText("Belongs to Dana Whitlow")).toBeTruthy();
+    // Boarding is how she is here, not news.
+    expect(hero.querySelector("[data-animal-news]")).toBeNull();
+  });
+
+  it("still says she is a customer's when the owner is not on this device", () => {
+    stored.current = {
+      animals: [{ ...COW, ownership: "client", status: "boarding" }],
+    };
+    const { container } = view();
+    const hero = container.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(within(hero).getByText("Belongs to a customer")).toBeTruthy();
+  });
+
+  it("says a cow in a stall has no pasture, beside the move", () => {
+    const STALL = "01ARZ3NDEKTSV4RRFFQ69G5S01" as Ulid;
+    stored.current = {
+      animals: [COW],
+      zones: [{ id: STALL, name: "Barn stall 2", type: "stall", indoor: true, active: true }],
+      zoneAssignments: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5M02",
+          animalId: COW.id,
+          zoneId: STALL,
+          periodFrom: new Date("2026-03-01T12:00:00"),
+          slot: "inside",
+        },
+      ],
+    };
+    const { container } = view();
+    const where = container.querySelector("[data-animal-where]") as HTMLElement;
+    expect(within(where).getByRole("link", { name: "Barn stall 2" })).toBeTruthy();
+    expect(where.textContent).toContain("No pen or pasture");
+  });
+
+  it("says a stillborn calf as a loss in her story", () => {
+    stored.current = {
+      animals: [COW],
+      calvingRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5K01",
+          damId: COW.id,
+          date: new Date("2026-03-03T12:00:00"),
+          calvingEase: 1,
+          vigor: "stillborn",
+          assisted: false,
+        },
+      ],
+    };
+    const { container } = view();
+    const story = container.querySelector("[data-animal-story]")?.textContent ?? "";
+    expect(story).toContain("She lost her last calf March 3.");
+    expect(story).not.toContain("was born");
+  });
+
+  it("says she has no pen, and still offers the move", () => {
+    const { container } = view();
+    const where = container.querySelector("[data-animal-where]") as HTMLElement;
+    expect(where.textContent).toContain("No pen or pasture");
+    expect(within(where).getByRole("link", { name: "Move her" })).toBeTruthy();
+    // Said once, beside the button that fixes it, and not again as the news.
+    expect(container.querySelector("[data-animal-news]")).toBeNull();
   });
 
   it("merges every kind of record into one History, newest first", () => {
@@ -188,7 +337,7 @@ describe("the animal page", () => {
     ]);
   });
 
-  it("puts a withdrawal in the header chip and at the top of Coming up", () => {
+  it("makes a withdrawal the news and puts it at the top of Coming up", () => {
     stored.current = {
       animals: [COW],
       healthRecords: [
@@ -206,20 +355,43 @@ describe("the animal page", () => {
 
     const coming = screen.getByRole("list", { name: "Coming up" });
     expect(within(coming).getByText(/Withdrawal ends/)).toBeTruthy();
-    expect(screen.getAllByText("Withdrawal").length).toBeGreaterThanOrEqual(1);
+    const news = document.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toContain("Under withdrawal");
+    expect(news).toContain("LA-200");
   });
 
-  it("still reaches the papers behind the disclosure, and adds a registration", async () => {
+  it("keeps her details one tap from the top, and adds a registration", async () => {
     const user = userEvent.setup();
     view();
 
-    const more = screen.getByRole("button", { name: "Pedigree, papers, genetics, money" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    await user.click(more);
-    await user.click(screen.getByRole("button", { name: "Papers" }));
-    expect(screen.getByRole("button", { name: "Papers" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    // Pedigree, registrations and genetics lead the row, and nothing is open yet.
+    const details = screen.getByRole("group", { name: "Her details" });
+    expect(
+      within(details)
+        .getAllByRole("button")
+        .slice(0, 3)
+        .map((chip) => chip.textContent),
+    ).toEqual(["Pedigree", "Registrations", "Genetics"]);
+    expect(screen.queryByRole("button", { name: /Add registration/ })).toBeNull();
+
+    // Each of the three opens by its own tap, one at a time.
+    for (const name of ["Pedigree", "Genetics"]) {
+      const other = within(details).getByRole("button", { name });
+      await user.click(other);
+      expect(other.getAttribute("aria-pressed")).toBe("true");
+      expect(
+        within(details)
+          .getAllByRole("button")
+          .filter((button) => button.getAttribute("aria-pressed") === "true"),
+      ).toHaveLength(1);
+      // Something is drawn under the chips for it.
+      expect(details.children.length).toBeGreaterThan(1);
+    }
+
+    // One tap.
+    const chip = within(details).getByRole("button", { name: "Registrations" });
+    await user.click(chip);
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
 
     await user.click(screen.getByRole("button", { name: /Add registration/ }));
     const panel = screen.getByRole("dialog");

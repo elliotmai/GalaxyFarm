@@ -4,21 +4,32 @@ import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 import {
   ArrowsLeftRight,
   Baby,
+  Basket,
   BowlFood,
   Bug,
   Camera,
   CaretRight,
   Dna,
+  DotsThree,
+  Drop,
   Fire,
   FirstAidKit,
+  Flask,
+  GasPump,
+  Gauge,
   Microscope,
   NotePencil,
   PencilSimple,
+  Plant,
   Skull,
   Pill as PillIcon,
   Scales,
+  Scissors,
+  Shovel,
+  SprayBottle,
   Stethoscope,
   Syringe,
+  Wrench,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -26,10 +37,22 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 
-import type { Animal, Ulid } from "@galaxy-farm/core";
-import { ACTION_TILE_CLASS, Pill, Section, type Tone, useToast } from "@galaxy-farm/ui";
+import type { Animal, Ulid, Zone } from "@galaxy-farm/core";
+import {
+  ACTION_TILE_CLASS,
+  buttonClass,
+  Pill,
+  Section,
+  type Tone,
+  useToast,
+} from "@galaxy-farm/ui";
 
-import { Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { ChipRow, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { PlacePlan } from "@/app/_components/place-plan";
+import { storyDay, type AnimalNews, type Pronoun } from "@/lib/animal-story";
+import { placeHref } from "@/lib/places";
+import { useHashTab } from "@/lib/use-hash-state";
+import { drawnPlace } from "@/lib/today-jobs";
 import { useAttachPhotos } from "@/lib/photos/use-photos";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 
@@ -48,36 +71,86 @@ import { useShareSummary } from "@/app/(admin)/_components/share-button";
 
 // ── Action tiles ──────────────────────────────────────────────────────────
 
-/** The grid of big buttons under an animal's name: four across, always. */
+/**
+ * The grid of big buttons under an animal's name: four across, or three
+ * across where the page shows six (look K5).
+ */
 export function ActionGrid({
   label,
+  columns = 4,
+  id,
   children,
 }: {
   readonly label: string;
+  readonly columns?: 3 | 4;
+  readonly id?: string | undefined;
   readonly children: ReactNode;
 }) {
   return (
-    <nav aria-label={label} className="grid grid-cols-4 gap-2">
+    <nav
+      id={id}
+      aria-label={label}
+      className={`grid gap-2 ${columns === 3 ? "grid-cols-3" : "grid-cols-4"}`}
+    >
       {children}
     </nav>
   );
 }
 
+/** The likely one: the same tile, filled in. */
+export const LEAD_TILE_CLASS =
+  "flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-density " +
+  "border border-action bg-action px-1 text-center text-sm font-semibold text-action-ink hover:opacity-90 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
+
 /** A tile that goes somewhere — usually the ＋ Log flow, part-way in. */
 export function ActionLink({
   href,
   icon,
+  lead = false,
   children,
 }: {
   readonly href: string;
   readonly icon: ActionIconName;
+  /** The one most likely wanted: drawn filled in. One to a page. */
+  readonly lead?: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <Link href={href} className={ACTION_TILE_CLASS}>
-      <ActionIcon name={icon} />
+    <Link
+      href={href}
+      data-lead={lead ? "" : undefined}
+      className={lead ? LEAD_TILE_CLASS : ACTION_TILE_CLASS}
+    >
+      <ActionIcon name={icon} lead={lead} />
       {children}
     </Link>
+  );
+}
+
+/** The last tile of six: opens the rest of what can be logged, under the grid. */
+export function ActionMore({
+  open,
+  controls,
+  onToggle,
+}: {
+  readonly open: boolean;
+  /** The id of the grid it opens. */
+  readonly controls: string;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      // Named only while it is open: closed, the grid is not on the page to point at.
+      aria-controls={open ? controls : undefined}
+      onClick={onToggle}
+      className={ACTION_TILE_CLASS}
+    >
+      <DotsThree aria-hidden size={24} weight="bold" className="text-action" />
+      More
+    </button>
   );
 }
 
@@ -85,17 +158,67 @@ export function ActionLink({
 export function ActionButton({
   onClick,
   icon,
+  lead = false,
   children,
 }: {
   readonly onClick: () => void;
   readonly icon: ActionIconName;
+  /** The one most likely wanted: drawn filled in. One to a page. */
+  readonly lead?: boolean;
   readonly children: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} aria-haspopup="dialog" className={ACTION_TILE_CLASS}>
-      <ActionIcon name={icon} />
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      data-lead={lead ? "" : undefined}
+      className={lead ? LEAD_TILE_CLASS : ACTION_TILE_CLASS}
+    >
+      <ActionIcon name={icon} lead={lead} />
       {children}
     </button>
+  );
+}
+
+/**
+ * "What happened?" as six buttons (look K5): up to five tiles, the likeliest
+ * first and filled in, and More, which opens the rest under the grid so
+ * nothing is lost by the choice.
+ */
+export function WhatHappened({
+  subject,
+  children,
+  more,
+}: {
+  /** What the buttons log for, as the grid is announced: "animal", "horse", "pet". */
+  readonly subject: string;
+  /** The leading tiles, the likely one first. */
+  readonly children: ReactNode;
+  /** Every other tile, shown under the grid once More is pressed. */
+  readonly more?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const headingId = useId();
+  const restId = useId();
+  const hasMore = more !== undefined && more !== null;
+  return (
+    <section aria-labelledby={headingId} data-animal-actions className="flex flex-col gap-2">
+      <h2 id={headingId} className="text-ink">
+        What happened?
+      </h2>
+      <ActionGrid label={`Log for this ${subject}`} columns={3}>
+        {children}
+        {hasMore ? (
+          <ActionMore open={open} controls={restId} onToggle={() => setOpen((was) => !was)} />
+        ) : null}
+      </ActionGrid>
+      {open && hasMore ? (
+        <ActionGrid id={restId} label={`More things to log for this ${subject}`} columns={3}>
+          {more}
+        </ActionGrid>
+      ) : null}
+    </section>
   );
 }
 
@@ -177,7 +300,17 @@ export type ActionIconName =
   | "worming"
   | "vet"
   | "food"
-  | "edit";
+  | "edit"
+  | "meter"
+  | "service"
+  | "fuel"
+  | "water"
+  | "plant"
+  | "pick"
+  | "weed"
+  | "feed"
+  | "spray"
+  | "soil";
 
 const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   treatment: FirstAidKit,
@@ -197,12 +330,30 @@ const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   vet: Stethoscope,
   food: BowlFood,
   edit: PencilSimple,
+  meter: Gauge,
+  service: Wrench,
+  fuel: GasPump,
+  // A garden bed's: what is done to the ground and what comes out of it.
+  water: Drop,
+  plant: Plant,
+  pick: Basket,
+  weed: Scissors,
+  feed: Flask,
+  spray: SprayBottle,
+  soil: Shovel,
 };
 
 /** Phosphor icons, one weight, in the action color. */
-export function ActionIcon({ name }: { readonly name: ActionIconName }) {
+export function ActionIcon({
+  name,
+  lead = false,
+}: {
+  readonly name: ActionIconName;
+  /** On a filled tile the icon takes the tile's own ink. */
+  readonly lead?: boolean;
+}) {
   const Glyph = ICONS[name];
-  return <Glyph aria-hidden size={24} weight="duotone" className="text-action" />;
+  return <Glyph aria-hidden size={24} weight="duotone" className={lead ? "" : "text-action"} />;
 }
 
 // ── Coming up and History ─────────────────────────────────────────────────
@@ -212,7 +363,11 @@ export interface TimelineRow {
   readonly key: string;
   readonly date: Date;
   readonly title: string;
+  /** The title drawn with more than text, such as a count's sign in color. */
+  readonly titleNode?: ReactNode;
   readonly line: string;
+  /** Somebody's own words about it. Wraps and is never cut short. */
+  readonly notes?: string | undefined;
   readonly chip?: { readonly tone: Tone; readonly label: string } | undefined;
   /** Opens the record behind the row — its editor — when the page has one. */
   readonly onSelect?: (() => void) | undefined;
@@ -252,7 +407,55 @@ export function ComingUpSection({ rows }: { readonly rows: readonly TimelineRow[
 /** How much History shows before "Show all" — about a phone screen. */
 export const HISTORY_PAGE = 12;
 
-/** One History, newest first, every kind of record in it. */
+/** One entry on the line: a dot, what happened, and when. */
+function LineItem({ row }: { readonly row: TimelineRow }) {
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-semibold [overflow-wrap:anywhere]">{row.titleNode ?? row.title}</span>
+        {row.line === "" ? null : <span className="text-sm text-muted">{row.line}</span>}
+        {row.notes === undefined || row.notes === "" ? null : (
+          <span className="whitespace-pre-line text-sm text-ink [overflow-wrap:anywhere]">
+            {row.notes}
+          </span>
+        )}
+      </span>
+      {row.chip === undefined ? null : (
+        <span className="shrink-0">
+          <Pill tone={row.chip.tone}>{row.chip.label}</Pill>
+        </span>
+      )}
+    </>
+  );
+  const shape =
+    "flex min-h-[3rem] min-w-0 flex-1 items-center gap-3 py-1.5 pr-2 text-left text-ink";
+  return (
+    <li className="relative flex items-center pl-5">
+      <span
+        aria-hidden
+        className="absolute -left-[7px] top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-action bg-canvas"
+      />
+      {row.onSelect === undefined ? (
+        <div className={shape}>{body}</div>
+      ) : (
+        <button
+          type="button"
+          onClick={row.onSelect}
+          aria-haspopup="dialog"
+          {...(row.selectLabel === undefined ? {} : { "aria-label": row.selectLabel })}
+          className={`${shape} rounded-density hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
+        >
+          {body}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/**
+ * One History, newest first, every kind of record in it, drawn as a line to
+ * scroll back along (look K5).
+ */
 export function HistorySection({
   rows,
   name,
@@ -270,11 +473,16 @@ export function HistorySection({
         <p className="text-sm text-muted">Nothing recorded yet.</p>
       ) : (
         <div className="flex flex-col gap-2">
-          <Rows label={`History for ${name}`}>
+          <ol
+            role="list"
+            aria-label={`History for ${name}`}
+            data-history-line
+            className="m-0 ml-1.5 flex list-none flex-col border-l-2 border-rule p-0"
+          >
             {shown.map((row) => (
-              <TimelineItem key={row.key} row={row} />
+              <LineItem key={row.key} row={row} />
             ))}
-          </Rows>
+          </ol>
           {rows.length > HISTORY_PAGE ? (
             <button
               type="button"
@@ -333,7 +541,9 @@ export function deathRows(
       date: animal.diedOn,
       title: "Died",
       line: animal.causeOfDeath === undefined ? day : `${day} · ${animal.causeOfDeath}`,
-      ...(onSelect === undefined ? {} : { onSelect, selectLabel: "Edit the date or put back" }),
+      ...(onSelect === undefined
+        ? {}
+        : { onSelect, selectLabel: "Died: edit the date or put back" }),
     },
   ];
 }
@@ -377,7 +587,7 @@ export function MoreDisclosure({
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((was) => !was)}
         className="flex min-h-target w-full items-center justify-between gap-3 rounded-density border border-rule bg-panel px-4 py-3 text-left font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       >
@@ -398,11 +608,200 @@ export function MoreDisclosure({
   );
 }
 
+/**
+ * Edit, at the end of the name row. On a phone it is the pencil alone, so a
+ * long name keeps the row; the button is still named Edit.
+ */
+export function HeroEdit({
+  onClick,
+  href,
+}: {
+  /** Opens the edit panel on this page. */
+  readonly onClick?: () => void;
+  /** Where the editor is, when it lives on another screen (a garden bed's). */
+  readonly href?: string;
+}) {
+  const className = buttonClass("secondary", { className: "min-w-[2.75rem] px-0 sm:px-4" });
+  const face = (
+    <>
+      <PencilSimple aria-hidden size={20} weight="bold" />
+      <span className="sr-only sm:not-sr-only">Edit</span>
+    </>
+  );
+  return href !== undefined ? (
+    <Link href={href} className={className}>
+      {face}
+    </Link>
+  ) : (
+    <button type="button" aria-haspopup="dialog" onClick={onClick} className={className}>
+      {face}
+    </button>
+  );
+}
+
+// ── Her details, one tap away ─────────────────────────────────────────────
+
+/** No view open: the row of chips and nothing under it. */
+const CLOSED = "closed";
+
+/**
+ * Her details one tap from the top (look K5, CATTLE-R32): a row of outlined
+ * chips, nothing open until one is tapped, and tapping the open one closes it.
+ * The open view is in the address (`#pedigree`), so a link to one opens it.
+ */
+export function DetailChips<Id extends string>({
+  label,
+  views,
+  children,
+}: {
+  /** What the row is, for a screen reader: "Her details". */
+  readonly label: string;
+  readonly views: readonly { readonly id: Id; readonly label: string }[];
+  /** Draws the view that is open. */
+  readonly children: (active: Id) => ReactNode;
+}) {
+  const [view, setView] = useHashTab<Id | typeof CLOSED>(
+    undefined,
+    [CLOSED, ...views.map((entry) => entry.id)],
+    CLOSED,
+  );
+  return (
+    <div data-animal-details className="flex flex-col gap-density">
+      <ChipRow label={label}>
+        {views.map((entry) => (
+          // Outlined, so each reads as a button before any of them is open.
+          <button
+            key={entry.id}
+            type="button"
+            aria-pressed={view === entry.id}
+            onClick={() => setView(view === entry.id ? CLOSED : entry.id)}
+            className={[
+              "inline-flex min-h-target shrink-0 items-center whitespace-nowrap rounded-density border px-3.5 text-sm",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+              view === entry.id
+                ? "border-action bg-action font-semibold text-action-ink"
+                : "border-rule bg-panel font-medium text-ink hover:border-action",
+            ].join(" ")}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </ChipRow>
+      {view === CLOSED ? null : children(view)}
+    </div>
+  );
+}
+
+// ── Her story and where she is ────────────────────────────────────────────
+
+/** Her story, in the sentences `animalStory` wrote. Nothing when there is nothing to say. */
+export function AnimalStory({ sentences }: { readonly sentences: readonly string[] }) {
+  if (sentences.length === 0) return null;
+  return (
+    <p data-animal-story className="m-0 max-w-[65ch] text-density leading-relaxed text-ink">
+      {sentences.join(" ")}
+    </p>
+  );
+}
+
+/**
+ * Where she is: the plan of the place with her pasture picked out, its name,
+ * since when, and Move her beside it (look K5). With no place it says so, and
+ * the button is the way to give her one.
+ */
+export function WhereBlock({
+  they,
+  zones,
+  zone,
+  label,
+  since,
+  now,
+  moveHref,
+  onMove,
+  noneLabel = "No pen or pasture",
+  note,
+}: {
+  readonly they: Pronoun;
+  readonly zones: readonly Zone[];
+  /** The place she is in: the pasture before the stall. Undefined when she has none. */
+  readonly zone: Zone | undefined;
+  /** How it reads: one name, or "Pasture 3 and Barn stall 2". */
+  readonly label: string;
+  readonly since?: Date | undefined;
+  readonly now: Date;
+  /** The Log's move, already on her. Left off once she has gone. */
+  readonly moveHref?: string | undefined;
+  /** The move, where the page has its own form for it and the Log has none. */
+  readonly onMove?: (() => void) | undefined;
+  /** What is said when there is no place: a flock has a coop, not a pen. */
+  readonly noneLabel?: string;
+  /** One more quiet line: a cow in a stall with no pasture to go out to. */
+  readonly note?: string | undefined;
+}) {
+  const subject = `${they.subject.toLowerCase()} ${they.subject === "They" ? "are" : "is"}`;
+  const onPlan = drawnPlace(zone?.id, zones);
+  return (
+    <section
+      aria-label={`Where ${subject}`}
+      data-animal-where
+      className="flex items-center gap-3 rounded-density border border-rule bg-panel p-3"
+    >
+      {onPlan === undefined ? null : (
+        <Link
+          href={`/admin/farm#place=${onPlan}`}
+          aria-label="Show on the plan of the place"
+          className="shrink-0 overflow-hidden rounded-density border border-rule bg-canvas hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+        >
+          <PlacePlan
+            zones={zones}
+            picked={onPlan}
+            label={`Where ${subject} on the place`}
+            className="block h-14 w-24"
+          />
+        </Link>
+      )}
+      <p className="m-0 flex min-w-0 flex-1 flex-col">
+        {zone === undefined ? (
+          <b className="text-ink">{noneLabel}</b>
+        ) : (
+          <Link
+            href={placeHref(zone.id)}
+            className="inline-flex min-h-target items-center self-start font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+          >
+            {label}
+          </Link>
+        )}
+        {zone === undefined || since === undefined ? null : (
+          <span className="text-sm text-muted">Since {storyDay(since, now)}</span>
+        )}
+        {note === undefined ? null : <span className="text-sm text-muted">{note}</span>}
+      </p>
+      {moveHref === undefined ? null : (
+        <Link href={moveHref} className={buttonClass("secondary", { className: "shrink-0" })}>
+          Move {they.object}
+        </Link>
+      )}
+      {onMove === undefined ? null : (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onMove}
+          className={buttonClass("secondary", { className: "shrink-0" })}
+        >
+          Move {they.object}
+        </button>
+      )}
+    </section>
+  );
+}
+
 // ── The header ────────────────────────────────────────────────────────────
 
 /**
- * Who this is: the round badge, the name, one line of facts and
- * at most one chip — the animal's list row, opened.
+ * Who this is, in one navy block (look K5): her tag or the round badge, the
+ * name, at most one chip, and the one piece of news that leads the page. The
+ * block wears the band's colors, so whatever is drawn in it reads on navy
+ * without knowing it is there.
  */
 export function AnimalHeader({
   back,
@@ -411,6 +810,8 @@ export function AnimalHeader({
   title,
   chip,
   facts,
+  news,
+  share,
   action,
   children,
 }: {
@@ -422,11 +823,18 @@ export function AnimalHeader({
   readonly back?: { readonly href: string; readonly label: string } | undefined;
   /** What sits in the round badge: the tag, or a stand-in where there is none. */
   readonly badge: string | undefined;
-  /** Drawn in place of the round badge: a cow's own ear tag, in its color. */
+  /**
+   * Drawn in place of the round badge: a cow's own ear tag, in its color.
+   * `null` draws nothing, for what has no tag or count to show (a machine).
+   */
   readonly mark?: ReactNode;
   readonly title: string;
   readonly chip?: ReactNode;
   readonly facts: string;
+  /** The one thing to know first: a calving due, a withdrawal, that she has left. */
+  readonly news?: AnimalNews | undefined;
+  /** What is shared in place of the facts line, when the page says her in sentences. */
+  readonly share?: readonly string[] | undefined;
   /** One control at the end of the name row, such as Edit. */
   readonly action?: ReactNode;
   /** Anything that must be said before anybody opens the gate. */
@@ -435,10 +843,14 @@ export function AnimalHeader({
   // Shared as it reads: the name, the tag, and the line of facts under them.
   useShareSummary({
     title: badge === undefined || badge === "" || badge === title ? title : `${title} · ${badge}`,
-    lines: [facts],
+    lines: share ?? [facts],
   });
   return (
-    <header className="flex flex-col gap-2">
+    <header
+      data-theme="flying-iron"
+      data-animal-hero
+      className="flex flex-col gap-2 rounded-density bg-panel p-4 text-ink"
+    >
       {back === undefined ? null : (
         <p className="text-xs font-medium text-muted">
           <Link
@@ -451,7 +863,9 @@ export function AnimalHeader({
         </p>
       )}
       <div className="flex min-w-0 items-center gap-3">
-        {mark ?? (
+        {mark !== undefined ? (
+          mark
+        ) : (
           <span
             aria-hidden={badge === undefined || badge === "" ? true : undefined}
             className="gf-numeric flex h-14 min-w-[3.5rem] max-w-[7rem] shrink-0 items-center justify-center rounded-full bg-raised px-2 font-semibold text-action"
@@ -461,7 +875,9 @@ export function AnimalHeader({
         )}
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 break-words text-ink">{title}</h1>
+            <h1 className="min-w-0 text-[1.6em] leading-tight text-ink [overflow-wrap:anywhere] sm:text-[2em]">
+              {title}
+            </h1>
             {chip ?? null}
           </div>
           {facts === "" ? null : (
@@ -472,6 +888,17 @@ export function AnimalHeader({
         </div>
         {action === undefined ? null : <div className="ml-auto shrink-0">{action}</div>}
       </div>
+      {news === undefined ? null : (
+        <p
+          data-animal-news
+          className="m-0 flex flex-wrap items-baseline gap-x-2 text-lg leading-snug"
+        >
+          <b className={news.tone === "danger" ? "text-danger" : ""}>{news.text}</b>
+          {news.detail === undefined || news.detail === "" ? null : (
+            <span className="text-base text-muted">{news.detail}</span>
+          )}
+        </p>
+      )}
       {children}
     </header>
   );

@@ -12,6 +12,9 @@ import {
 
 import { drawnPlace, placeOf, type JobsByPlace, type PlaceContext } from "@/lib/today-jobs";
 
+/** A place's own page. The address carries the id and nothing else. */
+export const placeHref = (id: Ulid) => `/admin/farm/${id}`;
+
 /**
  * The Places tab and one place's page (look stage K4).
  *

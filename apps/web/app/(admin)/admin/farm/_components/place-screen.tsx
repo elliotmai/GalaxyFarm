@@ -9,6 +9,7 @@ import type { PastureCareLog, Task, Ulid } from "@galaxy-farm/core";
 import { NOT_IN_GROUND, type Bed, type Planting, type Variety } from "@galaxy-farm/module-garden";
 
 import { PlacePlan } from "@/app/_components/place-plan";
+import { bedHref } from "@/lib/bed-story";
 import { AfterMount } from "@/lib/device-clock";
 import { placeTitle } from "@/lib/herd-places";
 import { useRecords } from "@/lib/local/use-records";
@@ -191,9 +192,12 @@ function PlaceBody({
               const growing = growingIn(bed);
               return (
                 <li key={bed.id} className="flex min-h-12 items-center gap-3 px-4 py-2">
-                  <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
+                  <Link
+                    href={bedHref(bed.id)}
+                    className="inline-flex min-h-target min-w-0 flex-1 items-center font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+                  >
                     {bed.name}
-                  </span>
+                  </Link>
                   <span className="min-w-0 text-right text-sm text-muted [overflow-wrap:anywhere]">
                     {growing.length === 0 ? "Nothing in the ground" : growing.join(", ")}
                   </span>

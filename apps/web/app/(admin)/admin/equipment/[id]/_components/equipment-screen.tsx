@@ -4,17 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import {
-  Button,
-  EmptyState,
-  HeroStat,
-  PageBody,
-  PageHeader,
-  StatusChip,
-  Tabs,
-  useConfirmDelete,
-  useToast,
-} from "@galaxy-farm/ui";
+import { EmptyState, PageBody, PageHeader, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Ulid } from "@galaxy-farm/core";
 import {
   costOfOwnership,
@@ -33,11 +23,23 @@ import {
   type MeterReading,
 } from "@galaxy-farm/module-equipment";
 
+import {
+  ActionButton,
+  AnimalHeader,
+  AnimalStory,
+  ComingUpSection,
+  DetailChips,
+  HeroEdit,
+  HistorySection,
+  WhatHappened,
+  type TimelineRow,
+} from "@/app/(admin)/_components/animal-page";
+import type { AnimalNews } from "@/lib/animal-story";
 import { useMutations } from "@/lib/local/mutations";
-import { useRecords } from "@/lib/local/use-records";
+import type { LocalStoreName } from "@/lib/local/store";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
 
-import { formatDate, line, meterAt, num } from "./equipment-format";
-import { KitList, KitRow } from "../../_components/kit-controls";
+import { formatDate, line, num } from "./equipment-format";
 import { MachineForm } from "../../_components/machine-form";
 import { useMachineRemoval } from "../../_components/machine-removal";
 import { FuelForm, MeterForm, RuleForm, ServiceForm } from "./equipment-forms";
@@ -57,20 +59,35 @@ import { DetailsTab, FuelTab, MaintenanceTab, MetersTab, ServiceTab } from "./eq
  * year you bought it; what it costs to run is the number that decides whether
  * to keep running it.
  *
- * This file is the frame: the header, what is overdue, the tabs, and which
- * side panel is open. The tabs are lists (`equipment-ledgers.tsx`) and every
- * add and edit is a panel (`equipment-forms.tsx`, and the fleet's own
- * `machine-form.tsx` for the machine itself, Delete included), so no form ever
- * pushes the ledger it writes to down the page.
+ * This file is the frame, in the shape one animal's page has (look K5): the
+ * name and the news in one navy block, the machine in a sentence or two, its
+ * ledgers one tap away, three buttons for what happened, the service that is
+ * coming, and one history of every reading, job and fill. The ledgers are
+ * lists (`equipment-ledgers.tsx`) and every add and edit is a panel
+ * (`equipment-forms.tsx`, and the fleet's own `machine-form.tsx` for the
+ * machine itself, Delete included), so no form ever pushes the ledger it
+ * writes to down the page.
  */
 
-const TABS = [
+const LEDGERS = [
   { id: "meters", label: "Meters" },
   { id: "maintenance", label: "Maintenance" },
   { id: "service", label: "Service log" },
   { id: "fuel", label: "Fuel" },
   { id: "details", label: "Details" },
 ] as const;
+
+/** Every table the page draws from, so it paints once with all of it (no jump as each read lands). */
+const READS: readonly LocalStoreName[] = [
+  "equipment",
+  "meterReadings",
+  "maintenanceRules",
+  "maintenanceLogs",
+  "fuelLogs",
+];
+
+/** A machine that is not in service, as the news says it. */
+const STATUS_NEWS = { down: "Down", sold: "Sold", retired: "Retired" } as const;
 
 /** Which side panel is open, and on what. One at a time, by construction. */
 type Panel =
@@ -136,6 +153,7 @@ export function EquipmentScreen({
   const { records: allRules } = useRecords<MaintenanceRule>("maintenanceRules", query);
   const { records: allLogs } = useRecords<MaintenanceLog>("maintenanceLogs", query);
   const { records: allFuel } = useRecords<FuelLog>("fuelLogs", query);
+  const ready = useStoresReady(READS, propertyId);
 
   const readingsApi = useMutations<MeterReading>(
     "meterReadings",
@@ -163,7 +181,6 @@ export function EquipmentScreen({
   const { show } = useToast();
   const router = useRouter();
 
-  const [tab, setTab] = useState<string>("meters");
   const [panel, setPanel] = useState<Panel | undefined>();
 
   const machine = fleet.find((entry) => entry.id === equipmentId);
@@ -194,7 +211,7 @@ export function EquipmentScreen({
     onRemoved: () => router.push("/admin/equipment"),
   });
 
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <p className="text-muted">Looking…</p>;
 
   if (machine === undefined) {
     return (
@@ -340,95 +357,116 @@ export function EquipmentScreen({
   const common = { machine, propertyId, actorId, onClose: close };
   const hoursOrMiles = meterHero(readings, hours, miles);
 
-  /** The tiles, said once as facts: only what has been written down. */
-  const facts = line(
-    meterAt(hours, miles),
-    running.cents > 0 ? `${formatMoney(running)} to run` : undefined,
-    mpg === undefined ? undefined : `${num(mpg, 1)} mpg`,
-  );
+  // The one thing to know first. In service is the normal state and says
+  // nothing; anything else leads. Then service that is late, with how late;
+  // then the meter that decides when the next service is.
+  const late = overdue[0];
+  const news: AnimalNews | undefined =
+    machine.status !== "in_service"
+      ? { text: STATUS_NEWS[machine.status], tone: machine.status === "down" ? "danger" : "plain" }
+      : late !== undefined
+        ? {
+            text: `${late.rule.task} overdue`,
+            detail: line(
+              serviceLine(late, hours, miles)?.replace(/^Overdue /, ""),
+              overdue.length > 1 ? `and ${overdue.length - 1} more` : undefined,
+            ),
+            tone: "danger",
+          }
+        : hoursOrMiles !== undefined
+          ? {
+              text: hoursOrMiles.value,
+              detail: `${hoursOrMiles.label.toLowerCase()}, ${hoursOrMiles.sub.charAt(0).toLowerCase()}${hoursOrMiles.sub.slice(1)}`,
+              tone: "plain",
+            }
+          : undefined;
+
+  // The machine in a sentence or two: only what has been written down.
+  const what = [machine.year, machine.make, machine.model].filter(Boolean).join(" ");
+  const kind = `${machine.category === "implement" ? "an" : "a"} ${machine.category}`;
+  const story = [
+    what === "" ? `${kind.charAt(0).toUpperCase()}${kind.slice(1)}.` : `${what}, ${kind}.`,
+    machine.vin === undefined || machine.vin === "" ? undefined : `Number ${machine.vin}.`,
+    // The meter is the news on a quiet day; when something else leads, it is said here.
+    hoursOrMiles === undefined || news?.text === hoursOrMiles.value
+      ? undefined
+      : `${hoursOrMiles.label} at ${hoursOrMiles.value}, ${hoursOrMiles.sub.charAt(0).toLowerCase()}${hoursOrMiles.sub.slice(1)}.`,
+    running.cents > 0 ? `${formatMoney(running)} to run so far.` : undefined,
+    mpg === undefined ? undefined : `${num(mpg, 1)} miles to the gallon.`,
+  ].filter((sentence): sentence is string => sentence !== undefined);
+
+  // Service with a date or a meter behind it, what is late first, each with
+  // the way to record it. Recording the work resets the interval from the meter
+  // entered with it, which is why a row opens the service panel and not the rule.
+  // Nothing is coming for a machine that has been sold or retired.
+  const gone = machine.status === "sold" || machine.status === "retired";
+  const ahead: TimelineRow[] = (
+    gone ? [] : [...overdue, ...due.filter((entry) => !entry.overdue)]
+  ).map((entry) => ({
+    key: entry.rule.id,
+    date: entry.dueAt ?? now,
+    title: entry.rule.task,
+    line: serviceLine(entry, hours, miles) ?? "",
+    chip: entry.overdue ? { tone: "danger", label: "Overdue" } : { tone: "action", label: "Due" },
+    onSelect: () => record(entry.rule),
+    selectLabel: `Record ${entry.rule.task}`,
+  }));
+
+  // Every reading, job and fill in one line, newest first; each opens its own form.
+  const past: TimelineRow[] = [
+    ...readings.map((entry): TimelineRow => ({
+      key: `meter:${entry.id}`,
+      date: entry.readOn,
+      title: `${num(entry.value, 1)} ${entry.kind}`,
+      line: line("Meter read", formatDate(entry.readOn)),
+      notes: entry.notes,
+      onSelect: () => setPanel({ kind: "meter", editing: entry }),
+      selectLabel: `Edit the reading of ${formatDate(entry.readOn)}`,
+    })),
+    ...logs.map((entry): TimelineRow => ({
+      key: `service:${entry.id}`,
+      date: entry.performedOn,
+      title: entry.task,
+      line: line(
+        "Serviced",
+        formatDate(entry.performedOn),
+        entry.cost === undefined ? undefined : formatMoney(entry.cost),
+      ),
+      notes: entry.notes,
+      onSelect: () => setPanel({ kind: "service", editing: entry }),
+      selectLabel: `Edit ${entry.task}, ${formatDate(entry.performedOn)}`,
+    })),
+    ...fuel.map((entry): TimelineRow => ({
+      key: `fuel:${entry.id}`,
+      date: entry.filledOn,
+      title: `${num(entry.gallons, 1)} gal of fuel`,
+      line: line(
+        "Fueled",
+        formatDate(entry.filledOn),
+        entry.cost === undefined ? undefined : formatMoney(entry.cost),
+      ),
+      notes: entry.notes,
+      onSelect: () => setPanel({ kind: "fuel", editing: entry }),
+      selectLabel: `Edit the fill of ${formatDate(entry.filledOn)}`,
+    })),
+  ].sort((left, right) => right.date.getTime() - left.date.getTime());
 
   return (
     <PageBody>
-      <PageHeader
-        // Plain words, not a link: the way back is the layout's Back, above
-        // every page, and a second one here only disagreed with it.
-        eyebrow="Places"
+      <AnimalHeader
+        badge={undefined}
+        // A machine wears no tag and has no count: the name stands alone.
+        mark={null}
         title={machine.name}
-        subtitle={line(
-          [machine.year, machine.make, machine.model].filter(Boolean).join(" "),
-          machine.category,
-          machine.vin === undefined ? undefined : `#${machine.vin}`,
-        )}
-        actions={<Button onClick={() => setPanel({ kind: "machine" })}>Edit</Button>}
-        meta={
-          facts === "" && machine.status === "in_service" ? undefined : (
-            <span className="flex flex-wrap items-center gap-2">
-              {/* In service is the normal state and says nothing; anything else
-                  is the first thing about the machine. */}
-              {machine.status === "in_service" ? null : (
-                <StatusChip
-                  kind={machine.status === "down" ? "danger" : "withheld"}
-                  label={machine.status.replace(/_/g, " ")}
-                />
-              )}
-              {facts === "" ? null : <span className="text-sm text-muted">{facts}</span>}
-            </span>
-          )
-        }
+        facts=""
+        news={news}
+        share={story}
+        action={<HeroEdit onClick={() => setPanel({ kind: "machine" })} />}
       />
 
-      {/*
-        What is late, one line a job, each with the way to record it. Recording
-        the work resets the interval from the meter entered with it, which is
-        why the button opens the service panel and not the rule.
-      */}
-      {overdue.length === 0 ? null : (
-        <ul aria-label="Overdue service" className="flex flex-col text-sm">
-          {overdue.map((entry) => (
-            <li key={entry.rule.id} className="flex flex-wrap items-center gap-x-2">
-              <span className="text-danger">
-                Overdue: {entry.rule.task} (on {entry.reason})
-              </span>
-              <button
-                type="button"
-                onClick={() => record(entry.rule)}
-                className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
-              >
-                Record it
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <AnimalStory sentences={story} />
 
-      {/* The meter that decides when the next service is, read as one number,
-          with the date it was last written down. */}
-      {hoursOrMiles === undefined ? null : (
-        <HeroStat label={hoursOrMiles.label} value={hoursOrMiles.value} sub={hoursOrMiles.sub} />
-      )}
-      {/* Every service rule that has a meter behind it, as the number left to
-          go; late ones say how late, in the danger colour and with the word. */}
-      {due.length === 0 ? null : (
-        <KitList label="Service meters">
-          {due.map((entry) => (
-            <KitRow
-              key={entry.rule.id}
-              title={entry.rule.task}
-              line={serviceLine(entry, hours, miles)}
-              chip={
-                entry.overdue ? (
-                  <StatusChip kind="danger" label="Overdue" />
-                ) : (
-                  <StatusChip kind="due" label="Due" />
-                )
-              }
-              onOpen={() => record(entry.rule)}
-              openLabel={`Record ${entry.rule.task}`}
-            />
-          ))}
-        </KitList>
-      )}
-      <Tabs tabs={TABS} label="This machine" activeTab={tab} onTabChange={setTab}>
+      <DetailChips label="Its ledgers and details" views={LEDGERS}>
         {(active) =>
           active === "meters" ? (
             <MetersTab
@@ -466,7 +504,37 @@ export function EquipmentScreen({
             <DetailsTab machine={machine} onEdit={() => setPanel({ kind: "machine" })} />
           )
         }
-      </Tabs>
+      </DetailChips>
+
+      {/* What is late leads: the job is the likely thing to record. */}
+      <WhatHappened subject="machine">
+        {late === undefined ? (
+          <>
+            <ActionButton lead icon="meter" onClick={() => setPanel({ kind: "meter" })}>
+              Meter read
+            </ActionButton>
+            <ActionButton icon="service" onClick={() => setPanel({ kind: "service" })}>
+              Serviced
+            </ActionButton>
+          </>
+        ) : (
+          <>
+            <ActionButton lead icon="service" onClick={() => record(late.rule)}>
+              Serviced
+            </ActionButton>
+            <ActionButton icon="meter" onClick={() => setPanel({ kind: "meter" })}>
+              Meter read
+            </ActionButton>
+          </>
+        )}
+        <ActionButton icon="fuel" onClick={() => setPanel({ kind: "fuel" })}>
+          Fueled
+        </ActionButton>
+      </WhatHappened>
+
+      <ComingUpSection rows={ahead} />
+
+      <HistorySection rows={past} name={machine.name} />
 
       {panel?.kind === "meter" ? (
         <MeterForm
