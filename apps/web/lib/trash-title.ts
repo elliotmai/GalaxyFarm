@@ -23,6 +23,7 @@ const ONE: Partial<Record<LocalStoreName, string>> = {
   processingRecords: "Processing",
   acquisitionRecords: "Purchase",
   fertilityTests: "Fertility test",
+  flushRecords: "Flush",
   feedingPlans: "Feeding plan",
 };
 

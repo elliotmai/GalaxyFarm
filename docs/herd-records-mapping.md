@@ -44,8 +44,8 @@ Status key, as of this change:
 | Clean-Up (bull) | a later `natural` service in the attempt with `bullId` | modeled, buried | modeled + shown | Derived; no new field. |
 | Due Date | `projectedDueDate` of the standing service | modeled, buried | modeled + shown | Shown only for an attempt not yet answered by a calving. |
 | Comments (e.g. "flush", "twins DOA") | `BreedingRecord.notes`, and a second service's notes | modeled, buried | modeled + shown | Free text. See "flush" and "twins" below. |
-| Flush (embryos collected and frozen) | none | missing | missing | Only in notes. There is no structured flush or embryo-collection record. Open. |
-| Twins, DOA | none | missing | missing | One calving answers one service, so a second calf from the same service has no record. Open. |
+| Flush (embryos collected and frozen) | `FlushRecord` (`flush_records`) | missing | modeled + shown | Donor, date, sire, and each embryo with where it went. The Flushes tab on the Breeding screen (spec decision 93). |
+| Twins, DOA | `CalvingRecord.twin` | missing | modeled + shown | A second calf on the one calving, live or dead. A calf born dead keeps its sex and gets no animal (spec decision 93). |
 
 ## Calf Info
 
@@ -81,6 +81,5 @@ Migration `0065_cattle_papers.sql` adds four nullable columns to `cattle_profile
 ## Still open
 
 - ACA meaning (Chianina or Angus) for Eli to confirm.
-- Flush events and twins have no structured record.
 - `Animal.horns` and `CattleProfile.hornStatus` both exist. The older animal editor still writes `Animal.horns`.
 - The sheets were not imported, per the brief.

@@ -82,6 +82,13 @@ export interface BreedingRecord extends BaseRecord {
   /** Donor dam and embryo identifier, for `ET`. */
   readonly embryoDonorId?: Ulid | undefined;
   readonly embryoCode?: string | undefined;
+  /**
+   * The embryo out of a flush on file (`FlushEmbryo.id`).
+   *
+   * The link is kept here and nowhere else: an embryo is in a cow because a
+   * service says so, and deleting the service puts it back in the tank.
+   */
+  readonly embryoId?: string | undefined;
   readonly date: Date;
   /** Contact — the AI technician or vet who bred her. */
   readonly technicianId?: Ulid | undefined;
@@ -152,6 +159,7 @@ export const breedingRecordSchema = baseRecordSchema
     sireName: z.string().min(1, "Name the sire, or leave it out").max(160).optional(),
     embryoDonorId: ulidSchema.optional(),
     embryoCode: z.string().max(80).optional(),
+    embryoId: z.string().min(1).max(40).optional(),
     date: z.coerce.date(),
     technicianId: ulidSchema.optional(),
     syncProtocolId: ulidSchema.optional(),
@@ -529,6 +537,22 @@ export function ourBreedings<T extends Pick<BreedingRecord, "damId">>(
     animals.filter((animal) => animal.ownership === "client").map((animal) => animal.id),
   );
   return records.filter((record) => !theirs.has(record.damId));
+}
+
+/**
+ * The dam on the calf's papers.
+ *
+ * The cow who calved, except for an embryo. An embryo's dam is its donor, so
+ * an ET service that names her puts her on the pedigree, and one that does not
+ * leaves the dam blank: the recipient carried the calf and is not its mother,
+ * and a wrong dam on a registration application is worse than a missing one.
+ * Who raised the calf is still the calving record's business.
+ */
+export function pedigreeDam(
+  calvedBy: Ulid,
+  service: Pick<BreedingRecord, "method" | "embryoDonorId"> | undefined,
+): Ulid | undefined {
+  return service?.method === "ET" ? service.embryoDonorId : calvedBy;
 }
 
 /** The open breedings for one dam, most recent first. */

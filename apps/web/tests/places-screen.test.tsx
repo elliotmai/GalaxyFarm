@@ -132,7 +132,8 @@ const VEGA = animal(5, { species: "cattle", name: "Vega", status: "sold" });
 /** A job written down for today at one place. */
 function job(n: number, title: string, zoneId: Ulid, fields: Record<string, unknown> = {}) {
   const due = new Date();
-  due.setHours(23, 0, 0, 0);
+  // The last moment of today: 11 pm made every job late for the day's last hour.
+  due.setHours(23, 59, 59, 999);
   return { ...record, id: id(n), title, dueAt: due, zoneId, ...fields };
 }
 

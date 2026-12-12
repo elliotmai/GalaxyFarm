@@ -2,7 +2,7 @@ import type { DomainEvent, Ulid } from "@galaxy-farm/core";
 
 import { createEvent } from "@galaxy-farm/core";
 
-import type { CalvingRecord } from "./calving-record.js";
+import { calfIdsOf, type CalvingRecord } from "./calving-record.js";
 
 /**
  * What cattle tells the rest of the app (spec §4.1).
@@ -23,8 +23,10 @@ export type CalvingRecordedEvent = DomainEvent<
   "CalvingRecorded",
   {
     readonly damId: Ulid;
-    /** Absent for a stillbirth: no animal was created, so there is none to feed. */
+    /** The first live calf. Absent for a stillbirth: no animal was created, so there is none to feed. */
     readonly calfAnimalId?: Ulid;
+    /** Every live calf: none for a stillbirth, two for live twins. */
+    readonly calfAnimalIds: readonly Ulid[];
     readonly bornOn: Date;
     readonly liveCalf: boolean;
   }
@@ -33,9 +35,12 @@ export type CalvingRecordedEvent = DomainEvent<
 export const CALVING_RECORDED = "CalvingRecorded" as const;
 
 export function calvingRecorded(
-  record: Pick<CalvingRecord, "id" | "propertyId" | "damId" | "date" | "calfAnimalId">,
+  record: Pick<CalvingRecord, "id" | "propertyId" | "damId" | "date" | "calfAnimalId" | "twin">,
   options: { readonly liveCalf: boolean; readonly occurredAt?: Date },
 ): CalvingRecordedEvent {
+  // Twins: the second calf is a calf to feed too, and when the first was born
+  // dead it is the only one.
+  const calves = calfIdsOf(record);
   return createEvent(CALVING_RECORDED, {
     // The event happened when the calving was recorded, not when the calf was
     // born — those differ by however long it took somebody to get to a phone,
@@ -45,7 +50,8 @@ export function calvingRecorded(
     aggregateId: record.id,
     payload: {
       damId: record.damId,
-      ...(record.calfAnimalId === undefined ? {} : { calfAnimalId: record.calfAnimalId }),
+      ...(calves[0] === undefined ? {} : { calfAnimalId: calves[0] }),
+      calfAnimalIds: calves,
       bornOn: record.date,
       liveCalf: options.liveCalf,
     },

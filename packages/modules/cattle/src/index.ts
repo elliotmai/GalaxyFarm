@@ -26,6 +26,7 @@ export * from "./domain/coat-color.js";
 export * from "./domain/coat-inference.js";
 export * from "./domain/events.js";
 export * from "./domain/fertility-test.js";
+export * from "./domain/flush-record.js";
 export * from "./domain/genetics.js";
 export * from "./domain/group-billing.js";
 export * from "./domain/health-record.js";

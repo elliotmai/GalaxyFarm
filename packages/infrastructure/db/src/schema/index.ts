@@ -419,6 +419,8 @@ export const breedingRecords = pgTable(
     sireName: text("sire_name"),
     embryoDonorId: text("embryo_donor_id"),
     embryoCode: text("embryo_code"),
+    /** The embryo out of a flush on file. See migration 0073. */
+    embryoId: text("embryo_id"),
     date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
     technicianId: text("technician_id"),
     syncProtocolId: text("sync_protocol_id"),
@@ -463,9 +465,42 @@ export const calvingRecords = pgTable(
     assisted: boolean("assisted").notNull(),
     assistDetail: text("assist_detail"),
     calfAnimalId: text("calf_animal_id"),
+    /** The second calf of twins (CATTLE-R3, migration 0073). */
+    twin: jsonb("twin").$type<{
+      vigor: string;
+      sex?: string;
+      birthWeightLb?: number;
+      animalId?: string;
+    }>(),
     notes: text("notes"),
   },
   baseIndexes("calving_records"),
+);
+
+/**
+ * A flush: a donor cow, a day, and the embryos collected (migration 0073).
+ *
+ * The embryos are a list on the flush. Which cow one went into is not stored
+ * here: the ET breeding names the embryo (`breeding_records.embryo_id`).
+ */
+export const flushRecords = pgTable(
+  "flush_records",
+  {
+    ...baseColumns,
+    donorId: text("donor_id").notNull(),
+    date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
+    bullId: text("bull_id"),
+    sireExternalId: text("sire_external_id"),
+    sireName: text("sire_name"),
+    doneBy: text("done_by"),
+    unusable: integer("unusable"),
+    embryos: jsonb("embryos")
+      .$type<{ id: string; code?: string; fate: string; where?: string }[]>()
+      .notNull()
+      .default([]),
+    notes: text("notes"),
+  },
+  baseIndexes("flush_records"),
 );
 
 /**
@@ -2235,6 +2270,7 @@ export const allTables = {
   medInventory,
   semenInventory,
   tankReadings,
+  flushRecords,
   semenOrders,
   qbCustomerLinks,
   herdHistoryEvents,

@@ -58,6 +58,7 @@ const PINNED_STORES = [
   "plannedMatings",
   "zoneAssignments",
   "fertilityTests",
+  "flushRecords",
   "feedTypes",
   "feedPurchases",
   "feedConsumption",
@@ -101,10 +102,10 @@ describe("the local schema version tracks the store list", () => {
   it("holds exactly the pinned entities at the pinned version", () => {
     expect([...LOCAL_STORES]).toEqual(PINNED_STORES);
     // 17, not 16: the garden took 15, the photo upload queue took 16 and
-    // trips took 17 and breeding groups 18, the GLXY show string 19, owner herds 20, semen orders and invoice drafts 21, nitrogen readings 22. The queue is not in LOCAL_STORES — it holds bytes rather
+    // trips took 17 and breeding groups 18, the GLXY show string 19, owner herds 20, semen orders and invoice drafts 21, nitrogen readings 22, flush records 23. The queue is not in LOCAL_STORES — it holds bytes rather
     // than records and never syncs — so it is the one version bump the store
     // list above does not explain on its own.
-    expect(LOCAL_SCHEMA_VERSION).toBe(22);
+    expect(LOCAL_SCHEMA_VERSION).toBe(23);
   });
 
   it("names each store once", () => {

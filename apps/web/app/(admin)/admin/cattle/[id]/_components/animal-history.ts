@@ -21,6 +21,10 @@ import {
   type HealthRecord,
   type HeatRecord,
   type WeightRecord,
+  calfIdsOf,
+  calvesOf,
+  flushLine,
+  type FlushRecord,
 } from "@galaxy-farm/module-cattle";
 import type { Tone } from "@galaxy-farm/ui";
 
@@ -60,6 +64,8 @@ export interface TimelineInputs {
   readonly breedings: readonly BreedingRecord[];
   readonly calvings: readonly CalvingRecord[];
   readonly heats: readonly HeatRecord[];
+  /** Flushes, for a donor cow's history. Optional: only cattle have them. */
+  readonly flushes?: readonly FlushRecord[] | undefined;
   /** The farm's gestation setting. Optional: horses and pets pass nothing. */
   readonly gestationDays?: number;
   /** How a cow is named in the timeline (decision 68). Optional: nothing else is named here. */
@@ -87,6 +93,14 @@ function sireOf(record: BreedingRecord, input: TimelineInputs): string | undefin
   }
   const typed = record.sireName?.trim();
   return typed === undefined || typed === "" ? undefined : typed;
+}
+
+/** "embryo A1 out of Andromeda", for an embryo transfer whose donor is named. */
+function embryoOf(record: BreedingRecord, input: TimelineInputs): string | undefined {
+  if (record.method !== "ET" || record.embryoDonorId === undefined) return undefined;
+  const donor = input.animals.find((entry) => entry.id === record.embryoDonorId);
+  const which = record.embryoCode === undefined ? "embryo" : `embryo ${record.embryoCode}`;
+  return `${which} out of ${donor === undefined ? "a cow no longer on file" : (input.label ?? NAMED_BY_NAME_AND_TAG)(donor)}`;
 }
 
 /**
@@ -230,6 +244,7 @@ export function history(input: TimelineInputs): TimelineRow[] {
         title: `${record.method === "natural" ? "Bred" : record.method}${sire === undefined ? "" : ` to ${sire}`}`,
         line: facts(
           formatDate(record.date),
+          embryoOf(record, input),
           `due ${formatDate(projectedDueDate(record, input.gestationDays))}`,
         ),
         chip:
@@ -254,37 +269,73 @@ export function history(input: TimelineInputs): TimelineRow[] {
 
   for (const record of input.calvings) {
     if (record.damId === animal.id) {
-      const calf =
-        record.calfSex === "female"
+      // Twins are one row: one calving, two calves.
+      const births = calvesOf(record);
+      const words = births.map((birth) =>
+        birth.sex === "female"
           ? "heifer calf"
-          : record.calfSex === "male"
+          : birth.sex === "male"
             ? "bull calf"
-            : record.calfSex === "steer"
+            : birth.sex === "steer"
               ? "steer calf"
-              : undefined;
+              : undefined,
+      );
+      const [calf, second] = words;
+      const weights = births
+        .map((birth) => birth.birthWeightLb)
+        .filter((lb): lb is number => lb !== undefined)
+        .map((lb) => `${Math.round(lb)} lb`);
       rows.push({
         key: `calving:${record.id}`,
         date: record.date,
-        title: calf === undefined ? "Calved" : `Calved a ${calf}`,
+        title:
+          record.twin !== undefined
+            ? calf === undefined || second === undefined
+              ? "Calved twins"
+              : `Calved twins: a ${calf} and a ${second}`
+            : calf === undefined
+              ? "Calved"
+              : `Calved a ${calf}`,
         line: facts(
           formatDate(record.date),
           `ease ${record.calvingEase}`,
-          record.birthWeightLb === undefined ? undefined : `${Math.round(record.birthWeightLb)} lb`,
+          weights.length === 0 ? undefined : weights.join(" and "),
         ),
         chip: record.assisted ? { tone: "action", label: "Assisted" } : undefined,
       });
-    } else if (record.calfAnimalId === animal.id) {
+    } else if (calfIdsOf(record).includes(animal.id)) {
       const dam = input.animals.find((entry) => entry.id === record.damId);
+      const named = dam === undefined ? undefined : (input.label ?? NAMED_BY_NAME_AND_TAG)(dam);
+      // Out of an embryo, the cow who calved it carried it: its dam is the donor.
+      const service = input.breedings.find((entry) => entry.id === record.breedingRecordId);
+      const embryo =
+        service?.method === "ET" ? (embryoOf(service, input) ?? "an embryo") : undefined;
       rows.push({
         key: `born:${record.id}`,
         date: record.date,
         title: "Born",
         line: facts(
           formatDate(record.date),
-          dam === undefined ? undefined : `out of ${(input.label ?? NAMED_BY_NAME_AND_TAG)(dam)}`,
+          embryo,
+          named === undefined
+            ? undefined
+            : embryo === undefined
+              ? `out of ${named}`
+              : `carried by ${named}`,
+          record.twin === undefined ? undefined : "a twin",
         ),
       });
     }
+  }
+
+  for (const record of input.flushes ?? []) {
+    if (record.donorId !== animal.id) continue;
+    rows.push({
+      key: `flush:${record.id}`,
+      date: record.date,
+      title: "Flushed",
+      line: facts(formatDate(record.date), flushLine(record, input.breedings)),
+    });
   }
 
   for (const record of input.heats) {

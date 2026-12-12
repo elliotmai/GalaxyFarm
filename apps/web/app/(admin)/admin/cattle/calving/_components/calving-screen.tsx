@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   AnimalFace,
@@ -33,11 +33,14 @@ import {
   type AnimalLabel,
   type Contact,
   type SafetyLevel,
+  type Sex,
   type Ulid,
 } from "@galaxy-farm/core";
 import {
   CALF_VIGOR,
   CALVING_EASE,
+  calfIdsOf,
+  calvesOf,
   daysSinceLastCalving,
   calvingRecordSchema,
   producedLiveCalf,
@@ -46,18 +49,35 @@ import {
   ourBreedings,
   describeGestation,
   gestationLength,
+  pedigreeDam,
   serviceFor,
   suggestedCalfTag,
+  unmarkedCalves,
   type BreedingRecord,
   type CalfVigor,
   type CalvingEase,
   type CalvingRecord,
+  type CattleProfile,
 } from "@galaxy-farm/module-cattle";
 
 import { animalHref } from "@/lib/animal-slug";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { labelerFor } from "@/lib/cattle-names";
-import { useRecordCalving, type CalvingOutcome } from "@/lib/calving-flow";
+import {
+  CALF_SEX_OPTIONS,
+  NEW_TWIN,
+  TwinFields,
+  twinInput,
+  twinProblem,
+  type CalfSexChoice,
+  type TwinDraft,
+} from "@/app/(admin)/admin/cattle/_shared/twin-fields";
+import {
+  useAddSecondCalf,
+  useFinishCalf,
+  useRecordCalving,
+  type CalvingOutcome,
+} from "@/lib/calving-flow";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
@@ -176,33 +196,34 @@ export function CalvingScreen({
 
   async function remove(record: CalvingRecord) {
     const dam = byId.get(record.damId);
-    const calf = record.calfAnimalId === undefined ? undefined : byId.get(record.calfAnimalId);
+    // Both calves, when she had twins.
+    const calves = calfIdsOf(record)
+      .map((id) => byId.get(id))
+      .filter((calf): calf is Animal => calf !== undefined);
+    const names = calves.map((calf) => label(calf)).join(" and ");
 
     const confirmed = await confirmDelete({
       // Typed tier, per the issue: this record created a live animal, and a
       // dialog that can be dismissed by tapping in the wrong place is not
       // enough in front of that.
-      tier: calf === undefined ? "elevated" : "typed",
+      tier: calves.length === 0 ? "elevated" : "typed",
       recordName: `${dam === undefined ? "this cow" : label(dam)}, calved ${formatDate(record.date)}`,
       entity: "calving record",
-      dependents:
-        calf === undefined
-          ? []
-          : [
-              {
-                entity: "Calf",
-                label: label(calf),
-                // Detached, not deleted. The calf is a living animal and
-                // deleting its birth record must not delete it — but its
-                // pedigree and birth weight lose the record they came from,
-                // which is what this says out loud.
-                effect: "detached" as const,
-              },
-            ],
+      dependents: calves.map((calf) => ({
+        entity: "Calf",
+        label: label(calf),
+        // Detached, not deleted. The calf is a living animal and
+        // deleting its birth record must not delete it — but its
+        // pedigree and birth weight lose the record they came from,
+        // which is what this says out loud.
+        effect: "detached" as const,
+      })),
       consequence:
-        calf === undefined
+        calves.length === 0
           ? undefined
-          : `${label(calf)} stays in the herd. Its pedigree and birth weight remain, but nothing will record where they came from.`,
+          : calves.length === 1
+            ? `${names} stays in the herd. Its pedigree and birth weight remain, but nothing will record where they came from.`
+            : `${names} stay in the herd. Their pedigree and birth weights remain, but nothing will record where they came from.`,
       action: "Delete",
     });
     if (!confirmed) return;
@@ -253,28 +274,35 @@ export function CalvingScreen({
       header: "Calf",
       // The calf and its birth weight together: the weight is a fact about
       // the calf, and a column of its own was mostly dashes.
-      render: (record) => {
-        const weight =
-          record.birthWeightLb === undefined ? null : (
-            <span className="gf-numeric text-muted">{record.birthWeightLb} lb</span>
-          );
-        if (record.calfAnimalId === undefined) {
-          return <span className="text-muted">{producedLiveCalf(record) ? "—" : "Stillborn"}</span>;
-        }
-        const calf = byId.get(record.calfAnimalId);
-        return (
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            {calf === undefined ? (
-              <span className="text-muted">—</span>
-            ) : (
-              <Link href={animalHref(calf)} className={LINK}>
-                {label(calf)}
-              </Link>
-            )}
-            {weight}
-          </span>
-        );
-      },
+      // Twins are two lines in the one cell: it is one calving.
+      render: (record) => (
+        <span className="flex flex-col">
+          {/* Said in a word: two dead calves read as one line repeated. */}
+          {record.twin === undefined ? null : <span className="text-sm text-muted">Twins</span>}
+          {calvesOf(record).map((birth) => {
+            const calf = birth.animalId === undefined ? undefined : byId.get(birth.animalId);
+            return (
+              <span
+                key={birth.second ? "second" : "first"}
+                className="flex flex-wrap items-baseline gap-x-2"
+              >
+                {calf === undefined ? (
+                  <span className="text-muted">
+                    {birth.vigor === "stillborn" ? "Stillborn" : "—"}
+                  </span>
+                ) : (
+                  <Link href={animalHref(calf)} className={LINK}>
+                    {label(calf)}
+                  </Link>
+                )}
+                {birth.birthWeightLb === undefined ? null : (
+                  <span className="gf-numeric text-muted">{birth.birthWeightLb} lb</span>
+                )}
+              </span>
+            );
+          })}
+        </span>
+      ),
     },
     { key: "ease", header: "Ease", numeric: true, render: (record) => record.calvingEase },
     {
@@ -282,14 +310,25 @@ export function CalvingScreen({
       header: "Vigor",
       // A chip only when it is news. A vigorous calf is the ordinary case, and
       // a column of green chips is a column nobody reads.
-      render: (record) =>
-        record.vigor === "stillborn" ? (
-          <Pill tone="danger">Stillborn</Pill>
-        ) : record.vigor === "vigorous" ? (
-          <span className="text-muted">vigorous</span>
-        ) : (
-          <Pill tone="action">{record.vigor}</Pill>
-        ),
+      render: (record) => (
+        <span className="flex flex-col items-start gap-1">
+          {calvesOf(record).map((birth) =>
+            birth.vigor === "stillborn" ? (
+              <Pill key={birth.second ? "second" : "first"} tone="danger">
+                Stillborn
+              </Pill>
+            ) : birth.vigor === "vigorous" ? (
+              <span key={birth.second ? "second" : "first"} className="text-muted">
+                vigorous
+              </span>
+            ) : (
+              <Pill key={birth.second ? "second" : "first"} tone="action">
+                {birth.vigor}
+              </Pill>
+            ),
+          )}
+        </span>
+      ),
     },
     {
       key: "service",
@@ -443,9 +482,20 @@ export function CalvingScreen({
           label={label}
           dam={byId.get(editing.damId)}
           calf={editing.calfAnimalId === undefined ? undefined : byId.get(editing.calfAnimalId)}
+          secondCalf={
+            editing.twin?.animalId === undefined ? undefined : byId.get(editing.twin.animalId)
+          }
+          existingTags={tagsInUse}
+          breedings={breedings}
+          propertyId={propertyId}
+          actorId={actorId}
+          onCalfAdded={(message) => {
+            setEditing(undefined);
+            show({ message });
+          }}
           onClose={() => setEditing(undefined)}
           onDelete={() => void remove(editing)}
-          onSave={async (changes) => {
+          onSave={async (changes, said) => {
             const result = await calvingsApi.update(editing.id, changes);
             if (!result.ok) {
               return result.error.kind === "validation"
@@ -453,7 +503,7 @@ export function CalvingScreen({
                 : "Could not save that";
             }
             setEditing(undefined);
-            show({ message: "Calving saved" });
+            show({ message: said ?? "Calving saved" });
             return undefined;
           }}
         />
@@ -536,18 +586,25 @@ function RecordCalving({
   const [date, setDate] = useState(() => todayInput());
   const [ease, setEase] = useState<CalvingEase>(1);
   const [vigor, setVigor] = useState<CalfVigor>("vigorous");
-  const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("unknown");
+  const [calfSex, setCalfSex] = useState<CalfSexChoice>("unknown");
   const [birthWeight, setBirthWeight] = useState("");
   const [assisted, setAssisted] = useState(false);
   const [assistDetail, setAssistDetail] = useState("");
   const [notes, setNotes] = useState("");
   const [tagTouched, setTagTouched] = useState(false);
   const [calfTag, setCalfTag] = useState("");
+  const [calfColor, setCalfColor] = useState("");
+  // The second calf, when she had twins.
+  const [twins, setTwins] = useState(false);
+  const [twin, setTwin] = useState<TwinDraft>(NEW_TWIN);
+  const [twinTagTouched, setTwinTagTouched] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<CalvingOutcome | undefined>();
 
   const dam = dams.find((animal) => animal.id === damId);
+  // A customer's calves are a different series: no herd tag is offered or asked for.
+  const customerCalf = dam?.ownership === "client";
   // A cow who has left the farm is not on the picker, but a form opened on her
   // (a link, or a stale pick) must say so rather than save a calving for her.
   const damOnFile = animals.find((animal) => animal.id === damId);
@@ -561,11 +618,31 @@ function RecordCalving({
   // somebody types in it, and then it stops moving under them.
   useEffect(() => {
     if (tagTouched) return;
-    setCalfTag(suggestedCalfTag(existingTags, new Date(`${date}T12:00:00`)));
-  }, [existingTags, date, tagTouched]);
+    setCalfTag(customerCalf ? "" : suggestedCalfTag(existingTags, new Date(`${date}T12:00:00`)));
+  }, [existingTags, date, tagTouched, customerCalf]);
+
+  // A tag typed for one of ours does not follow the form to a customer's cow,
+  // or the other way: the two are different runs of numbers.
+  useEffect(() => {
+    setTagTouched(false);
+    setTwinTagTouched(false);
+  }, [customerCalf]);
+
+  // The twin's tag is the next one after the first calf's, until it is typed in.
+  useEffect(() => {
+    if (!twins || twinTagTouched) return;
+    // A first calf born dead wears no tag, so its number is still free.
+    const worn = vigor === "stillborn" ? [] : [calfTag];
+    const next = customerCalf
+      ? ""
+      : suggestedCalfTag([...existingTags, ...worn], new Date(`${date}T12:00:00`));
+    setTwin((current) => ({ ...current, tag: next }));
+  }, [twins, twinTagTouched, existingTags, calfTag, date, vigor, customerCalf]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // A busy button still submits its form: one calving, however often it is pressed.
+    if (busy) return;
     setError(undefined);
 
     if (damId === "") {
@@ -583,12 +660,23 @@ function RecordCalving({
       return;
     }
     const liveCalf = vigor !== "stillborn";
-    if (liveCalf && calfTag.trim() === "") {
+    if (liveCalf && !customerCalf && calfTag.trim() === "") {
       setError("Give the calf a tag — an animal with no tag and no name cannot be found later");
+      return;
+    }
+    if (liveCalf && customerCalf && calfTag.trim() === "" && calfColor.trim() === "") {
+      setError("Give the calf's color, or its tag once it has one, so it can be found");
       return;
     }
     if (assisted && ease === 1) {
       setError("An assisted calving cannot be ease 1");
+      return;
+    }
+    const twinStop = twins
+      ? twinProblem(twin, { customerCalf, firstTag: liveCalf ? calfTag : undefined })
+      : undefined;
+    if (twinStop !== undefined) {
+      setError(twinStop);
       return;
     }
 
@@ -600,27 +688,39 @@ function RecordCalving({
           date: new Date(`${date}T12:00:00`),
           calvingEase: ease,
           vigor,
-          ...(liveCalf ? { calfSex } : {}),
+          // A dead calf's sex is kept when it was looked at.
+          ...(liveCalf || calfSex !== "unknown" ? { calfSex } : {}),
           ...(birthWeight === "" ? {} : { birthWeightLb: Number(birthWeight) }),
           assisted,
           ...(assistDetail.trim() === "" ? {} : { assistDetail: assistDetail.trim() }),
           ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
-          calfTag: calfTag.trim(),
+          calfTag: liveCalf ? calfTag.trim() : "",
+          ...(liveCalf && customerCalf && calfColor.trim() !== ""
+            ? { calfColor: calfColor.trim() }
+            : {}),
+          ...(twins ? { twin: twinInput(twin, customerCalf) } : {}),
         },
         { dam, breedings, calvings },
       );
 
-      if (!result.ok) {
+      // Refused outright: nothing was written, so the form stays to be fixed.
+      if (!result.ok && result.calving === undefined) {
         setError(result.message);
         return;
       }
 
+      // From here the calving is on file, whether or not every calf made it.
+      // The form is done with, so a second press cannot record it twice.
       setOutcome(result);
       setBirthWeight("");
       setNotes("");
       setAssistDetail("");
+      setCalfColor("");
       setTagTouched(false);
-      show({ message: result.message });
+      setTwins(false);
+      setTwin(NEW_TWIN);
+      setTwinTagTouched(false);
+      show({ message: result.message, ...(result.ok ? {} : { tone: "danger" as const }) });
     } finally {
       setBusy(false);
     }
@@ -747,35 +847,39 @@ function RecordCalving({
               onChange={(event) => setVigor(event.target.value as CalfVigor)}
               options={toOptions(CALF_VIGOR)}
             />
+            <Select
+              label="Calf sex"
+              value={calfSex}
+              onChange={(event) => setCalfSex(event.target.value as CalfSexChoice)}
+              options={CALF_SEX_OPTIONS}
+            />
             {vigor === "stillborn" ? null : (
               <>
-                <Select
-                  label="Calf sex"
-                  value={calfSex}
-                  onChange={(event) =>
-                    setCalfSex(event.target.value as "male" | "female" | "unknown")
-                  }
-                  options={[
-                    { value: "unknown", label: "unknown" },
-                    { value: "female", label: "heifer" },
-                    { value: "male", label: "bull" },
-                  ]}
-                />
                 <TextInput
-                  label="Calf tag"
-                  hint="The next one free."
+                  label={customerCalf ? "Calf tag (optional)" : "Calf tag"}
+                  hint={
+                    customerCalf ? "Leave blank until the calf has a tag." : "The next one free."
+                  }
                   value={calfTag}
                   onChange={(event) => {
                     setTagTouched(true);
                     setCalfTag(event.target.value);
                   }}
-                  required
+                  required={!customerCalf}
                 />
+                {customerCalf ? (
+                  <TextInput
+                    label="Calf color"
+                    hint="Used to find the calf until it has a tag."
+                    value={calfColor}
+                    onChange={(event) => setCalfColor(event.target.value)}
+                  />
+                ) : null}
               </>
             )}
             <TextInput
               label="Birth weight (lb)"
-              hint="Filed as a weight record."
+              hint={vigor === "stillborn" ? undefined : "Filed as a weight record."}
               type="number"
               value={birthWeight}
               onChange={(event) => setBirthWeight(event.target.value)}
@@ -786,7 +890,22 @@ function RecordCalving({
               onChange={(event) => setNotes(event.target.value)}
             />
           </div>
+          <Checkbox
+            label="Twins"
+            checked={twins}
+            onChange={(event) => setTwins(event.target.checked)}
+          />
         </fieldset>
+        {twins ? (
+          <TwinFields
+            twin={twin}
+            customerCalf={customerCalf}
+            onChange={(changes) => {
+              if (changes.tag !== undefined) setTwinTagTouched(true);
+              setTwin((current) => ({ ...current, ...changes }));
+            }}
+          />
+        ) : null}
         <fieldset className="flex flex-col gap-3">
           <legend className="gf-label mb-1">How it went</legend>
           <Checkbox
@@ -821,27 +940,56 @@ function RecordCalving({
  * fixed on its page, linked here. A live calving cannot be turned into a
  * stillbirth or back, since that would leave a calf with no birth or a birth
  * with no calf: delete the record and record it again instead.
+ *
+ * A second calf can be added here, for the twin that came after the first was
+ * written down. It joins this calving; it is not a calving of its own.
  */
 function EditCalving({
   record,
   dam,
   calf,
+  secondCalf,
+  existingTags,
+  breedings,
+  propertyId,
+  actorId,
   label,
   onClose,
   onDelete,
   onSave,
+  onCalfAdded,
 }: {
   readonly record: CalvingRecord;
   readonly dam: Animal | undefined;
   readonly calf: Animal | undefined;
+  /** The twin's animal, when she had twins and it lived. */
+  readonly secondCalf: Animal | undefined;
+  /** Every tag on the property, so a second calf's tag skips the ones in use. */
+  readonly existingTags: readonly (string | undefined)[];
+  /** So a second calf gets the sire of the service this calving answers. */
+  readonly breedings: readonly BreedingRecord[];
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
   readonly onClose: () => void;
   readonly onDelete: () => void;
-  /** Saves the changes; answers with what went wrong, or nothing when saved. */
-  readonly onSave: (changes: Partial<CalvingRecord>) => Promise<string | undefined>;
+  /**
+   * Saves the changes; answers with what went wrong, or nothing when saved.
+   * `said` is what to say in place of "Calving saved".
+   */
+  readonly onSave: (
+    changes: Partial<CalvingRecord>,
+    said?: string | undefined,
+  ) => Promise<string | undefined>;
+  /** A calf on this calving was added to the herd: what to say about it. */
+  readonly onCalfAdded: (message: string) => void;
   readonly label: AnimalLabel;
 }) {
   const formId = useId();
-  const live = producedLiveCalf(record);
+  const addSecond = useAddSecondCalf(propertyId, actorId);
+  // The first calf and the twin, each for itself.
+  const live = record.vigor !== "stillborn";
+  const twinLive = record.twin !== undefined && record.twin.vigor !== "stillborn";
+  const customerCalf = dam?.ownership === "client";
 
   const [date, setDate] = useState(() => dayKey(record.date));
   const [ease, setEase] = useState<CalvingEase>(record.calvingEase);
@@ -849,6 +997,19 @@ function EditCalving({
   const [assisted, setAssisted] = useState(record.assisted);
   const [assistDetail, setAssistDetail] = useState(record.assistDetail ?? "");
   const [notes, setNotes] = useState(record.notes ?? "");
+  const [twinVigor, setTwinVigor] = useState<CalfVigor>(record.twin?.vigor ?? "vigorous");
+  // A second calf being added: closed until asked for.
+  const [adding, setAdding] = useState(false);
+  // What was said once the second calf was on file. The sheet holds the
+  // calving as it was opened, so this is what stops a second press adding it
+  // again when the save after it fails.
+  const [secondSaid, setSecondSaid] = useState<string | undefined>();
+  const saving = useRef(false);
+  const [twin, setTwin] = useState<TwinDraft>(() => ({
+    ...NEW_TWIN,
+    // A customer's calves are a different series; ours take the next tag free.
+    tag: customerCalf ? "" : suggestedCalfTag(existingTags, record.date),
+  }));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -864,21 +1025,57 @@ function EditCalving({
       setError("An assisted calving cannot be ease 1. Pick the ease, or untick Assisted.");
       return;
     }
+    // A second calf being added is saved by the same Save, so Enter in one of
+    // its fields, or Save pressed with them open, cannot drop it.
+    const addNow = adding && secondSaid === undefined;
+    const twinStop = addNow
+      ? twinProblem(twin, { customerCalf, firstTag: calf?.tagNumber })
+      : undefined;
+    if (twinStop !== undefined) {
+      setError(twinStop);
+      return;
+    }
 
+    // One save at a time: a held Enter must not add the calf twice.
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     try {
+      let said = secondSaid;
+      if (addNow) {
+        const added = await addSecond(record, twinInput(twin, customerCalf), { dam, breedings });
+        // Nothing made: the fields stay, to be fixed and saved again.
+        if (!added.ok && added.calf === undefined) {
+          setError(added.message);
+          return;
+        }
+        said = added.message;
+        setSecondSaid(said);
+        // The animal is made and the calving is not marked with it: say so.
+        if (!added.ok) {
+          setError(added.message);
+          return;
+        }
+      }
       setError(
-        await onSave({
-          // The day only moves when it was changed, so the time on file stays.
-          ...(date === dayKey(record.date) ? {} : { date: new Date(`${date}T12:00:00`) }),
-          calvingEase: ease,
-          vigor,
-          assisted,
-          assistDetail: assistDetail.trim() === "" ? undefined : assistDetail.trim(),
-          notes: notes.trim() === "" ? undefined : notes.trim(),
-        }),
+        await onSave(
+          {
+            // The day only moves when it was changed, so the time on file stays.
+            ...(date === dayKey(record.date) ? {} : { date: new Date(`${date}T12:00:00`) }),
+            calvingEase: ease,
+            vigor,
+            assisted,
+            assistDetail: assistDetail.trim() === "" ? undefined : assistDetail.trim(),
+            notes: notes.trim() === "" ? undefined : notes.trim(),
+            ...(record.twin !== undefined && twinLive && twinVigor !== record.twin.vigor
+              ? { twin: { ...record.twin, vigor: twinVigor } }
+              : {}),
+          },
+          said,
+        ),
       );
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -948,20 +1145,89 @@ function EditCalving({
         ) : null}
         <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
 
+        {record.twin === undefined ? (
+          secondSaid !== undefined ? (
+            <p className="text-sm text-muted">The second calf is saved.</p>
+          ) : adding ? (
+            <>
+              <TwinFields
+                twin={twin}
+                customerCalf={customerCalf}
+                onChange={(changes) => setTwin((current) => ({ ...current, ...changes }))}
+              />
+              <span className="flex flex-wrap items-center gap-2">
+                <Button variant="ghost" onClick={() => setAdding(false)}>
+                  Not twins
+                </Button>
+                <span className="text-sm text-muted">Save calving saves the second calf too.</span>
+              </span>
+            </>
+          ) : (
+            <span>
+              <Button variant="ghost" onClick={() => setAdding(true)}>
+                Add a second calf
+              </Button>
+            </span>
+          )
+        ) : twinLive ? (
+          <Select
+            label="Second calf vigor"
+            value={twinVigor}
+            onChange={(event) => setTwinVigor(event.target.value as CalfVigor)}
+            options={toOptions(CALF_VIGOR.filter((value) => value !== "stillborn"))}
+          />
+        ) : (
+          <p className="text-sm text-muted">Twins. The second calf was stillborn.</p>
+        )}
+
+        {/* A live calf with no animal: the write that makes it failed part way. */}
+        {live && record.calfAnimalId === undefined ? (
+          <MissingCalf
+            record={record}
+            which="first"
+            dam={dam}
+            otherTag={secondCalf?.tagNumber}
+            existingTags={existingTags}
+            breedings={breedings}
+            propertyId={propertyId}
+            actorId={actorId}
+            onAdded={onCalfAdded}
+          />
+        ) : null}
+        {twinLive && record.twin?.animalId === undefined ? (
+          <MissingCalf
+            record={record}
+            which="second"
+            dam={dam}
+            otherTag={calf?.tagNumber}
+            existingTags={existingTags}
+            breedings={breedings}
+            propertyId={propertyId}
+            actorId={actorId}
+            onAdded={onCalfAdded}
+          />
+        ) : null}
+
         <p className="text-sm text-muted">
-          {calf === undefined ? (
-            live ? (
-              "The calf's tag, sex and birth weight are changed on the calf's page."
-            ) : (
+          {calf === undefined && secondCalf === undefined ? (
+            live || twinLive ? null : (
               "Stillborn. To record a live calf instead, delete this and record it again."
             )
           ) : (
             <>
               Tag, sex and birth weight are changed on{" "}
-              <Link href={animalHref(calf)} className={LINK}>
-                {label(calf)}
-              </Link>
-              &apos;s page.
+              {[calf, secondCalf]
+                .filter((one): one is Animal => one !== undefined)
+                .map((one, index) => (
+                  <span key={one.id}>
+                    {index === 0 ? "" : " and "}
+                    <Link href={animalHref(one)} className={LINK}>
+                      {label(one)}
+                    </Link>
+                    &apos;s
+                  </span>
+                ))}{" "}
+              page.
             </>
           )}
         </p>
@@ -972,6 +1238,178 @@ function EditCalving({
         )}
       </form>
     </Modal>
+  );
+}
+
+/**
+ * A live calf the calving holds that has no animal yet.
+ *
+ * The calving is written first and the calf after it, so a write that fails
+ * part way leaves the calf on the calving and not in the herd. This adds it
+ * from the calving, with its dam and sire, so the calving is never recorded a
+ * second time to get it.
+ */
+function MissingCalf({
+  record,
+  which,
+  dam,
+  otherTag,
+  existingTags,
+  breedings,
+  propertyId,
+  actorId,
+  onAdded,
+}: {
+  readonly record: CalvingRecord;
+  readonly which: "first" | "second";
+  readonly dam: Animal | undefined;
+  /** The other calf's tag, which this one cannot share. */
+  readonly otherTag: string | undefined;
+  readonly existingTags: readonly (string | undefined)[];
+  readonly breedings: readonly BreedingRecord[];
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly onAdded: (message: string) => void;
+}) {
+  const finish = useFinishCalf(propertyId, actorId);
+  const { records: animals } = useRecords<Animal>("animals", { propertyId });
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
+  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
+  const customerCalf = dam?.ownership === "client";
+  const noun = which === "first" ? "calf" : "second calf";
+  const field = which === "first" ? "Calf" : "Second calf";
+
+  const [tag, setTag] = useState(() =>
+    // A customer's calves are a different series; ours take the next tag free.
+    customerCalf ? "" : suggestedCalfTag([...existingTags, otherTag], record.date),
+  );
+  const [color, setColor] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  // The animal a try made when marking the calving with it failed. The sheet
+  // holds the calving as it was opened, so this is what stops a second animal.
+  const [tried, setTried] = useState<Animal | undefined>();
+  const running = useRef(false);
+
+  // An animal an earlier try left behind: made for this calving, on no calving
+  // yet. It is marked on this one, never made a second time.
+  const found = useMemo(() => {
+    const service = breedings.find((entry) => entry.id === record.breedingRecordId);
+    const left = unmarkedCalves(record, {
+      damId: pedigreeDam(record.damId, service),
+      animals,
+      profiles,
+      calvings,
+    });
+    // A bull calf is not taken for the heifer's place: each calf fits its own
+    // sex where both were written down. The first calf is made first, so of
+    // two that fit, the first calf's is the earlier one.
+    const fits = (sex: Sex | undefined) =>
+      left.filter(
+        (animal) =>
+          sex === undefined || sex === "unknown" || animal.sex === "unknown" || animal.sex === sex,
+      );
+    const firstMissing = record.vigor !== "stillborn" && record.calfAnimalId === undefined;
+    const forFirst = firstMissing ? fits(record.calfSex)[0] : undefined;
+    return which === "first"
+      ? forFirst
+      : fits(record.twin?.sex).find((animal) => animal.id !== forFirst?.id);
+  }, [animals, breedings, calvings, profiles, record, which]);
+  const made = tried ?? found;
+
+  async function add() {
+    // One try at a time: a held Enter must not make the calf twice.
+    if (running.current) return;
+    setError(undefined);
+    const typed = tag.trim();
+    if (made !== undefined) {
+      // Nothing to check: the animal exists and only the calving is unmarked.
+    } else if (typed === "" && !customerCalf) {
+      setError(`Give the ${noun} a tag. An animal with no tag and no name cannot be found later.`);
+      return;
+    } else if (typed === "" && color.trim() === "") {
+      setError(`Give the ${noun}'s color, or its tag once it has one, so it can be found.`);
+      return;
+    } else if (typed !== "" && typed === otherTag?.trim()) {
+      setError("The two calves need different tags.");
+      return;
+    }
+
+    running.current = true;
+    setBusy(true);
+    try {
+      const result = await finish(
+        record,
+        which,
+        { tagNumber: typed, ...(color.trim() === "" ? {} : { color: color.trim() }) },
+        { dam, breedings },
+        made,
+      );
+      if (result.ok) {
+        onAdded(result.message);
+        return;
+      }
+      if (result.calf === undefined) {
+        setError(result.message);
+        return;
+      }
+      setTried(result.calf);
+      setError(
+        `${result.calf.tagNumber ?? `The ${noun}`} is in the herd, but this calving is not marked with it yet. Press Mark the calving to finish.`,
+      );
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset
+      className="flex flex-col gap-density rounded-density border border-rule p-density"
+      // Enter here adds the calf. It must not save and close the sheet around it.
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+        event.preventDefault();
+        void add();
+      }}
+    >
+      <legend className="px-1 font-semibold text-ink">The {noun} is not in the herd yet</legend>
+      {made !== undefined && tried === undefined ? (
+        <p className="text-sm text-ink">
+          {made.tagNumber ?? made.name ?? `A ${noun}`} was added for this calving, but the calving
+          is not marked with it. Press Mark the calving to finish.
+        </p>
+      ) : (
+        <p className="text-sm text-muted">
+          It is on this calving, but it has no page of its own.{" "}
+          {customerCalf ? "Give its tag or its color to add it." : "Give it a tag to add it."}
+        </p>
+      )}
+      {made !== undefined ? null : (
+        <TextInput
+          label={customerCalf ? `${field} tag (optional)` : `${field} tag`}
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+        />
+      )}
+      {customerCalf && made === undefined ? (
+        <TextInput
+          label={`${field} color`}
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+        />
+      ) : null}
+      {error === undefined ? null : (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <span>
+        <Button onClick={() => void add()} busy={busy}>
+          {made === undefined ? `Add the ${noun} to the herd` : "Mark the calving"}
+        </Button>
+      </span>
+    </fieldset>
   );
 }
 
@@ -999,16 +1437,30 @@ function AfterCalving({
 
   return (
     <div className="flex flex-col gap-density">
-      <p className="text-density text-ink">
-        {outcome.calf === undefined ? (
-          "No calf — stillborn"
-        ) : (
-          <Link href={animalHref(outcome.calf)} className={`${LINK} font-semibold`}>
-            {label(outcome.calf)}
-          </Link>
-        )}
-        <span className="text-muted"> · calved {formatDate(outcome.calving?.date)}</span>
+      {outcome.ok ? null : (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {outcome.message}
+        </p>
+      )}
+      <p className="flex flex-wrap items-baseline gap-x-2 text-density text-ink">
+        {(outcome.calves ?? []).length === 0
+          ? outcome.ok
+            ? outcome.calving?.twin === undefined
+              ? "No calf — stillborn"
+              : "No calf — twins, both stillborn"
+            : "No calf in the herd yet"
+          : (outcome.calves ?? []).map((calf) => (
+              <Link key={calf.id} href={animalHref(calf)} className={`${LINK} font-semibold`}>
+                {label(calf)}
+              </Link>
+            ))}
+        <span className="text-muted">calved {formatDate(outcome.calving?.date)}</span>
       </p>
+      {!outcome.ok ||
+      outcome.calving?.twin === undefined ||
+      (outcome.calves ?? []).length !== 1 ? null : (
+        <p className="text-sm text-muted">Twins. The other calf was stillborn.</p>
+      )}
 
       {dam === undefined ||
       suggested === undefined ||

@@ -71,6 +71,7 @@ export const LOCAL_STORES = [
   "plannedMatings",
   "zoneAssignments",
   "fertilityTests",
+  "flushRecords",
   "feedTypes",
   "feedPurchases",
   "feedConsumption",
@@ -150,8 +151,9 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  * 20 — owner herds: notes about animals, and animals moving between herds.
  * 21 — semen orders and invoice drafts.
  * 22 — nitrogen readings off the semen tank (AI-R5).
+ * 23 — flush records (build step 2a).
  */
-export const LOCAL_SCHEMA_VERSION = 22;
+export const LOCAL_SCHEMA_VERSION = 23;
 
 /**
  * Which fields each entity's search box looks at.
@@ -175,6 +177,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
+  flushRecords: ["sireName", "doneBy", "notes"],
   weightRecords: ["notes"],
   healthRecords: ["product", "lotNumber", "notes", "administeredBy"],
   heatRecords: ["notes", "observedBy"],

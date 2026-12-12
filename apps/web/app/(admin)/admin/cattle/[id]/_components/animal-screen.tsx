@@ -71,6 +71,9 @@ import {
   type Registration,
   type SaleRecord,
   type WeightRecord,
+  birthOf,
+  calfIdsOf,
+  type FlushRecord,
 } from "@galaxy-farm/module-cattle";
 import {
   BreedingByYear,
@@ -169,6 +172,7 @@ export function AnimalScreen({
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   const { records: weights } = useRecords<WeightRecord>("weightRecords", { propertyId });
   const { records: heats } = useRecords<HeatRecord>("heatRecords", { propertyId });
+  const { records: flushes } = useRecords<FlushRecord>("flushRecords", { propertyId });
   const { records: sales } = useRecords<SaleRecord>("saleRecords", { propertyId });
   const ready = useStoresReady(READS, propertyId);
 
@@ -295,6 +299,7 @@ export function AnimalScreen({
     breedings,
     calvings,
     heats,
+    flushes,
     now: asOf,
   };
   const ahead = comingUp(timeline);
@@ -347,7 +352,7 @@ export function AnimalScreen({
       .join(" ");
     return text === "" ? undefined : text;
   };
-  const calfRecord = calvings.find((entry) => entry.calfAnimalId === animal.id);
+  const calfRecord = calvings.find((entry) => calfIdsOf(entry).includes(animal.id));
   const embryoBreeding =
     calfRecord?.breedingRecordId === undefined
       ? undefined
@@ -364,7 +369,9 @@ export function AnimalScreen({
     sire: parentLinkOf(profile?.sire)?.label,
     dam: parentLinkOf(profile?.dam)?.label,
     owner: animal.ownership === "client" ? ownerText(owner) : undefined,
-    calvingBirthWeightLb: calfRecord?.birthWeightLb,
+    // Its own weight, when it was one of twins.
+    calvingBirthWeightLb:
+      calfRecord === undefined ? undefined : birthOf(calfRecord, animal.id)?.birthWeightLb,
     embryoTransferOn: embryoBreeding?.date,
   });
   const breedingRows = breedingHistoryByYear({
@@ -388,10 +395,10 @@ export function AnimalScreen({
   const lastCalving = calvings
     .filter((entry) => entry.damId === animal.id)
     .sort((left, right) => right.date.getTime() - left.date.getTime())[0];
+  // The first calf of it that lived.
+  const lastCalfId = lastCalving === undefined ? undefined : calfIdsOf(lastCalving)[0];
   const lastCalfAnimal =
-    lastCalving?.calfAnimalId === undefined
-      ? undefined
-      : animals.find((entry) => entry.id === lastCalving.calfAnimalId);
+    lastCalfId === undefined ? undefined : animals.find((entry) => entry.id === lastCalfId);
   const lastHeat = heats
     .filter((entry) => entry.animalId === animal.id)
     .sort((left, right) => right.observedAt.getTime() - left.observedAt.getTime())[0];
@@ -432,6 +439,7 @@ export function AnimalScreen({
             sex: lastCalfAnimal?.sex ?? lastCalving.calfSex,
             bornOn: lastCalving.date,
             lost: !producedLiveCalf(lastCalving),
+            twins: lastCalving.twin !== undefined,
           },
     // What a growing or a market animal is judged by; a cow's weight is in her history.
     lastWeight:

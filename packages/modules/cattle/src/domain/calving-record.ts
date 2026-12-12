@@ -39,6 +39,23 @@ export type CalfVigor = (typeof CALF_VIGOR)[number];
 export const BIRTH_TYPES = ["natural", "pulled", "c_section"] as const;
 export type BirthType = (typeof BIRTH_TYPES)[number];
 
+/**
+ * The second calf of a calving (CATTLE-R3).
+ *
+ * Twins are one calving: one cow, one day, one service answered, one ease
+ * score. What differs is the calf, so the second one carries only what is its
+ * own and everything else stays on the record it belongs to. A second calving
+ * record would have said she calved twice that day, with an interval of
+ * nothing between them.
+ */
+export interface TwinCalf {
+  readonly vigor: CalfVigor;
+  readonly sex?: Sex | undefined;
+  readonly birthWeightLb?: number | undefined;
+  /** Set once the calf record exists, as `calfAnimalId` is for the first. */
+  readonly animalId?: Ulid | undefined;
+}
+
 export interface CalvingRecord extends BaseRecord {
   readonly damId: Ulid;
   /** The breeding this calving answers, so the sire resolves without asking. */
@@ -56,8 +73,20 @@ export interface CalvingRecord extends BaseRecord {
   readonly assistDetail?: string | undefined;
   /** Set once the calf record exists, so a second run cannot create it twice. */
   readonly calfAnimalId?: Ulid | undefined;
+  /** The second calf, when she had twins. */
+  readonly twin?: TwinCalf | undefined;
   readonly notes?: string | undefined;
 }
+
+const calfSexSchema = z.enum(["male", "female", "steer", "unknown"]);
+const birthWeightSchema = z.number().positive().max(200, "That is not a birth weight");
+
+export const twinCalfSchema = z.object({
+  vigor: z.enum(CALF_VIGOR),
+  sex: calfSexSchema.optional(),
+  birthWeightLb: birthWeightSchema.optional(),
+  animalId: ulidSchema.optional(),
+});
 
 export const calvingRecordSchema = baseRecordSchema
   .extend({
@@ -68,11 +97,12 @@ export const calvingRecordSchema = baseRecordSchema
     birthType: z.enum(BIRTH_TYPES).default("natural"),
     premature: z.boolean().optional(),
     vigor: z.enum(CALF_VIGOR),
-    calfSex: z.enum(["male", "female", "steer", "unknown"]).optional(),
-    birthWeightLb: z.number().positive().max(200, "That is not a birth weight").optional(),
+    calfSex: calfSexSchema.optional(),
+    birthWeightLb: birthWeightSchema.optional(),
     assisted: z.boolean(),
     assistDetail: z.string().max(2000).optional(),
     calfAnimalId: ulidSchema.optional(),
+    twin: twinCalfSchema.optional(),
     notes: z.string().max(5000).optional(),
   })
   .refine((record) => !record.assisted || record.calvingEase > 1, {
@@ -83,13 +113,111 @@ export const calvingRecordSchema = baseRecordSchema
   }) as unknown as z.ZodType<CalvingRecord>;
 
 /**
- * A calving that produced a live calf.
+ * A calving that produced a live calf: either one, when she had twins.
  *
  * Stillbirths are recorded — they matter to the dam's history and to any
  * decision about keeping her — but they do not create an Animal.
  */
-export function producedLiveCalf(record: Pick<CalvingRecord, "vigor">): boolean {
-  return record.vigor !== "stillborn";
+export function producedLiveCalf(
+  record: Pick<CalvingRecord, "vigor"> & {
+    readonly twin?: Pick<TwinCalf, "vigor"> | undefined;
+  },
+): boolean {
+  return record.vigor !== "stillborn" || (record.twin?.vigor ?? "stillborn") !== "stillborn";
+}
+
+/** One calf of a calving, as the record holds it: the first, or its twin. */
+export interface CalfBirth {
+  readonly vigor: CalfVigor;
+  readonly sex?: Sex | undefined;
+  readonly birthWeightLb?: number | undefined;
+  readonly animalId?: Ulid | undefined;
+  /** The twin, not the first calf. */
+  readonly second: boolean;
+}
+
+/** Every calf of a calving, the first one first. */
+export function calvesOf(
+  record: Pick<CalvingRecord, "vigor" | "calfSex" | "birthWeightLb" | "calfAnimalId" | "twin">,
+): CalfBirth[] {
+  const first: CalfBirth = {
+    vigor: record.vigor,
+    sex: record.calfSex,
+    birthWeightLb: record.birthWeightLb,
+    animalId: record.calfAnimalId,
+    second: false,
+  };
+  return record.twin === undefined ? [first] : [first, { ...record.twin, second: true }];
+}
+
+/**
+ * The animals a calving made. Structural, so a reader that only asks who
+ * calved whom does not need the whole record.
+ */
+export function calfIdsOf(record: {
+  readonly calfAnimalId?: Ulid | undefined;
+  readonly twin?: { readonly animalId?: Ulid | undefined } | undefined;
+}): Ulid[] {
+  return [record.calfAnimalId, record.twin?.animalId].filter((id): id is Ulid => id !== undefined);
+}
+
+/**
+ * Calves that were made for a calving and never marked on it.
+ *
+ * The calving is saved, then each calf, then the calving is marked with them.
+ * A stop between the last two leaves an animal in the herd that no calving
+ * names, and adding the calf again would make it twice. It is found by what it
+ * was born with: the same dam on its papers and the same day, on no calving at
+ * all. Oldest first, which is the order they were made in.
+ *
+ * shortcut: a calf is matched on the calving's day as it stands now, so it is
+ * not found once that day has been edited, and two cows' calves out of one
+ * donor born the same day are not told apart; upgrade to writing the calving's
+ * id on the calf's profile if either is ever seen in use.
+ */
+export function unmarkedCalves<
+  A extends Pick<Animal, "id" | "species" | "dob"> & { readonly deletedAt?: Date | undefined },
+>(
+  calving: Pick<CalvingRecord, "date">,
+  input: {
+    /** The dam on the calf's papers: the cow who calved, or an embryo's donor. */
+    readonly damId: Ulid | undefined;
+    readonly animals: readonly A[];
+    readonly profiles: readonly {
+      readonly animalId: Ulid;
+      readonly dam?: { readonly kind: string; readonly id: Ulid } | undefined;
+    }[];
+    readonly calvings: readonly Parameters<typeof calfIdsOf>[0][];
+  },
+): A[] {
+  if (input.damId === undefined) return [];
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  const born = day(calving.date);
+  const marked = new Set(input.calvings.flatMap((record) => calfIdsOf(record)));
+  const hers = new Set(
+    input.profiles
+      .filter((profile) => profile.dam?.kind === "animal" && profile.dam.id === input.damId)
+      .map((profile) => profile.animalId),
+  );
+  return input.animals
+    .filter(
+      (animal) =>
+        animal.species === "cattle" &&
+        animal.deletedAt === undefined &&
+        animal.dob !== undefined &&
+        day(animal.dob) === born &&
+        hers.has(animal.id) &&
+        !marked.has(animal.id),
+    )
+    .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+}
+
+/** This animal's own birth, off the calving that made it. */
+export function birthOf(
+  record: Pick<CalvingRecord, "vigor" | "calfSex" | "birthWeightLb" | "calfAnimalId" | "twin">,
+  animalId: Ulid,
+): CalfBirth | undefined {
+  return calvesOf(record).find((calf) => calf.animalId === animalId);
 }
 
 /**
@@ -259,8 +387,8 @@ export function calfFromCalving(
     readonly color?: string | undefined;
   },
 ): CalfDraft | undefined {
-  if (!producedLiveCalf(record)) return undefined;
-  // Already created. Running the calving flow twice must not produce twins.
+  if (record.vigor === "stillborn") return undefined;
+  // Already created. Running the calving flow twice must not make her twice.
   if (record.calfAnimalId !== undefined) return undefined;
 
   const animal: Omit<Animal, "id" | "createdAt" | "updatedAt"> = {
@@ -294,6 +422,29 @@ export function calfFromCalving(
     },
     ...(record.birthWeightLb === undefined ? {} : { birthWeightLb: record.birthWeightLb }),
   };
+}
+
+/**
+ * The second calf, ready to be saved: the twin read the way the first is.
+ */
+export function twinFromCalving(
+  record: Pick<CalvingRecord, "damId" | "date" | "twin">,
+  sire: Parameters<typeof calfFromCalving>[1],
+  context: Parameters<typeof calfFromCalving>[2],
+): CalfDraft | undefined {
+  if (record.twin === undefined) return undefined;
+  return calfFromCalving(
+    {
+      damId: record.damId,
+      date: record.date,
+      vigor: record.twin.vigor,
+      calfSex: record.twin.sex,
+      birthWeightLb: record.twin.birthWeightLb,
+      calfAnimalId: record.twin.animalId,
+    },
+    sire,
+    context,
+  );
 }
 
 /**

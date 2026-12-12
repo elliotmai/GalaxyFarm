@@ -47,6 +47,27 @@ export function forCount(count: number): string {
   return `${count} animal${count === 1 ? "" : "s"}`;
 }
 
+/**
+ * Some of the animals saved and then one would not. Said as a result, not as
+ * an error on a live form: pressing Save again there would save the first
+ * ones a second time.
+ */
+export function savedInPart(
+  saved: number,
+  animals: readonly Animal[],
+  label: AnimalLabel,
+  why: string,
+): SavedSummary {
+  const rest = animals.slice(saved);
+  const reason = why.endsWith(".") ? why.slice(0, -1) : why;
+  return {
+    headline: `Saved for ${saved} of ${forCount(animals.length)}`,
+    detail: `Not saved for ${whoLine(rest, label)}: ${reason}. Log it again for ${
+      rest.length === 1 ? "that one" : "those"
+    } only.`,
+  };
+}
+
 export function errorText(error: CrudError): string {
   return error.kind === "validation"
     ? humanizeValidationMessage(error.issues[0]?.message ?? "That is not valid")
@@ -97,6 +118,9 @@ export function DetailsForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        // A busy button still submits its form: a second press, or Enter in a
+        // field, must not save the same entry twice.
+        if (busy) return;
         onSubmit();
       }}
       className="flex min-h-0 flex-1 flex-col"

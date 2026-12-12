@@ -103,6 +103,8 @@ export interface StoryInput {
         readonly bornOn: Date;
         /** Stillborn: said as a loss, never as a calf born. */
         readonly lost?: boolean | undefined;
+        /** She had twins: said so, since one calf's name is half of it. */
+        readonly twins?: boolean | undefined;
       }
     | undefined;
   readonly lastWeight?: { readonly lb: number; readonly on: Date } | undefined;
@@ -178,6 +180,8 @@ export function animalStory(input: StoryInput): string[] {
     sentences.push(
       `${they.subject} lost ${they.possessive.toLowerCase()} last calf ${storyDay(input.lastCalf.bornOn, now)}.`,
     );
+  } else if (input.lastCalf?.twins === true) {
+    sentences.push(`${they.subject} had twins ${storyDay(input.lastCalf.bornOn, now)}.`);
   } else if (input.lastCalf !== undefined) {
     const { name, sex, bornOn } = input.lastCalf;
     const what = sex === undefined ? undefined : CALF_WORDS[sex];

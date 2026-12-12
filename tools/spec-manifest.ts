@@ -287,7 +287,14 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
   CalvingRecord: {
     section: "5.2",
     kind: "entity",
-    declares: ["calvingRecordSchema", "calfFromCalving", "calvingWindow"],
+    declares: ["calvingRecordSchema", "calfFromCalving", "twinFromCalving", "calvingWindow"],
+    phase: "Phase 1",
+    status: "built",
+  },
+  FlushRecord: {
+    section: "5.2",
+    kind: "entity",
+    declares: ["flushRecordSchema", "embryoStandings"],
     phase: "Phase 1",
     status: "built",
   },

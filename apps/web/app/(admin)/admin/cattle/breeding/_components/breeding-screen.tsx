@@ -37,6 +37,7 @@ import {
 import { asDate, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
   BREEDING_METHODS,
+  calfIdsOf,
   predictCalfColor,
   breedingRecordSchema,
   inferAncestorSexes,
@@ -69,6 +70,8 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { BullPicker } from "@/app/(admin)/admin/cattle/_shared/bull-picker";
+import { EmbryoFields, useEmbryoPick } from "@/app/(admin)/admin/cattle/_shared/embryo-fields";
+import { FlushLog } from "@/app/(admin)/admin/cattle/breeding/_components/flush-log";
 import { PairingPlanner } from "@/app/(admin)/admin/cattle/breeding/_components/pairing-planner";
 import { animalHref } from "@/lib/animal-slug";
 import { coatResolver } from "@/lib/coat";
@@ -185,6 +188,8 @@ export function BreedingScreen({
   // The service whose preg check is being entered. A panel rather than two
   // selects unfolding inside a table row, which widened the row it was in.
   const [checking, setChecking] = useState<BreedingRecord | undefined>();
+  // The flush whose panel is open: its id, "new" for a blank one, or none.
+  const [flushOpen, setFlushOpen] = useState<string | undefined>();
 
   const now = new Date();
   const byId = useMemo(() => new Map(animals.map((animal) => [animal.id, animal])), [animals]);
@@ -362,12 +367,30 @@ export function BreedingScreen({
       // method rides along in front of him, since it is how he got there.
       render: (record) => {
         const sire = sireDisplay(record, lookup);
+        const donor =
+          record.embryoDonorId === undefined ? undefined : byId.get(record.embryoDonorId);
         return (
           <span className="flex flex-wrap items-center gap-x-2">
             <span className="text-muted">{record.method}</span>
             {sire === undefined ? null : <span>{sire}</span>}
             {record.semenInventoryId === undefined ? null : <Pill tone="neutral">straw</Pill>}
             {sireUnknown(record) ? <Pill tone="danger">sire unknown</Pill> : null}
+            {/* Whose embryo it was: the calf's papers will name her as its dam. */}
+            {record.method !== "ET" || record.embryoDonorId === undefined ? null : (
+              <span className="flex w-full flex-wrap items-baseline gap-x-1 text-sm font-normal text-muted">
+                <span>
+                  {record.embryoCode === undefined ? "Embryo" : `Embryo ${record.embryoCode}`} out
+                  of
+                </span>
+                {donor === undefined ? (
+                  <span>a cow no longer on file</span>
+                ) : (
+                  <Link href={animalHref(donor)} className={LINK}>
+                    {label(donor)}
+                  </Link>
+                )}
+              </span>
+            )}
           </span>
         );
       },
@@ -439,8 +462,10 @@ export function BreedingScreen({
         const calving = attempt?.calving;
         if (calving === undefined) return <span className="text-muted">—</span>;
 
-        const calf =
-          calving.calfAnimalId === undefined ? undefined : byId.get(calving.calfAnimalId);
+        // Both calves, when the service made twins.
+        const calves = calfIdsOf(calving)
+          .map((id) => byId.get(id))
+          .filter((calf): calf is Animal => calf !== undefined);
         const when = formatDate(calving.date);
 
         if (!producedLiveCalf(calving)) {
@@ -449,13 +474,16 @@ export function BreedingScreen({
 
         return (
           <span className="flex flex-wrap items-center gap-x-2">
-            {calf === undefined ? (
+            {calves.length === 0 ? (
               <span>Calved</span>
             ) : (
-              <Link href={animalHref(calf)} className={LINK}>
-                {label(calf)}
-              </Link>
+              calves.map((calf) => (
+                <Link key={calf.id} href={animalHref(calf)} className={LINK}>
+                  {label(calf)}
+                </Link>
+              ))
             )}
+            {calving.twin === undefined ? null : <span className="text-muted">twins</span>}
             <span className="text-muted">{when}</span>
           </span>
         );
@@ -491,11 +519,19 @@ export function BreedingScreen({
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
+            // One main action, and it is the tab's own: a flush on Flushes.
             <span className="block">
-              <Button variant="primary" onClick={() => startRecording()}>
-                <PlusIcon />
-                Record a breeding
-              </Button>
+              {tab === "flushes" ? (
+                <Button variant="primary" onClick={() => setFlushOpen("new")}>
+                  <PlusIcon />
+                  Record a flush
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => startRecording()}>
+                  <PlusIcon />
+                  Record a breeding
+                </Button>
+              )}
             </span>
           }
         />
@@ -507,6 +543,7 @@ export function BreedingScreen({
           tabs={[
             { id: "log", label: "Log" },
             { id: "plan", label: "Try a pairing" },
+            { id: "flushes", label: "Flushes" },
           ]}
         >
           {(active) =>
@@ -527,6 +564,20 @@ export function BreedingScreen({
                     sire: sireValue(plan.sireKind === "animal" ? "bull" : "external", plan.sireId),
                   })
                 }
+              />
+            ) : active === "flushes" ? (
+              <FlushLog
+                propertyId={propertyId}
+                actorId={actorId}
+                animals={animals}
+                // Every breeding: an embryo in a customer's cow is used too.
+                breedings={everyBreeding}
+                calvings={calvings}
+                label={label}
+                lookup={lookup}
+                sexes={sexes}
+                open={flushOpen}
+                onOpen={setFlushOpen}
               />
             ) : (
               <div className="flex flex-col gap-density">
@@ -674,6 +725,10 @@ export function BreedingScreen({
           }
           plannedDamId={planned?.damId}
           plannedSire={planned?.sire}
+          propertyId={propertyId}
+          donors={animals.filter(
+            (animal) => animal.species === "cattle" && animal.sex === "female",
+          )}
           dams={dams}
           label={label}
           sexes={sexes}
@@ -729,6 +784,8 @@ type Api = ReturnType<typeof useMutations<BreedingRecord>>;
  * breeding gets recorded against the first cow.
  */
 function AddBreeding({
+  propertyId,
+  donors,
   dams,
   sexes,
   lookup,
@@ -743,6 +800,9 @@ function AddBreeding({
   onAnswerNothing,
   onDone,
 }: {
+  readonly propertyId: Ulid;
+  /** Every female on file: the donor of an embryo may have left since. */
+  readonly donors: readonly Animal[];
   readonly dams: readonly Animal[];
   readonly label: AnimalLabel;
   /** From the pairing planner: a dam and sire already chosen there. */
@@ -782,6 +842,8 @@ function AddBreeding({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // An embryo transfer: whose embryo, and which one off her flush.
+  const embryo = useEmbryoPick(propertyId);
 
   // Midday local, like every other date field on the farm: a bare `new Date`
   // on `2026-02-14` is midnight UTC, which renders as the 13th here.
@@ -916,6 +978,8 @@ function AddBreeding({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // A busy button still submits its form: one embryo goes in one cow, once.
+    if (busy) return;
     setError(undefined);
 
     if (damId === "") {
@@ -935,6 +999,7 @@ function AddBreeding({
         method,
         date: bredOn,
         ...(choice === undefined ? {} : breedingSire(choice, lookup)),
+        ...(method === "ET" ? embryo.fields() : {}),
         ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
         ...(gestation === "" ? {} : { gestationDays: Number(gestation) }),
       } as never);
@@ -1028,6 +1093,9 @@ function AddBreeding({
           onChange={(event) => setMethod(event.target.value as BreedingMethod)}
           options={toOptions(BREEDING_METHODS)}
         />
+        {method === "ET" ? (
+          <EmbryoFields pick={embryo} donors={donors} label={label} sire={sire} onSire={setSire} />
+        ) : null}
         {/* The one bull picker (pain 3). The options are the method's (see
             sireOptions); a typed name is chosen with "Use this bull", never by
             typing and walking away. */}

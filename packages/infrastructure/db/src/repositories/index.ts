@@ -36,6 +36,7 @@ export const SEARCHABLE_FIELDS = {
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["sireName", "notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
+  flushRecords: ["sireName", "doneBy", "notes"],
   healthRecords: ["product", "lotNumber", "notes", "administeredBy"],
   // A heat is found through its cow and its date, never by typing.
   heatRecords: ["notes", "observedBy"],

@@ -23,6 +23,7 @@ import {
   type SemenInventory,
 } from "@galaxy-farm/module-cattle";
 
+import { EmbryoFields, useEmbryoPick } from "@/app/(admin)/admin/cattle/_shared/embryo-fields";
 import { fromDateInput, todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
@@ -34,6 +35,7 @@ import {
   errorText,
   forCount,
   KindSwitch,
+  savedInPart,
   whoLine,
   type DetailsProps,
 } from "./log-parts";
@@ -104,7 +106,10 @@ function HeatForm({ propertyId, actorId, kind, onKind, animals, onSaved }: Detai
           ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
         } as never);
         if (!result.ok) {
-          setError(errorText(result.error));
+          // Nothing saved: the form stays to be fixed. Some saved: the form is
+          // done with, so a second press cannot save those cows twice.
+          if (saved === 0) setError(errorText(result.error));
+          else onSaved(savedInPart(saved, animals, label, errorText(result.error)));
           return;
         }
         saved += 1;
@@ -191,6 +196,8 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
   const [notes, setNotes] = useLogDraft(`${kind}.notes`, "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // An embryo transfer: whose embryo, and which one off her flush.
+  const embryo = useEmbryoPick(propertyId);
 
   const sexes = useMemo(
     () => inferAncestorSexes(outsiders, [...profiles, ...outsiders]),
@@ -232,25 +239,29 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
     setBusy(true);
     try {
       let saved = 0;
+      let failure: string | undefined;
       // The straw as it stands after each draw, so forty cows draw forty
       // straws off one count rather than one straw forty times.
       let straw = chosenStraw;
       let tankNote = "";
+      // One embryo goes in one cow; several cows keep the donor and no embryo.
+      const picked = embryo.fields();
+      const embryoFields =
+        animals.length === 1 || picked.embryoDonorId === undefined
+          ? picked
+          : { embryoDonorId: picked.embryoDonorId };
       for (const animal of animals) {
         const result = await api.create({
           damId: animal.id,
           method,
           date: bredOn,
           ...(choice === undefined ? {} : breedingSire(choice, lookup)),
+          ...(method === "ET" ? embryoFields : {}),
           ...(notes.trim() === "" ? {} : { notes: notes.trim() }),
           ...(gestation === "" ? {} : { gestationDays: Number(gestation) }),
         } as never);
         if (!result.ok) {
-          setError(
-            saved === 0
-              ? errorText(result.error)
-              : `Saved for ${forCount(saved)}, then: ${errorText(result.error)}`,
-          );
+          failure = errorText(result.error);
           break;
         }
         saved += 1;
@@ -276,7 +287,20 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
           : "The tank count could not be updated";
       }
 
-      if (saved < animals.length) return;
+      if (failure !== undefined) {
+        // Nothing saved: the form stays to be fixed. Some saved: the form is
+        // done with, so a second press cannot breed those cows twice.
+        if (saved === 0) {
+          setError(failure);
+          return;
+        }
+        const part = savedInPart(saved, animals, label, failure);
+        onSaved({
+          ...part,
+          detail: [part.detail, tankNote || undefined].filter(Boolean).join(" · "),
+        });
+        return;
+      }
       onSaved({
         headline: `Saved for ${forCount(saved)}`,
         detail: [due === undefined ? undefined : `Due ${formatDate(due)}`, tankNote || undefined]
@@ -304,6 +328,19 @@ function ServiceForm({ propertyId, actorId, kind, onKind, animals, onSaved }: De
         onChange={(event) => setMethod(event.target.value as BreedingMethod)}
         options={toOptions(BREEDING_METHODS)}
       />
+      {method === "ET" ? (
+        <EmbryoFields
+          pick={embryo}
+          donors={everyone.filter(
+            (animal) => animal.species === "cattle" && animal.sex === "female",
+          )}
+          label={label}
+          // One embryo goes in one cow: several cows share a donor, not an embryo.
+          single={animals.length === 1}
+          sire={sire}
+          onSire={setSire}
+        />
+      ) : null}
       <SearchSelect
         label={method === "natural" ? "Bull" : method === "ET" ? "Sire of the embryo" : "Sire"}
         value={sire}

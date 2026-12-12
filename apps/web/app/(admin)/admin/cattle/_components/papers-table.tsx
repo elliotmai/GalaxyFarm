@@ -24,6 +24,8 @@ import {
   type ExternalAnimal,
   type PapersRecord,
   type PapersSortKey,
+  birthOf,
+  calfIdsOf,
 } from "@galaxy-farm/module-cattle";
 import { Button, useHashTab } from "@galaxy-farm/ui";
 
@@ -95,10 +97,9 @@ export function PapersTable({
 
   const rows: PapersRecord[] = useMemo(() => {
     const calved = damsThatHaveCalved(calvings, breedings);
+    // Each calf to the calving that made it: both, for twins.
     const calfOf = new Map(
-      calvings
-        .filter((entry) => entry.calfAnimalId !== undefined)
-        .map((entry) => [entry.calfAnimalId as Ulid, entry] as const),
+      calvings.flatMap((entry) => calfIdsOf(entry).map((calfId) => [calfId, entry] as const)),
     );
     const profileOf = new Map(profiles.map((profile) => [profile.animalId, profile] as const));
     const parentLabel = (ref: CattleProfile["sire"]): string | undefined => {
@@ -131,7 +132,8 @@ export function PapersTable({
           animal.ownership === "client" && animal.ownerId !== undefined
             ? ownerText(owners.get(animal.ownerId)) || undefined
             : undefined,
-        calvingBirthWeightLb: calf?.birthWeightLb,
+        calvingBirthWeightLb:
+          calf === undefined ? undefined : birthOf(calf, animal.id)?.birthWeightLb,
         embryoTransferOn: embryoBreeding?.date,
       });
     });

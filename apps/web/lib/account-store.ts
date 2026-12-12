@@ -10,6 +10,7 @@ import {
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   BREEDING_DAYS,
+  calfIdsOf,
   cowsStillHere,
   SEMEN_SOURCE_LABELS,
   STEP_DAYS,
@@ -322,11 +323,18 @@ export async function customerView(
   // A calf born through the calving flow is named by its calving record. It is
   // a calf at side too, not a cow of its own.
   const calfDamOf = new Map<Ulid, Ulid>();
+  // Every calf at a cow's side: the one on her drop-off, or what she calved
+  // here, which is two for twins.
+  const calvesOfDam = new Map<Ulid, Ulid[]>([...calfOfDam].map(([dam, calf]) => [dam, [calf]]));
   for (const calving of calvings) {
-    if (calving.calfAnimalId === undefined || !theirIds.has(calving.damId)) continue;
-    if (!theirIds.has(calving.calfAnimalId)) continue;
-    calfDamOf.set(calving.calfAnimalId, calving.damId);
-    if (!calfOfDam.has(calving.damId)) calfOfDam.set(calving.damId, calving.calfAnimalId);
+    if (!theirIds.has(calving.damId)) continue;
+    const born = calfIdsOf(calving).filter((id) => theirIds.has(id));
+    for (const id of born) calfDamOf.set(id, calving.damId);
+    // Added to what her drop-off named, never in place of it: the calf on the
+    // plan is often one of the twins.
+    const hers = calvesOfDam.get(calving.damId) ?? [];
+    const more = born.filter((id) => !hers.includes(id));
+    if (more.length > 0) calvesOfDam.set(calving.damId, [...hers, ...more]);
   }
   const atSide = new Set([...calfOfDam.values(), ...calfDamOf.keys()]);
   const nameOfCalf = (calf: Animal | undefined) =>
@@ -372,9 +380,11 @@ export async function customerView(
         face: taggedForOwner(animal),
         here: presentNow.has(animal.id),
         calfAtSide: (() => {
-          const calfId = calfOfDam.get(animal.id);
-          const calf = calfId === undefined ? undefined : theirs.find((one) => one.id === calfId);
-          return calf !== undefined && presentNow.has(animal.id) ? nameOfCalf(calf) : undefined;
+          if (!presentNow.has(animal.id)) return undefined;
+          const names = (calvesOfDam.get(animal.id) ?? [])
+            .map((calfId) => nameOfCalf(theirs.find((one) => one.id === calfId)))
+            .filter((name): name is string => name !== undefined);
+          return names.length === 0 ? undefined : names.join(" and ");
         })(),
         notes: animal.notes,
         groups: [...new Set(herGroups.map((group) => group.name))],

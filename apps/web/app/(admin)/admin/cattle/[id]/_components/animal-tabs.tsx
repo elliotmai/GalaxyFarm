@@ -70,6 +70,7 @@ import {
   type ProcessingRecord,
   type SaleRecord,
   type WeightRecord,
+  calvesOf,
 } from "@galaxy-farm/module-cattle";
 
 import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
@@ -867,9 +868,14 @@ export function BreedingTab({
                 key={record.id}
                 title={`Calved ${formatDate(record.date)}`}
                 line={facts(
+                  record.twin === undefined ? undefined : "twins",
                   `ease ${record.calvingEase}`,
-                  `vigor ${record.vigor}`,
-                  record.birthWeightLb === undefined ? undefined : lb(record.birthWeightLb),
+                  `vigor ${calvesOf(record)
+                    .map((birth) => birth.vigor)
+                    .join(" and ")}`,
+                  ...calvesOf(record).map((birth) =>
+                    birth.birthWeightLb === undefined ? undefined : lb(birth.birthWeightLb),
+                  ),
                 )}
                 notes={record.notes}
                 chip={record.assisted ? <Pill tone="action">Assisted</Pill> : undefined}

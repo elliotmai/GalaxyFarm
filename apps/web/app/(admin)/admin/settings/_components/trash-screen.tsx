@@ -95,6 +95,7 @@ const LABELS: Record<LocalStoreName, string> = {
   plannedMatings: "Planned matings",
   zoneAssignments: "Zone assignments",
   fertilityTests: "Fertility tests",
+  flushRecords: "Flushes",
   feedTypes: "Feeds",
   feedPurchases: "Feed purchases",
   feedConsumption: "Feed used",

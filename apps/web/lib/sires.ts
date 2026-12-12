@@ -210,14 +210,21 @@ export function breedingSire(choice: SireChoice, lookup: SireLookup): Partial<Br
  * row — so a re-breeding falls back to the bull the straw came from, which is
  * the part that is actually the same.
  */
-export function sireValueOf(record: BreedingRecord): string {
+export function sireValueOf(
+  record: Pick<BreedingRecord, "bullId" | "sireExternalId" | "sireName">,
+): string {
   if (record.bullId !== undefined) return sireValue("bull", record.bullId);
   if (record.sireExternalId !== undefined) return sireValue("external", record.sireExternalId);
   return record.sireName ?? "";
 }
 
 /** The sire of a breeding already on file, however he was recorded. */
-export function sireDisplay(record: BreedingRecord, lookup: SireLookup): string | undefined {
+export function sireDisplay(
+  // A breeding, or a flush: the sire is said the same way on both.
+  record: Pick<BreedingRecord, "bullId" | "sireExternalId" | "sireName"> &
+    Partial<Pick<BreedingRecord, "semenInventoryId" | "notes">>,
+  lookup: SireLookup,
+): string | undefined {
   if (record.sireName !== undefined && record.sireName.trim() !== "") return record.sireName;
 
   const bull =

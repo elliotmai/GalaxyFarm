@@ -59,7 +59,23 @@ describe("calvingRecorded", () => {
     );
 
     expect(event.payload.calfAnimalId).toBeUndefined();
+    expect(event.payload.calfAnimalIds).toEqual([]);
     expect(event.payload.liveCalf).toBe(false);
+  });
+
+  it("carries both calves of live twins, and the live one when the first was born dead", () => {
+    const at = { liveCalf: true, occurredAt: new Date("2026-11-24T14:00:00Z") };
+    const twins = calvingRecorded({ ...record, twin: { vigor: "vigorous", animalId: id(4) } }, at);
+    expect(twins.payload.calfAnimalIds).toEqual([id(3), id(4)]);
+    expect(twins.payload.calfAnimalId).toBe(id(3));
+
+    // The first calf was born dead: the twin is the calf to feed.
+    const one = calvingRecorded(
+      { ...record, calfAnimalId: undefined, twin: { vigor: "weak", animalId: id(4) } },
+      at,
+    );
+    expect(one.payload.calfAnimalIds).toEqual([id(4)]);
+    expect(one.payload.calfAnimalId).toBe(id(4));
   });
 
   it("reaches a subscriber that never imported the cattle module", () => {
