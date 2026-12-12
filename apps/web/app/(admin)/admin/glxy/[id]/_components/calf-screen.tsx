@@ -62,11 +62,14 @@ import {
   type EnrollValues,
 } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { PhotoPanel } from "@/app/_components/photo-panel";
+
+import { LeavingForm, type Leaving } from "./leaving-form";
 import {
   MILESTONES,
   MILESTONE_LABELS,
   daysWorked,
   halterName,
+  leftWord,
   progressNotes,
   showCalves,
 } from "@/lib/glxy";
@@ -196,6 +199,13 @@ export function CalfScreen({
 
   const { enrollment, bill } = calf;
   const gone = enrollment.endedOn !== undefined;
+  // A customer's calf sold off the program keeps the sale here (SHOW-R12).
+  const sale = enrollment.sale;
+  const left = leftWord(calf);
+  // One of ours sold on the Sales screen is still on the barn board until
+  // somebody takes her off the program.
+  const herdSold = calf.ours && calf.animal?.status === "sold";
+  const soldStillOn = !gone && herdSold;
   // Her papers, which matter here and hardly anywhere else (Eli, 2026-12-01).
   const registrations = (
     profiles.find(
@@ -278,30 +288,47 @@ export function CalfScreen({
     return undefined;
   }
 
-  async function endProgram() {
+  /** She left: the bill stops that day, and a sale is kept with it (SHOW-R12). */
+  async function endProgram(leaving: Leaving): Promise<string | undefined> {
     const result = await enrollMutations.update(enrollment.id, {
       active: false,
-      endedOn: noonToday(),
+      endedOn: leaving.endedOn,
+      ...(leaving.sale === undefined ? {} : { sale: leaving.sale }),
     });
+    if (!result.ok) return "That could not be saved. Check the day and the price.";
     setEnding(false);
-    show(
-      result.ok
-        ? { message: "Gone home. The bill stops today.", tone: "success" }
-        : { message: "That could not be saved.", tone: "danger" },
-    );
+    const stops =
+      startOfDay(leaving.endedOn).getTime() === startOfDay(new Date()).getTime()
+        ? "today"
+        : shortDay(leaving.endedOn);
+    show({
+      message:
+        leaving.sale !== undefined
+          ? `Sold. The bill stops ${stops}.`
+          : herdSold
+            ? "Off the program"
+            : `Gone home. The bill stops ${stops}.`,
+      tone: "success",
+    });
+    return undefined;
   }
 
   async function backOn() {
     const result = await enrollMutations.update(enrollment.id, {
       active: true,
       endedOn: undefined,
+      sale: undefined,
     });
     if (!result.ok) {
       show({ message: "That could not be saved.", tone: "danger" });
       return;
     }
-    // Undo puts back the day she went home and the active flag as they were.
-    const before = { active: enrollment.active, endedOn: enrollment.endedOn };
+    // Undo puts back the day she left, her sale and the active flag as they were.
+    const before = {
+      active: enrollment.active,
+      endedOn: enrollment.endedOn,
+      sale: enrollment.sale,
+    };
     show({
       message: "She is back on the program",
       tone: "success",
@@ -314,7 +341,7 @@ export function CalfScreen({
    * program. If she has gone home since, that later day is the true one and
    * this says so rather than writing over it.
    */
-  async function undoBackOn(before: Pick<ProgramEnrollment, "active" | "endedOn">) {
+  async function undoBackOn(before: Pick<ProgramEnrollment, "active" | "endedOn" | "sale">) {
     const now = latestEnrollment.current;
     if (now === undefined) return;
     if (now.active !== true || now.endedOn !== undefined) {
@@ -334,7 +361,7 @@ export function CalfScreen({
             calf.owner,
             calf.packages,
             registrations,
-            gone ? `Went home ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
+            gone ? `${left} ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
           )}
           action={
             <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -345,7 +372,7 @@ export function CalfScreen({
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-density">
           {gone ? (
-            <StatusChip kind="done" label={`Went home ${shortDay(enrollment.endedOn as Date)}`} />
+            <StatusChip kind="done" label={`${left} ${shortDay(enrollment.endedOn as Date)}`} />
           ) : (
             <StatusChip kind="info" label="On the program" />
           )}
@@ -376,6 +403,20 @@ export function CalfScreen({
             </Link>
           )}
         </div>
+
+        {soldStillOn ? (
+          <Callout
+            tone="action"
+            title="Her herd record says she was sold"
+            actions={
+              <Button variant="secondary" onClick={() => setEnding(true)}>
+                Take her off the program
+              </Button>
+            }
+          >
+            <p>She is still on the program, so the barn day still lists her.</p>
+          </Callout>
+        ) : null}
 
         <div className="grid items-start gap-density lg:grid-cols-2">
           {gone ? null : (
@@ -474,12 +515,50 @@ export function CalfScreen({
                   <dd className="tabular-nums text-ink">{formatMoney(bill.service)}</dd>
                 </div>
                 <div className="flex justify-between py-1.5 font-semibold">
-                  <dt className="text-ink">So far</dt>
+                  <dt className="text-ink">{gone ? "Final bill" : "So far"}</dt>
                   <dd className="tabular-nums text-ink">{formatMoney(bill.total)}</dd>
                 </div>
               </dl>
             )}
           </Section>
+
+          {sale === undefined ? null : (
+            <Section
+              title="Sale"
+              description={`Sold ${shortDay(enrollment.endedOn as Date)}. Her owner sees the price.`}
+            >
+              <dl className="flex flex-col divide-y divide-rule text-density">
+                <div className="flex justify-between gap-4 py-1.5 font-semibold">
+                  <dt className="text-ink">Price</dt>
+                  <dd className="tabular-nums text-ink">{formatMoney(sale.price)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Buyer</dt>
+                  <dd className="text-right text-ink">{sale.buyerName ?? "Not recorded"}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Final weight</dt>
+                  <dd className="tabular-nums text-ink">
+                    {sale.weightLb === undefined
+                      ? "Not weighed"
+                      : `${sale.weightLb.toLocaleString()} lb`}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Withdrawal</dt>
+                  <dd className="text-right text-ink">
+                    {sale.withdrawal === undefined
+                      ? "Clear on the sale day"
+                      : `Sold under withdrawal until ${shortDay(sale.withdrawal.clearsOn)}${
+                          sale.withdrawal.product === undefined
+                            ? ""
+                            : ` (${sale.withdrawal.product})`
+                        }. ${sale.withdrawal.reason}`}
+                  </dd>
+                </div>
+              </dl>
+            </Section>
+          )}
 
           <Section
             title="Milestones"
@@ -612,7 +691,7 @@ export function CalfScreen({
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => setEnding(true)}>
-              She went home
+              {calf.ours ? "She went home" : "She went home or was sold"}
             </Button>
           )}
         </div>
@@ -631,38 +710,16 @@ export function CalfScreen({
       ) : null}
 
       {ending ? (
-        <Modal
-          title={`${calf.label} went home today?`}
-          description="Her bill stops counting today, the day she went included. You can put her back on if this was a mistake."
+        <LeavingForm
+          label={calf.label}
+          ours={calf.ours}
+          herdSold={herdSold}
+          enrollment={enrollment}
+          health={health}
+          lastWeigh={lastWeigh}
+          onSave={endProgram}
           onClose={() => setEnding(false)}
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setEnding(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" onClick={() => void endProgram()}>
-                She went home
-              </Button>
-            </div>
-          }
-        >
-          <div className="flex flex-col gap-density">
-            {heldUntil === undefined ? null : (
-              <Callout tone="danger" title={`She is under withdrawal until ${heldUntil}`}>
-                <p>
-                  {calf.ours
-                    ? "She must not be sold for slaughter or taken to a processor before then."
-                    : "Tell her owner: she must not be sold for slaughter or taken to a processor before then."}
-                </p>
-              </Callout>
-            )}
-            {calf.ours ? null : (
-              <p className="text-density text-ink">
-                Final bill: {formatMoney(bill.total)} for {bill.days} days.
-              </p>
-            )}
-          </div>
-        </Modal>
+        />
       ) : null}
 
       {noting ? (

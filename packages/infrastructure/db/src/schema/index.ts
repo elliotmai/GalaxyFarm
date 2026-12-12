@@ -651,6 +651,13 @@ export const programEnrollments = pgTable(
     dailyServiceRate: jsonb("daily_service_rate").$type<{ cents: number }>(),
     walks: boolean("walks"),
     endedOn: timestamp("ended_on", { withTimezone: true, mode: "date" }),
+    /** A customer's calf sold off the program (SHOW-R12, migration 0074). */
+    sale: jsonb("sale").$type<{
+      price: { cents: number };
+      buyerName?: string;
+      weightLb?: number;
+      withdrawal?: { clearsOn: string; product?: string; reason: string };
+    }>(),
     active: boolean("active").notNull(),
   },
   baseIndexes("program_enrollments"),

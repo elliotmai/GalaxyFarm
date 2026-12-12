@@ -25,7 +25,7 @@ describe("breeding groups on the calendar", () => {
 
   it("works out the protocol dates from the CIDR-in day", () => {
     const titles = entries.map((entry) => `${entry.title} ${entry.at.getDate()}`);
-    expect(titles).toContain("December Group: CIDR in 2");
+    expect(titles).toContain("December Group: CIDR in and GnRH 2");
     expect(titles).toContain("December Group: CIDR out and Lutalyse 9");
     expect(titles).toContain("December Group: breeding days 11");
   });

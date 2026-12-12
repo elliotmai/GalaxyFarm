@@ -194,7 +194,7 @@ export function projectedCalendarEntries(
 }
 
 /**
- * The breeding groups' dates (spec §5.2): CIDR in, CIDR out and Lutalyse, the
+ * The breeding groups' dates (spec §5.2): CIDR in and GnRH, CIDR out and Lutalyse, the
  * breeding days as a window, and each owner's drop-off and pick-up. The dates
  * Dad writes on the whiteboard's group table, worked out from the CIDR-in day
  * so they cannot be copied wrong.
@@ -216,7 +216,7 @@ export function groupEntries(
       source: { entity: "breedingGroups", id: group.id },
     });
     entries.push(
-      step("cidr_in", "CIDR in", groupDay(group, STEP_DAYS.cidr_in)),
+      step("cidr_in", "CIDR in and GnRH", groupDay(group, STEP_DAYS.cidr_in)),
       step("cidr_out", "CIDR out and Lutalyse", groupDay(group, STEP_DAYS.cidr_out)),
       step(
         "breed",

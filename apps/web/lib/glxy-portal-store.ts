@@ -61,6 +61,12 @@ export interface OwnerShowCalf {
   readonly startDate: Date;
   readonly estPickupDate?: Date | undefined;
   readonly endedOn?: Date | undefined;
+  /**
+   * What she sold for, when she left by being sold (the owner, 2026-12-10:
+   * "yes they see the sale price"). The price only: the buyer, her weight and
+   * any withdrawal note stay with the farm.
+   */
+  readonly soldFor?: Money | undefined;
   readonly daysWorked: number;
   readonly milestones: readonly { readonly milestone: Milestone; readonly on?: Date | undefined }[];
   readonly notes: readonly OwnerShowNote[];
@@ -150,6 +156,9 @@ export async function ownerShowCalves(
         startDate: enrollment.startDate,
         estPickupDate: enrollment.estPickupDate,
         endedOn: enrollment.endedOn,
+        ...(enrollment.sale === undefined || enrollment.endedOn === undefined
+          ? {}
+          : { soldFor: { cents: enrollment.sale.price.cents } }),
         daysWorked: daysWorked(theirLogs, enrollment.id),
         milestones: MILESTONES.map((milestone) => ({ milestone, on: reached.get(milestone) })),
         notes: progressNotes(theirLogs, enrollment.id, { ownerView: true }).map((log) => ({

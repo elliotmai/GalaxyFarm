@@ -253,7 +253,13 @@ export function InvoiceBuilder({
     try {
       const made = await invoicing.buildDraft({ drop, animals, contacts });
       if (made.ok) setResult(made.value);
-      else show({ message: "Could not build that invoice", tone: "danger" });
+      else {
+        show({
+          message:
+            made.error.kind === "blocked" ? made.error.message : "Could not build that invoice",
+          tone: "danger",
+        });
+      }
     } finally {
       // crud-guard: allow-unconfirmed — clears an in-flight flag in a local Set; nothing is stored
       building.current.delete(drop.id);

@@ -330,7 +330,12 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     });
     setBusy(false);
     if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
-    else show({ message: "Could not build the invoice", tone: "danger" });
+    else {
+      show({
+        message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
+        tone: "danger",
+      });
+    }
   }
 
   // The pick-up sheet: the day they went home, and which cows did.

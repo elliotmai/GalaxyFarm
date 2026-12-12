@@ -15,6 +15,7 @@ import {
   SEMEN_SOURCE_LABELS,
   STEP_DAYS,
   currentBreeding,
+  gnrhTick,
   groupDay,
   ownerDropDay,
   ownerSteps,
@@ -221,9 +222,9 @@ function scheduleOf(
       : `${who(out)}CIDR out, ${who(lutalyse) || "farm: "}Lutalyse`;
   return [
     {
-      label: `${who(theirs.includes("cidr_in"))}CIDR in`,
+      label: `${who(theirs.includes("cidr_in"))}CIDR in and GnRH`,
       from: groupDay(group, STEP_DAYS.cidr_in),
-      done: stepDone("cidr_in"),
+      done: stepDone("cidr_in") && stepDone("gnrh"),
     },
     {
       label: day7,
@@ -501,9 +502,12 @@ export async function customerView(
             // Done only from the step log: each of their cows in this group has it.
             cowsInGroup.length > 0 &&
             cowsInGroup.every((animalId) =>
-              steps.some(
-                (log) => log.groupId === group.id && log.animalId === animalId && log.step === step,
-              ),
+              step === "gnrh"
+                ? gnrhTick(steps, group.id, animalId) !== undefined
+                : steps.some(
+                    (log) =>
+                      log.groupId === group.id && log.animalId === animalId && log.step === step,
+                  ),
             ),
         ),
       };

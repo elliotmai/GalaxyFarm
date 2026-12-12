@@ -24,7 +24,7 @@ import {
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { EnrollForm, type EnrollValues } from "@/app/(admin)/admin/glxy/_components/enroll-form";
-import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
+import { halterName, leftWord, showCalves, type ShowCalf } from "@/lib/glxy";
 import { AfterMount } from "@/lib/device-clock";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -163,7 +163,7 @@ function ShowStringScreenBody({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Checkbox
-            label="Show calves that have gone home"
+            label="Show calves that have gone home or been sold"
             checked={showEnded}
             onChange={(event) => setShowEnded(event.target.checked)}
           />
@@ -242,7 +242,7 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
           }
           chip={
             gone ? (
-              <StatusChip kind="done" label={`Went home ${endedOn}`} />
+              <StatusChip kind="done" label={`${leftWord(calf)} ${endedOn}`} />
             ) : (
               <StatusChip
                 kind={done === calf.steps.length && done > 0 ? "done" : "neutral"}

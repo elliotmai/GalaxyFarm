@@ -192,6 +192,18 @@ describe("programEnrollmentSchema", () => {
     expect(programEnrollmentSchema.safeParse(orphan).success).toBe(false);
   });
 
+  it("refuses a sale with no day she left, or with a price of nothing", () => {
+    const sold = { ...enrollment, active: false, endedOn: new Date("2026-11-02") };
+    const price = { cents: 240_000 };
+    expect(programEnrollmentSchema.safeParse({ ...sold, sale: { price } }).success).toBe(true);
+    expect(programEnrollmentSchema.safeParse({ ...enrollment, sale: { price } }).success).toBe(
+      false,
+    );
+    expect(
+      programEnrollmentSchema.safeParse({ ...sold, sale: { price: { cents: 0 } } }).success,
+    ).toBe(false);
+  });
+
   it("refuses a halter color that is not a color", () => {
     expect(programEnrollmentSchema.safeParse({ ...enrollment, halterColor: "black" }).success).toBe(
       false,

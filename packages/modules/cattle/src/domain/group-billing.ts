@@ -4,18 +4,23 @@ import type { BreedingRecord } from "./breeding-record.js";
 import {
   calvesAtSide,
   cowPickedUpOn,
+  gnrhTick,
   ownerSteps,
   type GroupDropOff,
+  type ProtocolStepKey,
   type ProtocolStepLog,
 } from "./breeding-group.js";
-import type { InvoiceLine } from "./invoice-draft.js";
+import type { HealthRecord } from "./health-record.js";
+import { INVOICE_ITEMS, type InvoiceItemName, type InvoiceLine } from "./invoice-draft.js";
 import type { OrderedStraws } from "./semen-order.js";
 
 /**
  * Building an owner's bill for a breeding group (Eli, 2026-12-05).
  *
  * Everything on it is already in GalaxyFarm: when the cows came and went, the
- * steps the farm did, the A.I.s, and the straws ordered for the owner. The
+ * steps the farm did, the A.I.s, what the health log says they were given
+ * here, and the straws ordered for the owner. Every line comes from something
+ * somebody logged (AI-R20), so the catch list and the bill cannot disagree. The
  * builder only prices and words it the way the farm words its invoices today,
  * with the same QuickBooks item names, so the farm reads the draft, adjusts
  * it and types it in. The two things nobody can compute are left to a person:
@@ -65,11 +70,15 @@ export interface BillingInput {
     | "cows"
   >;
   readonly cows: readonly BillingCow[];
-  readonly steps: readonly Pick<ProtocolStepLog, "groupId" | "animalId" | "step">[];
+  readonly steps: readonly Pick<ProtocolStepLog, "groupId" | "animalId" | "step" | "doneAt">[];
   readonly breedings: readonly Pick<
     BreedingRecord,
-    "damId" | "date" | "groupId" | "method" | "sireName" | "deletedAt"
+    "damId" | "date" | "groupId" | "method" | "sireName" | "deletedAt" | "pregCheck"
   >[];
+  /** The health log, for what these cows were given while they were here. */
+  readonly health?:
+    | readonly Pick<HealthRecord, "animalId" | "type" | "date" | "product" | "deletedAt">[]
+    | undefined;
   /** Straws ordered for this owner that nobody has billed. */
   readonly semen: readonly OrderedStraws[];
   /** Straws of theirs in the tank, for the storage line. */
@@ -97,6 +106,42 @@ export function yardageDays(from: Date, to: Date): number {
 
 function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** The price QuickBooks lists for an item. */
+function listCents(name: InvoiceItemName): number {
+  return INVOICE_ITEMS.find((item) => item.name === name)?.cents ?? 0;
+}
+
+/** The synch drugs are billed from the steps ticked, never from a health entry too. */
+const PROTOCOL_DRUGS = /lutalyse|cystorelin|cidr|gnrh/i;
+
+const GIVEN_WORDS = { vaccination: "Vaccination", deworming: "Wormer", treatment: "Treatment" };
+
+/**
+ * What a health entry is billed as. Wormer and the 7-way have an item and a
+ * list price; anything else is an "Other Services" line with no price, for a
+ * person to price or delete.
+ */
+function givenAs(
+  type: keyof typeof GIVEN_WORDS,
+  product: string,
+): { item: InvoiceItemName; unitCents: number; check: string } {
+  const priced = "From the health log. Check the price.";
+  if (type === "deworming")
+    return { item: "Wormer", unitCents: listCents("Wormer"), check: priced };
+  if (type === "vaccination" && /7[ -]?way/i.test(product)) {
+    return {
+      item: "7-Way Vaccination",
+      unitCents: listCents("7-Way Vaccination"),
+      check: priced,
+    };
+  }
+  return {
+    item: "Other Services",
+    unitCents: 0,
+    check: "From the health log, with no price. Price it, or delete the line.",
+  };
 }
 
 export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
@@ -160,7 +205,7 @@ export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
   // What the farm did, from the steps it logged. The owner's own steps are not the farm's to bill.
   const mine = new Set(dropOff.animalIds);
   const theirs = ownerSteps(dropOff);
-  const done = (step: "cidr_in" | "cidr_out" | "lutalyse") =>
+  const done = (step: ProtocolStepKey) =>
     theirs.includes(step)
       ? []
       : input.steps.filter(
@@ -168,6 +213,15 @@ export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
         );
   const cidrsIn = done("cidr_in").length;
   const lutalyses = done("lutalyse").length;
+  // GnRH is billed from its own tick (AI-R8), cow by cow, so a shot ticked
+  // twice is one shot.
+  const gotGnrh = (id: Ulid) => gnrhTick(input.steps, dropOff.groupId, id) !== undefined;
+  const gnrhs = theirs.includes("gnrh") ? 0 : dropOff.animalIds.filter(gotGnrh).length;
+  const cidrOnly = new Set(
+    done("cidr_in")
+      .map((log) => log.animalId)
+      .filter((id) => !gotGnrh(id)),
+  ).size;
 
   if (cidrsIn > 0) {
     lines.push({
@@ -188,14 +242,20 @@ export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
     )
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  const shots = cidrsIn + ais.length;
-  if (shots > 0) {
+  const shots = gnrhs + ais.length;
+  if (shots > 0 || cidrOnly > 0) {
     lines.push({
       item: "Cystorelin",
       description:
-        cidrsIn > 0 ? "Given when CIDRs inserted, and at time of A.I." : "Given at time of A.I.",
+        gnrhs > 0 ? "Given when CIDRs inserted, and at time of A.I." : "Given at time of A.I.",
       quantity: shots,
       unitCents: rates.cystorelinCents,
+      check:
+        cidrOnly > 0
+          ? `${plural(cidrOnly, "CIDR")} went in with no GnRH marked, so ${
+              cidrOnly === 1 ? "that shot is" : "those shots are"
+            } not counted. Mark GnRH on the group, or change the quantity.`
+          : undefined,
     });
   }
   if (lutalyses > 0) {
@@ -220,6 +280,54 @@ export function buildGroupInvoiceLines(input: BillingInput): InvoiceLine[] {
       check: ais.some((breeding) => !breeding.sireName?.trim())
         ? "A breeding has no sire name. Add it to the breeding record."
         : undefined,
+    });
+  }
+
+  // What the health log says these cows were given while they were here: one
+  // line for each product on each day, so it reads like the log it came from.
+  const given = new Map<
+    string,
+    { type: keyof typeof GIVEN_WORDS; product: string; on: Date; cows: Ulid[] }
+  >();
+  for (const record of input.health ?? []) {
+    if (record.deletedAt !== undefined || !mine.has(record.animalId)) continue;
+    if (!(record.type in GIVEN_WORDS)) continue;
+    const type = record.type as keyof typeof GIVEN_WORDS;
+    const product = record.product?.trim() ?? "";
+    if (PROTOCOL_DRUGS.test(product)) continue;
+    const on = new Date(record.date);
+    const leftOn = cowPickedUpOn(dropOff, record.animalId) ?? input.asOf;
+    if (utcDay(on) < utcDay(dropOff.droppedOffOn) || utcDay(on) > utcDay(leftOn)) continue;
+    const key = `${utcDay(on)}:${type}:${product.toLowerCase()}`;
+    const entry = given.get(key) ?? { type, product, on, cows: [] };
+    if (!entry.cows.includes(record.animalId)) entry.cows.push(record.animalId);
+    given.set(key, entry);
+  }
+  for (const { type, product, on, cows } of [...given.values()].sort(
+    (a, b) => a.on.getTime() - b.on.getTime(),
+  )) {
+    lines.push({
+      ...givenAs(type, product),
+      description: `${product || GIVEN_WORDS[type]} on ${shortDate(on)}: ${cows.map(label).join(", ")}`,
+      quantity: cows.length,
+    });
+  }
+
+  // A pregnancy test by blood is a sample each; the postage is by hand.
+  const bloods = input.breedings.filter(
+    (breeding) =>
+      breeding.deletedAt === undefined &&
+      breeding.groupId === dropOff.groupId &&
+      mine.has(breeding.damId) &&
+      breeding.pregCheck?.method === "blood",
+  );
+  if (bloods.length > 0) {
+    lines.push({
+      item: "Blood sample",
+      description: `Pregnancy test by blood: ${bloods.map((breeding) => label(breeding.damId)).join(", ")}`,
+      quantity: bloods.length,
+      unitCents: listCents("Blood sample"),
+      check: "Add a Blood shipping line if the samples were mailed.",
     });
   }
 

@@ -22,6 +22,8 @@ const saved = vi.hoisted(() => ({
   updated: [] as { id: string; patch: Record<string, unknown> }[],
   removed: [] as { id: string; reason: string }[],
   restored: [] as string[],
+  /** The next writes throw, as a local store that is not ready does. */
+  throws: false,
 }));
 
 vi.mock("@/lib/local/mutations", () => ({
@@ -31,6 +33,7 @@ vi.mock("@/lib/local/mutations", () => ({
       return { ok: true, value: { id: "01ARZ3NDEKTSV4RRFFQ69G5L02", ...input } };
     },
     update: async (id: string, patch: Record<string, unknown>) => {
+      if (saved.throws) throw new Error("The local store is not ready yet");
       saved.updated.push({ id, patch });
       return { ok: true, value: { id, ...patch } };
     },
@@ -143,6 +146,7 @@ beforeEach(() => {
   saved.updated = [];
   saved.removed = [];
   saved.restored = [];
+  saved.throws = false;
 });
 
 describe("a calf's barn steps", () => {
@@ -355,5 +359,396 @@ describe("a show in another state", () => {
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
     expect(saved.created[0]).toMatchObject({ showName: "Tulsa State Fair", state: "OK" });
+  });
+});
+
+/**
+ * A calf leaving the program (SHOW-R12; build step 3): she went home, or a
+ * customer's calf was sold. A sale keeps its price, buyer, last weight and
+ * the withdrawal she was sold under, and the bill stops on the day she left.
+ */
+describe("a calf leaving the program", () => {
+  const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C01" as Ulid;
+  const PAT = { ...base, id: OWNER, name: "Pat Rowe", tags: ["customer"], phones: [], emails: [] };
+  const COMET = {
+    ...CLOVER,
+    name: "Comet",
+    sex: "male",
+    status: "boarding",
+    ownership: "client",
+    ownerId: OWNER,
+  };
+
+  function daysAgo(days: number): Date {
+    const day = noonToday();
+    day.setDate(day.getDate() - days);
+    return day;
+  }
+
+  /** A date as a date input holds it. */
+  function inputDay(date: Date): string {
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${m}-${d}`;
+  }
+
+  function theirs(extra: Record<string, unknown> = {}) {
+    return enrollment({
+      customerId: OWNER,
+      startDate: daysAgo(9),
+      dailyFeedRate: { cents: 1000 },
+      dailyServiceRate: { cents: 1500 },
+      ...extra,
+    });
+  }
+
+  function viewTheirs(record = theirs(), more: Record<string, readonly unknown[]> = {}) {
+    stored.current = {
+      programEnrollments: [record],
+      animals: [COMET],
+      contacts: [PAT],
+      trainingLogs: [],
+      showEntries: [],
+      cattleProfiles: [],
+      weightRecords: [],
+      ...more,
+    };
+    return render(tree());
+  }
+
+  async function openLeaving(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "She went home or was sold" }));
+    return screen.getByRole("dialog");
+  }
+
+  it("records a sale with its price, buyer and last weight, and stops the bill that day", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    // Ten days, the day she came and today included, at $25 a day.
+    expect(within(form).getByText("Final bill: $250.00 for 10 days.")).toBeTruthy();
+    await user.type(within(form).getByLabelText(/^Price/), "2,400");
+    await user.type(within(form).getByLabelText(/^Buyer/), "Marlow Feed and Grain");
+    await user.type(within(form).getByLabelText(/^Final weight/), "1284");
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(saved.updated).toHaveLength(1);
+    expect(saved.updated[0]).toEqual({
+      id: ENROLLMENT,
+      patch: {
+        active: false,
+        endedOn: noonToday(),
+        sale: { price: { cents: 240_000 }, buyerName: "Marlow Feed and Grain", weightLb: 1284 },
+      },
+    });
+    expect(screen.getByText("Sold. The bill stops today.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not save a sale with no price, and says what to enter", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(within(form).getByRole("alert").textContent).toBe(
+      "Enter the price she sold for, like 2400.",
+    );
+    expect(saved.updated).toEqual([]);
+  });
+
+  it("does not take half a cent as a price", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    await user.type(within(form).getByLabelText(/^Price/), "0.004");
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(within(form).getByRole("alert").textContent).toBe(
+      "Enter the price she sold for, like 2400.",
+    );
+    expect(saved.updated).toEqual([]);
+  });
+
+  it("says so when the write throws, and Save can be tapped again", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    saved.throws = true;
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+    expect(within(form).getByRole("alert").textContent).toBe("That did not save. Try again.");
+    expect(saved.updated).toEqual([]);
+
+    saved.throws = false;
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+    expect(saved.updated).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("refuses a weight that is not pounds", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    await user.type(within(form).getByLabelText(/^Price/), "2400");
+    await user.type(within(form).getByLabelText(/^Final weight/), "heavy");
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(within(form).getByRole("alert").textContent).toContain("A weight is pounds, like 1250.");
+    expect(saved.updated).toEqual([]);
+  });
+
+  it("asks why before a sale inside a withdrawal, and keeps the reason on the sale", async () => {
+    const user = userEvent.setup();
+    const treatment = {
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5H01",
+      animalId: ANIMAL,
+      type: "treatment",
+      date: daysAgo(2),
+      product: "Draxxin",
+      withdrawalDays: 18,
+    };
+    viewTheirs(theirs(), { healthRecords: [treatment] });
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    await user.type(within(form).getByLabelText(/^Price/), "2400");
+    expect(within(form).getByText(/Tell the buyer the day/)).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(within(form).getByRole("alert").textContent).toMatch(
+      /^She is under withdrawal until .+ \(Draxxin\)\. Say why she is being sold before then\.$/,
+    );
+    expect(saved.updated).toEqual([]);
+
+    await user.type(
+      within(form).getByLabelText(/^Why she is being sold under a withdrawal/),
+      "Sold to a breeder, not for slaughter",
+    );
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    const sale = saved.updated[0]?.patch["sale"] as {
+      withdrawal?: { clearsOn: Date; product?: string; reason: string };
+    };
+    expect(sale.withdrawal?.product).toBe("Draxxin");
+    expect(sale.withdrawal?.reason).toBe("Sold to a breeder, not for slaughter");
+    // Treated two days ago and held 18 days: she clears 16 days from today.
+    const clears = noonToday();
+    clears.setDate(clears.getDate() + 16);
+    expect(inputDay(sale.withdrawal?.clearsOn as Date)).toBe(inputDay(clears));
+  });
+
+  it("judges the withdrawal on the day she was sold, not on today", async () => {
+    const user = userEvent.setup();
+    // Treated yesterday; she was sold three days ago, before the treatment.
+    const treatment = {
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5H01",
+      animalId: ANIMAL,
+      type: "treatment",
+      date: daysAgo(1),
+      product: "Draxxin",
+      withdrawalDays: 18,
+    };
+    viewTheirs(theirs(), { healthRecords: [treatment] });
+    const form = await openLeaving(user);
+
+    await user.selectOptions(within(form).getByLabelText(/^How she left/), "sold");
+    expect(within(form).getByText(/She is under withdrawal until/)).toBeTruthy();
+    const day = within(form).getByLabelText(/^Day she was sold/);
+    await user.clear(day);
+    await user.type(day, inputDay(daysAgo(3)));
+    expect(within(form).queryByText(/She is under withdrawal until/)).toBeNull();
+    await user.type(within(form).getByLabelText(/^Price/), "2400");
+    await user.click(within(form).getByRole("button", { name: "Save the sale" }));
+
+    expect(saved.updated[0]?.patch).toEqual({
+      active: false,
+      endedOn: daysAgo(3),
+      sale: { price: { cents: 240_000 } },
+    });
+    expect(screen.getByText(/^Sold\. The bill stops [A-Z][a-z]+ [0-9]+\.$/)).toBeTruthy();
+  });
+
+  it("lets a customer's calf go home on a day already past, with no sale", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+
+    const day = within(form).getByLabelText(/^Day she left/);
+    await user.clear(day);
+    await user.type(day, inputDay(daysAgo(2)));
+    // Eight days: the day she came to the day she left, both counted.
+    expect(within(form).getByText("Final bill: $200.00 for 8 days.")).toBeTruthy();
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+
+    expect(saved.updated[0]?.patch).toEqual({ active: false, endedOn: daysAgo(2) });
+    expect(screen.getByText(/^Gone home\. The bill stops /)).toBeTruthy();
+  });
+
+  it("refuses a day before she came, or one that has not come", async () => {
+    const user = userEvent.setup();
+    viewTheirs();
+    const form = await openLeaving(user);
+    const day = within(form).getByLabelText(/^Day she left/);
+
+    await user.clear(day);
+    await user.type(day, inputDay(daysAgo(12)));
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+    expect(within(form).getByRole("alert").textContent).toMatch(/^That is before the day she came/);
+
+    await user.clear(day);
+    await user.type(day, inputDay(daysAgo(-2)));
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+    expect(within(form).getByRole("alert").textContent).toBe(
+      "That day has not come yet. Pick today or a day before it.",
+    );
+
+    await user.clear(day);
+    await user.click(within(form).getByRole("button", { name: "She went home" }));
+    expect(within(form).getByRole("alert").textContent).toBe("Pick the day she left.");
+    expect(saved.updated).toEqual([]);
+  });
+
+  it("shows the sale on her page once she is sold, and calls the bill final", () => {
+    viewTheirs(
+      theirs({
+        active: false,
+        endedOn: daysAgo(1),
+        sale: {
+          price: { cents: 240_000 },
+          withdrawal: {
+            clearsOn: daysAgo(-5),
+            product: "Draxxin",
+            reason: "Sold to a breeder, not for slaughter",
+          },
+        },
+      }),
+    );
+
+    expect(screen.getAllByText(/^Sold [A-Z][a-z]+ [0-9]+$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Went home/)).toBeNull();
+    expect(screen.getByText("$2,400.00")).toBeTruthy();
+    expect(screen.getByText("Not recorded")).toBeTruthy();
+    expect(screen.getByText("Not weighed")).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Sold under withdrawal until .+ \(Draxxin\)\. Sold to a breeder, not for slaughter$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Final bill")).toBeTruthy();
+    expect(screen.queryByText("So far")).toBeNull();
+  });
+
+  it("says she was clear when she was sold clear", () => {
+    viewTheirs(
+      theirs({
+        active: false,
+        endedOn: daysAgo(1),
+        sale: { price: { cents: 185_050 }, buyerName: "Marlow Feed and Grain", weightLb: 1284 },
+      }),
+    );
+
+    expect(screen.getByText("$1,850.50")).toBeTruthy();
+    expect(screen.getByText("Marlow Feed and Grain")).toBeTruthy();
+    expect(screen.getByText("1,284 lb")).toBeTruthy();
+    expect(screen.getByText("Clear on the sale day")).toBeTruthy();
+  });
+
+  it("putting her back on the program takes the sale off, and Undo puts it back", async () => {
+    const user = userEvent.setup();
+    const sale = { price: { cents: 240_000 } };
+    const soldOn = daysAgo(1);
+    const { rerender } = viewTheirs(theirs({ active: false, endedOn: soldOn, sale }));
+
+    await user.click(screen.getByRole("button", { name: "She is back on the program" }));
+    const cleared = saved.updated.at(-1)?.patch ?? {};
+    expect(cleared["active"]).toBe(true);
+    expect("sale" in cleared && cleared["sale"] === undefined).toBe(true);
+    expect("endedOn" in cleared && cleared["endedOn"] === undefined).toBe(true);
+
+    stored.current = { ...stored.current, programEnrollments: [theirs()] };
+    rerender(tree());
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(saved.updated.at(-1)).toEqual({
+      id: ENROLLMENT,
+      patch: { active: false, endedOn: soldOn, sale },
+    });
+  });
+
+  it("offers no sale for one of ours, and points to the Sales screen", async () => {
+    const user = userEvent.setup();
+    view(enrollment());
+
+    await user.click(screen.getByRole("button", { name: "She went home" }));
+    const form = screen.getByRole("dialog");
+
+    expect(within(form).queryByLabelText(/^How she left/)).toBeNull();
+    expect(within(form).queryByLabelText(/^Price/)).toBeNull();
+    expect(within(form).getByRole("link", { name: "Sales screen" }).getAttribute("href")).toBe(
+      "/admin/cattle/sales",
+    );
+    expect(within(form).queryByText(/^Final bill/)).toBeNull();
+  });
+
+  it("says when one of ours was sold on the Sales screen and is still on the program", async () => {
+    const user = userEvent.setup();
+    stored.current = {
+      programEnrollments: [enrollment()],
+      animals: [{ ...CLOVER, status: "sold" }],
+      contacts: [],
+      trainingLogs: [],
+      showEntries: [],
+      cattleProfiles: [],
+      weightRecords: [],
+    };
+    render(tree());
+
+    expect(screen.getByText("Her herd record says she was sold")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Take her off the program" }));
+    const form = screen.getByRole("dialog");
+
+    // She is sold already, so the form does not send anyone to the Sales
+    // screen or call it going home.
+    expect(within(form).queryByRole("link", { name: "Sales screen" })).toBeNull();
+    expect(within(form).queryByRole("button", { name: "She went home" })).toBeNull();
+    await user.click(within(form).getByRole("button", { name: "Take her off the program" }));
+
+    expect(saved.updated).toEqual([
+      { id: ENROLLMENT, patch: { active: false, endedOn: noonToday() } },
+    ]);
+    expect(screen.getByText("Off the program")).toBeTruthy();
+  });
+
+  it("does not say one of ours went home once she is sold and off the program", () => {
+    stored.current = {
+      programEnrollments: [enrollment({ active: false, endedOn: daysAgo(2) })],
+      animals: [{ ...CLOVER, status: "sold" }],
+      contacts: [],
+      trainingLogs: [],
+      showEntries: [],
+      cattleProfiles: [],
+      weightRecords: [],
+    };
+    render(tree());
+
+    expect(screen.getAllByText(/^Off the program [A-Z][a-z]+ [0-9]+$/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Went home /)).toBeNull();
+  });
+
+  it("says nothing of the kind for a calf of ours that is not sold", () => {
+    view(enrollment());
+
+    expect(screen.queryByText("Her herd record says she was sold")).toBeNull();
   });
 });

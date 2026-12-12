@@ -85,20 +85,22 @@ export const GROUP_SERVICE_LABELS: Readonly<Record<GroupService, string>> = {
  * The protocol steps the owner does themselves, so the farm's catch list
  * leaves them out. When an owner puts the CIDRs in, the farm pulls them with
  * the Lutalyse shot unless the drop-off says the owner pulls them too
- * (`ownerSteps`).
+ * (`ownerSteps`). The GnRH shot goes in with the CIDR, so whoever puts the
+ * CIDR in gives it.
  */
 export const OWNER_STEPS: Readonly<Record<GroupService, readonly ProtocolStepKey[]>> = {
   full: [],
-  own_cidr: ["cidr_in"],
-  own_cidr_lutalyse: ["cidr_in", "cidr_out", "lutalyse"],
-  on_site: ["cidr_in", "cidr_out", "lutalyse"],
+  own_cidr: ["cidr_in", "gnrh"],
+  own_cidr_lutalyse: ["cidr_in", "gnrh", "cidr_out", "lutalyse"],
+  on_site: ["cidr_in", "gnrh", "cidr_out", "lutalyse"],
 };
 
 export function ownerSteps(
   drop: Partial<Pick<GroupDropOff, "service" | "ownerPullsCidrs">> | undefined,
 ): readonly ProtocolStepKey[] {
   const service = drop?.service ?? "full";
-  if (service === "own_cidr" && drop?.ownerPullsCidrs === true) return ["cidr_in", "cidr_out"];
+  if (service === "own_cidr" && drop?.ownerPullsCidrs === true)
+    return ["cidr_in", "gnrh", "cidr_out"];
   return OWNER_STEPS[service];
 }
 
@@ -347,7 +349,13 @@ export const groupDropOffSchema = baseRecordSchema
     path: ["pickUpOn"],
   }) as unknown as z.ZodType<GroupDropOff>;
 
-export const PROTOCOL_STEPS = ["cidr_in", "cidr_out", "lutalyse"] as const;
+/**
+ * The steps the farm catches a cow for, in the order they happen. GnRH
+ * (Cystorelin) goes in with the CIDR on day 0 (AI-R8; the owner, 2026-12-10):
+ * it is billed, so it is ticked, and the catch list and the bill read the same
+ * ticks.
+ */
+export const PROTOCOL_STEPS = ["cidr_in", "gnrh", "cidr_out", "lutalyse"] as const;
 export type ProtocolStepKey = (typeof PROTOCOL_STEPS)[number];
 
 export interface ProtocolStepLog extends BaseRecord {
@@ -370,15 +378,54 @@ export const protocolStepLogSchema = baseRecordSchema.extend({
 
 export const STEP_DAYS: Readonly<Record<ProtocolStepKey, number>> = {
   cidr_in: 0,
+  gnrh: 0,
   cidr_out: 7,
   lutalyse: 7,
 };
 
 export const STEP_LABELS: Readonly<Record<ProtocolStepKey, string>> = {
   cidr_in: "CIDR in",
+  gnrh: "GnRH",
   cidr_out: "CIDR out",
   lutalyse: "Lutalyse",
 };
+
+/**
+ * Until GnRH had a tick of its own, one tick for CIDR in stood for the shot
+ * given with it, and the bill counted a Cystorelin for every CIDR. A CIDR-in
+ * tick from before this day still does, so a group that was underway is not
+ * asked for a shot it already got and its bill does not lose it.
+ *
+ * It is midnight at the farm (Central), not UTC, so a tick on the last evening
+ * of the year is still on the old side.
+ *
+ * shortcut: a date, not a backfill of the old ticks. It is set after the day
+ * the step shipped, which costs nothing: from then on one tap ticks both, so
+ * the rule only ever reads a CIDR-in tick that has no GnRH beside it. Drop it
+ * once no open group has ticks that old.
+ */
+export const GNRH_TICKED_FROM = new Date("2027-01-01T06:00:00Z");
+
+type StepTick = Pick<ProtocolStepLog, "groupId" | "animalId" | "step" | "doneAt">;
+
+/**
+ * The tick that says this cow got her GnRH in this group: her own, or her
+ * CIDR-in tick from before GnRH had one (`GNRH_TICKED_FROM`).
+ */
+export function gnrhTick<L extends StepTick>(
+  steps: readonly L[],
+  groupId: Ulid,
+  animalId: Ulid,
+): L | undefined {
+  const hers = steps.filter((log) => log.groupId === groupId && log.animalId === animalId);
+  return (
+    hers.find((log) => log.step === "gnrh") ??
+    hers.find(
+      (log) =>
+        log.step === "cidr_in" && new Date(log.doneAt).getTime() < GNRH_TICKED_FROM.getTime(),
+    )
+  );
+}
 
 /**
  * Heat checking starts the morning this many days after the Lutalyse shot day
@@ -589,6 +636,7 @@ export function stepDone(
   animalId: Ulid,
   step: ProtocolStepKey,
 ): Pick<ProtocolStepLog, "id" | "doneAt"> | undefined {
+  if (step === "gnrh") return gnrhTick(facts.steps, facts.group.id, animalId);
   return facts.steps.find(
     (log) => log.groupId === facts.group.id && log.animalId === animalId && log.step === step,
   );
@@ -823,8 +871,8 @@ export type CatchJob<A> =
 
 /**
  * Who needs catching today, and for what: the protocol steps due or overdue
- * and not done (steps on the same day are one catch, so CIDR out and Lutalyse
- * go together), the cows to breed, and the pick-ups due. Each job lists its
+ * and not done (steps on the same day are one catch, so CIDR in and GnRH go
+ * together, and CIDR out and Lutalyse), the cows to breed, and the pick-ups due. Each job lists its
  * cows, so the catch pen is filled once.
  */
 export function catchList<A extends GroupCow>(facts: GroupFacts<A>, now: Date): CatchJob<A>[] {
@@ -890,7 +938,7 @@ export function protocolTimeline(
   group: Pick<BreedingGroup, "startsOn">,
 ): readonly { readonly label: string; readonly from: Date; readonly to?: Date }[] {
   return [
-    { label: "CIDR in", from: groupDay(group, STEP_DAYS.cidr_in) },
+    { label: "CIDR in and GnRH", from: groupDay(group, STEP_DAYS.cidr_in) },
     { label: "CIDR out and Lutalyse", from: groupDay(group, STEP_DAYS.cidr_out) },
     // The same day `heatWatchStart` gives when the shot goes in on its day, so
     // the run sheet and Today's card print one date (audit A3).

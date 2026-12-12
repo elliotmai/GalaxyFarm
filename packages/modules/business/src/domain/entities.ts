@@ -134,6 +134,43 @@ export const boardingAgreementSchema = baseRecordSchema
     { message: "A termination has to be documented", path: ["terminationReason"] },
   ) as unknown as z.ZodType<BoardingAgreement>;
 
+/**
+ * A customer's calf sold off the program (SHOW-R12; the owner, 2026-12-10).
+ * The sale day is the enrollment's `endedOn`, the day her bill stops. One of
+ * ours is sold on the cattle Sales screen instead, which marks her herd record.
+ */
+export interface ProgramSale {
+  readonly price: Money;
+  /** Who bought her, as it was said at the sale. */
+  readonly buyerName?: string | undefined;
+  /** Her last weight, if one was taken. */
+  readonly weightLb?: number | undefined;
+  /**
+   * The withdrawal she was sold under, as it stood that day. Absent when she
+   * was clear. A sale inside one needs a reason (X-R11), kept here.
+   */
+  readonly withdrawal?:
+    | {
+        readonly clearsOn: Date;
+        readonly product?: string | undefined;
+        readonly reason: string;
+      }
+    | undefined;
+}
+
+export const programSaleSchema = z.object({
+  price: moneySchema.refine((price) => price.cents > 0, "A sale needs a price above zero"),
+  buyerName: z.string().trim().min(1).max(200).optional(),
+  weightLb: z.number().positive().max(5000).optional(),
+  withdrawal: z
+    .object({
+      clearsOn: z.coerce.date(),
+      product: z.string().max(160).optional(),
+      reason: z.string().trim().min(1, "Say why she was sold under a withdrawal").max(1000),
+    })
+    .optional(),
+});
+
 export interface ProgramEnrollment extends BaseRecord {
   readonly animalId: Ulid;
   /**
@@ -162,6 +199,8 @@ export interface ProgramEnrollment extends BaseRecord {
   readonly walks?: boolean | undefined;
   /** Set when the calf leaves the program; the bill stops counting here. */
   readonly endedOn?: Date | undefined;
+  /** Set when she left by being sold, not by going home. */
+  readonly sale?: ProgramSale | undefined;
   readonly active: boolean;
 }
 
@@ -187,6 +226,7 @@ export const programEnrollmentSchema = baseRecordSchema
     dailyServiceRate: moneySchema.optional(),
     walks: z.boolean().optional(),
     endedOn: z.coerce.date().optional(),
+    sale: programSaleSchema.optional(),
     active: z.boolean(),
   })
   .refine(
@@ -196,7 +236,12 @@ export const programEnrollmentSchema = baseRecordSchema
       message: "An agreement belongs to a customer",
       path: ["customerId"],
     },
-  ) as unknown as z.ZodType<ProgramEnrollment>;
+  )
+  .refine((enrollment) => enrollment.sale === undefined || enrollment.endedOn !== undefined, {
+    // The sale day is the day she left, so a sale with no such day has none.
+    message: "A sale needs the day she left",
+    path: ["endedOn"],
+  }) as unknown as z.ZodType<ProgramEnrollment>;
 
 /** §5.7's milestone flags, which are what a customer sees for their animal. */
 export const MILESTONES = ["haltered", "leads", "sets_up", "washed_blown", "loads"] as const;

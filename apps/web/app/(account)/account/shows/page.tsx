@@ -62,6 +62,7 @@ export default async function AccountShowsPage() {
 function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZone: string }) {
   const reached = calf.milestones.filter((entry) => entry.on !== undefined).length;
   const gone = calf.endedOn !== undefined;
+  const sold = calf.soldFor !== undefined;
 
   return (
     <article
@@ -77,7 +78,9 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
             </h2>
             <span className="text-density text-muted">
               {calf.packages}
-              {gone ? ` · went home ${formatDay(calf.endedOn as Date, timeZone)}` : ""}
+              {gone
+                ? ` · ${sold ? "sold" : "went home"} ${formatDay(calf.endedOn as Date, timeZone)}`
+                : ""}
             </span>
           </span>
         </span>
@@ -92,7 +95,7 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
         items={[
           { label: "Came", value: formatDay(calf.startDate, timeZone) },
           {
-            label: gone ? "Went home" : "Going home",
+            label: sold ? "Sold" : gone ? "Went home" : "Going home",
             value:
               calf.endedOn !== undefined
                 ? formatDay(calf.endedOn, timeZone)
@@ -100,6 +103,9 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
                   ? "Not set yet"
                   : formatDay(calf.estPickupDate, timeZone),
           },
+          ...(calf.soldFor === undefined
+            ? []
+            : [{ label: "Sold for", value: formatMoney(calf.soldFor) }]),
           { label: "Days worked", value: String(calf.daysWorked) },
           { label: "Milestones", value: `${reached} of ${calf.milestones.length}` },
         ]}
@@ -197,8 +203,10 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
       </Section>
 
       <Section
-        title="Bill so far"
-        description={`${calf.bill.days} ${calf.bill.days === 1 ? "day" : "days"}, the day she came included. Billed by the day.`}
+        title={gone ? "Final bill" : "Bill so far"}
+        description={`${calf.bill.days} ${calf.bill.days === 1 ? "day" : "days"}, the day she came ${
+          gone ? "and the day she left " : ""
+        }included. Billed by the day.`}
       >
         {calf.bill.unpriced ? (
           <p className="text-density text-muted">Eli will add the daily rates soon.</p>
