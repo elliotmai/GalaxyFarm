@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useLogDraft } from "@/lib/log-draft";
 
@@ -33,6 +34,8 @@ import { atNoon, DetailsForm, errorText, todayValue, type DetailsProps } from ".
  */
 
 const STEPS = [1, 6, 12] as const;
+/** The most an address may put in the total. Past this it is a typo, not a basket. */
+const MOST_SAID = 9999;
 
 export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: DetailsProps) {
   const query = { propertyId };
@@ -46,7 +49,14 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
   // not a live flock falls through to the rules below, as an empty one does.
   const [flockId, setFlockId] = useState<string>(linked ?? "");
   const [collectedOn, setCollectedOn] = useState(todayValue);
-  const [tally, setTally] = useState(0);
+  // "12 eggs" said in Ask arrives as `?count=12`, to check and save. Read
+  // from the router: on the way here `window.location` is still the page Ask
+  // was opened over.
+  const params = useSearchParams();
+  const [tally, setTally] = useState(() => {
+    const said = Number(params.get("count"));
+    return Number.isFinite(said) && said > 0 ? Math.min(Math.trunc(said), MOST_SAID) : 0;
+  });
   const [rows, setRows] = useState<readonly EggBreakdown[]>([]);
   const [notes, setNotes] = useLogDraft("eggs.notes", "");
   const [error, setError] = useState<string | undefined>();

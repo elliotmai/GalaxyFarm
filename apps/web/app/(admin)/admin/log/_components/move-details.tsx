@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Check } from "@phosphor-icons/react/dist/ssr";
@@ -81,11 +82,10 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
 
   // The one place picked: a zone id, or NONE. A move opened from a place's page
   // (`?to=`) starts on that place; one that is not a live place picks nothing.
-  const [picked, setPicked] = useState(() =>
-    typeof window === "undefined"
-      ? KEEP
-      : (new URLSearchParams(window.location.search).get("to") ?? KEEP),
-  );
+  // Read from the router: on the way here from Ask or a place's page,
+  // `window.location` is still the page that was left.
+  const params = useSearchParams();
+  const [picked, setPicked] = useState(() => params.get("to") ?? KEEP);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -13,13 +13,24 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 
-import { AnimalFace, Modal, faceOf } from "@galaxy-farm/ui";
+import { Modal, faceOf } from "@galaxy-farm/ui";
 import type { Animal, BaseRecord, Contact, Ulid, Zone } from "@galaxy-farm/core";
-import { isPet } from "@galaxy-farm/module-pets";
 import type { BreedingGroup, SemenInventory } from "@galaxy-farm/module-cattle";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
+import {
+  ASK_QUESTIONS,
+  draftFrom,
+  draftHref,
+  draftLines,
+  draftSeeds,
+  namedAnimals,
+  questionIn,
+  whereAsked,
+} from "@/app/(admin)/_components/ask";
+import { AskAnswer, WhereAnswer } from "@/app/(admin)/_components/ask-answers";
 import { NAV, SUB_SECTIONS, UTILITY } from "@/app/(admin)/_components/nav-groups";
+import { ResultRows } from "@/app/(admin)/_components/result-rows";
 import {
   deviceStorage,
   rankSearch,
@@ -30,15 +41,21 @@ import {
   type RecentHit,
   type SearchRow,
 } from "@/app/(admin)/_components/search-rank";
-import { animalHref, horseHref, petHref } from "@/lib/animal-slug";
+import { animalPage } from "@/lib/animal-slug";
 import { ownerNamesById } from "@/lib/cattle-names";
 import { flockHref } from "@/lib/flock-slug";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
+import { seedLogDrafts } from "@/lib/log-draft";
 import { useRecords } from "@/lib/local/use-records";
 import { appPathFromLink } from "@/lib/share";
 
 /**
- * One box for the whole farm (spec §7, §8 v0.9).
+ * Ask: one box for the whole farm (spec §7, §8 v0.9; look K6).
+ *
+ * It slides up over whatever screen is open. With nothing typed it offers a
+ * few questions to tap. A line typed in is a question the records can answer,
+ * something that happened (shown as an entry to check before it is saved), or
+ * a name to search for; `ask.ts` tells them apart.
  *
  * The five destinations made the sidebar short by making the app deeper, and
  * depth is only free if anything can be reached by name. So this searches the
@@ -97,9 +114,11 @@ const PAGES = allPages();
 
 export function SearchPaletteProvider({
   propertyId,
+  actorId,
   children,
 }: {
   readonly propertyId: Ulid;
+  readonly actorId: Ulid;
   readonly children: ReactNode;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -130,64 +149,79 @@ export function SearchPaletteProvider({
   return (
     <PaletteContext.Provider value={controls}>
       {children}
-      {isOpen ? <SearchPalette propertyId={propertyId} onClose={() => setOpen(false)} /> : null}
+      {isOpen ? (
+        <SearchPalette propertyId={propertyId} actorId={actorId} onClose={() => setOpen(false)} />
+      ) : null}
     </PaletteContext.Provider>
   );
 }
 
 /**
- * An animal's own page, the same address the Animals list opens. A bird kept
- * by name goes to the flocks, since which flock is hers needs her placement,
- * and the search reads five rows, not the yard.
+ * What was said, as the entry it would make, before anything is saved. The
+ * button opens the Log on its last step with this filled in; Save is there.
  */
-function animalPage(animal: Animal): string {
-  if (animal.species === "cattle") return animalHref(animal);
-  if (animal.species === "horse") return horseHref(animal);
-  if (isPet(animal)) return petHref(animal);
-  return "/admin/chickens/flock";
-}
-
-/** One list of results: an animal's face and owner where there is one, a title and a line elsewhere. */
-function ResultRows({
-  rows,
-  onPick,
+function DraftCard({
+  card,
+  href,
+  onOpen,
 }: {
-  readonly rows: readonly SearchRow[];
-  readonly onPick: (row: SearchRow) => void;
+  readonly card: ReturnType<typeof draftLines>;
+  readonly href: string;
+  readonly onOpen: () => void;
 }) {
+  const { title, lines, leftOut } = card;
   return (
-    <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule">
-      {rows.map((row) => (
-        <li key={row.key}>
-          <Link
-            href={row.href}
-            onClick={() => onPick(row)}
-            className="flex min-h-target items-center gap-3 px-3 py-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action"
-          >
-            {row.face === undefined ? null : <AnimalFace {...row.face} size="sm" />}
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate text-density font-semibold text-ink">{row.title}</span>
-              {row.line === "" ? null : (
-                <span className="truncate text-sm text-muted">{row.line}</span>
-              )}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <section
+      aria-label="Entry to check"
+      className="flex flex-col gap-2 rounded-density border border-rule bg-raised p-3"
+    >
+      <h3 className="gf-label">Entry to check</h3>
+      <p className="text-density font-semibold text-ink">{title}</p>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-density text-ink">
+        {lines.map((line) => (
+          <li key={line} className="[overflow-wrap:anywhere]">
+            {line}
+          </li>
+        ))}
+      </ul>
+      {leftOut === undefined ? null : <p className="text-sm text-muted">{leftOut}</p>}
+      <Link
+        href={href}
+        onClick={onOpen}
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-density bg-action text-base font-semibold text-action-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+      >
+        Check and save
+      </Link>
+      <p className="text-sm text-muted">
+        Nothing is saved until you press Save on the next screen.
+      </p>
+    </section>
   );
 }
 
 function SearchPalette({
   propertyId,
+  actorId,
   onClose,
 }: {
   readonly propertyId: Ulid;
+  readonly actorId: Ulid;
   readonly onClose: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [text, setText] = useState("");
-  const words = text.trim();
+  const [now] = useState(() => new Date());
+  // "Where is Daisy?" looks for Daisy, not for the words of the question.
+  const whereWords = whereAsked(text);
+  const words = (whereWords ?? text).trim();
+  const question = questionIn(text);
+  // A phone's keyboard types a curly apostrophe where the question has a straight one.
+  const typed = text.replace(/’/g, "'");
+  const tapped = ASK_QUESTIONS.some((one) => one.label === typed);
+  // The Log is already an entry under way: a second one said over it would
+  // land in the first one's fields.
+  const onLog = (pathname ?? "").startsWith("/admin/log");
   const input = useRef<HTMLInputElement>(null);
   const [recent] = useState<readonly RecentHit[]>(() => readRecent(deviceStorage()));
   const [departedOpen, setDepartedOpen] = useState(false);
@@ -299,7 +333,19 @@ function SearchPalette({
     line: contact.company ?? "Contact",
   });
 
-  const results = rankSearch(text, {
+  // What the line says happened, if it says so, and who "where is" is about.
+  const places = useMemo(() => zones.filter((zone) => zone.active), [zones]);
+  const heard = useMemo(
+    () =>
+      // A pasted share is a link to open, whatever words came with it.
+      question === undefined && !onLog && appPathFromLink(text) === undefined
+        ? draftFrom(text, everyone, places, now)
+        : undefined,
+    [question, onLog, text, everyone, places, now],
+  );
+  const asked = whereWords === undefined ? [] : namedAnimals(whereWords, everyone);
+
+  const results = rankSearch(words, {
     animals,
     people: people.map((contact): Candidate => ({
       row: personRow(contact),
@@ -402,24 +448,42 @@ function SearchPalette({
     onClose();
   };
 
-  const first = sections[0]?.rows[0];
+  // Somebody who has left the farm is still the answer when she is the only one found.
+  const first = sections[0]?.rows[0] ?? results.departed[0];
+
+  // "Daisy Hereford" names a cow and says nothing was done. If the search
+  // finds her, that is what was meant; only when it finds nothing is the line
+  // offered as a note about her.
+  const found = sections.length > 0 || results.departed.length > 0;
+  const draft = heard !== undefined && heard.implied && (found || reading) ? undefined : heard;
+  const card = draft === undefined ? undefined : draftLines(draft, label);
+  const draftAt = draft === undefined ? undefined : draftHref(draft, pathname);
+  const openDraft = () => {
+    if (draft !== undefined) seedLogDrafts(draftSeeds(draft));
+    onClose();
+  };
+  const answered = question !== undefined || draft !== undefined || asked.length > 0;
 
   return (
-    <Modal title="Ask or search" onClose={onClose}>
+    <Modal title="Ask" onClose={onClose}>
       <form
         role="search"
         onSubmit={(event) => {
           // Enter takes the top answer, which is what a person typing a tag
-          // number and pressing Return expects to happen.
+          // number and pressing Return expects to happen. An entry to check
+          // is the top answer when the line said what happened.
           event.preventDefault();
-          if (first !== undefined) {
+          if (draftAt !== undefined) {
+            openDraft();
+            router.push(draftAt);
+          } else if (first !== undefined) {
             choose(first);
             router.push(first.href);
           }
         }}
       >
         <label htmlFor="palette-search" className="sr-only">
-          Search animals, people, pens, groups, kit and pages
+          Ask a question, search, or say what happened
         </label>
         <input
           id="palette-search"
@@ -428,10 +492,62 @@ function SearchPalette({
           autoComplete="off"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder="Name, tag, page, or paste a link"
+          placeholder="Ask, search, or say what happened"
           className="h-12 w-full rounded-density border-2 border-action bg-panel px-4 text-density text-ink outline-none"
         />
       </form>
+
+      {words === "" || tapped ? (
+        <section aria-label="Questions to tap" className="flex flex-col gap-1">
+          <h3 className="gf-label">Tap a question</h3>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {ASK_QUESTIONS.map((one) => (
+              <li key={one.id}>
+                <button
+                  type="button"
+                  aria-pressed={typed === one.label}
+                  onClick={() => setText(typed === one.label ? "" : one.label)}
+                  className={[
+                    "inline-flex min-h-target items-center rounded-density border px-3.5 text-left text-sm",
+                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+                    typed === one.label
+                      ? "border-action bg-action font-semibold text-action-ink"
+                      : "border-rule bg-panel font-medium text-ink hover:border-action",
+                  ].join(" ")}
+                >
+                  {one.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {words === "" && !onLog ? (
+            <p className="text-sm text-muted">
+              Or say what happened, like “Daisy weighed 1,240” or “moved Rose to the north pasture”,
+              and check the entry before it is saved.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Always here, so a screen reader hears the entry when it appears. */}
+      <p role="status" className="sr-only">
+        {card === undefined ? "" : `Entry to check: ${[card.title, ...card.lines].join(", ")}.`}
+      </p>
+      {card === undefined || draftAt === undefined ? null : (
+        <DraftCard card={card} href={draftAt} onOpen={openDraft} />
+      )}
+      {question === undefined ? null : (
+        <AskAnswer
+          question={question}
+          propertyId={propertyId}
+          actorId={actorId}
+          now={now}
+          onPick={choose}
+        />
+      )}
+      {asked.length === 0 ? null : (
+        <WhereAnswer animals={asked} propertyId={propertyId} onPick={choose} />
+      )}
 
       {words === "" ? (
         recent.length === 0 ? (
@@ -457,9 +573,13 @@ function SearchPalette({
           </section>
         )
       ) : sections.length === 0 && results.departed.length === 0 ? (
-        <p role="status" className="text-sm text-muted">
-          {reading ? "Looking on this device…" : `Nothing on this device is called “${words}”.`}
-        </p>
+        // An answer or an entry above is what the line found; "nothing is
+        // called that" under it would contradict it.
+        answered ? null : (
+          <p role="status" className="text-sm text-muted">
+            {reading ? "Looking on this device…" : `Nothing on this device is called “${words}”.`}
+          </p>
+        )
       ) : (
         <div className="flex flex-col gap-4">
           {sections.map((section) => (
@@ -484,11 +604,11 @@ function SearchPalette({
         </div>
       )}
 
-      {words === "" || linked !== undefined || !results.catalog ? null : (
+      {words === "" || linked !== undefined || !results.catalog || answered ? null : (
         <Link
           href={`/admin/cattle/catalog?text=${encodeURIComponent(words)}`}
           onClick={onClose}
-          className="text-sm font-medium text-action underline underline-offset-4"
+          className="inline-flex min-h-target items-center self-start text-sm font-medium text-action underline underline-offset-4"
         >
           Search the association catalog for “{words}”
         </Link>

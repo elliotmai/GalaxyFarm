@@ -19,6 +19,7 @@ import type {
   MeterReading,
 } from "@galaxy-farm/module-equipment";
 
+import { animalPage } from "@/lib/animal-slug";
 import type { CalendarSources } from "@/lib/calendar";
 import { farmDueList, tankRule } from "@/lib/due-list";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
@@ -106,7 +107,10 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
         case "withdrawal_end":
         case "booster_due": {
           const record = health.find((one) => one.id === id);
-          return record === undefined ? "/admin/calendar" : `/admin/cattle/${record.animalId}`;
+          if (record === undefined) return "/admin/calendar";
+          // A pet's booster opens the pet, not a cow's page that is not there.
+          const treated = animals.find((one) => one.id === record.animalId);
+          return treated === undefined ? `/admin/cattle/${record.animalId}` : animalPage(treated);
         }
         case "preg_check_due": {
           const record = everyBreeding.find((one) => one.id === id);

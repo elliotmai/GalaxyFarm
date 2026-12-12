@@ -75,7 +75,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <SyncProvider>
         <ToastProvider>
           <ConfirmProvider>
-            <SearchPaletteProvider propertyId={actor.propertyId}>
+            <SearchPaletteProvider propertyId={actor.propertyId} actorId={actor.id}>
               <ShareProvider>
                 {/* Inside Share: the More menu holds the share button. */}
                 <MoreMenuProvider>

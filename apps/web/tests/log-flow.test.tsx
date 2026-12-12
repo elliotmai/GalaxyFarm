@@ -542,6 +542,47 @@ describe("the log flow", () => {
     expect(stored.writes.find((write) => write.store === "eggLogs")?.value["total"]).toBe(12);
     expect(screen.getByRole("heading", { name: "12 eggs saved" })).toBeTruthy();
   });
+
+  it("opens on the egg count Ask heard, to check and save (look K6)", () => {
+    openAt("kind=eggs&step=3&count=9");
+    view();
+    expect(screen.getByRole("button", { name: "Save 9 eggs" })).toBeEnabled();
+  });
+
+  it("caps a count in the address that no basket holds", () => {
+    openAt("kind=eggs&step=3&count=99999999999999999999");
+    view();
+    expect(screen.getByRole("button", { name: "Save 9999 eggs" })).toBeEnabled();
+  });
+
+  it("drops the count Ask heard on Back, so the next Eggs opens empty", async () => {
+    const user = userEvent.setup();
+    openAt("kind=eggs&step=3&count=9");
+    view();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(window.location.search).not.toContain("count");
+    await user.click(screen.getByRole("button", { name: /^Eggs/ }));
+    expect(screen.getByRole("button", { name: "Save 0 eggs" })).toBeDisabled();
+  });
+
+  it("drops a move's place on Back to Log what, so the next Move picks its own", async () => {
+    const user = userEvent.setup();
+    openAt(`kind=move&animals=${ROSIE}&to=01ARZ3NDEKTSV4RRFFQ69G5Z01&step=2`);
+    view();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(window.location.search).not.toContain("to=");
+  });
+
+  it("opens on the weight Ask heard, kept because the address carries its step", async () => {
+    window.sessionStorage.setItem(
+      "gf:log-draft:weight.values",
+      JSON.stringify({ [ROSIE]: "1240" }),
+    );
+    openAt(`kind=weight&animals=${ROSIE}&step=3`);
+    view();
+    await waitFor(() => expect(screen.getByDisplayValue("1240")).toBeInTheDocument());
+    window.sessionStorage.clear();
+  });
 });
 
 describe("weight details (audit B10)", () => {

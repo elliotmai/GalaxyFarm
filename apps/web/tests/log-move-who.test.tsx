@@ -15,6 +15,10 @@ vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
 }));
 
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock("@/lib/local/mutations", () => ({
   useMutations: () => ({ create: async () => ({ ok: true, value: {} }) }),
 }));

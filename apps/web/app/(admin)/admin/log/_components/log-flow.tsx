@@ -321,6 +321,7 @@ function Flow({
       kind: next,
       step: String(needsAnimals(next) ? 2 : 3),
       animals: kept.join(","),
+      ...UNSAID,
     });
   }
 
@@ -334,7 +335,7 @@ function Flow({
     window.history.replaceState(
       null,
       "",
-      addressWith(toWho ? { step: "2" } : { step: "1", kind: undefined }),
+      addressWith(toWho ? { step: "2" } : { step: "1", kind: undefined, ...UNSAID }),
     );
   }
 
@@ -360,7 +361,7 @@ function Flow({
     window.history.replaceState(
       null,
       "",
-      addressWith({ step: "1", kind: undefined, animals: initialIds.join(",") }),
+      addressWith({ step: "1", kind: undefined, animals: initialIds.join(","), ...UNSAID }),
     );
   }
 
@@ -453,7 +454,16 @@ function Flow({
   );
 }
 
-type AddressChanges = Partial<Record<"step" | "kind" | "animals", string | undefined>>;
+type AddressChanges = Partial<
+  Record<"step" | "kind" | "animals" | "count" | "to", string | undefined>
+>;
+
+/**
+ * An egg count and a move's place belong to the entry they arrived with.
+ * Back at "Log what?", or on a kind picked there, they are dropped, so the
+ * next Eggs or Move does not open filled in with something nobody said.
+ */
+const UNSAID = { count: undefined, to: undefined } as const;
 
 /**
  * This page's address with some of the Log's parameters changed. Anything else

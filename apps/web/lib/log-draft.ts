@@ -53,3 +53,18 @@ export function forgetLogDrafts(): void {
     // Storage blocked: there is nothing to clear.
   }
 }
+
+/**
+ * Start the Log's typed fields from what was said in Ask (look K6). Whatever
+ * an earlier entry left behind goes first, so only these are waiting.
+ */
+export function seedLogDrafts(values: Readonly<Record<string, string>>): void {
+  forgetLogDrafts();
+  try {
+    for (const [key, value] of Object.entries(values)) {
+      window.sessionStorage.setItem(PREFIX + key, value);
+    }
+  } catch {
+    // Storage blocked: the form opens empty and is filled in by hand.
+  }
+}
