@@ -218,6 +218,8 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/cattle/group": [
     { href: "/admin/cattle/group", label: "Breeding groups" },
     { href: "/admin/cattle/breeding", label: "Breeding log" },
+    // His sheet, blank, a page per owner in the running group (decision 96).
+    { href: "/admin/cattle/group/sheet", label: "Blank sheets" },
   ],
   "/admin/horses": [
     { href: "/admin/horses", label: "Horses" },

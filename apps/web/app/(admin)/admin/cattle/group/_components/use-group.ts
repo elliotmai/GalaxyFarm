@@ -77,6 +77,24 @@ export type PickUpOutcome =
 
 export type HeatKind = "standing" | "patch";
 
+/** The bull read off his sheet: a straw from the tank, or his name typed in. Neither is no bull. */
+export interface BullChoice {
+  readonly strawId?: Ulid | undefined;
+  readonly sireName?: string | undefined;
+}
+
+/** What naming a bull did: saved, and what to say about the tank if a straw moved. */
+export type BullOutcome =
+  | {
+      readonly ok: true;
+      readonly bull: string | undefined;
+      /** What the tank did, for the toast. */
+      readonly tank?: string;
+      /** The bull is saved and the tank's count could not be: said as a warning. */
+      readonly tankFailed?: true;
+    }
+  | { readonly ok: false };
+
 /** The bull picked when a cow is marked bred: a straw from the tank, and a note. */
 export interface BredChoice {
   readonly strawId?: Ulid | undefined;
@@ -393,6 +411,10 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     feeds: feeds.records,
     plan,
     heats: heats.records,
+    /** Every breeding on file, whole: `facts` carries only what the protocol reads. */
+    breedings: breedings.records,
+    /** The whole tank, empty canes too, so a breeding's straw can still be named. */
+    straws: straws.records,
     /** Every straw in our tank with some left, for the bull picker. */
     tank: straws.records.filter((straw) => straw.strawsOnHand > 0),
     plannedFor,
@@ -801,6 +823,76 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         }
       }
       return made;
+    },
+
+    /**
+     * The bull on a breeding already marked (AI-R3; the owner, 2026-12-10: he
+     * taps Bred and writes the bull on his sheet). The office reads it off the
+     * sheet's photo, and the straw leaves the tank count now, when the bull is
+     * entered. A straw named before goes back, so changing the bull moves one
+     * straw, not two. The tank never blocks the save (§5.2).
+     */
+    async nameBull(breedingId: Ulid, choice: BullChoice): Promise<BullOutcome> {
+      const record = breedings.records.find((candidate) => candidate.id === breedingId);
+      if (record === undefined) return { ok: false };
+      const straw =
+        choice.strawId === undefined
+          ? undefined
+          : straws.records.find((candidate) => candidate.id === choice.strawId);
+      const typed = choice.sireName?.trim() ?? "";
+      const bull = straw?.sireName ?? (typed === "" ? undefined : typed);
+      // Each of the four named, so a way of saying him that no longer holds is
+      // emptied: a straw hands over its bull's own references with his name,
+      // and a name typed in (or no bull) clears them.
+      const saved = await breedingApi.update(breedingId, {
+        semenInventoryId: straw?.id,
+        bullId: straw?.sireAnimalId,
+        sireExternalId: straw?.sireExternalId,
+        sireName: bull,
+      });
+      if (!saved.ok) return { ok: false };
+      if (record.semenInventoryId === straw?.id) return { ok: true, bull };
+
+      // The Undo on the toast for the breeding just marked puts back the straw
+      // it remembers: from here that is the straw named now, not the one before.
+      // crud-guard: allow-unconfirmed — forgets a remembered straw, nothing saved.
+      drawnFor.current.delete(breedingId);
+      const named = straws.records.find((candidate) => candidate.id === record.semenInventoryId);
+      // A straw nothing has written since the breeding was made was never drawn
+      // for it (the tank showed none that day), so there is none to put back.
+      // shortcut: one counted or drawn for another cow since is taken as drawn
+      // here, so its count can read one high; count the cane to settle it.
+      const before =
+        named !== undefined &&
+        new Date(named.updatedAt).getTime() < new Date(record.createdAt).getTime()
+          ? undefined
+          : named;
+      const unsaved = {
+        ok: true,
+        bull,
+        tank: "the tank count could not be updated",
+        tankFailed: true,
+      } as const;
+      if (before !== undefined) {
+        const back = returnStraw(before, new Date());
+        const returned = await strawApi.update(before.id, { strawsOnHand: back.strawsOnHand });
+        // The bull is saved; the tank is not touched again on a count already wrong.
+        if (!returned.ok) return unsaved;
+      }
+      if (straw === undefined) return { ok: true, bull };
+      const drawn = drawStraw(straw, new Date());
+      if (!drawn.ok) {
+        return { ok: true, bull, tank: `tank left alone, ${straw.sireName} shows none on hand` };
+      }
+      const counted = await strawApi.update(straw.id, { strawsOnHand: drawn.item.strawsOnHand });
+      if (!counted.ok) return unsaved;
+      drawnFor.current.set(breedingId, drawn.item);
+      const left = drawn.item.strawsOnHand;
+      return {
+        ok: true,
+        bull,
+        tank: `${left} ${left === 1 ? "straw" : "straws"} of ${straw.sireName} left`,
+      };
     },
 
     async undoBred(id: Ulid) {

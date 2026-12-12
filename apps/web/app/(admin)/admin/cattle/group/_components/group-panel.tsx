@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import {
   AnimalFace,
   Button,
+  buttonClass,
   Callout,
   Checkbox,
   EmptyState,
@@ -35,7 +36,6 @@ import {
   cowsStillHere,
   dropHead,
   pickUpTally,
-  GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
   ownerDropDay,
   SEMEN_SOURCE_LABELS,
@@ -71,7 +71,8 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
-import { cowLabelIn, formatDay, ownerCowLabel } from "./format";
+import { SheetBlock } from "./breeding-sheet";
+import { cowLabelIn, formatDay, ownerCowLabel, serviceLine } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
 import { PickUpSheet } from "./pickup-sheet";
 
@@ -105,9 +106,20 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
         title="Owners"
         description="Who is coming and how many head. When they arrive, pick which cattle they brought."
         actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            Add owner
-          </Button>
+          <span className="flex flex-wrap items-center gap-2">
+            {/* His paper sheet, one per owner, in one print job (AI-R17). */}
+            {api.drops.length === 0 && group.animalIds.length === 0 ? null : (
+              <Link
+                href={`/admin/cattle/group/sheet?group=${group.id}`}
+                className={buttonClass("ghost")}
+              >
+                Print blank sheets
+              </Link>
+            )}
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              Add owner
+            </Button>
+          </span>
         }
       >
         {api.drops.length === 0 ? (
@@ -152,6 +164,10 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
                 ))}
             </div>
           </div>
+        )}
+        {/* The sheet he keeps for our own cows: they have no owner's card to hold it. */}
+        {group.animalIds.length === 0 ? null : (
+          <SheetBlock api={api} group={group} ownerName="Our cows" heading="h3" />
         )}
       </Section>
 
@@ -207,18 +223,6 @@ function SemenToOrder({ api }: { api: GroupApi }) {
       </ul>
     </Section>
   );
-}
-
-/** What the farm does for this owner, in a line. */
-function serviceLine(drop: GroupDropOff): string | undefined {
-  if (drop.service === undefined) return undefined;
-  const base = GROUP_SERVICE_LABELS[drop.service];
-  if (drop.service === "own_cidr") {
-    return `${base}, ${drop.ownerPullsCidrs ? "they pull them too" : "we pull them"}`;
-  }
-  if (drop.service === "own_cidr_lutalyse")
-    return `${base}, arrives ${formatDay(drop.droppedOffOn)}`;
-  return base;
 }
 
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
@@ -646,6 +650,15 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </div>
         </fieldset>
       ) : null}
+
+      {api.group === undefined ? null : (
+        <SheetBlock
+          api={api}
+          group={api.group}
+          drop={drop}
+          ownerName={owner?.name ?? "This owner"}
+        />
+      )}
 
       {addingNew ? (
         <NewCow

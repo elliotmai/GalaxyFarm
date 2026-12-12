@@ -17,7 +17,9 @@ import type { BreederStraw } from "@/lib/breeder-store";
  *   owner's, Ours) run the sheet's full height with no box of their own to
  *   scroll; the search stays at the top and the button that saves stays at the
  *   bottom (audit B12, B25). A bull is optional: "Mark bred" with none picked
- *   saves without one.
+ *   saves without one. `mode="name"` is the same sheet for a cow already bred,
+ *   whose bull is read off his paper sheet afterwards (AI-R3): it saves the
+ *   bull and nothing else, and with `typed` takes a name that is in no tank.
  * - Embedded (no `onSubmit`): one field inside someone else's form, the breeding
  *   log's sire. The caller passes the options it already builds (the tank for
  *   AI, bulls here and ancestors on the papers, per method), owns the value, and
@@ -57,7 +59,7 @@ export interface BullPickerProps {
   readonly cow?: BullPickerCow | undefined;
   /** The tank, for a self-contained pick. The breeding log passes its options instead. */
   readonly tank?: readonly BreederStraw[];
-  readonly mode?: "breed" | "plan";
+  readonly mode?: "breed" | "plan" | "name";
   readonly pending?: boolean;
   /** Self-contained: the picker carries its own buttons and reports the choice. */
   readonly onSubmit?: (choice: BullPickerChoice) => void;
@@ -66,7 +68,7 @@ export interface BullPickerProps {
   readonly options?: readonly SearchOption[];
   /** Embedded: which service this is, for the hint and for "Not recorded" on an embryo. */
   readonly method?: BreedingMethod;
-  /** Embedded: offer "Type a bull" for a sire who is in none of the options. */
+  /** Offer "Type a bull" for a sire who is in none of the rows. */
   readonly typed?: boolean;
   /** Embedded: the field's label, above the choices. */
   readonly label?: string;
@@ -217,21 +219,25 @@ export function BullPicker({
   const pickedName = picked?.name ?? (unlisted && !ENCODED.test(current) ? current : undefined);
 
   const buttonLabel =
-    mode === "plan"
-      ? picked === undefined
-        ? "Take the plan off"
-        : `Plan ${picked.name}`
-      : picked === undefined
-        ? cow?.sire === undefined
-          ? "Mark bred"
-          : `Bred to ${cow.sire}`
-        : `Bred to ${picked.name}`;
+    mode === "name"
+      ? pickedName === undefined
+        ? "Save with no bull"
+        : `Save ${pickedName}`
+      : mode === "plan"
+        ? picked === undefined
+          ? "Take the plan off"
+          : `Plan ${picked.name}`
+        : picked === undefined
+          ? cow?.sire === undefined
+            ? "Mark bred"
+            : `Bred to ${cow.sire}`
+          : `Bred to ${picked.name}`;
 
   const heading = embedded
     ? label
     : cow === undefined
       ? undefined
-      : mode === "plan"
+      : mode !== "breed"
         ? `Bull for ${cow.label}`
         : `Breed ${cow.label}`;
 
@@ -322,9 +328,11 @@ export function BullPicker({
       {none ? (
         <p className="text-muted">
           {!embedded
-            ? cow?.sire === undefined
-              ? "No straws in the tank for her. Mark her bred without a bull, or add the straws first."
-              : `Planned: ${cow.sire}, not in our tank.`
+            ? cow?.sire !== undefined
+              ? `Planned: ${cow.sire}, not in our tank.`
+              : typed
+                ? "No straws in the tank for her. Type the bull's name below."
+                : "No straws in the tank for her. Mark her bred without a bull, or add the straws first."
             : typed
               ? "Nothing on file for this service yet. Type the bull's name below."
               : "Nothing on file for this service yet."}
@@ -380,7 +388,7 @@ export function BullPicker({
         </>
       )}
 
-      {embedded && typed ? (
+      {typed ? (
         <section aria-label="Not in the tank" className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
             Not in the tank

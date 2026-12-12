@@ -60,6 +60,8 @@ export function Modal({
   const titleId = useId();
   const descriptionId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  /** What had focus before the dialog took it. */
+  const opener = useRef<Element | null>(null);
 
   // `showModal()` rather than the `open` attribute: only the method call puts
   // the dialog in the top layer and makes the rest of the page inert. The
@@ -68,6 +70,10 @@ export function Modal({
   useEffect(() => {
     const element = dialog.current;
     if (element === null) return;
+    // Read before `showModal()`, which moves focus inside. Never an element of
+    // the dialog's own: a second run of this effect finds focus already in it.
+    const active = document.activeElement;
+    if (active !== null && !element.contains(active)) opener.current = active;
     if (!element.open) element.showModal();
 
     // `showModal()` puts focus on the first focusable descendant, which here is
@@ -75,6 +81,15 @@ export function Modal({
     // way out of it. Focusing the dialog itself instead means the title is read
     // first and the next Tab lands on the first field.
     element.focus();
+
+    // A dialog taken off the page by its caller (not by `close()`) leaves focus
+    // on the body, and the next Tab starts from the top of the page. Back to
+    // what opened it, unless the caller has already put focus somewhere.
+    return () => {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      const from = opener.current;
+      if (lost && from instanceof HTMLElement && from.isConnected) from.focus();
+    };
   }, []);
 
   // The page behind must not scroll under the dialog. `showModal()` makes the

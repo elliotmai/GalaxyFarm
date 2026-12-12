@@ -105,6 +105,53 @@ describe("the dialog", () => {
 
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription("Off the certificate.");
   });
+  function Page({ open }: { readonly open: boolean }) {
+    return (
+      <>
+        <button type="button">Open editor</button>
+        <button type="button">Elsewhere</button>
+        {open ? (
+          <Modal title="Editing" onClose={() => {}}>
+            <p>body</p>
+          </Modal>
+        ) : null}
+      </>
+    );
+  }
+
+  it("gives focus back to what opened it when its caller takes it off the page", () => {
+    // A browser's `showModal()` puts focus on the dialog's first button.
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute("open", "");
+      this.querySelector("button")?.focus();
+    });
+    const { rerender } = render(<Page open={false} />);
+    const opener = screen.getByRole("button", { name: "Open editor" });
+    opener.focus();
+
+    rerender(<Page open />);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    rerender(<Page open={false} />);
+
+    // Otherwise focus is on the body and the next Tab starts from the top.
+    expect(opener).toHaveFocus();
+    vi.restoreAllMocks();
+  });
+
+  it("leaves focus where its caller put it", () => {
+    const { rerender } = render(<Page open={false} />);
+    screen.getByRole("button", { name: "Open editor" }).focus();
+    rerender(<Page open />);
+
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    rerender(<Page open={false} />);
+
+    expect(elsewhere).toHaveFocus();
+  });
+
   it("can arrive from the side, for a form about a row still worth seeing", () => {
     // Centering an editor covers the rows somebody is copying a tag number off.
     // The placement is a class rather than inline geometry because a `<dialog>`

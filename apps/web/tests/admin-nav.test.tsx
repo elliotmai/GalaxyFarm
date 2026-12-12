@@ -229,7 +229,7 @@ describe("SectionStrip", () => {
     expect(views).not.toBe(feed);
   });
 
-  it("gives Business › Breeding only its service tabs: groups and the log", () => {
+  it("gives Business › Breeding only its service tabs: groups, the log and his blank sheets", () => {
     at("/admin/cattle/breeding");
     render(<SectionStrip />);
     const tabs = screen.getByRole("navigation", { name: "Breeding tabs" });
@@ -237,7 +237,7 @@ describe("SectionStrip", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Breeding groups", "Breeding log"]);
+    ).toEqual(["Breeding groups", "Breeding log", "Blank sheets"]);
     expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding log"]);
   });
 });

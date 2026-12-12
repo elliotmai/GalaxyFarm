@@ -1,4 +1,5 @@
 import { labelerFor, type Animal, type Contact } from "@galaxy-farm/core";
+import { GROUP_SERVICE_LABELS, type GroupDropOff } from "@galaxy-farm/module-cattle";
 
 /**
  * The cattle label (decision 68) with a second tag added after the first:
@@ -21,6 +22,22 @@ export function ownerCowLabel(
 
 export function formatDay(date: Date): string {
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** What the farm does for this owner, in a line: on their card and on their sheet. */
+export function serviceLine(
+  drop: Pick<GroupDropOff, "service" | "ownerPullsCidrs"> & {
+    readonly droppedOffOn?: Date | undefined;
+  },
+): string | undefined {
+  if (drop.service === undefined) return undefined;
+  const base = GROUP_SERVICE_LABELS[drop.service];
+  if (drop.service === "own_cidr") {
+    return `${base}, ${drop.ownerPullsCidrs ? "they pull them too" : "we pull them"}`;
+  }
+  if (drop.service === "own_cidr_lutalyse" && drop.droppedOffOn !== undefined)
+    return `${base}, arrives ${formatDay(drop.droppedOffOn)}`;
+  return base;
 }
 
 export function formatTime(date: Date): string {

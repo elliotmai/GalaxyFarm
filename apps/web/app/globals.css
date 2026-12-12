@@ -255,16 +255,16 @@ thead[data-print-part="running"] {
  */
 @media print {
   /*
-   * Everything that is not the guide, does not contain it, and is not inside
-   * it leaves the page entirely.
+   * Everything that is not a printed document, does not contain one, and is
+   * not inside one leaves the page entirely. A document is anything marked
+   * `data-print`: the care guide, and a sheet (`print-sheet.tsx`).
    *
-   * Scoped to a page that actually holds a guide, so printing any other screen
+   * Scoped to a page that actually holds one, so printing any other screen
    * is whatever the browser would do unaided. Unscoped this rule empties every
    * page in the app, which is a sheet of blank paper out of the printer for
    * anyone who hits Ctrl+P on the herd list.
    */
-  body:has([data-print="guide"])
-    *:not(:has([data-print="guide"])):not([data-print="guide"], [data-print="guide"] *) {
+  body:has([data-print]) *:not(:has([data-print])):not([data-print], [data-print] *) {
     display: none !important;
   }
 
@@ -276,7 +276,7 @@ thead[data-print-part="running"] {
    * None of that means anything on paper, and all of it would push the
    * document off the top-left corner of the sheet.
    */
-  body:has([data-print="guide"]) :has([data-print="guide"]) {
+  body:has([data-print]) :has([data-print]) {
     display: block !important;
     width: auto !important;
     max-width: none !important;
@@ -287,7 +287,7 @@ thead[data-print-part="running"] {
     overflow: visible !important;
   }
 
-  [data-print="guide"] {
+  [data-print] {
     /* Ink on paper, whichever theme the screen was in. The night canvas costs
        a cartridge and reads worse than plain black on white. */
     --gf-canvas: #ffffff;
@@ -416,6 +416,93 @@ thead[data-print-part="running"] {
 
   @page {
     margin: 18mm;
+  }
+
+  /*
+   * A sheet (design requirement X-R4): one record to a page, to be written on.
+   *
+   * Each sheet after the first starts a page of its own, so a group's owners
+   * come out of the printer one sheet each. The page is named, which lets it
+   * lie on its side without turning the care guide with it: nine columns of
+   * boxes wide enough to write in do not fit across an upright page. A browser
+   * that does not know named pages prints it upright, and the table is told to
+   * fit the page it gets, not the width it has on screen.
+   */
+  [data-print="sheet"] {
+    page: sheet;
+    border: 0;
+    border-radius: 0;
+    font-size: 11pt;
+    gap: 8pt;
+  }
+
+  /* The screen's own ground is not ink: with "Background graphics" ticked it
+     printed a tan band under the last sheet. */
+  html:has([data-print="sheet"]),
+  body:has([data-print="sheet"]) {
+    background: none !important;
+  }
+
+  /*
+   * A row is as tall as a line of handwriting and no taller, and the heads
+   * keep to two lines, so an owner's dozen cows and the spare rows share one
+   * landscape page with the heading.
+   */
+  [data-print="sheet"] th,
+  [data-print="sheet"] td {
+    padding: 2pt 4pt;
+  }
+
+  [data-print="sheet"] thead th {
+    font-size: 10pt;
+  }
+
+  [data-print="sheet"] thead th span {
+    font-size: 9pt;
+    white-space: nowrap;
+  }
+
+  [data-print="sheet"] tbody tr {
+    height: 9mm;
+  }
+
+  [data-print="sheet"] + [data-print="sheet"] {
+    break-before: page;
+  }
+
+  [data-print="sheet"] table {
+    width: 100%;
+    min-width: 0 !important;
+    table-layout: fixed;
+    /* The theme keeps a table whole on a page. This one is a herd: one longer
+       than a page left its heading alone on the first sheet and started on the
+       second. It breaks between rows, and its column heads repeat. */
+    break-inside: auto;
+  }
+
+  /* A row is one cow: it is never cut in two by the foot of a page. */
+  [data-print="sheet"] tr {
+    break-inside: avoid;
+  }
+
+  /* Her tag is read across a chute, so it is the largest thing in the row. */
+  [data-print="sheet"] [data-print-part="cow"] {
+    font-size: 14pt;
+  }
+
+  /* What her name does not say, small enough to stay on her line. */
+  [data-print="sheet"] [data-print-part="detail"] {
+    font-size: 9pt;
+  }
+
+  /* A box that scrolls cannot break across pages: a long herd would be cut. */
+  [data-print="sheet"] [data-print-part="scroll"] {
+    overflow: visible;
+  }
+
+  @page sheet {
+    size: landscape;
+    margin: 12mm;
   }
 }
 

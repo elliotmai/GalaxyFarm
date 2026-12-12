@@ -195,3 +195,87 @@ describe("BullPicker, heat sheet (self-contained)", () => {
     expect(screen.queryByRole("heading", { name: "Not in the tank" })).toBeNull();
   });
 });
+
+describe("BullPicker, the bull read off his sheet afterwards (mode name)", () => {
+  const tank: BreederStraw[] = [
+    { id: STRAW, sireName: "Night Train", strawsOnHand: 2, where: "Tank 1" },
+  ];
+  const cow = { id: "c", label: "Yellow 52" };
+
+  function named(value: string, onSubmit = vi.fn(), onChange = vi.fn()) {
+    return {
+      onSubmit,
+      onChange,
+      ui: (
+        <BullPicker
+          cow={cow}
+          tank={tank}
+          mode="name"
+          typed
+          value={value}
+          onChange={onChange}
+          onSubmit={onSubmit}
+          onCancel={() => {}}
+        />
+      ),
+    };
+  }
+
+  it("saves the straw picked, and says whose name it is saving", async () => {
+    const user = userEvent.setup();
+    const { ui, onSubmit, onChange } = named(`straw:${STRAW}`);
+    render(ui);
+
+    expect(screen.getByRole("group", { name: "Bull for Yellow 52" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save Night Train" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({ strawId: STRAW });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("takes a bull that is in no tank, typed as the sheet has him", async () => {
+    const user = userEvent.setup();
+    const { ui, onChange } = named("");
+    const { rerender } = render(ui);
+
+    await user.type(screen.getByRole("textbox", { name: "Type a bull" }), "Dusty Road");
+    await user.click(screen.getByRole("button", { name: "Use this bull" }));
+    expect(onChange).toHaveBeenLastCalledWith("Dusty Road");
+
+    const again = named("Dusty Road");
+    rerender(again.ui);
+    expect(screen.getByRole("status")).toHaveTextContent("Using Dusty Road, not on file.");
+    await user.click(screen.getByRole("button", { name: "Save Dusty Road" }));
+    expect(again.onSubmit).toHaveBeenCalledWith({ sireName: "Dusty Road" });
+  });
+
+  it("saves with no bull when none is picked, and asks for no note", async () => {
+    const user = userEvent.setup();
+    const { ui, onSubmit } = named("");
+    render(ui);
+
+    expect(screen.queryByRole("button", { name: "Add a note" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save with no bull" }));
+    expect(onSubmit).toHaveBeenCalledWith({});
+  });
+
+  it("with an empty tank, says to type the bull instead of marking her bred", () => {
+    render(
+      <BullPicker
+        cow={cow}
+        tank={[]}
+        mode="name"
+        typed
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByText("No straws in the tank for her. Type the bull's name below."),
+    ).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Type a bull" })).toBeTruthy();
+  });
+});

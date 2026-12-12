@@ -24,6 +24,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/cattle/catalog",
   "/admin/cattle/feed",
   "/admin/cattle/group",
+  "/admin/cattle/group/sheet",
   "/admin/cattle/health",
   "/admin/cattle/invoices",
   "/admin/cattle/pens",
