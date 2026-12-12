@@ -2,7 +2,14 @@
 
 import { useMemo } from "react";
 
-import { startOfDay, type Animal, type DueItem, type Property, type Ulid } from "@galaxy-farm/core";
+import {
+  displayName,
+  startOfDay,
+  type Animal,
+  type DueItem,
+  type Property,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   ourBreedings,
   type BreedingRecord,
@@ -18,6 +25,7 @@ import type {
   MaintenanceRule,
   MeterReading,
 } from "@galaxy-farm/module-equipment";
+import { isPet } from "@galaxy-farm/module-pets";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { animalPage } from "@/lib/animal-slug";
@@ -52,6 +60,17 @@ export interface DueView {
   readonly items: readonly DueItem[];
   /** Where a tap on a row lands. Built from ids only. */
   readonly hrefFor: (item: DueItem) => string;
+  /**
+   * A pet's medicine coming due: the dose given last time and the pet's name,
+   * so the row can log the next one in one tap (PETS-R7). A vaccine is not
+   * one of these: its lot and its vet are worth the pet's own page.
+   */
+  readonly petDose: (item: DueItem) => PetDose | undefined;
+}
+
+export interface PetDose {
+  readonly last: HealthRecord;
+  readonly name: string;
 }
 
 export function useDueList(propertyId: Ulid, now: Date): DueView {
@@ -132,7 +151,17 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
       }
     };
 
-    return { items, hrefFor };
+    const petDose = (item: DueItem): PetDose | undefined => {
+      if (item.kind !== "booster_due" || item.source?.entity !== "healthRecords") return undefined;
+      const last = health.find((one) => one.id === item.source?.id);
+      if (last === undefined || (last.type !== "treatment" && last.type !== "deworming")) {
+        return undefined;
+      }
+      const pet = animals.find((one) => one.id === last.animalId);
+      return pet === undefined || !isPet(pet) ? undefined : { last, name: displayName(pet) };
+    };
+
+    return { items, hrefFor, petDose };
   }, [
     propertyId,
     defaultGestationDays,

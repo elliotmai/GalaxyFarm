@@ -335,6 +335,24 @@
 }
 
 /*
+ * Nothing under 16px on a barn screen or on his link (AI-R18, audit C5).
+ *
+ * The small steps of the type scale are for a laptop at arm's length. The
+ * shared pieces that use them (a status chip, a field's hint, the install
+ * prompt) are drawn on these screens too, so the floor is set here once
+ * instead of in each of them. Unlayered, so it outranks the size utilities; a
+ * line height the element set for itself still stands.
+ *
+ * The one thing left small is the tag drawn on a face or in a row (`xs`,
+ * `sm`): it is a picture of her tag, and her name is set beside it.
+ */
+[data-density="kiosk"]
+  :is(.text-xs, .text-sm):not([data-tag-shape="xs"] *, [data-tag-shape="sm"] *) {
+  font-size: 1rem;
+  line-height: var(--tw-leading, 1.5rem);
+}
+
+/*
  * Numbers that carry meaning line up in columns — weights, tag numbers, straw
  * counts, egg totals. Proportional figures make a column of weights impossible
  * to scan, and scanning is the whole reason the column exists.
@@ -392,7 +410,8 @@
   /* A ledger column head: small capitals with air between them. */
   .gf-label {
     font-family: var(--gf-font-ui);
-    font-size: 0.72rem;
+    /* 12px: nothing in the app is smaller (audit C5). */
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.08em;

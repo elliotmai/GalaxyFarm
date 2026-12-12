@@ -204,6 +204,66 @@ export function isClearForSale(
   return !records.some((record) => record.animalId === animalId && isUnderWithdrawal(record, now));
 }
 
+/**
+ * Whether the dose a record asks for next has been given: a later record for
+ * the same animal with the same product, or, where no product was written
+ * down, of the same kind. There is no separate "done" flag, because the next
+ * dose is itself a health record and it carries the date after it.
+ *
+ * The later record has to be dated nearer the day the dose was due than the
+ * day of the dose that asked for it. So one given a few days early answers
+ * the reminder, and the same product logged for something else the week
+ * after the first does not make the reminder leave without a word.
+ */
+export function boosterGiven(record: HealthRecord, records: readonly HealthRecord[]): boolean {
+  const product = record.product?.trim().toLowerCase();
+  const given = new Date(record.date).getTime();
+  const due = record.boosterDueOn === undefined ? given : new Date(record.boosterDueOn).getTime();
+  const halfway = given + Math.max(0, due - given) / 2;
+  return records.some(
+    (other) =>
+      other.id !== record.id &&
+      other.deletedAt === undefined &&
+      other.animalId === record.animalId &&
+      new Date(other.date).getTime() > halfway &&
+      (product === undefined || product === ""
+        ? other.type === record.type
+        : other.product?.trim().toLowerCase() === product),
+  );
+}
+
+/**
+ * The next dose, copied from the last one (PETS-R7): the same animal, kind,
+ * product, dose, route and withdrawal, given at `at`. Its own next date is as
+ * far ahead as the last one's was, in whole days. The lot, the stock it drew
+ * from, who gave it and what it cost are not copied: those belong to the dose
+ * they were written for.
+ */
+export function nextDose(
+  last: HealthRecord,
+  at: Date,
+): Pick<
+  HealthRecord,
+  "animalId" | "type" | "date" | "product" | "dose" | "route" | "withdrawalDays" | "boosterDueOn"
+> {
+  const gap =
+    last.boosterDueOn === undefined
+      ? 0
+      : Math.round(
+          (new Date(last.boosterDueOn).getTime() - new Date(last.date).getTime()) / 86_400_000,
+        );
+  return {
+    animalId: last.animalId,
+    type: last.type,
+    date: at,
+    ...(last.product === undefined ? {} : { product: last.product }),
+    ...(last.dose === undefined ? {} : { dose: last.dose }),
+    ...(last.route === undefined ? {} : { route: last.route }),
+    ...(last.withdrawalDays === undefined ? {} : { withdrawalDays: last.withdrawalDays }),
+    ...(gap > 0 ? { boosterDueOn: addDays(at, gap) } : {}),
+  };
+}
+
 export interface BoosterDue {
   readonly record: HealthRecord;
   readonly dueOn: Date;
@@ -213,10 +273,10 @@ export interface BoosterDue {
 /**
  * Boosters coming up, and the ones already missed.
  *
- * A booster is "given" when a later vaccination of the same product exists for
- * the animal — there is no separate completion flag, because the second shot
- * is itself a health record and asking someone to log it twice guarantees the
- * two disagree.
+ * A booster is "given" when a later record of the same product exists for
+ * the animal (`boosterGiven`) — there is no separate completion flag, because
+ * the second shot is itself a health record and asking someone to log it twice
+ * guarantees the two disagree. A shot given a few days early counts.
  */
 export function boosterDue(
   records: readonly HealthRecord[],
@@ -227,16 +287,7 @@ export function boosterDue(
 
   return records
     .filter((record) => record.boosterDueOn !== undefined)
-    .filter((record) => {
-      const given = records.some(
-        (other) =>
-          other.id !== record.id &&
-          other.animalId === record.animalId &&
-          other.product === record.product &&
-          other.date >= (record.boosterDueOn as Date),
-      );
-      return !given && (record.boosterDueOn as Date) <= horizon;
-    })
+    .filter((record) => !boosterGiven(record, records) && (record.boosterDueOn as Date) <= horizon)
     .map((record) => ({
       record,
       dueOn: record.boosterDueOn as Date,

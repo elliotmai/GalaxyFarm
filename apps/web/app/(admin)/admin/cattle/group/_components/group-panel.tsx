@@ -274,8 +274,12 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   }
 
   async function finishVisit() {
-    await api.finishVisit(drop, drop.breedingOn ?? new Date());
-    show({ message: `Breeding day at ${owner?.name ?? "their farm"} done`, tone: "success" });
+    const went = await api.finishVisit(drop, drop.breedingOn ?? new Date());
+    show({
+      message: `Breeding day at ${owner?.name ?? "their farm"} done`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoFinishVisit(drop, went) },
+    });
   }
 
   async function bred(id: Ulid) {
@@ -304,11 +308,15 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   async function addBack() {
     if (backAgain.size === 0) return;
     setBusy(true);
-    const made = await api.addReturning(drop, [...backAgain]);
+    const added = await api.addReturning(drop, [...backAgain]);
     setBusy(false);
     setBackAgain(new Set());
     setAddingMore(false);
-    show({ message: `${made} came for ${owner?.name ?? "this owner"}`, tone: "success" });
+    show({
+      message: `${added.made.length} came for ${owner?.name ?? "this owner"}`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoReturning(drop, added) },
+    });
   }
 
   const head = dropHead(drop);

@@ -326,10 +326,12 @@ export function AnimalFace({
   const initial = (goesBy ?? name).trim().charAt(0).toUpperCase() || "?";
   const tone = coatTone(coat, name);
   const swatch = tag?.color === undefined ? undefined : TAG_SWATCH[tag.color];
-  // Smaller text in a small face: a pill that overflows the tile is worse than
-  // a smaller number.
+  // Never under 12px (audit C5). A number too long for the small face hangs a
+  // few pixels past its edges instead of shrinking: the whole number is the
+  // point, and a row has room beside the face.
   const pillText =
-    size === "sm" ? "px-1 text-[10px]" : size === "md" ? "px-1.5 text-xs" : "px-1.5 text-sm";
+    size === "sm" ? "px-1 text-xs" : size === "md" ? "px-1.5 text-xs" : "px-1.5 text-sm";
+  const hangs = size === "sm" && tag !== undefined && tag.number.length > 4;
   const haired = tone.pattern === "roan" || tone.pattern === "brindle";
 
   return (
@@ -339,14 +341,16 @@ export function AnimalFace({
       aria-hidden={decorative || undefined}
       data-face
       data-show-color={showColor}
-      className="relative box-border inline-block shrink-0 overflow-hidden rounded-density bg-raised align-middle"
+      className={`relative box-border inline-block shrink-0 rounded-density bg-raised align-middle ${
+        hangs ? "" : "overflow-hidden"
+      }`}
       style={{ width: px, height: px, ...showBorder(showColor) }}
     >
       {photoUrl === undefined ? (
         <span
           aria-hidden
           data-coat={tone.pattern}
-          className="flex h-full w-full items-center justify-center font-semibold"
+          className="flex h-full w-full items-center justify-center rounded-[inherit] font-semibold"
           style={{ ...tone.style, color: tone.ink, fontSize: px * 0.4 }}
         >
           {tag !== undefined ? null : haired ? (
@@ -370,7 +374,7 @@ export function AnimalFace({
           height={px}
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover"
+          className="h-full w-full rounded-[inherit] object-cover"
         />
       )}
       {tag === undefined ? null : (
@@ -378,10 +382,11 @@ export function AnimalFace({
         <TagShape
           size="xs"
           swatch={swatch}
-          className="absolute inset-x-0 bottom-0.5 mx-auto w-fit max-w-full"
-          // Six digits do not fit the small face at its usual size, and the number is the point.
+          className={`absolute bottom-0.5 ${
+            hangs ? "left-1/2 w-max -translate-x-1/2" : "inset-x-0 mx-auto w-fit max-w-full"
+          }`}
           panelClassName={`gf-numeric font-bold leading-tight ${
-            size === "sm" && tag.number.length > 5 ? "px-0.5 text-[9px] tracking-tighter" : pillText
+            hangs ? "px-0.5 text-xs tracking-tight" : pillText
           }`}
         >
           <span className="block max-w-full truncate">{tag.number}</span>

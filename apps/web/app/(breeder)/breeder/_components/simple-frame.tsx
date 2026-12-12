@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import {
@@ -19,12 +19,19 @@ import {
 } from "@galaxy-farm/ui";
 
 import { openFullApp } from "@/app/(admin)/admin/settings/_components/view-actions";
-import { countFeed, logTankReading, tickHouseChore } from "@/app/(breeder)/breeder/_actions";
+import {
+  countFeed,
+  logTankReading,
+  tickHouseChore,
+  undoFeedCount,
+  undoTankReading,
+} from "@/app/(breeder)/breeder/_actions";
 import { TryAgain } from "@/app/_components/keep-last-good";
 import type { BreederStraw } from "@/lib/breeder-store";
 import { AfterMount } from "@/lib/device-clock";
 import { shelfAmount, shelfDays, shelfUnit, type FeedShelfLine } from "@/lib/feed-shelf";
 import type { SimpleTank, SimpleView } from "@/lib/simple-view";
+import { useLastGood } from "@/lib/use-last-good";
 
 /**
  * The Simple view around the breeding board (design requirements 2026-12-10,
@@ -60,7 +67,7 @@ const ROW =
   "flex flex-wrap items-center justify-between gap-3 rounded-density border-2 border-rule bg-panel p-density";
 
 export function SimpleFrame({
-  view,
+  view: latest,
   straws,
   full,
   unavailable,
@@ -76,37 +83,62 @@ export function SimpleFrame({
 }) {
   const router = useRouter();
   const { show } = useToast();
-  const [pending, start] = useTransition();
+  // A read that failed keeps the shelf he was using. Each write reads the page
+  // again, and on a slow line one of those reads can run out of time: the
+  // shelf, and the count sheet open over it, were seen to vanish (2026-12-12).
+  const view = useLastGood(latest, unavailable);
+  /** The read failed and there is nothing from before to show. */
+  const missing = unavailable && view === latest;
+  /**
+   * Writes on their way to the farm and back: every button waits on this and
+   * nothing here reads a transition's `pending`. That flag also covers the
+   * page being read again afterwards, and with a quick Undo two of those reads
+   * overlap: the page was seen in the browser to stay busy for good after the
+   * last answer had landed, one run in several (2026-12-12). A count, because
+   * an Undo can start before the save it follows has answered.
+   */
+  const [writes, setWrites] = useState(0);
+  const saving = writes > 0;
   const [sheet, setSheet] = useState<Sheet>(undefined);
 
-  /** Do it, say so at the bottom edge with Undo when it can be taken back. */
+  /**
+   * Do it, say so at the bottom edge with Undo when it can be taken back.
+   * `undo` is handed the id of what was just written, when the write made one.
+   */
   function run(
-    action: () => Promise<{ ok: boolean; error?: string }>,
+    action: () => Promise<{ ok: boolean; error?: string; id?: string }>,
     done: string,
-    undo?: () => Promise<{ ok: boolean; error?: string }>,
+    undo?: (id: string | undefined) => (() => Promise<{ ok: boolean; error?: string }>) | undefined,
   ) {
-    start(async () => {
-      const result = await action().catch(() => ({
+    // The sheet this write came from, if any: the only one its answer may close.
+    const from = sheet;
+    setWrites((count) => count + 1);
+    void (async () => {
+      const result: { ok: boolean; error?: string; id?: string } = await action().catch(() => ({
         ok: false,
         error: "That did not save. Check the signal and try again.",
       }));
+      setWrites((count) => count - 1);
       if (!result.ok) {
         show({ message: result.error ?? "That did not save.", tone: "danger" });
         router.refresh();
         return;
       }
-      setSheet(undefined);
+      // An Undo coming back closed the sheet he had opened meanwhile, with what
+      // he had typed in it (seen in the browser, 2026-12-12).
+      setSheet((now) => (now === from ? undefined : now));
+      const back = undo?.(result.id);
       show({
         message: done,
         tone: "success",
-        ...(undo === undefined
+        ...(back === undefined
           ? {}
-          : { action: { label: "Undo", onAct: () => run(undo, "Taken back") } }),
+          : { action: { label: "Undo", onAct: () => run(back, "Taken back") } }),
       });
       // No refresh here: each of these actions revalidates this page, so its
       // answer already carries the fresh one. Asking again reads the whole
       // farm a second time down the server's one database connection.
-    });
+    })();
   }
 
   const counting =
@@ -143,7 +175,7 @@ export function SimpleFrame({
                   )}
                 </span>
                 {item.tank ? (
-                  <Button disabled={pending} onClick={() => setSheet({ kind: "tank" })}>
+                  <Button disabled={saving} onClick={() => setSheet({ kind: "tank" })}>
                     Add reading
                   </Button>
                 ) : null}
@@ -160,7 +192,7 @@ export function SimpleFrame({
 
       {children}
 
-      {unavailable ? (
+      {missing ? (
         <Callout
           tone="danger"
           title="Could not load the feed and the house list"
@@ -168,6 +200,15 @@ export function SimpleFrame({
         />
       ) : (
         <>
+          {unavailable ? (
+            <Callout
+              tone="neutral"
+              title="Could not read the feed and the house list again"
+              actions={<TryAgain />}
+            >
+              This is what was read last.
+            </Callout>
+          ) : null}
           <section className="flex flex-col gap-3" aria-labelledby="shelf">
             <h2 id="shelf" className="text-ink">
               Feed on hand
@@ -204,7 +245,7 @@ export function SimpleFrame({
                         </span>
                       </span>
                       <Button
-                        disabled={pending}
+                        disabled={saving}
                         aria-label={`Count ${line.name}`}
                         onClick={() => setSheet({ kind: "count", feedTypeId: line.feedTypeId })}
                       >
@@ -243,12 +284,12 @@ export function SimpleFrame({
                             type="checkbox"
                             className="peer sr-only"
                             checked={chore.done}
-                            disabled={pending}
+                            disabled={saving}
                             onChange={() =>
                               run(
                                 () => tickHouseChore({ id: chore.id, done: !chore.done }),
                                 chore.done ? `${chore.title}: not done` : `${chore.title}: done`,
-                                () => tickHouseChore({ id: chore.id, done: chore.done }),
+                                () => () => tickHouseChore({ id: chore.id, done: chore.done }),
                               )
                             }
                           />
@@ -283,7 +324,7 @@ export function SimpleFrame({
         aria-label="More"
         className={full ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "grid grid-cols-3 gap-2"}
       >
-        <Button block disabled={unavailable} onClick={() => setSheet({ kind: "tank" })}>
+        <Button block disabled={missing} onClick={() => setSheet({ kind: "tank" })}>
           Tank
         </Button>
         <Link href="/breeder/groups" className={buttonClass("secondary", { block: true })}>
@@ -305,12 +346,13 @@ export function SimpleFrame({
         <CountSheet
           key={counting.feedTypeId}
           line={counting}
-          pending={pending}
+          pending={saving}
           onClose={() => setSheet(undefined)}
           onSave={(quantity) =>
             run(
               () => countFeed({ feedTypeId: counting.feedTypeId, quantity }),
               `${counting.name} counted: ${shelfAmount({ onHand: quantity, unit: counting.unit })}`,
+              (id) => (id === undefined ? undefined : () => undoFeedCount({ id })),
             )
           }
         />
@@ -320,12 +362,13 @@ export function SimpleFrame({
         <TankSheet
           tanks={view.tanks}
           straws={straws}
-          pending={pending}
+          pending={saving}
           onClose={() => setSheet(undefined)}
           onSave={(tank, inches, frost) =>
             run(
               () => logTankReading({ tank: tank.key, inches, frost }),
               `${tank.name}: ${inches} in saved`,
+              (id) => (id === undefined ? undefined : () => undoTankReading({ id })),
             )
           }
         />
@@ -394,6 +437,8 @@ function CountSheet({
 
   function save(event: FormEvent) {
     event.preventDefault();
+    // A second tap or Enter while the first is on its way would count it twice (audit A28).
+    if (pending) return;
     const quantity = Number(value);
     if (value.trim() === "" || !Number.isFinite(quantity) || quantity < 0) {
       setError("Enter how many are there now, zero or more, like 12.");
@@ -463,6 +508,7 @@ function TankSheet({
 
   function save(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     const tank = tanks.find((candidate) => candidate.key === key);
     const depth = Number(inches);
     if (tank === undefined) return;

@@ -37,8 +37,6 @@ export interface ConfirmRequest {
   readonly bulkCount?: number;
   /** Extra context — "This cannot be undone once purged." */
   readonly consequence?: string;
-  /** Kiosk PIN gate for the Elevated tier. */
-  readonly pin?: string;
   /** Verb for the confirm button. Defaults to "Delete". */
   readonly action?: string;
   /**
@@ -73,12 +71,6 @@ export function assertValidRequest(request: ConfirmRequest): void {
   if (count > 1 && request.tier === "standard") {
     throw new InvalidConfirmRequestError(
       `Bulk deletes are at least Elevated tier (spec §4.5). Got ${count} records at Standard.`,
-    );
-  }
-
-  if (request.tier === "elevated" && request.pin !== undefined && request.pin.trim() === "") {
-    throw new InvalidConfirmRequestError(
-      "A kiosk PIN gate needs a non-empty PIN to compare against.",
     );
   }
 }

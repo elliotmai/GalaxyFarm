@@ -56,7 +56,7 @@ export function TripBanner({ trip, now }: { readonly trip: Trip; readonly now: D
             <span className="font-normal text-muted"> · {trip.destination}</span>
           )}
         </p>
-        <p className="text-sm text-muted">
+        <p className="text-base text-muted">
           {away
             ? returnLabel(trip.endDate, window.daysUntilReturn)
             : departureLabel(trip.startDate, window.daysUntilDeparture)}
@@ -65,7 +65,7 @@ export function TripBanner({ trip, now }: { readonly trip: Trip; readonly now: D
 
       {trip.reachableAt === undefined ? null : (
         <p className="flex min-w-0 flex-col items-end">
-          <span className="text-sm text-muted">Reach them on</span>
+          <span className="text-base text-muted">Reach them on</span>
           {/* A kiosk cannot place the call, but a phone opening the same board
               can — and on the wall screen it is still the number to copy. */}
           {isDialable(trip.reachableAt) ? (

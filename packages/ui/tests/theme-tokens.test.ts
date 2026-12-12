@@ -175,6 +175,21 @@ describe("what the tokens promise", () => {
     expect(CSS).toMatch(/\[data-theme\]\s*\{[^}]*color:\s*var\(--gf-text\)/);
   });
 
+  it("lets nothing under 16px onto a barn screen, but the small tag on a face", () => {
+    const rule = CSS.match(
+      /\[data-density="kiosk"\]\s*:is\(\.text-xs, \.text-sm\):not\(([^)]*)\)\s*\{([^}]*)\}/,
+    );
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toContain('[data-tag-shape="xs"] *');
+    expect(rule![1]).toContain('[data-tag-shape="sm"] *');
+    expect(rule![2]).toMatch(/font-size:\s*1rem/);
+    // Unlayered, or the size utilities would win: no @layer opens between
+    // the kiosk heading rule and this one.
+    const from = CSS.indexOf('[data-density="kiosk"] :is(h1, h2, h3, h4)');
+    expect(from).toBeGreaterThan(-1);
+    expect(CSS.slice(from, rule!.index)).not.toMatch(/@layer/);
+  });
+
   it("honors a reduced-motion preference", () => {
     expect(CSS).toContain("prefers-reduced-motion: reduce");
   });

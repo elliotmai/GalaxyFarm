@@ -21,14 +21,12 @@ import { DEFAULT_RETENTION_DAYS } from "@galaxy-farm/core";
 
 import {
   addDevice,
-  clearKioskPinAction,
   deleteDeviceAction,
   lockDeviceAction,
   reissueDeviceAction,
   renameDeviceAction,
   restoreDeviceAction,
   revokeDeviceAction,
-  setKioskPinAction,
   type ActionResult,
 } from "@/app/(admin)/admin/settings/_components/device-actions";
 import { BreederLinkSection } from "@/app/(admin)/admin/cattle/group/_components/breeder-link-section";
@@ -159,14 +157,12 @@ export function DevicesScreen({
   propertyId,
   devices: latestDevices,
   deleted: latestDeleted,
-  pinSet,
   unavailable = false,
 }: {
   readonly propertyId: string;
   readonly devices: readonly KioskDevice[];
   /** Tombstoned screens, restorable for the §4.5 clause 4 retention window. */
   readonly deleted: readonly KioskDevice[];
-  readonly pinSet: boolean;
   /** The database could not be reached, so the rows handed in are not the truth. */
   readonly unavailable?: boolean;
 }) {
@@ -184,8 +180,6 @@ export function DevicesScreen({
   const [renameDraft, setRenameDraft] = useState("");
   const managing = devices.find((held) => held.id === managingId);
   const [codeFor, setCodeFor] = useState<KioskDevice | undefined>();
-  const [pinDraft, setPinDraft] = useState("");
-  const [pinError, setPinError] = useState<string | undefined>();
 
   function run(action: () => Promise<ActionResult>, onDone?: (result: ActionResult) => void) {
     startTransition(async () => {
@@ -265,32 +259,6 @@ export function DevicesScreen({
     if (!confirmed) return;
 
     run(() => deleteDeviceAction(device.id));
-  }
-
-  function submitPin() {
-    setPinError(undefined);
-    if (!/^\d{4,8}$/.test(pinDraft)) {
-      setPinError("4 to 8 digits.");
-      return;
-    }
-    run(
-      () => setKioskPinAction(pinDraft),
-      () => setPinDraft(""),
-    );
-  }
-
-  async function clearPin() {
-    const confirmed = await confirmDelete({
-      tier: "elevated",
-      recordName: "kiosk PIN",
-      entity: "PIN",
-      action: "Clear",
-      dependents: [],
-      consequence:
-        "Nothing further is asked before an owner or member at a kiosk screen can go past the whitelist. Set a new one any time.",
-    });
-    if (!confirmed) return;
-    run(() => clearKioskPinAction());
   }
 
   /** The one muted line under a name: what it shows, and when it was last heard from. */
@@ -411,56 +379,6 @@ export function DevicesScreen({
             </details>
           )}
         </ReadState>
-      </Section>
-
-      <Section
-        title="Kiosk PIN"
-        description="One code for every screen. It never widens what a screen may do; it gates unpairing, and any Elevated-tier action a person takes at /kiosk as themselves."
-      >
-        <Card>
-          {unavailable ? (
-            // "Set a PIN" would say none is set, which this read cannot know.
-            <p className="text-sm text-muted">
-              Whether a PIN is set is not known until this page loads.
-            </p>
-          ) : pinSet ? (
-            <div className="flex flex-col gap-density">
-              <p className="text-sm text-muted">A PIN is set.</p>
-              <div className="flex flex-wrap items-end gap-2">
-                <TextInput
-                  label="New PIN"
-                  type="password"
-                  inputMode="numeric"
-                  value={pinDraft}
-                  error={pinError}
-                  hint="4 to 8 digits. Replaces the current one."
-                  onChange={(event) => setPinDraft(event.target.value)}
-                />
-                <Button variant="primary" disabled={pending} onClick={submitPin}>
-                  Change PIN
-                </Button>
-                <Button disabled={pending} onClick={() => void clearPin()}>
-                  Clear PIN
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-end gap-2">
-              <TextInput
-                label="Set a PIN"
-                type="password"
-                inputMode="numeric"
-                value={pinDraft}
-                error={pinError}
-                hint="4 to 8 digits."
-                onChange={(event) => setPinDraft(event.target.value)}
-              />
-              <Button variant="primary" disabled={pending} onClick={submitPin}>
-                Set PIN
-              </Button>
-            </div>
-          )}
-        </Card>
       </Section>
 
       {deleted.length === 0 ? null : (

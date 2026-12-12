@@ -354,10 +354,25 @@ export function PetEditor({
     };
   }
 
+  // A death is asked about once before it saves (decision 99), in place where
+  // the Save button is. Asked again if the status or the day changes.
+  const [askedDeath, setAskedDeath] = useState<string | undefined>();
+  const deathKey = `${draft.status}:${draft.diedOn}`;
+  const newDeath = draft.status === "deceased" && editing?.status !== "deceased";
+  const askingDeath = newDeath && askedDeath === deathKey;
+  const diedOnWords = fromDateInput(draft.diedOn)?.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });
+
   async function save() {
     setErrors({});
     if (draft.status === "deceased" && fromDateInput(draft.diedOn) === undefined) {
       setErrors({ diedOn: "Say the day it happened." });
+      return;
+    }
+    if (newDeath && !askingDeath) {
+      setAskedDeath(deathKey);
       return;
     }
     setBusy(true);
@@ -440,10 +455,21 @@ export function PetEditor({
       onClose={onClose}
       footer={
         <>
+          {askingDeath ? (
+            <p role="status" className="w-full text-density text-ink">
+              Record that {draft.name.trim() || "this pet"} died
+              {diedOnWords === undefined ? "" : ` on ${diedOnWords}`}? Every record stays on the
+              pet&apos;s page, and changing the status puts them back.
+            </p>
+          ) : null}
           <Button variant="primary" busy={busy} onClick={() => void save()}>
-            {editing === undefined ? "Add them" : "Save changes"}
+            {askingDeath ? "Record death" : editing === undefined ? "Add them" : "Save changes"}
           </Button>
-          <Button onClick={onClose}>Cancel</Button>
+          {askingDeath ? (
+            <Button onClick={() => setAskedDeath(undefined)}>Go back</Button>
+          ) : (
+            <Button onClick={onClose}>Cancel</Button>
+          )}
           {editing === undefined ? null : (
             // The editor closes first, so the typed confirmation is the
             // only dialog on screen.

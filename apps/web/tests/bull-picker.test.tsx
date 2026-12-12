@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Ulid } from "@galaxy-farm/core";
 
 import { BullPicker } from "../app/(admin)/admin/cattle/_shared/bull-picker";
+import { planBefore } from "../app/(breeder)/breeder/_components/bull-picker";
 import type { BreederStraw } from "../lib/breeder-store";
 
 /**
@@ -277,5 +278,21 @@ describe("BullPicker, the bull read off his sheet afterwards (mode name)", () =>
       screen.getByText("No straws in the tank for her. Type the bull's name below."),
     ).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Type a bull" })).toBeTruthy();
+  });
+});
+
+describe("planBefore: what Undo on a new plan writes back", () => {
+  it("is the straw she was planned to, when there was one", () => {
+    expect(planBefore({ sire: "Waller Clean Up", strawId: STRAW })).toEqual({ strawId: STRAW });
+  });
+
+  it("is no plan at all when she had none", () => {
+    expect(planBefore({ sire: undefined, strawId: undefined })).toEqual({});
+  });
+
+  it("is nothing to write when the plan only named a bull outside the tank", () => {
+    // This page cannot write a bare name back, so it offers no Undo rather
+    // than one that would wipe her plan.
+    expect(planBefore({ sire: "A neighbor's bull", strawId: undefined })).toBeUndefined();
   });
 });

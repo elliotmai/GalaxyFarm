@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -509,5 +509,48 @@ describe("the numbers on a pet's page (PETS-R2, R12, R13, R25)", () => {
     await user.click(screen.getByRole("button", { name: "Feeding, microchip and details" }));
     expect(screen.getByRole("heading", { name: "Microchip" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add microchip" })).toBeTruthy();
+  });
+});
+
+describe("recording a pet's death (decision 99)", () => {
+  async function markDied(user: ReturnType<typeof userEvent.setup>) {
+    view();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(within(dialog).getByLabelText("Status"), "Died");
+    fireEvent.change(within(dialog).getByLabelText(/Died on/), { target: { value: "2026-12-10" } });
+    return dialog;
+  }
+
+  it("asks once, with his name and the day, before it saves", async () => {
+    const user = userEvent.setup();
+    const dialog = await markDied(user);
+    const before = stored.writes.length;
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(within(dialog).getByText(/^Record that Biscuit died on December 10\?/)).toBeTruthy();
+    expect(stored.writes).toHaveLength(before);
+
+    await user.click(within(dialog).getByRole("button", { name: "Record death" }));
+    expect(stored.writes.at(-1)).toMatchObject({ status: "deceased" });
+  });
+
+  it("goes back without saving, and asks again when the day is changed", async () => {
+    const user = userEvent.setup();
+    const dialog = await markDied(user);
+    const before = stored.writes.length;
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Go back" }));
+    expect(within(dialog).queryByText(/^Record that/)).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    fireEvent.change(within(dialog).getByLabelText(/Died on/), { target: { value: "2026-12-09" } });
+    // A different day is a different thing to be sure of.
+    expect(within(dialog).queryByText(/^Record that/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(within(dialog).getByText(/^Record that Biscuit died on December 9\?/)).toBeTruthy();
+    expect(stored.writes).toHaveLength(before);
   });
 });

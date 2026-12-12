@@ -150,15 +150,29 @@ beforeEach(() => {
 });
 
 describe("a calf's barn steps", () => {
-  it("ticking a step writes it and says nothing, the tick is its own undo", async () => {
+  it("ticking a step writes it and says so, and Undo takes that tick off (SHOW-R16)", async () => {
     const user = userEvent.setup();
     view(enrollment());
 
     await user.click(screen.getByRole("button", { name: /Breakfast inside/ }));
 
     expect(saved.created.at(-1)?.["routineStep"]).toBe("breakfast");
-    expect(screen.queryByText(/ticked/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(await screen.findByText("Breakfast inside: done")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    // The tick the tap made, by the id the store gave it.
+    expect(saved.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5L02", reason: "Unticked" }]);
+  });
+
+  it("keeps one toast for a run of ticks", async () => {
+    const user = userEvent.setup();
+    view(enrollment());
+
+    const steps = screen.getAllByRole("button", { pressed: false });
+    await user.click(steps[0] as HTMLElement);
+    await user.click(steps[1] as HTMLElement);
+
+    expect(await screen.findAllByRole("button", { name: "Undo" })).toHaveLength(1);
   });
 
   it("tapping a ticked step again takes the tick back off", async () => {
@@ -179,6 +193,25 @@ describe("a calf's barn steps", () => {
 
     expect(saved.removed).toEqual([{ id: TICK, reason: "Unticked" }]);
     expect(saved.created).toEqual([]);
+
+    // And Undo puts that same tick back, with the time it was made.
+    expect(await screen.findByText("Breakfast inside: not done")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(saved.restored).toEqual([TICK]);
+  });
+
+  it("a note saved says so, and Undo takes the note off", async () => {
+    const user = userEvent.setup();
+    view(enrollment());
+
+    await user.click(screen.getAllByRole("button", { name: "Add a note" })[0] as HTMLElement);
+    const form = screen.getByRole("dialog");
+    await user.type(within(form).getByLabelText(/^What was worked on/), "Leading at the walk");
+    await user.click(within(form).getByRole("button", { name: "Save note" }));
+
+    expect(await screen.findByText("Note saved")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(saved.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5L02", reason: "Undone" }]);
   });
 });
 
@@ -359,6 +392,11 @@ describe("a show in another state", () => {
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
     expect(saved.created[0]).toMatchObject({ showName: "Tulsa State Fair", state: "OK" });
+
+    // Added in one tap of Save, so it is taken back in one (SHOW-R19).
+    expect(await screen.findByText("Show added")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(saved.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5L02", reason: "Undone" }]);
   });
 });
 

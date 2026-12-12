@@ -12,6 +12,7 @@ import {
   breederMarkBred,
   breederPlanBull,
   breederTickFeeding,
+  breederUndoBred,
   breederUndoHeat,
 } from "@/lib/breeder-store";
 import {
@@ -24,7 +25,13 @@ import {
   wipeNote,
 } from "@/lib/office-store";
 import { isDeviceLive } from "@/lib/device-store";
-import { countFeed as countFeedOnShelf, readTank, tickSitterChore } from "@/lib/simple-view";
+import {
+  countFeed as countFeedOnShelf,
+  readTank,
+  takeBackCount,
+  takeBackReading,
+  tickSitterChore,
+} from "@/lib/simple-view";
 import { findUser } from "@/lib/user-store";
 
 /**
@@ -113,7 +120,7 @@ export async function markBred(input: {
   at?: string;
   strawId?: string;
   note?: string;
-}): Promise<BreederActionResult> {
+}): Promise<BreederActionResult & { readonly drew?: boolean }> {
   const who = await breeder();
   if (who === undefined) return { ok: false, error: REFUSED };
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
@@ -127,6 +134,30 @@ export async function markBred(input: {
     at: when(input.at),
     ...(input.strawId === undefined ? {} : { strawId: input.strawId as Ulid }),
     ...(typeof input.note === "string" ? { note: input.note } : {}),
+  });
+  revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
+  refreshOffice();
+  // The id and the straw are what the confirmation's Undo hands back.
+  return result.ok
+    ? { ok: true, id: result.id, drew: result.drew === true }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on "marked bred": takes back a breeding marked a moment ago, and its straw. */
+export async function undoBred(input: {
+  breedingId: string;
+  drew: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.breedingId)) return { ok: false, error: "That breeding is not on file." };
+  const result = await breederUndoBred({
+    propertyId: who.actor.propertyId,
+    deviceId: who.deviceId,
+    by: who.actor.id,
+    breedingId: input.breedingId,
+    drew: input.drew === true,
   });
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");
@@ -369,7 +400,8 @@ export async function addOfficeNote(input: { body: string }): Promise<BreederAct
     new Date(),
   );
   refreshOffice();
-  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+  // The id is what the board's Undo wipes.
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.reason };
 }
 
 export async function wipeOfficeNote(input: {
@@ -469,6 +501,21 @@ export async function countFeed(input: {
     new Date(),
   );
   refreshSimple();
+  return result.ok
+    ? { ok: true, ...(result.id === undefined ? {} : { id: result.id }) }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on a count: the count just entered comes back off, and the one before it stands. */
+export async function undoFeedCount(input: { id: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That count is not on file." };
+  const result = await takeBackCount(
+    { propertyId: who.actor.propertyId, deviceId: who.deviceId, id: input.id },
+    new Date(),
+  );
+  refreshSimple();
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }
 
@@ -492,6 +539,22 @@ export async function logTankReading(input: {
       frost: input.frost === true,
       readBy: await signature(who),
     },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/kiosk/office");
+  return result.ok
+    ? { ok: true, ...(result.id === undefined ? {} : { id: result.id }) }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on a tank reading: the reading just entered comes back off. */
+export async function undoTankReading(input: { id: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That reading is not on file." };
+  const result = await takeBackReading(
+    { propertyId: who.actor.propertyId, deviceId: who.deviceId, id: input.id },
     new Date(),
   );
   refreshSimple();

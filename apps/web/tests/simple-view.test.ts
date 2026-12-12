@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, ChoreTemplate, Property, Task, Ulid } from "@galaxy-farm/core";
 import {
@@ -32,7 +32,8 @@ vi.mock("@/lib/change-stamp", async () => {
   };
 });
 
-const { countFeed, readTank, simpleView, tickSitterChore } = await import("../lib/simple-view.js");
+const { countFeed, readTank, simpleView, takeBackCount, takeBackReading, tickSitterChore } =
+  await import("../lib/simple-view.js");
 
 const MIGRATIONS_DIR = join(process.cwd(), "packages/infrastructure/db/migrations");
 
@@ -335,5 +336,100 @@ describe("the house list", () => {
       ok: false,
       reason: "That job is not on today's list.",
     });
+  });
+});
+
+describe("taking a count or a reading back (decision 99)", () => {
+  const LATER = new Date(NOW.getTime() + 9 * 60_000);
+  const TOO_LATE = new Date(NOW.getTime() + 11 * 60_000);
+  const id = (outcome: { ok: boolean; id?: Ulid }) => outcome.id as Ulid;
+
+  // The store stamps a new row with its own clock, and a reading is timed from that stamp.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("takes back a count this view wrote, and the shelf reads what it did before", async () => {
+    const counted = await countFeed({ ...link, feedTypeId: HAY, quantity: 12 }, NOW, db);
+
+    expect(await takeBackCount({ ...link, id: id(counted) }, LATER, db)).toMatchObject({
+      ok: true,
+    });
+    expect(await counts()).toEqual([]);
+    expect((await simpleView(PROPERTY, LATER, db)).feed).toMatchObject([{ onHand: 20 }]);
+    // A second tap on Undo is the same answer, not an error.
+    expect(await takeBackCount({ ...link, id: id(counted) }, LATER, db)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("leaves a count alone after ten minutes, and one this view did not write", async () => {
+    const counted = await countFeed({ ...link, feedTypeId: HAY, quantity: 12 }, NOW, db);
+    expect(await takeBackCount({ ...link, id: id(counted) }, TOO_LATE, db)).toMatchObject({
+      ok: false,
+      reason: "That count can only be changed on the Feed screen now.",
+    });
+
+    // Fed out on the Feed screen a minute ago: not his to take back.
+    const fed = "01ARZ3NDEKTSV4RRFFQ69G5FN1" as Ulid;
+    await repositoryFor<FeedConsumption>(db, "feedConsumption").save({
+      ...base,
+      id: fed,
+      feedTypeId: HAY,
+      quantity: 2,
+      kind: "extra",
+      usedOn: NOW,
+    } as FeedConsumption);
+    expect((await takeBackCount({ ...link, id: fed }, LATER, db)).ok).toBe(false);
+    // Nor another farm's link.
+    expect(
+      (await takeBackCount({ ...link, propertyId: OTHER, id: id(counted) }, LATER, db)).ok,
+    ).toBe(false);
+    expect(await counts()).toHaveLength(2);
+  });
+
+  it("takes back a reading made by hand, and the tank is owed again", async () => {
+    await db.insert(semenInventory).values({
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FS1",
+      sireName: "Ridgeline",
+      strawsOnHand: 12,
+      canister: "2",
+    } as never);
+    const read = await readTank({ ...link, tank: "", inches: 6.5, frost: false }, NOW, db);
+
+    expect((await takeBackReading({ ...link, id: id(read) }, TOO_LATE, db)).ok).toBe(false);
+    expect((await takeBackReading({ ...link, id: id(read) }, LATER, db)).ok).toBe(true);
+
+    const after = await simpleView(PROPERTY, LATER, db);
+    expect(after.tanks[0]?.level).toBeUndefined();
+    expect(after.due).toMatchObject([{ tank: true }]);
+  });
+
+  it("measures those minutes from when a reading was typed, not the time it says", async () => {
+    // Typed on the tank screen half an hour ago, for noon today: three hours ahead.
+    const typed = {
+      ...base,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FR1" as Ulid,
+      createdAt: new Date(NOW.getTime() - 30 * 60_000),
+      updatedAt: new Date(NOW.getTime() - 30 * 60_000),
+      readOn: new Date(NOW.getTime() + 3 * 3_600_000),
+      inches: 7,
+      frost: false,
+      source: "hand",
+    } as TankReading;
+    await repositoryFor<TankReading>(db, "tankReadings").save(typed);
+
+    expect(await takeBackReading({ ...link, id: typed.id }, NOW, db)).toEqual({
+      ok: false,
+      reason: "That reading can only be changed on the tank screen now.",
+    });
+    expect(
+      (await repositoryFor<TankReading>(db, "tankReadings").findById(typed.id))?.deletedAt,
+    ).toBeUndefined();
   });
 });

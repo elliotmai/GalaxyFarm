@@ -884,7 +884,19 @@ function StrawSire({
       await api.update(entry.id, named as Partial<SemenInventory>);
       setOpenForm(false);
       onJoined();
-      show({ message: `${named.sireName} joined to this cane` });
+      show({
+        message: `${named.sireName} joined to this cane`,
+        action: {
+          label: "Undo",
+          // The cane goes back to the name and the bull it had.
+          onAct: () =>
+            void api.update(entry.id, {
+              sireName: entry.sireName,
+              sireAnimalId: entry.sireAnimalId,
+              sireExternalId: entry.sireExternalId,
+            } as Partial<SemenInventory>),
+        },
+      });
     } finally {
       setBusy(false);
     }
@@ -1297,9 +1309,22 @@ function ProtocolsTab({
   const opened = protocols.find((protocol) => protocol.id === openId);
 
   async function addStep(protocol: SyncProtocol, dayOffset: number, action: string, label: string) {
-    await api.update(protocol.id, {
+    const result = await api.update(protocol.id, {
       steps: [...protocol.steps, { dayOffset, action, label }],
     } as Partial<SyncProtocol>);
+    if (!result.ok) {
+      show({ message: "Could not save that step", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${label} added to ${protocol.name}`,
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void api.update(protocol.id, { steps: protocol.steps } as Partial<SyncProtocol>),
+      },
+    });
   }
 
   async function remove(protocol: SyncProtocol) {

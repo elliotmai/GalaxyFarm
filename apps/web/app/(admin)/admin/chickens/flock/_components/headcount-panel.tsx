@@ -226,6 +226,13 @@ export function RecordChange({
             ? "Change recorded"
             : `${REASON_LABEL[draft.reason]} ${result.value.quantity} — ${chosenFlock?.name} is on ${after}`,
         tone: "success",
+        // A count, a loss or a sale entered by mistake comes straight back off
+        // (POULTRY-R20): a tombstone, which Trash still holds.
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for an entry just written
+          onAct: () => void mutations.remove(result.value.id, "Undone"),
+        },
       });
       // The flock, the reason and the date stay: a bad night is several
       // entries in a row, and re-choosing the coop each time is where an entry

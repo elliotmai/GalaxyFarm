@@ -137,8 +137,13 @@ describe("who may set a group up", () => {
 
   it("shows the page, with its customers' names, to nobody else", async () => {
     // His live link reads the groups.
-    const shown = (await GroupsPage()) as { props: { children: { props: { view: unknown } } } };
-    expect(shown.props.children.props.view).toMatchObject({ customers: [{ id: "c" }] });
+    const shown = (await GroupsPage()) as {
+      props: { children: { props: { view?: unknown; here?: string } }[] };
+    };
+    const [groups, pages] = shown.props.children;
+    expect(groups?.props.view).toMatchObject({ customers: [{ id: "c" }] });
+    // With the way to his other two pages under it (audit G4).
+    expect(pages?.props.here).toBe("/breeder/groups");
     expect(state.redirects).toEqual([]);
 
     state.linkLive = false;

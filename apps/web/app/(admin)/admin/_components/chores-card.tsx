@@ -19,7 +19,7 @@ import {
   type Zone,
 } from "@galaxy-farm/core";
 
-import { toggleChore } from "@/lib/chores";
+import { tickToast, toggleChore } from "@/lib/chores";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
 import { useMutations } from "@/lib/local/mutations";
 import type { FeedType } from "@galaxy-farm/module-feed";
@@ -145,8 +145,9 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
       try {
         // One tap feeds the whole round: every pen still open, or all of them
         // back to open. Pens ticked one at a time on the Feed page keep theirs.
-        const { stops } = roundTargets(round);
+        const { stops, done } = roundTargets(round);
         let failed = false;
+        const written = [];
         for (const stop of stops) {
           const result = await toggleChore(api, {
             entry: stop,
@@ -155,9 +156,12 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
             at: new Date(),
             actorId,
           });
-          if (!result.ok) failed = true;
+          if (result.ok) written.push({ entry: stop, task: result.value });
+          else failed = true;
         }
         if (failed) show({ message: "Could not tick all of that off", tone: "danger" });
+        // Undo puts back the pens this tap changed, and no others.
+        else show(tickToast(api, entry.title, done, written));
       } finally {
         setBusy(undefined);
       }
@@ -180,8 +184,15 @@ export function useChoreSheet(propertyId: Ulid, actorId: Ulid): ChoreSheet {
         show({ message: "Could not tick that off", tone: "danger" });
         return;
       }
-      // Ticking off the egg round opens the egg count.
-      eggHandoff(entry, entry.completedAt !== undefined);
+      // Ticking off the egg round opens the egg count, which has the floor
+      // then; any other tick says so, with Undo.
+      if (!eggHandoff(entry, entry.completedAt !== undefined)) {
+        show(
+          tickToast(api, entry.title, entry.completedAt === undefined, [
+            { entry, task: result.value },
+          ]),
+        );
+      }
     } finally {
       setBusy(undefined);
     }

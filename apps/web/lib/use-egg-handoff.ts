@@ -17,13 +17,17 @@ import { eggEntryHref, isEggCollectionChore } from "@/lib/chores";
  * Call it once the tick has been accepted, with whether the chore was done
  * before: only the way to done counts, so un-ticking a mistaken tick never
  * opens anything, and a refused tick leaves you where you were.
+ *
+ * Answers whether it opened the egg screen: a tick that hands over shows no
+ * toast of its own, because the egg screen has the floor.
  */
-export function useEggHandoff(): (entry: Pick<ChoreEntry, "title">, wasDone: boolean) => void {
+export function useEggHandoff(): (entry: Pick<ChoreEntry, "title">, wasDone: boolean) => boolean {
   const router = useRouter();
   const pathname = usePathname();
 
   return (entry, wasDone) => {
-    if (wasDone || !isEggCollectionChore(entry)) return;
+    if (wasDone || !isEggCollectionChore(entry)) return false;
     router.push(eggEntryHref(pathname ?? undefined));
+    return true;
   };
 }

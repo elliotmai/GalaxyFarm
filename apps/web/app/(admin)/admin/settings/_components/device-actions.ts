@@ -18,7 +18,6 @@ import {
   tombstoneDevice,
   type KioskDevice,
 } from "@/lib/device-store";
-import { clearKioskPin, setKioskPin } from "@/lib/kiosk-pin-store";
 import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 /**
@@ -206,29 +205,4 @@ export async function restoreDeviceAction(id: string): Promise<ActionResult> {
         ? `${device.name} restored, and syncing again shortly.`
         : `${device.name} restored.`,
   };
-}
-
-export async function setKioskPinAction(pin: string): Promise<ActionResult> {
-  const actor = await managingActor();
-  if (actor === undefined) return REFUSED;
-
-  if (!/^\d{4,8}$/.test(pin)) {
-    return { ok: false, error: "The PIN needs to be 4 to 8 digits.", field: "pin" };
-  }
-
-  await setKioskPin(actor.propertyId, pin, new Date());
-  revalidated();
-  return { ok: true, message: "Kiosk PIN set." };
-}
-
-export async function clearKioskPinAction(): Promise<ActionResult> {
-  const actor = await managingActor();
-  if (actor === undefined) return REFUSED;
-
-  // The write half of an Elevated confirmation devices-screen.tsx's client
-  // component already showed before calling clearKioskPinAction.
-  // crud-guard: allow-unconfirmed — confirmed client-side before this runs
-  await clearKioskPin(actor.propertyId, new Date());
-  revalidated();
-  return { ok: true, message: "Kiosk PIN cleared." };
 }

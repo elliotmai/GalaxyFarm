@@ -124,6 +124,33 @@ describe("Dad's link", () => {
     expect(await screen.findByText("Taken back")).toBeTruthy();
   });
 
+  it("keeps the group on screen when a later read fails", async () => {
+    // Each write reads the page again; one of those reads running out of time
+    // must not take her row away.
+    const { rerender } = page();
+    await screen.findByRole("button", { name: "Waller 18" });
+
+    rerender(
+      <ToastProvider>
+        <BreederScreen view={{ ...view, group: undefined, cows: [] } as View} unavailable />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("Could not read the group again")).toBeTruthy();
+    expect(screen.queryByText("Could not load the group")).toBeNull();
+    expect(screen.getByRole("button", { name: "Waller 18" })).toBeTruthy();
+  });
+
+  it("says so when the group could not be read and there is nothing from before", async () => {
+    render(
+      <ToastProvider>
+        <BreederScreen view={view} unavailable />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("Could not load the group")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Waller 18" })).toBeNull();
+  });
+
   it("says nothing about feeding when none is set up", async () => {
     page();
     await screen.findByRole("button", { name: "Waller 18" });

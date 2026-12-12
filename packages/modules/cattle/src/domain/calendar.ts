@@ -18,7 +18,7 @@ import {
   type PregCheckMethod,
 } from "./breeding-record.js";
 import type { CalvingWatchCard } from "./calving-watch.js";
-import { withdrawalEndDate, type HealthRecord } from "./health-record.js";
+import { boosterGiven, withdrawalEndDate, type HealthRecord } from "./health-record.js";
 import type { MedInventory } from "./med-inventory.js";
 import { projectProtocol, type SyncProtocol } from "./sync-protocol.js";
 
@@ -281,12 +281,15 @@ function healthEntries(
       });
     }
 
-    if (record.boosterDueOn !== undefined) {
+    // A dose already given answers its own reminder: the row leaves the day
+    // the next dose is logged, and that record carries the date after it.
+    if (record.boosterDueOn !== undefined && !boosterGiven(record, health)) {
       entries.push({
         id: projectedId("booster_due", HEALTH_RECORDS, record.id),
         kind: "booster_due",
         module: "cattle",
-        title: `${name(record.animalId)} — booster due`,
+        // A vaccine has a booster; a medicine on a schedule has its next dose.
+        title: `${name(record.animalId)} — ${record.type === "vaccination" ? "booster" : "dose"} due`,
         detail: record.product,
         at: record.boosterDueOn,
         allDay: true,

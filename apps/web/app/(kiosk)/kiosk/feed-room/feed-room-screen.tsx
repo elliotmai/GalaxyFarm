@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { PageBody, StatusChip, useToast } from "@galaxy-farm/ui";
@@ -10,6 +10,7 @@ import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
 import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { feedRoomDay, type FeedRoomStop } from "@/lib/feed-room";
 import { feedShelf, shelfAmount, shelfDays } from "@/lib/feed-shelf";
@@ -75,36 +76,55 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
     [feeds, purchases, consumption, plans, animals, flocks, flockAdjustments, today],
   );
 
+  // A pen un-ticked on another screen has to read so here: the tap's own
+  // answer is kept only until the store agrees with it.
+  useEffect(() => {
+    const stored = new Map(
+      times.flatMap((time) => time.stops.map((stop) => [stop.id, stop.done] as const)),
+    );
+    setOverrides((current) => unsettled(current, stored));
+  }, [times]);
+
   const isDone = (stop: FeedRoomStop): boolean => overrides.get(stop.id) ?? stop.done;
 
   function toggle(stop: FeedRoomStop) {
     if (busy.has(stop.id)) return;
-    const done = !isDone(stop);
+    change(stop, !isDone(stop), stop.task?.id, false);
+  }
+
+  /**
+   * Tick or un-tick one pen. `undoing` is the toast's Undo: it says so and
+   * offers nothing further. One toast at a time, as on the chore board
+   * (decision 99).
+   */
+  function change(stop: FeedRoomStop, done: boolean, taskId: string | undefined, undoing: boolean) {
     setBusy((current) => new Set(current).add(stop.id));
     setOverrides((current) => new Map(current).set(stop.id, done));
 
     startTransition(async () => {
       const result = await setKioskChoreDone({
-        ...(stop.task === undefined ? { sourceKey: stop.id } : { taskId: stop.task.id }),
+        ...(taskId === undefined ? { sourceKey: stop.id } : { taskId }),
         day: dayString(today),
         done,
       });
-      setBusy((current) => {
-        const next = new Set(current);
-        // crud-guard: allow-unconfirmed — clears an in-flight id, nothing persisted
-        next.delete(stop.id);
-        return next;
-      });
+      setBusy((current) => new Set([...current].filter((id) => id !== stop.id)));
       if (!result.ok) {
-        setOverrides((current) => {
-          const next = new Map(current);
-          // crud-guard: allow-unconfirmed — puts a render-local tick back, nothing persisted
-          next.delete(stop.id);
-          return next;
-        });
+        // Put the tick back the way it was, and say why.
+        setOverrides((current) => new Map([...current].filter(([id]) => id !== stop.id)));
         show({ message: result.error, tone: "danger" });
         return;
       }
+      const row = result.id ?? taskId;
+      show(
+        undoing
+          ? { message: "Taken back", tone: "success", key: "kiosk-tick" }
+          : {
+              message: `${stop.where}: ${done ? "fed" : "not fed"}`,
+              tone: "success",
+              key: "kiosk-tick",
+              action: { label: "Undo", onAct: () => change(stop, !done, row, true) },
+            },
+      );
       await syncNow();
     });
   }
@@ -149,9 +169,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
               {/* The scoop list: everything for this part of the day. */}
               <div className="bg-panel p-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Scoop in all
-                </h3>
+                <h3 className="text-base font-semibold text-muted">Scoop in all</h3>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {time.totals.map((total) => (
                     <li
@@ -194,7 +212,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                             ? null
                             : stop.groups.map((group) => (
                                 <span key={group.name} className="flex flex-col gap-0.5">
-                                  <span className="text-sm font-semibold text-muted">
+                                  <span className="text-base font-semibold text-muted">
                                     {group.name}
                                     {group.head > 1 ? ` · ${group.head} head` : ""}
                                   </span>
@@ -210,14 +228,14 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                                         <span className="text-muted"> · {line.into}</span>
                                       )}
                                       {line.notes === undefined ? null : (
-                                        <span className="block text-sm text-muted">
+                                        <span className="block text-base text-muted">
                                           {line.notes}
                                         </span>
                                       )}
                                     </span>
                                   ))}
                                   {group.specialNotes === undefined ? null : (
-                                    <span className="text-sm font-semibold text-ink">
+                                    <span className="text-base font-semibold text-ink">
                                       {group.specialNotes}
                                     </span>
                                   )}
@@ -272,9 +290,9 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                       {shelfAmount(line)}
                     </span>
                     {line.overUsed ? (
-                      <span className="text-sm text-muted">More was used than bought</span>
+                      <span className="text-base text-muted">More was used than bought</span>
                     ) : days === undefined || line.onHand <= 0 ? null : (
-                      <span className="text-sm text-muted">{days}</span>
+                      <span className="text-base text-muted">{days}</span>
                     )}
                   </span>
                 </li>

@@ -150,7 +150,24 @@ export function CattleRoadmapScreen({
       realizedAt: at,
     } as Partial<PlannedMating>);
 
-    show({ message: "Bred. The plan is now a breeding record.", tone: "success" });
+    show({
+      message: "Bred. The plan is now a breeding record.",
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () => {
+          // The plan first, so it never points at a breeding that is gone.
+          void plansApi
+            .update(plan.id, {
+              planStatus: plan.planStatus,
+              realizedAs: undefined,
+              realizedAt: undefined,
+            } as Partial<PlannedMating>)
+            // crud-guard: allow-unconfirmed — the Undo on the toast for a breeding just recorded
+            .then(() => breedingsApi.remove(created.value.id, "Undone"));
+        },
+      },
+    });
   }
 
   async function abandon(plan: PlannedMating) {
@@ -160,7 +177,18 @@ export function CattleRoadmapScreen({
       planStatus: "abandoned",
       abandonedReason: "Abandoned from the roadmap",
     } as Partial<PlannedMating>);
-    show({ message: "Plan set aside", tone: "warning" });
+    show({
+      message: "Plan set aside",
+      tone: "warning",
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void plansApi.update(plan.id, {
+            planStatus: plan.planStatus,
+            abandonedReason: plan.abandonedReason,
+          } as Partial<PlannedMating>),
+      },
+    });
   }
 
   async function removeGoal(goal: GeneticGoal) {

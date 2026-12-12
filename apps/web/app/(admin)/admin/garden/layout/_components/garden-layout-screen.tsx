@@ -336,6 +336,11 @@ export function GardenLayoutScreen({
         warning === undefined
           ? `Planted in ${selectedBed.name}`
           : `Recorded against the rotation warning — ${warning.family} was last in ${selectedBed.name} ${formatDate(warning.lastPlantedOn)}`,
+      action: {
+        label: "Undo",
+        // crud-guard: allow-unconfirmed — the Undo on the toast for a row just planted
+        onAct: () => void plantingApi.remove(result.value.id, "Undone"),
+      },
     });
   }, [method, now, plantingApi, selectedBed, show, varietyId, warning]);
 

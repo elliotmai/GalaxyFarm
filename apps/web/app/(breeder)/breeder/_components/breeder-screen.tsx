@@ -4,7 +4,7 @@ import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 
 import {
   Button,
@@ -21,13 +21,15 @@ import {
   markBred,
   planBull,
   tickFeeding,
+  undoBred,
   undoHeat,
 } from "@/app/(breeder)/breeder/_actions";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
 import { TryAgain } from "@/app/_components/keep-last-good";
 import { AfterMount } from "@/lib/device-clock";
+import { useLastGood } from "@/lib/use-last-good";
 
-import { BullPicker } from "./bull-picker";
+import { BullPicker, planBefore } from "./bull-picker";
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
 
 /**
@@ -79,10 +81,35 @@ export function BreederScreen(props: ComponentProps<typeof BreederScreenBody>) {
   );
 }
 
-function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailable: boolean }) {
+function BreederScreenBody({
+  view: latest,
+  unavailable,
+}: {
+  view: BreederView;
+  unavailable: boolean;
+}) {
   const router = useRouter();
   const { show } = useToast();
-  const [pending, start] = useTransition();
+  // A read that failed keeps the group he was working: each write reads the
+  // page again, and one of those reads running out of time must not take the
+  // cows off the screen under his thumb.
+  const view = useLastGood(latest, unavailable);
+  const stale =
+    unavailable && view !== latest ? (
+      <Callout tone="neutral" title="Could not read the group again" actions={<TryAgain />}>
+        This is what was read last.
+      </Callout>
+    ) : null;
+  /**
+   * Writes on their way to the farm and back: every button waits on this and
+   * nothing here reads a transition's `pending`. That flag also covers the
+   * page being read again afterwards, and with a quick Undo two of those reads
+   * overlap: the page was seen in the browser to stay busy for good after the
+   * last answer had landed, one run in several (2026-12-12). A count, because
+   * an Undo can start before the save it follows has answered.
+   */
+  const [writes, setWrites] = useState(0);
+  const saving = writes > 0;
   // One sheet at a time: her heat choices, or the bull list for breeding or planning.
   const [sheet, setSheet] = useState<
     | { readonly kind: "heat"; readonly id: string }
@@ -129,16 +156,21 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
     done: string,
     undo?: (result: R) => (() => Promise<{ ok: boolean; error?: string }>) | undefined,
   ) {
-    start(async () => {
+    // The sheet this write came from, if any: the only one its answer may close.
+    const from = sheet;
+    setWrites((count) => count + 1);
+    void (async () => {
       const result = await action().catch(
         () => ({ ok: false, error: "No signal. Try again in a moment." }) as R,
       );
+      setWrites((count) => count - 1);
       if (!result.ok) {
         show({ message: result.error ?? "That did not save.", tone: "danger" });
         router.refresh();
         return;
       }
-      setSheet(undefined);
+      // An Undo coming back must not close a sheet opened since it was tapped.
+      setSheet((now) => (now === from ? undefined : now));
       const back = undo?.(result);
       show({
         message: done,
@@ -147,8 +179,10 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
           ? {}
           : { action: { label: "Undo", onAct: () => run(back, "Taken back") } }),
       });
-      router.refresh();
-    });
+      // No refresh here: each of these actions revalidates this page, so its
+      // answer already carries the fresh one, and asking again read the whole
+      // group a second time down the server's one database connection.
+    })();
   }
 
   function heat(cow: BreederCow, standing: boolean) {
@@ -164,13 +198,14 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
     document.getElementById("needs-bred")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }
 
-  if (unavailable) {
+  if (unavailable && view === latest) {
     return <Callout tone="danger" title="Could not load the group" actions={<TryAgain />} />;
   }
 
   if (view.group === undefined) {
     return (
       <>
+        {stale}
         <h1 className="text-ink">Breeding group</h1>
         <p className="text-density text-muted">There is no breeding group on right now.</p>
         {/* He can start the next one himself (Eli, 2026-12-10). */}
@@ -188,6 +223,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
 
   return (
     <>
+      {stale}
       <header className="flex flex-col gap-1">
         <h1 className="text-ink">{group.name}</h1>
         <p className="text-density text-muted">
@@ -244,7 +280,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                         <Button
                           variant="primary"
                           className="!min-h-[3.75rem] w-full text-lg"
-                          disabled={pending}
+                          disabled={saving}
                           aria-label={`Bred: ${hot.label}`}
                           onClick={() => setSheet({ kind: "bull", id: hot.id, mode: "breed" })}
                         >
@@ -299,7 +335,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                   <Button
                     variant="primary"
                     className="!min-h-[3.75rem] w-full text-lg"
-                    disabled={pending}
+                    disabled={saving}
                     aria-label={`Bred: ${away.label}`}
                     onClick={() => setSheet({ kind: "bull", id: away.id, mode: "breed" })}
                   >
@@ -405,11 +441,12 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                 </span>
                 <Button
                   variant={feeding.done ? "ghost" : "primary"}
-                  disabled={pending}
+                  disabled={saving}
                   onClick={() =>
                     run(
                       () => tickFeeding({ key: feeding.key, done: !feeding.done }),
                       feeding.done ? "Feeding un-ticked" : "Fed",
+                      () => () => tickFeeding({ key: feeding.key, done: feeding.done }),
                     )
                   }
                 >
@@ -433,24 +470,24 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
             variant="primary"
             block
             className="!min-h-[3.75rem] text-lg"
-            busy={pending}
+            busy={saving}
             onClick={() => heat(sheetCow, true)}
           >
             Seen standing
           </Button>
-          <Button block disabled={pending} onClick={() => heat(sheetCow, false)}>
+          <Button block disabled={saving} onClick={() => heat(sheetCow, false)}>
             Heat patch rubbed
           </Button>
           <Button
             block
-            disabled={pending}
+            disabled={saving}
             onClick={() => setSheet({ kind: "bull", id: sheetCow.id, mode: "breed" })}
           >
             Bred her
           </Button>
           <Button
             block
-            disabled={pending}
+            disabled={saving}
             onClick={() => setSheet({ kind: "bull", id: sheetCow.id, mode: "plan" })}
           >
             {sheetCow.sire === undefined ? "Plan her bull" : "Change her bull"}
@@ -469,7 +506,7 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
             cow={sheetCow}
             tank={view.tank}
             mode={sheet.mode}
-            pending={pending}
+            pending={saving}
             onCancel={() => setSheet(undefined)}
             onSubmit={(choice) =>
               sheet.mode === "plan"
@@ -478,10 +515,22 @@ function BreederScreenBody({ view, unavailable }: { view: BreederView; unavailab
                     choice.strawId === undefined
                       ? `${sheetCow.label}: plan taken off`
                       : `${sheetCow.label}: bull planned`,
+                    () => {
+                      const before = planBefore(sheetCow);
+                      return before === undefined
+                        ? undefined
+                        : () => planBull({ animalId: sheet.id, ...before });
+                    },
                   )
                 : run(
                     () => markBred({ animalId: sheet.id, ...choice }),
                     `${sheetCow.label} marked bred`,
+                    (result) => {
+                      const id = result.ok ? result.id : undefined;
+                      return id === undefined
+                        ? undefined
+                        : () => undoBred({ breedingId: id, drew: result.drew === true });
+                    },
                   )
             }
           />

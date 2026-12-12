@@ -237,8 +237,12 @@ export function CowForm({
 
   async function remove() {
     if (cow === undefined) return;
+    // A cow is a whole animal with her history, so her name is typed to
+    // delete her (§4.5 clause 3). With no tag and no color there is nothing
+    // to type, and the dialog names what goes with her instead.
+    const named = cow.tag !== "No tag" || cow.color !== undefined;
     const ok = await confirm({
-      tier: "standard",
+      tier: named ? "typed" : "elevated",
       recordName: cow.tag === "No tag" ? (cow.color ?? "This cow") : cow.tag,
       entity: "cow",
       dependents:

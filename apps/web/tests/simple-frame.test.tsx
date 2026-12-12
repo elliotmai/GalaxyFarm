@@ -19,6 +19,11 @@ const calls = vi.hoisted(() => ({
   read: [] as { tank: string; inches: number; frost: boolean }[],
   ticked: [] as { id: string; done: boolean }[],
   refuse: undefined as string | undefined,
+  /** The row a write made, as the server names it: what Undo is given. */
+  made: undefined as string | undefined,
+  undone: [] as { what: string; id: string }[],
+  /** When set, a count waits on it: the write is on its way and not yet back. */
+  gate: undefined as Promise<void> | undefined,
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
@@ -27,10 +32,22 @@ vi.mock("@/app/(admin)/admin/settings/_components/view-actions", () => ({
 }));
 vi.mock("@/app/(breeder)/breeder/_actions", () => {
   const answer = () =>
-    calls.refuse === undefined ? { ok: true } : { ok: false, error: calls.refuse };
+    calls.refuse === undefined
+      ? { ok: true, ...(calls.made === undefined ? {} : { id: calls.made }) }
+      : { ok: false, error: calls.refuse };
   return {
+    undoFeedCount: async ({ id }: { id: string }) => {
+      calls.undone.push({ what: "count", id });
+      await calls.gate;
+      return answer();
+    },
+    undoTankReading: async ({ id }: { id: string }) => {
+      calls.undone.push({ what: "reading", id });
+      return answer();
+    },
     countFeed: async (input: { feedTypeId: string; quantity: number }) => {
       calls.counted.push(input);
+      await calls.gate;
       return answer();
     },
     logTankReading: async (input: { tank: string; inches: number; frost: boolean }) => {
@@ -78,6 +95,9 @@ beforeEach(() => {
   calls.read.length = 0;
   calls.ticked.length = 0;
   calls.refuse = undefined;
+  calls.made = undefined;
+  calls.gate = undefined;
+  calls.undone = [];
   // jsdom has no dialog methods; the sheet only needs them to exist.
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -132,6 +152,31 @@ describe("feed on hand", () => {
 
     expect(await screen.findByText("That feed is not on the shelf any more.")).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Count Round bales" })).toBeTruthy();
+  });
+
+  it("holds Save only while the count is on its way, and gives it back after a refusal", async () => {
+    let land = () => {};
+    calls.gate = new Promise<void>((resolve) => (land = resolve));
+    calls.refuse = "That feed is not on the shelf any more.";
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    await userEvent.type(screen.getByLabelText(/How many are there now/), "9");
+    await userEvent.click(screen.getByRole("button", { name: "Save count" }));
+
+    // On its way: Save is busy, and a second tap writes nothing.
+    const save = () => screen.getByRole("button", { name: "Save count" });
+    await vi.waitFor(() => expect(save().getAttribute("aria-busy")).toBe("true"));
+    await userEvent.click(save());
+    expect(calls.counted).toHaveLength(1);
+
+    // Back, and refused: the sheet is his again, whatever the page behind it is doing.
+    land();
+    calls.gate = undefined;
+    await screen.findByText("That feed is not on the shelf any more.");
+    await vi.waitFor(() => expect(save().getAttribute("aria-busy")).toBe("false"));
+    calls.refuse = undefined;
+    await userEvent.click(save());
+    await vi.waitFor(() => expect(calls.counted).toHaveLength(2));
   });
 
   it("says where a feed comes from when none is on file", async () => {
@@ -303,5 +348,123 @@ describe("the row at the foot", () => {
     expect(await screen.findByRole("heading", { name: "Breeding group" })).toBeTruthy();
     expect(screen.getByText("Could not load the feed and the house list")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Feed on hand" })).toBeNull();
+  });
+
+  it("keeps the shelf, and the sheet open over it, when a later read fails", async () => {
+    // Each write reads the page again; on a slow line one of those runs out of time.
+    const { rerender } = page();
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    await userEvent.type(screen.getByLabelText(/How many are there now/), "9");
+
+    rerender(
+      <ToastProvider>
+        <SimpleFrame
+          view={{ feed: [], due: [], holds: [], tanks: [] }}
+          straws={[]}
+          full={false}
+          unavailable
+        >
+          <h1>Breeding group</h1>
+        </SimpleFrame>
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("Could not read the feed and the house list again")).toBeTruthy();
+    expect(screen.queryByText("Could not load the feed and the house list")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Count Round bales" })).toBeTruthy();
+    expect(screen.getByLabelText(/How many are there now/)).toHaveProperty("value", "9");
+    expect(screen.getByRole("button", { name: "Tank" })).toHaveProperty("disabled", false);
+  });
+});
+
+describe("taking a count or a reading back (AI-R30)", () => {
+  beforeEach(() => {
+    calls.made = "01ARZ3NDEKTSV4RRFFQ69G5FN1";
+    calls.undone = [];
+  });
+
+  it("offers Undo on a count, by the row the farm wrote", async () => {
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    const sheet = screen.getByRole("dialog", { name: "Count Round bales" });
+    await userEvent.type(within(sheet).getByLabelText(/How many are there now/), "9");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save count" }));
+    await screen.findByText("Round bales counted: 9 round bales");
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(calls.undone).toEqual([{ what: "count", id: "01ARZ3NDEKTSV4RRFFQ69G5FN1" }]);
+    // It says so, and what was taken back has no Undo of its own.
+    expect(await screen.findByText("Taken back")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("offers Undo on a tank reading", async () => {
+    page({ ...quiet, tanks: [tank] });
+    await userEvent.click(await screen.findByRole("button", { name: "Tank" }));
+    const sheet = screen.getByRole("dialog", { name: "Semen tank" });
+    await userEvent.type(within(sheet).getByLabelText(/Depth today/), "6.5");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save reading" }));
+    await screen.findByText("Semen tank: 6.5 in saved");
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(calls.undone).toEqual([{ what: "reading", id: "01ARZ3NDEKTSV4RRFFQ69G5FN1" }]);
+  });
+
+  it("leaves a sheet opened since Undo was tapped open, with what he typed", async () => {
+    // Seen in the browser (2026-12-12): the Undo coming back closed the tank sheet.
+    page({ ...quiet, tanks: [tank] });
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    const count = screen.getByRole("dialog", { name: "Count Round bales" });
+    await userEvent.type(within(count).getByLabelText(/How many are there now/), "9");
+    await userEvent.click(within(count).getByRole("button", { name: "Save count" }));
+    await screen.findByText("Round bales counted: 9 round bales");
+
+    let land = () => {};
+    calls.gate = new Promise<void>((resolve) => (land = resolve));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tank" }));
+    const sheet = screen.getByRole("dialog", { name: "Semen tank" });
+    await userEvent.type(within(sheet).getByLabelText(/Depth today/), "6.5");
+
+    land();
+    expect(await screen.findByText("Taken back")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Semen tank" })).toBeTruthy();
+    expect(screen.getByLabelText(/Depth today/)).toHaveProperty("value", "6.5");
+    // And the sheet is his to save.
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save reading" }).getAttribute("aria-busy")).toBe(
+        "false",
+      ),
+    );
+  });
+
+  it("offers no Undo when the farm did not say which row it wrote", async () => {
+    calls.made = undefined;
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    const sheet = screen.getByRole("dialog", { name: "Count Round bales" });
+    await userEvent.type(within(sheet).getByLabelText(/How many are there now/), "9");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save count" }));
+
+    await screen.findByText("Round bales counted: 9 round bales");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("says why when the take-back is refused", async () => {
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Count Round bales" }));
+    const sheet = screen.getByRole("dialog", { name: "Count Round bales" });
+    await userEvent.type(within(sheet).getByLabelText(/How many are there now/), "9");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save count" }));
+    await screen.findByText("Round bales counted: 9 round bales");
+
+    calls.refuse = "That count can only be changed on the Feed screen now.";
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(
+      await screen.findByText("That count can only be changed on the Feed screen now."),
+    ).toBeTruthy();
   });
 });

@@ -113,7 +113,7 @@ const SURFACE_LABELS: ReadonlyMap<string, string> = new Map([
   ["/account/requests", "Requests"],
   ["/kiosk", "Kiosks"],
   ["/sitter", "Sitter"],
-  ["/breeder", "Breeder"],
+  ["/breeder", "Breeding"],
 ]);
 
 /** Pages whose way up is not their address's nearest ancestor. */

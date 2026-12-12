@@ -14,7 +14,6 @@ import {
   setBarnStepForKiosk,
   type LogEggsInput,
 } from "@/lib/kiosk-store";
-import { verifyKioskPin } from "@/lib/kiosk-pin-store";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { tickChore } from "@/lib/sitter-store";
 
@@ -134,7 +133,8 @@ async function tickFromKiosk(input: Parameters<typeof setKioskChoreDone>[0]): Pr
 
   revalidatePath("/kiosk/chores");
   revalidatePath("/kiosk/housesitter");
-  return { ok: true };
+  // The stored row: what the tick's Undo un-ticks, whatever the row was derived from.
+  return { ok: true, id: result.taskId };
 }
 
 export async function logKioskEggs(input: LogEggsInput): Promise<KioskResult> {
@@ -225,24 +225,12 @@ export async function setKioskBarnStep(input: {
 }
 
 /**
- * Check the shared kiosk PIN, without ever sending its hash — or its
- * plaintext — to the browser. The Elevated confirm dialog asks "are you
- * sure"; this is the separate, server-verified "prove somebody is really
- * standing here" step in front of the one destructive thing a kiosk can do to
- * itself.
- */
-export async function checkKioskPin(pin: string): Promise<boolean> {
-  const actor = await currentActor();
-  if (actor === undefined) return false;
-  return verifyKioskPin(actor.propertyId, pin);
-}
-
-/**
  * A screen taking itself out of service (spec §4.5: revoking a device is an
- * Elevated, irreversible non-delete). Self-service and PIN-gated rather than
- * routed through `devices.manage`, because the authority to do this is
- * standing in front of the screen, not a capability on the session — the same
- * reasoning that lets a kiosk log eggs without `records.write`.
+ * Elevated, irreversible non-delete). Self-service rather than routed through
+ * `devices.manage`, because the authority to do this is standing in front of
+ * the screen, not a capability on the session: the same reasoning that lets a
+ * kiosk log eggs without `records.write`. No PIN (the owner, 2026-12-10): the
+ * screen asks "are you sure", and pairing again undoes it.
  */
 export async function unpairThisDevice(): Promise<KioskResult> {
   const actor = await currentActor();
@@ -250,8 +238,8 @@ export async function unpairThisDevice(): Promise<KioskResult> {
     return { ok: false, error: "This is not a paired screen." };
   }
 
-  // The write half of an Elevated confirmation, plus a server-verified PIN
-  // when one is set, kiosk-home.tsx's UnpairButton already ran before this.
+  // The write half of the Elevated confirmation kiosk-home.tsx's UnpairButton
+  // already asked.
   // crud-guard: allow-unconfirmed — confirmed client-side before this runs
   await revokeDevice(actor.deviceId as Ulid, new Date());
   // Both halves of being signed in, not just the session: a screen that kept
@@ -261,19 +249,4 @@ export async function unpairThisDevice(): Promise<KioskResult> {
   await forgetDeviceToken();
   await signOut({ redirect: false });
   return { ok: true };
-}
-
-/** Whether this session is even allowed to ask — used to hide the PIN step when there is none set. */
-export async function kioskCapabilities(): Promise<{
-  readonly canMoveAnimals: boolean;
-  readonly canLogEggs: boolean;
-  readonly canCompleteChores: boolean;
-}> {
-  const actor = await currentActor();
-  const now = new Date();
-  return {
-    canMoveAnimals: actor !== undefined && can(actor, "animals.move", now),
-    canLogEggs: actor !== undefined && can(actor, "eggs.log", now),
-    canCompleteChores: actor !== undefined && can(actor, "chores.complete", now),
-  };
 }

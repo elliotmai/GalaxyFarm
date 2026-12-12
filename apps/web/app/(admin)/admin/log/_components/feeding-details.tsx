@@ -24,7 +24,7 @@ import {
   type FeedType,
 } from "@galaxy-farm/module-feed";
 
-import { toggleChore } from "@/lib/chores";
+import { tickToast, toggleChore } from "@/lib/chores";
 import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -104,7 +104,13 @@ export function FeedingDetails({ propertyId, actorId, onSaved }: DetailsProps) {
         at: new Date(),
         actorId,
       });
-      if (!result.ok) show({ message: "Could not tick that off", tone: "danger" });
+      show(
+        result.ok
+          ? tickToast(tasksApi, entry.title, entry.completedAt === undefined, [
+              { entry, task: result.value },
+            ])
+          : { message: "Could not tick that off", tone: "danger" },
+      );
     } finally {
       setTicking(undefined);
     }

@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -127,6 +127,163 @@ describe("ToastProvider", () => {
     expect(screen.queryByText("Animal deleted")).not.toBeInTheDocument();
   });
 
+  it("lets the others go once a tap has taken its toast out from under the pointer", async () => {
+    // No leave comes for a toast removed under the pointer, so the hold it
+    // started used to last for good and the toast beside it never left.
+    const timers = fakeTimers();
+    function Two() {
+      const { show } = useToast();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            show({ message: "Taken back" });
+            show({ message: "Reading saved", action: { label: "Undo", onAct: () => {} } });
+          }}
+        >
+          trigger
+        </button>
+      );
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Two />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "trigger" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(screen.queryByText("Reading saved")).not.toBeInTheDocument();
+    expect(timers.pending()).toHaveLength(1);
+    timers.advance(DEFAULT_TOAST_MS);
+    expect(screen.queryByText("Taken back")).not.toBeInTheDocument();
+  });
+
+  it("holds again when a mouse left on the stack after that tap moves", async () => {
+    // The toast beside the one tapped slides under a mouse that never left.
+    const timers = fakeTimers();
+    function Two() {
+      const { show } = useToast();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            show({ message: "Taken back" });
+            show({ message: "Reading saved", action: { label: "Undo", onAct: () => {} } });
+          }}
+        >
+          trigger
+        </button>
+      );
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Two />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "trigger" }));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    fireEvent.mouseMove(screen.getByText("Taken back"));
+
+    expect(timers.pending()).toHaveLength(0);
+    timers.advance(60_000);
+    expect(screen.getByText("Taken back")).toBeInTheDocument();
+  });
+
+  it("lets the others go when the toast that has the focus is replaced under its key", async () => {
+    // A write's answer arrives while he is on the Undo of the toast it
+    // replaces: no blur comes for a button that is removed.
+    const timers = fakeTimers();
+    let show: (toast: ToastOptions) => void = () => {};
+    function Grab() {
+      show = useToast().show;
+      return null;
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Grab />
+      </ToastProvider>,
+    );
+    act(() => {
+      show({ message: "Weight recorded" });
+      show({ message: "Hay: done", key: "tick", action: { label: "Undo", onAct: () => {} } });
+    });
+    act(() => screen.getByRole("button", { name: "Undo" }).focus());
+    expect(timers.pending()).toHaveLength(0);
+
+    act(() => show({ message: "Taken back", key: "tick" }));
+
+    expect(screen.queryByText("Hay: done")).not.toBeInTheDocument();
+    expect(timers.pending()).toHaveLength(2);
+    timers.advance(DEFAULT_TOAST_MS);
+    expect(screen.queryByText("Weight recorded")).not.toBeInTheDocument();
+  });
+
+  it("keeps holding a replaced toast's neighbors while a pointer is on the stack", async () => {
+    // The pointer's hold is not the focus's to end: its leave still comes.
+    const timers = fakeTimers();
+    let show: (toast: ToastOptions) => void = () => {};
+    function Grab() {
+      show = useToast().show;
+      return null;
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Grab />
+      </ToastProvider>,
+    );
+    act(() => {
+      show({ message: "Weight recorded" });
+      show({ message: "Hay: done", key: "tick", action: { label: "Undo", onAct: () => {} } });
+    });
+    act(() => screen.getByRole("button", { name: "Undo" }).focus());
+    const stack = screen.getByLabelText("Notifications");
+    // jsdom follows no pointer, so the stack is told it is under one.
+    const matches = vi
+      .spyOn(stack, "matches")
+      .mockImplementation((selector: string) => selector === ":hover");
+
+    act(() => show({ message: "Taken back", key: "tick" }));
+    matches.mockRestore();
+
+    expect(timers.pending()).toHaveLength(1);
+    timers.advance(60_000);
+    expect(screen.getByText("Weight recorded")).toBeInTheDocument();
+
+    // The leave, when it comes, lets them go.
+    fireEvent.mouseLeave(stack);
+    timers.advance(DEFAULT_TOAST_MS);
+    expect(screen.queryByText("Weight recorded")).not.toBeInTheDocument();
+  });
+
+  it("keeps holding when the toast replaced is not the one that has the focus", async () => {
+    const timers = fakeTimers();
+    let show: (toast: ToastOptions) => void = () => {};
+    function Grab() {
+      show = useToast().show;
+      return null;
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Grab />
+      </ToastProvider>,
+    );
+    act(() => {
+      show({ message: "Bale counted", action: { label: "Undo", onAct: () => {} } });
+      show({ message: "Hay: done", key: "tick" });
+    });
+    act(() => screen.getByRole("button", { name: "Undo" }).focus());
+
+    act(() => show({ message: "Oats: done", key: "tick" }));
+
+    // Only the new toast runs; the one he is on is still held.
+    expect(timers.pending()).toHaveLength(1);
+    timers.advance(60_000);
+    expect(screen.getByText("Bale counted")).toBeInTheDocument();
+  });
+
   it("goes away on its own when nothing happens", async () => {
     const timers = await raise({ message: "Saved" });
 
@@ -166,6 +323,45 @@ describe("ToastProvider", () => {
     await userEvent.click(screen.getByRole("button", { name: "trigger" }));
 
     expect(screen.getAllByText("Weight recorded")).toHaveLength(2);
+  });
+
+  it("replaces the toast before it when both carry the same key", async () => {
+    // A row of ticks is one toast, not a stack of them: the last tick is the
+    // one Undo takes back.
+    const timers = fakeTimers();
+    function Ticks() {
+      const { show } = useToast();
+      return (
+        <>
+          <button type="button" onClick={() => show({ message: "Water: done", key: "tick" })}>
+            water
+          </button>
+          <button type="button" onClick={() => show({ message: "Hay: done", key: "tick" })}>
+            hay
+          </button>
+          <button type="button" onClick={() => show({ message: "Weight recorded" })}>
+            weight
+          </button>
+        </>
+      );
+    }
+    render(
+      <ToastProvider setTimer={timers.setTimer} clearTimer={timers.clearTimer}>
+        <Ticks />
+      </ToastProvider>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "water" }));
+    await userEvent.click(screen.getByRole("button", { name: "weight" }));
+    await userEvent.click(screen.getByRole("button", { name: "hay" }));
+
+    expect(screen.queryByText("Water: done")).toBeNull();
+    expect(screen.getByText("Hay: done")).toBeInTheDocument();
+    // A toast with no key is nobody's to replace.
+    expect(screen.getByText("Weight recorded")).toBeInTheDocument();
+
+    // The one that was replaced took its clock with it.
+    expect(timers.pending()).toHaveLength(2);
   });
 
   it("refuses to be used outside a provider, rather than silently doing nothing", () => {

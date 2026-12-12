@@ -16,7 +16,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 
-import { buttonClass, EmptyState, PageBody, PageHeader, SkeletonScreen } from "@galaxy-farm/ui";
+import {
+  buttonClass,
+  EmptyState,
+  PageBody,
+  PageHeader,
+  SkeletonScreen,
+  useToast,
+} from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   frostRisk,
@@ -37,6 +44,9 @@ import {
   cattleOwingOfficialTag,
   expiringSoon,
   isExpired,
+  healthRecordSchema,
+  nextDose,
+  type HealthRecord,
   type MedInventory,
 } from "@galaxy-farm/module-cattle";
 import type { ProgramEnrollment, ShowEntry } from "@galaxy-farm/module-business";
@@ -80,7 +90,8 @@ import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
 import { dueLine } from "@/lib/due-list";
-import { useDueList, type DueView } from "@/lib/use-due-list";
+import { useMutations } from "@/lib/local/mutations";
+import { useDueList, type DueView, type PetDose } from "@/lib/use-due-list";
 import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
@@ -439,8 +450,23 @@ const DUE_ROWS = 3;
  * on the semen tank comes back separately, because it leads the whole list.
  * Medicine going out of date is on the due list too and is left to its own row.
  */
-function dueNeeds(due: DueView): { readonly alerts: Need[]; readonly coming: Need[] } {
-  const row = (item: DueView["items"][number]): Need => ({
+function dueNeeds(
+  due: DueView,
+  give: (dose: PetDose) => void,
+): { readonly alerts: Need[]; readonly coming: Need[] } {
+  const row = (item: DueView["items"][number]): Need => {
+    const dose = due.petDose(item);
+    return {
+      ...facts(item),
+      ...(dose === undefined
+        ? { action: "Open", actionLabel: `Open: ${item.title}`, href: due.hrefFor(item) }
+        : // A pet's medicine is logged from the row in one tap, with Undo (PETS-R7).
+          { action: "Given", actionLabel: `Given: ${item.title}`, onAct: () => give(dose) }),
+    };
+  };
+  const facts = (
+    item: DueView["items"][number],
+  ): Pick<Need, "key" | "kind" | "icon" | "title" | "line"> => ({
     key: `due-${item.id}`,
     kind: item.urgent || item.late ? "overdue" : "due",
     icon:
@@ -453,9 +479,6 @@ function dueNeeds(due: DueView): { readonly alerts: Need[]; readonly coming: Nee
             : Syringe,
     title: item.title,
     line: dueLine(item),
-    action: "Open",
-    actionLabel: `Open: ${item.title}`,
-    href: due.hrefFor(item),
   });
 
   const items = due.items.filter((item) => item.kind !== "med_expiration");
@@ -529,7 +552,37 @@ function Today({
     now,
   });
   const hay = useHayProjection(propertyId, now);
-  const due = dueNeeds(useDueList(propertyId, now));
+  const { show } = useToast();
+  const doses = useMutations<HealthRecord>(
+    "healthRecords",
+    "healthRecords",
+    healthRecordSchema,
+    propertyId,
+    actorId,
+  );
+  /** Rows mid-write, so a second tap on "Given" cannot log the dose twice. */
+  const giving = useRef(new Set<string>());
+  /** The dose from last time, given now. The row leaves; Undo takes the dose back. */
+  async function giveDose({ last, name }: PetDose) {
+    if (giving.current.has(last.id)) return;
+    giving.current.add(last.id);
+    const made = await doses.create(nextDose(last, new Date())).catch(() => undefined);
+    giving.current = new Set([...giving.current].filter((id) => id !== last.id));
+    if (made === undefined || !made.ok) {
+      show({ message: "That dose could not be saved. Try again.", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${name}: ${last.product ?? "dose"} given`,
+      tone: "success",
+      action: {
+        label: "Undo",
+        // crud-guard: allow-unconfirmed — the Undo on the toast for a dose just logged
+        onAct: () => void doses.remove(made.value.id, "Undone"),
+      },
+    });
+  }
+  const due = dueNeeds(useDueList(propertyId, now), (dose) => void giveDose(dose));
   const sync = useSync();
   const askSummary = useSettled(asks);
   const needsHeight = useNeedsHeight(asks !== undefined && askSummary === undefined);

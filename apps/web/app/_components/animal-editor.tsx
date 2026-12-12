@@ -157,6 +157,11 @@ export function AnimalEditor({
   const [hornsAtOpen] = useState(draft.horns);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  // A death is asked about once before it saves (decision 99): one stray tap
+  // on "Died" must not be what takes her off the herd. Asked in place, where
+  // the Save button is, so no second dialog opens over an editor in a sheet.
+  const [askingDeath, setAskingDeath] = useState(false);
+  const newDeath = draft.status === "deceased" && animal?.status !== "deceased";
   // Her carrier results: the cattle profile holds them. Only the ones changed here
   // are written, so a result on file that nobody touched is never overwritten.
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
@@ -182,6 +187,7 @@ export function AnimalEditor({
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
     setErrors({});
+    setAskingDeath(false);
   }
 
   async function submit(event: React.FormEvent) {
@@ -242,6 +248,10 @@ export function AnimalEditor({
         ? { diedOn: undefined, causeOfDeath: undefined }
         : {}),
     };
+    if (newDeath && !askingDeath) {
+      setAskingDeath(true);
+      return;
+    }
     setBusy(true);
     const result =
       animal === undefined
@@ -464,10 +474,20 @@ export function AnimalEditor({
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-density">
+        {askingDeath ? (
+          <p role="status" className="w-full text-density text-ink">
+            Record that {draft.name.trim() || draft.tagNumber.trim() || "this cow"} died? Every
+            record stays on her page, and changing where she is puts her back.
+          </p>
+        ) : null}
         <Button type="submit" variant="primary" busy={busy}>
-          {animal === undefined ? "Add her" : "Save"}
+          {askingDeath ? "Record death" : animal === undefined ? "Add her" : "Save"}
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        {askingDeath ? (
+          <Button onClick={() => setAskingDeath(false)}>Go back</Button>
+        ) : (
+          <Button onClick={onCancel}>Cancel</Button>
+        )}
         {children}
       </div>
     </form>

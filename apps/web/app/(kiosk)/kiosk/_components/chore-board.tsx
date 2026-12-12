@@ -48,6 +48,12 @@ import { useEggHandoff } from "@/lib/use-egg-handoff";
  * if the farm refuses it. The overrides that carry that are dropped as soon as
  * the synced store agrees, so the server stays the authority.
  *
+ * Every tick answers at the bottom edge with Undo for ten seconds (decision
+ * 99). One toast at a time: a second tick takes the first one's place, and
+ * the first row is still on the board to tap. Undo un-ticks the rows that tap
+ * wrote and no others, so a pen ticked in the feed room before its round was
+ * ticked here keeps its own time and name.
+ *
  * Ticking off the egg round opens Egg Quick-Entry once the tick has landed,
  * so the count is taken with the basket still in hand, and the egg screen
  * hands back to this board when it is logged. Only on the way to done — and
@@ -62,6 +68,15 @@ import { useEggHandoff } from "@/lib/use-egg-handoff";
  * own timezone (which is what silently shifted a tick onto the wrong day for
  * any farm whose local time isn't close to the server's).
  */
+/** What the server finds a chore by: its stored row, its template, or its derived key. */
+type TickTarget = Pick<
+  Parameters<typeof setKioskChoreDone>[0],
+  "taskId" | "templateId" | "sourceKey"
+>;
+
+/** One toast for ticks, however many are made (see `ToastOptions.key`). */
+const TICK_TOAST = "kiosk-tick";
+
 function dayString(date: Date): string {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0).toISOString();
 }
@@ -170,53 +185,88 @@ export function ChoreBoard({
   function toggle(entry: ChoreEntry) {
     if (busy.has(entry.id)) return;
     const done = entry.completedAt === undefined;
+    // A feeding round is every pen in it still open (or all of them, to
+    // un-tick), each under its own trip id, so the feed room agrees.
+    const round = rounds?.get(entry.id);
+    const stops = round === undefined ? [entry] : roundTargets(round).stops;
+    change(
+      entry,
+      stops.map((stop) => ({
+        ...(stop.taskId === undefined ? {} : { taskId: stop.taskId }),
+        ...(stop.templateId === undefined ? {} : { templateId: stop.templateId }),
+        // A derived feeding trip has neither a row nor a template — its own
+        // id is the key the server re-derives it by.
+        ...(stop.taskId === undefined && stop.templateId === undefined
+          ? { sourceKey: stop.id }
+          : {}),
+      })),
+      done,
+      [entry.id],
+      false,
+    );
+  }
 
+  /**
+   * Tick or un-tick `targets`, with `rows` moving on the board at once.
+   * `undoing` is the toast's Undo: it says so and offers nothing further.
+   */
+  function change(
+    entry: ChoreEntry,
+    targets: readonly TickTarget[],
+    done: boolean,
+    rows: readonly string[],
+    undoing: boolean,
+  ) {
     // The row moves now; the write follows. Waiting for the round trip and
     // the sync pull is a visible pause between the tap and anything happening,
     // and a button that hesitates gets tapped again.
     setBusy((current) => new Set(current).add(entry.id));
-    setOverrides((current) => new Map(current).set(entry.id, done ? new Date() : undefined));
+    setOverrides((current) => {
+      const next = new Map(current);
+      for (const id of rows) next.set(id, done ? new Date() : undefined);
+      return next;
+    });
 
     startTransition(async () => {
-      // A feeding round is every pen in it still open (or all of them, to
-      // un-tick), each under its own trip id, so the feed room agrees.
-      const round = rounds?.get(entry.id);
-      const targets = round === undefined ? [entry] : roundTargets(round).stops;
-      let result: Awaited<ReturnType<typeof setKioskChoreDone>> = { ok: true };
+      let failed: string | undefined;
+      const written: string[] = [];
       for (const target of targets) {
-        const outcome = await setKioskChoreDone({
-          ...(target.taskId === undefined ? {} : { taskId: target.taskId }),
-          ...(target.templateId === undefined ? {} : { templateId: target.templateId }),
-          // A derived feeding trip has neither a row nor a template — its own
-          // id is the key the server re-derives it by.
-          ...(target.taskId === undefined && target.templateId === undefined
-            ? { sourceKey: target.id }
-            : {}),
-          day: dayString(day),
-          done,
-        });
-        if (!outcome.ok) result = outcome;
+        const outcome = await setKioskChoreDone({ ...target, day: dayString(day), done });
+        if (!outcome.ok) failed = outcome.error;
+        else if (outcome.id !== undefined) written.push(outcome.id);
       }
 
-      setBusy((current) => {
-        const next = new Set(current);
-        // crud-guard: allow-unconfirmed — clears an in-flight row id, nothing persisted
-        next.delete(entry.id);
-        return next;
-      });
+      setBusy((current) => new Set([...current].filter((id) => id !== entry.id)));
 
-      if (!result.ok) {
+      if (failed !== undefined) {
         // Put the tick back the way it was, and say why.
-        setOverrides((current) => {
-          const next = new Map(current);
-          // crud-guard: allow-unconfirmed — puts a render-local tick back, nothing persisted
-          next.delete(entry.id);
-          return next;
-        });
-        show({ message: result.error, tone: "danger" });
+        setOverrides((current) => new Map([...current].filter(([id]) => !rows.includes(id))));
+        show({ message: failed, tone: "danger" });
         return;
       }
-      eggHandoff(entry, !done);
+      if (undoing) {
+        show({ message: "Taken back", tone: "success", key: TICK_TOAST });
+      } else if (!eggHandoff(entry, !done)) {
+        // (When the egg screen takes over there is no toast: the row is on
+        // the board to un-tick when it hands back.)
+        show({
+          message: `${entry.title}: ${done ? "done" : "not done"}`,
+          tone: "success",
+          key: TICK_TOAST,
+          action: {
+            label: "Undo",
+            onAct: () =>
+              change(
+                entry,
+                written.map((taskId) => ({ taskId })),
+                !done,
+                // A derived trip comes back from the store under its row's id.
+                [entry.id, ...written],
+                true,
+              ),
+          },
+        });
+      }
       await syncNow();
     });
   }

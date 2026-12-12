@@ -40,9 +40,12 @@ export default async function BreederLayout({ children }: { children: React.Reac
         </div>
       </header>
       {/* Toasts: what he just did is confirmed at the bottom edge, where his
-          thumb is, with Undo (audit G2). */}
+          thumb is, with Undo (audit G2). The room under the last row is for
+          that: at the end of the page the row he taps next (Tank, Groups,
+          Office) clears the confirmation instead of sitting under it for the
+          ten seconds Undo is offered. */}
       <ToastProvider>
-        <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">
+        <main className="mx-auto flex max-w-6xl flex-col gap-density p-density pb-28">
           <SurfaceUp />
           {children}
         </main>

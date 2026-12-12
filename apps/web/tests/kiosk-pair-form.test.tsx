@@ -90,3 +90,52 @@ describe("the code as it reaches the form", () => {
     expect(await screen.findByDisplayValue("ZZ99ZZ")).toBeInTheDocument();
   });
 });
+
+describe("sending the code (audit A28)", () => {
+  it("asks once for two taps, and gives the form back when the farm does not answer", async () => {
+    const { redeemPairingCode } = await import("@/app/(kiosk)/kiosk/pair/_actions");
+    let fail = (_reason: Error) => {};
+    vi.mocked(redeemPairingCode).mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = reject)),
+    );
+    render(<PairForm />);
+    fireEvent.change(await screen.findByLabelText(/pairing code/i), {
+      target: { value: "AB12CD" },
+    });
+    const form = screen.getByRole("button", { name: /pair this screen/i }).closest("form")!;
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(redeemPairingCode).toHaveBeenCalledOnce();
+
+    fail(new Error("Failed to fetch"));
+    expect(
+      await screen.findByText("No answer from the farm. Check the Wi-Fi and try again."),
+    ).toBeInTheDocument();
+    fireEvent.submit(form);
+    expect(redeemPairingCode).toHaveBeenCalledTimes(2);
+  });
+
+  it("says so, and gives the form back, when the session never starts", async () => {
+    // The code is spent and the Wi-Fi drops before the sign-in answers.
+    const { redeemPairingCode } = await import("@/app/(kiosk)/kiosk/pair/_actions");
+    const { signIn } = await import("next-auth/react");
+    vi.mocked(redeemPairingCode).mockResolvedValue({
+      ok: true,
+      token: "made-up",
+      deviceId: "01ARZ3NDEKTSV4RRFFQ69G5FD1",
+    } as never);
+    vi.mocked(signIn).mockRejectedValue(new Error("Failed to fetch"));
+    render(<PairForm />);
+    fireEvent.change(await screen.findByLabelText(/pairing code/i), {
+      target: { value: "AB12CD" },
+    });
+
+    fireEvent.submit(screen.getByRole("button", { name: /pair this screen/i }).closest("form")!);
+
+    expect(await screen.findByText(/could not start its session/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /pair this screen/i })).toBeEnabled();
+    // Not paired, so nothing is kept that says it was.
+    expect(globalThis.localStorage.getItem(DEVICE_ID_STORAGE_KEY)).toBeNull();
+  });
+});

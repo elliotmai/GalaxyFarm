@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import {
   CalendarDots,
   Chalkboard,
@@ -14,16 +14,7 @@ import {
 import type { Icon } from "@phosphor-icons/react";
 import Link from "next/link";
 
-import {
-  Button,
-  Card,
-  Modal,
-  PageBody,
-  StatusChip,
-  TextInput,
-  useConfirmDelete,
-  useToast,
-} from "@galaxy-farm/ui";
+import { Button, Card, PageBody, StatusChip, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 
 import {
   choreProgress,
@@ -39,7 +30,7 @@ import type { EggLog } from "@galaxy-farm/module-poultry";
 import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
-import { checkKioskPin, unpairThisDevice } from "@/app/(kiosk)/kiosk/_actions";
+import { unpairThisDevice } from "@/app/(kiosk)/kiosk/_actions";
 import { useTodayChores } from "@/app/(kiosk)/kiosk/_components/use-today-chores";
 import { feedRoomDay } from "@/lib/feed-room";
 import { feedStatus, penStatus, type BoardStatus } from "@/lib/kiosk-board-status";
@@ -54,12 +45,10 @@ import { KIOSK_BOARDS, type KioskBoardSlug } from "@/lib/kiosk-boards";
  */
 export function KioskHome({
   deviceName,
-  pinSet,
   propertyId,
 }: {
   /** Set only for a paired barn screen — absent for an owner or member browsing `/kiosk` as themselves. */
   readonly deviceName?: string;
-  readonly pinSet: boolean;
   readonly propertyId: Ulid;
 }) {
   const status = useBoardStatus(propertyId);
@@ -109,7 +98,7 @@ export function KioskHome({
 
       {deviceName === undefined ? null : (
         <div className="flex justify-center pt-density">
-          <UnpairButton pinSet={pinSet} />
+          <UnpairButton />
         </div>
       )}
     </PageBody>
@@ -207,19 +196,15 @@ function BoardGlyph({ slug }: { readonly slug: KioskBoardSlug }) {
 /**
  * A screen taking itself out of service (spec §4.5's Elevated tier).
  *
- * Two gates, not one dialog with a PIN box baked in. `useConfirmDelete`
- * answers "do you mean it" — naming the action and its consequence, the same
- * as anywhere else in the app. The PIN is a second, separate step, checked on
- * the server rather than compared against a value this component would have
- * to be holding in the clear (see `checkKioskPin`'s doc comment).
+ * One question, naming the action and what it costs, the same as anywhere
+ * else in the app. No PIN: the owner ruled one out on the barn tablet
+ * (2026-12-10, spec decision 99), and a screen unpaired by mistake is paired
+ * again with a fresh code from Settings.
  */
-function UnpairButton({ pinSet }: { readonly pinSet: boolean }) {
+function UnpairButton() {
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
-  const [pinPrompt, setPinPrompt] = useState(false);
-  const [pin, setPin] = useState("");
-  const [pinError, setPinError] = useState<string | undefined>();
 
   async function begin() {
     const confirmed = await confirmDelete({
@@ -233,15 +218,6 @@ function UnpairButton({ pinSet }: { readonly pinSet: boolean }) {
     });
     if (!confirmed) return;
 
-    if (pinSet) {
-      setPinPrompt(true);
-      return;
-    }
-
-    finish();
-  }
-
-  function finish() {
     startTransition(async () => {
       const result = await unpairThisDevice();
       if (!result.ok) {
@@ -252,44 +228,9 @@ function UnpairButton({ pinSet }: { readonly pinSet: boolean }) {
     });
   }
 
-  async function submitPin() {
-    setPinError(undefined);
-    const correct = await checkKioskPin(pin);
-    if (!correct) {
-      setPinError("That is not the kiosk PIN.");
-      return;
-    }
-    setPinPrompt(false);
-    finish();
-  }
-
   return (
-    <>
-      <Button variant="ghost" disabled={pending} onClick={() => void begin()}>
-        Unpair this screen
-      </Button>
-
-      {pinPrompt ? (
-        <Modal title="Enter the kiosk PIN" onClose={() => setPinPrompt(false)}>
-          <div className="flex flex-col gap-density">
-            <TextInput
-              label="PIN"
-              type="password"
-              inputMode="numeric"
-              autoFocus
-              value={pin}
-              error={pinError}
-              onChange={(event) => setPin(event.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button variant="primary" busy={pending} onClick={() => void submitPin()}>
-                Unpair
-              </Button>
-              <Button onClick={() => setPinPrompt(false)}>Cancel</Button>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
-    </>
+    <Button variant="ghost" disabled={pending} onClick={() => void begin()}>
+      Unpair this screen
+    </Button>
   );
 }

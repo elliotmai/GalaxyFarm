@@ -68,16 +68,13 @@ vi.mock("@/app/(admin)/admin/settings/_components/user-actions", () => ({
 }));
 
 // The Kiosk devices tab sits beside Branding too, and reaches `kioskDevices`
-// and `kioskPins` through server actions — the same reason `user-actions` is
-// mocked above.
+// through server actions — the same reason `user-actions` is mocked above.
 vi.mock("@/app/(admin)/admin/settings/_components/device-actions", () => ({
   addDevice: async () => ({ ok: true, message: "" }),
   renameDeviceAction: async () => ({ ok: true, message: "" }),
   lockDeviceAction: async () => ({ ok: true, message: "" }),
   reissueDeviceAction: async () => ({ ok: true, message: "" }),
   revokeDeviceAction: async () => ({ ok: true, message: "" }),
-  setKioskPinAction: async () => ({ ok: true, message: "" }),
-  clearKioskPinAction: async () => ({ ok: true, message: "" }),
 }));
 
 // The Connected apps tab, too: its actions reach `api_tokens` on the server.

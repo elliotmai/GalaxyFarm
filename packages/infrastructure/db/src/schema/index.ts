@@ -2049,21 +2049,16 @@ export const breederLinks = pgTable(
 );
 
 /**
- * The shared PIN a kiosk screen asks for beyond its whitelist (spec §4.3,
- * §4.4, §4.5 tier "Elevated").
+ * The shared kiosk PIN, no longer used.
  *
- * One row per property, not per device: it is a "someone is really standing
- * here" latch, the same code the whole household uses, not a credential that
- * identifies who. It never widens what a `kiosk`-role session may do — §4.3's
- * grant table has no PIN-gated branch — it only gates the one Elevated action
- * a screen can take on itself (unpairing). Hashed with scrypt like a password,
- * not SHA-256 like a token: a human chooses this one, so it *is* the kind of
- * secret a dictionary attack is worth being resistant to.
+ * The owner ruled a PIN out on the barn tablet (2026-12-10, spec decision
+ * 99), so nothing reads or writes this table any more. It stays declared so
+ * the table in the database still has a definition here, and no migration
+ * drops it: a row an owner once set is theirs to keep.
  *
  * Deliberately outside `allTables`. It is not a synced entity, has no domain
- * schema, and is never handed a `Repository` — `schema-conformance.test.ts`
- * and `sync/entities.ts` both walk `allTables`, and this row must never appear
- * in either: the hash must not be a column a device could ever be sent.
+ * schema, and is never handed a `Repository`: the hash must not be a column
+ * a device could ever be sent.
  */
 export const kioskPins = pgTable("kiosk_pins", {
   propertyId: text("property_id").primaryKey(),

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
 
+import { BreederPages } from "@/app/(breeder)/breeder/_components/breeder-pages";
 import { GroupsScreen } from "@/app/(breeder)/breeder/groups/groups-screen";
 import { currentActor } from "@/lib/auth";
 import { breederGroups, EMPTY_BREEDER_GROUPS } from "@/lib/breeder-groups";
@@ -44,6 +45,7 @@ export default async function BreederGroupsPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-density">
       <GroupsScreen view={view} unavailable={unavailable} />
+      <BreederPages here="/breeder/groups" />
     </div>
   );
 }

@@ -100,8 +100,8 @@ export async function heldDeviceToken(): Promise<string | undefined> {
 export async function forgetDeviceToken(): Promise<void> {
   const jar = await cookies();
   // The device row this token names is untouched — taking a screen out of
-  // service is `revokeDevice`, which carries the Elevated confirmation and the
-  // PIN §4.5 asks for. This drops a cookie on one screen.
+  // service is `revokeDevice`, which carries the Elevated confirmation. This
+  // drops a cookie on one screen.
   // crud-guard: allow-unconfirmed — a cookie on one device, not a record
   jar.delete({ name: DEVICE_TOKEN_COOKIE, path: COOKIE_PATH });
 }

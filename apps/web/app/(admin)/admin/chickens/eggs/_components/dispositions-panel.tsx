@@ -368,6 +368,11 @@ export function DispositionsPanel({
       show({
         message: `${KIND_LABEL[draft.kind]} — ${result.value.quantity} eggs`,
         tone: "success",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for an entry just written
+          onAct: () => void mutations.remove(result.value.id, "Undone"),
+        },
       });
       // The kind and the date stay: a dozen to the neighbor is usually
       // followed by a dozen to somebody else.

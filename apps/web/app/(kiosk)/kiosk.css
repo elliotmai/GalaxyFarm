@@ -253,7 +253,8 @@
 .gf-kiosk-day__sub {
   color: var(--gf-muted);
   font-family: var(--gf-font-ui);
-  font-size: 0.7em;
+  /* Never under 16px on a board read from across the barn (audit C5). */
+  font-size: max(16px, 0.7em);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;

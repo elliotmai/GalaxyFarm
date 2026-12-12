@@ -60,7 +60,7 @@ const barnTv = {
 const devices = (props: { devices: readonly Device[]; unavailable?: boolean }) => (
   <ToastProvider>
     <ConfirmProvider>
-      <DevicesScreen propertyId={PROPERTY} deleted={[]} pinSet={false} {...props} />
+      <DevicesScreen propertyId={PROPERTY} deleted={[]} {...props} />
     </ConfirmProvider>
   </ToastProvider>
 );
@@ -72,8 +72,6 @@ describe("Settings > Devices when the database cannot be reached", () => {
 
     expect(screen.getByText("Could not load the barn screens")).toBeTruthy();
     expect(screen.queryByText("No screens yet")).toBeNull();
-    // "Set a PIN" would say none is set.
-    expect(screen.queryByLabelText("Set a PIN")).toBeNull();
 
     const add = screen.getByRole("button", { name: "Add screen" });
     expect(add).toHaveProperty("disabled", true);

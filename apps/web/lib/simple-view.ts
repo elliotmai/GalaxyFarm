@@ -15,6 +15,7 @@ import {
   tankReadingSchema,
   tankStates,
   type TankAlert,
+  type TankReading,
 } from "@galaxy-farm/module-cattle";
 import {
   feedConsumptionSchema,
@@ -39,7 +40,7 @@ import { database } from "@/lib/credential-store";
 import { dueLine, farmDueList, tankRule } from "@/lib/due-list";
 import { feedShelf, type FeedShelfLine } from "@/lib/feed-shelf";
 import { loadDueSources } from "@/lib/reminder-job";
-import { writeRecords } from "@/lib/server-write";
+import { tombstoned, writeRecords } from "@/lib/server-write";
 import { sitterView } from "@/lib/sitter-store";
 import { propertyFor } from "@/lib/weather-service";
 
@@ -342,6 +343,85 @@ export async function readTank(
     now,
   );
   return outcome.ok ? { ok: true, id: record.id } : { ok: false, reason: outcome.error };
+}
+
+/** How long a count or a reading entered here can be taken back here. */
+const TAKE_BACK_MS = 10 * 60_000;
+
+/**
+ * The Undo behind a count (decision 99): only a count this view wrote, and
+ * only for a few minutes. After that the Feed screen is where it is changed.
+ */
+export async function takeBackCount(
+  input: Writer & { readonly id: Ulid },
+  now: Date,
+  db: Database = database(),
+): Promise<SimpleOutcome> {
+  const count = await repositoryFor<FeedConsumption>(db, "feedConsumption").findById(input.id);
+  if (
+    count === undefined ||
+    count.propertyId !== input.propertyId ||
+    count.notes !== COUNT_NOTE ||
+    now.getTime() - new Date(count.usedOn).getTime() > TAKE_BACK_MS
+  ) {
+    return { ok: false, reason: "That count can only be changed on the Feed screen now." };
+  }
+  // Already taken back (a second tap): the same answer as the first.
+  if (count.deletedAt !== undefined) return { ok: true, id: count.id };
+  const outcome = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [
+      {
+        entity: "feedConsumption",
+        operation: "delete",
+        recordId: count.id,
+        before: count,
+        after: tombstoned(count, input.deviceId, "Taken back on the simple view", now),
+      },
+    ],
+    now,
+  );
+  return outcome.ok ? { ok: true, id: count.id } : { ok: false, reason: outcome.error };
+}
+
+/**
+ * The Undo behind a tank reading: only one read by hand, typed in a few
+ * minutes ago. The window runs from when it was typed, not from the time it
+ * says it was read, which the tank screen sets to noon of a chosen day.
+ */
+export async function takeBackReading(
+  input: Writer & { readonly id: Ulid },
+  now: Date,
+  db: Database = database(),
+): Promise<SimpleOutcome> {
+  const reading = await repositoryFor<TankReading>(db, "tankReadings").findById(input.id);
+  if (
+    reading === undefined ||
+    reading.propertyId !== input.propertyId ||
+    reading.source !== "hand" ||
+    now.getTime() - new Date(reading.createdAt).getTime() > TAKE_BACK_MS
+  ) {
+    return { ok: false, reason: "That reading can only be changed on the tank screen now." };
+  }
+  if (reading.deletedAt !== undefined) return { ok: true, id: reading.id };
+  const outcome = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [
+      {
+        entity: "tankReadings",
+        operation: "delete",
+        recordId: reading.id,
+        before: reading,
+        after: tombstoned(reading, input.deviceId, "Taken back on the simple view", now),
+      },
+    ],
+    now,
+  );
+  return outcome.ok ? { ok: true, id: reading.id } : { ok: false, reason: outcome.error };
 }
 
 /**

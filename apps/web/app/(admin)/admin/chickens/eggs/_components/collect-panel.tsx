@@ -131,12 +131,17 @@ export function CollectPanel({
       }
       const noted = describeCondition(result.value);
 
-      // No undo on this toast, deliberately. Undoing a create means deleting
-      // the record, and §4.5 clause 3 does not have an exception for a delete
-      // somebody meant — it is one tap away on the Log tab, with a dialog.
+      // Undo takes back the count this tap wrote (POULTRY-R20, decision 99):
+      // a tombstone, which Trash still holds. Deleting an older collection is
+      // on the Log tab, with its dialog.
       show({
         message: `${total} egg${total === 1 ? "" : "s"} logged${chosenFlock === undefined ? "" : ` — ${chosenFlock.name}`}${noted === undefined ? "" : `. ${noted}.`}`,
         tone: "success",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for a count just logged
+          onAct: () => void mutations.remove(result.value.id, "Undone"),
+        },
       });
       startOver();
       // The date stays. Entering yesterday's basket is usually followed by

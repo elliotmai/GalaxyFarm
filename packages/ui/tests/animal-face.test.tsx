@@ -350,3 +350,31 @@ describe("coat and tag tones", () => {
     });
   }
 });
+
+describe("the number on her face (audit C5)", () => {
+  it("is set at 12px or more at every size, never a made-up smaller one", () => {
+    for (const size of ["sm", "md", "lg"] as const) {
+      const { container, unmount } = render(
+        <AnimalFace name="Juno" size={size} tag={{ number: "6001A", color: "yellow" }} />,
+      );
+      const panel = screen.getByText("6001A").parentElement as HTMLElement;
+      expect(panel.className).toMatch(/\btext-(xs|sm)\b/);
+      expect(container.innerHTML).not.toMatch(/text-\[\d/);
+      unmount();
+    }
+  });
+
+  it("lets a long number hang past the small face instead of shrinking or cutting it", () => {
+    const { rerender } = render(
+      <AnimalFace name="Juno" size="sm" tag={{ number: "6001A", color: "yellow" }} />,
+    );
+    expect(screen.getByRole("img", { name: "Juno" }).className).not.toContain("overflow-hidden");
+    expect(screen.getByText("6001A").closest("[data-tag-shape]")?.className).toContain("w-max");
+
+    // A short number, and any number on a bigger face, stays inside the square.
+    rerender(<AnimalFace name="Juno" size="sm" tag={{ number: "75", color: "green" }} />);
+    expect(screen.getByRole("img", { name: "Juno" }).className).toContain("overflow-hidden");
+    rerender(<AnimalFace name="Juno" size="md" tag={{ number: "6001A", color: "yellow" }} />);
+    expect(screen.getByRole("img", { name: "Juno" }).className).toContain("overflow-hidden");
+  });
+});

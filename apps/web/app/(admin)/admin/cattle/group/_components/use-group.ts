@@ -262,6 +262,12 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     );
   }
 
+  /** What `admit` changed: the cows it put on the drop-off, and each status it moved. */
+  interface Admitted {
+    readonly made: readonly Ulid[];
+    readonly was: readonly { readonly id: Ulid; readonly status: Animal["status"] }[];
+  }
+
   /**
    * Put cows on a drop-off as they come off the trailer: picked from this
    * owner's herd (the same animal again), or new cows of theirs just added.
@@ -272,15 +278,19 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     drop: GroupDropOff,
     returning: readonly Ulid[] = [],
     added: readonly Ulid[] = [],
-  ): Promise<number> {
+  ): Promise<Admitted> {
     const made: Ulid[] = [];
+    const was: { id: Ulid; status: Animal["status"] }[] = [];
     const boarding = new Set<Ulid>();
     // Picked from this owner's cattle on file: the same animal again, so her
     // heats, breedings and calvings stay one history across the years.
     for (const id of returning) {
       const known = animals.records.find((animal) => animal.id === id);
       if (known === undefined || known.ownerId !== drop.ownerId) continue;
-      if (known.status !== "boarding") await animalApi.update(known.id, { status: "boarding" });
+      if (known.status !== "boarding") {
+        was.push({ id: known.id, status: known.status });
+        await animalApi.update(known.id, { status: "boarding" });
+      }
       boarding.add(known.id);
       if (!drop.animalIds.includes(known.id) && !made.includes(known.id)) made.push(known.id);
     }
@@ -297,7 +307,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
         boarding,
       );
     }
-    return made.length;
+    return { made, was };
   }
 
   /**
@@ -521,6 +531,26 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     },
 
     /**
+     * The Undo on "came for <owner>" (decision 99): the cows just added come
+     * back off the drop-off, each with the status she had. `drop` is the
+     * drop-off as it was before they were added.
+     */
+    async undoReturning(drop: GroupDropOff, added: Admitted) {
+      for (const cow of added.was) await animalApi.update(cow.id, { status: cow.status });
+      const off = new Set(added.made);
+      const animalIds = drop.animalIds.filter((id) => !off.has(id));
+      await dropApi.update(drop.id, { animalIds });
+      if (group !== undefined) {
+        await keepPlanCurrent(
+          group,
+          withDrop({ ...drop, animalIds }),
+          new Set(),
+          new Set([...added.made, ...added.was.map((cow) => cow.id)]),
+        );
+      }
+    },
+
+    /**
      * A cow of theirs not in their herd yet, identified at the trailer: color
      * is required, tags and marks if there are any (spec decision 69).
      */
@@ -695,11 +725,23 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
      * day, and their cows, never here, are recorded as at home.
      */
     async finishVisit(drop: GroupDropOff, on: Date) {
+      const went: Ulid[] = [];
       for (const id of withCalves(drop, drop.animalIds)) {
         const animal = animals.records.find((candidate) => candidate.id === id);
-        if (animal?.status === "expected") await animalApi.update(id, { status: "departed" });
+        if (animal?.status === "expected") {
+          await animalApi.update(id, { status: "departed" });
+          went.push(id);
+        }
       }
-      return dropApi.update(drop.id, { pickedUpOn: on });
+      await dropApi.update(drop.id, { pickedUpOn: on });
+      // The cows this closed, which is what the Undo opens again.
+      return went;
+    },
+
+    /** The Undo on "breeding day done": the visit is open again and its cows expected. */
+    async undoFinishVisit(drop: GroupDropOff, went: readonly Ulid[]) {
+      for (const id of went) await animalApi.update(id, { status: "expected" });
+      return dropApi.update(drop.id, { pickedUpOn: undefined });
     },
 
     /** One of ours, in or out of the group. */

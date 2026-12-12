@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import { AnimalFace, HalterSwatch, PageBody, faceOf, useToast } from "@galaxy-farm/ui";
@@ -15,6 +15,7 @@ import {
 
 import { setKioskBarnStep } from "@/app/(kiosk)/kiosk/_actions";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
 import { useRecords } from "@/lib/local/use-records";
@@ -90,14 +91,33 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const rows = useMemo(() => rowsFor(calves), [calves]);
   const parts = [now, ...BARN_PARTS.filter((part) => part !== now)];
 
+  // A step un-ticked on another screen has to read so here: the tap's own
+  // answer is kept only until the store agrees with it.
+  useEffect(() => {
+    const stored = new Map(
+      calves.flatMap((calf) =>
+        calf.steps.map((step) => [`${calf.enrollment.id}:${step.key}`, calf.ticked.has(step.key)]),
+      ),
+    );
+    setOverrides((current) => unsettled(current, stored));
+  }, [calves]);
+
   const cellId = (calf: ShowCalf, key: string) => `${calf.enrollment.id}:${key}`;
   const isDone = (calf: ShowCalf, key: string) =>
     overrides.get(cellId(calf, key)) ?? calf.ticked.has(key);
 
   function toggle(calf: ShowCalf, key: string) {
+    if (busy.has(cellId(calf, key))) return;
+    change(calf, key, !isDone(calf, key), false);
+  }
+
+  /**
+   * Tick or un-tick one step for one calf. `undoing` is the toast's Undo: it
+   * says so and offers nothing further. One toast at a time, as on the chore
+   * board (decision 99).
+   */
+  function change(calf: ShowCalf, key: string, done: boolean, undoing: boolean) {
     const id = cellId(calf, key);
-    if (busy.has(id)) return;
-    const done = !isDone(calf, key);
     setBusy((current) => new Set(current).add(id));
     setOverrides((current) => new Map(current).set(id, done));
 
@@ -108,22 +128,24 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
         day: dayString(today),
         done,
       });
-      setBusy((current) => {
-        const next = new Set(current);
-        // crud-guard: allow-unconfirmed — clears an in-flight id, nothing persisted
-        next.delete(id);
-        return next;
-      });
+      setBusy((current) => new Set([...current].filter((other) => other !== id)));
       if (!result.ok) {
-        setOverrides((current) => {
-          const next = new Map(current);
-          // crud-guard: allow-unconfirmed — puts a render-local tick back, nothing persisted
-          next.delete(id);
-          return next;
-        });
+        // Put the tick back the way it was, and say why.
+        setOverrides((current) => new Map([...current].filter(([other]) => other !== id)));
         show({ message: result.error, tone: "danger" });
         return;
       }
+      const step = calf.steps.find((candidate) => candidate.key === key)?.label ?? key;
+      show(
+        undoing
+          ? { message: "Taken back", tone: "success", key: "kiosk-tick" }
+          : {
+              message: `${calf.label}: ${step} ${done ? "done" : "not done"}`,
+              tone: "success",
+              key: "kiosk-tick",
+              action: { label: "Undo", onAct: () => change(calf, key, !done, true) },
+            },
+      );
       await syncNow();
     });
   }
@@ -183,7 +205,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                           {calf.label}
                         </span>
                       </span>
-                      <span className="text-sm font-normal text-muted">
+                      <span className="text-base font-normal text-muted">
                         {calf.owner} · day {calf.day}
                       </span>
                     </span>
@@ -206,7 +228,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                     >
                       {BARN_PART_LABELS[part]}
                       {part === now ? (
-                        <span className="ml-2 text-sm font-semibold text-action">Now</span>
+                        <span className="ml-2 text-base font-semibold text-action">Now</span>
                       ) : null}
                     </th>
                   </tr>
@@ -249,12 +271,12 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
                               </span>
                               <span className="flex min-w-0 flex-1 flex-col">
                                 {own === undefined ? null : (
-                                  <span className="text-sm font-semibold leading-tight text-ink">
+                                  <span className="text-base font-semibold leading-tight text-ink">
                                     {own}
                                   </span>
                                 )}
                                 {/* A word as well as the tick, for sun on the screen. */}
-                                <span className={`text-sm ${done ? "text-calm" : "text-muted"}`}>
+                                <span className={`text-base ${done ? "text-calm" : "text-muted"}`}>
                                   {done ? "Done" : "To do"}
                                 </span>
                               </span>

@@ -186,24 +186,8 @@ describe("Typed tier", () => {
   });
 });
 
-describe("Elevated tier on a kiosk", () => {
-  const gated = request({ tier: "elevated", pin: "2468" });
-
-  it("disables confirm until the PIN matches", async () => {
-    render(<ConfirmDialog request={gated} onConfirm={vi.fn()} onCancel={vi.fn()} />);
-    const confirmButton = screen.getByRole("button", { name: "Delete" });
-
-    expect(confirmButton).toBeDisabled();
-
-    await userEvent.type(screen.getByLabelText("Enter PIN"), "1111");
-    expect(confirmButton).toBeDisabled();
-
-    await userEvent.clear(screen.getByLabelText("Enter PIN"));
-    await userEvent.type(screen.getByLabelText("Enter PIN"), "2468");
-    expect(confirmButton).toBeEnabled();
-  });
-
-  it("does not ask for a PIN when the surface is not a kiosk", () => {
+describe("Elevated tier", () => {
+  it("asks nothing more than the dialog itself: there is no PIN on any surface", () => {
     render(
       <ConfirmDialog
         request={request({ tier: "elevated" })}
@@ -240,17 +224,5 @@ describe("requests too weak to satisfy the clause", () => {
         />,
       ),
     ).toThrow(/at least Elevated/);
-  });
-
-  it("refuses an empty PIN gate", () => {
-    expect(() =>
-      render(
-        <ConfirmDialog
-          request={request({ tier: "elevated", pin: "" })}
-          onConfirm={vi.fn()}
-          onCancel={vi.fn()}
-        />,
-      ),
-    ).toThrow(/non-empty PIN/);
   });
 });

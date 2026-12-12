@@ -181,7 +181,7 @@ export function EggsBoardScreen({
           {/* No flock yet (Eli, 2026-12-07): the eggs are still saved, unassigned,
               and a flock is picked for them later in the admin app. */}
           {activeFlocks.length === 0 ? (
-            <p className="text-sm text-muted">No flock yet. These eggs are saved unassigned.</p>
+            <p className="text-base text-muted">No flock yet. These eggs are saved unassigned.</p>
           ) : null}
           {activeFlocks.length > 1 ? (
             <Select

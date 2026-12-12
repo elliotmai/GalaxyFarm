@@ -5,11 +5,13 @@ import { quantity, startOfDay, type Ulid } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   boosterDue,
+  boosterGiven,
   healthHistoryFor,
   healthRecordSchema,
   isClearForSale,
   isUnderWithdrawal,
   needsProduct,
+  nextDose,
   withdrawalEndDate,
   type HealthRecord,
 } from "../src/domain/health-record.js";
@@ -546,5 +548,120 @@ describe("weightRecordSchema", () => {
 
   it("accepts a real weight", () => {
     expect(weightRecordSchema.safeParse(weight()).success).toBe(true);
+  });
+});
+
+describe("boosterGiven: the next dose answers the reminder (decision 99)", () => {
+  const first = health({
+    id: id(20),
+    type: "treatment",
+    product: "Heartworm chew",
+    date: new Date("2026-08-01T00:00:00Z"),
+    boosterDueOn: new Date("2026-08-31T00:00:00Z"),
+    withdrawalDays: undefined,
+  });
+  const later = (over: Partial<HealthRecord>) =>
+    health({
+      id: id(21),
+      type: "treatment",
+      product: "Heartworm chew",
+      date: new Date("2026-08-28T00:00:00Z"),
+      withdrawalDays: undefined,
+      ...over,
+    });
+
+  it("counts a dose given a few days early", () => {
+    expect(boosterGiven(first, [first, later({})])).toBe(true);
+    expect(boosterDue([first, later({})], new Date("2026-09-05"), 7)).toEqual([]);
+  });
+
+  it("reads the product as people type it: case and stray spaces aside", () => {
+    expect(boosterGiven(first, [first, later({ product: " heartworm CHEW " })])).toBe(true);
+  });
+
+  it("does not count an earlier dose, another animal's, another product or a deleted one", () => {
+    expect(boosterGiven(first, [first])).toBe(false);
+    expect(boosterGiven(first, [first, later({ date: new Date("2026-07-01T00:00:00Z") })])).toBe(
+      false,
+    );
+    // The same chew logged nine days in, for something else: nearer the
+    // first dose than the day the next was due, so the reminder stays.
+    expect(boosterGiven(first, [first, later({ date: new Date("2026-08-10T00:00:00Z") })])).toBe(
+      false,
+    );
+    expect(
+      boosterDue(
+        [first, later({ date: new Date("2026-08-10T00:00:00Z") })],
+        new Date("2026-09-05"),
+        7,
+      ),
+    ).toHaveLength(1);
+    expect(boosterGiven(first, [first, later({ animalId: id(3) })])).toBe(false);
+    expect(boosterGiven(first, [first, later({ product: "Flea drops" })])).toBe(false);
+    expect(boosterGiven(first, [first, later({ deletedAt: AT })])).toBe(false);
+  });
+
+  it("with no product written down, goes by the kind of record", () => {
+    const bare = { ...first, product: undefined };
+    expect(boosterGiven(bare, [bare, later({ product: undefined })])).toBe(true);
+    expect(boosterGiven(bare, [bare, later({ product: undefined, type: "deworming" })])).toBe(
+      false,
+    );
+    expect(
+      boosterGiven(bare, [
+        bare,
+        later({ product: undefined, date: new Date("2026-08-10T00:00:00Z") }),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("nextDose: today's date and the product from last time (PETS-R7)", () => {
+  const last = health({
+    id: id(30),
+    type: "deworming",
+    product: "Panacur",
+    dose: quantity(2, "ml"),
+    route: "oral",
+    date: new Date("2026-08-01T12:00:00Z"),
+    boosterDueOn: new Date("2026-08-31T12:00:00Z"),
+    withdrawalDays: 0,
+    lotNumber: "L-1",
+    notes: "Took it in cheese",
+    administeredBy: "Sam",
+  });
+  const at = new Date("2026-09-02T14:30:00Z");
+
+  it("copies who it is for and what was given, and nothing about that one dose", () => {
+    expect(nextDose(last, at)).toEqual({
+      animalId: last.animalId,
+      type: "deworming",
+      date: at,
+      product: "Panacur",
+      dose: quantity(2, "ml"),
+      route: "oral",
+      withdrawalDays: 0,
+      boosterDueOn: new Date("2026-10-02T14:30:00Z"),
+    });
+  });
+
+  it("sets the dose after it as far ahead as the last one was", () => {
+    const weekly = { ...last, boosterDueOn: new Date("2026-08-08T12:00:00Z") };
+    expect(nextDose(weekly, at).boosterDueOn).toEqual(new Date("2026-09-09T14:30:00Z"));
+  });
+
+  it("sets no next date when the last dose had none, and is a record the schema takes", () => {
+    const { boosterDueOn: _due, ...once } = last;
+    const next = nextDose(once, at);
+    expect(next).not.toHaveProperty("boosterDueOn");
+    expect(
+      healthRecordSchema.safeParse({
+        ...next,
+        id: id(31),
+        propertyId: id(0),
+        createdAt: at,
+        updatedAt: at,
+      }).success,
+    ).toBe(true);
   });
 });

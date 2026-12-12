@@ -48,17 +48,28 @@ export function PairForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // A second tap while the first is on its way would spend the code twice (audit A28).
+    if (busy) return;
     setBusy(true);
     setError(undefined);
 
-    const redeemed = await redeemPairingCode(code);
+    // No answer at all, where the Wi-Fi dropped between the tap and the farm,
+    // is said and the form given back, not left busy.
+    const redeemed = await redeemPairingCode(code).catch(() => ({
+      ok: false as const,
+      error: "No answer from the farm. Check the Wi-Fi and try again.",
+    }));
     if (!redeemed.ok) {
       setError(redeemed.error);
       setBusy(false);
       return;
     }
 
-    const result = await signIn("kiosk-device", { token: redeemed.token, redirect: false });
+    // The code is spent by now, so a sign-in that never answers is said the
+    // same way as one that is refused: a fresh code is what gets past it.
+    const result = await signIn("kiosk-device", { token: redeemed.token, redirect: false }).catch(
+      () => ({ error: "unreachable" }),
+    );
     if (result?.error !== undefined && result.error !== null) {
       setError(
         "Paired, but this screen could not start its session. Ask Settings for a fresh code.",
@@ -106,7 +117,7 @@ export function PairForm() {
         />
 
         {error === undefined ? null : (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}

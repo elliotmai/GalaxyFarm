@@ -256,13 +256,13 @@ export function CalfScreen({
   // same ticks the list below shows, so the two cannot disagree.
   const stepsDone = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
 
-  // A tick is its own undo: the step shows as done and a tap on it takes the
-  // tick back, as on the barn screen and the chores card. So there is no
-  // success toast here, and only a failure is said out loud.
+  // Every tick answers with Undo for ten seconds, as on the barn screen and
+  // the chores card (SHOW-R19, decision 99): one toast at a time, so a run of
+  // steps ticked down the list never stacks up over it.
   async function toggleStep(key: string) {
     const tick = calf?.ticked.get(key);
+    const label = calf?.steps.find((step) => step.key === key)?.label ?? key;
     if (tick === undefined) {
-      const label = calf?.steps.find((step) => step.key === key)?.label ?? key;
       const made = await logMutations.create({
         enrollmentId,
         loggedOn: noonToday(),
@@ -271,12 +271,34 @@ export function CalfScreen({
         visibleToOwner: false,
         routineStep: key,
       });
-      if (!made.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+      if (!made.ok) {
+        show({ message: "That tick could not be saved.", tone: "danger" });
+        return;
+      }
+      show({
+        message: `${label}: done`,
+        tone: "success",
+        key: "tick",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for a tick just made
+          onAct: () => void logMutations.remove(made.value.id, "Unticked"),
+        },
+      });
       return;
     }
-    // crud-guard: allow-unconfirmed — an untick; tapping the step again puts it back.
+    // crud-guard: allow-unconfirmed — an untick; Undo, or a tap on the step, puts it back.
     const removed = await logMutations.remove(tick.id, "Unticked");
-    if (!removed.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+    if (!removed.ok) {
+      show({ message: "That tick could not be saved.", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${label}: not done`,
+      tone: "success",
+      key: "tick",
+      action: { label: "Undo", onAct: () => void logMutations.restoreRecord(tick.id) },
+    });
   }
 
   async function saveDetails(values: EnrollValues): Promise<string | undefined> {
@@ -730,6 +752,15 @@ export function CalfScreen({
             const result = await logMutations.create({ enrollmentId, ...values });
             if (!result.ok) return "That note could not be saved.";
             setNoting(false);
+            show({
+              message: "Note saved",
+              tone: "success",
+              action: {
+                label: "Undo",
+                // crud-guard: allow-unconfirmed — the Undo on the toast for a note just saved
+                onAct: () => void logMutations.remove(result.value.id, "Undone"),
+              },
+            });
             return undefined;
           }}
         />
@@ -751,6 +782,28 @@ export function CalfScreen({
             if (!result.ok) return "That show could not be saved.";
             setAddingShow(false);
             setResultFor(undefined);
+            const before = resultFor;
+            show({
+              message: before === undefined ? "Show added" : "Show saved",
+              tone: "success",
+              action: {
+                label: "Undo",
+                onAct: () =>
+                  before === undefined
+                    ? // crud-guard: allow-unconfirmed — the Undo on the toast for a show just added
+                      void showMutations.remove(result.value.id, "Undone")
+                    : // Each box goes back to what it held before the save.
+                      void showMutations.update(
+                        before.id,
+                        Object.fromEntries(
+                          Object.keys(values).map((key) => [
+                            key,
+                            before[key as keyof typeof before],
+                          ]),
+                        ),
+                      ),
+              },
+            });
             return undefined;
           }}
         />
