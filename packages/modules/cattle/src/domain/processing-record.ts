@@ -1,13 +1,13 @@
 import { z } from "zod";
 
 import {
-  addCalendarDays,
   baseRecordSchema,
   daysBetween,
   moneySchema,
   startOfDay,
   sumMoney,
   ulidSchema,
+  withdrawalClearDay,
   type BaseRecord,
   type Money,
   type Ulid,
@@ -119,7 +119,7 @@ export function deliveryRefusal(
   for (const record of health) {
     if (record.animalId !== animalId || startOfDay(record.date) > day) continue;
     if (record.withdrawalDays === undefined) continue;
-    const clearsOn = addCalendarDays(startOfDay(record.date), record.withdrawalDays);
+    const clearsOn = withdrawalClearDay(record.date, record.withdrawalDays);
     if (clearsOn <= day) continue;
     if (latest !== undefined && latest.clearsOn >= clearsOn) continue;
     latest = {

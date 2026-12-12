@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowsLeftRight, Camera, Egg, Hash, NotePencil } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowsLeftRight,
+  Camera,
+  Egg,
+  Hash,
+  NotePencil,
+  Syringe,
+} from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -22,14 +29,15 @@ import { useAttachPhotos } from "@/lib/photos/use-photos";
  * this flock and closing back here. The rest have no Log kind — the Log's who
  * step only answers for animals, and a flock is not one — so each opens the
  * screen's own form as a side panel on this page: the headcount log's form,
- * the coop, a dated note. Photo is the camera, straight away, through the
- * same photo pipeline an animal's photos use.
+ * the coop, a dated note, a medicine. Photo is the camera, straight away,
+ * through the same photo pipeline an animal's photos use.
  *
- * No Treatment: health records are written against an animal, and there is
- * no flock-level treatment in the data to write to.
+ * Medicine is the flock's own: health records are written against one animal,
+ * and wormer in the water is given to all of them, so it is kept on the flock
+ * with the days it holds the eggs (POULTRY-R12).
  */
 
-export type FlockAction = "headcount" | "move" | "note";
+export type FlockAction = "headcount" | "move" | "note" | "medicine";
 
 export function FlockActions({
   flockId,
@@ -81,6 +89,11 @@ export function FlockActions({
         "note",
         "Note",
         <NotePencil aria-hidden size={24} weight="duotone" className="text-action" />,
+      )}
+      {panel(
+        "medicine",
+        "Medicine",
+        <Syringe aria-hidden size={24} weight="duotone" className="text-action" />,
       )}
       <PhotoTile flockId={flockId} propertyId={propertyId} actorId={actorId} />
     </WhatHappened>

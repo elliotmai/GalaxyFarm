@@ -88,6 +88,11 @@ export interface EggDisposition extends BaseRecord {
   readonly contactId?: Ulid | undefined;
   readonly price?: Money | undefined;
   readonly notes?: string | undefined;
+  /**
+   * Why these eggs were sold or given away while a flock's eggs were held
+   * (POULTRY-R12, X-R11): the one override, on the record.
+   */
+  readonly holdReason?: string | undefined;
 }
 
 export const eggDispositionSchema = baseRecordSchema
@@ -98,6 +103,7 @@ export const eggDispositionSchema = baseRecordSchema
     contactId: ulidSchema.optional(),
     price: moneySchema.optional(),
     notes: z.string().max(1000).optional(),
+    holdReason: z.string().trim().min(1).max(500).optional(),
   })
   .refine((entry) => entry.kind === "sold" || entry.price === undefined, {
     message: "Only a sale carries a price",

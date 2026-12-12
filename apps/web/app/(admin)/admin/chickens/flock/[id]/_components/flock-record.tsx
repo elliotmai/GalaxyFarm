@@ -24,11 +24,15 @@ import {
   dayKey,
   type Animal,
   type ChoreTemplate,
+  type FeedingPlan,
   type Ulid,
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
+import type { FeedType } from "@galaxy-farm/module-feed";
 import {
+  eggHoldOn,
+  eggHoldUntil,
   flockSchema,
   type EggLog,
   type Flock,
@@ -50,6 +54,10 @@ import {
   FlockActions,
   type FlockAction,
 } from "@/app/(admin)/admin/chickens/flock/[id]/_components/flock-actions";
+import {
+  FlockMedicineSection,
+  MedicinePanel,
+} from "@/app/(admin)/admin/chickens/flock/[id]/_components/flock-medicine";
 import {
   comingUp,
   eggTrend,
@@ -107,6 +115,8 @@ const READS: readonly LocalStoreName[] = [
   "choreTemplates",
   "animals",
   "zoneAssignments",
+  "feedTypes",
+  "feedingPlans",
 ];
 
 export function FlockRecordScreen({
@@ -127,6 +137,8 @@ export function FlockRecordScreen({
   const { records: chores } = useRecords<ChoreTemplate>("choreTemplates", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: placements } = useRecords<ZoneAssignment>("zoneAssignments", query);
+  const { records: feeds } = useRecords<FeedType>("feedTypes", query);
+  const { records: plans } = useRecords<FeedingPlan>("feedingPlans", query);
   const ready = useStoresReady(READS, propertyId);
 
   const [open, setOpen] = useState<Open>();
@@ -168,7 +180,10 @@ export function FlockRecordScreen({
 
   const flock = found.flock;
   const coop = zones.find((zone) => zone.id === flock.zoneId);
-  const inputs = { flock, adjustments, eggLogs, chores, now: asOf };
+  // What holds their eggs today: a medicine still inside its days, or a
+  // medicated feed on their plan (POULTRY-R12, R28). Worked out, never stored.
+  const hold = flock.active ? eggHoldOn(flock, feeds, plans, asOf) : undefined;
+  const inputs = { flock, adjustments, eggLogs, chores, now: asOf, hold };
   const trend = eggTrend(inputs);
   const count = trend.headCount;
   const ahead = comingUp(inputs);
@@ -202,19 +217,29 @@ export function FlockRecordScreen({
     `${flock.breedMix ?? SPECIES_LABEL[flock.species]}, kept since ${flock.createdAt.toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`,
   ];
 
-  // The one thing to know first: that the flock is off or empty, or today's eggs.
+  // The one thing to know first: that the flock is off or empty, that its
+  // eggs must not leave the place, or today's eggs.
   const news: AnimalNews = !flock.active
     ? { text: "Switched off", tone: "plain" }
     : count === 0
       ? { text: "Empty", tone: "plain" }
-      : trend.today === 0
-        ? { text: "No eggs collected today", tone: "plain" }
-        : {
-            text: `${trend.today} ${trend.today === 1 ? "egg" : "eggs"} today`,
+      : hold !== undefined
+        ? {
+            text: `Eggs ${eggHoldUntil(hold)}`,
             detail:
-              trend.rate === undefined ? undefined : `${trend.rate.toFixed(2)} per bird a day`,
-            tone: "plain",
-          };
+              hold.source === "medicine"
+                ? `${hold.product}. Do not sell or give them away.`
+                : "A medicated feed. Do not sell or give them away.",
+            tone: "danger",
+          }
+        : trend.today === 0
+          ? { text: "No eggs collected today", tone: "plain" }
+          : {
+              text: `${trend.today} ${trend.today === 1 ? "egg" : "eggs"} today`,
+              detail:
+                trend.rate === undefined ? undefined : `${trend.rate.toFixed(2)} per bird a day`,
+              tone: "plain",
+            };
 
   const peak = trend.days.reduce((most, day) => Math.max(most, day.total), 0);
 
@@ -312,6 +337,8 @@ export function FlockRecordScreen({
         </div>
       </Section>
 
+      <FlockMedicineSection flock={flock} hold={hold} propertyId={propertyId} actorId={actorId} />
+
       {birds.length === 0 ? null : (
         <Section
           title="Birds by name"
@@ -359,6 +386,14 @@ export function FlockRecordScreen({
       ) : null}
       {open === "note" ? (
         <NotePanel
+          flock={flock}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setOpen(undefined)}
+        />
+      ) : null}
+      {open === "medicine" ? (
+        <MedicinePanel
           flock={flock}
           propertyId={propertyId}
           actorId={actorId}

@@ -5,6 +5,8 @@ import { useId, useState } from "react";
 
 import {
   Button,
+  Callout,
+  Checkbox,
   EmptyState,
   Modal,
   PlusIcon,
@@ -27,8 +29,10 @@ import {
 import {
   dispositionTotals,
   eggDispositionSchema,
+  eggHoldLine,
   EGG_DISPOSITIONS,
   type EggDisposition,
+  type EggHold,
   type EggDispositionKind,
 } from "@galaxy-farm/module-poultry";
 
@@ -47,6 +51,11 @@ import { todayInput } from "@/lib/date-input";
  * The price is what that lot brought, not a price per egg or per dozen. A
  * per-unit price is the first step into pretending, and the entry can always
  * be split in two when a morning went two ways.
+ *
+ * The one thing it checks (POULTRY-R12, R28; X-R11): eggs sold or given away
+ * on a day a flock's eggs are held. That needs the one override, with a
+ * reason that is kept on the entry. Eggs kept are only warned about: nobody
+ * is stopped from writing down what they did with their own breakfast.
  */
 
 const KIND_LABEL: Readonly<Record<EggDispositionKind, string>> = {
@@ -68,6 +77,9 @@ interface Draft {
   readonly contactId: string;
   readonly price: string;
   readonly notes: string;
+  /** Ticked to log eggs that leave on a day they are held. */
+  readonly override: boolean;
+  readonly holdReason: string;
 }
 
 function blank(): Draft {
@@ -78,19 +90,108 @@ function blank(): Draft {
     contactId: "",
     price: "",
     notes: "",
+    override: false,
+    holdReason: "",
   };
+}
+
+/**
+ * The hold, said on the form, and the one way past it.
+ *
+ * Judged on the day the eggs leave: the app does not know which day each egg
+ * was laid, so the copy says the part it cannot check.
+ */
+function HoldGate({
+  holds,
+  ended,
+  draft,
+  errors,
+  onChange,
+}: {
+  readonly holds: readonly EggHold[];
+  /** Holds that ended in the last fortnight, when nothing is held on the day. */
+  readonly ended: readonly EggHold[];
+  readonly draft: Draft;
+  readonly errors: Record<string, string>;
+  readonly onChange: (next: Draft) => void;
+}) {
+  if (holds.length === 0) {
+    // Not a stop: the day is clear. But the eggs laid before it are not, and
+    // some are likely still in the basket.
+    return ended.length === 0 ? null : (
+      <Callout tone="neutral" title="Some eggs may still be held">
+        <ul className="flex flex-col gap-1">
+          {ended.map((hold) => (
+            <li key={hold.flockId}>{eggHoldLine(hold)}</li>
+          ))}
+        </ul>
+        <p className="mt-1">
+          Eggs laid before that day stay held. Sell or give away only the ones laid since.
+        </p>
+      </Callout>
+    );
+  }
+  const leaving = draft.kind !== "kept";
+  return (
+    <>
+      <Callout tone="danger" title="Eggs are held on this day">
+        <ul className="flex flex-col gap-1">
+          {holds.map((hold) => (
+            <li key={hold.flockId}>{eggHoldLine(hold)}</li>
+          ))}
+        </ul>
+        <p className="mt-1">
+          {leaving
+            ? "Eggs laid during a hold stay held, whenever they leave. Do not sell them or give them away."
+            : "The label says not to eat eggs laid during a hold."}
+        </p>
+      </Callout>
+      {!leaving ? null : (
+        <>
+          <Checkbox
+            label="Log them anyway"
+            hint="Only for eggs that did not come from a held flock, or are not going to be eaten."
+            checked={draft.override}
+            error={errors["override"]}
+            onChange={(event) => onChange({ ...draft, override: event.target.checked })}
+          />
+          {!draft.override ? null : (
+            <TextArea
+              label="Why these eggs can go"
+              rows={2}
+              required
+              maxLength={500}
+              hint="Kept on the entry."
+              value={draft.holdReason}
+              error={errors["holdReason"]}
+              onChange={(event) => onChange({ ...draft, holdReason: event.target.value })}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
 }
 
 export function DispositionsPanel({
   dispositions,
   contacts,
   loading,
+  holdsOn,
+  justEnded,
+  holdsReady = true,
   propertyId,
   actorId,
 }: {
   readonly dispositions: readonly EggDisposition[];
   readonly contacts: readonly Contact[];
   readonly loading: boolean;
+  /** The holds on eggs leaving the place on a day. Left out, nothing is held. */
+  readonly holdsOn?: ((day: Date) => readonly EggHold[]) | undefined;
+  /** Holds that ended shortly before a day, for the note about eggs laid before it. */
+  readonly justEnded?: ((day: Date) => readonly EggHold[]) | undefined;
+  /** False until the flocks, feeds and plans have been read: the check cannot answer yet. */
+  readonly holdsReady?: boolean | undefined;
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
 }) {
@@ -122,8 +223,52 @@ export function DispositionsPanel({
   const contactName = (id: Ulid | undefined) =>
     id === undefined ? undefined : contacts.find((contact) => contact.id === id)?.name;
 
+  /** The holds on the day a draft names. */
+  function holdsFor(source: Draft): readonly EggHold[] {
+    const day = new Date(`${source.disposedOn}T12:00:00`);
+    return holdsOn === undefined || Number.isNaN(day.getTime()) ? [] : holdsOn(day);
+  }
+
+  /** The holds that ended shortly before the day a draft names. */
+  function endedFor(source: Draft): readonly EggHold[] {
+    const day = new Date(`${source.disposedOn}T12:00:00`);
+    return justEnded === undefined || Number.isNaN(day.getTime()) ? [] : justEnded(day);
+  }
+
+  /** A change to the override or its reason takes their own errors away. */
+  function changeHold(set: (next: Draft) => void) {
+    return (next: Draft) => {
+      setErrors((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([key]) => key !== "override" && key !== "holdReason"),
+        ),
+      );
+      set(next);
+    };
+  }
+
+  /** What stops a draft: eggs leaving on a held day without the override and its reason. */
+  function holdRefusal(source: Draft): Record<string, string> | undefined {
+    if (source.kind === "kept") return undefined;
+    // Fails closed: before the medicine and feeds are read, "nothing is held"
+    // is not an answer.
+    if (!holdsReady) {
+      return { notReady: "Still reading the flocks' medicine. Try again in a moment." };
+    }
+    if (holdsFor(source).length === 0) return undefined;
+    if (!source.override) {
+      return { override: "Eggs are held on this day. Tick this to log them anyway." };
+    }
+    if (source.holdReason.trim() === "") return { holdReason: "Say why these eggs can go." };
+    return undefined;
+  }
+
   function fields(source: Draft) {
+    const overridden = source.kind !== "kept" && source.override && holdsFor(source).length > 0;
     return {
+      // Only an entry that went past a hold carries one. Any other save
+      // clears it, so a corrected day or kind does not keep a stale reason.
+      holdReason: overridden ? source.holdReason.trim() : undefined,
       disposedOn: new Date(`${source.disposedOn}T12:00:00`),
       quantity: source.quantity.trim() === "" ? Number.NaN : Number(source.quantity),
       kind: source.kind,
@@ -155,6 +300,11 @@ export function DispositionsPanel({
   async function record(event: React.FormEvent) {
     event.preventDefault();
     setErrors({});
+    const refusal = holdRefusal(draft);
+    if (refusal !== undefined) {
+      setErrors(refusal);
+      return;
+    }
     setBusy(true);
 
     try {
@@ -185,6 +335,8 @@ export function DispositionsPanel({
       contactId: entry.contactId ?? "",
       price: entry.price === undefined ? "" : (entry.price.cents / 100).toFixed(2),
       notes: entry.notes ?? "",
+      override: entry.holdReason !== undefined,
+      holdReason: entry.holdReason ?? "",
     });
     setErrors({});
   }
@@ -197,6 +349,12 @@ export function DispositionsPanel({
 
   async function saveEdit() {
     if (editing === undefined || editDraft === undefined) return;
+
+    const refusal = holdRefusal(editDraft);
+    if (refusal !== undefined) {
+      setErrors(refusal);
+      return;
+    }
 
     const result = await mutations.update(editing.id, fields(editDraft));
     if (!result.ok) {
@@ -285,6 +443,9 @@ export function DispositionsPanel({
                 formatDate(entry.disposedOn),
                 contactName(entry.contactId),
                 entry.price === undefined ? undefined : formatMoney(entry.price),
+                entry.holdReason === undefined
+                  ? undefined
+                  : `Logged past a hold: ${entry.holdReason}`,
                 entry.notes,
               ]}
               label={`Edit ${KIND_LABEL[entry.kind]} ${entry.quantity}, ${formatDate(entry.disposedOn)}`}
@@ -344,7 +505,8 @@ export function DispositionsPanel({
               label="What happened"
               value={draft.kind}
               options={KIND_OPTIONS}
-              error={errors["kind"]}
+              // Said only while it is true: it goes when the read lands.
+              error={errors["kind"] ?? (holdsReady ? undefined : errors["notReady"])}
               onChange={(event) =>
                 setDraft({
                   ...draft,
@@ -354,6 +516,13 @@ export function DispositionsPanel({
                   price: event.target.value === "sold" ? draft.price : "",
                 })
               }
+            />
+            <HoldGate
+              holds={holdsFor(draft)}
+              ended={endedFor(draft)}
+              draft={draft}
+              errors={errors}
+              onChange={changeHold(setDraft)}
             />
             <Select
               label="Who"
@@ -448,7 +617,8 @@ export function DispositionsPanel({
               label="What happened"
               value={editDraft.kind}
               options={KIND_OPTIONS}
-              error={errors["kind"]}
+              // Said only while it is true: it goes when the read lands.
+              error={errors["kind"] ?? (holdsReady ? undefined : errors["notReady"])}
               onChange={(event) =>
                 setEditDraft({
                   ...editDraft,
@@ -456,6 +626,13 @@ export function DispositionsPanel({
                   price: event.target.value === "sold" ? editDraft.price : "",
                 })
               }
+            />
+            <HoldGate
+              holds={holdsFor(editDraft)}
+              ended={endedFor(editDraft)}
+              draft={editDraft}
+              errors={errors}
+              onChange={changeHold(setEditDraft)}
             />
             <Select
               label="Who"

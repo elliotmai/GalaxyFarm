@@ -38,6 +38,65 @@ export const ADJUSTMENT_DIRECTION: Readonly<Record<AdjustmentReason, 1 | -1>> = 
   sold: -1,
 };
 
+/**
+ * A medicine given to the whole flock (POULTRY-R12): wormer in the water, an
+ * antibiotic from the vet. Kept on the flock, because a flock is treated as
+ * one, and the days its eggs are held after it come off the label.
+ */
+export interface FlockMedicine {
+  readonly id: Ulid;
+  readonly givenOn: Date;
+  /** The name on the bottle. */
+  readonly product: string;
+  readonly lotNumber?: string | undefined;
+  /**
+   * Days the eggs are held after it, from the label. Undefined when the label
+   * names none, which is not the same as zero days.
+   */
+  readonly eggWithdrawalDays?: number | undefined;
+  readonly notes?: string | undefined;
+}
+
+export const MAX_FLOCK_MEDICINES = 200;
+
+export const flockMedicineSchema = z.object({
+  id: ulidSchema,
+  givenOn: z.coerce.date(),
+  product: z.string().trim().min(1, "Say what was given, the name on the bottle").max(120),
+  lotNumber: z.string().max(60).optional(),
+  eggWithdrawalDays: z
+    .number()
+    .int("Whole days, as the label gives them")
+    .min(0, "Days cannot be less than zero")
+    .max(365, "That is more than a year. Check the label")
+    .optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+export const flockMedicinesSchema = z
+  .array(flockMedicineSchema)
+  .max(MAX_FLOCK_MEDICINES)
+  .refine((list) => new Set(list.map((entry) => entry.id)).size === list.length, {
+    message: "The same medicine entry is listed twice",
+  });
+
+/** The list with this entry added, or changed if it is already there. Newest first. */
+export function withMedicine(
+  list: readonly FlockMedicine[] | undefined,
+  next: FlockMedicine,
+): FlockMedicine[] {
+  return [...(list ?? []).filter((entry) => entry.id !== next.id), next].sort(
+    (a, b) => new Date(b.givenOn).getTime() - new Date(a.givenOn).getTime(),
+  );
+}
+
+export function withoutMedicine(
+  list: readonly FlockMedicine[] | undefined,
+  id: Ulid,
+): FlockMedicine[] {
+  return (list ?? []).filter((entry) => entry.id !== id);
+}
+
 export interface Flock extends BaseRecord {
   readonly name: string;
   readonly species: FlockSpecies;
@@ -48,6 +107,8 @@ export interface Flock extends BaseRecord {
   readonly openingCount: number;
   readonly active: boolean;
   readonly notes?: string | undefined;
+  /** Medicine given to the flock, newest first. */
+  readonly medicines?: readonly FlockMedicine[] | undefined;
 }
 
 export const flockSchema = baseRecordSchema.extend({
@@ -58,6 +119,7 @@ export const flockSchema = baseRecordSchema.extend({
   openingCount: z.number().int().min(0),
   active: z.boolean(),
   notes: z.string().max(2000).optional(),
+  medicines: flockMedicinesSchema.optional(),
 }) as unknown as z.ZodType<Flock>;
 
 export interface FlockAdjustment extends BaseRecord {

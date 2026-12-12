@@ -5,12 +5,14 @@ import {
   occurrencesInWindow,
   startOfDay,
   TIME_OF_DAY_LABELS,
+  withdrawalClearDay,
   type ChoreTemplate,
 } from "@galaxy-farm/core";
 import {
   ADJUSTMENT_DIRECTION,
   headCountOn,
   layRate,
+  type EggHold,
   type EggLog,
   type Flock,
   type FlockAdjustment,
@@ -48,6 +50,8 @@ export interface FlockInputs {
   readonly eggLogs: readonly EggLog[];
   readonly chores: readonly ChoreTemplate[];
   readonly now: Date;
+  /** What holds the flock's eggs today, when a medicated feed is the reason. */
+  readonly hold?: EggHold | undefined;
 }
 
 export function formatDate(value: Date): string {
@@ -105,19 +109,44 @@ export function withNote(
 const AHEAD_DAYS = 14;
 
 /**
- * The chores at this flock's coop, by when each next falls due.
+ * What is ahead of this flock: the day its eggs clear, and the coop's chores.
  *
- * A flock has no due dates of its own — no withdrawal, no calving — so what
- * is ahead of it is the work somebody has put on the coop: the waterer, the
- * bedding, the monthly clean. Read from the chore templates, so a chore edited
- * on the chores screen moves here too.
+ * The one due date a flock has of its own is the end of an egg withdrawal
+ * (POULTRY-R12): the day a medicine, or a medicated feed that has stopped,
+ * lets the eggs go again. The rest is the work somebody has put on the coop:
+ * the waterer, the bedding, the monthly clean. Read from the chore templates,
+ * so a chore edited on the chores screen moves here too.
  */
 export function comingUp(input: FlockInputs): FlockRow[] {
   const { flock, now } = input;
-  if (flock.zoneId === undefined || !flock.active) return [];
+  if (!flock.active) return [];
 
   const rows: FlockRow[] = [];
+  const held = { tone: "danger", label: "Eggs held" } as const;
+  for (const medicine of flock.medicines ?? []) {
+    if (medicine.eggWithdrawalDays === undefined) continue;
+    const clearsOn = withdrawalClearDay(medicine.givenOn, medicine.eggWithdrawalDays);
+    if (clearsOn <= startOfDay(now)) continue;
+    rows.push({
+      key: `clear:${medicine.id}`,
+      date: clearsOn,
+      title: "Eggs clear",
+      line: facts(formatDate(clearsOn), medicine.product),
+      chip: held,
+    });
+  }
+  if (input.hold?.source === "feed" && input.hold.clearsOn !== undefined) {
+    rows.push({
+      key: "clear:feed",
+      date: input.hold.clearsOn,
+      title: "Eggs clear",
+      line: facts(formatDate(input.hold.clearsOn), input.hold.product),
+      chip: held,
+    });
+  }
+
   for (const chore of input.chores) {
+    if (flock.zoneId === undefined) break;
     if (!chore.active || chore.zoneId !== flock.zoneId) continue;
     const next = occurrencesInWindow(chore, startOfDay(now), AHEAD_DAYS)[0];
     if (next === undefined) continue;
@@ -166,6 +195,22 @@ export function history(input: FlockInputs): FlockRow[] {
         log.breakdown.length === 0 ? undefined : "with a breakdown",
       ),
       notes: log.notes,
+    });
+  }
+
+  for (const medicine of flock.medicines ?? []) {
+    const days = medicine.eggWithdrawalDays;
+    rows.push({
+      key: `medicine:${medicine.id}`,
+      date: medicine.givenOn,
+      title: medicine.product,
+      line: facts(
+        formatDate(medicine.givenOn),
+        "medicine",
+        medicine.lotNumber === undefined ? undefined : `lot ${medicine.lotNumber}`,
+        days === undefined ? undefined : `eggs held ${days} ${days === 1 ? "day" : "days"}`,
+      ),
+      notes: medicine.notes,
     });
   }
 

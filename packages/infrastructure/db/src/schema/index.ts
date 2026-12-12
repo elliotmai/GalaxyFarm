@@ -968,6 +968,10 @@ export const feedTypes = pgTable(
     reorderThreshold: doublePrecision("reorder_threshold"),
     active: boolean("active").notNull(),
     notes: text("notes"),
+    /** A drug is in the feed; the two below are off its tag. Migration 0072. */
+    medicated: boolean("medicated"),
+    eggWithdrawalDays: integer("egg_withdrawal_days"),
+    notForLayers: boolean("not_for_layers"),
   },
   baseIndexes("feed_types"),
 );
@@ -1268,6 +1272,8 @@ export const flocks = pgTable(
     openingCount: integer("opening_count").notNull(),
     active: boolean("active").notNull(),
     notes: text("notes"),
+    /** Medicine given to the flock, newest first. Migration 0072. */
+    medicines: jsonb("medicines").$type<Record<string, unknown>[]>(),
   },
   baseIndexes("flocks"),
 );
@@ -1323,6 +1329,8 @@ export const eggDispositions = pgTable(
     /** What that lot brought, not a price per egg. Only a sale carries one. */
     price: jsonb("price").$type<{ cents: number }>(),
     notes: text("notes"),
+    /** Why they went while a flock's eggs were held. Migration 0072. */
+    holdReason: text("hold_reason"),
   },
   baseIndexes("egg_dispositions"),
 );

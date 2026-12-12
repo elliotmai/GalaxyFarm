@@ -4,6 +4,8 @@ import { HeroStat, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import { useLegacyQuery } from "@/lib/use-hash-state";
 import { addCalendarDays, endOfDay, startOfDay, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
+  eggHoldsJustEnded,
+  eggHoldsOn,
   eggsOnHand,
   layRate,
   totalBirdsOn,
@@ -16,9 +18,14 @@ import {
 import { BasketPanel } from "@/app/(admin)/admin/chickens/eggs/_components/basket-panel";
 import { CollectPanel } from "@/app/(admin)/admin/chickens/eggs/_components/collect-panel";
 import { DispositionsPanel } from "@/app/(admin)/admin/chickens/eggs/_components/dispositions-panel";
+import { useHoldSources } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { EggLogPanel } from "@/app/(admin)/admin/chickens/eggs/_components/egg-log-panel";
 import { TrendsPanel } from "@/app/(admin)/admin/chickens/eggs/_components/trends-panel";
-import { useRecords } from "@/lib/local/use-records";
+import type { LocalStoreName } from "@/lib/local/store";
+import { useRecords, useStoresReady } from "@/lib/local/use-records";
+
+/** What the egg hold is read from. */
+const HOLD_READS: readonly LocalStoreName[] = ["flocks", "feedTypes", "feedingPlans", "eggLogs"];
 
 /**
  * Eggs (spec §5.4, §7 `/admin/chickens/eggs` — "logs + trends").
@@ -65,6 +72,13 @@ export function EggsScreen({
   const { records: flocks } = useRecords<Flock>("flocks", query);
   const { records: adjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
+  // What holds eggs back on a day: a flock's medicine, or a medicated feed on
+  // its plan. Worked out for whichever day the "where they went" form names.
+  const { feeds, plans } = useHoldSources(propertyId);
+  const holdsOn = (on: Date) => eggHoldsOn({ flocks, feeds, plans, logs, on });
+  const justEnded = (on: Date) => eggHoldsJustEnded({ flocks, feeds, plans, logs, on });
+  // Until all four have answered, the check has nothing to go on.
+  const holdsReady = useStoresReady(HOLD_READS, propertyId);
 
   /**
    * Whole days, and "now" is the end of today.
@@ -140,6 +154,9 @@ export function EggsScreen({
               dispositions={dispositions}
               contacts={contacts}
               loading={goneLoading}
+              holdsOn={holdsOn}
+              justEnded={justEnded}
+              holdsReady={holdsReady}
               propertyId={propertyId}
               actorId={actorId}
             />

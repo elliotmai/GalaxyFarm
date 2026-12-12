@@ -24,6 +24,7 @@ import type {
   MaintenanceRule,
   MeterReading,
 } from "@galaxy-farm/module-equipment";
+import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { dueLine, farmDueList, tankRule, type DueSources } from "@/lib/due-list";
 import { wallClock } from "@/lib/farm-time";
@@ -146,6 +147,7 @@ export async function loadDueSources(
     meterReadings,
     tankReadings,
     semen,
+    flocks,
   ] = await Promise.all([
     repositoryFor<Animal>(db, "animals").list(query),
     repositoryFor<BreedingRecord>(db, "breedingRecords").list(query),
@@ -158,6 +160,7 @@ export async function loadDueSources(
     repositoryFor<MeterReading>(db, "meterReadings").list(query),
     repositoryFor<TankReading>(db, "tankReadings").list(query),
     repositoryFor<SemenInventory>(db, "semenInventory").list(query),
+    repositoryFor<Flock>(db, "flocks").list(query),
   ]);
 
   return {
@@ -173,6 +176,7 @@ export async function loadDueSources(
     meterReadings,
     tankReadings,
     semen,
+    flocks,
     tankRule: tankRule(watchSettings),
   };
 }

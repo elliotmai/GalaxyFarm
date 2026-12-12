@@ -11,5 +11,6 @@
 
 export * from "./domain/flock.js";
 export * from "./domain/eggs.js";
+export * from "./domain/egg-hold.js";
 export * from "./domain/coop.js";
 export * from "./domain/coop-door.js";

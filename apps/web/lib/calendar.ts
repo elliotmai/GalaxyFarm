@@ -55,6 +55,8 @@ import {
   type Variety,
 } from "@galaxy-farm/module-garden";
 
+import { eggClearEntries, type Flock } from "@galaxy-farm/module-poultry";
+
 import { varietyFacts, varietyLabel } from "@/lib/garden";
 
 /**
@@ -114,6 +116,8 @@ export interface CalendarSources {
   readonly tankReadings?: readonly TankReading[];
   readonly semen?: readonly SemenInventory[];
   readonly tankRule?: TankRule;
+  /** The flocks, for the day a medicine lets their eggs go again. */
+  readonly flocks?: readonly Flock[];
 }
 
 export interface CalendarHorizon {
@@ -175,6 +179,12 @@ export function projectedCalendarEntries(
     ),
     ...gardenEntries(sources),
     ...groupEntries(sources),
+    ...eggClearEntries({
+      flocks: sources.flocks ?? [],
+      feeds: sources.feeds,
+      plans: sources.plans,
+      now: horizon.now,
+    }),
     ...semenTankEntries({
       readings: sources.tankReadings ?? [],
       straws: sources.semen ?? [],

@@ -17,6 +17,7 @@ import {
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
+import { EggHoldNote } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
@@ -155,6 +156,7 @@ export function CollectPanel({
         <p className="text-sm text-muted">No flocks yet — a total is all this needs.</p>
       ) : null}
       <NestSitHint />
+      <EggHoldNote flocks={live} flockId={chosen} day={collectedOn} propertyId={propertyId} />
 
       {/*
         Tap it in. The date is already today and the count is already zero,

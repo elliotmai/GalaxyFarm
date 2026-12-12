@@ -174,8 +174,9 @@ describe("the flock page", () => {
     expect(within(actions).getByRole("button", { name: /Moved/ })).toBeTruthy();
     expect(within(actions).getByRole("button", { name: /Note/ })).toBeTruthy();
     expect(within(actions).getByLabelText("Photo")).toBeTruthy();
-    // Health records belong to animals; a flock has no treatment to write.
+    // Health records belong to animals; a flock has its own medicine list.
     expect(within(actions).queryByText(/Treatment/)).toBeNull();
+    expect(within(actions).getByRole("button", { name: /Medicine/ })).toBeTruthy();
   });
 
   it("merges the headcount log, egg logs and dated notes into one History", () => {
@@ -368,5 +369,195 @@ describe("the Log's eggs form, opened from a flock", () => {
     );
 
     expect((screen.getByLabelText("Flock") as HTMLSelectElement).value).toBe(second.id);
+  });
+});
+
+/** Days from today at midday, so a hold is live or over whenever this runs. */
+function inDays(days: number): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12);
+}
+
+const dayText = (value: Date) =>
+  value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+const WORMER = {
+  id: "01ARZ3NDEKTSV4RRFFQ69G5M01" as Ulid,
+  givenOn: inDays(-3),
+  product: "Wormer",
+  lotNumber: "L-204",
+  eggWithdrawalDays: 14,
+};
+
+describe("the flock's medicine (POULTRY-R12)", () => {
+  it("records a medicine from its tile, with the days the label holds the eggs", async () => {
+    const user = userEvent.setup();
+    view();
+
+    const actions = screen.getByRole("navigation", { name: "Log for this flock" });
+    await user.click(within(actions).getByRole("button", { name: /Medicine/ }));
+    const panel = screen.getByRole("dialog");
+    await user.type(within(panel).getByLabelText(/What was given/), "Wormer");
+    await user.type(within(panel).getByLabelText(/Egg withdrawal/), "14");
+    // Said before it is saved: the day the eggs clear.
+    expect(
+      within(panel).getByText(new RegExp(`Eggs held until ${dayText(inDays(14))}`)),
+    ).toBeTruthy();
+    await user.type(within(panel).getByLabelText(/^Lot/), "L-204");
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+
+    const write = stored.writes.find((entry) => entry.store === "flocks");
+    expect(write?.id).toBe(FLOCK.id);
+    const saved = write?.value["medicines"] as Record<string, unknown>[];
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      product: "Wormer",
+      eggWithdrawalDays: 14,
+      lotNumber: "L-204",
+    });
+    expect((saved[0]?.["givenOn"] as Date).getHours()).toBe(12);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("will not save without the name on the bottle, or with part of a day", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /Add medicine/ }));
+    const panel = screen.getByRole("dialog");
+    await user.type(within(panel).getByLabelText(/What was given/), "   ");
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    expect(within(panel).getByText(/Say what was given/)).toBeTruthy();
+
+    await user.type(within(panel).getByLabelText(/What was given/), "Wormer");
+    await user.type(within(panel).getByLabelText(/Egg withdrawal/), "2.5");
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    // The field itself refuses part of a day; either way nothing is written.
+    expect(stored.writes).toEqual([]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("says the eggs are already clear for a medicine written down late", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: /Add medicine/ }));
+    const panel = screen.getByRole("dialog");
+    await user.type(within(panel).getByLabelText(/What was given/), "Wormer");
+    const given = within(panel).getByLabelText(/^Given/);
+    await user.clear(given);
+    const late = inDays(-30);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    await user.type(
+      given,
+      `${late.getFullYear()}-${pad(late.getMonth() + 1)}-${pad(late.getDate())}`,
+    );
+    await user.type(within(panel).getByLabelText(/Egg withdrawal/), "14");
+
+    expect(
+      within(panel).getByText(`Eggs were held until ${dayText(inDays(-16))}. They are clear now.`),
+    ).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+    expect(
+      screen.getByText(`Wormer recorded. Eggs clear since ${dayText(inDays(-16))}.`),
+    ).toBeTruthy();
+  });
+
+  it("leads with the hold while the eggs are inside it, and says when they clear", () => {
+    stored.current = { ...stored.current, flocks: [{ ...FLOCK, medicines: [WORMER] }] };
+    view();
+
+    const clears = dayText(inDays(11));
+    const news = document.querySelector("[data-animal-news]") as HTMLElement;
+    expect(news.textContent).toContain(`Eggs held until ${clears}`);
+    expect(news.textContent).toContain("Wormer");
+
+    const coming = screen.getByRole("list", { name: "Coming up" });
+    expect(within(coming).getByText("Eggs clear")).toBeTruthy();
+    expect(within(coming).getByText(new RegExp(`${clears}.*Wormer`))).toBeTruthy();
+
+    const section = screen.getByRole("heading", { level: 2, name: "Medicine" }).closest("section");
+    expect(within(section as HTMLElement).getByText(`Eggs held until ${clears}`)).toBeTruthy();
+    expect(within(section as HTMLElement).getByText(/lot L-204/)).toBeTruthy();
+
+    // And it is in the History, on the day it was given.
+    const list = screen.getByRole("list", { name: "History for The big coop" });
+    expect(within(list).getByText(/medicine.*lot L-204.*eggs held 14 days/)).toBeTruthy();
+  });
+
+  it("goes back to the eggs once the days are over", () => {
+    const old = { ...WORMER, givenOn: inDays(-20) };
+    stored.current = { ...stored.current, flocks: [{ ...FLOCK, medicines: [old] }] };
+    view();
+
+    expect(document.querySelector("[data-animal-news]")?.textContent).toBe(
+      "No eggs collected today",
+    );
+    expect(screen.queryByRole("list", { name: "Coming up" })).toBeNull();
+    expect(screen.getByText(`Eggs clear since ${dayText(inDays(-6))}`)).toBeTruthy();
+  });
+
+  it("holds the eggs while a medicated feed is on the flock's feeding plan", () => {
+    const feed = {
+      id: "01ARZ3NDEKTSV4RRFFQ69G5T01",
+      name: "Chick starter",
+      medicated: true,
+      notForLayers: true,
+    };
+    const plan = {
+      id: "01ARZ3NDEKTSV4RRFFQ69G5L01",
+      active: true,
+      flockIds: [FLOCK.id],
+      animalIds: [],
+      lines: [{ feedTypeId: feed.id }],
+      updatedAt: new Date(),
+    };
+    stored.current = { ...stored.current, feedTypes: [feed], feedingPlans: [plan] };
+    view();
+
+    expect(document.querySelector("[data-animal-news]")?.textContent).toContain(
+      "Eggs held while Chick starter is fed",
+    );
+    expect(screen.getByText("Eggs are held while Chick starter is fed")).toBeTruthy();
+    expect(screen.getByText(/a medicated feed, not for laying hens/)).toBeTruthy();
+  });
+
+  it("asks before taking a medicine off, and takes its hold with it", async () => {
+    const user = userEvent.setup();
+    stored.current = { ...stored.current, flocks: [{ ...FLOCK, medicines: [WORMER] }] };
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Edit Wormer, given/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Take off" }));
+
+    // Nothing is written until the question is answered.
+    expect(stored.writes).toEqual([]);
+    const ask = document.querySelector("dialog[data-tier]") as HTMLElement;
+    expect(ask.textContent).toContain("Take off medicine Wormer");
+    expect(ask.textContent).toContain("The hold it put on the eggs goes with it.");
+    await user.click(within(ask).getByRole("button", { name: /Take off/ }));
+
+    const write = stored.writes.find((entry) => entry.store === "flocks");
+    expect(write?.value["medicines"]).toEqual([]);
+  });
+
+  it("changes an entry in place", async () => {
+    const user = userEvent.setup();
+    stored.current = { ...stored.current, flocks: [{ ...FLOCK, medicines: [WORMER] }] };
+    view();
+
+    await user.click(screen.getByRole("button", { name: /^Edit Wormer, given/ }));
+    const panel = screen.getByRole("dialog");
+    await user.clear(within(panel).getByLabelText(/Egg withdrawal/));
+    await user.type(within(panel).getByLabelText(/Egg withdrawal/), "7");
+    await user.click(within(panel).getByRole("button", { name: "Save" }));
+
+    const saved = stored.writes.find((entry) => entry.store === "flocks")?.value["medicines"];
+    expect(saved).toHaveLength(1);
+    expect((saved as Record<string, unknown>[])[0]).toMatchObject({
+      id: WORMER.id,
+      product: "Wormer",
+      eggWithdrawalDays: 7,
+    });
   });
 });

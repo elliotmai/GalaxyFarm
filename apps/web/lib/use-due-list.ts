@@ -18,6 +18,7 @@ import type {
   MaintenanceRule,
   MeterReading,
 } from "@galaxy-farm/module-equipment";
+import type { Flock } from "@galaxy-farm/module-poultry";
 
 import { animalPage } from "@/lib/animal-slug";
 import type { CalendarSources } from "@/lib/calendar";
@@ -64,6 +65,7 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
   const { records: maintenanceRules } = useRecords<MaintenanceRule>("maintenanceRules", query);
   const { records: maintenanceLogs } = useRecords<MaintenanceLog>("maintenanceLogs", query);
   const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
+  const { records: flocks } = useRecords<Flock>("flocks", query);
   const tank = useTankSources(propertyId);
   const defaultGestationDays = useGestationDays(propertyId);
 
@@ -85,6 +87,11 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
         maintenanceRules,
         maintenanceLogs,
         meterReadings,
+        // shortcut: the flocks without the feeds and plans, so Today counts
+        // down to a medicine's clear day and not to a stopped medicated
+        // feed's (that row is on the calendar). Loading feeds here would also
+        // switch on the feed reorder rows; pass them once those are wanted.
+        flocks,
         ...tank,
       },
       new Date(day),
@@ -106,6 +113,10 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
         }
         case "withdrawal_end":
         case "booster_due": {
+          // A flock's eggs clearing opens the flock, where its medicine is.
+          if (item.source?.entity === "flocks") {
+            return id === undefined ? "/admin/chickens/flock" : `/admin/chickens/flock/${id}`;
+          }
           const record = health.find((one) => one.id === id);
           if (record === undefined) return "/admin/calendar";
           // A pet's booster opens the pet, not a cow's page that is not there.
@@ -134,6 +145,7 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
     maintenanceRules,
     maintenanceLogs,
     meterReadings,
+    flocks,
     tank,
     day,
   ]);

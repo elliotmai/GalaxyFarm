@@ -17,6 +17,7 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import { EggHoldNote } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
@@ -112,6 +113,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
       busy={busy}
       error={error}
     >
+      <EggHoldNote flocks={live} flockId={chosen} day={collectedOn} propertyId={propertyId} />
       <div className="grid grid-cols-2 gap-density">
         {live.length <= 1 ? null : (
           <Select

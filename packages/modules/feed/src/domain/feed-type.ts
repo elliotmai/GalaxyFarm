@@ -189,6 +189,16 @@ export interface FeedType extends BaseRecord {
   readonly reorderThreshold?: number | undefined;
   readonly active: boolean;
   readonly notes?: string | undefined;
+  /**
+   * A drug is in the feed (POULTRY-R28): a coccidiostat in chick starter, an
+   * antibiotic crumble. What follows is off the tag, and is what the egg
+   * check reads for a flock a feeding plan gives it to.
+   */
+  readonly medicated?: boolean | undefined;
+  /** Days eggs are held after the last feeding. Undefined when the tag names none. */
+  readonly eggWithdrawalDays?: number | undefined;
+  /** The tag says not to feed it to hens laying eggs for people. */
+  readonly notForLayers?: boolean | undefined;
 }
 
 export const feedTypeSchema = baseRecordSchema.extend({
@@ -205,6 +215,14 @@ export const feedTypeSchema = baseRecordSchema.extend({
   reorderThreshold: z.number().min(0).optional(),
   active: z.boolean(),
   notes: z.string().max(2000).optional(),
+  medicated: z.boolean().optional(),
+  eggWithdrawalDays: z
+    .number()
+    .int("Whole days, as the tag gives them")
+    .min(0, "Days cannot be less than zero")
+    .max(365, "That is more than a year. Check the tag")
+    .optional(),
+  notForLayers: z.boolean().optional(),
 }) as unknown as z.ZodType<FeedType>;
 
 /**
