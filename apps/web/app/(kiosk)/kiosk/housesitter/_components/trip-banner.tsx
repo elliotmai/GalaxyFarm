@@ -1,6 +1,9 @@
 "use client";
 
+import { isDialable } from "@galaxy-farm/core";
 import { awayWindow, type Trip } from "@galaxy-farm/module-housesitting";
+
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 
 /**
  * When they are back, above everything else (spec §5.10).
@@ -65,12 +68,17 @@ export function TripBanner({ trip, now }: { readonly trip: Trip; readonly now: D
           <span className="text-sm text-muted">Reach them on</span>
           {/* A kiosk cannot place the call, but a phone opening the same board
               can — and on the wall screen it is still the number to copy. */}
-          <a
-            className="gf-numeric text-density font-semibold text-action"
-            href={`tel:${trip.reachableAt}`}
-          >
-            {trip.reachableAt}
-          </a>
+          {isDialable(trip.reachableAt) ? (
+            <a
+              className="gf-numeric text-density font-semibold text-action"
+              href={phoneHref("tel", trip.reachableAt)}
+            >
+              {formatPhone(trip.reachableAt)}
+            </a>
+          ) : (
+            // "The lodge's front desk" is somewhere to ask, and nothing to dial.
+            <span className="text-density font-semibold text-ink">{trip.reachableAt}</span>
+          )}
         </p>
       )}
     </section>

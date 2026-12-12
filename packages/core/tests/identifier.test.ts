@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   animalIdentifiersSchema,
+  identifierKindsFor,
   identifierOf,
   officialTagHint,
   withIdentifier,
@@ -81,5 +82,31 @@ describe("the hint on an official eartag number", () => {
     expect(officialTagHint("64ABC1234")).toBeUndefined();
     expect(officialTagHint("")).toBeUndefined();
     expect(officialTagHint("840 ABC")).toBeUndefined();
+  });
+});
+
+describe("the kinds a species is asked for (PETS-R2)", () => {
+  it("asks a dog or a cat for a microchip, a rabies tag and a license", () => {
+    expect(identifierKindsFor("dog")).toEqual(["microchip", "rabies_tag", "license"]);
+    expect(identifierKindsFor("cat")).toEqual(["microchip", "rabies_tag", "license"]);
+  });
+
+  it("asks a reptile for a microchip only", () => {
+    expect(identifierKindsFor("reptile")).toEqual(["microchip"]);
+  });
+
+  it("asks everything else for the livestock three, as before", () => {
+    expect(identifierKindsFor("cattle")).toEqual(["official_eartag", "calfhood_tag", "tattoo"]);
+    expect(identifierKindsFor("goat")).toEqual(["official_eartag", "calfhood_tag", "tattoo"]);
+  });
+
+  it("keeps a pet's numbers on the record, in the order they are offered", () => {
+    const list = withIdentifier([{ kind: "rabies_tag", value: "48213" }], {
+      kind: "microchip",
+      value: "985112003456789",
+    });
+
+    expect(list.map((entry) => entry.kind)).toEqual(["microchip", "rabies_tag"]);
+    expect(animalIdentifiersSchema.safeParse(list).success).toBe(true);
   });
 });

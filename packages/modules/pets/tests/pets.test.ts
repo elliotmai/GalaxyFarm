@@ -10,6 +10,7 @@ import {
   petBriefings,
   petsOnFarm,
   PET_SPECIES,
+  rabiesStatus,
   type PetCareRecord,
 } from "../src/index.js";
 
@@ -214,5 +215,112 @@ describe("petBriefing", () => {
     ]);
 
     expect(briefings.map((briefing) => briefing.name)).toEqual(["Rusty", "Alfie", "Biscuit"]);
+  });
+});
+
+describe("where a dog or a cat stands on rabies (PETS-R25)", () => {
+  const REX = id(60);
+  const shot = (overrides: Partial<PetCareRecord>): PetCareRecord => ({
+    id: id(61),
+    animalId: REX,
+    label: "Rabies",
+    performedOn: on(1),
+    ...overrides,
+  });
+  const grown = animal({ id: REX, dob: new Date(2021, 3, 1) });
+
+  it("gives the last shot on file, whatever it was written down as", () => {
+    const status = rabiesStatus(
+      grown,
+      [shot({}), shot({ id: id(62), label: "Imrab 3", performedOn: on(10) })],
+      NOW,
+    );
+
+    expect(status).toEqual({ kind: "shot", on: on(10) });
+  });
+
+  it("does not count another vaccine, another pet's shot, or one dated ahead", () => {
+    const status = rabiesStatus(
+      grown,
+      [
+        shot({ label: "DHPP" }),
+        shot({ id: id(63), animalId: id(64) }),
+        shot({ id: id(65), performedOn: on(20) }),
+      ],
+      NOW,
+    );
+
+    expect(status).toEqual({ kind: "none" });
+  });
+
+  it("counts a shot dated today, though the form saved it at noon and it is nine", () => {
+    const today = shot({ performedOn: new Date(2026, 5, 15, 12) });
+
+    expect(rabiesStatus(grown, [today], new Date(2026, 5, 15, 9))).toEqual({
+      kind: "shot",
+      on: today.performedOn,
+    });
+    // Tomorrow's is still ahead.
+    expect(rabiesStatus(grown, [today], new Date(2026, 5, 14, 23))).toEqual({ kind: "none" });
+  });
+
+  it("reads the day off the record, not off the clock of the machine doing the reading", () => {
+    // Noon on December 13 in Texas, as the form saved it.
+    const saved = shot({ performedOn: new Date("2026-12-13T18:00:00Z") });
+
+    // Eight in the evening on the 12th in Texas is already the 13th on a
+    // server keeping UTC: the shot is tomorrow's and has not been given.
+    expect(rabiesStatus(grown, [saved], new Date("2026-12-13T02:00:00Z"))).toEqual({
+      kind: "none",
+    });
+    // Nine the next morning, it has.
+    expect(rabiesStatus(grown, [saved], new Date("2026-12-13T15:00:00Z"))).toMatchObject({
+      kind: "shot",
+    });
+  });
+
+  it("gives one under four months the day the first shot is due by", () => {
+    const pup = animal({ id: REX, dob: new Date(2026, 4, 1) });
+
+    expect(rabiesStatus(pup, [], NOW)).toEqual({
+      kind: "due",
+      by: new Date(2026, 8, 1),
+      estimate: false,
+    });
+    expect(rabiesStatus({ ...pup, dobIsEstimate: true }, [], NOW)).toMatchObject({
+      kind: "due",
+      estimate: true,
+    });
+  });
+
+  it("lands on the last day of a shorter month for one born on the 31st", () => {
+    const pup = animal({ id: REX, dob: new Date(2025, 9, 31) });
+
+    expect(rabiesStatus(pup, [], new Date(2025, 11, 1))).toMatchObject({
+      kind: "due",
+      by: new Date(2026, 1, 28),
+    });
+  });
+
+  it("says none on file past four months, or with no birth date, and stops there", () => {
+    expect(rabiesStatus(animal({ id: REX, dob: new Date(2026, 0, 1) }), [], NOW)).toEqual({
+      kind: "none",
+    });
+    expect(rabiesStatus(animal({ id: REX }), [], NOW)).toEqual({ kind: "none" });
+  });
+
+  it("says nothing for a reptile", () => {
+    expect(rabiesStatus(animal({ id: REX, species: "reptile" }), [shot({})], NOW)).toBeUndefined();
+  });
+
+  it("carries the line into the briefing a sitter reads", () => {
+    const briefing = petBriefing({
+      pet: animal({ id: REX, name: "Rex" }),
+      feeding: [],
+      medicines: [],
+      rabies: "Last shot Jun 1, 2026.",
+    });
+
+    expect(briefing.rabies).toBe("Last shot Jun 1, 2026.");
   });
 });

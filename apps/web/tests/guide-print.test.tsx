@@ -301,3 +301,106 @@ describe("the print stylesheet", () => {
     );
   });
 });
+
+describe("the pets on paper (PETS-R12, R25, R26)", () => {
+  const DOG = id(30);
+  const dog = animal({
+    id: DOG,
+    species: "dog",
+    name: "Biscuit",
+    dob: new Date(2021, 3, 1),
+    identifiers: [{ kind: "rabies_tag", value: "48213" }],
+  } as Partial<Animal> & Pick<Animal, "id">);
+  const shot = {
+    id: id(31),
+    propertyId: id(0),
+    createdAt: on(1),
+    updatedAt: on(1),
+    animalId: DOG,
+    type: "vaccination",
+    product: "Rabies",
+    date: new Date(2026, 2, 3, 12),
+  } as unknown as HealthRecord;
+
+  it("prints the poison line, the limit and each pet's rabies line", () => {
+    paint({
+      guide: { ...GUIDE, includes: ["pets"], emergencyLimit: { cents: 50000 } } as CareGuide,
+      animals: [dog],
+      health: [shot],
+    });
+
+    const emergency = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    expect(emergency).toHaveTextContent("Animal poison control");
+    expect(emergency).toHaveTextContent("(888) 426-4435");
+    expect(emergency).toHaveTextContent(
+      "In an emergency, go ahead with vet care up to $500 without ringing first.",
+    );
+
+    expect(screen.getByRole("heading", { name: "The pets" })).toBeInTheDocument();
+    expect(screen.getByText(/Last shot Mar 3, 2026\. Tag 48213\./)).toBeInTheDocument();
+  });
+
+  it("prints a vet tagged for emergencies once, with the vet's note", () => {
+    const contact = (overrides: Record<string, unknown>) =>
+      ({
+        propertyId: id(0),
+        createdAt: on(1),
+        updatedAt: on(1),
+        emails: [],
+        phones: [{ label: "Office", number: "9405550142" }],
+        ...overrides,
+      }) as unknown as Contact;
+    paint({
+      guide: { ...GUIDE, includes: ["emergency_contacts", "vet"] } as CareGuide,
+      contacts: [
+        contact({
+          id: id(40),
+          name: "Dr Okafor",
+          tags: ["vet", "emergency"],
+          notes: "Large animals too.",
+        }),
+        contact({ id: id(41), name: "Dr Hale", tags: ["vet"] }),
+        contact({ id: id(42), name: "June Pruitt", tags: ["emergency"], notes: "Next door." }),
+      ],
+    });
+
+    expect(screen.getAllByText("Dr Okafor")).toHaveLength(1);
+    const ring = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    expect(ring).toHaveTextContent("Dr Okafor — (940) 555-0142 · Large animals too.");
+    // A neighbor's note is the owner's own, and stays off the page.
+    expect(ring).not.toHaveTextContent("Next door.");
+    expect(screen.getByRole("heading", { name: "Vet" }).closest("section")).toHaveTextContent(
+      "Dr Hale",
+    );
+  });
+
+  it("keeps the vet's note off the page when the Vet heading is switched off", () => {
+    paint({
+      guide: { ...GUIDE, includes: ["emergency_contacts"] } as CareGuide,
+      contacts: [
+        {
+          id: id(40),
+          propertyId: id(0),
+          createdAt: on(1),
+          updatedAt: on(1),
+          name: "Dr Okafor",
+          tags: ["vet", "emergency"],
+          emails: [],
+          phones: [{ label: "Office", number: "9405550142" }],
+          notes: "Large animals too.",
+        } as unknown as Contact,
+      ],
+    });
+
+    const ring = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    expect(ring).toHaveTextContent("Dr Okafor — (940) 555-0142");
+    expect(ring).not.toHaveTextContent("Large animals too.");
+    expect(screen.queryByRole("heading", { name: "Vet" })).not.toBeInTheDocument();
+  });
+
+  it("prints no numbers block on a guide with no contact, no pet and no limit", () => {
+    paint();
+
+    expect(screen.queryByRole("heading", { name: "Who to ring" })).not.toBeInTheDocument();
+  });
+});

@@ -9,17 +9,43 @@ import { z } from "zod";
  * asks for, the calfhood vaccination tag, a tattoo. One of each kind, on the
  * animal, so a paper that needs the number reads it from one place.
  *
- * A list, not a column per kind, because the next kinds are already known (a
- * pet's microchip and rabies tag) and each is the same three facts.
+ * A list, not a column per kind, because each is the same three facts. A dog
+ * or a cat has its own three (PETS-R2): the microchip a shelter's scanner
+ * reads, the rabies tag on the collar, and a license where a town asks for
+ * one. No dog here is licensed, so nothing is ever owed or reminded about it.
  */
-export const IDENTIFIER_KINDS = ["official_eartag", "calfhood_tag", "tattoo"] as const;
+export const IDENTIFIER_KINDS = [
+  "official_eartag",
+  "calfhood_tag",
+  "tattoo",
+  "microchip",
+  "rabies_tag",
+  "license",
+] as const;
 export type IdentifierKind = (typeof IDENTIFIER_KINDS)[number];
 
 export const IDENTIFIER_LABELS: Readonly<Record<IdentifierKind, string>> = {
   official_eartag: "Official eartag",
   calfhood_tag: "Calfhood vaccination tag",
   tattoo: "Tattoo",
+  microchip: "Microchip",
+  rabies_tag: "Rabies tag",
+  license: "License",
 };
+
+/**
+ * The kinds a species is asked for, in the order they are offered.
+ *
+ * What a form offers, not what a record may hold: a number already on file
+ * under another kind stays readable and editable, because refusing a save
+ * over a line somebody typed last year helps nobody. A reptile is not
+ * vaccinated for rabies or licensed, so a microchip is all it is asked for.
+ */
+export function identifierKindsFor(species: string): readonly IdentifierKind[] {
+  if (species === "dog" || species === "cat") return ["microchip", "rabies_tag", "license"];
+  if (species === "reptile") return ["microchip"];
+  return ["official_eartag", "calfhood_tag", "tattoo"];
+}
 
 export interface AnimalIdentifier {
   readonly kind: IdentifierKind;

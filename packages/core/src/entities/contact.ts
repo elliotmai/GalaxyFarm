@@ -135,6 +135,93 @@ export function surnameOf(
   return words[words.length - 1] ?? contact.name;
 }
 
+/**
+ * What a phone box holds, read the way a person dialing it would.
+ *
+ * The box is free text, and people type what they would tell somebody:
+ * "940-555-0100 ext. 4", "555-0100 or 555-0199", "Room 12, 940-555-0100
+ * (after 5pm)". Running every digit together rings somebody else's house, and
+ * so does taking "PO Box 4501" for a number. So only three things are dialed:
+ * the first thing in the box shaped like a US number (seven digits, or ten
+ * with or without a leading 1); a number abroad, written with its plus; and
+ * three digits typed alone, which is 911. Anything else is shown as it was
+ * typed and is no link, and a guess is never made: seven digits with more
+ * digits hard against them could be a piece of anything.
+ */
+export interface PhoneParts {
+  /** What to dial: the number, never its extension. Empty when there is none. */
+  readonly dial: string;
+  /** "4" of "ext. 4", when it is typed straight after the number. */
+  readonly extension?: string;
+  /** Nothing typed but a number and its extension, so it can be shown in one shape. */
+  readonly plain: boolean;
+}
+
+const GAP = String.raw`[\s./-]{0,3}`;
+// The first group is what stands before the number: never a digit, so the
+// tail of a longer run of digits is not read as a number. No lookbehind: an
+// old tablet's browser refuses the whole script over one.
+const US_NUMBER = new RegExp(
+  String.raw`(^|\D)((?:\+?1${GAP})?(?:\(\d{3}\)|\d{3})${GAP}\d{3}${GAP}\d{4}|\d{3}${GAP}\d{4})(?!\d)`,
+);
+const EXTENSION = /^\s*[,;]?\s*(?:extension|ext|x|#)\.?\s*(\d+)/i;
+const NONE: PhoneParts = { dial: "", plain: false };
+
+export function phoneParts(typed: string): PhoneParts {
+  const text = typed.trim();
+
+  // A number abroad: its plus and every digit up to the first word. It keeps
+  // its own grouping, which no US shape should be read out of.
+  if (/^\+\s*[02-9]/.test(text)) {
+    const run = /^\+[\d\s()./-]+/.exec(text)?.[0] ?? "";
+    // "+44 (0)20 ..." is how a British number is written for both readers:
+    // the bracketed 0 is for a caller inside the country, and is not dialed.
+    const digits = run.replace(/\(0\)/, "").replace(/\D/g, "");
+    // No number in the world is longer than fifteen digits, so more than
+    // that is two numbers run together ("... 0958 / 0959"), and no link.
+    if (digits.length < 7 || digits.length > 15) return NONE;
+    return { dial: `+${digits}`, plain: run.trim() === text };
+  }
+
+  const found = US_NUMBER.exec(text);
+  if (found !== null) {
+    const start = found.index + (found[1] ?? "").length;
+    const number = found[2] ?? "";
+    const digits = number.replace(/\D/g, "");
+    const rest = text.slice(start + number.length);
+    // Seven digits with more digits hard against them are a piece of some
+    // longer number ("0800 123 4567"), and nobody's whole one.
+    const crowded = /\d[\s./-]?$/.test(text.slice(0, start)) || /^[\s./-]?\d/.test(rest);
+    if (digits.length === 7 && crowded) return NONE;
+    const extension = EXTENSION.exec(rest);
+    const after = extension === null ? rest : rest.slice(extension[0].length);
+    return {
+      dial: digits,
+      ...(extension?.[1] === undefined ? {} : { extension: extension[1] }),
+      plain: start === 0 && after.trim() === "",
+    };
+  }
+
+  // 911 and its kind, typed alone. A date, a zip code or a number with a
+  // digit too many is nothing to ring.
+  const digits = text.replace(/\D/g, "");
+  return /^[\d\s()./-]+$/.test(text) && digits.length === 3 ? { dial: digits, plain: true } : NONE;
+}
+
+/** What a phone dials for a box as it was typed; empty when it holds no number. */
+export function dialDigits(number: string): string {
+  return phoneParts(number).dial;
+}
+
+/** Whether there is a number in the box to ring: "n/a" and "ext. 204" hold none. */
+export function isDialable(number: string): boolean {
+  return dialDigits(number) !== "";
+}
+
+/**
+ * The first number that can be dialed. "n/a" or "ext. 204" in the phone box
+ * is not one, and a Call button built on it dials nothing, or the wrong thing.
+ */
 export function primaryPhone(contact: Pick<Contact, "phones">): string | undefined {
-  return contact.phones[0]?.number;
+  return contact.phones.find((phone) => isDialable(phone.number))?.number;
 }

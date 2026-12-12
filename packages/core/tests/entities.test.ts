@@ -35,7 +35,15 @@ import {
   zoneAssignmentSchema,
   type ZoneAssignment,
 } from "../src/entities/zone-assignment.js";
-import { emergencyContacts, hasTag, primaryPhone, contactSchema } from "../src/entities/contact.js";
+import {
+  contactSchema,
+  dialDigits,
+  emergencyContacts,
+  hasTag,
+  isDialable,
+  phoneParts,
+  primaryPhone,
+} from "../src/entities/contact.js";
 import { attachmentSchema, isImage, pendingUploads } from "../src/entities/attachment.js";
 
 let counter = 0;
@@ -427,6 +435,109 @@ describe("Contact", () => {
     expect(hasTag(valid, "hauler")).toBe(false);
     expect(primaryPhone(valid)).toBe("555-0100");
     expect(primaryPhone({ phones: [] })).toBeUndefined();
+    // A phone box holding words cannot be dialed, so the next one is the number.
+    expect(
+      primaryPhone({
+        phones: [
+          { label: "Office", number: "n/a" },
+          { label: "Cell", number: "555-0142" },
+        ],
+      }),
+    ).toBe("555-0142");
+    expect(primaryPhone({ phones: [{ label: "Office", number: "ext." }] })).toBeUndefined();
+    // An extension alone would ring 204, which is nobody.
+    expect(primaryPhone({ phones: [{ label: "Office", number: "ext. 204" }] })).toBeUndefined();
+    expect(primaryPhone({ phones: [{ label: "Sheriff", number: "911" }] })).toBe("911");
+  });
+
+  it("dials the number and never the extension typed after it", () => {
+    for (const typed of [
+      "940-555-0100 ext. 4",
+      "940-555-0100 x4",
+      "940-555-0100x4",
+      "(940) 555-0100 #4",
+      "940-555-0100, extension 4",
+    ]) {
+      expect(phoneParts(typed)).toEqual({ dial: "9405550100", extension: "4", plain: true });
+    }
+    // The x of "fax" and of "Box" is no extension.
+    expect(dialDigits("fax 5550100")).toBe("5550100");
+    expect(phoneParts("555-0100")).toEqual({ dial: "5550100", plain: true });
+    expect(isDialable("ask at the desk")).toBe(false);
+    expect(isDialable("Box 12")).toBe(false);
+    expect(isDialable("x204")).toBe(false);
+    expect(isDialable("555-0100")).toBe(true);
+  });
+
+  it("dials the first number in the box, and none of the words round it", () => {
+    // Every digit run together would ring somebody else's house.
+    const typed: [string, string][] = [
+      ["5550100 ext. 4 after 5pm", "5550100"],
+      ["940-555-0100 ext. 4 (front desk)", "9405550100"],
+      ["555-0100 ext. 4 ext. 5", "5550100"],
+      ["940-555-0100 (after 5pm)", "9405550100"],
+      ["555-0100 or 555-0199", "5550100"],
+      ["Office: (940) 555-0100", "9405550100"],
+      ["after 5 ring 555-0100", "5550100"],
+      ["+1 (940) 555-0100 ext 12", "19405550100"],
+      ["940.555.0100", "9405550100"],
+      ["940 - 555 - 0100", "9405550100"],
+      ["940/555-0100", "9405550100"],
+      ["1-800-555-0100", "18005550100"],
+      ["Room 12 940-555-0100", "9405550100"],
+      ["555 0100 - 0199", "5550100"],
+      ["+(940) 555-0100", "9405550100"],
+      ["Ext 204 - 940-555-0100", "9405550100"],
+      ["extension 4 at 940-555-0100", "9405550100"],
+      ["Cell #555-0100", "5550100"],
+      ["cell 9405550100, home 9405550199", "9405550100"],
+    ];
+    for (const [box, dial] of typed) expect(dialDigits(box)).toBe(dial);
+
+    // A number in an address is not a phone number, and a short run of
+    // digits among words is nobody's.
+    for (const box of [
+      "PO Box 4501",
+      "Suite 300",
+      "ext. 204",
+      "#5",
+      "n/a",
+      "",
+      "12",
+      "Dec 12 2026",
+      "2026-12-12",
+      "76201",
+      "940-555-01000",
+    ]) {
+      expect(dialDigits(box)).toBe("");
+    }
+    // Seven digits with more digits hard against them are a piece of some
+    // longer number, and no guess is made at which piece.
+    for (const box of [
+      "020 7946 0958",
+      "0800 123 4567",
+      "0044 20 7946 0958",
+      "555-0100 555-0199",
+      "24/7 555-0100",
+      "555-0100 4",
+    ]) {
+      expect(dialDigits(box)).toBe("");
+    }
+    // Three digits alone are 911 and its kind.
+    expect(phoneParts("911")).toEqual({ dial: "911", plain: true });
+    // A number abroad is rung with its plus, up to the first word, and no US
+    // number is read out of the middle of it.
+    expect(dialDigits("+44 20 7946 0958")).toBe("+442079460958");
+    expect(dialDigits("+49 30 1234567")).toBe("+49301234567");
+    expect(phoneParts("+49 30 1234567 mornings")).toEqual({ dial: "+49301234567", plain: false });
+    expect(dialDigits("+44 20")).toBe("");
+    expect(dialDigits("+44 (0)20 7946 0958")).toBe("+442079460958");
+    expect(dialDigits("+44 20 7946 0958 / 555-0199")).toBe("");
+
+    // Words in the box mean it is shown as typed, not rewritten.
+    expect(phoneParts("940-555-0100 (after 5pm)").plain).toBe(false);
+    expect(phoneParts("940-555-0100 ext. 4 (front desk)").plain).toBe(false);
+    expect(phoneParts("  (940) 555-0100  ").plain).toBe(true);
   });
 });
 

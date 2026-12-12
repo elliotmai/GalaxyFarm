@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
-import type { Contact, Ulid } from "@galaxy-farm/core";
+import { isDialable, type Contact, type Ulid } from "@galaxy-farm/core";
 import { ownerDropDay } from "@galaxy-farm/module-cattle";
 import {
   Button,
@@ -683,16 +683,23 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
   return (
     <div className="flex flex-col gap-1 text-density text-ink">
       <p className="flex flex-wrap gap-2">
-        {owner.phones.map((phone) => (
-          <span key={phone} className="flex flex-wrap gap-2">
-            <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
-              Call {formatPhone(phone)}
-            </a>
-            <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
-              Text
-            </a>
-          </span>
-        ))}
+        {owner.phones.map((phone) =>
+          // A box with no number in it ("n/a") is read, not dialed.
+          isDialable(phone) ? (
+            <span key={phone} className="flex flex-wrap gap-2">
+              <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
+                Call {formatPhone(phone)}
+              </a>
+              <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
+                Text
+              </a>
+            </span>
+          ) : (
+            <span key={phone} className="self-center">
+              {phone}
+            </span>
+          ),
+        )}
         {owner.emails.map((email) => (
           <a
             key={email}

@@ -12,13 +12,17 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePeople,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
   type GuideContact,
 } from "@/lib/guide-composition";
 import { wallClock } from "@/lib/farm-time";
 import type { PeopleNames } from "@/lib/people-names";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 import { guideIncludes, type SitterView } from "@/lib/sitter-store";
 
 /**
@@ -163,7 +167,7 @@ function CallBar({ first }: { readonly first: GuideContact & { readonly phone: s
     >
       <div className="mx-auto flex max-w-2xl items-center gap-2">
         <a
-          href={`tel:${first.phone}`}
+          href={phoneHref("tel", first.phone)}
           className="flex min-h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-2 rounded-density bg-action px-4 text-lg font-semibold text-action-ink"
         >
           <Phone aria-hidden size={24} weight="bold" className="shrink-0" />
@@ -191,7 +195,8 @@ function NoCallBar() {
       className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-panel px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
     >
       <p className="mx-auto max-w-2xl text-density text-danger">
-        No number is written down yet. Ask whoever asked you to help before you need one.
+        No vet or emergency number is written down yet. Ask whoever asked you to help before you
+        need one.
       </p>
     </nav>
   );
@@ -275,7 +280,7 @@ export function SitterScreen({
     ? guideEmergencyContacts(view.contacts)
     : [];
   const vets = guideIncludes(guide, "vet") ? guideVets(view.contacts) : [];
-  const people = [...emergency, ...vets];
+  const people = guidePeople(emergency, vets);
   const first = people.find(
     (person): person is GuideContact & { readonly phone: string } => person.phone !== undefined,
   );
@@ -291,9 +296,14 @@ export function SitterScreen({
             text,
           })),
           medicines: currentMedicinesFor(pet.id, view.petHealth, now),
+          rabies: rabiesLineFor(pet, view.petHealth, now),
         })),
       )
     : [];
+  // The poison line closes the list and never takes the pinned Call button:
+  // that one is for whoever knows the place.
+  const ring = [...people, ...guidePoisonLine(pets)];
+  const limit = guideSpendingLimit(guide);
   const head = composed.pens.reduce((sum, pen) => sum + pen.animals.length, 0);
   // Faces come from the animal records already on this page: no new read.
   const animalById = new Map(view.animals.map((animal) => [animal.id, animal] as const));
@@ -329,11 +339,11 @@ export function SitterScreen({
         names={names}
       />
 
-      {people.length === 0 ? null : (
+      {ring.length === 0 && limit === undefined ? null : (
         <section aria-labelledby="who-to-ring" className="flex scroll-mt-4 flex-col gap-2.5">
           <Label id="who-to-ring">Who to ring</Label>
           <ul className={LIST}>
-            {people.map((person) => (
+            {ring.map((person) => (
               <li
                 key={`${person.id}-${person.name}`}
                 className="flex min-h-[64px] items-center gap-3 px-4 py-3"
@@ -353,15 +363,18 @@ export function SitterScreen({
                   <span className="shrink-0 text-sm text-danger">No number</span>
                 ) : (
                   <a
-                    href={`tel:${person.phone}`}
+                    href={phoneHref("tel", person.phone)}
                     className="flex min-h-target shrink-0 items-center gap-1.5 rounded-density border border-action px-3 text-sm font-semibold text-action [font-variant-numeric:tabular-nums]"
                   >
                     <PhoneIcon />
-                    {person.phone}
+                    {formatPhone(person.phone)}
                   </a>
                 )}
               </li>
             ))}
+            {limit === undefined ? null : (
+              <li className="px-4 py-3 text-density text-ink">{limit}</li>
+            )}
           </ul>
         </section>
       )}
@@ -473,7 +486,7 @@ export function SitterScreen({
           )}
 
           {pets.length === 0 ? null : (
-            <Fold title="The dogs and cats" fact={`${pets.length}`}>
+            <Fold title="The pets" fact={`${pets.length}`}>
               {pets.map((pet) => (
                 <div key={pet.animalId} className="flex flex-col gap-1">
                   <div className="flex min-w-0 items-center gap-3">
@@ -510,6 +523,11 @@ export function SitterScreen({
                   {pet.medicines.length === 0 ? null : (
                     <p className="text-sm text-ink">
                       <strong>On now:</strong> {pet.medicines.join("; ")}
+                    </p>
+                  )}
+                  {pet.rabies === undefined ? null : (
+                    <p className="text-sm text-ink">
+                      <strong>Rabies:</strong> {pet.rabies}
                     </p>
                   )}
                 </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Phone } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -20,6 +21,7 @@ import {
 import {
   displayName,
   formatMoney,
+  isDialable,
   isOnFarm,
   openAssignments,
   primaryPhone,
@@ -33,6 +35,7 @@ import {
 import type { HealthRecord, HealthRecordType } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import {
+  ANIMAL_POISON_CONTROL,
   isPet,
   outstandingPetCare,
   petBriefing,
@@ -59,6 +62,7 @@ import {
   type TimelineRow,
 } from "@/app/(admin)/_components/animal-page";
 import { formatDate } from "@/app/(admin)/admin/cattle/[id]/_components/animal-history";
+import { OfficialIdSection } from "@/app/(admin)/admin/cattle/[id]/_components/official-id-section";
 import { facts } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { FeedingPlanEditor, PlanRows } from "@/app/(admin)/_components/feeding-plan-editor";
@@ -78,7 +82,14 @@ import { PhotoPanel } from "@/app/_components/photo-panel";
 import { describePlanLine } from "@/lib/feed-lines";
 import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-slug";
 import { animalNews, animalStory, pronounOf, type AnimalNews } from "@/lib/animal-story";
-import { careRecordsFor, currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
+import {
+  careRecordsFor,
+  currentMedicinesFor,
+  feedingLinesFor,
+  plansFeeding,
+  rabiesLineFor,
+} from "@/lib/pet-care";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 import type { LocalStoreName } from "@/lib/local/store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 
@@ -101,9 +112,30 @@ import { useRecords, useStoresReady } from "@/lib/local/use-records";
  * the form that asks for its next-due date instead.
  *
  * Then Coming up (care the vet said would come round), one History newest
- * first, the photos, and the rest — rations in full, the vet, the details —
- * behind one disclosure.
+ * first, the photos, and the rest — rations in full, the microchip and tag
+ * numbers, the details — behind one disclosure.
+ *
+ * Every number in the sitter's block dials when tapped (PETS-R13): the vet's,
+ * each with the label it was saved under, and the animal poison line.
  */
+
+/** A number to tap: read as a person writes it, dialed as digits (audit C15). */
+function CallLink({ number, label }: { readonly number: string; readonly label?: string }) {
+  // "ext. 204" or "n/a" typed in the phone box is shown as written and is no link.
+  if (!isDialable(number)) return <span>{number}</span>;
+  return (
+    <a
+      href={phoneHref("tel", number)}
+      className="inline-flex min-h-target items-center gap-1.5 self-start font-semibold text-action underline-offset-4 hover:underline [font-variant-numeric:tabular-nums]"
+    >
+      <Phone aria-hidden size={18} weight="regular" className="shrink-0" />
+      {formatPhone(number)}
+      {label === undefined || label.trim() === "" ? null : (
+        <span className="font-normal text-muted">{label}</span>
+      )}
+    </a>
+  );
+}
 
 /**
  * How far ahead "Coming up" looks on a pet's own page.
@@ -237,6 +269,7 @@ export function PetScreen({
     pet,
     feeding: feedingLinesFor(pet.id, plans, feeds, animals).map((text) => ({ text })),
     medicines: currentMedicinesFor(pet.id, health, asOf),
+    rabies: rabiesLineFor(pet, health, asOf),
     ...(vet === undefined
       ? {}
       : { vetName: vet.name, ...(vetPhone === undefined ? {} : { vetPhone }) }),
@@ -424,9 +457,10 @@ export function PetScreen({
       {/*
         What a sitter needs, before anything else on the page. Bordered and
         never folded away: it is read standing up, often by somebody who has
-        never been in the house before.
+        never been in the house before. Not for a pet that has left the
+        place: it is on no guide, and a sitter block would say it is.
       */}
-      {died ? null : (
+      {died || !isOnFarm(pet) ? null : (
         <section
           aria-labelledby={sitterId}
           className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-4"
@@ -482,12 +516,37 @@ export function PetScreen({
                 <dd className="whitespace-pre-line text-muted">{briefing.instructions}</dd>
               </div>
             )}
-            {briefing.vet === undefined ? null : (
+            {briefing.rabies === undefined ? null : (
               <div>
-                <dt className="font-medium text-ink">Vet</dt>
-                <dd className="text-muted">{briefing.vet}</dd>
+                <dt className="font-medium text-ink">Rabies</dt>
+                <dd className="text-muted">{briefing.rabies}</dd>
               </div>
             )}
+            {vet === undefined ? null : (
+              <div>
+                <dt className="font-medium text-ink">Vet</dt>
+                <dd className="flex flex-col text-muted">
+                  <span>{vet.name}</span>
+                  {vet.phones.map((phone, index) => (
+                    <CallLink
+                      key={`${index}-${phone.number}`}
+                      number={phone.number}
+                      label={phone.label}
+                    />
+                  ))}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="font-medium text-ink">Poison control</dt>
+              <dd className="flex flex-col text-muted">
+                <span>{ANIMAL_POISON_CONTROL.note}</span>
+                <CallLink
+                  number={ANIMAL_POISON_CONTROL.phone}
+                  label={ANIMAL_POISON_CONTROL.company}
+                />
+              </dd>
+            </div>
           </dl>
         </section>
       )}
@@ -541,7 +600,7 @@ export function PetScreen({
         recordName={name}
       />
 
-      <MoreDisclosure label="Feeding, vet and details">
+      <MoreDisclosure label="Feeding, microchip and details">
         <Section
           title="Feeding"
           actions={
@@ -567,6 +626,8 @@ export function PetScreen({
             />
           )}
         </Section>
+
+        <OfficialIdSection animal={pet} propertyId={propertyId} actorId={actorId} />
 
         <Section
           title="Details"
@@ -594,11 +655,18 @@ export function PetScreen({
               {
                 label: "Vet",
                 value:
-                  vet === undefined
-                    ? undefined
-                    : vetPhone === undefined
-                      ? vet.name
-                      : `${vet.name} — ${vetPhone}`,
+                  vet === undefined ? undefined : (
+                    <span className="flex flex-col">
+                      {vet.name}
+                      {vet.phones.map((phone, index) => (
+                        <CallLink
+                          key={`${index}-${phone.number}`}
+                          number={phone.number}
+                          label={phone.label}
+                        />
+                      ))}
+                    </span>
+                  ),
               },
               // Undated text only: the dated lines are already in History.
               {

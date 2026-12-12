@@ -2,6 +2,7 @@ import {
   animalsOf,
   displayName,
   feedsAnimal,
+  identifierOf,
   isTotal,
   type Animal,
   type FeedingPlan,
@@ -9,7 +10,7 @@ import {
 } from "@galaxy-farm/core";
 import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import type { PetCareRecord } from "@galaxy-farm/module-pets";
+import { dayHasBegun, rabiesStatus, type PetCareRecord } from "@galaxy-farm/module-pets";
 
 import { describePlanLine } from "@/lib/feed-lines";
 
@@ -38,6 +39,56 @@ export function careRecordsFor(records: readonly HealthRecord[]): PetCareRecord[
     performedOn: record.date,
     nextDueOn: record.boosterDueOn,
   }));
+}
+
+const rabiesDay = (date: Date): string =>
+  date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * Where a dog or a cat stands on rabies, in one line (PETS-R25): the last shot
+ * on file, or the day the first is due by for one under four months, with the
+ * tag number when it is written down. Undefined for a reptile.
+ *
+ * Worded here, once, because the pet's page, the sitter's page, the kiosk and
+ * the printed guide all say it and must say the same thing.
+ */
+export function rabiesLineFor(
+  pet: Pick<Animal, "id" | "species" | "dob" | "dobIsEstimate" | "identifiers">,
+  health: readonly HealthRecord[],
+  now: Date,
+): string | undefined {
+  const shots = health.filter(
+    (record) => record.animalId === pet.id && record.type === "vaccination",
+  );
+  const status = rabiesStatus(pet, careRecordsFor(shots), now);
+  if (status === undefined) return undefined;
+
+  // A vaccination saved with no product may be the rabies shot. "None on
+  // file" would be a confident answer to the first thing a doctor asks after
+  // a bite, so the line says what is on file and what it does not say.
+  const unnamed =
+    status.kind === "shot"
+      ? undefined
+      : shots
+          .filter((record) => (record.product ?? "").trim() === "" && dayHasBegun(record.date, now))
+          .sort((left, right) => right.date.getTime() - left.date.getTime())[0];
+
+  const tag = identifierOf(pet, "rabies_tag")?.value;
+  // The law's date holds for a pup whatever else is unclear, so it is said
+  // after an unnamed vaccination as well as after none.
+  const due =
+    status.kind === "due"
+      ? ` First shot due by 4 months old, ${status.estimate ? "about " : ""}${rabiesDay(status.by)}.`
+      : "";
+  const said =
+    status.kind === "shot"
+      ? `Last shot ${rabiesDay(status.on)}.`
+      : unnamed !== undefined
+        ? `No shot named rabies on file. A vaccination on ${rabiesDay(unnamed.date)} has no product written down.${due}`
+        : status.kind === "due"
+          ? `No shot yet.${due}`
+          : "No rabies shot on file.";
+  return tag === undefined ? said : `${said} Tag ${tag}.`;
 }
 
 /** The plans feeding one pet — including any bowl it shares with another. */

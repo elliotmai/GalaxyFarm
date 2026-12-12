@@ -150,7 +150,7 @@ describe("the page when the guide could not be read", () => {
     expect(screen.getByText("Could not load the guide")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText(/Nothing on today/)).toBeNull();
-    expect(screen.queryByText(/No number is written down/)).toBeNull();
+    expect(screen.queryByText(/number is written down/)).toBeNull();
     expect(screen.queryByText(/No guide written yet/)).toBeNull();
   });
 });

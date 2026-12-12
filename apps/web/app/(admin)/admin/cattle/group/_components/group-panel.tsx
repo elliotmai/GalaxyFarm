@@ -21,6 +21,7 @@ import {
 } from "@galaxy-farm/ui";
 import {
   herdClash,
+  primaryPhone,
   TIMES_OF_DAY,
   type Animal,
   type TagColor,
@@ -283,7 +284,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       });
     }
   }
-  const phone = owner?.phones[0]?.number;
+  // The first box with a number in it: "n/a" in the first is not the one to ring.
+  const phone = owner === undefined ? undefined : primaryPhone(owner);
   const known = new Set(
     cows.flatMap((cow) => (cow.tagNumber === undefined ? [] : [cow.tagNumber])),
   );

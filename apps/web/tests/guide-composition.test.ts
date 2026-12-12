@@ -16,6 +16,9 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePeople,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
 } from "../lib/guide-composition.js";
@@ -512,5 +515,49 @@ describe("guideFeedingPlans", () => {
     );
 
     expect(composed[0]?.notes).toBe("Ring feeder, not the ground.");
+  });
+});
+
+describe("the animal poison line (PETS-R12)", () => {
+  it("is listed once there is a pet on the guide, and not before", () => {
+    expect(guidePoisonLine([])).toEqual([]);
+
+    const [line] = guidePoisonLine([{}]);
+    expect(line).toMatchObject({
+      name: "Animal poison control",
+      company: "ASPCA",
+      phone: "(888) 426-4435",
+    });
+    // The fee is not printed: the official page gives no amount.
+    expect(line?.note).not.toMatch(/\$|fee/i);
+  });
+});
+
+describe("the sitter's spending limit (PETS-R26)", () => {
+  it("is said only when the owner set one", () => {
+    expect(guideSpendingLimit(undefined)).toBeUndefined();
+    expect(guideSpendingLimit({})).toBeUndefined();
+    expect(guideSpendingLimit({ emergencyLimit: { cents: 0 } })).toBeUndefined();
+  });
+
+  it("reads in whole dollars when it is one, and to the cent when it is not", () => {
+    expect(guideSpendingLimit({ emergencyLimit: { cents: 50000 } })).toBe(
+      "In an emergency, go ahead with vet care up to $500 without ringing first.",
+    );
+    expect(guideSpendingLimit({ emergencyLimit: { cents: 25050 } })).toMatch(/up to \$250\.50 /);
+  });
+});
+
+describe("the people to ring, as one list", () => {
+  it("lists a vet who is also the emergency contact once, where the emergency list put her", () => {
+    const both = { id: "a" as never, name: "Dr Okafor", phone: "555-0142" };
+    const neighbor = { id: "b" as never, name: "Next door", phone: "555-0100" };
+    const other = { id: "c" as never, name: "The clinic", phone: "555-0177" };
+
+    expect(guidePeople([both, neighbor], [both, other]).map((person) => person.name)).toEqual([
+      "Dr Okafor",
+      "Next door",
+      "The clinic",
+    ]);
   });
 });

@@ -285,7 +285,7 @@ describe("the pet page", () => {
     const user = userEvent.setup();
     view();
 
-    const more = screen.getByRole("button", { name: "Feeding, vet and details" });
+    const more = screen.getByRole("button", { name: "Feeding, microchip and details" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Rescued from the county shelter.")).toBeNull();
 
@@ -348,5 +348,166 @@ describe("the pet page", () => {
     };
     view("biscuit");
     expect(screen.getByText("No pet by that name")).toBeTruthy();
+  });
+});
+
+describe("the numbers on a pet's page (PETS-R2, R12, R13, R25)", () => {
+  const VET = {
+    id: "01ARZ3NDEKTSV4RRFFQ69G5C01",
+    name: "Dr Okafor",
+    tags: ["vet"],
+    phones: [
+      { label: "Office", number: "9405550142" },
+      { label: "After hours", number: "940-555-0177" },
+    ],
+    emails: [],
+  };
+
+  it("dials each of the vet's numbers and the poison line when tapped", () => {
+    stored.current = { ...stored.current, contacts: [VET] };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(940\) 555-0142.*Office/ })
+        .getAttribute("href"),
+    ).toBe("tel:9405550142");
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(940\) 555-0177.*After hours/ })
+        .getAttribute("href"),
+    ).toBe("tel:9405550177");
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(888\) 426-4435/ })
+        .getAttribute("href"),
+    ).toBe("tel:8884264435");
+  });
+
+  it("shows a phone box with no number in it as written, and makes no link of it", () => {
+    stored.current = {
+      ...stored.current,
+      contacts: [
+        {
+          ...VET,
+          phones: [
+            { label: "Office", number: "ask at the desk" },
+            { label: "Front desk", number: "ext. 204" },
+            { label: "After hours", number: "940-555-0177 ext. 4" },
+          ],
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("ask at the desk").closest("a")).toBeNull();
+    expect(within(sitter).getByText("ext. 204").closest("a")).toBeNull();
+    // The one that can be rung rings the number, with the extension to read.
+    expect(
+      within(sitter)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["tel:9405550177", "tel:8884264435"]);
+    expect(within(sitter).getByRole("link", { name: /ext\. 4.*After hours/ })).toBeTruthy();
+  });
+
+  it("drops the sitter's block for a pet that has left the place", () => {
+    stored.current = { ...stored.current, animals: [{ ...DOG, status: "sold" }] };
+    view();
+
+    expect(screen.queryByText("What a sitter needs")).toBeNull();
+    expect(screen.queryByText("Poison control")).toBeNull();
+  });
+
+  it("shows both lines when two of the vet's numbers are the same", () => {
+    stored.current = {
+      ...stored.current,
+      contacts: [
+        {
+          ...VET,
+          phones: [
+            { label: "Office", number: "9405550142" },
+            { label: "After hours", number: "9405550142" },
+          ],
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getAllByRole("link", { name: /\(940\) 555-0142/ })).toHaveLength(2);
+  });
+
+  it("says where he stands on rabies, with the tag number when it is on file", () => {
+    stored.current = {
+      ...stored.current,
+      animals: [{ ...DOG, identifiers: [{ kind: "rabies_tag", value: "48213" }] }],
+      healthRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5H02",
+          animalId: DOG.id,
+          type: "vaccination",
+          product: "Rabies",
+          date: new Date(2026, 2, 3, 12),
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("Last shot Mar 3, 2026. Tag 48213.")).toBeTruthy();
+  });
+
+  it("says no rabies shot is on file when there is none", () => {
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("No rabies shot on file.")).toBeTruthy();
+  });
+
+  it("takes a microchip number behind the disclosure and writes it to his record", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: "Feeding, microchip and details" }));
+    expect(screen.getByRole("heading", { name: "Microchip and tags" })).toBeTruthy();
+    expect(screen.getByText("No microchip or tag numbers recorded.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Add microchip or tag" }));
+    const dialog = screen.getByRole("dialog");
+    // A dog is offered his own three, and never a cow's.
+    expect([...dialog.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+      "Microchip",
+      "Rabies tag",
+      "License",
+    ]);
+
+    await user.type(within(dialog).getByLabelText(/^Number/), "985112003456789");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(stored.writes).toContainEqual({
+      identifiers: [{ kind: "microchip", value: "985112003456789" }],
+    });
+  });
+
+  it("asks a reptile for a microchip and nothing about rabies", async () => {
+    const user = userEvent.setup();
+    stored.current = {
+      ...stored.current,
+      animals: [{ ...DOG, species: "reptile", name: "Biscuit", sex: "unknown" }],
+      healthRecords: [],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).queryByText("Rabies")).toBeNull();
+    // The poison line is for anything that eats what it should not.
+    expect(within(sitter).getByRole("link", { name: /\(888\) 426-4435/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Feeding, microchip and details" }));
+    expect(screen.getByRole("heading", { name: "Microchip" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add microchip" })).toBeTruthy();
   });
 });

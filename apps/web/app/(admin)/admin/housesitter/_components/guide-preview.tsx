@@ -27,10 +27,13 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
 } from "@/lib/guide-composition";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone } from "@/lib/phone-format";
 
 /**
  * The guide as somebody will read it (spec §5.10).
@@ -135,16 +138,25 @@ export function GuidePreview({
     ? guideFeedingPlans(plans, feeds, animals, zones, assignments, now)
     : [];
   const emergency = includes(guide, "emergency_contacts") ? guideEmergencyContacts(contacts) : [];
-  const vets = includes(guide, "vet") ? guideVets(contacts) : [];
+  // A vet tagged for emergencies is under "Who to ring" already, and one
+  // person under two headings reads as two people to choose between.
+  const everyVet = includes(guide, "vet") ? guideVets(contacts) : [];
+  const vets = everyVet.filter((vet) => !emergency.some((person) => person.id === vet.id));
+  // The vet's note moves with the vet, and nobody else's is printed. With the
+  // Vet heading switched off it stays off the page, as it did before.
+  const vetIds = new Set<string>(everyVet.map((vet) => vet.id));
   const pets = includes(guide, "pets")
     ? petBriefings(
         petsOnFarm(animals).map((pet) => ({
           pet,
           feeding: feedingLinesFor(pet.id, plans, feeds, animals).map((text) => ({ text })),
           medicines: currentMedicinesFor(pet.id, health, now),
+          rabies: rabiesLineFor(pet, health, now),
         })),
       )
     : [];
+  const poison = guidePoisonLine(pets);
+  const limit = guideSpendingLimit(guide);
 
   const printed = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -232,7 +244,7 @@ export function GuidePreview({
                       </section>
                     )}
 
-                    {emergency.length === 0 ? null : (
+                    {emergency.length === 0 && poison.length === 0 && limit === undefined ? null : (
                       <section>
                         <h3 className="text-ink">Who to ring</h3>
                         <ul className="mt-2 flex flex-col gap-1 text-density text-ink">
@@ -243,11 +255,25 @@ export function GuidePreview({
                                 <span className="text-muted"> · {person.company}</span>
                               )}{" "}
                               —{" "}
-                              {person.phone ?? (
+                              {person.phone === undefined ? (
                                 <span className="text-danger">no number on file</span>
+                              ) : (
+                                formatPhone(person.phone)
+                              )}
+                              {person.note === undefined || !vetIds.has(person.id) ? null : (
+                                <span className="text-muted"> · {person.note}</span>
                               )}
                             </li>
                           ))}
+                          {poison.map((line) => (
+                            <li key={line.id}>
+                              <strong>{line.name}</strong>
+                              <span className="text-muted"> · {line.company}</span> —{" "}
+                              {line.phone === undefined ? null : formatPhone(line.phone)}
+                              <span className="text-muted"> · {line.note}</span>
+                            </li>
+                          ))}
+                          {limit === undefined ? null : <li>{limit}</li>}
                         </ul>
                       </section>
                     )}
@@ -262,7 +288,10 @@ export function GuidePreview({
                               {person.company === undefined ? null : (
                                 <span className="text-muted"> · {person.company}</span>
                               )}{" "}
-                              — {person.phone ?? "no number on file"}
+                              —{" "}
+                              {person.phone === undefined
+                                ? "no number on file"
+                                : formatPhone(person.phone)}
                               {person.note === undefined ? null : (
                                 <span className="text-muted"> · {person.note}</span>
                               )}
@@ -392,7 +421,7 @@ export function GuidePreview({
 
                     {pets.length === 0 ? null : (
                       <section className="flex flex-col gap-3">
-                        <h3 className="text-ink">The dogs and cats</h3>
+                        <h3 className="text-ink">The pets</h3>
                         {pets.map((pet) => (
                           <div
                             key={pet.animalId}
@@ -427,6 +456,11 @@ export function GuidePreview({
                             {pet.medicines.length === 0 ? null : (
                               <p className="text-sm text-ink">
                                 <strong>On now:</strong> {pet.medicines.join("; ")}
+                              </p>
+                            )}
+                            {pet.rabies === undefined ? null : (
+                              <p className="text-sm text-ink">
+                                <strong>Rabies:</strong> {pet.rabies}
                               </p>
                             )}
                           </div>

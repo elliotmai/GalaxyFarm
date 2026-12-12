@@ -15,8 +15,8 @@ import {
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
-  IDENTIFIER_KINDS,
   IDENTIFIER_LABELS,
+  identifierKindsFor,
   identifierOf,
   officialTagHint,
   withIdentifier,
@@ -28,6 +28,7 @@ import {
 import { officialTagOwed, OFFICIAL_TAG_MONTHS } from "@galaxy-farm/module-cattle";
 import type { ProgramEnrollment } from "@galaxy-farm/module-business";
 
+import { pronounOf } from "@/lib/animal-story";
 import { toDateInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -40,12 +41,19 @@ import { useRecords } from "@/lib/local/use-records";
  * When the federal rule reaches her and no official eartag is on file, the
  * section says so and why. It says who is owed a tag, not whether a trip is
  * legal: the state she is going to decides that.
+ *
+ * A dog, a cat or a reptile gets the same section on its own page with its own
+ * kinds (PETS-R2): microchip, rabies tag, and a license that nothing reminds
+ * about. Nothing is ever "owed" there: the flag above is the cattle rule's.
  */
 
 const NUMBER_HINTS: Readonly<Record<IdentifierKind, string>> = {
   official_eartag: "The 15-digit 840 number, or the number on a metal tag.",
-  calfhood_tag: "The orange tag from her brucellosis vaccination.",
-  tattoo: "As it reads in her ear.",
+  calfhood_tag: "The orange tag from the brucellosis vaccination.",
+  tattoo: "As it reads in the ear.",
+  microchip: "The number a vet's scanner reads, usually 15 digits.",
+  rabies_tag: "The number on the tag from the rabies shot. It changes with each shot.",
+  license: "The city or county license number, if there is one.",
 };
 
 function formatDay(value: Date): string {
@@ -69,7 +77,20 @@ export function OfficialIdSection({
   const formId = useId();
 
   const onFile = animal.identifiers ?? [];
-  const missing = IDENTIFIER_KINDS.filter((kind) => identifierOf(animal, kind) === undefined);
+  const kinds = identifierKindsFor(animal.species);
+  const missing = kinds.filter((kind) => identifierOf(animal, kind) === undefined);
+  // A pet's numbers are not "official ID", and a reptile has only the one.
+  const forPet = !kinds.includes("official_eartag");
+  const words = !forPet
+    ? { title: "Official ID", add: "Add official ID", none: "No official numbers recorded." }
+    : kinds.length === 1
+      ? { title: "Microchip", add: "Add microchip", none: "No microchip number recorded." }
+      : {
+          title: "Microchip and tags",
+          add: "Add microchip or tag",
+          none: "No microchip or tag numbers recorded.",
+        };
+  const they = pronounOf(animal);
   // On the show string now: the rule reaches a shown animal at any age.
   const shown = enrollments.some(
     (entry) => entry.animalId === animal.id && entry.active && entry.endedOn === undefined,
@@ -122,7 +143,7 @@ export function OfficialIdSection({
     if (kind === undefined) return;
     setError(undefined);
     if (value.trim() === "") {
-      setError("Type the number as it reads on her.");
+      setError(`Type the number as it reads on ${they.object}.`);
       return;
     }
 
@@ -161,7 +182,7 @@ export function OfficialIdSection({
       entity: IDENTIFIER_LABELS[entry.kind].toLowerCase(),
       recordName: entry.value,
       dependents: [],
-      undoHint: "It comes off her record. To put it back, add it again.",
+      undoHint: `It comes off ${they.possessive.toLowerCase()} record. To put it back, add it again.`,
     });
     if (!confirmed) return;
     close();
@@ -180,7 +201,7 @@ export function OfficialIdSection({
 
   return (
     <Section
-      title="Official ID"
+      title={words.title}
       description={onFile.length === 0 ? undefined : `${onFile.length} on file`}
       {...(missing[0] === undefined
         ? {}
@@ -188,7 +209,7 @@ export function OfficialIdSection({
             actions: (
               <Button aria-haspopup="dialog" onClick={() => startAdd(missing[0] as IdentifierKind)}>
                 <PlusIcon />
-                Add official ID
+                {words.add}
               </Button>
             ),
           })}
@@ -198,7 +219,7 @@ export function OfficialIdSection({
           <StatusChip kind="withheld" label="No official eartag on file" />
           <p className="text-sm text-ink">
             {owed === "shown"
-              ? "She is on the show string, and a shown animal needs one at any age to cross a state line."
+              ? `${they.subject} is on the show string, and a shown animal needs one at any age to cross a state line.`
               : `Intact cattle ${OFFICIAL_TAG_MONTHS} months or older need one to cross a state line.`}
           </p>
         </div>
@@ -206,7 +227,7 @@ export function OfficialIdSection({
 
       {onFile.length === 0 ? (
         owed === undefined ? (
-          <p className="text-sm text-muted">No official numbers recorded.</p>
+          <p className="text-sm text-muted">{words.none}</p>
         ) : null
       ) : (
         <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
@@ -218,8 +239,8 @@ export function OfficialIdSection({
                 </span>
                 <span className="text-sm text-muted">
                   {entry.checkedOn === undefined
-                    ? "Not checked against her yet"
-                    : `Checked against her ${formatDay(entry.checkedOn)}`}
+                    ? `Not checked against ${they.object} yet`
+                    : `Checked against ${they.object} ${formatDay(entry.checkedOn)}`}
                 </span>
               </span>
               <Button
@@ -238,7 +259,7 @@ export function OfficialIdSection({
       {kind === undefined ? null : (
         <Modal
           placement="side"
-          title={changing ? `Edit ${IDENTIFIER_LABELS[kind].toLowerCase()}` : "Add official ID"}
+          title={changing ? `Edit ${IDENTIFIER_LABELS[kind].toLowerCase()}` : words.add}
           onClose={close}
           footer={
             <>
@@ -279,8 +300,8 @@ export function OfficialIdSection({
               required
             />
             <TextInput
-              label="Checked against her on"
-              hint="The day somebody read this number off her. Blank if it was copied from a paper."
+              label={`Checked against ${they.object} on`}
+              hint={`The day somebody read this number off ${they.object}. Blank if it was copied from a paper.`}
               type="date"
               value={checked}
               onChange={(event) => setChecked(event.target.value)}

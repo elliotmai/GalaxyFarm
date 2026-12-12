@@ -5,6 +5,7 @@ import {
   displayName,
   emergencyContacts,
   flocksOf,
+  formatMoney,
   isOnFarm,
   isTotal,
   occupantsOf,
@@ -18,9 +19,9 @@ import {
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
-import type { GuideZone } from "@galaxy-farm/module-housesitting";
+import type { CareGuide, GuideZone } from "@galaxy-farm/module-housesitting";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import { penAssignments } from "@galaxy-farm/module-pets";
+import { ANIMAL_POISON_CONTROL, penAssignments } from "@galaxy-farm/module-pets";
 
 import { describeRecurrence, GENERATING_RECURRENCES } from "@/lib/chores";
 import { describePlanLine, nameList } from "@/lib/feed-lines";
@@ -256,6 +257,49 @@ export function guideEmergencyContacts(contacts: readonly Contact[]): GuideConta
 
 export function guideVets(contacts: readonly Contact[]): GuideContact[] {
   return contacts.filter((contact) => contact.tags.includes("vet")).map(asGuideContact);
+}
+
+/**
+ * The people to ring as one list: emergency first, then the vets, each person
+ * once. A vet tagged for emergencies too is one person with one number, and a
+ * list that shows them twice reads as two people to choose between.
+ */
+export function guidePeople(
+  emergency: readonly GuideContact[],
+  vets: readonly GuideContact[],
+): GuideContact[] {
+  const seen = new Set<string>();
+  return [...emergency, ...vets].filter((person) => {
+    if (seen.has(person.id)) return false;
+    seen.add(person.id);
+    return true;
+  });
+}
+
+/**
+ * The animal poison line, as the last row of "Who to ring" (PETS-R12).
+ *
+ * Listed whenever the guide has a pet in it, and never typed in by the owner:
+ * it is the same number for every household, and the one nobody thinks to
+ * write down until the dog has eaten the rat bait.
+ */
+export function guidePoisonLine(pets: readonly unknown[]): GuideContact[] {
+  return pets.length === 0
+    ? []
+    : [{ id: "animal-poison-control" as Ulid, ...ANIMAL_POISON_CONTROL }];
+}
+
+/**
+ * What a sitter may spend at the vet without ringing first (PETS-R26), as the
+ * line every form of the guide prints. Undefined unless the owner set one.
+ */
+export function guideSpendingLimit(
+  guide: Pick<CareGuide, "emergencyLimit"> | undefined,
+): string | undefined {
+  const limit = guide?.emergencyLimit;
+  if (limit === undefined || limit.cents <= 0) return undefined;
+  const dollars = formatMoney(limit).replace(/\.00$/, "");
+  return `In an emergency, go ahead with vet care up to ${dollars} without ringing first.`;
 }
 
 /**

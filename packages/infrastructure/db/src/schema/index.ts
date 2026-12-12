@@ -1723,6 +1723,8 @@ export const careGuides = pgTable(
     intro: text("intro"),
     includes: text("includes").array().notNull().default([]),
     active: boolean("active").notNull(),
+    /** What a sitter may spend at the vet without ringing first (PETS-R26). */
+    emergencyLimit: jsonb("emergency_limit").$type<{ cents: number }>(),
   },
   baseIndexes("care_guides"),
 );

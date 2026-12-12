@@ -65,6 +65,7 @@ import { findDuplicateContacts } from "@/lib/contact-duplicates";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { jumpTo } from "@/lib/jump";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 
 /**
  * Contacts (spec §5.1, §7 `/admin/contacts`).
@@ -426,6 +427,7 @@ export function ContactsScreen({
 
   /** The one muted line under a name: who they are with, what they are, how to reach them. */
   function lineFor(contact: Contact): string {
+    const phone = primaryPhone(contact);
     return [
       contact.company,
       customers.has(contact.id) ? "ZNT customer" : undefined,
@@ -436,7 +438,8 @@ export function ContactsScreen({
         .filter((tag) => !(tag === "customer" && customers.has(contact.id)))
         .map((tag) => TAG_LABELS[tag])
         .join(", "),
-      primaryPhone(contact),
+      // Grouped when it can be rung; otherwise what the first box says.
+      phone === undefined ? contact.phones[0]?.number : formatPhone(phone),
     ]
       .filter((part) => part !== undefined && part !== "")
       .join(" · ");
@@ -645,7 +648,7 @@ export function ContactsScreen({
                     <span aria-hidden="true" className="mr-1 min-w-target" />
                   ) : (
                     <a
-                      href={`tel:${phone}`}
+                      href={phoneHref("tel", phone)}
                       aria-label={`Call ${contact.name}`}
                       className="mr-1 inline-flex min-h-target min-w-target shrink-0 items-center justify-center rounded-full text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
                     >

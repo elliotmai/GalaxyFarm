@@ -36,10 +36,14 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePeople,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
 } from "@/lib/guide-composition";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 
 /**
  * The housesitter board (spec §4.4, §5.10).
@@ -135,7 +139,6 @@ export function HousesitterGuide({
       ? guideEmergencyContacts(contacts)
       : [];
   const vets = guide !== undefined && includes(guide, "vet") ? guideVets(contacts) : [];
-  const people = [...emergency, ...vets];
   const routine =
     guide !== undefined && includes(guide, "chores") ? guideChores(templates, zones) : [];
   const feeding =
@@ -149,9 +152,12 @@ export function HousesitterGuide({
             pet,
             feeding: feedingLinesFor(pet.id, plans, feeds, animals).map((text) => ({ text })),
             medicines: currentMedicinesFor(pet.id, health, now),
+            rabies: rabiesLineFor(pet, health, now),
           })),
         )
       : [];
+  const people = [...guidePeople(emergency, vets), ...guidePoisonLine(pets)];
+  const limit = guideSpendingLimit(guide);
 
   const pens = composed?.pens ?? [];
   const custom = composed?.custom ?? [];
@@ -182,8 +188,12 @@ export function HousesitterGuide({
       adornment: pens.length + pets.length,
     });
   }
-  if (people.length > 0)
-    tabs.push({ id: "contacts", label: "Who to ring", adornment: people.length });
+  if (people.length > 0 || limit !== undefined)
+    tabs.push({
+      id: "contacts",
+      label: "Who to ring",
+      ...(people.length > 0 ? { adornment: people.length } : {}),
+    });
   if (trip !== undefined) tabs.push({ id: "travel", label: "Travel" });
   if (intro !== undefined || custom.length > 0) tabs.push({ id: "notes", label: "Notes" });
 
@@ -294,6 +304,11 @@ export function HousesitterGuide({
                                 <strong>On now:</strong> {pet.medicines.join("; ")}
                               </p>
                             )}
+                            {pet.rabies === undefined ? null : (
+                              <p className="text-base">
+                                <strong>Rabies:</strong> {pet.rabies}
+                              </p>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -378,13 +393,16 @@ export function HousesitterGuide({
                       ) : (
                         <a
                           className="gf-numeric inline-flex min-h-target items-center text-density font-semibold text-action underline-offset-4 hover:underline"
-                          href={`tel:${person.phone}`}
+                          href={phoneHref("tel", person.phone)}
                         >
-                          {person.phone}
+                          {formatPhone(person.phone)}
                         </a>
                       )}
                     </li>
                   ))}
+                  {limit === undefined ? null : (
+                    <li className="px-4 py-3 text-density text-ink">{limit}</li>
+                  )}
                 </ul>
               </Panel>
             );

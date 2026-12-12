@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { choreDaySheet, type Contact, type Task, type Ulid } from "@galaxy-farm/core";
+import { choreDaySheet, type Animal, type Contact, type Task, type Ulid } from "@galaxy-farm/core";
+import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { CareGuide, GuideSection } from "@galaxy-farm/module-housesitting";
 
 import { EMPTY_SITTER_VIEW, type SitterView } from "@/lib/sitter-store";
@@ -253,7 +254,7 @@ describe("help is one tap away", () => {
     const bar = screen.getByRole("navigation", { name: "Get help" });
     expect(within(bar).getByRole("link", { name: /Call Dr Alvarez/ })).toHaveAttribute(
       "href",
-      "tel:555-0142",
+      "tel:5550142",
     );
     expect(within(bar).getByRole("link", { name: "All numbers" })).toHaveAttribute(
       "href",
@@ -267,7 +268,7 @@ describe("help is one tap away", () => {
     const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
     expect(within(list as HTMLElement).getByRole("link", { name: /555-0142/ })).toHaveAttribute(
       "href",
-      "tel:555-0142",
+      "tel:5550142",
     );
   });
 
@@ -283,7 +284,9 @@ describe("help is one tap away", () => {
     // and it states the gap honestly rather than going blank.
     const help = screen.getByRole("navigation", { name: "Get help" });
     expect(within(help).queryByRole("link")).toBeNull();
-    expect(within(help).getByText(/No number is written down yet/)).toBeInTheDocument();
+    expect(
+      within(help).getByText(/No vet or emergency number is written down yet/),
+    ).toBeInTheDocument();
   });
 });
 
@@ -296,5 +299,93 @@ describe("the reference waits to be opened", () => {
     expect(fold).not.toHaveAttribute("open");
     // The intro is a few lines the owners wrote to be read, so it stays open.
     expect(container).toHaveTextContent("Gate code is 4417.");
+  });
+});
+
+describe("pets on the guide (PETS-R12, R25, R26)", () => {
+  const withPets: CareGuide = { ...guide, includes: ["emergency_contacts", "pets"] };
+  const dog = {
+    ...base,
+    id: id(20),
+    species: "dog",
+    name: "Biscuit",
+    sex: "male",
+    dob: new Date(2021, 3, 1),
+    status: "active",
+    ownership: "own",
+    safetyLevel: 1,
+    photoKeys: [],
+    identifiers: [{ kind: "rabies_tag", value: "48213" }],
+  } as unknown as Animal;
+  const shot = {
+    ...base,
+    id: id(21),
+    animalId: dog.id,
+    type: "vaccination",
+    product: "Rabies",
+    date: new Date(2026, 2, 3),
+  } as unknown as HealthRecord;
+
+  it("closes the numbers with the animal poison line, which never takes the pinned call", () => {
+    renderGuide(undefined, { guide: withPets, animals: [dog], petHealth: [shot] });
+
+    const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const rows = within(list as HTMLElement).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Dr Alvarez"),
+      expect.stringContaining("Animal poison control"),
+    ]);
+    expect(
+      within(list as HTMLElement).getByRole("link", { name: /\(888\) 426-4435/ }),
+    ).toHaveAttribute("href", "tel:8884264435");
+
+    const bar = screen.getByRole("navigation", { name: "Get help" });
+    expect(within(bar).getByRole("link", { name: /Call Dr Alvarez/ })).toBeInTheDocument();
+  });
+
+  it("does not put the poison line under the thumb when it is the only number", () => {
+    renderGuide(undefined, { guide: withPets, animals: [dog], contacts: [] });
+
+    expect(screen.getByRole("link", { name: /\(888\) 426-4435/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Call / })).toBeNull();
+  });
+
+  it("leaves the poison line off a guide with no pet on it", () => {
+    renderGuide(undefined, { guide: withPets, animals: [] });
+
+    expect(screen.queryByText("Animal poison control")).toBeNull();
+  });
+
+  it("says the last rabies shot and the tag number under the pet", () => {
+    renderGuide(undefined, { guide: withPets, animals: [dog], petHealth: [shot] });
+
+    expect(screen.getByText(/Last shot Mar 3, 2026\. Tag 48213\./)).toBeInTheDocument();
+  });
+
+  it("says what a sitter may spend only when the owner set a limit", () => {
+    const { unmount } = renderGuide(undefined, {
+      guide: { ...withPets, emergencyLimit: { cents: 50000 } },
+      animals: [dog],
+    });
+    expect(
+      screen.getByText("In an emergency, go ahead with vet care up to $500 without ringing first."),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderGuide(undefined, { guide: withPets, animals: [dog] });
+    expect(screen.queryByText(/without ringing first/)).toBeNull();
+  });
+});
+
+describe("one person, one row", () => {
+  it("lists a vet who is also the emergency contact once", () => {
+    const both = { ...vet, tags: ["emergency", "vet"] } as unknown as Contact;
+    renderGuide(undefined, {
+      guide: { ...guide, includes: ["emergency_contacts", "vet"] },
+      contacts: [both],
+    });
+
+    const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    expect(within(list as HTMLElement).getAllByRole("listitem")).toHaveLength(1);
   });
 });

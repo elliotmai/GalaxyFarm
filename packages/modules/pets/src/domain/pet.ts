@@ -151,6 +151,91 @@ export function outstandingPetCare(
   return needs.sort((left, right) => left.dueOn.getTime() - right.dueOn.getTime());
 }
 
+/**
+ * The animal poison line a sitter rings (PETS-R12).
+ *
+ * The ASPCA Animal Poison Control Center, read off aspca.org on 2026-12-12:
+ * answered any hour, every day of the year. The page says a fee may apply and
+ * gives no amount, so no amount is printed here (design question 14).
+ */
+export const ANIMAL_POISON_CONTROL = {
+  name: "Animal poison control",
+  company: "ASPCA",
+  phone: "(888) 426-4435",
+  note: "Any hour, any day. Ring if a pet ate, licked or chewed something it should not have.",
+} as const;
+
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Whether a day typed into a form has begun.
+ *
+ * A form saves a day at the device's noon, so the day began twelve hours
+ * before the instant on the record. Counted in hours and not on a calendar,
+ * because the sitter's page is put together on a server that keeps another
+ * clock: its midnight is six in the evening here, and a calendar read there
+ * would count tomorrow's shot as given.
+ */
+export function dayHasBegun(day: Date, now: Date): boolean {
+  return day.getTime() - HALF_DAY_MS <= now.getTime();
+}
+
+/** Texas asks for the first rabies shot by this age (Health and Safety Code 826.021). */
+export const RABIES_FIRST_SHOT_MONTHS = 4;
+
+/** The trade names a rabies shot is written down under, beside the word itself. */
+const RABIES_PRODUCT = /rabies|imrab|rabvac|defensor|purevax/i;
+
+export type RabiesStatus =
+  | { readonly kind: "shot"; readonly on: Date }
+  /** Too young to be late: the day the first shot is due by. */
+  | { readonly kind: "due"; readonly by: Date; readonly estimate: boolean }
+  | { readonly kind: "none" };
+
+/**
+ * Where a dog or a cat stands on rabies (PETS-R25), or undefined for a species
+ * the law does not name.
+ *
+ * Only two things are said on the app's own authority: the last shot on file,
+ * and, for one under four months with none, the day the law gives it. Past
+ * four months with none it says "none on file" and stops, because the shot may
+ * well have been given and never typed in. When the next one is due is the
+ * vet's date on the record, as with every other pet care here.
+ *
+ * `vaccinations` are the pet's own vaccination records, already narrowed by
+ * the caller; a label that does not name rabies is skipped.
+ *
+ * A shot counts once its day has begun (`dayHasBegun`), so one typed in at
+ * nine this morning and dated today has been given.
+ */
+export function rabiesStatus(
+  pet: Pick<Animal, "id" | "species" | "dob" | "dobIsEstimate">,
+  vaccinations: readonly PetCareRecord[],
+  now: Date,
+): RabiesStatus | undefined {
+  if (pet.species !== "dog" && pet.species !== "cat") return undefined;
+
+  const last = vaccinations
+    .filter(
+      (record) =>
+        record.animalId === pet.id &&
+        dayHasBegun(record.performedOn, now) &&
+        RABIES_PRODUCT.test(record.label),
+    )
+    .sort((left, right) => right.performedOn.getTime() - left.performedOn.getTime())[0];
+  if (last !== undefined) return { kind: "shot", on: last.performedOn };
+
+  if (pet.dob === undefined) return { kind: "none" };
+  // The pet form saves a birth date at the device's noon, so its local
+  // fields name the day; the months are counted on those.
+  const by = new Date(pet.dob);
+  by.setMonth(by.getMonth() + RABIES_FIRST_SHOT_MONTHS);
+  // Born on the 31st: four months on is the last day of a shorter month, not
+  // the first days of the one after.
+  if (by.getDate() !== pet.dob.getDate()) by.setDate(0);
+  return now < by ? { kind: "due", by, estimate: pet.dobIsEstimate === true } : { kind: "none" };
+}
+
 export interface PetFeedingLine {
   /** "1 scoop of Purina, twice daily, morning" — already worded by the caller. */
   readonly text: string;
@@ -163,6 +248,8 @@ export interface PetBriefingInput {
   readonly medicines: readonly string[];
   readonly vetName?: string | undefined;
   readonly vetPhone?: string | undefined;
+  /** Where he stands on rabies, already worded; dogs and cats only. */
+  readonly rabies?: string | undefined;
 }
 
 export interface PetBriefing {
@@ -178,6 +265,8 @@ export interface PetBriefing {
   readonly feeding: readonly string[];
   readonly medicines: readonly string[];
   readonly vet?: string | undefined;
+  /** The first thing a doctor asks after a bite, so it travels with the pet. */
+  readonly rabies?: string | undefined;
 }
 
 /**
@@ -208,6 +297,7 @@ export function petBriefing(input: PetBriefingInput, labels?: SafetyLabelOverrid
     feeding: input.feeding.map((line) => line.text),
     medicines: [...input.medicines],
     vet,
+    rabies: input.rabies,
   };
 }
 

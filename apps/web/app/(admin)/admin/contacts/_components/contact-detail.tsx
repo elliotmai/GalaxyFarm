@@ -14,6 +14,7 @@ import {
 import {
   displayName,
   formatMoney,
+  isDialable,
   ownedName,
   type Animal,
   type Contact,
@@ -45,6 +46,7 @@ import {
 } from "@/lib/contact-links";
 import { TAG_LABELS } from "@/app/(admin)/admin/contacts/_components/contact-form";
 import { useRecords } from "@/lib/local/use-records";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 
 /**
  * One contact, and everything the farm has done with them (spec §5.1).
@@ -210,9 +212,14 @@ export function ContactDetail({
                 <ul className="flex flex-col gap-1">
                   {contact.phones.map((phone) => (
                     <li key={`${phone.label}-${phone.number}`}>
-                      <a className="text-action underline" href={`tel:${phone.number}`}>
-                        {phone.number}
-                      </a>
+                      {/* A box with no number in it ("n/a") is read, not dialed. */}
+                      {isDialable(phone.number) ? (
+                        <a className="text-action underline" href={phoneHref("tel", phone.number)}>
+                          {formatPhone(phone.number)}
+                        </a>
+                      ) : (
+                        phone.number
+                      )}
                       {phone.label === "" ? null : (
                         <span className="text-muted"> · {phone.label}</span>
                       )}

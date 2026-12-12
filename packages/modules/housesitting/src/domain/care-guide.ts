@@ -3,11 +3,13 @@ import { z } from "zod";
 import {
   baseRecordSchema,
   effectiveSafetyLevel,
+  moneySchema,
   resolveZoneInstructions,
   safetyLabel,
   ulidSchema,
   type BaseRecord,
   type InstructionSubject,
+  type Money,
   type ResolvedInstruction,
   type SafetyLabelOverrides,
   type SafetyLevel,
@@ -72,6 +74,12 @@ export interface CareGuide extends BaseRecord {
   /** Which auto-sections to include, in order. */
   readonly includes: readonly GuideSectionKind[];
   readonly active: boolean;
+  /**
+   * What a sitter may spend at the vet in an emergency without ringing first
+   * (PETS-R26). Only when the owner sets one: no figure is suggested, and a
+   * guide without it says nothing about money at all.
+   */
+  readonly emergencyLimit?: Money | undefined;
 }
 
 export const careGuideSchema = baseRecordSchema.extend({
@@ -79,6 +87,9 @@ export const careGuideSchema = baseRecordSchema.extend({
   intro: z.string().max(5000).optional(),
   includes: z.array(z.enum(GUIDE_SECTION_KINDS)),
   active: z.boolean(),
+  emergencyLimit: moneySchema
+    .refine((limit) => limit.cents > 0, "A limit is an amount above zero, or left blank")
+    .optional(),
 }) as unknown as z.ZodType<CareGuide>;
 
 export interface GuideAnimal {

@@ -97,7 +97,8 @@ describe("official ID on her page", () => {
     };
     view(calf);
 
-    expect(screen.getByText(/on the show string/)).toBeTruthy();
+    // A steer is "he", here as on the rest of the section.
+    expect(screen.getByText(/^He is on the show string/)).toBeTruthy();
   });
 
   it("says nothing is recorded, with no flag, for a young heifer", () => {
@@ -172,6 +173,8 @@ describe("official ID on her page", () => {
       "Calfhood vaccination tag",
       "Tattoo",
     ]);
+    // The hint fits a steer or a bull as well as a cow.
+    expect(screen.getByText("The orange tag from the brucellosis vaccination.")).toBeTruthy();
     unmount();
 
     view(
@@ -265,5 +268,48 @@ describe("official ID on her page", () => {
     expect(number.getAttribute("aria-invalid")).toBe("true");
     expect(within(panel).getByText("One of each kind: change the one that is there")).toBeTruthy();
     expect(stored.updates).toEqual([]);
+  });
+});
+
+describe("a pet's numbers in the same section (PETS-R2)", () => {
+  const dog = (over: Partial<Animal> = {}) =>
+    juniper({ species: "dog", name: "Biscuit", sex: "male", ...over } as Partial<Animal>);
+
+  it("names the section for a pet and owes nothing, whatever his age", () => {
+    view(dog());
+
+    expect(screen.getByRole("heading", { name: "Microchip and tags" })).toBeInTheDocument();
+    expect(screen.queryByText("No official eartag on file")).toBeNull();
+    expect(screen.getByText("No microchip or tag numbers recorded.")).toBeInTheDocument();
+  });
+
+  it("reads what is on file with his pronoun, and offers only what is missing", async () => {
+    const user = userEvent.setup();
+    view(
+      dog({ identifiers: [{ kind: "microchip", value: "985112003456789" }] } as Partial<Animal>),
+    );
+
+    expect(screen.getByText("Not checked against him yet")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add microchip or tag" }));
+    const dialog = screen.getByRole("dialog");
+    expect([...dialog.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+      "Rabies tag",
+      "License",
+    ]);
+    expect(within(dialog).getByLabelText("Checked against him on")).toBeInTheDocument();
+  });
+
+  it("stops offering to add once a reptile's one number is on file", () => {
+    view(
+      dog({
+        species: "reptile",
+        sex: "unknown",
+        identifiers: [{ kind: "microchip", value: "985112003456789" }],
+      } as Partial<Animal>),
+    );
+
+    expect(screen.getByRole("heading", { name: "Microchip" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
   });
 });

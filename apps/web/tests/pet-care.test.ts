@@ -9,6 +9,7 @@ import {
   currentMedicinesFor,
   feedingLinesFor,
   plansFeeding,
+  rabiesLineFor,
 } from "../lib/pet-care.js";
 
 /**
@@ -245,5 +246,77 @@ describe("a bowl two pets share", () => {
     delete old["animalIds"];
 
     expect(plansFeeding(RUSTY, [old as unknown as FeedingPlan])).toEqual([]);
+  });
+});
+
+describe("rabiesLineFor (PETS-R25)", () => {
+  const dog = {
+    id: RUSTY,
+    species: "dog",
+    dob: new Date(2021, 3, 1),
+    dobIsEstimate: false,
+  } as const;
+
+  it("says the last shot, and the tag number when it is on file", () => {
+    const shots = [health({ product: "Rabies", date: new Date(2026, 5, 1, 12) })];
+
+    expect(rabiesLineFor(dog, shots, NOW)).toBe("Last shot Jun 1, 2026.");
+    expect(
+      rabiesLineFor({ ...dog, identifiers: [{ kind: "rabies_tag", value: "48213" }] }, shots, NOW),
+    ).toBe("Last shot Jun 1, 2026. Tag 48213.");
+  });
+
+  it("reads vaccinations only, and only this pet's", () => {
+    const records = [
+      health({ type: "treatment", product: "Rabies observation" }),
+      health({ id: id(21), animalId: BISCUIT, product: "Rabies" }),
+    ];
+
+    expect(rabiesLineFor(dog, records, NOW)).toBe("No rabies shot on file.");
+  });
+
+  it("says a vaccination with no product is on file, in place of a flat none", () => {
+    const unnamed = health({ date: new Date(2026, 2, 3, 12) });
+    const line =
+      "No shot named rabies on file. A vaccination on Mar 3, 2026 has no product written down.";
+
+    expect(rabiesLineFor(dog, [unnamed], NOW)).toBe(line);
+    // A pup with one is not told "no shot yet", and still gets the law's date.
+    expect(rabiesLineFor({ ...dog, dob: new Date(2026, 4, 1) }, [unnamed], NOW)).toBe(
+      `${line} First shot due by 4 months old, Sep 1, 2026.`,
+    );
+    // A shot that names rabies is the answer, whatever else is unnamed.
+    expect(
+      rabiesLineFor(
+        dog,
+        [unnamed, health({ id: id(22), product: "Imrab 3", date: new Date(2026, 5, 1, 12) })],
+        NOW,
+      ),
+    ).toBe("Last shot Jun 1, 2026.");
+    // One dated ahead has not been given.
+    expect(rabiesLineFor(dog, [health({ date: new Date(2026, 6, 1, 12) })], NOW)).toBe(
+      "No rabies shot on file.",
+    );
+  });
+
+  it("counts a shot typed in this morning and dated today", () => {
+    const today = health({ product: "Rabies", date: new Date(2026, 5, 15, 12) });
+
+    expect(rabiesLineFor(dog, [today], new Date(2026, 5, 15, 9))).toBe("Last shot Jun 15, 2026.");
+  });
+
+  it("gives one under four months the day the first shot is due by", () => {
+    const pup = { ...dog, dob: new Date(2026, 4, 1) };
+
+    expect(rabiesLineFor(pup, [], NOW)).toBe(
+      "No shot yet. First shot due by 4 months old, Sep 1, 2026.",
+    );
+    expect(rabiesLineFor({ ...pup, dobIsEstimate: true }, [], NOW)).toBe(
+      "No shot yet. First shot due by 4 months old, about Sep 1, 2026.",
+    );
+  });
+
+  it("says nothing for a reptile", () => {
+    expect(rabiesLineFor({ ...dog, species: "reptile" }, [], NOW)).toBeUndefined();
   });
 });
