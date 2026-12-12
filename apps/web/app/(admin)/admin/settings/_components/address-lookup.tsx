@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button, Card, DetailList, TextInput, useToast } from "@galaxy-farm/ui";
-import type { Property } from "@galaxy-farm/core";
+import { stateFrom, type Property } from "@galaxy-farm/core";
 
 import type { useMutations } from "@/lib/local/mutations";
 
@@ -82,7 +82,7 @@ export function AddressLookup({
   }
 
   async function accept(found: Match) {
-    await api.update(property.id, {
+    const result = await api.update(property.id, {
       address,
       latitude: found.latitude,
       longitude: found.longitude,
@@ -90,7 +90,14 @@ export function AddressLookup({
       // hardiness mirror does not know about must not blank a zone somebody
       // set by hand.
       ...(found.growingZone === undefined ? {} : { growingZone: found.growingZone }),
+      // The state the address is in, which a show or a sale in another state
+      // is measured against. Left as it was when the lookup names none.
+      ...(stateFrom(found.state) === undefined ? {} : { state: stateFrom(found.state) }),
     } as Partial<Property>);
+    if (!result.ok) {
+      show({ message: "Could not save that location. Nothing was changed.", tone: "danger" });
+      return;
+    }
     setMatch(undefined);
     show({ message: "Location saved" });
   }
@@ -102,6 +109,7 @@ export function AddressLookup({
           <TextInput
             label="Address"
             value={address}
+            maxLength={300}
             onChange={(event) => setAddress(event.target.value)}
             autoComplete="street-address"
           />

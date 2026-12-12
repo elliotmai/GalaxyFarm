@@ -11,11 +11,12 @@ import {
   TextInput,
   faceOf,
 } from "@galaxy-farm/ui";
-import { ownedName, type Animal } from "@galaxy-farm/core";
+import { ownedName, stateName, type Animal } from "@galaxy-farm/core";
 
 import { ownerNamesOf } from "@/lib/cattle-names";
 import { contactPickerLabels } from "@/lib/contact-duplicates";
-import { TRANSACTION_TYPES, type TransactionType } from "@galaxy-farm/module-cattle";
+import { STATE_OPTIONS } from "@/lib/state-options";
+import { TRANSACTION_TYPES, tripGapLine, type TransactionType } from "@galaxy-farm/module-cattle";
 
 import { NEW_BUYER, type SaleForm } from "./use-sale-form";
 
@@ -175,6 +176,19 @@ export function SaleFields({
             value={form.commission}
             onChange={(event) => form.setCommission(event.target.value)}
           />
+          <Select
+            label="Going to"
+            hint={
+              form.homeState === undefined
+                ? "The state she is going to. Set the farm's own state in Settings to be told what a sale out of state needs."
+                : `The state she is going to. Outside ${stateName(form.homeState)} she needs papers.`
+            }
+            value={form.destination}
+            onChange={(event) => form.setDestination(event.target.value)}
+            placeholder="Not set"
+            placeholderChoosable
+            options={STATE_OPTIONS}
+          />
         </>
       )}
       <TextInput
@@ -184,6 +198,23 @@ export function SaleFields({
         onChange={(event) => form.setDate(event.target.value)}
         required
       />
+
+      {form.gaps.length === 0 ? null : (
+        <Callout
+          tone="danger"
+          title={`She is short of papers to go to ${stateName(form.destination)}`}
+        >
+          <ul className="flex list-disc flex-col gap-1 pl-5 pt-1">
+            {form.gaps.map((gap) => (
+              <li key={gap.what}>{tripGapLine(gap)}</li>
+            ))}
+          </ul>
+          <p className="pt-2">
+            The sale can still be recorded. Add her papers on her page before she is hauled; the
+            state she is going to can ask for more, and its vet decides.
+          </p>
+        </Callout>
+      )}
 
       {chosen === undefined || transfer ? null : (
         <Card title="What this changes" weight="reference">

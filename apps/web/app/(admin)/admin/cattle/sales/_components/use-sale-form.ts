@@ -8,15 +8,19 @@ import {
   displayName,
   fromDollars,
   ownershipChangeSchema,
+  travelPapersOf,
   type Animal,
   type Contact,
   type OwnershipChange,
+  type Property,
   type Ulid,
+  type UsState,
 } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
   isClearForSale,
   saleRecordSchema,
+  tripGaps,
   type HealthRecord,
   type SaleRecord,
   type TransactionType,
@@ -27,6 +31,7 @@ import { planTransfer, recordTransfer, saleKind, type TransferBuyer } from "@/li
 import { todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
+import { useRecords } from "@/lib/local/use-records";
 
 /** The buyer picker's value for "someone not on file yet". */
 export const NEW_BUYER = "__new__";
@@ -83,6 +88,9 @@ export function useSaleForm({
   );
   const animalApi = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
   const label = useAnimalLabel(propertyId);
+  const farmQuery = useMemo(() => ({ propertyId }), [propertyId]);
+  const { records: properties } = useRecords<Property>("properties", farmQuery);
+  const farm = properties.find((entry) => entry.id === propertyId);
 
   const [animalId, setAnimalId] = useState<string>(initialAnimalId ?? "");
   const [buyerChoice, setBuyerChoice] = useState("");
@@ -91,6 +99,10 @@ export function useSaleForm({
   const [commission, setCommission] = useState("");
   const [type, setType] = useState<TransactionType>("private");
   const [date, setDate] = useState(() => todayInput());
+  // Where she is going. At home until somebody says otherwise, which is the
+  // farm's own state once that has loaded.
+  const [goingTo, setDestination] = useState<string | undefined>();
+  const destination = goingTo ?? farm?.state ?? "";
   const [override, setOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -107,6 +119,20 @@ export function useSaleForm({
       ? undefined
       : animalsUnderWithdrawal(health, now).find((entry) => entry.animalId === animalId);
   const blocked = !clear && !(override && overrideReason.trim() !== "");
+  // What she is short of to cross a state line on the sale day (CATTLE-R9).
+  // Said, not refused: the state she is going to decides, and its vet.
+  const saleDay = new Date(`${date}T12:00:00`);
+  const gaps =
+    chosen === undefined || transfer || Number.isNaN(saleDay.getTime())
+      ? []
+      : tripGaps({
+          animal: chosen,
+          on: saleDay,
+          toState: destination === "" ? undefined : (destination as UsState),
+          homeState: farm?.state,
+          required: travelPapersOf(farm),
+          shown: false,
+        });
 
   const sellable = useMemo(
     () =>
@@ -172,6 +198,7 @@ export function useSaleForm({
     setCommission("");
     setOverride(false);
     setOverrideReason("");
+    setDestination(undefined);
     setNewBuyerName("");
     setBuyerChoice("");
   }
@@ -206,6 +233,7 @@ export function useSaleForm({
       price: fromDollars(dollars),
       type,
       ...(commission === "" ? {} : { commission: fromDollars(Number(commission)) }),
+      ...(destination === "" ? {} : { destinationState: destination as UsState }),
       ...(clear ? {} : { withdrawalReason: overrideReason }),
     });
     if (!plan.ok) return setError(plan.error);
@@ -258,6 +286,10 @@ export function useSaleForm({
     setType,
     date,
     setDate,
+    destination,
+    setDestination,
+    homeState: farm?.state,
+    gaps,
     transfer,
     blocked,
     error,

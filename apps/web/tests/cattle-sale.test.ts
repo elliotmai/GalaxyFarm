@@ -272,6 +272,26 @@ describe("recordSale", () => {
     expect(calls[0]).toBe(`sale:${BUYER}`);
   });
 
+  it("keeps the state she is going to on the sale, and leaves it off when none is named", async () => {
+    const written: Partial<SaleRecord>[] = [];
+    const to = async (over: Partial<SaleInput>) => {
+      const plan = planSale(input(over));
+      if (!plan.ok) throw new Error("plan should pass");
+      const { writers } = fakeWriters();
+      writers.sales.create.mockImplementation(async (value: Partial<SaleRecord>) => {
+        written.push(value);
+        return { ok: true as const, value: {} as SaleRecord };
+      });
+      await recordSale(plan.draft, writers as never);
+    };
+
+    await to({ destinationState: "OK" });
+    await to({});
+
+    expect(written[0]?.destinationState).toBe("OK");
+    expect("destinationState" in (written[1] ?? {})).toBe(false);
+  });
+
   it("says which step failed, and does not claim the animal was updated", async () => {
     const plan = planSale(input());
     if (!plan.ok) throw new Error("plan should pass");

@@ -5,6 +5,7 @@ import {
   type Money,
   type OwnershipChange,
   type Ulid,
+  type UsState,
 } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
@@ -84,6 +85,8 @@ export interface SaleInput {
   readonly price: Money;
   readonly type: TransactionType;
   readonly commission?: Money | undefined;
+  /** The state she is going to, kept on the sale (CATTLE-R9). */
+  readonly destinationState?: UsState | undefined;
   /**
    * The reason for selling under a withdrawal. Required when she is under one
    * (a bred heifer sold to another producer is legal; the block is a block
@@ -100,6 +103,7 @@ export interface SaleDraft {
   readonly price: Money;
   readonly type: TransactionType;
   readonly commission?: Money | undefined;
+  readonly destinationState?: UsState | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -168,6 +172,7 @@ export function planSale(input: SaleInput): PlanResult {
       price: input.price,
       type: input.type,
       ...(input.commission === undefined ? {} : { commission: input.commission }),
+      ...(input.destinationState === undefined ? {} : { destinationState: input.destinationState }),
       ...(notes === undefined ? {} : { notes }),
     },
   };
@@ -387,6 +392,7 @@ export async function recordSale(
     price: draft.price,
     type: draft.type,
     ...(draft.commission === undefined ? {} : { commission: draft.commission }),
+    ...(draft.destinationState === undefined ? {} : { destinationState: draft.destinationState }),
     ...(draft.notes === undefined ? {} : { notes: draft.notes }),
   } as never);
   if (!sale.ok) return { ok: false, error: "The sale could not be saved." };

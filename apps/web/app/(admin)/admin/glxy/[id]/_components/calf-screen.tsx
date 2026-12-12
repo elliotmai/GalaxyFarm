@@ -15,14 +15,29 @@ import {
   PageBody,
   PageHeader,
   Section,
+  Select,
   StatusChip,
   TextArea,
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  animalSchema,
+  crossesStateLine,
+  formatMoney,
+  startOfDay,
+  stateName,
+  travelPapersOf,
+  type Animal,
+  type Contact,
+  type Property,
+  type Ulid,
+  type UsState,
+} from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
+  tripGapLine,
+  tripGaps,
   type CattleProfile,
   type HealthRecord,
   type WeightRecord,
@@ -58,6 +73,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { NotFoundTitle } from "@/lib/not-found-title";
+import { STATE_OPTIONS } from "@/lib/state-options";
 
 /**
  * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
@@ -97,6 +113,7 @@ export function CalfScreen({
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: weights } = useRecords<WeightRecord>("weightRecords", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: properties } = useRecords<Property>("properties", query);
   const animalMutations = useMutations<Animal>(
     "animals",
     "animals",
@@ -191,6 +208,24 @@ export function CalfScreen({
   const theirShows = shows
     .filter((entry) => entry.enrollmentId === enrollment.id && entry.deletedAt === undefined)
     .sort((a, b) => new Date(b.showDate).getTime() - new Date(a.showDate).getTime());
+  // A show in another state is a trip across a state line (SHOW-R23): what
+  // she is short of for it is said on the show, while there is time to get it.
+  const farm = properties.find((entry) => entry.id === propertyId);
+  const her = animals.find((entry) => entry.id === enrollment.animalId);
+  const papersFor = (entry: ShowEntry) => {
+    const ahead = entry.result === undefined && startOfDay(entry.showDate) >= startOfDay(today);
+    if (!ahead || her === undefined || !crossesStateLine(farm?.state, entry.state)) {
+      return undefined;
+    }
+    return tripGaps({
+      animal: her,
+      on: entry.showDate,
+      toState: entry.state,
+      homeState: farm?.state,
+      required: travelPapersOf(farm),
+      shown: true,
+    });
+  };
   const color = enrollment.halterColor;
   // The last weigh, from the weights the farm already keeps for her (no new
   // record): the newest by date, not by when it was typed.
@@ -537,14 +572,19 @@ export function CalfScreen({
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-2"
                   >
-                    <span className="flex flex-col">
+                    <span className="flex min-w-0 flex-col">
                       <span className="font-semibold text-ink">{entry.showName}</span>
                       <span className="text-sm text-muted">
-                        {facts(shortDay(entry.showDate), entry.location)}
+                        {facts(
+                          shortDay(entry.showDate),
+                          entry.location,
+                          entry.state === undefined ? undefined : stateName(entry.state),
+                        )}
                       </span>
                       {entry.result === undefined ? null : (
                         <span className="text-density text-ink">{entry.result}</span>
                       )}
+                      <ShowPapers gaps={papersFor(entry)} animalId={enrollment.animalId} />
                     </span>
                     <Button variant="ghost" onClick={() => setResultFor(entry)}>
                       {entry.result === undefined ? "Add how she did" : "Change"}
@@ -641,6 +681,7 @@ export function CalfScreen({
       {addingShow || resultFor !== undefined ? (
         <ShowForm
           initial={resultFor}
+          homeState={farm?.state}
           onClose={() => {
             setAddingShow(false);
             setResultFor(undefined);
@@ -771,20 +812,59 @@ function NoteForm({
   );
 }
 
+/**
+ * What a show in another state still needs, under the show it is about. Says
+ * nothing for a show at home, one that is over, or one with no state on it.
+ */
+function ShowPapers({
+  gaps,
+  animalId,
+}: {
+  readonly gaps: ReturnType<typeof tripGaps> | undefined;
+  readonly animalId: Ulid;
+}) {
+  if (gaps === undefined) return null;
+  if (gaps.length === 0) {
+    return <span className="text-sm text-calm">Out of state. Her papers on file cover it.</span>;
+  }
+  return (
+    <span className="flex flex-col gap-0.5 pt-1 text-sm">
+      <span className="font-semibold text-danger">Out of state. Still needed for the trip:</span>
+      {gaps.map((gap) => (
+        <span key={gap.what} className="text-ink">
+          {tripGapLine(gap)}
+        </span>
+      ))}
+      <Link
+        href={`/admin/cattle/${animalId}#papers`}
+        className="inline-flex min-h-target items-center self-start font-semibold text-action underline"
+      >
+        Open her papers
+      </Link>
+    </span>
+  );
+}
+
 function ShowForm({
   initial,
+  homeState,
   onSave,
   onClose,
 }: {
   readonly initial?: ShowEntry | undefined;
+  /** The farm's own state: where a new show is assumed to be until told. */
+  readonly homeState: UsState | undefined;
   readonly onSave: (
-    values: Pick<ShowEntry, "showName" | "showDate" | "location" | "result">,
+    values: Pick<ShowEntry, "showName" | "showDate" | "location" | "state" | "result">,
   ) => Promise<string | undefined>;
   readonly onClose: () => void;
 }) {
   const [name, setName] = useState(initial?.showName ?? "");
   const [day, setDay] = useState(dateValue(initial?.showDate));
   const [location, setLocation] = useState(initial?.location ?? "");
+  const [state, setState] = useState<string>(
+    initial === undefined ? (homeState ?? "") : (initial.state ?? ""),
+  );
   const [result, setResult] = useState(initial?.result ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -798,6 +878,7 @@ function ShowForm({
       showName: name.trim(),
       showDate,
       location: location.trim() === "" ? undefined : location.trim(),
+      state: state === "" ? undefined : (state as UsState),
       result: result.trim() === "" ? undefined : result.trim(),
     });
     setBusy(false);
@@ -840,6 +921,19 @@ function ShowForm({
           value={location}
           onChange={(event) => setLocation(event.target.value)}
           maxLength={200}
+        />
+        <Select
+          label="State"
+          hint={
+            homeState === undefined
+              ? "Set the farm's own state in Settings, and a show in another state will ask for her papers."
+              : `A show outside ${stateName(homeState)} asks for her health paper and official eartag.`
+          }
+          value={state}
+          onChange={(event) => setState(event.target.value)}
+          placeholder="Not set"
+          placeholderChoosable
+          options={STATE_OPTIONS}
         />
         <TextInput
           label="How she did"

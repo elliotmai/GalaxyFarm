@@ -4,9 +4,11 @@ import {
   baseRecordSchema,
   moneySchema,
   ulidSchema,
+  usStateSchema,
   type BaseRecord,
   type Money,
   type Ulid,
+  type UsState,
 } from "@galaxy-farm/core";
 
 /**
@@ -45,6 +47,11 @@ export interface SaleRecord extends BaseRecord {
   readonly type: TransactionType;
   /** What the barn took, so the net is the number that actually landed. */
   readonly commission?: Money | undefined;
+  /**
+   * The state she went to. A sale that leaves the farm's own state is the one
+   * that asks for a health paper (CATTLE-R9), so it is kept on the sale.
+   */
+  readonly destinationState?: UsState | undefined;
   readonly transportNotes?: string | undefined;
   readonly notes?: string | undefined;
 }
@@ -66,6 +73,7 @@ export const acquisitionRecordSchema = baseRecordSchema.extend(
 export const saleRecordSchema = baseRecordSchema.extend({
   ...transactionFields,
   commission: moneySchema.optional(),
+  destinationState: usStateSchema.optional(),
 }) as unknown as z.ZodType<SaleRecord>;
 
 /** What a sale actually put in the bank. */

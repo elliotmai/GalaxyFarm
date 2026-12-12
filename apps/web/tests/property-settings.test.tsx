@@ -27,6 +27,7 @@ const stored = vi.hoisted(() => ({
 const written = vi.hoisted(() => ({
   updated: [] as { store: string; id: string; patch: Record<string, unknown> }[],
   removed: [] as { store: string; id: string }[],
+  refuse: false,
 }));
 
 vi.mock("@/lib/local/use-records", () => ({
@@ -38,6 +39,7 @@ vi.mock("@/lib/local/mutations", () => ({
   useMutations: (store: string) => ({
     create: async (input: unknown) => ({ ok: true, value: input }),
     update: async (id: string, patch: Record<string, unknown>) => {
+      if (written.refuse) return { ok: false, error: { kind: "validation", issues: [] } };
       written.updated.push({ store, id, patch });
       return { ok: true, value: patch };
     },
@@ -108,20 +110,26 @@ const zone = (name: string, active = true): Zone => {
   } as Zone;
 };
 
-function view() {
-  return render(
+function tree() {
+  return (
     <ToastProvider>
       <ConfirmProvider>
         <PropertyScreen propertyId={PROPERTY} actorId={ACTOR} />
       </ConfirmProvider>
-    </ToastProvider>,
+    </ToastProvider>
   );
+}
+
+function view() {
+  return render(tree());
 }
 
 beforeEach(() => {
   stored.current = { properties: [property()], zones: [] };
   written.updated = [];
   written.removed = [];
+  written.refuse = false;
+  vi.unstubAllGlobals();
 });
 
 describe("the place", () => {
@@ -246,6 +254,121 @@ describe("the place", () => {
     view();
 
     expect(screen.getByText(/not on the device yet/i)).toBeInTheDocument();
+  });
+});
+
+describe("looking the address up", () => {
+  /** The geocoder's answer, as the route hands it back. */
+  function found(state: string | undefined) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({
+          found: true,
+          latitude: 36.1,
+          longitude: -95.9,
+          matchedAddress: "1 Farm Road",
+          ...(state === undefined ? {} : { state }),
+        }),
+      })),
+    );
+  }
+
+  async function lookUp() {
+    const user = userEvent.setup();
+    view();
+    await user.type(screen.getByLabelText(/^Address/), "1 Farm Road");
+    await user.click(screen.getByRole("button", { name: "Look it up" }));
+    await user.click(await screen.findByRole("button", { name: "Use this" }));
+    return user;
+  }
+
+  it("saves the state the address is in, whether it comes as a name or a code", async () => {
+    found("Oklahoma");
+    await lookUp();
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect(written.updated[0]?.patch).toMatchObject({ latitude: 36.1, state: "OK" });
+  });
+
+  it("leaves the state alone when the lookup names none", async () => {
+    found(undefined);
+    await lookUp();
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect("state" in (written.updated[0]?.patch ?? {})).toBe(false);
+  });
+
+  it("says so when the save is refused, and keeps the match to try again", async () => {
+    found("Oklahoma");
+    written.refuse = true;
+    await lookUp();
+
+    expect(
+      await screen.findByText("Could not save that location. Nothing was changed."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Location saved")).toBeNull();
+    expect(screen.getByRole("button", { name: "Use this" })).toBeTruthy();
+  });
+});
+
+describe("crossing a state line", () => {
+  it("shows the farm's state and the health paper ticked until the vet's list says more", () => {
+    stored.current = { properties: [property({ state: "TX" })], zones: [] };
+    view();
+
+    expect(screen.getByLabelText(/^The farm's state/)).toHaveValue("TX");
+    expect(screen.getByRole("checkbox", { name: "Health paper (CVI)" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "TB test" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save state and papers" })).toBeDisabled();
+  });
+
+  it("saves the state and the vet's list together", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.selectOptions(screen.getByLabelText(/^The farm's state/), "TX");
+    await user.click(screen.getByRole("checkbox", { name: "Brucellosis test" }));
+    await user.click(screen.getByRole("button", { name: "Save state and papers" }));
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect(written.updated[0]?.patch).toEqual({
+      state: "TX",
+      travelPapers: ["cvi", "brucellosis_test"],
+    });
+  });
+
+  it("lets the health paper be unticked, and the state be cleared", async () => {
+    const user = userEvent.setup();
+    stored.current = { properties: [property({ state: "TX" })], zones: [] };
+    view();
+
+    await user.selectOptions(screen.getByLabelText(/^The farm's state/), "");
+    await user.click(screen.getByRole("checkbox", { name: "Health paper (CVI)" }));
+    await user.click(screen.getByRole("button", { name: "Save state and papers" }));
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    const patch = written.updated[0]?.patch ?? {};
+    // The key has to be there with nothing in it: that is what clears the column.
+    expect("state" in patch).toBe(true);
+    expect(patch["state"]).toBeUndefined();
+    expect(patch["travelPapers"]).toEqual([]);
+  });
+
+  it("keeps a state the address lookup wrote while the list was being ticked", async () => {
+    const user = userEvent.setup();
+    stored.current = { properties: [property({ state: "TX" })], zones: [] };
+    const { rerender } = view();
+
+    await user.click(screen.getByRole("checkbox", { name: "TB test" }));
+    stored.current = { properties: [property({ state: "OK" })], zones: [] };
+    rerender(tree());
+
+    expect(screen.getByLabelText(/^The farm's state/)).toHaveValue("OK");
+    await user.click(screen.getByRole("button", { name: "Save state and papers" }));
+
+    await waitFor(() => expect(written.updated).toHaveLength(1));
+    expect(written.updated[0]?.patch).toEqual({ state: "OK", travelPapers: ["cvi", "tb_test"] });
   });
 });
 

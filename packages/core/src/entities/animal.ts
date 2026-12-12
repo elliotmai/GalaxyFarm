@@ -4,6 +4,7 @@ import { safetyLevelSchema, type SafetyLevel } from "../value-objects/safety-lev
 import { ulidSchema, type Ulid } from "../types/ids.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
 import { animalIdentifiersSchema, type AnimalIdentifier } from "./identifier.js";
+import { animalPapersSchema, type AnimalPaper } from "./paper.js";
 import { isBusiness, splitFullName, surnameOf, type Contact } from "./contact.js";
 
 /**
@@ -211,6 +212,11 @@ export interface Animal extends BaseRecord {
    */
   readonly identifiers?: readonly AnimalIdentifier[] | undefined;
   /**
+   * The papers she travels on: health papers, tests, permits (CATTLE-R9,
+   * SHOW-R7). Newest first.
+   */
+  readonly papers?: readonly AnimalPaper[] | undefined;
+  /**
    * Her color, in the farm's words: "red", "black baldie", "light red".
    *
    * Required when an animal is added or edited (Eli, 2026-12-01): with no tag
@@ -264,6 +270,7 @@ export const animalSchema = baseRecordSchema
     secondTag: z.string().max(40).optional(),
     secondTagColor: z.enum(TAG_COLORS).optional(),
     identifiers: animalIdentifiersSchema.optional(),
+    papers: animalPapersSchema.optional(),
     color: z.string().trim().min(1).max(80).optional(),
     marks: z.string().max(300).optional(),
     breed: z.string().max(80).optional(),

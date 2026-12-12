@@ -4,9 +4,11 @@ import {
   baseRecordSchema,
   moneySchema,
   ulidSchema,
+  usStateSchema,
   type BaseRecord,
   type Money,
   type Ulid,
+  type UsState,
 } from "@galaxy-farm/core";
 
 /**
@@ -252,6 +254,11 @@ export interface ShowEntry extends BaseRecord {
   readonly showName: string;
   readonly showDate: Date;
   readonly location?: string | undefined;
+  /**
+   * The state the show is in. Another state than the farm's is a trip across
+   * a state line, which is what her papers are checked against (SHOW-R23).
+   */
+  readonly state?: UsState | undefined;
   /** Triggers approval and the extra fee (§5.7). */
   readonly requestUsToShow: boolean;
   readonly approved?: boolean | undefined;
@@ -265,6 +272,7 @@ export const showEntrySchema = baseRecordSchema.extend({
   showName: z.string().min(1).max(160),
   showDate: z.coerce.date(),
   location: z.string().max(200).optional(),
+  state: usStateSchema.optional(),
   requestUsToShow: z.boolean(),
   approved: z.boolean().optional(),
   notes: z.string().max(2000).optional(),

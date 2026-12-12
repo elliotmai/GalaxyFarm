@@ -51,4 +51,6 @@ export const TODAY_STORES = [
   "plannedPlantings",
   // The show string: a shown animal is owed an official eartag at any age.
   "programEnrollments",
+  // Her shows: one in another state is checked against her papers.
+  "showEntries",
 ] as const satisfies readonly LocalStoreName[];

@@ -78,6 +78,9 @@ export const properties = pgTable(
     /** The farm's own frost dates, "MM-DD", over the zone's (0043). Last, as added. */
     lastFrost: text("last_frost"),
     firstFrost: text("first_frost"),
+    /** The farm's own state and its vet's list of papers for leaving it (0071). */
+    state: text("state"),
+    travelPapers: jsonb("travel_papers").$type<string[]>(),
   },
   baseIndexes("properties"),
 );
@@ -195,6 +198,8 @@ export const animals = pgTable(
       jsonb("identifiers").$type<
         { kind: string; value: string; checkedOn?: string | undefined }[]
       >(),
+    /** Health papers, tests and permits she travels on, newest first (0071). */
+    papers: jsonb("papers").$type<Record<string, unknown>[]>(),
     /** Required on every add and edit since 0054; older rows may be blank. */
     color: text("color"),
     /** Brands, build, markings: the physical identifier of the herd key. */
@@ -642,6 +647,8 @@ export const showEntries = pgTable(
     showName: text("show_name").notNull(),
     showDate: timestamp("show_date", { withTimezone: true, mode: "date" }).notNull(),
     location: text("location"),
+    /** The state the show is in (0071). */
+    state: text("state"),
     requestUsToShow: boolean("request_us_to_show").notNull(),
     approved: boolean("approved"),
     notes: text("notes"),
@@ -865,6 +872,8 @@ export const saleRecords = pgTable(
     commission: jsonb("commission").$type<{ cents: number }>(),
     transportNotes: text("transport_notes"),
     notes: text("notes"),
+    /** The state she was sold into (0071). */
+    destinationState: text("destination_state"),
   },
   baseIndexes("sale_records"),
 );

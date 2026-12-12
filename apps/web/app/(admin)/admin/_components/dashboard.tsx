@@ -26,6 +26,7 @@ import {
   type Animal,
   type AnimalLabel,
   type ChoreEntry,
+  type Property,
   type WatchSettings,
   type Ulid,
   type Zone,
@@ -38,7 +39,7 @@ import {
   isExpired,
   type MedInventory,
 } from "@galaxy-farm/module-cattle";
-import type { ProgramEnrollment } from "@galaxy-farm/module-business";
+import type { ProgramEnrollment, ShowEntry } from "@galaxy-farm/module-business";
 
 import { AfterMount } from "@/lib/device-clock";
 
@@ -57,6 +58,7 @@ import {
 import { Tally } from "@/app/_components/tally";
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
 import { officialTagNeed } from "@/app/(admin)/admin/_components/official-tag-need";
+import { showPapersNeed } from "@/app/(admin)/admin/_components/show-papers-need";
 import {
   BreedingGroupEntry,
   breedingNeeds,
@@ -73,6 +75,7 @@ import {
 import type { OpenAskSummary } from "@/lib/customer-flow-store";
 import type { HayProjection } from "@galaxy-farm/module-feed";
 import { hayStatus, useHayProjection } from "@/lib/hay-projection";
+import { showTripsShortOfPapers } from "@/lib/show-trips";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
@@ -515,6 +518,16 @@ function Today({
       .filter((entry) => entry.active && entry.endedOn === undefined)
       .map((entry) => entry.animalId),
   );
+  // Shows in another state coming up, checked against her papers (SHOW-R23).
+  const shows = useRecords<ShowEntry>("showEntries", { propertyId });
+  const farms = useRecords<Property>("properties", { propertyId });
+  const showTrips = showTripsShortOfPapers({
+    shows: shows.records,
+    enrollments: enrollments.records,
+    animals,
+    farm: farms.records.find((entry) => entry.id === propertyId),
+    now,
+  });
   const hay = useHayProjection(propertyId, now);
   const due = dueNeeds(useDueList(propertyId, now));
   const sync = useSync();
@@ -546,6 +559,7 @@ function Today({
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
+    showPapersNeed(showTrips, label),
     // Last: owed before she next crosses a state line, not today.
     officialTagNeed(cattleOwingOfficialTag(animals, now, shownIds), label),
   ].filter((need): need is Need => need !== undefined);
@@ -562,6 +576,7 @@ function Today({
     "changes",
     "calving",
     "weaning",
+    "show papers",
     "official eartags",
     coversFine(jobs),
   ].filter((part): part is string => part !== undefined);
