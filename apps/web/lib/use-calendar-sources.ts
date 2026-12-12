@@ -30,7 +30,7 @@ import type {
 } from "@galaxy-farm/module-equipment";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 import type { Crop, PlannedPlanting, Planting, Variety } from "@galaxy-farm/module-garden";
-import type { Flock } from "@galaxy-farm/module-poultry";
+import type { Flock, MeatBatch } from "@galaxy-farm/module-poultry";
 
 import type { CalendarSources } from "@/lib/calendar";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
@@ -81,6 +81,7 @@ export function useCalendarSources(propertyId: Ulid): {
   const { records: dropOffs } = useRecords<GroupDropOff>("groupDropOffs", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
   const { records: flocks } = useRecords<Flock>("flocks", query);
+  const { records: meatBatches } = useRecords<MeatBatch>("meatBatches", query);
   const tank = useTankSources(propertyId);
 
   const sources = useMemo(
@@ -113,6 +114,7 @@ export function useCalendarSources(propertyId: Ulid): {
       dropOffs,
       contacts,
       flocks,
+      meatBatches,
       ...tank,
     }),
     [
@@ -144,6 +146,7 @@ export function useCalendarSources(propertyId: Ulid): {
       dropOffs,
       contacts,
       flocks,
+      meatBatches,
       tank,
     ],
   );

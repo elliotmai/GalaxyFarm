@@ -84,6 +84,7 @@ export const SEARCHABLE_FIELDS = {
   flockAdjustments: ["notes"],
   eggLogs: ["notes"],
   eggDispositions: ["notes"],
+  meatBatches: ["name", "breed", "source", "notes"],
   // A serial number is what somebody has in their hand at a parts counter, so
   // it is searchable alongside the name the machine is never remembered by.
   equipment: ["name", "make", "model", "vin", "notes"],

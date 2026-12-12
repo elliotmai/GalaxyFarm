@@ -234,6 +234,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/chickens/eggs", label: "Eggs" },
     { href: "/admin/chickens/headcount", label: "Headcount" },
     { href: "/admin/chickens/coop", label: "Coop" },
+    { href: "/admin/chickens/meat", label: "Meat birds" },
   ],
   // Each species' own care, so the Cats strip never shows the dogs beside it
   // (decision 46).

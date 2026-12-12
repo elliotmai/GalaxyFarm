@@ -37,6 +37,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/chickens/eggs",
   "/admin/chickens/flock",
   "/admin/chickens/headcount",
+  "/admin/chickens/meat",
   "/admin/chores",
   "/admin/contacts",
   "/admin/customers",

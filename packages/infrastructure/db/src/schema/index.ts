@@ -1384,6 +1384,41 @@ export const eggDispositions = pgTable(
 );
 
 /**
+ * A batch of meat birds (POULTRY-R15, R16, R17). Migration 0077.
+ *
+ * One row for the whole run, filled in at the order, the arrival and the
+ * processing day. Weights are for the whole batch in pounds; yield and cost
+ * per bird are worked out when read and have no column.
+ */
+export const meatBatches = pgTable(
+  "meat_batches",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    breed: text("breed"),
+    source: text("source"),
+    orderedOn: timestamp("ordered_on", { withTimezone: true, mode: "date" }),
+    ordered: integer("ordered").notNull(),
+    arrivedOn: timestamp("arrived_on", { withTimezone: true, mode: "date" }),
+    received: integer("received"),
+    deadOnArrival: integer("dead_on_arrival"),
+    movedOutOn: timestamp("moved_out_on", { withTimezone: true, mode: "date" }),
+    growWeeks: integer("grow_weeks"),
+    processOn: timestamp("process_on", { withTimezone: true, mode: "date" }),
+    /** Contact: the processor. */
+    processorId: text("processor_id"),
+    processed: integer("processed"),
+    liveWeightLb: doublePrecision("live_weight_lb"),
+    dressedWeightLb: doublePrecision("dressed_weight_lb"),
+    chickCost: jsonb("chick_cost").$type<{ cents: number }>(),
+    feedCost: jsonb("feed_cost").$type<{ cents: number }>(),
+    processingCost: jsonb("processing_cost").$type<{ cents: number }>(),
+    notes: text("notes"),
+  },
+  baseIndexes("meat_batches"),
+);
+
+/**
  * The garden (§5.5).
  *
  * Ten tables for what is really three ideas: the ground, the seed, and what
@@ -2323,6 +2358,7 @@ export const allTables = {
   flockAdjustments,
   eggLogs,
   eggDispositions,
+  meatBatches,
   beds,
   crops,
   varieties,

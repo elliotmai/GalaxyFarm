@@ -104,6 +104,7 @@ const LABELS: Record<LocalStoreName, string> = {
   flockAdjustments: "Headcount entries",
   eggLogs: "Egg collections",
   eggDispositions: "Egg dispositions",
+  meatBatches: "Meat-bird batches",
   beds: "Beds",
   crops: "Crops",
   varieties: "Plants",
@@ -155,7 +156,7 @@ const SCOPE_STORES: Readonly<Record<TrashScope, readonly LocalStoreName[]>> = {
   everything: LOCAL_STORES,
   animals: ["animals"],
   health: ["healthRecords"],
-  birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions"],
+  birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions", "meatBatches"],
   sales: ["saleRecords", "acquisitionRecords", "processingRecords"],
   chores: ["tasks", "choreTemplates"],
 };

@@ -407,6 +407,13 @@ export const SPEC_COVERAGE: Readonly<Record<string, SpecCoverageEntry>> = {
     phase: "Phase 2",
     status: "built",
   },
+  MeatBatch: {
+    section: "5.4",
+    kind: "entity",
+    declares: ["meatBatchSchema", "batchCosts", "batchPlan", "meatBatchCalendarEntries"],
+    phase: "Phase 2",
+    status: "built",
+  },
   "Coop readers": {
     section: "5.4",
     kind: "derivation",

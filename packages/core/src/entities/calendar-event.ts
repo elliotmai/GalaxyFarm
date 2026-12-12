@@ -49,6 +49,9 @@ export type CalendarModule = (typeof CALENDAR_MODULES)[number];
  * same `projectedId` — same kind, same feed type — and one would quietly
  * overwrite the other.
  *
+ * `batch_day` is a batch of meat birds' own days (POULTRY-R17): the chicks
+ * arriving, leaving the brooder, and going to the processor.
+ *
  * `paper_expiry`, `tank_check` and `tank_alert` came with the reminder engine
  * (design requirements 2026-12-10, build step 1): a registration or insurance
  * date, the day the semen tank's nitrogen is next read, and a reading that says
@@ -76,6 +79,7 @@ export const CALENDAR_EVENT_KINDS = [
   "frost_warning",
   "tank_freeze",
   "candidate_sale_date",
+  "batch_day",
   "chore",
   "manual",
 ] as const;
@@ -90,6 +94,7 @@ export const EVENT_KIND_MODULE: Readonly<Record<CalendarEventKind, CalendarModul
   booster_due: "cattle",
   med_expiration: "cattle",
   candidate_sale_date: "cattle",
+  batch_day: "poultry",
   feed_run_out: "feed",
   feed_reorder: "feed",
   maintenance_due: "equipment",

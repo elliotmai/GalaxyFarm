@@ -22,6 +22,8 @@ export const TODAY_STORES = [
   "feedConsumption",
   "flocks",
   "flockAdjustments",
+  // A batch of meat birds puts its days on the week (lib/use-calendar-sources.ts).
+  "meatBatches",
   "waterSources",
   "plantings",
   "varieties",

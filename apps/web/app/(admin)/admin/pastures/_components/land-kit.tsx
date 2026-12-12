@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import {
   Button,
@@ -89,18 +89,31 @@ export function LandRow({
   action,
   quiet,
 }: LandRowProps) {
+  const lineId = useId();
+  const chipId = useId();
+  const hasLine = line !== undefined && line !== "";
+  // A label replaces what the row holds as its name, so the line and the chip
+  // are given as its description. Without that "Past its day" is only seen.
+  const described =
+    openLabel === undefined
+      ? undefined
+      : [hasLine ? lineId : undefined, chip === undefined ? undefined : chipId]
+          .filter((part) => part !== undefined)
+          .join(" ") || undefined;
   const face = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={`truncate font-semibold ${quiet === true ? "text-muted" : "text-ink"}`}>
           {title}
         </span>
-        {line === undefined || line === "" ? null : (
-          <span className="truncate text-sm text-muted">{line}</span>
-        )}
+        {hasLine ? (
+          <span id={lineId} className="truncate text-sm text-muted">
+            {line}
+          </span>
+        ) : null}
       </span>
       {chip === undefined ? null : (
-        <span className="shrink-0">
+        <span id={chipId} className="shrink-0">
           <StatusChip kind={CHIP_KIND[chip.tone]} label={chip.label} />
         </span>
       )}
@@ -115,6 +128,7 @@ export function LandRow({
         <Link
           href={href}
           aria-label={openLabel}
+          aria-describedby={described}
           className={`${faceClass} hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
         >
           {face}
@@ -126,6 +140,7 @@ export function LandRow({
           type="button"
           onClick={onOpen}
           aria-label={openLabel}
+          aria-describedby={described}
           className={`${faceClass} hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
         >
           {face}

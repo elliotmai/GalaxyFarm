@@ -247,6 +247,21 @@ describe("the week ahead", () => {
     expect(week[0]?.entries.map((entry) => entry.id)).toEqual(["farrier"]);
   });
 
+  it("keeps a batch of meat birds' day on today, which is on no due list", () => {
+    const processing = row("processing", on(0), { kind: "batch_day", module: "poultry" });
+    const arriving = row("arriving", on(3), { kind: "batch_day", module: "poultry" });
+    const week = weekAhead([processing, arriving], from);
+    expect(week.map((day) => day.entries.map((entry) => entry.id))).toEqual([
+      ["processing"],
+      [],
+      [],
+      ["arriving"],
+      [],
+      [],
+      [],
+    ]);
+  });
+
   it("lists a window on the day it starts only", () => {
     const window = row("calving", on(1), { endAt: on(5) });
     const week = weekAhead([window], from);

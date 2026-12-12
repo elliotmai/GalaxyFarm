@@ -92,6 +92,7 @@ import {
   eggLogSchema,
   flockAdjustmentSchema,
   flockSchema,
+  meatBatchSchema,
 } from "@galaxy-farm/module-poultry";
 
 import {
@@ -170,6 +171,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   flockAdjustments: flockAdjustmentSchema,
   eggLogs: eggLogSchema,
   eggDispositions: eggDispositionSchema,
+  meatBatches: meatBatchSchema,
   equipment: equipmentSchema,
   meterReadings: meterReadingSchema,
   maintenanceRules: maintenanceRuleSchema,

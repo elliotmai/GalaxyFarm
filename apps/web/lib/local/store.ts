@@ -80,6 +80,7 @@ export const LOCAL_STORES = [
   "flockAdjustments",
   "eggLogs",
   "eggDispositions",
+  "meatBatches",
   "beds",
   "crops",
   "varieties",
@@ -152,8 +153,9 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  * 21 — semen orders and invoice drafts.
  * 22 — nitrogen readings off the semen tank (AI-R5).
  * 23 — flush records (build step 2a).
+ * 24 — meat-bird batches (build step 6a).
  */
-export const LOCAL_SCHEMA_VERSION = 23;
+export const LOCAL_SCHEMA_VERSION = 24;
 
 /**
  * Which fields each entity's search box looks at.
@@ -212,6 +214,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   flockAdjustments: ["notes"],
   eggLogs: ["notes"],
   eggDispositions: ["notes"],
+  meatBatches: ["name", "breed", "source", "notes"],
   beds: ["name", "soilNotes"],
   crops: ["name", "family", "notes"],
   varieties: ["name", "source", "notes"],

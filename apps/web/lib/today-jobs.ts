@@ -178,10 +178,14 @@ export interface WeekDay {
  * Today itself is counted out of that test, because a chore ticked today has
  * become a stored task and no longer reads as its template.
  *
- * Today keeps only what somebody put on the calendar by hand. Its chores are
- * the job list, and what is due today (a tank to read, a shot, a group's step)
- * is already a row in "Needs you".
+ * Today keeps only what somebody put on the calendar by hand, and a batch of
+ * meat birds' day. Its chores are the job list, and what is due today (a tank
+ * to read, a shot, a group's step) is already a row in "Needs you". A batch's
+ * day is on no due list, so without this it would show on the six days
+ * before it and not on the day itself.
  */
+const ON_TODAY: ReadonlySet<CalendarEntry["kind"]> = new Set(["manual", "batch_day"]);
+
 export function weekAhead(entries: readonly CalendarEntry[], from: Date, days = 7): WeekDay[] {
   const keys = Array.from({ length: days }, (_, index) => dayKey(addCalendarDays(from, index)));
   const coming = keys.slice(1);
@@ -203,7 +207,7 @@ export function weekAhead(entries: readonly CalendarEntry[], from: Date, days = 
     key,
     entries: entries.filter(
       (entry) =>
-        dayKey(entry.at) === key && (index === 0 ? entry.kind === "manual" : !everyDay(entry)),
+        dayKey(entry.at) === key && (index === 0 ? ON_TODAY.has(entry.kind) : !everyDay(entry)),
     ),
   }));
 }
