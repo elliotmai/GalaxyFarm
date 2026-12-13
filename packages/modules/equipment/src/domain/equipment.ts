@@ -19,7 +19,12 @@ import {
  * sits all winter and then runs eighty hours in a fortnight.
  */
 
-export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool"] as const;
+/**
+ * "handling" is the squeeze chute, the tub, the alley gates and the head
+ * catch (EQUIP-R26): gear with no engine that still wants a service and a
+ * safety check, kept where it stands (`zoneId`, the tub and chute).
+ */
+export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool", "handling"] as const;
 export type EquipmentCategory = (typeof EQUIPMENT_CATEGORIES)[number];
 
 export const EQUIPMENT_STATUSES = ["in_service", "down", "sold", "retired"] as const;
@@ -35,8 +40,25 @@ export interface Equipment extends BaseRecord {
   readonly status: EquipmentStatus;
   readonly purchasedOn?: Date | undefined;
   readonly purchasePrice?: Money | undefined;
+  /**
+   * When the registration and the insurance run out (EQUIP-R13).
+   *
+   * Two dates and nothing else: the reminder is the point, and the papers
+   * themselves stay in the glovebox. A title has no expiry, so it has no date.
+   */
+  readonly registrationExpiresOn?: Date | undefined;
+  readonly insuranceExpiresOn?: Date | undefined;
   readonly photoKeys: readonly string[];
   readonly notes?: string | undefined;
+  /** What is wrong, said while it is down (EQUIP-R16). Cleared when it is fixed. */
+  readonly downReason?: string | undefined;
+  /** Who sold it and who fixes it, from Contacts (EQUIP-R17). */
+  readonly dealerId?: Ulid | undefined;
+  readonly mechanicId?: Ulid | undefined;
+  /** Where it stands: the chute in the tub and chute (EQUIP-R26). */
+  readonly zoneId?: Ulid | undefined;
+  /** The pre-use check, one item a line, ticked from the phone (EQUIP-R15). */
+  readonly checklist?: readonly string[] | undefined;
 }
 
 export const equipmentSchema = baseRecordSchema.extend({
@@ -49,8 +71,16 @@ export const equipmentSchema = baseRecordSchema.extend({
   status: z.enum(EQUIPMENT_STATUSES),
   purchasedOn: z.coerce.date().optional(),
   purchasePrice: moneySchema.optional(),
+  registrationExpiresOn: z.coerce.date().optional(),
+  insuranceExpiresOn: z.coerce.date().optional(),
   photoKeys: z.array(z.string()),
   notes: z.string().max(5000).optional(),
+  // A list of the open repairs' symptoms when they are the reason, so room for several.
+  downReason: z.string().max(4000).optional(),
+  dealerId: ulidSchema.optional(),
+  mechanicId: ulidSchema.optional(),
+  zoneId: ulidSchema.optional(),
+  checklist: z.array(z.string().min(1).max(160)).max(40).optional(),
 }) as unknown as z.ZodType<Equipment>;
 
 export const METER_KINDS = ["hours", "miles"] as const;
@@ -102,8 +132,26 @@ export const maintenanceRuleSchema = baseRecordSchema
     { message: "A maintenance rule needs at least one trigger", path: ["everyMonths"] },
   ) as unknown as z.ZodType<MaintenanceRule>;
 
+/**
+ * What a service-log entry is (EQUIP-R15, R16). Absent is "service", which is
+ * every entry written before there was a choice.
+ */
+export const MAINTENANCE_KINDS = ["service", "repair", "check"] as const;
+export type MaintenanceKind = (typeof MAINTENANCE_KINDS)[number];
+
 export interface MaintenanceLog extends BaseRecord {
   readonly equipmentId: Ulid;
+  readonly kind?: MaintenanceKind | undefined;
+  /** A repair: what went wrong, as it was noticed. */
+  readonly symptom?: string | undefined;
+  /** A repair: the day it ran again. Absent while it is still broken. */
+  readonly fixedOn?: Date | undefined;
+  /** Who did the work, from Contacts: the mechanic or the dealer. */
+  readonly contactId?: Ulid | undefined;
+  /** A check: who ticked it, by name, as they said it. */
+  readonly doneBy?: string | undefined;
+  /** A repair opened by a failed pre-use check: that check. */
+  readonly checkId?: Ulid | undefined;
   readonly ruleId?: Ulid | undefined;
   readonly task: string;
   readonly performedOn: Date;
@@ -117,6 +165,12 @@ export interface MaintenanceLog extends BaseRecord {
 
 export const maintenanceLogSchema = baseRecordSchema.extend({
   equipmentId: ulidSchema,
+  kind: z.enum(MAINTENANCE_KINDS).optional(),
+  symptom: z.string().max(300).optional(),
+  fixedOn: z.coerce.date().optional(),
+  contactId: ulidSchema.optional(),
+  doneBy: z.string().max(80).optional(),
+  checkId: ulidSchema.optional(),
   ruleId: ulidSchema.optional(),
   task: z.string().min(1).max(160),
   performedOn: z.coerce.date(),
@@ -218,6 +272,41 @@ export function lastService(
 }
 
 /**
+ * The meter as it stood at a service (EQUIP-R6).
+ *
+ * The form lets the hours be left blank, and a blank used to count as zero: on
+ * a 400-hour tractor the next 100-hour service was "due at 100", so the job
+ * showed overdue the moment it was logged. A blank now reads the meter off the
+ * reading nearest the day, the last one on or before it or else the first one
+ * after. A rule that has never been serviced still measures from zero, since
+ * nothing on record says otherwise.
+ */
+export function meterAtService(
+  log: Pick<MaintenanceLog, "equipmentId" | "performedOn" | "hours" | "miles"> | undefined,
+  kind: MeterKind,
+  readings: readonly MeterReading[],
+): number {
+  if (log === undefined) return 0;
+
+  const typed = log[kind];
+  if (typed !== undefined) return typed;
+
+  const servicedAt = log.performedOn.getTime();
+  let before: MeterReading | undefined;
+  let after: MeterReading | undefined;
+  for (const reading of readings) {
+    if (reading.equipmentId !== log.equipmentId || reading.kind !== kind) continue;
+    const readAt = reading.readOn.getTime();
+    if (readAt <= servicedAt) {
+      if (before === undefined || readAt > before.readOn.getTime()) before = reading;
+    } else if (after === undefined || readAt < after.readOn.getTime()) {
+      after = reading;
+    }
+  }
+  return (before ?? after)?.value ?? 0;
+}
+
+/**
  * The date a months-triggered rule next comes due.
  *
  * Its own function because the calendar wants the date without the rest of the
@@ -283,11 +372,11 @@ export function maintenanceDue(
     const candidates: MaintenanceDue[] = [];
 
     if (rule.everyHours !== undefined && hours !== undefined) {
-      const target = (last?.hours ?? 0) + rule.everyHours;
+      const target = meterAtService(last, "hours", readings) + rule.everyHours;
       candidates.push({ rule, reason: "hours", dueAtHours: target, overdue: hours >= target });
     }
     if (rule.everyMiles !== undefined && miles !== undefined) {
-      const target = (last?.miles ?? 0) + rule.everyMiles;
+      const target = meterAtService(last, "miles", readings) + rule.everyMiles;
       candidates.push({ rule, reason: "miles", dueAtMiles: target, overdue: miles >= target });
     }
     const target = maintenanceDueOn(rule, last?.performedOn);
@@ -342,4 +431,60 @@ export function fuelEfficiency(fuel: readonly FuelLog[], equipmentId: Ulid): num
   if (gallons <= 0) return undefined;
 
   return ((last.miles as number) - (first.miles as number)) / gallons;
+}
+
+/* ------------------------------------------------------- down until fixed */
+
+/** One machine's repairs not yet fixed, oldest first (EQUIP-R16). */
+export function openRepairsOf(
+  logs: readonly MaintenanceLog[],
+  equipmentId: Ulid,
+): MaintenanceLog[] {
+  return logs
+    .filter(
+      (log) =>
+        log.equipmentId === equipmentId &&
+        log.kind === "repair" &&
+        log.fixedOn === undefined &&
+        log.deletedAt === undefined,
+    )
+    .sort((left, right) => left.performedOn.getTime() - right.performedOn.getTime());
+}
+
+/** Why a machine is down because of its repairs: what is wrong, oldest first. */
+export function repairDownReason(open: readonly MaintenanceLog[]): string {
+  return open.map((log) => log.symptom ?? log.task).join(", ");
+}
+
+/**
+ * What a machine's status becomes when its open repairs change (EQUIP-R16):
+ * down while any is open, the reason naming them, and back in service when the
+ * last is fixed or deleted.
+ *
+ * A machine is down "because of its repairs" when its reason is exactly the
+ * list of them. One set down by hand for something else ("waiting on parts")
+ * is left alone either way, so a repair never overrides somebody's word.
+ * Undefined is "no change".
+ */
+export function statusAfterRepairs(
+  machine: Pick<Equipment, "status" | "downReason">,
+  before: readonly MaintenanceLog[],
+  after: readonly MaintenanceLog[],
+  takeDown: boolean,
+): Partial<Pick<Equipment, "status" | "downReason">> | undefined {
+  const byRepairs =
+    machine.status === "down" &&
+    before.length > 0 &&
+    machine.downReason === repairDownReason(before);
+  if (after.length === 0) {
+    return byRepairs ? { status: "in_service", downReason: undefined } : undefined;
+  }
+  const reason = repairDownReason(after);
+  if (machine.status === "in_service") {
+    // Only a repair opened now takes it down: fixing, editing or a clean check
+    // on a machine running with an open repair leaves it running.
+    const opened = after.some((log) => !before.some((held) => held.id === log.id));
+    return takeDown && opened ? { status: "down", downReason: reason } : undefined;
+  }
+  return byRepairs && reason !== machine.downReason ? { downReason: reason } : undefined;
 }

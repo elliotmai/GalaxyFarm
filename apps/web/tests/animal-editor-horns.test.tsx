@@ -118,3 +118,57 @@ describe("the editor's Horns choice", () => {
     expect(writes.some(([store]) => store === "cattleProfiles")).toBe(false);
   });
 });
+
+describe("recording a death (decision 99)", () => {
+  const animalWrites = () => writes.filter(([store]) => store === "animals");
+
+  it("asks once, in place, before it saves, and Go back writes nothing", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("radio", { name: "Died" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    // By what she goes by: this cow has a tag and no name.
+    expect(screen.getByText(/^Record that 6001 died\?/)).toBeInTheDocument();
+    expect(animalWrites()).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Go back" }));
+    expect(screen.queryByText(/^Record that/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(animalWrites()).toEqual([]);
+  });
+
+  it("saves the death on the second tap", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("radio", { name: "Died" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Record death" }));
+
+    await waitFor(() =>
+      expect(animalWrites().at(-1)).toMatchObject([
+        "animals",
+        "update",
+        COW,
+        { status: "deceased" },
+      ]),
+    );
+  });
+
+  it("drops the question when she is changed again, and asks nothing for any other place", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("radio", { name: "Died" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("radio", { name: "Sold" }));
+
+    expect(screen.queryByText(/^Record that/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(animalWrites().at(-1)).toMatchObject(["animals", "update", COW, { status: "sold" }]),
+    );
+  });
+});

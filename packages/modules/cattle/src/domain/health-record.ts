@@ -45,6 +45,23 @@ export const ALL_HEALTH_RECORD_TYPES = [
 ] as const;
 export type HealthRecordType = (typeof ALL_HEALTH_RECORD_TYPES)[number];
 
+/**
+ * The entries that give the animal something out of a bottle. These must name
+ * it (CATTLE-R7): a treatment with no product cannot be checked against a
+ * label, a residue question or a recall. An exam, an injury, a trim or a
+ * float gives nothing, so it needs none.
+ */
+export const PRODUCT_HEALTH_RECORD_TYPES: readonly HealthRecordType[] = [
+  "vaccination",
+  "treatment",
+  "deworming",
+];
+
+/** Does an entry of this type have to say what was given? */
+export function needsProduct(type: HealthRecordType): boolean {
+  return PRODUCT_HEALTH_RECORD_TYPES.includes(type);
+}
+
 export const ROUTES = [
   "subcutaneous",
   "intramuscular",
@@ -55,11 +72,28 @@ export const ROUTES = [
 ] as const;
 export type AdministrationRoute = (typeof ROUTES)[number];
 
+/**
+ * What a worming dose is against (PETS-R9). A flea and tick chew and a
+ * heartworm chew run on separate clocks, so a dose of one must not answer the
+ * reminder for the other.
+ */
+export const PARASITES = ["heartworm", "flea_tick", "intestinal"] as const;
+export type Parasite = (typeof PARASITES)[number];
+
+/** The heartworm test an exam can carry (PETS-R10). */
+export const HEARTWORM_RESULTS = ["negative", "positive"] as const;
+export type HeartwormResult = (typeof HEARTWORM_RESULTS)[number];
+
 export interface HealthRecord extends BaseRecord {
   readonly animalId: Ulid;
   readonly type: HealthRecordType;
   readonly date: Date;
   readonly product?: string | undefined;
+  /**
+   * The lot on the bottle, copied at the time of treatment like the withdrawal
+   * days: the bottle is used up and deleted long before a recall asks.
+   */
+  readonly lotNumber?: string | undefined;
   /** The stock this drew from, so on-hand decrements and cost is known. */
   readonly medInventoryId?: Ulid | undefined;
   readonly dose?: Quantity | undefined;
@@ -77,6 +111,10 @@ export interface HealthRecord extends BaseRecord {
   readonly withdrawalDays?: number | undefined;
   /** Scheduled second shot, for a vaccination that needs one. */
   readonly boosterDueOn?: Date | undefined;
+  /** On a worming dose: what it is against. */
+  readonly parasite?: Parasite | undefined;
+  /** On an exam: the heartworm test, when one was run. */
+  readonly heartwormTest?: HeartwormResult | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -86,6 +124,7 @@ export const healthRecordSchema = baseRecordSchema
     type: z.enum(ALL_HEALTH_RECORD_TYPES),
     date: z.coerce.date(),
     product: z.string().max(160).optional(),
+    lotNumber: z.string().max(80).optional(),
     medInventoryId: ulidSchema.optional(),
     dose: quantitySchema.optional(),
     route: z.enum(ROUTES).optional(),
@@ -94,11 +133,29 @@ export const healthRecordSchema = baseRecordSchema
     cost: moneySchema.optional(),
     withdrawalDays: z.number().int().min(0).max(365).optional(),
     boosterDueOn: z.coerce.date().optional(),
+    parasite: z.enum(PARASITES).optional(),
+    heartwormTest: z.enum(HEARTWORM_RESULTS).optional(),
     notes: z.string().max(5000).optional(),
+  })
+  .refine((record) => record.parasite === undefined || record.type === "deworming", {
+    message: "Only a worming dose says what it is against",
+    path: ["parasite"],
+  })
+  .refine((record) => record.heartwormTest === undefined || record.type === "exam", {
+    message: "A heartworm test is written on an exam",
+    path: ["heartwormTest"],
   })
   .refine((record) => record.boosterDueOn === undefined || record.boosterDueOn > record.date, {
     message: "A booster is due after the shot, not before it",
     path: ["boosterDueOn"],
+  })
+  .refine((record) => !needsProduct(record.type) || (record.product ?? "").trim() !== "", {
+    message: "Say what was given: the name on the bottle",
+    path: ["product"],
+  })
+  .refine((record) => record.dose === undefined || record.dose.amount > 0, {
+    message: "A dose is more than zero",
+    path: ["dose"],
   }) as unknown as z.ZodType<HealthRecord>;
 
 /**
@@ -173,6 +230,79 @@ export function isClearForSale(
   return !records.some((record) => record.animalId === animalId && isUnderWithdrawal(record, now));
 }
 
+/**
+ * Whether the dose a record asks for next has been given: a later record for
+ * the same animal with the same product, or, where no product was written
+ * down, of the same kind. There is no separate "done" flag, because the next
+ * dose is itself a health record and it carries the date after it.
+ *
+ * The later record has to be dated nearer the day the dose was due than the
+ * day of the dose that asked for it. So one given a few days early answers
+ * the reminder, and the same product logged for something else the week
+ * after the first does not make the reminder leave without a word.
+ *
+ * A worming dose that says what it is against is only answered by one against
+ * the same thing: a flea chew does not give the heartworm dose.
+ */
+export function boosterGiven(record: HealthRecord, records: readonly HealthRecord[]): boolean {
+  const product = record.product?.trim().toLowerCase();
+  const given = new Date(record.date).getTime();
+  const due = record.boosterDueOn === undefined ? given : new Date(record.boosterDueOn).getTime();
+  const halfway = given + Math.max(0, due - given) / 2;
+  return records.some(
+    (other) =>
+      other.id !== record.id &&
+      other.deletedAt === undefined &&
+      other.animalId === record.animalId &&
+      new Date(other.date).getTime() > halfway &&
+      (record.parasite === undefined || other.parasite === record.parasite) &&
+      (product === undefined || product === ""
+        ? other.type === record.type
+        : other.product?.trim().toLowerCase() === product),
+  );
+}
+
+/**
+ * The next dose, copied from the last one (PETS-R7): the same animal, kind,
+ * product, dose, route and withdrawal, given at `at`. Its own next date is as
+ * far ahead as the last one's was, in whole days. The lot, the stock it drew
+ * from, who gave it and what it cost are not copied: those belong to the dose
+ * they were written for.
+ */
+export function nextDose(
+  last: HealthRecord,
+  at: Date,
+): Pick<
+  HealthRecord,
+  | "animalId"
+  | "type"
+  | "date"
+  | "product"
+  | "dose"
+  | "route"
+  | "withdrawalDays"
+  | "boosterDueOn"
+  | "parasite"
+> {
+  const gap =
+    last.boosterDueOn === undefined
+      ? 0
+      : Math.round(
+          (new Date(last.boosterDueOn).getTime() - new Date(last.date).getTime()) / 86_400_000,
+        );
+  return {
+    animalId: last.animalId,
+    type: last.type,
+    date: at,
+    ...(last.product === undefined ? {} : { product: last.product }),
+    ...(last.dose === undefined ? {} : { dose: last.dose }),
+    ...(last.route === undefined ? {} : { route: last.route }),
+    ...(last.withdrawalDays === undefined ? {} : { withdrawalDays: last.withdrawalDays }),
+    ...(last.parasite === undefined ? {} : { parasite: last.parasite }),
+    ...(gap > 0 ? { boosterDueOn: addDays(at, gap) } : {}),
+  };
+}
+
 export interface BoosterDue {
   readonly record: HealthRecord;
   readonly dueOn: Date;
@@ -182,10 +312,10 @@ export interface BoosterDue {
 /**
  * Boosters coming up, and the ones already missed.
  *
- * A booster is "given" when a later vaccination of the same product exists for
- * the animal — there is no separate completion flag, because the second shot
- * is itself a health record and asking someone to log it twice guarantees the
- * two disagree.
+ * A booster is "given" when a later record of the same product exists for
+ * the animal (`boosterGiven`) — there is no separate completion flag, because
+ * the second shot is itself a health record and asking someone to log it twice
+ * guarantees the two disagree. A shot given a few days early counts.
  */
 export function boosterDue(
   records: readonly HealthRecord[],
@@ -196,16 +326,7 @@ export function boosterDue(
 
   return records
     .filter((record) => record.boosterDueOn !== undefined)
-    .filter((record) => {
-      const given = records.some(
-        (other) =>
-          other.id !== record.id &&
-          other.animalId === record.animalId &&
-          other.product === record.product &&
-          other.date >= (record.boosterDueOn as Date),
-      );
-      return !given && (record.boosterDueOn as Date) <= horizon;
-    })
+    .filter((record) => !boosterGiven(record, records) && (record.boosterDueOn as Date) <= horizon)
     .map((record) => ({
       record,
       dueOn: record.boosterDueOn as Date,

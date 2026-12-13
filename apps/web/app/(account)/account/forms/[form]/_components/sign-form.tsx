@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Callout, Checkbox, TextInput } from "@galaxy-farm/ui";
 import { checkSignature, type FormTemplate } from "@galaxy-farm/module-business";
@@ -15,6 +15,7 @@ import { signForm } from "../../_actions";
  */
 export function SignForm({ template }: { readonly template: FormTemplate }) {
   const router = useRouter();
+  const saving = useRef(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const [name, setName] = useState("");
   const [problems, setProblems] = useState<readonly string[]>([]);
@@ -33,6 +34,7 @@ export function SignForm({ template }: { readonly template: FormTemplate }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
     const check = checkSignature(template.id, {
       acknowledgements: [...ticked],
@@ -43,18 +45,25 @@ export function SignForm({ template }: { readonly template: FormTemplate }) {
       return;
     }
     setProblems([]);
+    saving.current = true;
     setBusy(true);
-    const result = await signForm({
-      formId: template.id,
-      acknowledgements: [...ticked],
-      signedName: name,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await signForm({
+        formId: template.id,
+        acknowledgements: [...ticked],
+        signedName: name,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("That was not signed. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    router.refresh();
   }
 
   return (

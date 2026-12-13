@@ -192,22 +192,22 @@ export const fontFamily = {
 /** What each density sets those four to. */
 export const densityFonts = {
   desktop: {
-    display: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
-    ui: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
-    numeric: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
+    display: 'var(--font-serif-loaded, "Zilla Slab"), Georgia, serif',
+    ui: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
+    numeric: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
   },
   mobile: {
     // The serif on a phone too (2026-12 redesign): the headings are where the
     // ledger character lives, and a grotesque heading over grotesque body made
     // every phone screen read as one flat gray voice.
-    display: 'var(--font-serif-loaded, "Source Serif 4"), Georgia, serif',
-    ui: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
-    numeric: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
+    display: 'var(--font-serif-loaded, "Zilla Slab"), Georgia, serif',
+    ui: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
+    numeric: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
   },
   kiosk: {
     display: 'var(--font-cond-loaded, "Barlow Condensed"), "Arial Narrow", sans-serif',
-    ui: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
-    numeric: 'var(--font-sans-loaded, "IBM Plex Sans"), system-ui, sans-serif',
+    ui: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
+    numeric: 'var(--font-sans-loaded, "Figtree"), system-ui, sans-serif',
   },
 } as const;
 
@@ -222,13 +222,13 @@ export const monoFamily = 'var(--font-mono-loaded, "IBM Plex Mono"), ui-monospac
  * platform guidelines ask for. Mobile is one-thumb logging; desktop is
  * data-dense tables with side panels.
  *
- * Radius travels with the density and with the treatment it carries: a herd
- * book is a document and keeps its corners modest, a phone is a phone, and
+ * Radius travels with the density and with the treatment it carries: a phone
+ * and a laptop share the look's one small corner (6px, settled 2026-12-11), and
  * signage has no radius at all.
  */
 export const density = {
-  desktop: { control: "36px", touchTarget: "36px", textSize: "15px", gap: "12px", radius: "8px" },
-  mobile: { control: "44px", touchTarget: "44px", textSize: "16px", gap: "14px", radius: "10px" },
+  desktop: { control: "36px", touchTarget: "36px", textSize: "15px", gap: "12px", radius: "6px" },
+  mobile: { control: "44px", touchTarget: "44px", textSize: "16px", gap: "14px", radius: "6px" },
   kiosk: { control: "64px", touchTarget: "64px", textSize: "20px", gap: "20px", radius: "0px" },
 } as const;
 

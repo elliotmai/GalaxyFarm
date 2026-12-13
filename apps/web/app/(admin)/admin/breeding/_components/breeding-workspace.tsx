@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Button, EmptyState, PageBody, PageHeader, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PageHeader, faceOf, useToast } from "@galaxy-farm/ui";
 import { type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   breedingGroupSchema,
@@ -64,11 +64,10 @@ import { breedingSire, parseSire, sireValue, type SireLookup } from "@/lib/sires
 
 const LINK = "text-sm font-medium text-action underline underline-offset-4";
 
+// The tank is the one place this page needs that is not a Cattle tab
+// already; the others are in the strip above (audit C10).
 const LINKS: readonly { href: string; label: string }[] = [
-  { href: "/admin/cattle/ancestors", label: "Pedigrees" },
   { href: "/admin/cattle/supplies", label: "Semen tank" },
-  { href: "/admin/cattle/catalog", label: "Breed registry" },
-  { href: "/admin/cattle/roadmap", label: "Genetic goals" },
 ];
 
 /** The picker value a plan's sire reads back as — the straw, if it named one. */
@@ -427,6 +426,7 @@ export function BreedingWorkspace({
                         .map((entry) => (
                           <PickRow
                             key={entry.animal.id}
+                            face={faceOf(entry.animal, entry.name)}
                             title={entry.name}
                             line={entry.line}
                             chip={
@@ -532,6 +532,7 @@ export function BreedingWorkspace({
                     block
                     busy={busy}
                     disabled={alreadyPlanned || blockedWhy !== undefined}
+                    why={blockedWhy ?? (alreadyPlanned ? "Already planned" : undefined)}
                     onClick={() => void planMating()}
                   >
                     {blockedWhy !== undefined

@@ -16,6 +16,8 @@ export const REASON_LABEL: Readonly<Record<AdjustmentReason, string>> = {
   predator: "Taken",
   culled: "Culled",
   sold: "Sold",
+  moved: "Moved to another flock",
+  processed: "Processed",
 };
 
 export const REASON_HINT: Readonly<Record<AdjustmentReason, string>> = {
@@ -25,6 +27,8 @@ export const REASON_HINT: Readonly<Record<AdjustmentReason, string>> = {
   predator: "Something got in. This is the number that decides whether to walk the fence.",
   culled: "Put down deliberately.",
   sold: "Left alive, on purpose.",
+  moved: "Out of this flock and into another. The other flock counts them in.",
+  processed: "Went to the table, here or at the processor.",
 };
 
 export const REASON_OPTIONS = ADJUSTMENT_REASONS.map((reason) => ({

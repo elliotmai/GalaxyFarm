@@ -236,20 +236,25 @@ export function TripsPanel({
     };
 
     setBusy(true);
-    const result =
-      editing === undefined
-        ? await mutations.create(fields)
-        : await mutations.update(editing.id, fields);
-    setBusy(false);
+    try {
+      const result =
+        editing === undefined
+          ? await mutations.create(fields)
+          : await mutations.update(editing.id, fields);
 
-    if (!result.ok) {
-      reportErrors(result.error);
-      return;
+      if (!result.ok) {
+        reportErrors(result.error);
+        return;
+      }
+
+      setDraft(undefined);
+      setEditing(undefined);
+      show({ message: editing === undefined ? "Trip added" : "Trip saved", tone: "success" });
+    } catch {
+      setErrors({ name: "That did not save. Check the signal and try again." });
+    } finally {
+      setBusy(false);
     }
-
-    setDraft(undefined);
-    setEditing(undefined);
-    show({ message: editing === undefined ? "Trip added" : "Trip saved", tone: "success" });
   }
 
   async function remove(trip: Trip) {

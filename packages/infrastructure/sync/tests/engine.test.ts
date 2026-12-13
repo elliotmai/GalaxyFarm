@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fixedClock, SyncServerError, type BaseRecord, type Ulid } from "@galaxy-farm/core";
+import { fixedClock, PURGES_ENTITY, SyncServerError, type BaseRecord, type Ulid } from "@galaxy-farm/core";
 import { InMemoryRepository } from "@galaxy-farm/core/testing";
 
 import { InMemoryOutbox } from "../src/outbox.js";
@@ -447,6 +447,49 @@ describe("pull", () => {
     expect(calls).toBe(1);
   });
 
+  it("asks again only for the tables that have more to come", async () => {
+    // A new device's long table took minutes when every page of it waited on
+    // every finished table as well.
+    const asked: (readonly string[])[] = [];
+    const long = [
+      cow("01ARZ3NDEKTSV4RRFFQ69G5FR1", { updatedAt: new Date("2026-06-01T00:00:01Z") }),
+      cow("01ARZ3NDEKTSV4RRFFQ69G5FR2", { updatedAt: new Date("2026-06-01T00:00:02Z") }),
+    ];
+    const engine = new SyncEngine<Cow>({
+      outbox: new InMemoryOutbox(),
+      transport: {
+        push: async () => ({ accepted: [], rejected: [], audit: [] }),
+        pull: async (_cursors, entities) => {
+          asked.push(entities);
+          const record = long[asked.length - 1];
+          return [
+            ...(entities.includes("Pen")
+              ? [{ entity: "Pen", records: [cow("01ARZ3NDEKTSV4RRFFQ69G5FR9")], hasMore: false }]
+              : []),
+            {
+              entity: "Animal",
+              records: record === undefined ? [] : [record],
+              hasMore: asked.length < long.length,
+            },
+          ];
+        },
+      },
+      repositories: new Map([
+        ["Animal", new InMemoryRepository<Cow>(["name"])],
+        ["Pen", new InMemoryRepository<Cow>(["name"])],
+      ]),
+      clock: fixedClock(at),
+      ids,
+      deviceId: "barn",
+    });
+
+    const result = await engine.pull();
+
+    expect(asked).toEqual([["Animal", "Pen", PURGES_ENTITY], ["Animal"]]);
+    expect(result.pulled).toBe(3);
+    expect(result.more).toBeUndefined();
+  });
+
   it("keeps what earlier rounds wrote when the connection drops mid-catch-up", async () => {
     let round = 0;
     const { engine, repository } = harness({
@@ -619,5 +662,89 @@ describe("a server that answers and refuses", () => {
 
     expect(outcome.offline).toBe(true);
     expect(outcome.problem).toBeUndefined();
+  });
+});
+
+describe("push batch size (audit J9)", () => {
+  function sizing(slow: () => boolean, fail: () => boolean = () => false) {
+    let now = at.getTime();
+    const engine = new SyncEngine<Cow>({
+      outbox: new InMemoryOutbox(),
+      transport: {
+        push: async (entries) => {
+          if (fail()) throw new Error("no signal");
+          if (slow()) now += 15_000;
+          return { accepted: entries.map((entry) => entry.id), rejected: [], audit: [] };
+        },
+        pull: async () => [],
+      },
+      repositories: new Map(),
+      clock: { now: () => new Date(now) },
+      ids,
+      deviceId: "barn",
+    });
+    return { engine, later: () => (now += 60 * 60_000) };
+  }
+
+  it("halves after a slow push, down to five, and doubles back after quick ones", async () => {
+    let slow = true;
+    const { engine, later } = sizing(() => slow);
+    expect(engine.nextBatchSize()).toBe(50);
+    for (const expected of [25, 12, 6, 5, 5]) {
+      await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT1"));
+      await engine.push();
+      later();
+      expect(engine.nextBatchSize()).toBe(expected);
+    }
+    slow = false;
+    for (const expected of [10, 20, 40, 50]) {
+      await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT2"));
+      await engine.push();
+      later();
+      expect(engine.nextBatchSize()).toBe(expected);
+    }
+  });
+
+  it("halves after a push that never arrived", async () => {
+    const { engine } = sizing(() => false, () => true);
+    await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT3"));
+    await engine.push();
+    expect(engine.nextBatchSize()).toBe(25);
+  });
+});
+
+describe("deleted for good on another device", () => {
+  it("drops the record here when the pull carries its purge note, and asks for the notes", async () => {
+    const asked: string[][] = [];
+    const { engine, repository } = harness({
+      pull: async (_cursors, entities) => {
+        asked.push([...entities]);
+        return asked.length > 1
+          ? []
+          : [
+              {
+                entity: PURGES_ENTITY,
+                records: [
+                  { id: "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid, propertyId, createdAt: at, updatedAt: at, entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid },
+                ] as unknown as Cow[],
+                hasMore: false,
+              },
+            ];
+      },
+    });
+    await repository.save(cow("01ARZ3NDEKTSV4RRFFQ69G5FU2"));
+
+    await engine.pull();
+
+    expect(asked[0]).toContain(PURGES_ENTITY);
+    expect(await repository.findById("01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid)).toBeUndefined();
+    expect(engine.cursorState()[PURGES_ENTITY]).toBeDefined();
+  });
+
+  it("queues a purge with the record and no changes", async () => {
+    const { engine, outbox } = harness();
+    await engine.enqueue("purge", { entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3" as Ulid, changes: [] });
+    const [queued] = await outbox.pending();
+    expect(queued).toMatchObject({ operation: "purge", patch: { recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3", changes: [] } });
   });
 });

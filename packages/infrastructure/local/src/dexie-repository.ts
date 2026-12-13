@@ -64,20 +64,29 @@ export class DexieRepository<T extends BaseRecord> implements ObservableReposito
    * whichever way the change arrived — a local write or a sync pull writing a
    * batch of pulled records. That is the property the Pen Board depends on.
    */
-  observe(query: ListQuery, onChange: (records: T[]) => void): Unsubscribe {
+  observe(
+    query: ListQuery,
+    onChange: (records: T[]) => void,
+    onError?: (error: unknown) => void,
+  ): Unsubscribe {
     const subscription = liveQuery(() => this.list(query)).subscribe({
       next: onChange,
       // A failed read must not tear down the subscription — the screen keeps
-      // its last good data and the next change re-runs the query.
-      error: () => {},
+      // its last good data and the next change re-runs the query. It is still
+      // said, so a screen with no data yet is not left waiting forever.
+      error: (error: unknown) => onError?.(error),
     });
     return () => subscription.unsubscribe();
   }
 
-  observeById(id: Ulid, onChange: (record: T | undefined) => void): Unsubscribe {
+  observeById(
+    id: Ulid,
+    onChange: (record: T | undefined) => void,
+    onError?: (error: unknown) => void,
+  ): Unsubscribe {
     const subscription = liveQuery(() => this.findById(id)).subscribe({
       next: onChange,
-      error: () => {},
+      error: (error: unknown) => onError?.(error),
     });
     return () => subscription.unsubscribe();
   }

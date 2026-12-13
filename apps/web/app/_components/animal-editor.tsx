@@ -1,7 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   animalSchema,
@@ -157,6 +157,12 @@ export function AnimalEditor({
   const [hornsAtOpen] = useState(draft.horns);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  // A death is asked about once before it saves (decision 99): one stray tap
+  // on "Died" must not be what takes her off the herd. Asked in place, where
+  // the Save button is, so no second dialog opens over an editor in a sheet.
+  const [askingDeath, setAskingDeath] = useState(false);
+  const newDeath = draft.status === "deceased" && animal?.status !== "deceased";
   // Her carrier results: the cattle profile holds them. Only the ones changed here
   // are written, so a result on file that nobody touched is never overwritten.
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
@@ -182,10 +188,12 @@ export function AnimalEditor({
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
     setErrors({});
+    setAskingDeath(false);
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const identity = identityFields(draft.identity);
     if (identity.color === undefined) {
       setErrors({ color: "Give her color. With no tag it is how she is told apart." });
@@ -242,59 +250,70 @@ export function AnimalEditor({
         ? { diedOn: undefined, causeOfDeath: undefined }
         : {}),
     };
-    setBusy(true);
-    const result =
-      animal === undefined
-        ? await mutations.create({
-            species: "cattle",
-            ownership,
-            ...(client && owner !== undefined ? { ownerId: owner } : {}),
-            safetyLevel: 1 as SafetyLevel,
-            photoKeys: [],
-            ...fields,
-          })
-        : await mutations.update(animal.id, fields);
-    setBusy(false);
-    if (!result.ok) {
-      setErrors(
-        result.error.kind === "validation"
-          ? Object.fromEntries(
-              result.error.issues.map((issue) => [
-                String(issue.path[0]),
-                humanizeValidationMessage(issue.message),
-              ]),
-            )
-          : { color: "Could not save. Check the fields and try again." },
-      );
+    if (newDeath && !askingDeath) {
+      setAskingDeath(true);
       return;
     }
-    const saved = result.value as Animal;
-    // The horns live on the cattle profile (`hornStatus`), the one source. Only
-    // a change made here is written, so a value on file is never overwritten.
-    const changed = carriersToSave(carriers);
-    const carrierPatch =
-      Object.keys(changed).length > 0
-        ? { geneticTests: withCarriers(profile?.geneticTests ?? [], changed) }
-        : {};
-    const hornPatch = draft.horns === hornsAtOpen ? {} : { hornStatus: draft.horns };
-    if (Object.keys(carrierPatch).length + Object.keys(hornPatch).length > 0) {
-      const written =
-        profile === undefined
-          ? await profileMutations.create({
-              animalId: saved.id,
-              breedComposition: [],
-              geneticTests: [],
-              registrations: [],
-              ...carrierPatch,
-              ...hornPatch,
+    saving.current = true;
+    setBusy(true);
+    try {
+      const result =
+        animal === undefined
+          ? await mutations.create({
+              species: "cattle",
+              ownership,
+              ...(client && owner !== undefined ? { ownerId: owner } : {}),
+              safetyLevel: 1 as SafetyLevel,
+              photoKeys: [],
+              ...fields,
             })
-          : await profileMutations.update(profile.id, { ...carrierPatch, ...hornPatch });
-      if (!written.ok) {
-        setErrors({ carriers: "Her carrier results could not be saved. Try again." });
+          : await mutations.update(animal.id, fields);
+      if (!result.ok) {
+        setErrors(
+          result.error.kind === "validation"
+            ? Object.fromEntries(
+                result.error.issues.map((issue) => [
+                  String(issue.path[0]),
+                  humanizeValidationMessage(issue.message),
+                ]),
+              )
+            : { color: "Could not save. Check the fields and try again." },
+        );
         return;
       }
+      const saved = result.value as Animal;
+      // The horns live on the cattle profile (`hornStatus`), the one source. Only
+      // a change made here is written, so a value on file is never overwritten.
+      const changed = carriersToSave(carriers);
+      const carrierPatch =
+        Object.keys(changed).length > 0
+          ? { geneticTests: withCarriers(profile?.geneticTests ?? [], changed) }
+          : {};
+      const hornPatch = draft.horns === hornsAtOpen ? {} : { hornStatus: draft.horns };
+      if (Object.keys(carrierPatch).length + Object.keys(hornPatch).length > 0) {
+        const written =
+          profile === undefined
+            ? await profileMutations.create({
+                animalId: saved.id,
+                breedComposition: [],
+                geneticTests: [],
+                registrations: [],
+                ...carrierPatch,
+                ...hornPatch,
+              })
+            : await profileMutations.update(profile.id, { ...carrierPatch, ...hornPatch });
+        if (!written.ok) {
+          setErrors({ carriers: "Her carrier results could not be saved. Try again." });
+          return;
+        }
+      }
+      onSaved(saved);
+    } catch {
+      setErrors({ color: "That did not save. Check the signal and try again." });
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    onSaved(saved);
   }
 
   return (
@@ -464,10 +483,20 @@ export function AnimalEditor({
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-density">
+        {askingDeath ? (
+          <p role="status" className="w-full text-density text-ink">
+            Record that {draft.name.trim() || draft.tagNumber.trim() || "this cow"} died? Every
+            record stays on her page, and changing where she is puts her back.
+          </p>
+        ) : null}
         <Button type="submit" variant="primary" busy={busy}>
-          {animal === undefined ? "Add her" : "Save"}
+          {askingDeath ? "Record death" : animal === undefined ? "Add her" : "Save"}
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        {askingDeath ? (
+          <Button onClick={() => setAskingDeath(false)}>Go back</Button>
+        ) : (
+          <Button onClick={onCancel}>Cancel</Button>
+        )}
         {children}
       </div>
     </form>

@@ -17,7 +17,12 @@ import {
 } from "@galaxy-farm/ui";
 import type { Attachment, Ulid } from "@galaxy-farm/core";
 
-import { useAttachPhotos, usePhotos, type DevicePhoto } from "@/lib/photos/use-photos";
+import {
+  useAttachPhotos,
+  usePhotos,
+  type DevicePhoto,
+  type PhotoIntake,
+} from "@/lib/photos/use-photos";
 
 /**
  * Photographs, on any record that has them (spec §4.2, §4.5, §5.1).
@@ -56,6 +61,54 @@ export interface PhotoPanelProps {
   readonly title?: string;
 }
 
+/**
+ * Deleting one photograph: the dialog that names it, the tombstone, and the
+ * undo (§4.5 clauses 3 and 4). A hook so a screen that draws its photos its
+ * own way (a breeding sheet read at full width) deletes them the same way.
+ */
+export function usePhotoRemoval(mutations: PhotoIntake["mutations"]) {
+  const confirmDelete = useConfirmDelete();
+  const { show } = useToast();
+  const [busyId, setBusyId] = useState<string | undefined>();
+
+  /** True when the photo was deleted. */
+  async function remove(photo: DevicePhoto): Promise<boolean> {
+    const confirmed = await confirmDelete({
+      // §4.5: a photo is an ordinary record — Standard tier, dialog plus undo.
+      tier: "standard",
+      recordName: photo.attachment.caption ?? photo.attachment.filename,
+      entity: "photo",
+      dependents: [],
+      consequence: photo.pending
+        ? "It has not uploaded yet. It will still finish uploading, so it can be restored from Trash with the picture intact."
+        : "It stays in Trash, and in storage, until somebody purges it.",
+    });
+    if (!confirmed) return false;
+
+    setBusyId(photo.attachment.id);
+    try {
+      const result = await mutations.remove(photo.attachment.id);
+      if (!result.ok) {
+        show({ message: "Could not delete that photo", tone: "danger" });
+        return false;
+      }
+
+      show({
+        message: `${photo.attachment.caption ?? photo.attachment.filename} deleted`,
+        action: {
+          label: "Undo",
+          onAct: () => void mutations.restoreRecord(photo.attachment.id),
+        },
+      });
+      return true;
+    } finally {
+      setBusyId(undefined);
+    }
+  }
+
+  return { busyId, remove };
+}
+
 export function PhotoPanel({
   propertyId,
   actorId,
@@ -65,7 +118,7 @@ export function PhotoPanel({
   title = "Photos",
 }: PhotoPanelProps) {
   const library = usePhotos({ propertyId, actorId, ownerEntity, ownerId });
-  const confirmDelete = useConfirmDelete();
+  const removal = usePhotoRemoval(library.mutations);
   const { show } = useToast();
 
   const [captioning, setCaptioning] = useState<Attachment | undefined>();
@@ -78,42 +131,6 @@ export function PhotoPanel({
   const byId = new Map<string, DevicePhoto>(
     library.photos.map((photo) => [photo.attachment.id, photo]),
   );
-
-  async function removePhoto(tile: PhotoTile) {
-    const photo = byId.get(tile.id);
-    if (photo === undefined) return;
-
-    const confirmed = await confirmDelete({
-      // §4.5: a photo is an ordinary record — Standard tier, dialog plus undo.
-      tier: "standard",
-      recordName: photo.attachment.caption ?? photo.attachment.filename,
-      entity: "photo",
-      dependents: [],
-      consequence: photo.pending
-        ? "It has not uploaded yet. It will still finish uploading, so it can be restored from Trash with the picture intact."
-        : "It stays in Trash, and in storage, until somebody purges it.",
-    });
-    if (!confirmed) return;
-
-    setBusyId(tile.id);
-    try {
-      const result = await library.mutations.remove(photo.attachment.id);
-      if (!result.ok) {
-        show({ message: "Could not delete that photo", tone: "danger" });
-        return;
-      }
-
-      show({
-        message: `${photo.attachment.caption ?? photo.attachment.filename} deleted`,
-        action: {
-          label: "Undo",
-          onAct: () => void library.mutations.restoreRecord(photo.attachment.id),
-        },
-      });
-    } finally {
-      setBusyId(undefined);
-    }
-  }
 
   async function saveCaption() {
     if (captioning === undefined) return;
@@ -164,14 +181,17 @@ export function PhotoPanel({
 
       <PhotoGrid
         photos={library.photos.map(toTile)}
-        onDelete={(tile) => void removePhoto(tile)}
+        onDelete={(tile) => {
+          const photo = byId.get(tile.id);
+          if (photo !== undefined) void removal.remove(photo);
+        }}
         onCaption={(tile) => {
           const photo = byId.get(tile.id);
           if (photo === undefined) return;
           setCaptioning(photo.attachment);
           setCaption(photo.attachment.caption ?? "");
         }}
-        busyId={busyId}
+        busyId={removal.busyId ?? busyId}
         empty={
           <EmptyState
             title={library.loading ? "Looking…" : `No photos of ${recordName} yet`}

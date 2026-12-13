@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { can } from "@galaxy-farm/core";
 
+import { BreederPages } from "@/app/(breeder)/breeder/_components/breeder-pages";
 import { OfficeScreen } from "@/app/(breeder)/breeder/office/office-screen";
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
@@ -29,5 +30,11 @@ export default async function OfficePage() {
         ).catch(() => false))));
   if (!live) redirect("/breeder/link");
 
-  return <OfficeScreen propertyId={actor.propertyId} />;
+  // The board is shared with the office tablet, so his links sit under it here.
+  return (
+    <>
+      <OfficeScreen propertyId={actor.propertyId} />
+      <BreederPages here="/breeder/office" />
+    </>
+  );
 }

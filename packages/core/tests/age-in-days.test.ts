@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ageInDays } from "../src/entities/animal.js";
+import { ageInDays, birthDateLabel } from "../src/entities/animal.js";
 
 /**
  * A date-only birth date is stored at midday local (apps/web/lib/date-input.ts),
@@ -50,4 +50,24 @@ describe("ageInDays across time zones", () => {
   it("leaves an unknown birth date undefined", () => {
     expect(ageInDays({ dob: undefined }, new Date())).toBeUndefined();
   });
+});
+
+describe("a birth saved at UTC midnight (audit A29)", () => {
+  const original = process.env["TZ"];
+  afterEach(() => {
+    if (original === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = original;
+  });
+
+  for (const zone of ZONES) {
+    it(`reads the day it was saved for, in ${zone}`, () => {
+      process.env["TZ"] = zone;
+      // The cattle forms save "2026-05-01" as UTC midnight.
+      const calf = new Date("2026-05-01T00:00:00Z");
+      expect(birthDateLabel(calf)).toBe("5/1/2026");
+      expect(ageInDays({ dob: calf }, new Date(2026, 4, 3, 9, 0, 0))).toBe(2);
+      // Horses and pets save it at local noon.
+      expect(birthDateLabel(new Date(2026, 4, 1, 12, 0, 0))).toBe("5/1/2026");
+    });
+  }
 });

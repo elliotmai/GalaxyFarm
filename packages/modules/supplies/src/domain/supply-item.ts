@@ -32,6 +32,9 @@ export const SUPPLY_CATEGORIES = [
   "feeding_gear",
   "pasture_seed_chem",
   "poultry",
+  // One shelf for what the machines and the garden take (EQUIP-R9, R10; GARDEN-R7).
+  "engine_parts",
+  "sprays",
   "general",
 ] as const;
 export type SupplyCategory = (typeof SUPPLY_CATEGORIES)[number];
@@ -47,6 +50,13 @@ export interface SupplyItem extends BaseRecord {
   readonly storageLocation?: string | undefined;
   readonly photoKey?: string | undefined;
   readonly notes?: string | undefined;
+  /** An engine part's number, so nobody looks it up twice (EQUIP-R9). */
+  readonly partNumber?: string | undefined;
+  /**
+   * A spray's or a fertilizer's pre-harvest interval, off its label
+   * (GARDEN-R7): picked on a garden entry, it fills the entry's days.
+   */
+  readonly preHarvestDays?: number | undefined;
 }
 
 export const supplyItemSchema = baseRecordSchema
@@ -60,6 +70,8 @@ export const supplyItemSchema = baseRecordSchema
     storageLocation: z.string().max(160).optional(),
     photoKey: z.string().optional(),
     notes: z.string().max(2000).optional(),
+    partNumber: z.string().max(80).optional(),
+    preHarvestDays: z.number().int().min(0).max(730).optional(),
   })
   .refine((item) => item.kind === "consumable" || item.reorderThreshold === undefined, {
     // A reorder threshold on a durable is a category error: you do not reorder
@@ -109,6 +121,11 @@ export interface SupplyUsage extends BaseRecord {
   readonly animalId?: Ulid | undefined;
   readonly zoneId?: Ulid | undefined;
   readonly notes?: string | undefined;
+  /**
+   * The entry it went into: a machine's service or repair, or a garden care
+   * entry (EQUIP-R9, GARDEN-R7). Deleting that entry takes this with it.
+   */
+  readonly recordId?: Ulid | undefined;
 }
 
 export const supplyUsageSchema = baseRecordSchema.extend({
@@ -118,6 +135,7 @@ export const supplyUsageSchema = baseRecordSchema.extend({
   animalId: ulidSchema.optional(),
   zoneId: ulidSchema.optional(),
   notes: z.string().max(2000).optional(),
+  recordId: ulidSchema.optional(),
 }) as unknown as z.ZodType<SupplyUsage>;
 
 /** What one purchase cost in all, or undefined when it carries no price. */

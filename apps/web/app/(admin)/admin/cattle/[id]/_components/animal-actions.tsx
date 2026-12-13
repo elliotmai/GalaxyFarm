@@ -1,26 +1,21 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import type { CattleClass } from "@galaxy-farm/module-cattle";
 
-import {
-  ActionGrid,
-  ActionLink,
-  MoreDisclosure,
-  PhotoAction,
-} from "@/app/(admin)/_components/animal-page";
+import { ActionLink, PhotoAction, WhatHappened } from "@/app/(admin)/_components/animal-page";
 import { logHref as logFlowHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { canRecordDeath, canTestFertility } from "@/lib/herd-events";
 
 /**
- * The things people do to an animal, as big buttons (V2 Animal).
+ * What happened to her, as six big buttons (V2 Animal, look K5).
  *
- * Four tiles lead, chosen by what state she is in: a bred cow leads with
- * Calving, an open cow with Heat, a calf with Weight, a bull with Fertility
- * test. Every other kind stays one tap away under "More", Death and Photo
- * included, so nothing is lost by the choice.
+ * Five lead, chosen by what state she is in, and the likeliest is first and
+ * filled in: a bred cow leads with Calved, an open cow with In heat, a calf
+ * with Weighed, a bull with Fertility test. The sixth is More, which opens
+ * every other kind under the grid, Died and Photo included, so nothing is lost
+ * by the choice.
  *
  * Each opens the Log flow with this animal already chosen and the kind of
  * record already picked, so recording a shot from her page is the shot's
@@ -50,16 +45,17 @@ export const LOG_KINDS = [
 ] as const;
 export type LogKind = (typeof LOG_KINDS)[number];
 
+/** Said as answers to "What happened?". */
 const LABELS: Readonly<Record<LogKind, string>> = {
-  treatment: "Treatment",
-  weight: "Weight",
-  calving: "Calving",
-  heat: "Heat",
-  breeding: "Breeding",
-  move: "Move",
+  treatment: "Treated",
+  weight: "Weighed",
+  calving: "Calved",
+  heat: "In heat",
+  breeding: "Bred",
+  move: "Moved",
   photo: "Photo",
   note: "Note",
-  death: "Death",
+  death: "Died",
   fertility: "Fertility test",
 };
 
@@ -81,15 +77,20 @@ export interface AnimalState {
   readonly bred: boolean;
 }
 
-/** The order the kinds lead in for this state; the first four that apply show as tiles. */
-function leadingKinds(state: AnimalState): readonly LogKind[] {
-  if (state.cattleClass === "bull") return ["fertility", "treatment", "weight", "breeding"];
-  if (state.cattleClass === "calf") return ["weight", "treatment", "move", "note"];
-  if (state.bred) return ["calving", "treatment", "weight", "note"];
-  if (state.cattleClass === "cow" || state.cattleClass === "heifer") {
-    return ["heat", "breeding", "treatment", "weight"];
+/** How many kinds lead; More is the sixth button. */
+const LEADING = 5;
+
+/** The order the kinds lead in for this state; the first five that apply show as tiles. */
+export function leadingKinds(state: AnimalState): readonly LogKind[] {
+  if (state.cattleClass === "bull") {
+    return ["fertility", "treatment", "weight", "breeding", "move"];
   }
-  return ["treatment", "weight", "move", "note"];
+  if (state.cattleClass === "calf") return ["weight", "treatment", "move", "note", "photo"];
+  if (state.bred) return ["calving", "treatment", "weight", "move", "note"];
+  if (state.cattleClass === "cow" || state.cattleClass === "heifer") {
+    return ["heat", "breeding", "treatment", "weight", "move"];
+  }
+  return ["treatment", "weight", "move", "note", "photo"];
 }
 
 /**
@@ -116,27 +117,25 @@ export function AnimalActions({
   const offered = LOG_KINDS.filter((kind) => offeredFor(kind, animal));
   const lead = leadingKinds(state)
     .filter((kind) => offered.includes(kind))
-    .slice(0, 4);
+    .slice(0, LEADING);
   // Everything else, in the order the Log lists them, under "More".
   const rest = offered.filter((kind) => !lead.includes(kind));
 
-  const tile = (kind: LogKind) =>
+  const tile = (kind: LogKind, first = false) =>
     kind === "photo" ? (
       <PhotoAction key={kind} animalId={animalId} propertyId={propertyId} actorId={actorId} />
     ) : (
-      <ActionLink key={kind} href={logHref(kind, animalId, pathname)} icon={kind}>
+      <ActionLink key={kind} href={logHref(kind, animalId, pathname)} icon={kind} lead={first}>
         {LABELS[kind]}
       </ActionLink>
     );
 
   return (
-    <div className="flex flex-col gap-density">
-      <ActionGrid label="Log for this animal">{lead.map(tile)}</ActionGrid>
-      {rest.length === 0 ? null : (
-        <MoreDisclosure label="More">
-          <ActionGrid label="More things to log for this animal">{rest.map(tile)}</ActionGrid>
-        </MoreDisclosure>
-      )}
-    </div>
+    <WhatHappened
+      subject="animal"
+      more={rest.length === 0 ? undefined : rest.map((kind) => tile(kind))}
+    >
+      {lead.map((kind, index) => tile(kind, index === 0))}
+    </WhatHappened>
   );
 }

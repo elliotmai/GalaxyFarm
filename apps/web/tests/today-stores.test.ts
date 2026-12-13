@@ -20,6 +20,9 @@ const TODAY_FILES = [
   "app/(admin)/admin/cattle/group/_components/use-group.ts",
   "lib/use-weather-chores.ts",
   "lib/use-frost-dates.ts",
+  "lib/use-due-list.ts",
+  "lib/use-calendar-sources.ts",
+  "lib/local/use-gestation-days.ts",
 ];
 
 describe("the stores Today waits for", () => {

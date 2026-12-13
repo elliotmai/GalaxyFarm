@@ -66,6 +66,16 @@ export interface ShowCalf {
   readonly bill: RunningBill;
 }
 
+/**
+ * How a calf that is off the program left it. A customer's calf sold here
+ * keeps her sale; one of ours is sold on the Sales screen, so her herd record
+ * says it and this only says she is off.
+ */
+export function leftWord(calf: Pick<ShowCalf, "enrollment" | "ours" | "animal">): string {
+  if (calf.enrollment.sale !== undefined) return "Sold";
+  return calf.ours && calf.animal?.status === "sold" ? "Off the program" : "Went home";
+}
+
 /** The ticks for one calf on one day, by step key. */
 export function ticksOn(
   logs: readonly TrainingLog[],

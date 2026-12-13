@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { authConfig } from "@/lib/auth.config";
 import { homeSurfaceFor, mayReachSurface, surfaceOf } from "@/lib/surface-access";
+import { savedView, VIEW_COOKIE } from "@/lib/view-setting";
 
 /**
  * Surface routing (spec §4.3).
@@ -81,6 +82,17 @@ export default auth((request) => {
     // Their own surface rather than a 403. Someone following a stale bookmark
     // is not doing anything wrong and has nothing to fix.
     return NextResponse.redirect(new URL(homeSurfaceFor(actor.role), request.nextUrl));
+  }
+
+  // Somebody who saved Simple gets the Simple view where Today would be
+  // (design requirements 2026-12-10, question 1). Only Today: every other
+  // address still opens, so the full app is never locked away from them.
+  if (
+    pathname === "/admin" &&
+    (actor.role === "owner" || actor.role === "member") &&
+    savedView(request.cookies.get(VIEW_COOKIE)?.value, actor.id) === "simple"
+  ) {
+    return NextResponse.redirect(new URL("/breeder", request.nextUrl));
   }
 
   return NextResponse.next();

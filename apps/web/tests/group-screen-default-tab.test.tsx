@@ -116,7 +116,7 @@ describe("the breeding group's default view", () => {
 
     render(view());
 
-    expect(screen.getByText("Looking…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(drawn).toEqual([]);
   });

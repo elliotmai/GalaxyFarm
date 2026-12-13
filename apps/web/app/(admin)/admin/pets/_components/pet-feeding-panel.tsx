@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 
-import { Button, EmptyState, PlusIcon } from "@galaxy-farm/ui";
+import { Button, EmptyState, PlusIcon, buttonClass } from "@galaxy-farm/ui";
 import { displayName, type Animal, type FeedingPlan, type Ulid } from "@galaxy-farm/core";
 import { suits, type FeedType } from "@galaxy-farm/module-feed";
 
 import { FeedingPlanEditor, PlanRows } from "@/app/(admin)/_components/feeding-plan-editor";
 import { plansFeeding } from "@/lib/pet-care";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The household's feeding plans, pet by pet (spec §5.8, decision 49).
@@ -44,7 +47,7 @@ export function PetFeedingPanel({
       ? plans.find((plan) => plan.id === editor.planId)
       : undefined;
 
-  if (loading) return <p className="text-muted">Loading feeding plans…</p>;
+  if (loading) return <RecordsWait label="Loading feeding plans…" />;
 
   // Said once, above the pets, when the catalog has nothing any of them eat.
   const anyFood = feeds.some(
@@ -61,7 +64,15 @@ export function PetFeedingPanel({
       ) : null}
 
       {pets.length === 0 ? (
-        <EmptyState title="No pets yet" detail="Add a pet before writing what it eats." />
+        <EmptyState
+          title="No pets yet"
+          detail="Add a pet before writing what it eats."
+          action={
+            <Link href="/admin/pets/dogs" className={buttonClass("secondary")}>
+              Open the dogs
+            </Link>
+          }
+        />
       ) : (
         pets.map((pet) => {
           const mine = plansFeeding(pet.id, plans);

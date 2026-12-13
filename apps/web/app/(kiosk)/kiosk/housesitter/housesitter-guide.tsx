@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 
-import { Callout, SafetyBadge, Tabs, type TabDefinition } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  Callout,
+  SafetyBadge,
+  Tabs,
+  faceOf,
+  type TabDefinition,
+} from "@galaxy-farm/ui";
 import type {
   Animal,
   ChoreTemplate,
@@ -29,10 +36,15 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePeople,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
+  type GuideGarden,
 } from "@/lib/guide-composition";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 
 /**
  * The housesitter board (spec §4.4, §5.10).
@@ -90,6 +102,7 @@ export function HousesitterGuide({
   plans,
   feeds,
   health,
+  garden,
   trip,
   today,
   choresLeft,
@@ -105,6 +118,8 @@ export function HousesitterGuide({
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly FeedType[];
   readonly health: readonly HealthRecord[];
+  /** The garden, composed by `guideGarden` (GARDEN-R17). */
+  readonly garden?: GuideGarden | undefined;
   /** Whoever is away now, or leaving soonest. Absent when nobody is going anywhere. */
   readonly trip: Trip | undefined;
   /** The day's chores. Passed in rather than composed here — one board, two surfaces. */
@@ -117,7 +132,9 @@ export function HousesitterGuide({
       ? undefined
       : composeGuide(
           guide,
-          includes(guide, "pens") ? guideZonesFrom(zones, assignments, animals, now) : [],
+          includes(guide, "pens")
+            ? guideZonesFrom(zones, assignments, animals, now, includes(guide, "garden"))
+            : [],
           sections,
           now,
         );
@@ -128,7 +145,6 @@ export function HousesitterGuide({
       ? guideEmergencyContacts(contacts)
       : [];
   const vets = guide !== undefined && includes(guide, "vet") ? guideVets(contacts) : [];
-  const people = [...emergency, ...vets];
   const routine =
     guide !== undefined && includes(guide, "chores") ? guideChores(templates, zones) : [];
   const feeding =
@@ -142,9 +158,21 @@ export function HousesitterGuide({
             pet,
             feeding: feedingLinesFor(pet.id, plans, feeds, animals).map((text) => ({ text })),
             medicines: currentMedicinesFor(pet.id, health, now),
+            rabies: rabiesLineFor(pet, health, now),
           })),
         )
       : [];
+  const people = [...guidePeople(emergency, vets), ...guidePoisonLine(pets)];
+  const limit = guideSpendingLimit(guide);
+  const plot = guide !== undefined && includes(guide, "garden") ? garden : undefined;
+  const plotParts =
+    plot === undefined
+      ? []
+      : [
+          { title: "Water", lines: plot.water },
+          { title: "Ready to pick", lines: plot.pick },
+          { title: "Before you leave it", lines: plot.notes },
+        ].filter((part) => part.lines.length > 0);
 
   const pens = composed?.pens ?? [];
   const custom = composed?.custom ?? [];
@@ -175,8 +203,13 @@ export function HousesitterGuide({
       adornment: pens.length + pets.length,
     });
   }
-  if (people.length > 0)
-    tabs.push({ id: "contacts", label: "Who to ring", adornment: people.length });
+  if (plotParts.length > 0) tabs.push({ id: "garden", label: "The garden" });
+  if (people.length > 0 || limit !== undefined)
+    tabs.push({
+      id: "contacts",
+      label: "Who to ring",
+      ...(people.length > 0 ? { adornment: people.length } : {}),
+    });
   if (trip !== undefined) tabs.push({ id: "travel", label: "Travel" });
   if (intro !== undefined || custom.length > 0) tabs.push({ id: "notes", label: "Notes" });
 
@@ -223,11 +256,20 @@ export function HousesitterGuide({
                             ) : (
                               <ul className="flex flex-col gap-0.5">
                                 {pen.animals.map((animal) => (
-                                  <li key={animal.id}>
-                                    {animal.name}
-                                    {animal.safetyNotes === undefined ? null : (
-                                      <span className="text-muted"> — {animal.safetyNotes}</span>
-                                    )}
+                                  <li key={animal.id} className="flex items-center gap-3">
+                                    <AnimalFace
+                                      {...faceOf(
+                                        animals.find((one) => one.id === animal.id),
+                                        animal.name,
+                                      )}
+                                      size="sm"
+                                    />
+                                    <span className="min-w-0">
+                                      {animal.name}
+                                      {animal.safetyNotes === undefined ? null : (
+                                        <span className="text-muted"> — {animal.safetyNotes}</span>
+                                      )}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
@@ -276,6 +318,11 @@ export function HousesitterGuide({
                             {pet.medicines.length === 0 ? null : (
                               <p className="text-base">
                                 <strong>On now:</strong> {pet.medicines.join("; ")}
+                              </p>
+                            )}
+                            {pet.rabies === undefined ? null : (
+                              <p className="text-base">
+                                <strong>Rabies:</strong> {pet.rabies}
                               </p>
                             )}
                           </li>
@@ -339,6 +386,25 @@ export function HousesitterGuide({
             );
           }
 
+          if (active === "garden") {
+            return (
+              <Panel title="The garden">
+                {plotParts.map((part) => (
+                  <div key={part.title} className="flex flex-col gap-2">
+                    <h3 className={GROUP}>{part.title}</h3>
+                    <ul className={LIST}>
+                      {part.lines.map((line) => (
+                        <li key={line} className="whitespace-pre-wrap px-4 py-3">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </Panel>
+            );
+          }
+
           if (active === "contacts") {
             return (
               <Panel title="Who to ring">
@@ -362,13 +428,16 @@ export function HousesitterGuide({
                       ) : (
                         <a
                           className="gf-numeric inline-flex min-h-target items-center text-density font-semibold text-action underline-offset-4 hover:underline"
-                          href={`tel:${person.phone}`}
+                          href={phoneHref("tel", person.phone)}
                         >
-                          {person.phone}
+                          {formatPhone(person.phone)}
                         </a>
                       )}
                     </li>
                   ))}
+                  {limit === undefined ? null : (
+                    <li className="px-4 py-3 text-density text-ink">{limit}</li>
+                  )}
                 </ul>
               </Panel>
             );

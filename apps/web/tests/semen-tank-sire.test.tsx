@@ -221,6 +221,9 @@ describe("A cane already in the tank", () => {
     const user = userEvent.setup();
     view();
 
+    // The row says "Name only" in its second line; the sheet says what that costs.
+    expect(screen.getByRole("button", { name: /^ZNT Montego Bay.*Name only/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^ZNT Montego Bay/ }));
     expect(screen.getByText(/cannot be pedigreed/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Join to a sire" }));
     await pickSire(user, "Montego", /ZNT Montego Bay/, "card");
@@ -233,15 +236,90 @@ describe("A cane already in the tank", () => {
     });
   });
 
-  it("shows the papers once it is joined", () => {
+  it("shows the papers once it is joined, one tap into the row", async () => {
     stored.current = {
       ...stored.current,
       semenInventory: [{ ...nameOnly, sireExternalId: MONTEGO_ID } as SemenInventory],
     };
+    const user = userEvent.setup();
     view();
 
+    expect(screen.queryByText(/MA364424/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^ZNT Montego Bay/ }));
     expect(screen.getByText(/Maine-Anjou MA364424/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Join to a sire" })).toBeNull();
+  });
+});
+
+describe("The tank list (AI-R4, audit B11)", () => {
+  const cane = (n: number, extra: Partial<SemenInventory> = {}) =>
+    ({
+      ...base,
+      id: `01ARZ3NDEKTSV4RRFFQ69G5F${String(n).padStart(2, "0")}` as Ulid,
+      sireName: `Bull ${n}`,
+      strawsOnHand: n,
+      ...extra,
+    }) as SemenInventory;
+
+  it("is two lines a sire: the name and the count, then where it sits", () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: [cane(3, { tank: "gold", canister: "5", cane: "AN0228" })],
+    };
+    view();
+    const row = screen.getByRole("button", { name: /^Bull 3/ });
+    expect(row.children).toHaveLength(2);
+    expect(row.textContent).toContain("3 straws");
+    expect(row.lastElementChild?.textContent).toMatch(/canister 5 · cane AN0228$/);
+    expect(screen.getByRole("button", { name: "Draw one straw of Bull 3" })).toHaveTextContent(
+      "Draw one",
+    );
+  });
+
+  it("finds a bull once the tank is longer than a glance", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: Array.from({ length: 8 }, (_, index) => cane(index + 1)),
+    };
+    const user = userEvent.setup();
+    view();
+    await user.type(screen.getByLabelText("Find a bull"), "bull 7");
+    expect(screen.getByRole("button", { name: /^Bull 7/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Bull 2/ })).toBeNull();
+  });
+
+  it("finds a cane by the words its row shows", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: Array.from({ length: 8 }, (_, index) =>
+        cane(index + 1, index === 4 ? { canister: "5" } : {}),
+      ),
+    };
+    const user = userEvent.setup();
+    view();
+    await user.type(screen.getByLabelText("Find a bull"), "canister 5");
+    expect(screen.getByRole("button", { name: /^Bull 5/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Bull 4/ })).toBeNull();
+  });
+
+  it("says none left on the row and keeps the draw for the sheet", async () => {
+    stored.current = { ...stored.current, semenInventory: [cane(0)] };
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByRole("button", { name: /^Bull 0.*None left/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Draw one straw of Bull 0" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Bull 0/ }));
+    expect(screen.getByRole("button", { name: "Draw one straw of Bull 0" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("has no search on a short tank, and leaves zero counts out of the subtitle", () => {
+    stored.current = { ...stored.current, semenInventory: [cane(2)] };
+    view();
+    expect(screen.queryByLabelText("Find a bull")).toBeNull();
+    expect(screen.queryByText(/0 product|0 protocol/)).toBeNull();
   });
 });
 

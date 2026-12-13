@@ -81,6 +81,34 @@ describe("migrations", () => {
     ]);
   });
 
+  it("adds the food record columns (0076): egg condition, spray intervals and jar lots", async () => {
+    const rows = await db.query<{ table_name: string; column_name: string; is_nullable: string }>(
+      `select table_name, column_name, is_nullable from information_schema.columns
+       where table_schema = 'public'
+         and (table_name, column_name) in (
+           ('egg_logs', 'cracked'),
+           ('egg_logs', 'dirty'),
+           ('egg_dispositions', 'graded'),
+           ('egg_dispositions', 'washed'),
+           ('garden_care_logs', 'rate'),
+           ('garden_care_logs', 'pre_harvest_days'),
+           ('preservation_logs', 'lot'),
+           ('preservation_logs', 'low_acid'))`,
+    );
+    expect(rows.rows.map((r) => `${r.table_name}.${r.column_name}`).sort()).toEqual([
+      "egg_dispositions.graded",
+      "egg_dispositions.washed",
+      "egg_logs.cracked",
+      "egg_logs.dirty",
+      "garden_care_logs.pre_harvest_days",
+      "garden_care_logs.rate",
+      "preservation_logs.lot",
+      "preservation_logs.low_acid",
+    ]);
+    // Null on every row already there: nothing about an old record is guessed.
+    expect(rows.rows.every((r) => r.is_nullable === "YES")).toBe(true);
+  });
+
   it("gives every table the base columns §5 requires", async () => {
     // A table that forgets propertyId makes a second location a migration
     // rather than a query filter; one that forgets the tombstone columns
@@ -98,8 +126,9 @@ describe("migrations", () => {
 
     for (const [table, columns] of byTable) {
       // Sync bookkeeping, not entities: append-only change log and per-field
-      // write times. Neither is a Repository and neither carries a tombstone.
-      if (table === "sync_audit" || table === "sync_field_meta") continue;
+      // write times, and the notes of what was deleted for good. None is a
+      // Repository and none carries a tombstone.
+      if (table === "sync_audit" || table === "sync_field_meta" || table === "sync_purges") continue;
       // Nor is `UNTRACKED_TABLES` — a single hash per property is not a
       // record anything on the farm did, so it carries none of §5's base
       // columns on purpose (see the doc comment where it is declared).

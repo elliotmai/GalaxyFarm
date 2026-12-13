@@ -3,6 +3,7 @@ import {
   MS_PER_DAY,
   projectedId,
   type Animal,
+  type AnimalStatus,
   type CalendarEntry,
   type PurchaseCandidate,
   type Ulid,
@@ -18,7 +19,7 @@ import {
   type PregCheckMethod,
 } from "./breeding-record.js";
 import type { CalvingWatchCard } from "./calving-watch.js";
-import { withdrawalEndDate, type HealthRecord } from "./health-record.js";
+import { boosterGiven, withdrawalEndDate, type HealthRecord } from "./health-record.js";
 import type { MedInventory } from "./med-inventory.js";
 import { projectProtocol, type SyncProtocol } from "./sync-protocol.js";
 
@@ -51,7 +52,10 @@ const SETTLED_CANDIDATE_STATUSES = ["purchased", "passed", "gone"];
 
 export interface CattleCalendarInput {
   /** Only for the names on the rows — an unnamed animal still gets its dates. */
-  readonly animals?: ReadonlyArray<Pick<Animal, "id" | "name" | "tagNumber">>;
+  /** With status where known, so a dead or sold animal's next dose stays off Today. */
+  readonly animals?: ReadonlyArray<
+    Pick<Animal, "id" | "name" | "tagNumber"> & Partial<Pick<Animal, "status">>
+  >;
   readonly breedings?: readonly BreedingRecord[];
   /**
    * What has already been answered.
@@ -79,6 +83,8 @@ export interface CattleCalendarOptions {
   readonly windowDays?: number;
   /** Which check the preg-check row is dated from; §5.2's default is ultrasound. */
   readonly pregCheckMethod?: PregCheckMethod;
+  /** The farm's day for each method (Settings); the app's figures otherwise. */
+  readonly pregCheckDays?: Readonly<Record<PregCheckMethod, number>>;
 }
 
 /** Every cattle row, unordered — `projectEvents` sorts and windows them. */
@@ -93,10 +99,27 @@ export function cattleCalendarEntries(
     ...breedingEntries(input.breedings ?? [], input.calvings ?? [], name, options),
     ...protocolEntries(input.breedings ?? [], input.protocols ?? [], name),
     ...watchEntries(input.watch ?? [], name),
-    ...healthEntries(input.health ?? [], name),
+    ...healthEntries(input.health ?? [], name, gone(input.animals ?? [])),
     ...medEntries(input.meds ?? []),
     ...candidateEntries(input.candidates ?? []),
   ];
+}
+
+/**
+ * Animals that have left for good: their next doses are not anyone's job
+ * (PETS-R16). A retired one is still here and still cared for, and a customer
+ * cow not yet arrived may come, so neither is gone.
+ */
+const GONE: ReadonlySet<AnimalStatus> = new Set(["deceased", "sold", "processed", "departed"]);
+
+function gone(
+  animals: ReadonlyArray<Pick<Animal, "id"> & Partial<Pick<Animal, "status">>>,
+): Set<Ulid> {
+  return new Set(
+    animals
+      .filter((animal) => animal.status !== undefined && GONE.has(animal.status))
+      .map((animal) => animal.id),
+  );
 }
 
 function animalNames(
@@ -149,7 +172,11 @@ function breedingEntries(
       source: { entity: BREEDING_RECORDS, id: record.id },
     });
 
-    const check = pregCheckDue(record, options.pregCheckMethod ?? "ultrasound");
+    const check = pregCheckDue(
+      record,
+      options.pregCheckMethod ?? "ultrasound",
+      ...(options.pregCheckDays === undefined ? [] : [options.pregCheckDays]),
+    );
     if (check !== undefined) {
       entries.push({
         id: projectedId("preg_check_due", BREEDING_RECORDS, record.id),
@@ -263,6 +290,7 @@ function watchEntries(
 function healthEntries(
   health: readonly HealthRecord[],
   name: (id: Ulid) => string,
+  goneIds: ReadonlySet<Ulid> = new Set(),
 ): CalendarEntry[] {
   const entries: CalendarEntry[] = [];
 
@@ -281,12 +309,19 @@ function healthEntries(
       });
     }
 
-    if (record.boosterDueOn !== undefined) {
+    // A dose already given answers its own reminder: the row leaves the day
+    // the next dose is logged, and that record carries the date after it.
+    if (
+      record.boosterDueOn !== undefined &&
+      !goneIds.has(record.animalId) &&
+      !boosterGiven(record, health)
+    ) {
       entries.push({
         id: projectedId("booster_due", HEALTH_RECORDS, record.id),
         kind: "booster_due",
         module: "cattle",
-        title: `${name(record.animalId)} — booster due`,
+        // A vaccine has a booster; a medicine on a schedule has its next dose.
+        title: `${name(record.animalId)} — ${record.type === "vaccination" ? "booster" : "dose"} due`,
         detail: record.product,
         at: record.boosterDueOn,
         allDay: true,

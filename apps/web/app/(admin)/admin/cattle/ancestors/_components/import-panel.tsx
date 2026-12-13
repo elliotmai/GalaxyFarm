@@ -515,7 +515,12 @@ function Preview({
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onSave} busy={busy} disabled={nothingRead}>
+          <Button
+            onClick={onSave}
+            busy={busy}
+            disabled={nothingRead}
+            why={"Nothing read from the page yet"}
+          >
             Save these
           </Button>
           <Button variant="ghost" onClick={onDiscard}>

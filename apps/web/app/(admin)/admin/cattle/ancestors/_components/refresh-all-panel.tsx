@@ -542,7 +542,7 @@ export function RefreshAllAncestors({
 
       show({
         message:
-          changed === 0 ? "Nothing ticked, so nothing changed" : `${changed} ancestor(s) updated`,
+          changed === 0 ? "Nothing ticked, so nothing changed" : `${changed} pedigree(s) updated`,
         tone: changed === 0 ? "info" : "success",
       });
       onDone();
@@ -581,14 +581,14 @@ export function RefreshAllAncestors({
     <div className="flex flex-col gap-density">
       {queue.length === 0 ? (
         <Callout tone="action" title="Nothing to check">
-          No ancestor has a number with one of the three associations.
+          No pedigree has a number with one of the three associations.
         </Callout>
       ) : (
         <>
           {/* One page at a time: thirty at once is how a farm's address gets
               blocked, and nobody is waiting on the difference. */}
           <p className="text-density text-ink">
-            {queue.length} of {animals.length} ancestors have a number to look up.
+            {queue.length} of {animals.length} pedigrees have a number to look up.
           </p>
 
           {unreachable.length === 0 ? null : (
@@ -660,6 +660,7 @@ export function RefreshAllAncestors({
                 variant="ghost"
                 onClick={() => setOpenPaste(openPaste === entry.key ? undefined : entry.key)}
                 disabled={entry.url === undefined}
+                why={"No association page for this one"}
               >
                 {openPaste === entry.key ? "Hide" : "Paste the page"}
               </Button>
@@ -780,7 +781,12 @@ export function RefreshAllAncestors({
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-edge pt-density">
-        <Button onClick={() => void apply()} busy={busy} disabled={running || tickedCount === 0}>
+        <Button
+          onClick={() => void apply()}
+          busy={busy}
+          disabled={running || tickedCount === 0}
+          why={tickedCount === 0 ? "Tick at least one" : undefined}
+        >
           Apply {tickedCount === 0 ? "the ticked ones" : `${tickedCount} change(s)`}
         </Button>
         <Button variant="ghost" onClick={onDone}>

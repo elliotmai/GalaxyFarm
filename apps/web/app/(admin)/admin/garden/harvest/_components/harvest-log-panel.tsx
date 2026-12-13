@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
+
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useState } from "react";
 import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
+  Callout,
   EmptyState,
   Modal,
   Select,
@@ -13,11 +17,15 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
   type Bed,
   type Crop,
+  type GardenCareLog,
+  harvestHold,
+  type HarvestHold,
   type HarvestLog,
   harvestLogSchema,
   type Planting,
@@ -33,6 +41,7 @@ import {
   dateFromInput,
   dateInputValue,
   formatDate,
+  holdSource,
   optionalNumber,
   optionalText,
   quantityLabel,
@@ -40,6 +49,7 @@ import {
 import { AddAction, LandRow, RowList } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What came off, entry by entry (spec §5.5).
@@ -63,9 +73,25 @@ interface Draft {
   readonly notes: string;
 }
 
+/** The warning a picking inside a pre-harvest interval gets (GARDEN-R7). */
+function HoldWarning({ hold }: { readonly hold: HarvestHold | undefined }) {
+  if (hold === undefined) return null;
+  const days = hold.entry.preHarvestDays ?? 0;
+  return (
+    <Callout tone="danger" title="Inside a pre-harvest interval">
+      <p>
+        {holdSource(hold.entry)}, with {days} day{days === 1 ? "" : "s"} before harvest. Picking is
+        allowed from {formatDate(hold.allowedFrom)}.
+      </p>
+      <p className="mt-1">This picking can still be saved.</p>
+    </Callout>
+  );
+}
+
 export function HarvestLogPanel({
   harvests,
   pantry,
+  care,
   plantings,
   beds,
   varieties,
@@ -77,6 +103,8 @@ export function HarvestLogPanel({
 }: {
   readonly harvests: readonly HarvestLog[];
   readonly pantry: readonly PreservationLog[];
+  /** The sprays and manure that may be holding a picking back (GARDEN-R7). */
+  readonly care: readonly GardenCareLog[];
   readonly plantings: readonly Planting[];
   readonly beds: readonly Bed[];
   readonly varieties: readonly Variety[];
@@ -126,6 +154,20 @@ export function HarvestLogPanel({
     return `${varietyLabel(variety, crops)}${bed === undefined ? "" : ` · ${bed}`}`;
   };
 
+  /**
+   * The pre-harvest interval a draft's picking falls inside, if it does.
+   * It warns and never blocks: whoever picked it knows something the log
+   * does not, and a picking that happened is still a picking.
+   */
+  function holdFor(source: Draft): HarvestHold | undefined {
+    const planting = byId(plantings).get(source.plantingId as Ulid);
+    const day = dateFromInput(source.harvestedOn);
+    if (planting === undefined || day === undefined || Number.isNaN(day.getTime())) {
+      return undefined;
+    }
+    return harvestHold(planting, care, day);
+  }
+
   /** What was put by from each picking, gathered once rather than per row. */
   const jarsByHarvest = new Map<Ulid, PreservationLog[]>();
   for (const entry of pantry) {
@@ -164,7 +206,7 @@ export function HarvestLogPanel({
     setEditing(undefined);
     setDraft({
       plantingId: pickable[0]?.id ?? "",
-      harvestedOn: dateInputValue(new Date()),
+      harvestedOn: todayInput(),
       quantity: "",
       unit: "lb",
       notes: "",
@@ -201,9 +243,17 @@ export function HarvestLogPanel({
     if (draft === undefined) return;
     setErrors({});
 
+    // The day decides whether a spray still holds it, so a blank is refused
+    // and not quietly read as today.
+    const harvestedOn = dateFromInput(draft.harvestedOn);
+    if (harvestedOn === undefined) {
+      setErrors({ harvestedOn: "Pick the day it was picked." });
+      return;
+    }
+
     const fields = {
       plantingId: draft.plantingId as Ulid,
-      harvestedOn: dateFromInput(draft.harvestedOn) ?? new Date(),
+      harvestedOn,
       // Optional: a basket nobody weighed is still a picking worth dating.
       quantity: optionalNumber(draft.quantity),
       unit: draft.unit,
@@ -289,7 +339,7 @@ export function HarvestLogPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading the harvest log…</p>;
+  if (loading) return <RecordsWait label="Loading the harvest log…" />;
 
   /** What each planting has given in total, for the summary under the list. */
   // One pass over the log, grouped, rather than a scan of it per planting.
@@ -330,6 +380,11 @@ export function HarvestLogPanel({
         <EmptyState
           title="Nothing to harvest from"
           detail="A harvest is a harvest of a planting. Record what is in the ground first."
+          action={
+            <Link href="/admin/garden/plantings" className={buttonClass("secondary")}>
+              Open Plantings
+            </Link>
+          }
         />
       ) : harvests.length === 0 ? (
         <EmptyState
@@ -480,6 +535,8 @@ export function HarvestLogPanel({
                 }
               />
             </div>
+
+            <HoldWarning hold={holdFor(draft)} />
 
             <TextArea
               label="Notes"

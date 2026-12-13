@@ -90,7 +90,7 @@ function Endpoint({
           <span className="font-normal text-muted"> {zoneLabel(wallClock, zone)}</span>
         )}
       </p>
-      <p className={`text-sm text-muted ${align === "end" ? "text-right" : ""}`}>{place}</p>
+      <p className={`text-base text-muted ${align === "end" ? "text-right" : ""}`}>{place}</p>
     </div>
   );
 }
@@ -114,13 +114,13 @@ export function TripTravel({ trip }: { readonly trip: Trip }) {
           className="flex flex-col gap-1 rounded-density border border-rule bg-panel px-5 py-4"
         >
           <header className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-medium text-ink">
+            <h3 className="text-base font-medium text-ink">
               {TRANSPORT_LABEL[leg.transport]}
               {leg.number === undefined ? null : (
                 <span className="gf-numeric font-semibold"> {leg.number}</span>
               )}
             </h3>
-            <span className="text-sm text-muted">{dayLabel(leg.departAt)}</span>
+            <span className="text-base text-muted">{dayLabel(leg.departAt)}</span>
           </header>
 
           <div className="flex items-start gap-density">
@@ -129,7 +129,7 @@ export function TripTravel({ trip }: { readonly trip: Trip }) {
             <Endpoint place={leg.to} wallClock={leg.arriveAt} zone={leg.arriveTz} align="end" />
           </div>
 
-          {leg.notes === undefined ? null : <p className="text-sm text-muted">{leg.notes}</p>}
+          {leg.notes === undefined ? null : <p className="text-base text-muted">{leg.notes}</p>}
         </article>
       ))}
     </div>

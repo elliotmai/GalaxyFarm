@@ -1,5 +1,7 @@
 # Artificial insemination service: processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: the business runs most of the year; the old hand taps Bred and the bull comes later from his sheet; nitrogen is checked quarterly; his filled sheets are photographed and loaded; his link can set up a group and add its owners.
+
 Scope: an AI service for other people's cattle, run from the same place as the farm's own herd. Read-only review. Repo facts cite a file path. Outside facts cite a URL or are marked "expert judgment, unverified". "Not checked" means I did not look.
 
 Personas used throughout:

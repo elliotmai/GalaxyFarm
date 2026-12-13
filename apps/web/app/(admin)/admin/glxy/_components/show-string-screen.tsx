@@ -13,6 +13,7 @@ import {
   StatusChip,
   buttonClass,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -23,10 +24,11 @@ import {
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
 import { EnrollForm, type EnrollValues } from "@/app/(admin)/admin/glxy/_components/enroll-form";
-import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
+import { halterName, leftWord, showCalves, type ShowCalf } from "@/lib/glxy";
 import { AfterMount } from "@/lib/device-clock";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Business › Show string: GLXY's calves on the program (spec §5.7; Eli,
@@ -128,9 +130,12 @@ function ShowStringScreenBody({
             owed > 0 && `${formatMoney({ cents: owed })} running`,
           )}
           action={
-            <Button variant="primary" onClick={() => setEnrolling(true)}>
-              <PlusIcon /> Put a calf on
-            </Button>
+            // Nobody on the program: the empty state below has the one button.
+            current.length === 0 ? null : (
+              <Button variant="primary" onClick={() => setEnrolling(true)}>
+                <PlusIcon /> Put a calf on
+              </Button>
+            )
           }
         />
 
@@ -141,7 +146,7 @@ function ShowStringScreenBody({
         </p>
 
         {loading ? (
-          <p className="text-muted">Loading…</p>
+          <RecordsWait />
         ) : current.length === 0 ? (
           <EmptyState
             title="No calves on the program"
@@ -162,7 +167,7 @@ function ShowStringScreenBody({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Checkbox
-            label="Show calves that have gone home"
+            label="Show calves that have gone home or been sold"
             checked={showEnded}
             onChange={(event) => setShowEnded(event.target.checked)}
           />
@@ -205,7 +210,6 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
   const done = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
   const gone = calf.enrollment.endedOn !== undefined;
   const color = calf.enrollment.halterColor;
-  const tag = calf.animal?.tagNumber;
   const endedOn = gone
     ? new Date(calf.enrollment.endedOn as Date).toLocaleDateString("en-US", {
         month: "short",
@@ -219,11 +223,7 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
         className="block p-density hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
         <AnimalRow
-          face={{
-            name: calf.label,
-            coat: calf.animal?.color,
-            tag: tag === undefined ? undefined : { number: tag, color: calf.animal?.tagColor },
-          }}
+          face={faceOf(calf.animal, calf.label)}
           title={calf.label}
           owner={calf.ours ? undefined : calf.owner}
           sub={
@@ -246,7 +246,7 @@ function CalfCard({ calf }: { readonly calf: ShowCalf }) {
           }
           chip={
             gone ? (
-              <StatusChip kind="done" label={`Went home ${endedOn}`} />
+              <StatusChip kind="done" label={`${leftWord(calf)} ${endedOn}`} />
             ) : (
               <StatusChip
                 kind={done === calf.steps.length && done > 0 ? "done" : "neutral"}

@@ -474,6 +474,98 @@ describe("ticking a chore", () => {
 
     expect(again).toEqual({ ok: true, taskId: first.taskId });
   });
+
+  it("keeps the first tick's name and time when a done row is ticked done again", async () => {
+    await saveTemplate();
+    const first = await tickChore(
+      {
+        propertyId: PROPERTY,
+        actorId: SITTER,
+        templateId: TEMPLATE,
+        date: NOW,
+        at: NOW,
+        done: true,
+      },
+      db,
+    );
+    if (!first.ok) throw new Error("setup failed");
+
+    await tickChore(
+      {
+        propertyId: PROPERTY,
+        actorId: id(51),
+        taskId: first.taskId,
+        date: NOW,
+        at: new Date(NOW.getTime() + 3_600_000),
+        done: true,
+      },
+      db,
+    );
+
+    const [task] = await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY });
+    expect(task?.completedBy).toBe(SITTER);
+    expect(task?.completedAt?.getTime()).toBe(NOW.getTime());
+  });
+
+  it("finds the row a template's day already became, when the same tick arrives twice", async () => {
+    // A barn screen sends a tick it kept with no signal until it is answered,
+    // so the same one can arrive twice. A second row is a chore shown twice.
+    await saveTemplate();
+    const tick = {
+      propertyId: PROPERTY,
+      actorId: SITTER,
+      templateId: TEMPLATE,
+      date: NOW,
+      at: NOW,
+      done: true,
+    };
+    const first = await tickChore(tick, db);
+    const again = await tickChore(
+      { ...tick, actorId: id(51), at: new Date(NOW.getTime() + 3_600_000) },
+      db,
+    );
+
+    if (!first.ok) throw new Error("setup failed");
+    expect(again).toEqual({ ok: true, taskId: first.taskId });
+    const saved = await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY });
+    expect(saved).toHaveLength(1);
+    // The first tick's name and time stand.
+    expect(saved[0]?.completedBy).toBe(SITTER);
+    expect(saved[0]?.completedAt?.getTime()).toBe(NOW.getTime());
+  });
+
+  it("un-ticks the row a template's day became, asked for by its template", async () => {
+    // What a kept tick's Undo sends once the tick itself has gone.
+    await saveTemplate();
+    const tick = {
+      propertyId: PROPERTY,
+      actorId: SITTER,
+      templateId: TEMPLATE,
+      date: NOW,
+      at: NOW,
+      done: true,
+    };
+    await tickChore(tick, db);
+    const undone = await tickChore(
+      { ...tick, at: new Date(NOW.getTime() + 60_000), done: false },
+      db,
+    );
+
+    expect(undone.ok).toBe(true);
+    const saved = await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.completedAt).toBeUndefined();
+  });
+
+  it("writes tomorrow's row beside today's, not over it", async () => {
+    await saveTemplate();
+    const tick = { propertyId: PROPERTY, actorId: SITTER, templateId: TEMPLATE, done: true };
+    const tomorrow = new Date(NOW.getTime() + 24 * 3_600_000);
+    await tickChore({ ...tick, date: NOW, at: NOW }, db);
+    await tickChore({ ...tick, date: tomorrow, at: tomorrow }, db);
+
+    expect(await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY })).toHaveLength(2);
+  });
 });
 
 describe("ticking a chore on a server in another timezone", () => {
@@ -527,6 +619,27 @@ describe("ticking a chore on a server in another timezone", () => {
       minute: "2-digit",
     }).format(saved?.dueAt);
     expect(onFarm).toBe("06/15, 20:00");
+  });
+
+  it("finds the evening's row on the farm's calendar when the tick arrives again", async () => {
+    // Ticked at 10:30 pm in Texas, already the next day in UTC, then sent
+    // again by a barn screen that kept it: one row, not two.
+    await saveTemplate({ timeOfDay: "evening" });
+    const lateEvening = new Date("2026-06-16T03:30:00Z");
+    const tick = {
+      propertyId: PROPERTY,
+      actorId: SITTER,
+      templateId: TEMPLATE,
+      date: zonedNoon("2026-06-15", "America/Chicago"),
+      at: lateEvening,
+      done: true,
+    };
+
+    await tickChore(tick, db);
+    const again = await tickChore({ ...tick, at: new Date(lateEvening.getTime() + 600_000) }, db);
+
+    expect(again.ok).toBe(true);
+    expect(await repositoryFor<Task>(db, "tasks").list({ propertyId: PROPERTY })).toHaveLength(1);
   });
 
   it("checks the day the rule fires on the farm's calendar", async () => {

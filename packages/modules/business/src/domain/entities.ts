@@ -4,9 +4,11 @@ import {
   baseRecordSchema,
   moneySchema,
   ulidSchema,
+  usStateSchema,
   type BaseRecord,
   type Money,
   type Ulid,
+  type UsState,
 } from "@galaxy-farm/core";
 
 /**
@@ -132,6 +134,43 @@ export const boardingAgreementSchema = baseRecordSchema
     { message: "A termination has to be documented", path: ["terminationReason"] },
   ) as unknown as z.ZodType<BoardingAgreement>;
 
+/**
+ * A customer's calf sold off the program (SHOW-R12; the owner, 2026-12-10).
+ * The sale day is the enrollment's `endedOn`, the day her bill stops. One of
+ * ours is sold on the cattle Sales screen instead, which marks her herd record.
+ */
+export interface ProgramSale {
+  readonly price: Money;
+  /** Who bought her, as it was said at the sale. */
+  readonly buyerName?: string | undefined;
+  /** Her last weight, if one was taken. */
+  readonly weightLb?: number | undefined;
+  /**
+   * The withdrawal she was sold under, as it stood that day. Absent when she
+   * was clear. A sale inside one needs a reason (X-R11), kept here.
+   */
+  readonly withdrawal?:
+    | {
+        readonly clearsOn: Date;
+        readonly product?: string | undefined;
+        readonly reason: string;
+      }
+    | undefined;
+}
+
+export const programSaleSchema = z.object({
+  price: moneySchema.refine((price) => price.cents > 0, "A sale needs a price above zero"),
+  buyerName: z.string().trim().min(1).max(200).optional(),
+  weightLb: z.number().positive().max(5000).optional(),
+  withdrawal: z
+    .object({
+      clearsOn: z.coerce.date(),
+      product: z.string().max(160).optional(),
+      reason: z.string().trim().min(1, "Say why she was sold under a withdrawal").max(1000),
+    })
+    .optional(),
+});
+
 export interface ProgramEnrollment extends BaseRecord {
   readonly animalId: Ulid;
   /**
@@ -160,6 +199,8 @@ export interface ProgramEnrollment extends BaseRecord {
   readonly walks?: boolean | undefined;
   /** Set when the calf leaves the program; the bill stops counting here. */
   readonly endedOn?: Date | undefined;
+  /** Set when she left by being sold, not by going home. */
+  readonly sale?: ProgramSale | undefined;
   readonly active: boolean;
 }
 
@@ -185,6 +226,7 @@ export const programEnrollmentSchema = baseRecordSchema
     dailyServiceRate: moneySchema.optional(),
     walks: z.boolean().optional(),
     endedOn: z.coerce.date().optional(),
+    sale: programSaleSchema.optional(),
     active: z.boolean(),
   })
   .refine(
@@ -194,7 +236,12 @@ export const programEnrollmentSchema = baseRecordSchema
       message: "An agreement belongs to a customer",
       path: ["customerId"],
     },
-  ) as unknown as z.ZodType<ProgramEnrollment>;
+  )
+  .refine((enrollment) => enrollment.sale === undefined || enrollment.endedOn !== undefined, {
+    // The sale day is the day she left, so a sale with no such day has none.
+    message: "A sale needs the day she left",
+    path: ["endedOn"],
+  }) as unknown as z.ZodType<ProgramEnrollment>;
 
 /** §5.7's milestone flags, which are what a customer sees for their animal. */
 export const MILESTONES = ["haltered", "leads", "sets_up", "washed_blown", "loads"] as const;
@@ -252,24 +299,125 @@ export interface ShowEntry extends BaseRecord {
   readonly showName: string;
   readonly showDate: Date;
   readonly location?: string | undefined;
+  /**
+   * The state the show is in. Another state than the farm's is a trip across
+   * a state line, which is what her papers are checked against (SHOW-R23).
+   */
+  readonly state?: UsState | undefined;
   /** Triggers approval and the extra fee (§5.7). */
   readonly requestUsToShow: boolean;
   readonly approved?: boolean | undefined;
   readonly notes?: string | undefined;
-  /** How it went: "Reserve champion heifer", "3rd of 11". Owners see it. */
+  /** How it went: "Reserve champion heifer". Owners see it. */
   readonly result?: string | undefined;
+  /** The day entries close (SHOW-R1). */
+  readonly entriesCloseOn?: Date | undefined;
+  readonly entryFee?: Money | undefined;
+  /** The class she shows in: "Maine-Anjou heifer, junior". */
+  readonly showClass?: string | undefined;
+  /** Who entered her: the farm or the calf's owner (Q23). */
+  readonly enteredBy?: ShowEnteredBy | undefined;
+  /** Where she placed in her class, and out of how many (SHOW-R11). */
+  readonly placing?: number | undefined;
+  readonly entrants?: number | undefined;
+  readonly premium?: Money | undefined;
+  readonly judgeRemarks?: string | undefined;
+  /** The show box: what to pack, ticked as it goes in. */
+  readonly packing?: readonly PackingLine[] | undefined;
 }
 
-export const showEntrySchema = baseRecordSchema.extend({
-  enrollmentId: ulidSchema,
-  showName: z.string().min(1).max(160),
-  showDate: z.coerce.date(),
-  location: z.string().max(200).optional(),
-  requestUsToShow: z.boolean(),
-  approved: z.boolean().optional(),
-  notes: z.string().max(2000).optional(),
-  result: z.string().max(200).optional(),
-}) as unknown as z.ZodType<ShowEntry>;
+export const SHOW_ENTERED_BY = ["farm", "owner"] as const;
+export type ShowEnteredBy = (typeof SHOW_ENTERED_BY)[number];
+
+export interface PackingLine {
+  readonly item: string;
+  readonly packed: boolean;
+}
+
+/**
+ * The show box a new list starts from: what goes to a cattle show from here.
+ * Lines can be taken off or added on the entry; this is only the start.
+ */
+export const SHOW_BOX_START: readonly string[] = [
+  "Show halter",
+  "Rope halter",
+  "Show stick",
+  "Combs and brushes",
+  "Blower and cord",
+  "Adhesive and spray",
+  "Clippers",
+  "Feed and pan",
+  "Water bucket",
+  "Hay",
+  "Bedding",
+  "Health paper",
+  "Registration papers",
+  "Show clothes",
+];
+
+/** The most lines one show box holds. */
+export const SHOW_BOX_MOST = 60;
+
+/** "3rd of 11 · $25.00 premium", "$25.00 premium" alone, or undefined when neither is in. */
+export function placingWords(
+  entry: Pick<ShowEntry, "placing" | "entrants" | "premium">,
+): string | undefined {
+  const prize =
+    entry.premium === undefined || entry.premium.cents === 0
+      ? undefined
+      : `$${(entry.premium.cents / 100).toFixed(2)} premium`;
+  if (entry.placing === undefined) return prize;
+  const place = `${entry.placing}${ordinalSuffix(entry.placing)}`;
+  const of = entry.entrants === undefined ? place : `${place} of ${entry.entrants}`;
+  return prize === undefined ? of : `${of} · ${prize}`;
+}
+
+function ordinalSuffix(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return "th";
+  return n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+}
+
+/** How much of the show box is in: { packed, of }. */
+export function packedCount(entry: Pick<ShowEntry, "packing">): {
+  readonly packed: number;
+  readonly of: number;
+} {
+  const lines = entry.packing ?? [];
+  return { packed: lines.filter((line) => line.packed).length, of: lines.length };
+}
+
+export const showEntrySchema = baseRecordSchema
+  .extend({
+    enrollmentId: ulidSchema,
+    showName: z.string().min(1).max(160),
+    showDate: z.coerce.date(),
+    location: z.string().max(200).optional(),
+    state: usStateSchema.optional(),
+    requestUsToShow: z.boolean(),
+    approved: z.boolean().optional(),
+    notes: z.string().max(2000).optional(),
+    result: z.string().max(200).optional(),
+    entriesCloseOn: z.coerce.date().optional(),
+    entryFee: moneySchema.optional(),
+    showClass: z.string().max(120).optional(),
+    enteredBy: z.enum(["farm", "owner"]).optional(),
+    placing: z.number().int().min(1, "A placing is 1st or lower").max(999).optional(),
+    entrants: z.number().int().min(1).max(999).optional(),
+    premium: moneySchema.optional(),
+    judgeRemarks: z.string().max(2000).optional(),
+    packing: z
+      .array(z.object({ item: z.string().min(1).max(80), packed: z.boolean() }))
+      .max(SHOW_BOX_MOST)
+      .optional(),
+  })
+  .refine(
+    (entry) =>
+      entry.placing === undefined ||
+      entry.entrants === undefined ||
+      entry.placing <= entry.entrants,
+    { message: "She cannot place below the number in her class", path: ["placing"] },
+  ) as unknown as z.ZodType<ShowEntry>;
 
 export interface LiabilityForm extends BaseRecord {
   readonly version: number;

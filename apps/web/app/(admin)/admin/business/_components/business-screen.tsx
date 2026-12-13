@@ -10,7 +10,7 @@ import { formatMoney, type Ulid } from "@galaxy-farm/core";
 import { BUSINESS_TABS } from "@/app/(admin)/_components/nav-groups";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
 import { MoneyList } from "./money-list";
-import { runningGroup } from "./running-group";
+import { catchWords, runningGroup } from "./running-group";
 import { ServerHint, ServerPanel, type Read } from "./server-panel";
 import { OfficeBoard } from "@/app/_components/office-board";
 import type { ShowStringSummary } from "@/lib/glxy-portal-store";
@@ -162,7 +162,11 @@ function GroupNeed({
           </>
         )
       }
-      sub="In the running group"
+      sub={
+        group.catches.length === 0
+          ? "In the running group"
+          : `To catch: ${catchWords(group.catches)}`
+      }
       action={action}
     />
   );
@@ -393,6 +397,11 @@ export function BusinessScreen({
                 {group.breedNow.length === 0 ? null : (
                   <p className="text-density text-ink">
                     Breed now: <span className="font-semibold">{group.breedNow.join(", ")}</span>
+                  </p>
+                )}
+                {group.catches.length === 0 ? null : (
+                  <p className="text-density text-ink">
+                    To catch: <span className="font-semibold">{catchWords(group.catches)}</span>
                   </p>
                 )}
               </>

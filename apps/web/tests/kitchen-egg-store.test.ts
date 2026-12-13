@@ -239,6 +239,22 @@ describe("sending eggs to the kitchen", () => {
     expect(k.requests.at(-1)).toEqual([expect.objectContaining({ id: LOG, deleted: true })]);
   });
 
+  it("tells the kitchen the sound eggs only: cracked ones out, dirty ones in (POULTRY-R2)", async () => {
+    await kitchenEggLink(db, PROPERTY, clock);
+    const first = { ...collected(12), cracked: 2, dirty: 5 };
+    await write("eggLogs", LOG, {}, first);
+
+    const k = kitchen();
+    await flush(k);
+    expect(k.stock).toBe(10);
+    expect(k.requests[0]?.[0]).toMatchObject({ type: "log", quantity: 10, deleted: false });
+
+    // Correcting the cracked count is a newer version, and moves the stock.
+    await write("eggLogs", LOG, first, { ...first, cracked: 4 });
+    await flush(k);
+    expect(k.stock).toBe(8);
+  });
+
   it("a failed send loses nothing: the record waits, and the next push retries it", async () => {
     await kitchenEggLink(db, PROPERTY, clock);
     const k = kitchen({ fail: true });

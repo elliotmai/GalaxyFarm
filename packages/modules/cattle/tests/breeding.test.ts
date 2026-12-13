@@ -12,6 +12,8 @@ import {
   calvingFor,
   groupOf,
   isSuperseded,
+  cameBackOpen,
+  markedToCull,
   needsRebreeding,
   serviceGroups,
   standingServices,
@@ -22,6 +24,7 @@ import {
   namesASire,
   sireUnknown,
   ourBreedings,
+  pregCheckDaysEarly,
   pregCheckDue,
   projectedDueDate,
   serviceFor,
@@ -157,11 +160,86 @@ describe("pregCheckDue", () => {
 
     expect(pregCheckDue(recheck)).toBeDefined();
   });
+
+  it("uses the farm's day for its method when it has set one", () => {
+    const days = { blood: 28, ultrasound: 40, palpation: 50 };
+    expect(pregCheckDue(breeding(), "blood", days)).toEqual(new Date("2026-03-14T00:00:00Z"));
+    expect(pregCheckDue(breeding(), "ultrasound", days)).toEqual(new Date("2026-03-26T00:00:00Z"));
+  });
+});
+
+describe("pregCheckDaysEarly", () => {
+  const bredOn = new Date("2026-02-14T00:00:00Z");
+
+  it("says how many days short of the method's day a check was", () => {
+    // Ultrasound reads from day 35, 2026-03-21.
+    expect(pregCheckDaysEarly(bredOn, new Date("2026-03-11T00:00:00Z"), "ultrasound")).toBe(10);
+  });
+
+  it("says nothing on or after the method's day", () => {
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-03-21T00:00:00Z"), "ultrasound"),
+    ).toBeUndefined();
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-04-01T00:00:00Z"), "palpation"),
+    ).toBeUndefined();
+  });
+
+  it("does not call the method's own day early across a clock change", () => {
+    // Noon CST to noon CDT: 35 days less one hour.
+    expect(
+      pregCheckDaysEarly(
+        new Date("2026-02-14T18:00:00Z"),
+        new Date("2026-03-21T17:00:00Z"),
+        "ultrasound",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("counts calendar days, not hours", () => {
+    // Bred late on the 14th, checked early on day 35: on time.
+    expect(
+      pregCheckDaysEarly(new Date(2026, 1, 14, 23, 0), new Date(2026, 2, 21, 6, 0), "ultrasound"),
+    ).toBeUndefined();
+    // Bred early on the 14th, checked late on day 34: a day early.
+    expect(
+      pregCheckDaysEarly(new Date(2026, 1, 14, 6, 0), new Date(2026, 2, 20, 22, 0), "ultrasound"),
+    ).toBe(1);
+  });
+
+  it("follows the farm's days", () => {
+    const days = { blood: 30, ultrasound: 30, palpation: 45 };
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-03-16T00:00:00Z"), "ultrasound", days),
+    ).toBeUndefined();
+  });
 });
 
 describe("breedingRecordSchema", () => {
   it("accepts the real record", () => {
     expect(breedingRecordSchema.safeParse(breeding()).success).toBe(true);
+  });
+
+  it("still reads a check stored as visual, as palpation", () => {
+    const parsed = breedingRecordSchema.safeParse({
+      ...breeding(),
+      pregCheck: { date: new Date("2026-04-01"), result: "open", method: "visual" },
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success ? parsed.data.pregCheck?.method : undefined).toBe("palpation");
+  });
+
+  it("keeps the decision on an open check", () => {
+    const parsed = breedingRecordSchema.safeParse({
+      ...breeding(),
+      pregCheck: {
+        date: new Date("2026-04-01"),
+        result: "open",
+        method: "ultrasound",
+        decision: "cull",
+      },
+    });
+    expect(parsed.success ? parsed.data.pregCheck?.decision : undefined).toBe("cull");
   });
 
   it("saves a natural service naming no bull at all, with the sire unknown", () => {
@@ -437,6 +515,21 @@ describe("serviceGroups", () => {
     expect(needsRebreeding(serviceGroups([first])[0] as ServiceGroup)).toBe(true);
     // Re-bred: no longer on the list.
     expect(needsRebreeding(serviceGroups([first, second])[0] as ServiceGroup)).toBe(false);
+  });
+
+  it("moves a cow marked to cull off the re-breed list and onto the cull list", () => {
+    const culled = breeding({
+      ...first,
+      pregCheck: { ...first.pregCheck!, decision: "cull" },
+    });
+    const group = serviceGroups([culled])[0] as ServiceGroup;
+    expect(cameBackOpen(group)).toBe(true);
+    expect(needsRebreeding(group)).toBe(false);
+    expect(markedToCull(group)).toBe(true);
+    // Re-bred after all: on neither list.
+    const rebred = serviceGroups([culled, second])[0] as ServiceGroup;
+    expect(cameBackOpen(rebred)).toBe(false);
+    expect(markedToCull(rebred)).toBe(false);
   });
 
   it("keeps a superseded service off the calving watch", () => {

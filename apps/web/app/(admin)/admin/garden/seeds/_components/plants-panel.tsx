@@ -39,6 +39,7 @@ import {
   optionalNumber,
   optionalText,
   quantityLabel,
+  seedAmount,
 } from "@/app/(admin)/admin/garden/_components/labels";
 import { GrowingFields } from "@/app/(admin)/admin/garden/seeds/_components/growing-fields";
 import {
@@ -55,6 +56,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, cropFields, growingDraft, varietyFacts, type GrowingDraft } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What the garden grows — one list of plants (spec §5.5).
@@ -296,7 +298,7 @@ export function PlantsPanel({
     return map;
   }, [varieties]);
 
-  if (loading) return <p className="text-muted">Loading the plants…</p>;
+  if (loading) return <RecordsWait label="Loading the plants…" />;
 
   const resolved =
     draft === undefined ? undefined : resolveGrowsLike(draft.name, crops, draft.growsLike, pick);
@@ -586,12 +588,16 @@ export function PlantsPanel({
     const { variety } = row;
     const facts = varietyFacts(variety.id, varieties, crops);
     const found = usage.get(variety.id);
-    const packets = found?.seed.length ?? 0;
+    const packets = found?.seed ?? [];
     return [
       typeLabel(variety.name, cropById.get(variety.cropId)?.name),
       facts?.daysToMaturity === undefined ? undefined : `${facts.daysToMaturity} days`,
       facts?.spacingInches === undefined ? undefined : `${facts.spacingInches}" apart`,
-      packets === 0 ? "no seeds yet" : `seeds on hand (${packets})`,
+      packets.length === 0
+        ? "no seeds yet"
+        : packets.every((packet) => packet.quantity === 0)
+          ? "seed used up"
+          : `seed: ${seedAmount(packets)}`,
       ...new Set((found?.blocking ?? []).filter((what) => what !== "a season plan")),
     ]
       .filter((part) => part !== undefined)

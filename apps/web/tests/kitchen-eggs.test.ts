@@ -4,6 +4,7 @@ import type { OutboxEntry, Ulid } from "@galaxy-farm/core";
 
 import {
   farmDay,
+  kitchenCount,
   kitchenEggConfig,
   parseKitchenEggResponse,
   settledIds,
@@ -105,6 +106,24 @@ describe("toKitchenRecord", () => {
       quantity: 0,
       deleted: true,
     });
+  });
+});
+
+describe("kitchenCount", () => {
+  it("leaves the cracked eggs out of what the kitchen is told (POULTRY-R2)", () => {
+    expect(kitchenCount(12, 2)).toBe(10);
+    expect(kitchenCount(12, null)).toBe(12);
+    expect(kitchenCount(12, undefined)).toBe(12);
+    expect(kitchenCount(12, 0)).toBe(12);
+  });
+
+  it("never sends fewer than none", () => {
+    expect(kitchenCount(2, 5)).toBe(0);
+  });
+
+  it("passes a total it cannot use straight through, so it is still sent as deleted", () => {
+    expect(kitchenCount(2.5, 1)).toBe(2.5);
+    expect(kitchenCount(-3, 1)).toBe(-3);
   });
 });
 

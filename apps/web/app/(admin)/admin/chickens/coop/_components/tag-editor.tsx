@@ -1,7 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Checkbox, Modal, Select, TextInput, useToast } from "@galaxy-farm/ui";
 import { coopTagSchema, type CoopTag, type CoopTagInput } from "@galaxy-farm/module-poultry";
@@ -55,8 +55,10 @@ export function TagEditor({
   const [active, setActive] = useState(tag?.active ?? true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const submit = async (input: CoopTagInput, done?: string) => {
+    if (saving.current) return false;
     const parsed = coopTagSchema.safeParse(input);
     if (!parsed.success) {
       setErrors(
@@ -73,16 +75,24 @@ export function TagEditor({
       setErrors({ tag: "That tag is already on the list. Edit it there." });
       return false;
     }
+    saving.current = true;
     setBusy(true);
-    const failed = await saveCoopTag(parsed.data);
-    setBusy(false);
-    if (failed !== undefined) {
-      setErrors({ form: failed });
+    try {
+      const failed = await saveCoopTag(parsed.data);
+      if (failed !== undefined) {
+        setErrors({ form: failed });
+        return false;
+      }
+      if (done !== undefined) show({ message: done, tone: "success" });
+      await onSaved();
+      return true;
+    } catch {
+      setErrors({ form: "That did not save. Check the signal and try again." });
       return false;
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    if (done !== undefined) show({ message: done, tone: "success" });
-    await onSaved();
-    return true;
   };
 
   const values = (): CoopTagInput => ({

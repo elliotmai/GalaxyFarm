@@ -56,6 +56,7 @@ export const LOCAL_STORES = [
   "showEntries",
   "medInventory",
   "semenInventory",
+  "tankReadings",
   "semenOrders",
   "invoiceDrafts",
   "qbCustomerLinks",
@@ -70,6 +71,7 @@ export const LOCAL_STORES = [
   "plannedMatings",
   "zoneAssignments",
   "fertilityTests",
+  "flushRecords",
   "feedTypes",
   "feedPurchases",
   "feedConsumption",
@@ -78,6 +80,7 @@ export const LOCAL_STORES = [
   "flockAdjustments",
   "eggLogs",
   "eggDispositions",
+  "meatBatches",
   "beds",
   "crops",
   "varieties",
@@ -147,8 +150,12 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  * 19 — GLXY's show string: each calf on the program, what was worked on and
  *      each barn day step ticked, and the shows (§5.7).
  * 20 — owner herds: notes about animals, and animals moving between herds.
+ * 21 — semen orders and invoice drafts.
+ * 22 — nitrogen readings off the semen tank (AI-R5).
+ * 23 — flush records (build step 2a).
+ * 24 — meat-bird batches (build step 6a).
  */
-export const LOCAL_SCHEMA_VERSION = 21;
+export const LOCAL_SCHEMA_VERSION = 24;
 
 /**
  * Which fields each entity's search box looks at.
@@ -172,8 +179,9 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
+  flushRecords: ["sireName", "doneBy", "notes"],
   weightRecords: ["notes"],
-  healthRecords: ["product", "notes", "administeredBy"],
+  healthRecords: ["product", "lotNumber", "notes", "administeredBy"],
   heatRecords: ["notes", "observedBy"],
   breedingGroups: ["name", "notes"],
   groupDropOffs: ["notes"],
@@ -183,6 +191,7 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
+  tankReadings: ["tank", "readBy", "notes"],
   semenOrders: ["vendor", "notes"],
   invoiceDrafts: ["quickbooksNumber", "notes"],
   qbCustomerLinks: ["qbDisplayName"],
@@ -205,14 +214,15 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   flockAdjustments: ["notes"],
   eggLogs: ["notes"],
   eggDispositions: ["notes"],
+  meatBatches: ["name", "breed", "source", "notes"],
   beds: ["name", "soilNotes"],
   crops: ["name", "family", "notes"],
   varieties: ["name", "source", "notes"],
   seedInventory: ["source", "germinationNotes"],
   plantings: ["notes"],
-  gardenCareLogs: ["product", "notes"],
+  gardenCareLogs: ["product", "rate", "notes"],
   harvestLogs: ["notes"],
-  preservationLogs: ["label", "storageLocation", "notes"],
+  preservationLogs: ["label", "storageLocation", "lot", "notes"],
   seasonPlans: ["name", "notes"],
   plannedPlantings: ["notes", "abandonedReason"],
   // A serial number is what somebody has in their hand at a parts counter, so

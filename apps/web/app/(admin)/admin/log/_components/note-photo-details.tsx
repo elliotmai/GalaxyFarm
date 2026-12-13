@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { PhotoCapture, TextArea } from "@galaxy-farm/ui";
 import { animalSchema, type Animal, type Ulid } from "@galaxy-farm/core";
@@ -42,7 +43,7 @@ export function NotePhotoDetails(props: DetailsProps) {
 function NoteForm({ propertyId, actorId, kind, onKind, animals, onSaved }: DetailsProps) {
   const label = useAnimalLabel(propertyId);
   const api = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
-  const [text, setText] = useState("");
+  const [text, setText] = useLogDraft(`${kind}.text`, "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

@@ -134,7 +134,11 @@ export function ZoneMapPanel({
             </RowList>
           )}
           <div>
-            <Button onClick={onAddFence} disabled={fences.length >= MOST_FENCES}>
+            <Button
+              onClick={onAddFence}
+              disabled={fences.length >= MOST_FENCES}
+              why={"That is the most fences one zone can have"}
+            >
               Add fence
             </Button>
           </div>

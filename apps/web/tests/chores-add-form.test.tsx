@@ -3,14 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  endOfDay,
-  labelerFor,
-  startOfDay,
-  type ChoreEntry,
-  type Task,
-  type Ulid,
-} from "@galaxy-farm/core";
+import { endOfDay, startOfDay, type ChoreEntry, type Task, type Ulid } from "@galaxy-farm/core";
 
 /**
  * The one Add chore form (audit B21), the Repeating tab's name, the link from
@@ -65,7 +58,7 @@ vi.mock("next/navigation", () => ({
 const { ToastProvider, ConfirmProvider } = await import("@galaxy-farm/ui");
 const { AddChoreModal } = await import("../app/(admin)/admin/chores/_components/day-sheet.js");
 const { ChoresScreen } = await import("../app/(admin)/admin/chores/_components/chores-screen.js");
-const { TickList } = await import("../app/(admin)/admin/_components/chores-card.js");
+const { JobList } = await import("../app/(admin)/admin/_components/chores-card.js");
 
 function providers(children: ReactNode) {
   return (
@@ -295,15 +288,14 @@ describe("Today's chore row", () => {
       weather: {},
     };
     render(
-      <TickList
-        id="today-chores"
-        title="Chores"
-        entries={[row]}
+      <JobList
+        id="today-place"
+        title="Barn"
+        open={[row]}
+        done={[]}
         chores={chores as never}
-        animals={[]}
-        zones={[]}
+        where={() => undefined}
         actorId={ACTOR}
-        label={labelerFor([])}
       />,
     );
     return tick;

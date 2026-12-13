@@ -46,6 +46,7 @@ import { daysUntil, detailOf, num, rate } from "./candidate-format";
 import { CandidateForm } from "./candidate-form";
 import { CandidatePanel } from "./candidate-panel";
 import { StatusPill } from "../../_components/kit-controls";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Equipment under consideration (spec §5.6, §5.1, §7's
@@ -483,7 +484,7 @@ export function EquipmentCandidatesScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Equipment to buy"
           facts={loading ? undefined : facts}
           action={
@@ -553,7 +554,7 @@ export function EquipmentCandidatesScreen({
         />
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <RecordsWait />
         ) : (
           // Sorted on total acquisition cost. Price per mile and per hour divide
           // that same figure, the only honest way to weigh a low-hour expensive

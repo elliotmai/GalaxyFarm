@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cardMark,
   fullName,
   normalNameParts,
   ownedName,
   ownerNamesOf,
   splitFullName,
   surnameOf,
+  taggedForOwner,
+  type Animal,
   type Ulid,
 } from "../src/index.js";
 
@@ -163,5 +166,113 @@ describe("names picked per animal (Eli, 2026-12-03)", () => {
         undefined,
       ),
     ).toBe("Cassiopeia");
+  });
+});
+
+describe("what marks her card (decision 80)", () => {
+  const cow = { name: undefined, tagNumber: "75", tagColor: "green" as const };
+
+  it("is her ear tag, in its color, when she goes by her tag", () => {
+    expect(cardMark(cow)).toEqual({ by: "tag", number: "75", color: "green" });
+    // Our own named cow keeps her tag on the card: "Andromeda 6001A" says both.
+    expect(cardMark({ name: "Andromeda", tagNumber: "6001A", tagColor: "yellow" })).toEqual({
+      by: "tag",
+      number: "6001A",
+      color: "yellow",
+    });
+    // Pieces that say the tag still go by the tag.
+    expect(cardMark({ ...cow, nameParts: ["ownerFirst", "tagColor", "tagNumber"] })).toMatchObject({
+      by: "tag",
+      number: "75",
+    });
+  });
+
+  it("is her name when a name was picked over her tag", () => {
+    expect(
+      cardMark({ ...cow, name: "Paisley", callName: "Philly", nameParts: ["callName"] }),
+    ).toEqual({ by: "name", name: "Philly" });
+    // Her own pieces only: whose she is belongs to the line, not to her.
+    expect(cardMark({ ...cow, breed: "Longhorn", nameParts: ["ownerFirst", "breed"] })).toEqual({
+      by: "name",
+      name: "Longhorn",
+    });
+  });
+
+  it("falls back to her tag when the pick says nothing", () => {
+    // No breed on file, so "breed" names nothing; and an owner's name alone is no name.
+    expect(cardMark({ ...cow, nameParts: ["breed"] })).toMatchObject({ by: "tag" });
+    expect(cardMark({ ...cow, nameParts: ["ownerFirst"] })).toMatchObject({ by: "tag" });
+  });
+
+  it("is a name when she has no tag number, down to how she looks", () => {
+    expect(cardMark({ name: "Juno", tagNumber: undefined, tagColor: undefined })).toEqual({
+      by: "name",
+      name: "Juno",
+    });
+    expect(cardMark({ name: undefined, tagNumber: undefined, tagColor: "blue" })).toEqual({
+      by: "name",
+      name: "blue tag",
+    });
+    expect(
+      cardMark({ name: undefined, tagNumber: " ", tagColor: undefined, color: "Red" }),
+    ).toEqual({ by: "name", name: "Red" });
+    expect(cardMark({ name: undefined, tagNumber: undefined, tagColor: undefined })).toEqual({
+      by: "name",
+      name: "",
+    });
+  });
+
+  it("goes by her color and what stands out about her with no tag, or a blank one", () => {
+    // Eli, 2026-12-11: color, owner and notable marks. A blank tag's color is not her name.
+    const blank = {
+      name: undefined,
+      tagNumber: undefined,
+      tagColor: "blue" as const,
+      color: "Red",
+      marks: "white sock",
+    };
+    expect(cardMark(blank)).toEqual({ by: "name", name: "Red white sock" });
+    expect(ownedName({ ...blank, ownership: "client" }, "Haney")).toBe("Haney Red white sock");
+    expect(ownedName({ ...blank, tagColor: undefined, ownership: "own" }, undefined)).toBe(
+      "Red white sock",
+    );
+    // Nothing about her looks on file: the blank tag's color is all there is to say.
+    expect(
+      ownedName({ ...blank, color: undefined, marks: undefined, ownership: "client" }, "Haney"),
+    ).toBe("Haney blue tag");
+  });
+
+  it("leaves her tag out of her name when the pick says a tag she has no number for", () => {
+    // The line reads "Philly Green tag"; the card's letter is Philly's.
+    expect(
+      cardMark({
+        name: "Andromeda",
+        callName: "Philly",
+        tagNumber: undefined,
+        tagColor: "green",
+        nameParts: ["callName", "tagColor"],
+      }),
+    ).toEqual({ by: "name", name: "Philly" });
+  });
+
+  it("keeps a name of her own that ends like whose she is", () => {
+    expect(cardMark({ ...cow, callName: "Moe's", nameParts: ["callName"] })).toEqual({
+      by: "name",
+      name: "Moe's",
+    });
+  });
+
+  it("keeps the farm's own words off her owner's pages", () => {
+    const hers = taggedForOwner({
+      name: "Paisley",
+      callName: "Philly",
+      nameParts: ["callName"],
+      tagNumber: "75",
+      tagColor: "green",
+    } as unknown as Animal);
+    expect(hers.callName).toBeUndefined();
+    expect(hers.nameParts).toBeUndefined();
+    // With the farm's pick gone she goes by her tag, as her owner knows her.
+    expect(cardMark(hers)).toEqual({ by: "tag", number: "75", color: "green" });
   });
 });

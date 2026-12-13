@@ -60,6 +60,25 @@ export const DEFAULT_WEANING_LEAD_DAYS = 14;
  */
 export const DEFAULT_WEANING_BATCH_WINDOW_DAYS = 21;
 
+/** Once a quarter, which is how often the owner reads the semen tank (question 11). */
+export const DEFAULT_TANK_CHECK_DAYS = 91;
+
+/** The three ways this farm checks a cow (question 6). "Visual" is not one of them. */
+export const PREG_CHECK_WAYS = ["blood", "ultrasound", "palpation"] as const;
+export type PregCheckWay = (typeof PREG_CHECK_WAYS)[number];
+
+/**
+ * The earliest day after breeding each way reads a pregnancy reliably. The
+ * app's figures until the vet, or the lab for a blood test, gives the farm its
+ * own: then the farm's day wins (AI-R10). Checking earlier reads open on a
+ * bred cow, the expensive direction of the mistake.
+ */
+export const DEFAULT_PREG_CHECK_DAYS: Readonly<Record<PregCheckWay, number>> = {
+  blood: 30,
+  ultrasound: 35,
+  palpation: 45,
+};
+
 export interface WatchTrigger {
   readonly enabled: boolean;
   /**
@@ -93,6 +112,20 @@ export interface WatchSettings {
   readonly weaningBatchWindowDays: number;
   readonly frostF: number;
   readonly hardFreezeF: number;
+  /** How often the semen tank's nitrogen is read, in days (AI-R5). */
+  readonly tankCheckDays: number;
+  /**
+   * The tank maker's minimum nitrogen depth, in inches (AI-R6).
+   *
+   * Unset until the owner enters it. No figure is guessed, because the right
+   * one is printed on the tank and a wrong one either cries wolf or stays
+   * quiet while the straws thaw.
+   */
+  readonly tankMinimumInches?: number | undefined;
+  /** How the vet usually checks here: what the due list dates a check from. */
+  readonly pregCheckMethod: PregCheckWay;
+  /** The day after breeding each way can first be read, as the farm was told. */
+  readonly pregCheckDays: Readonly<Record<PregCheckWay, number>>;
   readonly triggers: Readonly<Record<WatchSignal, WatchTrigger>>;
 }
 
@@ -117,6 +150,9 @@ export const DEFAULT_WATCH_SETTINGS: WatchSettings = {
   weaningBatchWindowDays: DEFAULT_WEANING_BATCH_WINDOW_DAYS,
   frostF: DEFAULT_FROST_F,
   hardFreezeF: DEFAULT_HARD_FREEZE_F,
+  tankCheckDays: DEFAULT_TANK_CHECK_DAYS,
+  pregCheckMethod: "ultrasound",
+  pregCheckDays: DEFAULT_PREG_CHECK_DAYS,
   triggers: {
     cold_snap: { enabled: true, leadHours: 24 },
     pressure_fall: { enabled: true, leadHours: 12 },
@@ -144,6 +180,22 @@ export const watchSettingsSchema = z
     weaningBatchWindowDays: z.number().int().min(0).max(120),
     frostF: z.number().min(-40).max(80),
     hardFreezeF: z.number().min(-40).max(80),
+    // Optional in what is stored, unlike the rest: a property saved before the
+    // tank settings existed must still pass when its name is edited, and
+    // `resolveWatchSettings` fills the interval from the default on read.
+    tankCheckDays: z.number().int().min(1).max(366).optional(),
+    tankMinimumInches: z.number().min(0.5).max(60).optional(),
+    // Optional for the same reason as the tank interval.
+    pregCheckMethod: z.enum(PREG_CHECK_WAYS).optional(),
+    pregCheckDays: z
+      .object({
+        blood: z.number().int().min(14).max(120),
+        ultrasound: z.number().int().min(14).max(120),
+        palpation: z.number().int().min(14).max(120),
+      })
+      // Partial, as the resolver merges it day by day.
+      .partial()
+      .optional(),
     triggers: z.object({
       cold_snap: triggerSchema,
       pressure_fall: triggerSchema,
@@ -183,7 +235,12 @@ export function resolveWatchSettings(stored: unknown): WatchSettings {
     }
   }
 
-  return { ...DEFAULT_WATCH_SETTINGS, ...partial, triggers };
+  // Day by day, so a farm that set one way's day keeps the others' defaults.
+  const pregCheckDays = { ...DEFAULT_PREG_CHECK_DAYS, ...partial.pregCheckDays };
+  const pregCheckMethod = PREG_CHECK_WAYS.includes(partial.pregCheckMethod as PregCheckWay)
+    ? (partial.pregCheckMethod as PregCheckWay)
+    : DEFAULT_WATCH_SETTINGS.pregCheckMethod;
+  return { ...DEFAULT_WATCH_SETTINGS, ...partial, triggers, pregCheckDays, pregCheckMethod };
 }
 
 /** Whether this signal is worth computing at all for this property. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Select, TextInput } from "@galaxy-farm/ui";
 import { fromDollars, type Contact, type Ulid } from "@galaxy-farm/core";
@@ -54,11 +55,11 @@ export function SuppliesDetails({ propertyId, actorId, onSaved }: DetailsProps) 
 
   const [shelf, setShelf] = useState<Shelf>("feed");
   const [itemId, setItemId] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [unitCost, setUnitCost] = useState("");
+  const [quantity, setQuantity] = useLogDraft("supplies.quantity", "");
+  const [unitCost, setUnitCost] = useLogDraft("supplies.unitCost", "");
   const [vendorContactId, setVendorContactId] = useState("");
   const [purchasedOn, setPurchasedOn] = useState(todayValue);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useLogDraft("supplies.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

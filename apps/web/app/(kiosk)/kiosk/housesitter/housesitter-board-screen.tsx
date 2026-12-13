@@ -23,6 +23,7 @@ import {
 import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
+import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { ChoreBoard } from "@/app/(kiosk)/kiosk/_components/chore-board";
@@ -30,8 +31,10 @@ import { HousesitterGuide } from "@/app/(kiosk)/kiosk/housesitter/housesitter-gu
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { PeopleNames } from "@/lib/people-names";
 import { guideForSitter } from "@/lib/care-guide-selection";
+import { guideGarden } from "@/lib/guide-composition";
 import { useRecords } from "@/lib/local/use-records";
 import { sitterDaySheet } from "@/lib/sitter-day";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Housesitter Mode (spec §4.4, §5.10).
@@ -83,6 +86,11 @@ export function HousesitterBoardScreen({
   );
 
   const progress = choreProgress(today);
+  const { beds, plantings, varieties, crops } = store;
+  const garden = useMemo(
+    () => guideGarden(beds, plantings, varieties, crops, zones),
+    [beds, plantings, varieties, crops, zones],
+  );
 
   return (
     <PageBody>
@@ -93,7 +101,7 @@ export function HousesitterBoardScreen({
       />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <RecordsWait />
       ) : store.zones.length === 0 && caughtUp === false ? (
         // Every farm has zones: none here means nothing has arrived yet.
         <KioskFetching what="the farm's guide" />
@@ -109,6 +117,7 @@ export function HousesitterBoardScreen({
           plans={store.plans}
           feeds={store.feeds}
           health={store.health}
+          garden={garden}
           trip={trip}
           choresLeft={progress.total - progress.done}
           today={
@@ -145,6 +154,12 @@ function useHousesitterData(propertyId: Ulid) {
   const trips = useRecords<Trip>("trips", query);
   const flocks = useRecords<Flock>("flocks", query);
   const flockAdjustments = useRecords<FlockAdjustment>("flockAdjustments", query);
+  // The garden section's beds and what is in them (GARDEN-R17). Not waited
+  // on: an empty garden just leaves its tab off until they arrive.
+  const beds = useRecords<Bed>("beds", query);
+  const plantings = useRecords<Planting>("plantings", query);
+  const varieties = useRecords<Variety>("varieties", query);
+  const crops = useRecords<Crop>("crops", query);
 
   return {
     loading:
@@ -180,6 +195,10 @@ function useHousesitterData(propertyId: Ulid) {
       trips: trips.records,
       flocks: flocks.records,
       flockAdjustments: flockAdjustments.records,
+      beds: beds.records,
+      plantings: plantings.records,
+      varieties: varieties.records,
+      crops: crops.records,
     },
   };
 }

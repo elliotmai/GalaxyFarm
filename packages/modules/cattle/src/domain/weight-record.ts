@@ -87,6 +87,77 @@ export function unadjusted205DayWeight(
 }
 
 /**
+ * The ages at weaning an adjusted 205-day weight is worked for (CATTLE-R10;
+ * the owner, Q22). Outside them the unadjusted figure stands alone.
+ */
+export const ADJUSTED_WEANING_AGE_DAYS = { from: 160, to: 250 } as const;
+
+/**
+ * The Beef Improvement Federation's age-of-dam additions to a 205-day weight,
+ * in pounds, for a bull or steer calf and for a heifer: a young or an old cow
+ * weans a lighter calf, so his weight is brought up to what a cow in her prime
+ * would have weaned. Breed associations publish their own; these are the
+ * federation's, and the label says "age of dam" so nobody mistakes whose.
+ */
+const AGE_OF_DAM_LB: readonly {
+  readonly upToYears: number;
+  readonly male: number;
+  readonly female: number;
+}[] = [
+  { upToYears: 2, male: 60, female: 54 },
+  { upToYears: 3, male: 40, female: 36 },
+  { upToYears: 4, male: 20, female: 18 },
+  { upToYears: 10, male: 0, female: 0 },
+  { upToYears: Number.POSITIVE_INFINITY, male: 20, female: 18 },
+];
+
+/** Her age in whole years on the day her calf was born. */
+export function damAgeAtCalving(damDob: Date, calfBorn: Date): number {
+  let years = calfBorn.getFullYear() - damDob.getFullYear();
+  const before =
+    calfBorn.getMonth() < damDob.getMonth() ||
+    (calfBorn.getMonth() === damDob.getMonth() && calfBorn.getDate() < damDob.getDate());
+  if (before) years -= 1;
+  return years;
+}
+
+export type Adjusted205 =
+  | { readonly kind: "adjusted"; readonly weightLb: number; readonly damAgeYears: number }
+  | { readonly kind: "none"; readonly reason: string };
+
+/**
+ * The 205-day weight adjusted for the age of the dam (CATTLE-R10), shown beside
+ * the unadjusted one and never instead of it. Says why when it cannot be
+ * worked: weaned outside 160 to 250 days, the dam's age or the calf's sex not
+ * known.
+ */
+export function adjusted205DayWeight(
+  birth: Pick<WeightRecord, "date" | "weightLb">,
+  weaning: Pick<WeightRecord, "date" | "weightLb">,
+  calfSex: "male" | "female" | "steer" | "unknown",
+  damAgeYears: number | undefined,
+): Adjusted205 {
+  const ageDays = daysBetween(birth.date, weaning.date);
+  const unadjusted = unadjusted205DayWeight(birth, weaning);
+  if (unadjusted === undefined) return { kind: "none", reason: "Weaned before the birth weight" };
+  if (ageDays < ADJUSTED_WEANING_AGE_DAYS.from || ageDays > ADJUSTED_WEANING_AGE_DAYS.to) {
+    return {
+      kind: "none",
+      reason: `Weaned at ${ageDays} days; adjusted only from ${ADJUSTED_WEANING_AGE_DAYS.from} to ${ADJUSTED_WEANING_AGE_DAYS.to}`,
+    };
+  }
+  if (calfSex === "unknown") return { kind: "none", reason: "Adjusted needs the calf's sex" };
+  if (damAgeYears === undefined) {
+    return { kind: "none", reason: "Adjusted needs the dam's birth date" };
+  }
+  // A dam born after her calf is a mistyped date, not a young cow.
+  if (damAgeYears < 0) return { kind: "none", reason: "Check the dam's birth date" };
+  const row = AGE_OF_DAM_LB.find((entry) => damAgeYears <= entry.upToYears);
+  const add = row === undefined ? 0 : calfSex === "female" ? row.female : row.male;
+  return { kind: "adjusted", weightLb: unadjusted + add, damAgeYears };
+}
+
+/**
  * ADG across an animal's whole recorded history.
  *
  * First to last, not an average of the intervals: the intervals are unevenly

@@ -105,14 +105,16 @@ const trip: Trip = {
   source: "manual",
 };
 
-function renderBoard(overrides: { trip?: Trip | undefined } = {}) {
+function renderBoard(
+  overrides: { trip?: Trip | undefined; guide?: CareGuide; animals?: Animal[] } = {},
+) {
   return render(
     <HousesitterGuide
-      guide={guide}
+      guide={overrides.guide ?? guide}
       sections={[section]}
       zones={[] as Zone[]}
       assignments={[] as ZoneAssignment[]}
-      animals={[] as Animal[]}
+      animals={overrides.animals ?? ([] as Animal[])}
       contacts={[vet]}
       templates={[weeklyChore]}
       plans={[] as FeedingPlan[]}
@@ -173,7 +175,22 @@ describe("what is never behind a tap", () => {
   it("puts the number to reach them on next to it", () => {
     renderBoard();
 
-    expect(screen.getByRole("link", { name: "555-0199" })).toHaveAttribute("href", "tel:555-0199");
+    expect(screen.getByRole("link", { name: "555-0199" })).toHaveAttribute("href", "tel:5550199");
+  });
+
+  it("rings the number among the words they left, and makes no link of words alone", () => {
+    const { unmount } = renderBoard({
+      trip: { ...trip, reachableAt: "the lodge, 940-555-0199 ext. 4" },
+    });
+    expect(screen.getByRole("link", { name: "the lodge, 940-555-0199 ext. 4" })).toHaveAttribute(
+      "href",
+      "tel:9405550199",
+    );
+    unmount();
+
+    renderBoard({ trip: { ...trip, reachableAt: "Ask at the lodge's front desk" } });
+    const words = screen.getByText("Ask at the lodge's front desk");
+    expect(words.closest("a")).toBeNull();
   });
 
   it("drops the banner entirely when nobody is away", () => {
@@ -222,5 +239,49 @@ describe("pens, rations and the routine are one view", () => {
     // went hunting in a second panel for whether anything was due weekly.
     await userEvent.click(screen.getByRole("tab", { name: /Notes/ }));
     expect(screen.queryByText(/Top up the mineral tubs/)).not.toBeInTheDocument();
+  });
+});
+
+describe("who to ring, with a pet in the house (PETS-R12, R13, R26)", () => {
+  const dog = {
+    id: id(20),
+    propertyId: PROPERTY,
+    createdAt: NOW,
+    updatedAt: NOW,
+    species: "dog",
+    name: "Biscuit",
+    sex: "male",
+    status: "active",
+    ownership: "own",
+    safetyLevel: 1,
+    photoKeys: [],
+  } as unknown as Animal;
+  const withPets: CareGuide = {
+    ...guide,
+    includes: ["emergency_contacts", "pets"],
+    emergencyLimit: { cents: 50000 },
+  };
+
+  it("dials every number, closes with the poison line, and says the limit", async () => {
+    renderBoard({ guide: withPets, animals: [dog] });
+
+    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    expect(screen.getByRole("link", { name: "555-0142" })).toHaveAttribute("href", "tel:5550142");
+    expect(screen.getByText("Animal poison control")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "(888) 426-4435" })).toHaveAttribute(
+      "href",
+      "tel:8884264435",
+    );
+    expect(
+      screen.getByText("In an emergency, go ahead with vet care up to $500 without ringing first."),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing about poison or money on a guide with neither", async () => {
+    renderBoard();
+
+    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    expect(screen.queryByText("Animal poison control")).not.toBeInTheDocument();
+    expect(screen.queryByText(/without ringing first/)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import {
   Button,
@@ -317,6 +317,7 @@ function MoveForm({
   const [reason, setReason] = useState<OwnershipChangeReason>("sold");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const options = [
     { value: OURS, label: "Ours" },
@@ -333,26 +334,34 @@ function MoveForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     if (to === "") return setError("Pick who she belongs to now.");
     const changedOn = fromDateValue(on);
     if (changedOn === undefined) return setError("Say the day she changed hands.");
+    saving.current = true;
     setBusy(true);
-    const outcome = await moveToOwner(
-      animal,
-      { toOwnerId: to === OURS ? undefined : (to as Ulid), changedOn, reason },
-      animals,
-      { animals: animalMutations, moves: moveMutations },
-    );
-    setBusy(false);
-    if (!outcome.ok) {
-      setError(
-        outcome.clash === undefined ? outcome.error : `${label(outcome.clash)} ${outcome.error}`,
+    try {
+      const outcome = await moveToOwner(
+        animal,
+        { toOwnerId: to === OURS ? undefined : (to as Ulid), changedOn, reason },
+        animals,
+        { animals: animalMutations, moves: moveMutations },
       );
-      return;
+      if (!outcome.ok) {
+        setError(
+          outcome.clash === undefined ? outcome.error : `${label(outcome.clash)} ${outcome.error}`,
+        );
+        return;
+      }
+      const where = options.find((option) => option.value === to)?.label ?? "the new owner";
+      show({ message: `${name} moved to ${where}`, tone: "success" });
+      onDone(true);
+    } catch {
+      setError("That did not save. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    const where = options.find((option) => option.value === to)?.label ?? "the new owner";
-    show({ message: `${name} moved to ${where}`, tone: "success" });
-    onDone(true);
   }
 
   return (

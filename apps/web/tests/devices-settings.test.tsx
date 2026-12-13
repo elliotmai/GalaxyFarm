@@ -37,10 +37,8 @@ vi.mock("@/app/(admin)/admin/cattle/group/_components/breeder-link-section", () 
 
 vi.mock("@/app/(admin)/admin/settings/_components/device-actions", () => ({
   addDevice: async () => ({ ok: true, message: "Added." }),
-  clearKioskPinAction: async () => ({ ok: true, message: "Cleared." }),
   lockDeviceAction: async () => ({ ok: true, message: "Locked." }),
   reissueDeviceAction: async () => ({ ok: true, message: "Reissued." }),
-  setKioskPinAction: async () => ({ ok: true, message: "Set." }),
   renameDeviceAction: async (id: string, name: string) => {
     actions.renamed.push({ id, name });
     return { ok: true, message: `Renamed to ${name}.` };
@@ -80,13 +78,7 @@ function devicesScreen(props: Partial<Parameters<typeof DevicesScreen>[0]> = {})
   return render(
     <ToastProvider>
       <ConfirmProvider>
-        <DevicesScreen
-          propertyId={PROPERTY}
-          devices={[device()]}
-          deleted={[]}
-          pinSet={false}
-          {...props}
-        />
+        <DevicesScreen propertyId={PROPERTY} devices={[device()]} deleted={[]} {...props} />
       </ConfirmProvider>
     </ToastProvider>,
   );

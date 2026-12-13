@@ -53,7 +53,17 @@ const view = {
   group: { name: "December group", startsOn: new Date(), phase: "heat_watch", day: 8 },
   needsBred: [],
   watch: [],
-  cows: [{ id: COW, tag: "18", label: "Waller 18", ours: false, owner: "Bob Waller", done: false }],
+  cows: [
+    {
+      id: COW,
+      tag: "18",
+      label: "Waller 18",
+      tile: { name: undefined, tagNumber: "18", tagColor: undefined },
+      ours: false,
+      owner: "Bob Waller",
+      done: false,
+    },
+  ],
   visits: [],
   feedings: [],
   tank: [],
@@ -112,6 +122,33 @@ describe("Dad's link", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(calls.undone).toEqual([HEAT]);
     expect(await screen.findByText("Taken back")).toBeTruthy();
+  });
+
+  it("keeps the group on screen when a later read fails", async () => {
+    // Each write reads the page again; one of those reads running out of time
+    // must not take her row away.
+    const { rerender } = page();
+    await screen.findByRole("button", { name: "Waller 18" });
+
+    rerender(
+      <ToastProvider>
+        <BreederScreen view={{ ...view, group: undefined, cows: [] } as View} unavailable />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("Could not read the group again")).toBeTruthy();
+    expect(screen.queryByText("Could not load the group")).toBeNull();
+    expect(screen.getByRole("button", { name: "Waller 18" })).toBeTruthy();
+  });
+
+  it("says so when the group could not be read and there is nothing from before", async () => {
+    render(
+      <ToastProvider>
+        <BreederScreen view={view} unavailable />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("Could not load the group")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Waller 18" })).toBeNull();
   });
 
   it("says nothing about feeding when none is set up", async () => {

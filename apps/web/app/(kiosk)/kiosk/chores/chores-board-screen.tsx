@@ -5,9 +5,12 @@ import type { Ulid } from "@galaxy-farm/core";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { ChoreBoard } from "@/app/(kiosk)/kiosk/_components/chore-board";
+import { ComingDue } from "@/app/(kiosk)/kiosk/_components/coming-due";
 import { useTodayChores } from "@/app/(kiosk)/kiosk/_components/use-today-chores";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { PeopleNames } from "@/lib/people-names";
+import { useDueList } from "@/lib/use-due-list";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Today's Chores (spec §4.4, §5.1) — the same day sheet the admin app and
@@ -26,6 +29,8 @@ export function ChoresBoardScreen({
 }) {
   const { store } = useSyncEngine();
   const { entries, rounds, animals, zones, today, loading } = useTodayChores(propertyId);
+  const due = useDueList(propertyId, today).items;
+  const ready = !loading && store !== undefined;
 
   return (
     <PageBody>
@@ -38,8 +43,14 @@ export function ChoresBoardScreen({
         })}
       />
 
-      {loading || store === undefined ? (
-        <p className="text-muted">Loading…</p>
+      {/* A tank at risk is said before the chores; the dated reminders come
+          after them, so the day's list is still the top of the board. */}
+      {ready ? (
+        <ComingDue title="Needs someone now" items={due.filter((item) => item.urgent)} alert />
+      ) : null}
+
+      {!ready ? (
+        <RecordsWait />
       ) : (
         <ChoreBoard
           entries={entries}
@@ -50,6 +61,8 @@ export function ChoresBoardScreen({
           names={names}
         />
       )}
+
+      {ready ? <ComingDue title="Coming due" items={due.filter((item) => !item.urgent)} /> : null}
     </PageBody>
   );
 }

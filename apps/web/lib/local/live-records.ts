@@ -129,6 +129,60 @@ export function recordKey(store: LocalStoreName, id: Ulid): string {
   return `${store} ${id}`;
 }
 
+/**
+ * Whether the device has failed a read that had nothing to show yet.
+ *
+ * One flag for the device, not one per query: IndexedDB that cannot answer
+ * one store cannot answer the next, and a screen waiting on any read should
+ * say so rather than wait forever (GARDEN-R24). A failure after rows arrived
+ * keeps those rows and is not counted.
+ */
+/** Queries whose first read failed and have not answered since. */
+const failedReads = new WeakSet<object>();
+/** Of those, the ones a screen is waiting on now: these speak for the device. */
+const failing = new Set<object>();
+const failWatchers = new Set<() => void>();
+
+export function subscribeReadFailed(onChange: () => void): () => void {
+  failWatchers.add(onChange);
+  // crud-guard: allow-unconfirmed — unsubscribes a listener, nothing persisted
+  return () => failWatchers.delete(onChange);
+}
+
+export function readFailedSnapshot(): boolean {
+  return failing.size > 0;
+}
+
+function setFailing(entry: object, failed: boolean): void {
+  const was = failing.size > 0;
+  if (failed) failing.add(entry);
+  // crud-guard: allow-unconfirmed — forgetting a failed read, nothing persisted
+  else failing.delete(entry);
+  if (was !== failing.size > 0) for (const watcher of failWatchers) watcher();
+}
+
+function noteReadFailed(entry: {
+  snapshot: { loading: boolean };
+  listeners: ReadonlySet<unknown>;
+}): void {
+  if (!entry.snapshot.loading) return;
+  failedReads.add(entry);
+  // A failure landing after its screen has gone waits for one to come back.
+  if (entry.listeners.size > 0) setFailing(entry, true);
+}
+
+/** The query that failed answered after all: its own failure is over. */
+function noteReadAnswered(entry: object): void {
+  // crud-guard: allow-unconfirmed — forgetting a failed read, nothing persisted
+  failedReads.delete(entry);
+  if (failing.has(entry)) setFailing(entry, false);
+}
+
+/** A screen came back to a query whose read had failed: it waits on it again. */
+function noteWaiting(entry: { snapshot: { loading: boolean } }): void {
+  if (entry.snapshot.loading && failedReads.has(entry)) setFailing(entry, true);
+}
+
 export function snapshotFor(key: string): RecordsState<BaseRecord> {
   return lists.get(key)?.snapshot ?? NO_RECORDS;
 }
@@ -150,18 +204,24 @@ export function subscribeRecords(local: LocalStore, key: string, onChange: () =>
 
   const entry = claim(lists, key, NO_RECORDS);
   entry.listeners.add(onChange);
+  noteWaiting(entry);
 
   if (entry.stop === undefined) {
-    entry.stop = local.repository<BaseRecord>(store).observe(query, (records) => {
-      // A `liveQuery` re-runs whenever anything in its table changes, which
-      // during a sync pull means once per batch whether or not this query's
-      // rows are among the rows written. Telling React only when the answer
-      // moved is what keeps the pull off the render path.
-      if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
+    entry.stop = local.repository<BaseRecord>(store).observe(
+      query,
+      (records) => {
+        // A `liveQuery` re-runs whenever anything in its table changes, which
+        // during a sync pull means once per batch whether or not this query's
+        // rows are among the rows written. Telling React only when the answer
+        // moved is what keeps the pull off the render path.
+        if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
 
-      entry.snapshot = { records, loading: false };
-      announce(entry);
-    });
+        noteReadAnswered(entry);
+        entry.snapshot = { records, loading: false };
+        announce(entry);
+      },
+      () => noteReadFailed(entry),
+    );
   }
 
   evict(lists);
@@ -177,14 +237,20 @@ export function subscribeRecord(
 ): () => void {
   const entry = claim(singles, key, NO_RECORD);
   entry.listeners.add(onChange);
+  noteWaiting(entry);
 
   if (entry.stop === undefined) {
-    entry.stop = local.repository<BaseRecord>(store).observeById(id, (record) => {
-      if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
+    entry.stop = local.repository<BaseRecord>(store).observeById(
+      id,
+      (record) => {
+        if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
 
-      entry.snapshot = { record, loading: false };
-      announce(entry);
-    });
+        noteReadAnswered(entry);
+        entry.snapshot = { record, loading: false };
+        announce(entry);
+      },
+      () => noteReadFailed(entry),
+    );
   }
 
   evict(singles);
@@ -199,6 +265,10 @@ export function subscribeRecord(
  * reloads are the only callers.
  */
 export function resetLiveRecords(): void {
+  const wasFailing = failing.size > 0;
+  // crud-guard: allow-unconfirmed — forgetting failed reads, nothing persisted
+  failing.clear();
+  if (wasFailing) for (const watcher of failWatchers) watcher();
   for (const map of [lists, singles]) {
     for (const entry of map.values()) {
       if (entry.idle !== undefined) clearTimeout(entry.idle);
@@ -245,6 +315,8 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
   // crud-guard: allow-unconfirmed — unsubscribing a listener, not deleting data.
   entry.listeners.delete(onChange);
   if (entry.listeners.size > 0) return;
+  // No screen waits on it now. Its failure is kept, and counts again if one returns.
+  if (failing.has(entry)) setFailing(entry, false);
 
   // Kept running for a moment rather than torn down on the spot. A navigation
   // unmounts the outgoing screen before it mounts the incoming one, and
@@ -257,6 +329,8 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
     // Stop reading, but keep the answer: a return visit has something to draw.
     entry.stop?.();
     entry.stop = undefined;
+    // Stopped reading: a later visit starts a fresh read with a fresh chance.
+    noteReadAnswered(entry);
   }, IDLE_MS);
 }
 

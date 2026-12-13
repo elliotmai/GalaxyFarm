@@ -5,6 +5,7 @@ import {
   displayName,
   emergencyContacts,
   flocksOf,
+  formatMoney,
   isOnFarm,
   isTotal,
   occupantsOf,
@@ -18,9 +19,10 @@ import {
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
-import type { GuideZone } from "@galaxy-farm/module-housesitting";
+import type { CareGuide, GuideZone } from "@galaxy-farm/module-housesitting";
+import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import { penAssignments } from "@galaxy-farm/module-pets";
+import { ANIMAL_POISON_CONTROL, penAssignments } from "@galaxy-farm/module-pets";
 
 import { describeRecurrence, GENERATING_RECURRENCES } from "@/lib/chores";
 import { describePlanLine, nameList } from "@/lib/feed-lines";
@@ -52,11 +54,19 @@ export function guideZonesFrom(
   assignments: readonly ZoneAssignment[],
   animals: readonly Animal[],
   now: Date,
+  /**
+   * The guide has a Garden section, which says what the garden's own note
+   * says: an empty garden is left out here. One with an animal in it stays.
+   */
+  withGarden = false,
 ): GuideZone[] {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
   // The pets have their own section (§5.8). A dog listed under a pasture as
   // well is the same double-naming the ration filter below exists to stop.
   const placements = penAssignments(assignments, animals);
+  const gardens = new Set(
+    zones.filter((zone) => zone.type === "garden_area").map((zone) => zone.id),
+  );
 
   return zones
     .filter((zone) => zone.active)
@@ -76,7 +86,9 @@ export function guideZonesFrom(
         id: zone.id,
         name: zone.name,
         baselineSafetyLevel: zone.baselineSafetyLevel,
-        customInstructions: zone.customInstructions,
+        // The Garden section prints the garden's note; said once, there.
+        customInstructions:
+          withGarden && gardens.has(zone.id) ? undefined : zone.customInstructions,
         occupants,
         // The same three levels the Pen Board merges when somebody taps a cow
         // (§5.1). Read here by whoever is standing in the pen with nobody to
@@ -182,6 +194,81 @@ export function guideFeedingPlans(
     );
 }
 
+export interface GuideGarden {
+  /** "North bed: tomato, pepper": each bed with something growing in it. */
+  readonly water: readonly string[];
+  /** "Lettuce, North bed": what is ready to pick now. */
+  readonly pick: readonly string[];
+  /** What the owner wrote on the garden itself: the gate, the hose, the shed. */
+  readonly notes: readonly string[];
+}
+
+/**
+ * The garden, as a sitter needs it (GARDEN-R17): what to water, what to pick,
+ * and how to leave it.
+ *
+ * Read from the beds and plantings, so a bed pulled up last week is not on it.
+ * Plants are named by their crop ("tomato"), not the variety: the sitter waters
+ * the tomatoes, whichever tomatoes they are. "How to leave it" is the note on
+ * the garden's own place, the same note the Pens section would otherwise print.
+ * Undefined when there is nothing to say, so the heading does not print empty.
+ */
+export function guideGarden(
+  beds: readonly Bed[],
+  plantings: readonly Planting[],
+  varieties: readonly Variety[],
+  crops: readonly Crop[],
+  zones: readonly Zone[],
+): GuideGarden | undefined {
+  const bedById = new Map(beds.filter((bed) => bed.active).map((bed) => [bed.id, bed]));
+  const cropName = (planting: Planting) => {
+    const variety = varieties.find((held) => held.id === planting.varietyId);
+    const crop = variety && crops.find((held) => held.id === variety.cropId);
+    return (crop?.name ?? variety?.name ?? "").trim();
+  };
+
+  const growing = new Map<string, Set<string>>();
+  const pick: string[] = [];
+  // Trays hardening off sit outside in pots and dry out fastest of anything.
+  const hardening = new Set<string>();
+  for (const planting of plantings) {
+    if (planting.status === "hardening") {
+      const what = cropName(planting);
+      if (what !== "") hardening.add(what.toLowerCase());
+      continue;
+    }
+    if (planting.status !== "growing" && planting.status !== "harvesting") continue;
+    const bed = planting.bedId === undefined ? undefined : bedById.get(planting.bedId);
+    const what = cropName(planting);
+    if (bed === undefined || what === "") continue;
+    const list = growing.get(bed.name) ?? new Set<string>();
+    list.add(what.toLowerCase());
+    growing.set(bed.name, list);
+    if (planting.status === "harvesting") pick.push(`${what}, ${bed.name}`);
+  }
+
+  const water = [
+    ...[...growing]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([bed, what]) => `${bed}: ${nameList([...what].sort())}`),
+    ...(hardening.size === 0
+      ? []
+      : [`Trays hardening off outside: ${nameList([...hardening].sort())}`]),
+  ];
+  // The garden's own places only: the same ones the Pens section leaves to us.
+  const notes = [
+    ...new Set(
+      zones
+        .filter((zone) => zone.active && zone.type === "garden_area")
+        .map((zone) => zone.customInstructions?.trim() ?? "")
+        .filter((note) => note !== ""),
+    ),
+  ];
+
+  if (water.length === 0 && pick.length === 0 && notes.length === 0) return undefined;
+  return { water, pick: [...new Set(pick)].sort(), notes };
+}
+
 export interface GuideChore {
   readonly id: Ulid;
   readonly title: string;
@@ -256,6 +343,49 @@ export function guideEmergencyContacts(contacts: readonly Contact[]): GuideConta
 
 export function guideVets(contacts: readonly Contact[]): GuideContact[] {
   return contacts.filter((contact) => contact.tags.includes("vet")).map(asGuideContact);
+}
+
+/**
+ * The people to ring as one list: emergency first, then the vets, each person
+ * once. A vet tagged for emergencies too is one person with one number, and a
+ * list that shows them twice reads as two people to choose between.
+ */
+export function guidePeople(
+  emergency: readonly GuideContact[],
+  vets: readonly GuideContact[],
+): GuideContact[] {
+  const seen = new Set<string>();
+  return [...emergency, ...vets].filter((person) => {
+    if (seen.has(person.id)) return false;
+    seen.add(person.id);
+    return true;
+  });
+}
+
+/**
+ * The animal poison line, as the last row of "Who to ring" (PETS-R12).
+ *
+ * Listed whenever the guide has a pet in it, and never typed in by the owner:
+ * it is the same number for every household, and the one nobody thinks to
+ * write down until the dog has eaten the rat bait.
+ */
+export function guidePoisonLine(pets: readonly unknown[]): GuideContact[] {
+  return pets.length === 0
+    ? []
+    : [{ id: "animal-poison-control" as Ulid, ...ANIMAL_POISON_CONTROL }];
+}
+
+/**
+ * What a sitter may spend at the vet without ringing first (PETS-R26), as the
+ * line every form of the guide prints. Undefined unless the owner set one.
+ */
+export function guideSpendingLimit(
+  guide: Pick<CareGuide, "emergencyLimit"> | undefined,
+): string | undefined {
+  const limit = guide?.emergencyLimit;
+  if (limit === undefined || limit.cents <= 0) return undefined;
+  const dollars = formatMoney(limit).replace(/\.00$/, "");
+  return `In an emergency, go ahead with vet care up to ${dollars} without ringing first.`;
 }
 
 /**

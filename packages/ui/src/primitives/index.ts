@@ -24,6 +24,7 @@ export * from "./skeleton.js";
 export * from "./status-chip.js";
 export * from "./surfaces.js";
 export * from "./tabs.js";
+export * from "./tag-shape.js";
 export * from "./tag-input.js";
 export * from "./toast.js";
 export * from "./widgets.js";

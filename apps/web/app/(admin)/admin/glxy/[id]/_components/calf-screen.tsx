@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "@phosphor-icons/react/dist/ssr";
+import { Check, X } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
+  Callout,
   Checkbox,
   EmptyState,
   HalterSwatch,
@@ -14,26 +15,53 @@ import {
   PageBody,
   PageHeader,
   Section,
+  Select,
   StatusChip,
   TextArea,
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
-import type { CattleProfile, WeightRecord } from "@galaxy-farm/module-cattle";
+import {
+  animalSchema,
+  crossesStateLine,
+  formatMoney,
+  startOfDay,
+  stateName,
+  travelPapersOf,
+  type Animal,
+  type Contact,
+  type Property,
+  type Ulid,
+  type UsState,
+} from "@galaxy-farm/core";
+import {
+  animalsUnderWithdrawal,
+  tripGapLine,
+  tripGaps,
+  type CattleProfile,
+  type HealthRecord,
+  type WeightRecord,
+} from "@galaxy-farm/module-cattle";
 import {
   BARN_PARTS,
   BARN_PART_LABELS,
+  packedCount,
+  placingWords,
   programEnrollmentSchema,
+  SHOW_BOX_MOST,
+  SHOW_BOX_START,
   showEntrySchema,
   trainingLogSchema,
   type Milestone,
   type ProgramEnrollment,
+  type PackingLine,
+  type ShowEnteredBy,
   type ShowEntry,
   type TrainingLog,
 } from "@galaxy-farm/module-business";
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { WeightsTab } from "@/app/(admin)/admin/cattle/[id]/_components/animal-tabs";
 import {
   EnrollForm,
   dateValue,
@@ -41,17 +69,22 @@ import {
   type EnrollValues,
 } from "@/app/(admin)/admin/glxy/_components/enroll-form";
 import { PhotoPanel } from "@/app/_components/photo-panel";
+
+import { LeavingForm, type Leaving } from "./leaving-form";
 import {
   MILESTONES,
   MILESTONE_LABELS,
   daysWorked,
   halterName,
+  leftWord,
   progressNotes,
   showCalves,
 } from "@/lib/glxy";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { NotFoundTitle } from "@/lib/not-found-title";
+import { STATE_OPTIONS } from "@/lib/state-options";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
@@ -90,6 +123,8 @@ export function CalfScreen({
   const { records: shows } = useRecords<ShowEntry>("showEntries", query);
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
   const { records: weights } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: properties } = useRecords<Property>("properties", query);
   const animalMutations = useMutations<Animal>(
     "animals",
     "animals",
@@ -124,6 +159,8 @@ export function CalfScreen({
   const [noting, setNoting] = useState(false);
   const [addingShow, setAddingShow] = useState(false);
   const [resultFor, setResultFor] = useState<ShowEntry | undefined>();
+  // The show whose box is open, by id, so a tick shows the saved list.
+  const [packingFor, setPackingFor] = useState<Ulid | undefined>();
 
   const today = useMemo(() => new Date(), []);
   const calf = useMemo(
@@ -148,7 +185,7 @@ export function CalfScreen({
   if (loading) {
     return (
       <PageBody>
-        <p className="text-muted">Loading…</p>
+        <RecordsWait />
       </PageBody>
     );
   }
@@ -172,6 +209,13 @@ export function CalfScreen({
 
   const { enrollment, bill } = calf;
   const gone = enrollment.endedOn !== undefined;
+  // A customer's calf sold off the program keeps the sale here (SHOW-R12).
+  const sale = enrollment.sale;
+  const left = leftWord(calf);
+  // One of ours sold on the Sales screen is still on the barn board until
+  // somebody takes her off the program.
+  const herdSold = calf.ours && calf.animal?.status === "sold";
+  const soldStillOn = !gone && herdSold;
   // Her papers, which matter here and hardly anywhere else (Eli, 2026-12-01).
   const registrations = (
     profiles.find(
@@ -184,23 +228,51 @@ export function CalfScreen({
   const theirShows = shows
     .filter((entry) => entry.enrollmentId === enrollment.id && entry.deletedAt === undefined)
     .sort((a, b) => new Date(b.showDate).getTime() - new Date(a.showDate).getTime());
+  // A show in another state is a trip across a state line (SHOW-R23): what
+  // she is short of for it is said on the show, while there is time to get it.
+  const farm = properties.find((entry) => entry.id === propertyId);
+  const her = animals.find((entry) => entry.id === enrollment.animalId);
+  const papersFor = (entry: ShowEntry) => {
+    const ahead = entry.result === undefined && startOfDay(entry.showDate) >= startOfDay(today);
+    if (!ahead || her === undefined || !crossesStateLine(farm?.state, entry.state)) {
+      return undefined;
+    }
+    return tripGaps({
+      animal: her,
+      on: entry.showDate,
+      toState: entry.state,
+      homeState: farm?.state,
+      required: travelPapersOf(farm),
+      shown: true,
+    });
+  };
   const color = enrollment.halterColor;
   // The last weigh, from the weights the farm already keeps for her (no new
   // record): the newest by date, not by when it was typed.
   const lastWeigh = weights
     .filter((entry) => entry.deletedAt === undefined && entry.animalId === enrollment.animalId)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+  // A drug she is still held for. Going home is not the food chain, so it is
+  // said, not refused: whoever takes her has to know the day (SHOW-R6).
+  const held = animalsUnderWithdrawal(
+    health.filter((record) => record.animalId === enrollment.animalId),
+    today,
+  )[0];
+  const heldUntil =
+    held === undefined
+      ? undefined
+      : `${shortDay(held.clearsOn)}${held.product === undefined ? "" : ` (${held.product})`}`;
   // The routine meter: how many of today's steps are ticked. Counted from the
   // same ticks the list below shows, so the two cannot disagree.
   const stepsDone = calf.steps.filter((step) => calf.ticked.has(step.key)).length;
 
-  // A tick is its own undo: the step shows as done and a tap on it takes the
-  // tick back, as on the barn screen and the chores card. So there is no
-  // success toast here, and only a failure is said out loud.
+  // Every tick answers with Undo for ten seconds, as on the barn screen and
+  // the chores card (SHOW-R19, decision 99): one toast at a time, so a run of
+  // steps ticked down the list never stacks up over it.
   async function toggleStep(key: string) {
     const tick = calf?.ticked.get(key);
+    const label = calf?.steps.find((step) => step.key === key)?.label ?? key;
     if (tick === undefined) {
-      const label = calf?.steps.find((step) => step.key === key)?.label ?? key;
       const made = await logMutations.create({
         enrollmentId,
         loggedOn: noonToday(),
@@ -209,12 +281,34 @@ export function CalfScreen({
         visibleToOwner: false,
         routineStep: key,
       });
-      if (!made.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+      if (!made.ok) {
+        show({ message: "That tick could not be saved.", tone: "danger" });
+        return;
+      }
+      show({
+        message: `${label}: done`,
+        tone: "success",
+        key: "tick",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for a tick just made
+          onAct: () => void logMutations.remove(made.value.id, "Unticked"),
+        },
+      });
       return;
     }
-    // crud-guard: allow-unconfirmed — an untick; tapping the step again puts it back.
+    // crud-guard: allow-unconfirmed — an untick; Undo, or a tap on the step, puts it back.
     const removed = await logMutations.remove(tick.id, "Unticked");
-    if (!removed.ok) show({ message: "That tick could not be saved.", tone: "danger" });
+    if (!removed.ok) {
+      show({ message: "That tick could not be saved.", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${label}: not done`,
+      tone: "success",
+      key: "tick",
+      action: { label: "Undo", onAct: () => void logMutations.restoreRecord(tick.id) },
+    });
   }
 
   async function saveDetails(values: EnrollValues): Promise<string | undefined> {
@@ -226,30 +320,47 @@ export function CalfScreen({
     return undefined;
   }
 
-  async function endProgram() {
+  /** She left: the bill stops that day, and a sale is kept with it (SHOW-R12). */
+  async function endProgram(leaving: Leaving): Promise<string | undefined> {
     const result = await enrollMutations.update(enrollment.id, {
       active: false,
-      endedOn: noonToday(),
+      endedOn: leaving.endedOn,
+      ...(leaving.sale === undefined ? {} : { sale: leaving.sale }),
     });
+    if (!result.ok) return "That could not be saved. Check the day and the price.";
     setEnding(false);
-    show(
-      result.ok
-        ? { message: "Gone home. The bill stops today.", tone: "success" }
-        : { message: "That could not be saved.", tone: "danger" },
-    );
+    const stops =
+      startOfDay(leaving.endedOn).getTime() === startOfDay(new Date()).getTime()
+        ? "today"
+        : shortDay(leaving.endedOn);
+    show({
+      message:
+        leaving.sale !== undefined
+          ? `Sold. The bill stops ${stops}.`
+          : herdSold
+            ? "Off the program"
+            : `Gone home. The bill stops ${stops}.`,
+      tone: "success",
+    });
+    return undefined;
   }
 
   async function backOn() {
     const result = await enrollMutations.update(enrollment.id, {
       active: true,
       endedOn: undefined,
+      sale: undefined,
     });
     if (!result.ok) {
       show({ message: "That could not be saved.", tone: "danger" });
       return;
     }
-    // Undo puts back the day she went home and the active flag as they were.
-    const before = { active: enrollment.active, endedOn: enrollment.endedOn };
+    // Undo puts back the day she left, her sale and the active flag as they were.
+    const before = {
+      active: enrollment.active,
+      endedOn: enrollment.endedOn,
+      sale: enrollment.sale,
+    };
     show({
       message: "She is back on the program",
       tone: "success",
@@ -262,7 +373,7 @@ export function CalfScreen({
    * program. If she has gone home since, that later day is the true one and
    * this says so rather than writing over it.
    */
-  async function undoBackOn(before: Pick<ProgramEnrollment, "active" | "endedOn">) {
+  async function undoBackOn(before: Pick<ProgramEnrollment, "active" | "endedOn" | "sale">) {
     const now = latestEnrollment.current;
     if (now === undefined) return;
     if (now.active !== true || now.endedOn !== undefined) {
@@ -282,7 +393,7 @@ export function CalfScreen({
             calf.owner,
             calf.packages,
             registrations,
-            gone ? `Went home ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
+            gone ? `${left} ${shortDay(enrollment.endedOn as Date)}` : `Day ${calf.day}`,
           )}
           action={
             <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -293,16 +404,22 @@ export function CalfScreen({
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-density">
           {gone ? (
-            <StatusChip kind="done" label={`Went home ${shortDay(enrollment.endedOn as Date)}`} />
+            <StatusChip kind="done" label={`${left} ${shortDay(enrollment.endedOn as Date)}`} />
           ) : (
             <StatusChip kind="info" label="On the program" />
           )}
+          {heldUntil === undefined ? null : (
+            <StatusChip kind="withheld" label={`Under withdrawal until ${heldUntil}`} />
+          )}
           <HalterSwatch color={color} name={halterName(color) ?? "Halter"} showName />
-          <span className="text-muted">
-            {lastWeigh === undefined
-              ? "Not weighed yet"
-              : `Last weighed ${lastWeigh.weightLb.toLocaleString()} lb · ${shortDay(lastWeigh.date)}`}
-          </span>
+          {/* Her Weights section says it when she has a herd record. */}
+          {calf.animal !== undefined ? null : (
+            <span className="text-muted">
+              {lastWeigh === undefined
+                ? "Not weighed yet"
+                : `Last weighed ${lastWeigh.weightLb.toLocaleString()} lb · ${shortDay(lastWeigh.date)}`}
+            </span>
+          )}
           <span className="text-muted">
             Came {shortDay(enrollment.startDate)}
             {enrollment.estPickupDate === undefined
@@ -321,6 +438,20 @@ export function CalfScreen({
             </Link>
           )}
         </div>
+
+        {soldStillOn ? (
+          <Callout
+            tone="action"
+            title="Her herd record says she was sold"
+            actions={
+              <Button variant="secondary" onClick={() => setEnding(true)}>
+                Take her off the program
+              </Button>
+            }
+          >
+            <p>She is still on the program, so the barn day still lists her.</p>
+          </Callout>
+        ) : null}
 
         <div className="grid items-start gap-density lg:grid-cols-2">
           {gone ? null : (
@@ -419,12 +550,56 @@ export function CalfScreen({
                   <dd className="tabular-nums text-ink">{formatMoney(bill.service)}</dd>
                 </div>
                 <div className="flex justify-between py-1.5 font-semibold">
-                  <dt className="text-ink">So far</dt>
+                  <dt className="text-ink">{gone ? "Final bill" : "So far"}</dt>
                   <dd className="tabular-nums text-ink">{formatMoney(bill.total)}</dd>
                 </div>
               </dl>
             )}
           </Section>
+
+          {sale === undefined ? null : (
+            <Section
+              title="Sale"
+              description={`Sold ${shortDay(enrollment.endedOn as Date)}. Her owner sees the price.`}
+            >
+              <dl className="flex flex-col divide-y divide-rule text-density">
+                <div className="flex justify-between gap-4 py-1.5 font-semibold">
+                  <dt className="text-ink">Price</dt>
+                  <dd className="tabular-nums text-ink">{formatMoney(sale.price)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Buyer</dt>
+                  <dd className="text-right text-ink">{sale.buyerName ?? "Not recorded"}</dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Final weight</dt>
+                  <dd className="tabular-nums text-ink">
+                    {sale.weightLb === undefined
+                      ? "Not weighed"
+                      : `${sale.weightLb.toLocaleString()} lb`}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 py-1.5">
+                  <dt className="text-muted">Withdrawal</dt>
+                  <dd className="text-right text-ink">
+                    {sale.withdrawal === undefined
+                      ? "Clear on the sale day"
+                      : `Sold under withdrawal until ${shortDay(sale.withdrawal.clearsOn)}${
+                          sale.withdrawal.product === undefined
+                            ? ""
+                            : ` (${sale.withdrawal.product})`
+                        }. ${sale.withdrawal.reason}`}
+                  </dd>
+                </div>
+              </dl>
+            </Section>
+          )}
+
+          {/* Her weights, gain a day and the chart once two exist (SHOW-R4).
+              No scale here, so a weight is added when there is one. */}
+          {calf.animal === undefined ? null : (
+            <WeightsTab animal={calf.animal} propertyId={propertyId} actorId={actorId} />
+          )}
 
           <Section
             title="Milestones"
@@ -517,18 +692,58 @@ export function CalfScreen({
                     key={entry.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-2"
                   >
-                    <span className="flex flex-col">
+                    <span className="flex min-w-0 flex-col">
                       <span className="font-semibold text-ink">{entry.showName}</span>
                       <span className="text-sm text-muted">
-                        {facts(shortDay(entry.showDate), entry.location)}
+                        {facts(
+                          shortDay(entry.showDate),
+                          entry.location,
+                          entry.state === undefined ? undefined : stateName(entry.state),
+                        )}
                       </span>
-                      {entry.result === undefined ? null : (
-                        <span className="text-density text-ink">{entry.result}</span>
+                      {entry.showClass === undefined &&
+                      entry.entriesCloseOn === undefined &&
+                      entry.entryFee === undefined &&
+                      entry.enteredBy !== "owner" ? null : (
+                        <span className="text-sm text-muted">
+                          {facts(
+                            entry.showClass,
+                            entry.entriesCloseOn === undefined
+                              ? undefined
+                              : `entries close ${shortDay(entry.entriesCloseOn)}`,
+                            entry.entryFee === undefined
+                              ? undefined
+                              : `fee $${centsValue(entry.entryFee)}`,
+                            entry.enteredBy === "owner" ? "her owner enters her" : undefined,
+                          )}
+                        </span>
                       )}
+                      {entry.result === undefined && placingWords(entry) === undefined ? null : (
+                        <span className="text-density text-ink">
+                          {[entry.result, placingWords(entry)].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                      {entry.judgeRemarks === undefined ? null : (
+                        <span className="text-density text-ink">
+                          The judge: {entry.judgeRemarks}
+                        </span>
+                      )}
+                      <ShowPapers gaps={papersFor(entry)} animalId={enrollment.animalId} />
                     </span>
-                    <Button variant="ghost" onClick={() => setResultFor(entry)}>
-                      {entry.result === undefined ? "Add how she did" : "Change"}
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button variant="ghost" onClick={() => setPackingFor(entry.id)}>
+                        {entry.packing === undefined || entry.packing.length === 0
+                          ? "Show box"
+                          : `Show box ${packedCount(entry).packed} of ${packedCount(entry).of}`}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setResultFor(entry)}>
+                        {entry.result === undefined &&
+                        placingWords(entry) === undefined &&
+                        entry.judgeRemarks === undefined
+                          ? "Add how she did"
+                          : "Change"}
+                      </Button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -552,7 +767,7 @@ export function CalfScreen({
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => setEnding(true)}>
-              She went home
+              {calf.ours ? "She went home" : "She went home or was sold"}
             </Button>
           )}
         </div>
@@ -571,27 +786,16 @@ export function CalfScreen({
       ) : null}
 
       {ending ? (
-        <Modal
-          title={`${calf.label} went home today?`}
-          description="Her bill stops counting today, the day she went included. You can put her back on if this was a mistake."
+        <LeavingForm
+          label={calf.label}
+          ours={calf.ours}
+          herdSold={herdSold}
+          enrollment={enrollment}
+          health={health}
+          lastWeigh={lastWeigh}
+          onSave={endProgram}
           onClose={() => setEnding(false)}
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setEnding(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" onClick={() => void endProgram()}>
-                She went home
-              </Button>
-            </div>
-          }
-        >
-          {calf.ours ? null : (
-            <p className="text-density text-ink">
-              Final bill: {formatMoney(bill.total)} for {bill.days} days.
-            </p>
-          )}
-        </Modal>
+        />
       ) : null}
 
       {noting ? (
@@ -602,14 +806,45 @@ export function CalfScreen({
             const result = await logMutations.create({ enrollmentId, ...values });
             if (!result.ok) return "That note could not be saved.";
             setNoting(false);
+            show({
+              message: "Note saved",
+              tone: "success",
+              action: {
+                label: "Undo",
+                // crud-guard: allow-unconfirmed — the Undo on the toast for a note just saved
+                onAct: () => void logMutations.remove(result.value.id, "Undone"),
+              },
+            });
             return undefined;
           }}
         />
       ) : null}
 
+      {(() => {
+        const entry = shows.find((candidate) => candidate.id === packingFor);
+        return entry === undefined ? null : (
+          <ShowBox
+            entry={entry}
+            onClose={() => setPackingFor(undefined)}
+            onChange={async (packing) => {
+              const saved = await showMutations
+                .update(entry.id, { packing })
+                .then((result) => result.ok)
+                .catch(() => false);
+              if (!saved) {
+                show({ message: "The show box could not be saved. Try again.", tone: "danger" });
+              }
+              return saved;
+            }}
+          />
+        );
+      })()}
+
       {addingShow || resultFor !== undefined ? (
         <ShowForm
           initial={resultFor}
+          ours={calf.ours}
+          homeState={farm?.state}
           onClose={() => {
             setAddingShow(false);
             setResultFor(undefined);
@@ -617,11 +852,38 @@ export function CalfScreen({
           onSave={async (values) => {
             const result =
               resultFor === undefined
-                ? await showMutations.create({ enrollmentId, requestUsToShow: false, ...values })
+                ? await showMutations.create({
+                    enrollmentId,
+                    requestUsToShow: false,
+                    packing: SHOW_BOX_START.map((item) => ({ item, packed: false })),
+                    ...values,
+                  })
                 : await showMutations.update(resultFor.id, values);
             if (!result.ok) return "That show could not be saved.";
             setAddingShow(false);
             setResultFor(undefined);
+            const before = resultFor;
+            show({
+              message: before === undefined ? "Show added" : "Show saved",
+              tone: "success",
+              action: {
+                label: "Undo",
+                onAct: () =>
+                  before === undefined
+                    ? // crud-guard: allow-unconfirmed — the Undo on the toast for a show just added
+                      void showMutations.remove(result.value.id, "Undone")
+                    : // Each box goes back to what it held before the save.
+                      void showMutations.update(
+                        before.id,
+                        Object.fromEntries(
+                          Object.keys(values).map((key) => [
+                            key,
+                            before[key as keyof typeof before],
+                          ]),
+                        ),
+                      ),
+              },
+            });
             return undefined;
           }}
         />
@@ -657,15 +919,20 @@ function NoteForm({
     if (loggedOn === undefined) return setError("Pick the day.");
     if (activity.trim() === "") return setError("Say what was worked on.");
     setBusy(true);
-    const failure = await onSave({
-      loggedOn,
-      activity: activity.trim(),
-      notes: text.trim() === "" ? undefined : text.trim(),
-      milestonesAchieved: reached,
-      visibleToOwner: !ours && visible,
-    });
-    setBusy(false);
-    if (failure !== undefined) setError(failure);
+    try {
+      const failure = await onSave({
+        loggedOn,
+        activity: activity.trim(),
+        notes: text.trim() === "" ? undefined : text.trim(),
+        milestonesAchieved: reached,
+        visibleToOwner: !ours && visible,
+      });
+      if (failure !== undefined) setError(failure);
+    } catch {
+      setError("That note did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -740,20 +1007,109 @@ function NoteForm({
   );
 }
 
+/**
+ * What a show in another state still needs, under the show it is about. Says
+ * nothing for a show at home, one that is over, or one with no state on it.
+ */
+function ShowPapers({
+  gaps,
+  animalId,
+}: {
+  readonly gaps: ReturnType<typeof tripGaps> | undefined;
+  readonly animalId: Ulid;
+}) {
+  if (gaps === undefined) return null;
+  if (gaps.length === 0) {
+    return <span className="text-sm text-calm">Out of state. Her papers on file cover it.</span>;
+  }
+  return (
+    <span className="flex flex-col gap-0.5 pt-1 text-sm">
+      <span className="font-semibold text-danger">Out of state. Still needed for the trip:</span>
+      {gaps.map((gap) => (
+        <span key={gap.what} className="text-ink">
+          {tripGapLine(gap)}
+        </span>
+      ))}
+      <Link
+        href={`/admin/cattle/${animalId}#papers`}
+        className="inline-flex min-h-target items-center self-start font-semibold text-action underline"
+      >
+        Open her papers
+      </Link>
+    </span>
+  );
+}
+
+type ShowValues = Pick<
+  ShowEntry,
+  | "showName"
+  | "showDate"
+  | "location"
+  | "state"
+  | "result"
+  | "showClass"
+  | "entriesCloseOn"
+  | "entryFee"
+  | "enteredBy"
+  | "placing"
+  | "entrants"
+  | "premium"
+  | "judgeRemarks"
+>;
+
+/** Money as dollars in a box: "35" for 3,500 cents, blank for none. */
+function centsValue(money: { readonly cents: number } | undefined): string {
+  return money === undefined ? "" : (money.cents / 100).toFixed(2).replace(/\.00$/, "");
+}
+
+/** "35" or "$35.50" as money; blank is none, anything else is a mistake. */
+function moneyOf(value: string): { cents: number } | undefined | "bad" {
+  if (value.trim() === "") return undefined;
+  const trimmed = value.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (trimmed === "") return "bad";
+  const dollars = Number(trimmed);
+  if (!Number.isFinite(dollars) || dollars < 0) return "bad";
+  return { cents: Math.round(dollars * 100) };
+}
+
+/** A whole number above zero; blank is none. */
+function wholeOf(value: string): number | undefined | "bad" {
+  if (value.trim() === "") return undefined;
+  const n = Number(value.trim());
+  return Number.isInteger(n) && n >= 1 && n <= 999 ? n : "bad";
+}
+
 function ShowForm({
   initial,
+  ours,
+  homeState,
   onSave,
   onClose,
 }: {
   readonly initial?: ShowEntry | undefined;
-  readonly onSave: (
-    values: Pick<ShowEntry, "showName" | "showDate" | "location" | "result">,
-  ) => Promise<string | undefined>;
+  /** The farm's own state: where a new show is assumed to be until told. */
+  readonly homeState: UsState | undefined;
+  /** One of ours: the farm entered her, so who entered her is not asked. */
+  readonly ours: boolean;
+  readonly onSave: (values: ShowValues) => Promise<string | undefined>;
   readonly onClose: () => void;
 }) {
+  const [showClass, setShowClass] = useState(initial?.showClass ?? "");
+  const [closes, setCloses] = useState(dateValue(initial?.entriesCloseOn));
+  const [fee, setFee] = useState(centsValue(initial?.entryFee));
+  const [enteredBy, setEnteredBy] = useState<string>(
+    initial === undefined ? "farm" : (initial.enteredBy ?? ""),
+  );
+  const [placing, setPlacing] = useState(initial?.placing?.toString() ?? "");
+  const [entrants, setEntrants] = useState(initial?.entrants?.toString() ?? "");
+  const [premium, setPremium] = useState(centsValue(initial?.premium));
+  const [remarks, setRemarks] = useState(initial?.judgeRemarks ?? "");
   const [name, setName] = useState(initial?.showName ?? "");
   const [day, setDay] = useState(dateValue(initial?.showDate));
   const [location, setLocation] = useState(initial?.location ?? "");
+  const [state, setState] = useState<string>(
+    initial === undefined ? (homeState ?? "") : (initial.state ?? ""),
+  );
   const [result, setResult] = useState(initial?.result ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -762,15 +1118,49 @@ function ShowForm({
     const showDate = fromDateValue(day);
     if (name.trim() === "") return setError("Name the show.");
     if (showDate === undefined) return setError("Pick the day of the show.");
+    const entryFee = moneyOf(fee);
+    if (entryFee === "bad") return setError("Write the entry fee in dollars, like 35.");
+    const prize = moneyOf(premium);
+    if (prize === "bad") return setError("Write the premium in dollars, like 25.");
+    const place = wholeOf(placing);
+    const of = wholeOf(entrants);
+    if (place === "bad" || of === "bad")
+      return setError("Write the placing and the class size as whole numbers, like 3 and 11.");
+    const entriesCloseOn = fromDateValue(closes);
+    if (entriesCloseOn !== undefined && entriesCloseOn > showDate) {
+      return setError("Entries close on or before the day of the show.");
+    }
+    if (place === undefined && of !== undefined) {
+      return setError("Write where she placed, or leave Out of blank.");
+    }
+    if (place !== undefined && of !== undefined && place > of) {
+      return setError(
+        `She cannot place ${place} in a class of ${of}. Check the placing or the class size.`,
+      );
+    }
     setBusy(true);
-    const failure = await onSave({
-      showName: name.trim(),
-      showDate,
-      location: location.trim() === "" ? undefined : location.trim(),
-      result: result.trim() === "" ? undefined : result.trim(),
-    });
-    setBusy(false);
-    if (failure !== undefined) setError(failure);
+    try {
+      const failure = await onSave({
+        showName: name.trim(),
+        showDate,
+        location: location.trim() === "" ? undefined : location.trim(),
+        state: state === "" ? undefined : (state as UsState),
+        result: result.trim() === "" ? undefined : result.trim(),
+        showClass: showClass.trim() === "" ? undefined : showClass.trim(),
+        entriesCloseOn,
+        entryFee,
+        enteredBy: ours ? "farm" : enteredBy === "" ? undefined : (enteredBy as ShowEnteredBy),
+        placing: place,
+        entrants: of,
+        premium: prize,
+        judgeRemarks: remarks.trim() === "" ? undefined : remarks.trim(),
+      });
+      if (failure !== undefined) setError(failure);
+    } catch {
+      setError("That show did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -810,20 +1200,224 @@ function ShowForm({
           onChange={(event) => setLocation(event.target.value)}
           maxLength={200}
         />
-        <TextInput
-          label="How she did"
-          value={result}
-          onChange={(event) => setResult(event.target.value)}
-          placeholder="Reserve champion heifer, 3rd of 11"
-          hint="Leave blank until the show is over."
-          maxLength={200}
+        <Select
+          label="State"
+          hint={
+            homeState === undefined
+              ? "Set the farm's own state in Settings, and a show in another state will ask for her papers."
+              : `A show outside ${stateName(homeState)} asks for her health paper and official eartag.`
+          }
+          value={state}
+          onChange={(event) => setState(event.target.value)}
+          placeholder="Not set"
+          placeholderChoosable
+          options={STATE_OPTIONS}
         />
+        <TextInput
+          label="Class"
+          value={showClass}
+          onChange={(event) => setShowClass(event.target.value)}
+          placeholder="Junior heifer"
+          maxLength={120}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <TextInput
+            label="Entries close"
+            type="date"
+            value={closes}
+            onChange={(event) => setCloses(event.target.value)}
+          />
+          <TextInput
+            label="Entry fee ($)"
+            inputMode="decimal"
+            value={fee}
+            onChange={(event) => setFee(event.target.value)}
+          />
+        </div>
+        {ours ? null : (
+          <Select
+            label="Who enters her"
+            value={enteredBy}
+            onChange={(event) => setEnteredBy(event.target.value)}
+            options={[
+              ...(initial !== undefined && initial.enteredBy === undefined
+                ? [{ value: "", label: "Not written down" }]
+                : []),
+              { value: "farm", label: "We do" },
+              { value: "owner", label: "Her owner does" },
+            ]}
+          />
+        )}
+        <fieldset className="flex flex-col gap-3 border-t border-rule pt-3">
+          <legend className="text-density font-semibold text-ink">How she did</legend>
+          <p className="text-sm text-muted">Leave blank until the show is over. Owners see it.</p>
+          <TextInput
+            label="Award"
+            value={result}
+            onChange={(event) => setResult(event.target.value)}
+            placeholder="Reserve champion heifer"
+            maxLength={200}
+          />
+          <div className="grid grid-cols-3 gap-3">
+            <TextInput
+              label="Placed"
+              inputMode="numeric"
+              value={placing}
+              onChange={(event) => setPlacing(event.target.value)}
+            />
+            <TextInput
+              label="Out of"
+              inputMode="numeric"
+              value={entrants}
+              onChange={(event) => setEntrants(event.target.value)}
+            />
+            <TextInput
+              label="Premium ($)"
+              inputMode="decimal"
+              value={premium}
+              onChange={(event) => setPremium(event.target.value)}
+            />
+          </div>
+          <TextArea
+            label="What the judge said"
+            value={remarks}
+            onChange={(event) => setRemarks(event.target.value)}
+            maxLength={2000}
+          />
+        </fieldset>
         {error === undefined ? null : (
           <p role="alert" className="text-density font-semibold text-danger">
             {error}
           </p>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/**
+ * The show box: what to pack for one show, a tick a line, saved as it is
+ * ticked. A line can be added; an empty box starts from the farm's list.
+ */
+function ShowBox({
+  entry,
+  onChange,
+  onClose,
+}: {
+  readonly entry: ShowEntry;
+  readonly onChange: (packing: PackingLine[]) => Promise<boolean>;
+  readonly onClose: () => void;
+}) {
+  const [lines, setLines] = useState<PackingLine[]>(() =>
+    entry.packing === undefined || entry.packing.length === 0
+      ? SHOW_BOX_START.map((item) => ({ item, packed: false }))
+      : [...entry.packing],
+  );
+  const [adding, setAdding] = useState("");
+  const { packed, of } = packedCount({ packing: lines });
+  const already = lines.some((line) => line.item.toLowerCase() === adding.trim().toLowerCase());
+
+  const full = lines.length >= SHOW_BOX_MOST;
+
+  // The list as last saved, so a failed save goes back to what the store holds.
+  const confirmed = useRef(lines);
+  // Saves go one at a time in the order they were made, so the last tick is the one kept.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  function change(next: PackingLine[]): Promise<boolean> {
+    setLines(next);
+    const done = queue.current.then(async () => {
+      const saved = await onChange(next).catch(() => false);
+      if (saved) confirmed.current = next;
+      // Only undo when nothing newer was ticked since; a later change carries its own save.
+      else setLines((current) => (current === next ? confirmed.current : current));
+      return saved;
+    });
+    queue.current = done;
+    return done;
+  }
+
+  // Closing waits for the last save, so a box reopened at once starts from it.
+  // A tick made while closing joins the queue, so wait until nothing new was added.
+  async function close() {
+    let tail: Promise<unknown>;
+    do {
+      tail = queue.current;
+      await tail.catch(() => undefined);
+    } while (tail !== queue.current);
+    onClose();
+  }
+
+  function add() {
+    const item = adding.trim();
+    if (item === "" || already || full) return;
+    setAdding("");
+    void change([...lines, { item, packed: false }]).then((saved) => {
+      // Put the text back only if nothing new was typed meanwhile.
+      if (!saved) setAdding((current) => (current === "" ? item : current));
+    });
+  }
+
+  return (
+    <Modal
+      title={`Show box · ${entry.showName}`}
+      description={`${packed} of ${of} packed`}
+      placement="side"
+      onClose={() => void close()}
+      footer={<Button onClick={() => void close()}>Done</Button>}
+    >
+      <ul className="flex flex-col divide-y divide-rule">
+        {lines.map((line, index) => (
+          <li key={line.item} className="flex items-center justify-between gap-2 py-1">
+            <Checkbox
+              label={line.item}
+              checked={line.packed}
+              onChange={(event) =>
+                void change(
+                  lines.map((other, at) =>
+                    at === index ? { ...other, packed: event.target.checked } : other,
+                  ),
+                )
+              }
+            />
+            <Button
+              variant="ghost"
+              aria-label={`Take ${line.item} off the list`}
+              onClick={() => void change(lines.filter((_, at) => at !== index))}
+            >
+              <X aria-hidden size={18} />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <TextInput
+          label="Add to the box"
+          value={adding}
+          onChange={(event) => setAdding(event.target.value)}
+          maxLength={80}
+          error={already ? `${adding.trim()} is already in the box.` : undefined}
+        />
+        <Button
+          type="submit"
+          disabled={adding.trim() === "" || already || full}
+          why={
+            full
+              ? `The box holds ${SHOW_BOX_MOST} lines. Take one off first.`
+              : already
+                ? "That is already in the box."
+                : "Write what to add first."
+          }
+        >
+          Add
+        </Button>
+      </form>
     </Modal>
   );
 }

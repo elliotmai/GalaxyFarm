@@ -47,6 +47,19 @@ describe("DEFAULT_WATCH_SETTINGS", () => {
 });
 
 describe("resolveWatchSettings", () => {
+  it("keeps one tuned pregnancy-check day and defaults the other two", () => {
+    const resolved = resolveWatchSettings({
+      pregCheckMethod: "blood",
+      pregCheckDays: { blood: 28 },
+    });
+    expect(resolved.pregCheckMethod).toBe("blood");
+    expect(resolved.pregCheckDays).toEqual({ blood: 28, ultrasound: 35, palpation: 45 });
+  });
+
+  it("drops a check method this farm does not use", () => {
+    expect(resolveWatchSettings({ pregCheckMethod: "visual" }).pregCheckMethod).toBe("ultrasound");
+  });
+
   it("falls back whole when nothing is stored", () => {
     expect(resolveWatchSettings(undefined)).toEqual(DEFAULT_WATCH_SETTINGS);
     expect(resolveWatchSettings(null)).toEqual(DEFAULT_WATCH_SETTINGS);

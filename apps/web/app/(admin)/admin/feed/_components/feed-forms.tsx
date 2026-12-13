@@ -28,6 +28,7 @@ import {
   feedConsumptionSchema,
   feedPurchaseSchema,
   feedTypeSchema,
+  suits,
   type ConsumptionKind,
   type FeedCategory,
   type FeedConsumption,
@@ -448,7 +449,15 @@ const BLANK_TYPE = {
   reorderThreshold: "",
   active: true,
   notes: "",
+  medicated: false,
+  eggWithdrawalDays: "",
+  notForLayers: false,
 };
+
+/** Only a feed the birds eat is asked whether a drug is in it: that is where eggs are held. */
+function forBirds(category: FeedCategory): boolean {
+  return suits(category, "chicken") || suits(category, "quail");
+}
 
 /** What a blank lead time means: a week, the commonest answer at a feed store. */
 const DEFAULT_LEAD_DAYS = 7;
@@ -478,6 +487,10 @@ export function TypeForm({
             editing.reorderThreshold === undefined ? "" : String(editing.reorderThreshold),
           active: editing.active,
           notes: editing.notes ?? "",
+          medicated: editing.medicated === true,
+          eggWithdrawalDays:
+            editing.eggWithdrawalDays === undefined ? "" : String(editing.eggWithdrawalDays),
+          notForLayers: editing.notForLayers === true,
         },
   );
   const [error, setError] = useState<string | undefined>();
@@ -489,6 +502,9 @@ export function TypeForm({
     setBusy(true);
 
     try {
+      // Off the tag, and only for a feed the birds eat. Unticking "Medicated"
+      // clears the two that hang off it.
+      const medicated = forBirds(draft.category) && draft.medicated;
       const payload = {
         name: draft.name.trim(),
         category: draft.category,
@@ -500,6 +516,9 @@ export function TypeForm({
         reorderThreshold: optionalNumber(draft.reorderThreshold),
         active: draft.active,
         notes: optionalText(draft.notes),
+        medicated: medicated ? true : undefined,
+        eggWithdrawalDays: medicated ? optionalNumber(draft.eggWithdrawalDays) : undefined,
+        notForLayers: medicated && draft.notForLayers ? true : undefined,
       };
 
       const result =
@@ -588,6 +607,38 @@ export function TypeForm({
         value={draft.reorderThreshold}
         onChange={(event) => setDraft({ ...draft, reorderThreshold: event.target.value })}
       />
+      {forBirds(draft.category) ? (
+        <fieldset className="flex flex-col gap-density sm:col-span-2">
+          <legend className="sr-only">Medicated feed</legend>
+          <Checkbox
+            label="Medicated"
+            hint="A drug is in the feed, such as a coccidiostat in chick starter. The tag says so."
+            checked={draft.medicated}
+            onChange={(event) => setDraft({ ...draft, medicated: event.target.checked })}
+          />
+          {draft.medicated ? (
+            <>
+              <TextInput
+                label="Egg withdrawal (days)"
+                hint="Off the tag: days eggs are held after the last feeding. Blank if it names none."
+                type="number"
+                inputMode="numeric"
+                min="0"
+                step="1"
+                numeric
+                value={draft.eggWithdrawalDays}
+                onChange={(event) => setDraft({ ...draft, eggWithdrawalDays: event.target.value })}
+              />
+              <Checkbox
+                label="Not for laying hens"
+                hint="The tag says not to feed it to hens laying eggs for people. Eggs are held the whole time a flock is on it."
+                checked={draft.notForLayers}
+                onChange={(event) => setDraft({ ...draft, notForLayers: event.target.checked })}
+              />
+            </>
+          ) : null}
+        </fieldset>
+      ) : null}
       <Checkbox
         label="Still bought"
         hint="Off hides it from the pickers and keeps every record that names it."

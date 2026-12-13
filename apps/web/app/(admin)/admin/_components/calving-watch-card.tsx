@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Button, Meter, Pill, RecordCard } from "@galaxy-farm/ui";
+import { AnimalFace, Button, Meter, Pill, RecordCard, faceOf } from "@galaxy-farm/ui";
 import {
   displayName,
   illumination,
@@ -154,6 +154,7 @@ export function CalvingWatchDetail({ watch }: { readonly watch: CalvingWatch }) 
           <RecordCard
             key={card.breedingRecordId}
             tone={card.urgent ? "danger" : "identity"}
+            mark={<AnimalFace {...faceOf(dam, name)} size="sm" />}
             title={
               dam === undefined ? (
                 name

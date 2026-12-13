@@ -1,6 +1,7 @@
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
   cowsStillHere,
+  calfIdsOf,
   calvesAtSide,
   type CalvingRecord,
   cowPickedUpOn,
@@ -101,7 +102,7 @@ export interface CustomerRecords {
   readonly animals: readonly Animal[];
   readonly dropOffs: readonly GroupDropOff[];
   /** Calvings, so a calf born through the calving flow is known to be at side. */
-  readonly calvings?: readonly Pick<CalvingRecord, "damId" | "calfAnimalId">[] | undefined;
+  readonly calvings?: readonly Pick<CalvingRecord, "damId" | "calfAnimalId" | "twin">[] | undefined;
   readonly groups: readonly BreedingGroup[];
   readonly invoices: readonly GroupInvoice[];
   readonly semen: readonly SemenInventory[];
@@ -174,9 +175,8 @@ export function customerProfile(
     for (const plan of drop.cows ?? []) if (plan.calfId !== undefined) atSide.add(plan.calfId);
   }
   for (const calving of records.calvings ?? []) {
-    if (calving.calfAnimalId !== undefined && mineIds.has(calving.damId)) {
-      atSide.add(calving.calfAnimalId);
-    }
+    if (!mineIds.has(calving.damId)) continue;
+    for (const calfId of calfIdsOf(calving)) atSide.add(calfId);
   }
 
   // Which cow each calf at side is with, from the drop-off plans and the calvings.
@@ -185,9 +185,8 @@ export function customerProfile(
     for (const [dam, calf] of calvesAtSide(drop)) damOf.set(calf, dam);
   }
   for (const calving of records.calvings ?? []) {
-    if (calving.calfAnimalId !== undefined && mineIds.has(calving.damId)) {
-      damOf.set(calving.calfAnimalId, calving.damId);
-    }
+    if (!mineIds.has(calving.damId)) continue;
+    for (const calfId of calfIdsOf(calving)) damOf.set(calfId, calving.damId);
   }
 
   const herd: HerdMember[] = mine

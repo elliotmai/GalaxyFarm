@@ -220,6 +220,23 @@ describe("the chore day sheet", () => {
     expect(sheet[0]?.overdue).toBe(true);
   });
 
+  it("keeps a late chore on the day it was finished, ticked", () => {
+    const late = task({
+      title: "Worm the bull",
+      dueAt: new Date(2026, 0, 12, 9, 0),
+      completedAt: morning,
+    });
+
+    const sheet = choreDaySheet({ tasks: [late], templates: [] }, thursday, morning);
+
+    expect(sheet).toHaveLength(1);
+    expect(sheet[0]?.carriedOver).toBe(true);
+    expect(sheet[0]?.completedAt).toEqual(morning);
+    // And not on the day after it was finished.
+    const friday = new Date(2026, 0, 16);
+    expect(choreDaySheet({ tasks: [late], templates: [] }, friday, friday)).toHaveLength(0);
+  });
+
   it("does not carry a finished chore into every day after it", () => {
     const done = task({
       dueAt: new Date(2026, 0, 12, 9, 0),

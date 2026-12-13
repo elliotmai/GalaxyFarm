@@ -10,6 +10,7 @@ import {
   matingDefectRisk,
   normalizeRegistration,
   predictCalfColor,
+  markedToCull,
   projectedDueDate,
   relatedness,
   relatednessVerdict,
@@ -149,6 +150,8 @@ export function cowsToBreed({
     if (animal.ownership === "client") continue;
 
     const group = latest.get(animal.id);
+    // Marked to cull (CATTLE-R14): nobody is choosing a bull for her.
+    if (group !== undefined && markedToCull(group)) continue;
     let state: CowState = { kind: "open", rebreed: false };
     if (group !== undefined && group.calving === undefined) {
       const due = projectedDueDate(group.standing, defaultGestationDays);

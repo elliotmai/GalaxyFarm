@@ -32,11 +32,14 @@ import { cattleFeedingKeys, collapseFeedingRounds } from "@/lib/feeding-rounds";
 import {
   guideChores,
   guideEmergencyContacts,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideFeedingPlans,
   guideVets,
   guideZonesFrom,
+  type GuideGarden,
 } from "@/lib/guide-composition";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
 import { onWallClock, wallClock, zonedNoon } from "@/lib/farm-time";
 
 export { onWallClock, wallClock, zonedNoon };
@@ -322,6 +325,8 @@ export interface SitterSources {
   readonly feeds: readonly FeedType[];
   /** Health records — only the pets' are read, for what they are on now. */
   readonly health: readonly HealthRecord[];
+  /** The garden, already composed (GARDEN-R17). */
+  readonly garden?: GuideGarden | undefined;
 }
 
 const EMPTY_SITTER: BoardSitter = {
@@ -397,7 +402,13 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
   const composed = composeGuide(
     guide,
     guideIncludes(guide, "pens")
-      ? guideZonesFrom(sources.zones, sources.assignments, sources.animals, now)
+      ? guideZonesFrom(
+          sources.zones,
+          sources.assignments,
+          sources.animals,
+          now,
+          guideIncludes(guide, "garden"),
+        )
       : [],
     sources.sections,
     now,
@@ -455,6 +466,7 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
             (text) => ({ text }),
           ),
           medicines: currentMedicinesFor(pet.id, sources.health, now),
+          rabies: rabiesLineFor(pet, sources.health, now),
         })),
       ).map((pet) =>
         item(
@@ -467,6 +479,7 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
               ? ["No ration written down — ask before feeding."]
               : pet.feeding),
             pet.medicines.length === 0 ? undefined : `On now: ${pet.medicines.join("; ")}`,
+            pet.rabies === undefined ? undefined : `Rabies: ${pet.rabies}`,
           ],
           { level: pet.safetyLevel, label: pet.safetyLabel },
         ),
@@ -495,6 +508,17 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
     { title: "Pets", items: pets },
     { title: "The rations", items: feeding },
     { title: "The routine", items: routine },
+    {
+      title: "The garden",
+      items:
+        sources.garden === undefined || !guideIncludes(guide, "garden")
+          ? []
+          : [
+              item("Water", sources.garden.water),
+              item("Ready to pick", sources.garden.pick),
+              item("Before you leave it", sources.garden.notes),
+            ].filter((entry) => entry.detail !== ""),
+    },
     // The "Notes" tab's hand-written sections, after the intro it leads with.
     ...composed.custom.map((section) => ({
       title: section.title,
@@ -505,13 +529,26 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
   const intro =
     composed.intro === undefined || composed.intro.trim() === "" ? null : plainText(composed.intro);
 
+  // The poison line and the spending limit, as the kiosk's "Who to ring" has
+  // them (PETS-R12, R26): the first only with a pet on the guide, the second
+  // only when the owner set one.
+  const poison = guidePoisonLine(pets).map((line) => ({
+    name: line.name,
+    role: ["Poison control", line.company].filter(Boolean).join(" — "),
+    phone: line.phone ?? "",
+  }));
+  const limit = guideSpendingLimit(guide);
+
   return {
-    contacts: [...contacts.values()].map((person) => ({
-      name: person.name,
-      role: [person.roles.join(" · "), person.company].filter(Boolean).join(" — "),
-      phone: person.phone,
-    })),
-    notes,
+    contacts: [
+      ...[...contacts.values()].map((person) => ({
+        name: person.name,
+        role: [person.roles.join(" · "), person.company].filter(Boolean).join(" — "),
+        phone: person.phone,
+      })),
+      ...poison,
+    ],
+    notes: limit === undefined ? notes : [...notes, { safety: false, text: limit }],
     intro,
     doNotHandle: doNotHandleList(composed),
     care,

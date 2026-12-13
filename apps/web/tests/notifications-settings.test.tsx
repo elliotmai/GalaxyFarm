@@ -181,7 +181,10 @@ describe("proving it actually arrives", () => {
   it("does not offer one when nothing is subscribed", () => {
     screenWith();
 
-    expect(screen.getByRole("button", { name: /send a test/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /send a test/i })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });
 

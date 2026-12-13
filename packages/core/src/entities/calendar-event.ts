@@ -48,6 +48,14 @@ export type CalendarModule = (typeof CALENDAR_MODULES)[number];
  * of its own to sit on. Sharing the run-out's kind would give the two rows the
  * same `projectedId` — same kind, same feed type — and one would quietly
  * overwrite the other.
+ *
+ * `batch_day` is a batch of meat birds' own days (POULTRY-R17): the chicks
+ * arriving, leaving the brooder, and going to the processor.
+ *
+ * `paper_expiry`, `tank_check` and `tank_alert` came with the reminder engine
+ * (design requirements 2026-12-10, build step 1): a registration or insurance
+ * date, the day the semen tank's nitrogen is next read, and a reading that says
+ * the straws are at risk.
  */
 export const CALENDAR_EVENT_KINDS = [
   "breeding_protocol_step",
@@ -60,6 +68,9 @@ export const CALENDAR_EVENT_KINDS = [
   "feed_run_out",
   "feed_reorder",
   "maintenance_due",
+  "paper_expiry",
+  "tank_check",
+  "tank_alert",
   "rule_deadline",
   "drop_off",
   "pickup_estimate",
@@ -68,6 +79,8 @@ export const CALENDAR_EVENT_KINDS = [
   "frost_warning",
   "tank_freeze",
   "candidate_sale_date",
+  "batch_day",
+  "feed_switch",
   "chore",
   "manual",
 ] as const;
@@ -82,9 +95,14 @@ export const EVENT_KIND_MODULE: Readonly<Record<CalendarEventKind, CalendarModul
   booster_due: "cattle",
   med_expiration: "cattle",
   candidate_sale_date: "cattle",
+  batch_day: "poultry",
+  feed_switch: "poultry",
   feed_run_out: "feed",
   feed_reorder: "feed",
   maintenance_due: "equipment",
+  paper_expiry: "equipment",
+  tank_check: "cattle",
+  tank_alert: "cattle",
   rule_deadline: "business",
   drop_off: "business",
   pickup_estimate: "business",

@@ -5,9 +5,11 @@ import { PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AnimalFace, Pill, SafetyBadge, type Tone } from "@galaxy-farm/ui";
-import { ageInDays, type Animal, type SafetyLevel } from "@galaxy-farm/core";
+import { AnimalFace, Pill, SafetyBadge, faceOf, type Tone } from "@galaxy-farm/ui";
+import { ageInDays, safetyLabel, type Animal, type SafetyLevel } from "@galaxy-farm/core";
 import type { CarrierCondition, GeneticDefect } from "@galaxy-farm/module-cattle";
+
+import type { TagStrip } from "@/app/_components/tag-tile";
 
 /**
  * One animal in the herd list (spec §7, §8).
@@ -94,15 +96,8 @@ export function HerdRow({
         href={href}
         className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
       >
-        {/* A face, not a tag: her coat tile, with her ear tag in its color when she has one. */}
-        <AnimalFace
-          name={title}
-          coat={animal.color}
-          size="sm"
-          {...(animal.tagNumber === undefined
-            ? {}
-            : { tag: { number: animal.tagNumber, color: animal.tagColor } })}
-        />
+        {/* Her coat tile, with her ear tag in its color, or her letter when she goes by a name. */}
+        <AnimalFace {...faceOf(animal, title)} size="sm" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-semibold">{title}</span>
           {line === "" ? null : <span className="truncate text-sm text-muted">{line}</span>}
@@ -192,6 +187,20 @@ export function flagFor({
   // Somebody else's calf, here on purpose — worth knowing, never urgent.
   if (animal.status === "boarding") return { kind: "pill", tone: "identity", label: "Boarding" };
   return undefined;
+}
+
+/**
+ * The strip on her tag in the herd grid (look K3): only what wants somebody
+ * today, or that she has left. "No pen" and "Boarding" stay off it: the group
+ * she is drawn under and the owner's band already say those.
+ */
+export function stripFor(flag: HerdFlag | undefined, onFarm: boolean): TagStrip | undefined {
+  if (flag === undefined) return undefined;
+  if (flag.kind === "safety") return { tone: "danger", label: safetyLabel(flag.level) };
+  if (flag.tone === "danger" || flag.tone === "action") {
+    return { tone: flag.tone, label: flag.label };
+  }
+  return onFarm ? undefined : { tone: "neutral", label: flag.label };
 }
 
 const DAY = 86_400_000;

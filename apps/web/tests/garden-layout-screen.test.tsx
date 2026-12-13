@@ -269,7 +269,10 @@ describe("bed geometry", () => {
 
     // Three corners is the fewest that enclose anything, and the editor says so
     // — the button is not offered until there are three.
-    expect(screen.getByRole("button", { name: "Save the bed" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save the bed" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(writes.beds).toHaveLength(0);
   });
 });

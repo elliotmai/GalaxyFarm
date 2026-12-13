@@ -1,4 +1,5 @@
 import type { Animal, Ulid } from "@galaxy-farm/core";
+import { isPet } from "@galaxy-farm/module-pets";
 
 /**
  * The bit of the URL that names an animal: her id, and nothing else.
@@ -167,6 +168,18 @@ export function horseHref(animal: Pick<Animal, "id">): string {
 }
 
 /** Narrowing helper for the display name, so a card never renders "undefined". */
+/**
+ * An animal's own page, whatever she is: the same address the Animals list
+ * opens. A bird kept by name goes to the flocks, since which flock is hers
+ * needs her placement.
+ */
+export function animalPage(animal: Animal): string {
+  if (animal.species === "cattle") return animalHref(animal);
+  if (animal.species === "horse") return horseHref(animal);
+  if (isPet(animal)) return petHref(animal);
+  return "/admin/chickens/flock";
+}
+
 export function animalTitle(animal: Pick<Animal, "name" | "tagNumber">): string {
   if (animal.name !== undefined && animal.name !== "") return animal.name;
   if (animal.tagNumber !== undefined && animal.tagNumber !== "") return `Tag ${animal.tagNumber}`;

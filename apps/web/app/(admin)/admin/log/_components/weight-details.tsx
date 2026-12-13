@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
-import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
+import { AnimalFace, Select, TextInput, faceOf, toOptions } from "@galaxy-farm/ui";
 import {
   weightRecordSchema,
   WEIGHT_CONTEXTS,
@@ -44,10 +45,16 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
     actorId,
   );
 
-  const [weights, setWeights] = useState<Readonly<Record<string, string>>>({});
+  // Kept like the other typed fields, as one line of text: a weight typed for
+  // each animal, by id, so going back to change who is picked loses nothing.
+  const [weightsText, setWeightsText] = useLogDraft("weight.values", "{}");
+  const weights = useMemo(() => typedWeights(weightsText), [weightsText]);
+  const setWeights = (
+    change: (current: Readonly<Record<string, string>>) => Record<string, string>,
+  ) => setWeightsText(JSON.stringify(change(weights)));
   const [context, setContext] = useState<WeightContext>("other");
   const [date, setDate] = useState(todayValue);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useLogDraft("weight.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -125,6 +132,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       >
         {animals.map((animal, index) => (
           <li key={animal.id} className="flex items-center gap-3 px-3.5 py-2">
+            <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
             <span className="min-w-0 flex-1 truncate font-medium text-ink">{label(animal)}</span>
             <span className="w-32 shrink-0">
               <TextInput
@@ -158,4 +166,19 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       </MoreDisclosure>
     </DetailsForm>
   );
+}
+
+/** What was typed, by animal id. Anything unreadable is nothing typed. */
+function typedWeights(text: string): Readonly<Record<string, string>> {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+    return Object.fromEntries(
+      Object.entries(value).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
 }

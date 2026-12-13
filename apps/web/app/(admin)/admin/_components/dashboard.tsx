@@ -2,46 +2,54 @@
 
 import {
   Baby,
-  CaretRight,
+  CalendarCheck,
   CloudArrowUp,
   Cow,
   Envelope,
-  ListChecks,
   Package,
+  Syringe,
+  ThermometerCold,
+  Wrench,
 } from "@phosphor-icons/react/dist/ssr";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 
 import {
   buttonClass,
-  CardGrid,
   EmptyState,
   PageBody,
   PageHeader,
-  Pill,
-  RecordCard,
-  SafetyBadge,
   SkeletonScreen,
-  StatRow,
-  Tile,
+  useToast,
 } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
-  effectiveSafetyLevel,
   frostRisk,
+  projectEvents,
+  startOfDay,
   type Forecast,
   type Animal,
   type AnimalLabel,
-  type SafetyLevel,
+  type ChoreEntry,
+  type Property,
   type WatchSettings,
   type Ulid,
   type Zone,
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
-import { expiringSoon, isExpired, type MedInventory } from "@galaxy-farm/module-cattle";
+import {
+  cattleOwingOfficialTag,
+  expiringSoon,
+  isExpired,
+  healthRecordSchema,
+  nextDose,
+  type HealthRecord,
+  type MedInventory,
+} from "@galaxy-farm/module-cattle";
+import type { ProgramEnrollment, ShowEntry } from "@galaxy-farm/module-business";
 
 import { AfterMount } from "@/lib/device-clock";
 
@@ -52,15 +60,17 @@ import {
   type CalvingWatch,
 } from "@/app/(admin)/admin/_components/calving-watch-card";
 import {
-  TickList,
+  JobList,
   useChoreSheet,
   type ChoreSheet,
   type PeopleNames,
 } from "@/app/(admin)/admin/_components/chores-card";
+import { Tally } from "@/app/_components/tally";
 import { AllClear, NeedsYou, type Need } from "@/app/(admin)/admin/_components/needs-you";
+import { officialTagNeed } from "@/app/(admin)/admin/_components/official-tag-need";
+import { showPapersNeed } from "@/app/(admin)/admin/_components/show-papers-need";
 import {
   BreedingGroupEntry,
-  breedingHead,
   breedingNeeds,
 } from "@/app/(admin)/admin/_components/breeding-group-card";
 import { useGroup } from "@/app/(admin)/admin/cattle/group/_components/use-group";
@@ -75,29 +85,47 @@ import {
 import type { OpenAskSummary } from "@/lib/customer-flow-store";
 import type { HayProjection } from "@galaxy-farm/module-feed";
 import { hayStatus, useHayProjection } from "@/lib/hay-projection";
+import { showTripsShortOfPapers } from "@/lib/show-trips";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
 import { TODAY_STORES } from "@/lib/today-stores";
+import { dueLine } from "@/lib/due-list";
+import { useMutations } from "@/lib/local/mutations";
+import { useDueList, type DueView, type PetDose } from "@/lib/use-due-list";
 import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 import { useForecast } from "@/lib/use-forecast";
+import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
+import { projectedCalendarEntries } from "@/lib/calendar";
+import {
+  ELSEWHERE,
+  jobsByPlace,
+  latePlaces,
+  leftoverTitle,
+  weekAhead,
+  type JobsByPlace,
+  type WeekDay,
+} from "@/lib/today-jobs";
+import { useCalendarSources } from "@/lib/use-calendar-sources";
+import { jumpTo } from "@/lib/jump";
 
 /**
  * The admin dashboard — "Today".
  *
- * The day's one weekly-shaped job first: how far through feeding and chores
- * the place is, on the same list the barn kiosk ticks, so somebody away from
- * the farm can see what got done and by whom. Then status by exception — a
- * cow in her window, calves to wean, a cover off a tank, a chore gone overdue
- * — and everything that is fine collapses into one green line instead of a
- * card apiece saying so. A dashboard where every card always has something on
- * it is one people stop reading.
+ * The top is short: what is left and what is done in one line, the next seven
+ * days, and a small plan with a red mark where something is late. Then status
+ * by exception ("Needs you"): a cow in her window, calves to wean, a customer
+ * to answer. Then the day's jobs under the place they happen, on the same
+ * list the barn kiosk ticks: what was left from an earlier day first and in
+ * red, finished jobs folded to one gray line. The rest of the week is listed
+ * under that.
  *
- * Everything here is derived from records rather than entered — the pen board
- * from assignments, the effective safety level from the animals standing in a
- * zone, the freeze list from which tanks lack heaters. §2: derive, don't
- * duplicate.
+ * Everything here is derived from records rather than entered: where a job
+ * happens from where its animal stands, the freeze list from which tanks lack
+ * heaters. §2: derive, don't duplicate. Who is standing where, with each
+ * place's handling level, is the Places tab (look K4); the small plan here is
+ * the way to it.
  *
  * Reads come from the device's store, so this renders at the same speed with
  * no signal as with five bars.
@@ -109,14 +137,10 @@ import { useForecast } from "@/lib/use-forecast";
  * the server cannot match (see `AfterMount`).
  */
 export function Dashboard(props: ComponentProps<typeof DashboardBody>) {
-  // Outside the mount gate, so the first paint already has the desk
-  // (catalog.css). The skeleton and the empty state sit inside it too.
   return (
-    <div data-look="catalog">
-      <AfterMount>
-        <DashboardBody {...props} />
-      </AfterMount>
-    </div>
+    <AfterMount>
+      <DashboardBody {...props} />
+    </AfterMount>
   );
 }
 
@@ -417,41 +441,69 @@ function useSettled<T>(promise: Promise<T> | undefined): T | undefined {
   return value;
 }
 
-/** How many overdue chores get a row of their own before the rest share one. */
-const LATE_ROWS = 3;
+/** How many dated reminders get a row of their own before the rest share one. */
+const DUE_ROWS = 3;
 
 /**
- * Overdue chores, each a row that is ticked where it is read (audit B1): the
- * old single row sent you to another page for chores that were on this one.
- * Un-ticking is on the list below, where the chore stays, struck through.
+ * The due list as "Needs you" rows (X-R2): service owed on a machine, papers
+ * running out, a withdrawal ending, a preg check, the nitrogen check. An alert
+ * on the semen tank comes back separately, because it leads the whole list.
+ * Medicine going out of date is on the due list too and is left to its own row.
  */
-function choreNeeds(chores: ChoreSheet): Need[] {
-  const late = chores.sheet.filter((entry) => entry.completedAt === undefined && entry.overdue);
-  const rows = late.slice(0, LATE_ROWS).map((entry): Need => ({
-    key: `chore-${entry.id}`,
-    kind: "overdue",
-    icon: ListChecks,
-    title: entry.title,
-    line: `Late · due by ${entry.dueAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`,
-    action: "Done",
-    actionLabel: `Done: ${entry.title}`,
-    onAct: () => void chores.tick(entry),
-  }));
-  const rest = late.slice(LATE_ROWS);
-  if (rest.length === 0) return rows;
+function dueNeeds(
+  due: DueView,
+  give: (dose: PetDose) => void,
+): { readonly alerts: Need[]; readonly coming: Need[] } {
+  const row = (item: DueView["items"][number]): Need => {
+    const dose = due.petDose(item);
+    return {
+      ...facts(item),
+      ...(dose === undefined
+        ? { action: "Open", actionLabel: `Open: ${item.title}`, href: due.hrefFor(item) }
+        : // A pet's medicine is logged from the row in one tap, with Undo (PETS-R7).
+          { action: "Given", actionLabel: `Given: ${item.title}`, onAct: () => give(dose) }),
+    };
+  };
+  const facts = (
+    item: DueView["items"][number],
+  ): Pick<Need, "key" | "kind" | "icon" | "title" | "line"> => ({
+    key: `due-${item.id}`,
+    kind: item.urgent || item.late ? "overdue" : "due",
+    icon:
+      item.kind === "tank_check" || item.kind === "tank_alert"
+        ? ThermometerCold
+        : item.module === "equipment"
+          ? Wrench
+          : item.kind === "preg_check_due"
+            ? CalendarCheck
+            : Syringe,
+    title: item.title,
+    line: dueLine(item),
+  });
 
-  return [
-    ...rows,
-    {
-      key: "chores",
-      kind: "overdue",
-      icon: ListChecks,
-      title: `${rest.length} more overdue`,
-      line: names(rest.map((entry) => entry.title)),
-      action: "Show",
-      href: "#today-chores",
-    },
-  ];
+  const items = due.items.filter((item) => item.kind !== "med_expiration");
+  const dated = items.filter((item) => !item.urgent);
+  const rest = dated.slice(DUE_ROWS);
+
+  return {
+    alerts: items.filter((item) => item.urgent).map(row),
+    coming: [
+      ...dated.slice(0, DUE_ROWS).map(row),
+      ...(rest.length === 0
+        ? []
+        : [
+            {
+              key: "due-more",
+              kind: rest.some((item) => item.late) ? "overdue" : "due",
+              icon: CalendarCheck,
+              title: `${rest.length} more coming due`,
+              line: names(rest.map((item) => item.title)),
+              action: "Calendar",
+              href: "/admin/calendar",
+            } satisfies Need,
+          ]),
+    ],
+  };
 }
 
 function Today({
@@ -482,7 +534,55 @@ function Today({
   // rows it adds to "Needs you" (see breeding-group-card.tsx).
   const breeding = useGroup(propertyId, actorId, undefined);
   const medicines = useRecords<MedInventory>("medInventory", { propertyId });
+  // The show string, because a shown animal is owed an official eartag at any age.
+  const enrollments = useRecords<ProgramEnrollment>("programEnrollments", { propertyId });
+  const shownIds = new Set(
+    enrollments.records
+      .filter((entry) => entry.active && entry.endedOn === undefined)
+      .map((entry) => entry.animalId),
+  );
+  // Shows in another state coming up, checked against her papers (SHOW-R23).
+  const shows = useRecords<ShowEntry>("showEntries", { propertyId });
+  const farms = useRecords<Property>("properties", { propertyId });
+  const showTrips = showTripsShortOfPapers({
+    shows: shows.records,
+    enrollments: enrollments.records,
+    animals,
+    farm: farms.records.find((entry) => entry.id === propertyId),
+    now,
+  });
   const hay = useHayProjection(propertyId, now);
+  const { show } = useToast();
+  const doses = useMutations<HealthRecord>(
+    "healthRecords",
+    "healthRecords",
+    healthRecordSchema,
+    propertyId,
+    actorId,
+  );
+  /** Rows mid-write, so a second tap on "Given" cannot log the dose twice. */
+  const giving = useRef(new Set<string>());
+  /** The dose from last time, given now. The row leaves; Undo takes the dose back. */
+  async function giveDose({ last, name }: PetDose) {
+    if (giving.current.has(last.id)) return;
+    giving.current.add(last.id);
+    const made = await doses.create(nextDose(last, new Date())).catch(() => undefined);
+    giving.current = new Set([...giving.current].filter((id) => id !== last.id));
+    if (made === undefined || !made.ok) {
+      show({ message: "That dose could not be saved. Try again.", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${name}: ${last.product ?? "dose"} given`,
+      tone: "success",
+      action: {
+        label: "Undo",
+        // crud-guard: allow-unconfirmed — the Undo on the toast for a dose just logged
+        onAct: () => void doses.remove(made.value.id, "Undone"),
+      },
+    });
+  }
+  const due = dueNeeds(useDueList(propertyId, now), (dose) => void giveDose(dose));
   const sync = useSync();
   const askSummary = useSettled(asks);
   const needsHeight = useNeedsHeight(asks !== undefined && askSummary === undefined);
@@ -491,8 +591,7 @@ function Today({
   const [focus] = useTodayFocus({ immediate: true });
 
   // Pens hold stock, not pets (§5.8). A dog with a placement behind him — a
-  // mis-drag on the property map writes one — must not put a pen "in use" or
-  // hand it his handling level on the board below.
+  // mis-drag on the property map writes one — must not file his jobs under a pen.
   const placements = penAssignments(assignments, animals);
 
   // Covers, ice and the garden are chores now, on this list and the kiosk's;
@@ -500,17 +599,22 @@ function Today({
   const jobs = chores.weather.jobs;
 
   // The order is the order of the audit's list: heats, protocol steps, requests,
-  // medicine, changes not sent, then calving, weaning and overdue chores. A row
-  // exists only when something is owed.
+  // medicine, what is coming due, changes not sent, then calving and weaning.
+  // Late chores are on the job list under this one, in red. A semen tank at risk leads all of it: nothing else on the
+  // list is lost for good by waiting. A row exists only when something is owed.
   const needs = [
+    ...due.alerts,
     ...breedingNeeds(breeding, now),
     asksNeed(askSummary),
     medicineNeed(medicines.records, now),
     hayNeed(hay),
+    ...due.coming,
     unsentNeed(sync),
     calvingNeed(calving),
     weaningNeed(weaning, propertyId, actorId),
-    ...choreNeeds(chores),
+    showPapersNeed(showTrips, label),
+    // Last: owed before she next crosses a state line, not today.
+    officialTagNeed(cattleOwingOfficialTag(animals, now, shownIds), label),
   ].filter((need): need is Need => need !== undefined);
 
   // With nothing owed, one small line says what was checked. Covers are named
@@ -521,29 +625,50 @@ function Today({
     "requests",
     "medicine",
     "hay",
+    "due dates",
     "changes",
     "calving",
     "weaning",
+    "show papers",
+    "official eartags",
     coversFine(jobs),
   ].filter((part): part is string => part !== undefined);
-  const allClear = `Nothing needs you. Checked ${listed(checked)}.`;
+  const lateCount = chores.sheet.filter(
+    (entry) => entry.completedAt === undefined && (entry.overdue || entry.carriedOver),
+  ).length;
+  // Late jobs are on the job list and not in this one, so with one late the
+  // line must not say that nothing is owed.
+  const allClear = `Nothing ${lateCount === 0 ? "" : "else "}needs you. Checked ${listed(checked)}.`;
 
   const weather = weatherFact(calving.forecast, calving.settings, chores.weather, now);
-  // The masthead's figures, each from a real count; a figure with no source is left out.
-  const lateChores = chores.sheet.filter(
-    (entry) => entry.completedAt === undefined && entry.overdue,
-  ).length;
-  const headInGroup = breedingHead(breeding, now);
-  const figures: Figure[] = [
-    chores.progress.total === 0
-      ? undefined
-      : {
-          value: chores.progress.done,
-          caption: `of ${chores.progress.total} done`,
+  // The day's jobs, cut by the place they happen; the plan marks where one is late.
+  const places = { zones, animals, assignments: placements, rounds: chores.rounds };
+  const byPlace = jobsByPlace(chores.sheet, places);
+  const marks = latePlaces(byPlace, places);
+
+  // The next seven days, from the same reads the calendar draws. Held to the
+  // day, so a tick on the list does not work the week out again.
+  const calendar = useCalendarSources(propertyId);
+  const dayStart = startOfDay(now).getTime();
+  const week = useMemo(() => {
+    const from = new Date(dayStart);
+    return weekAhead(
+      projectEvents(
+        {
+          manual: calendar.events,
+          projected: projectedCalendarEntries(calendar.sources, {
+            from,
+            days: WEEK_DAYS,
+            now: from,
+          }),
         },
-    { value: lateChores, caption: "running late", late: true },
-    headInGroup === undefined ? undefined : { value: headInGroup, caption: "in the group" },
-  ].filter((figure): figure is Figure => figure !== undefined);
+        { from, to: addCalendarDays(from, WEEK_DAYS) },
+      ),
+      from,
+      WEEK_DAYS,
+    );
+  }, [calendar.events, calendar.sources, dayStart]);
+
   const date = now.toLocaleDateString("en-US", {
     weekday: "short",
     day: "numeric",
@@ -557,7 +682,8 @@ function Today({
     title: `Today on the farm · ${date}`,
     lines: [
       weather === undefined ? undefined : `Weather: ${weather}`,
-      ...needs.map((need) => `${need.title}${need.line === "" ? "" : ` — ${need.line}`}`),
+      ...needs.map((need) => `${need.title}${need.line === "" ? "" : `: ${need.line}`}`),
+      lateCount === 0 ? undefined : `Late: ${lateCount} ${lateCount === 1 ? "job" : "jobs"}`,
       chores.sheet.length === 0
         ? undefined
         : `Chores: ${chores.sheet.length - open.length} of ${chores.sheet.length} done`,
@@ -571,9 +697,23 @@ function Today({
     ],
   });
 
+  // While a group runs, whoever runs the breeding sees it before the chores;
+  // everybody else has it under them.
+  const group = <BreedingGroupEntry breeding={breeding} />;
+
   return (
     <PageBody>
-      <TodayHeader now={now} weather={weather} figures={figures} />
+      <TodayTop
+        now={now}
+        weather={weather}
+        done={chores.progress.done}
+        total={chores.progress.total}
+        left={open.length}
+        late={lateCount}
+        week={week}
+        zones={zones}
+        marks={marks}
+      />
 
       <div style={{ minHeight: needsHeight.held }}>
         <div ref={needsHeight.inner}>
@@ -581,112 +721,198 @@ function Today({
         </div>
       </div>
 
-      <BreedingGroupEntry breeding={breeding} />
-
+      {focus === "business" ? group : null}
       {focus === "business" && office !== undefined ? <TodayOffice notes={office} open /> : null}
 
-      {chores.progress.total === 0 ? null : (
-        <ChoresBlock
-          chores={chores}
-          animals={animals}
-          label={label}
-          zones={zones}
-          actorId={actorId}
-          names={peopleNamesPromise}
-        />
-      )}
+      <JobsBlock
+        jobs={byPlace}
+        chores={chores}
+        animals={animals}
+        zones={zones}
+        label={label}
+        actorId={actorId}
+        names={peopleNamesPromise}
+        now={now}
+      />
 
+      {focus === "business" ? null : group}
       {focus !== "business" && office !== undefined ? (
         <TodayOffice notes={office} open={false} />
       ) : null}
 
-      <AroundThePlace zones={zones} animals={animals} placements={placements} label={label} />
+      <WeekList week={week} />
     </PageBody>
   );
 }
 
+/** How many days the strip across the top and the list under the jobs cover, today included. */
+const WEEK_DAYS = 7;
+
 /**
- * Feeding and chores: one count and one meter for the day, then the two lists
- * the barn kiosk ticks, side by side on a laptop and stacked on a phone with
- * feeding first (flex-wrap, so it breaks wherever the column is too narrow).
+ * The day's jobs under the place they happen (lib/today-jobs.ts), on the same
+ * sheet the barn kiosk ticks. What was left from an earlier day leads, in red.
+ * Two columns of places on a laptop, one on a phone.
  */
-function ChoresBlock({
+function JobsBlock({
+  jobs,
   chores,
   animals,
   zones,
+  label,
   actorId,
   names,
-  label,
+  now,
 }: {
+  readonly jobs: JobsByPlace;
   readonly chores: ChoreSheet;
   readonly animals: readonly Animal[];
   readonly zones: readonly Zone[];
+  readonly label: AnimalLabel;
   readonly actorId: Ulid;
   readonly names: Promise<PeopleNames> | undefined;
-  readonly label: AnimalLabel;
+  readonly now: Date;
 }) {
-  const { done, total } = chores.progress;
-  const share = total === 0 ? 0 : done / total;
-  const open = (entries: ChoreSheet["sheet"]) =>
-    entries.some((entry) => entry.completedAt === undefined);
-  // The list with work left comes first; a finished one folds to a line under it (audit B1).
-  const lists = [
-    {
-      id: "today-feeding",
-      title: "Feeding",
-      entries: chores.feeding,
-      action: { href: "/admin/feed", label: "Feed" },
-    },
-    {
-      id: "today-chores-list",
-      title: "Chores",
-      entries: chores.chores,
-      action: { href: "/admin/chores", label: "All chores" },
-    },
-  ]
-    .filter((list) => list.entries.length > 0)
-    .sort((a, b) => Number(open(b.entries)) - Number(open(a.entries)));
+  const animalName = (entry: ChoreEntry) => {
+    const animal = animals.find((candidate) => candidate.id === entry.animalId);
+    return animal === undefined ? undefined : label(animal);
+  };
+  const zoneName = (entry: ChoreEntry) => zones.find((zone) => zone.id === entry.zoneId)?.name;
+  // Under a place's own heading a row says only which animal; anywhere else it says where too.
+  const anywhere = (entry: ChoreEntry) => animalName(entry) ?? zoneName(entry);
+  const leftoverWhere = (entry: ChoreEntry) =>
+    [anywhere(entry), `from ${entry.dueAt.toLocaleDateString("en-US", { weekday: "long" })}`]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
-    <section aria-labelledby="today-chores" className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="today-chores" className="gf-label look-sec">
-            Today's list
-          </h2>
-          <span className="text-sm text-muted [font-variant-numeric:tabular-nums]">
-            {done} of {total} done
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Feeding and chores done today"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={done}
-          className="h-2 overflow-hidden rounded-full bg-rule"
+    <section
+      id="today-jobs"
+      aria-labelledby="today-jobs-title"
+      className="flex min-w-0 scroll-mt-20 flex-col gap-4"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-jobs-title" className="font-heading text-lg font-bold text-ink">
+          Jobs
+        </h2>
+        <Link
+          href="/admin/chores"
+          className="-my-3 inline-flex min-h-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
         >
-          <div
-            className="h-full rounded-full bg-action transition-[width] duration-500 ease-out"
-            style={{ width: `${Math.round(share * 100)}%` }}
-          />
-        </div>
+          All chores
+        </Link>
       </div>
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-        {lists.map((list) => (
-          <div key={list.id} className="min-w-0 flex-[1_1_320px]">
-            <TickList
-              {...list}
-              chores={chores}
-              animals={animals}
-              zones={zones}
-              actorId={actorId}
-              names={names}
-              label={label}
-            />
-          </div>
+
+      {chores.progress.total === 0 ? (
+        <p className="m-0 text-density text-muted">
+          Nothing is on today&apos;s list. Chores you add, and feeding from the feed plans, show
+          here under the place they happen.
+        </p>
+      ) : null}
+
+      <JobList
+        id="today-leftover"
+        title={leftoverTitle(jobs.leftover, now)}
+        tone="late"
+        open={jobs.leftover}
+        done={[]}
+        chores={chores}
+        where={leftoverWhere}
+        stopWhere={anywhere}
+        actorId={actorId}
+        names={names}
+      />
+
+      <div className="grid min-w-0 items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+        {jobs.places.map((place) => (
+          <JobList
+            key={place.key}
+            id={`today-place-${place.key}`}
+            title={place.name}
+            open={place.open}
+            done={place.done}
+            chores={chores}
+            where={place.key === ELSEWHERE ? anywhere : animalName}
+            stopWhere={anywhere}
+            actorId={actorId}
+            names={names}
+          />
         ))}
       </div>
+    </section>
+  );
+}
+
+/** "Tomorrow", then the weekday and the date. */
+function weekDayName(day: WeekDay, index: number): string {
+  if (index === 0) return "Today";
+  if (index === 1) return "Tomorrow";
+  return day.date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+
+/** A window says where it ends; an appointment says its time; an all-day thing says nothing more. */
+function weekFact(entry: WeekDay["entries"][number]): string | undefined {
+  const parts = [
+    entry.endAt !== undefined && entry.endAt > entry.at
+      ? `through ${entry.endAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : entry.allDay
+        ? undefined
+        : entry.at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
+    entry.detail,
+  ].filter((part): part is string => part !== undefined && part !== "");
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+/**
+ * The rest of the week, under today: each coming day that has something on
+ * it, from the calendar's own reads. A day with nothing on it has no row; the
+ * strip across the top already shows it as a quiet day.
+ */
+function WeekList({ week }: { readonly week: readonly WeekDay[] }) {
+  const days = week
+    .map((day, index) => ({ day, index }))
+    .filter(({ day }) => day.entries.length > 0);
+
+  return (
+    <section aria-labelledby="today-week" className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-week" className="font-heading text-lg font-bold text-ink">
+          This week
+        </h2>
+        <Link
+          href="/admin/calendar"
+          className="-my-3 inline-flex min-h-target items-center py-3 text-sm font-medium text-action underline-offset-2 hover:underline"
+        >
+          Calendar
+        </Link>
+      </div>
+      {days.length === 0 ? (
+        <p className="m-0 text-density text-muted">Nothing else is on the calendar this week.</p>
+      ) : (
+        <div className="grid min-w-0 items-start gap-x-6 gap-y-3 lg:grid-cols-2">
+          {days.map(({ day, index }) => (
+            <div
+              key={day.key}
+              id={`week-${day.key}`}
+              className="flex min-w-0 scroll-mt-20 flex-col gap-1.5"
+            >
+              <h3 className="text-sm font-semibold text-muted">{weekDayName(day, index)}</h3>
+              <ul className="divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+                {day.entries.map((entry) => {
+                  const fact = weekFact(entry);
+                  return (
+                    <li key={entry.id} className="flex min-h-12 flex-col justify-center px-4 py-2">
+                      <span className="text-density text-ink">{entry.title}</span>
+                      {fact === undefined ? null : (
+                        <span className="text-sm text-muted">{fact}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -695,8 +921,12 @@ function ChoresBlock({
 function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefined {
   const flagged = expiringSoon(items, now, 30);
   if (flagged.length === 0) return undefined;
-  const expired = flagged.filter((item) => isExpired(item, now)).length;
-  const products = [...new Set(flagged.map((item) => item.product))];
+  const outOfDate = flagged.filter((item) => isExpired(item, now));
+  const expired = outOfDate.length;
+  // The line names what the title counts: products (two lots of one are one
+  // name), and only the expired ones when any are.
+  const products = [...new Set((expired > 0 ? outOfDate : flagged).map((item) => item.product))];
+  const count = products.length;
 
   return {
     key: "medicine",
@@ -704,12 +934,12 @@ function medicineNeed(items: readonly MedInventory[], now: Date): Need | undefin
     icon: Package,
     title:
       expired > 0
-        ? expired === 1
+        ? count === 1
           ? "Medicine out of date"
-          : `${expired} medicines out of date`
-        : flagged.length === 1
+          : `${count} medicines out of date`
+        : count === 1
           ? "Medicine expiring soon"
-          : `${flagged.length} medicines expiring soon`,
+          : `${count} medicines expiring soon`,
     line: names(products),
     action: "Check",
     href: "/admin/cattle/supplies",
@@ -762,231 +992,175 @@ function unsentNeed(sync: ReturnType<typeof useSync>): Need | undefined {
   return undefined;
 }
 
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 5) return "Late night";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 /**
- * The top of Today: the greeting on one line, the date and the weather under
- * it in small type. `data-title` keeps "Today" as the page's name for the back
- * link and for sharing, so the heading can say hello.
+ * The top of Today, kept short so the jobs start on the first screen of a
+ * phone: the name and the date on one line, what is left and what is done on
+ * the next, the coming seven days, and a small plan of the place.
+ *
+ * The weather lands after the first paint, so its line is there (and as tall)
+ * from the start and nothing under it moves when it arrives.
  */
-interface Figure {
-  readonly value: number;
-  readonly caption: string;
-  /** Red only above zero: a count of late work, read with its caption, never by colour alone. */
-  readonly late?: boolean;
-}
-
-function TodayHeader({
+function TodayTop({
   now,
   weather,
-  figures,
+  done,
+  total,
+  left,
+  late,
+  week,
+  zones,
+  marks,
 }: {
   readonly now: Date;
   readonly weather: string | undefined;
-  readonly figures: readonly Figure[];
+  readonly done: number;
+  readonly total: number;
+  readonly left: number;
+  readonly late: number;
+  readonly week: readonly WeekDay[];
+  readonly zones: readonly Zone[];
+  readonly marks: ReadonlyMap<Ulid, number>;
 }) {
-  const date = now.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-  // The weather lands after the first paint, so it has a line of its own that
-  // is there (and as tall) from the start: the cover does not grow under the reader.
-  // The greeting is hidden on a phone (catalog.css), where the band has no room for it.
+  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const plan = hasPlan(zones);
+
   return (
-    <div>
-      <header className="look-cover">
-        <h1 data-title="Today" className="look-title">
+    <header className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h1 data-title="Today" className="text-ink">
           Today
         </h1>
-        <div className="look-dek">
-          <p className="m-0">
-            <span className="look-greeting">{`${greeting(now)} · `}</span>
-            {date}
-          </p>
-          <p className="look-weather m-0">{weather}</p>
+        <p className="m-0 text-density text-muted">{date}</p>
+        <p className="m-0 min-h-5 basis-full text-sm text-muted">{weather}</p>
+      </div>
+
+      <div className={`grid min-w-0 gap-3 ${plan ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <Tally done={done} total={total} left={left} late={late} />
+          <WeekStrip week={week} left={left} />
         </div>
-        <div className="look-rule-double" />
-      </header>
-      <div
-        className="look-sheet look-figures"
-        style={{ "--look-figures": figures.length } as CSSProperties}
-      >
-        {figures.map((figure) => (
-          <div key={figure.caption} className="look-figure">
-            <span
-              className={`look-figure-num${figure.late === true && figure.value > 0 ? " is-late" : ""}`}
-            >
-              {figure.value}
-            </span>
-            <span className="look-figure-cap">{figure.caption}</span>
-          </div>
-        ))}
+        {plan ? <PlanCard zones={zones} marks={marks} late={late} /> : null}
       </div>
-    </div>
+    </header>
+  );
+}
+
+/** Up to three dots: one thing, two things, three or more. */
+function Dots({ count }: { readonly count: number }) {
+  return (
+    <span aria-hidden className="flex h-1.5 items-center gap-0.5">
+      {Array.from({ length: Math.min(count, 3) }, (_, index) => (
+        <span key={index} className="h-1.5 w-1.5 rounded-full bg-current" />
+      ))}
+    </span>
   );
 }
 
 /**
- * Standing facts, folded shut at the foot of the page.
- *
- * Not today's work, so not on today's screen unless asked for: the counts
- * somebody repeats on the phone and who is standing in which pen. Kept as one
- * quiet fold rather than dropped, because nothing else in the app puts the
- * pen board's effective safety levels side by side.
+ * The next seven days across the top. Today is the filled one and goes to the
+ * jobs; a coming day with something on it goes to that day in the list under
+ * the jobs; a quiet day is not a link, since it has nowhere to go.
  */
-function AroundThePlace({
-  zones,
-  animals,
-  placements,
-  label,
-}: {
-  readonly zones: readonly Zone[];
-  readonly animals: readonly Animal[];
-  readonly placements: readonly ZoneAssignment[];
-  readonly label: AnimalLabel;
-}) {
-  const inUse = new Set(placements.filter((a) => a.periodTo === undefined).map((a) => a.zoneId))
-    .size;
+function WeekStrip({ week, left }: { readonly week: readonly WeekDay[]; readonly left: number }) {
+  const cell = "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-density";
 
   return (
-    <details className="group rounded-density border border-rule bg-panel look-sheet look-fold-sheet">
-      <summary className="flex min-h-target cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden look-sec look-sec-fold">
-        <span className="flex items-center gap-2 font-semibold text-ink">
-          <CaretRight
-            aria-hidden
-            size={16}
-            weight="bold"
-            className="text-muted transition-transform group-open:rotate-90"
-          />
-          Around the place
-        </span>
-        <span className="text-sm text-muted">{inUse} in use</span>
-      </summary>
+    <nav aria-label="The next seven days">
+      <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0">
+        {week.map((day, index) => {
+          const weekday = day.date.toLocaleDateString("en-US", { weekday: "short" });
+          const count = index === 0 ? left + day.entries.length : day.entries.length;
+          const things =
+            count === 0
+              ? index === 0
+                ? "nothing left"
+                : "nothing on"
+              : `${count} ${count === 1 ? "thing" : "things"}`;
+          const face = (
+            <>
+              <span className="text-xs">{weekday}</span>
+              <span className="font-heading text-lg font-bold leading-none [font-variant-numeric:tabular-nums]">
+                {day.date.getDate()}
+              </span>
+              <Dots count={count} />
+            </>
+          );
 
-      <div className="flex flex-col gap-density border-t border-rule p-density">
-        <StatRow>
-          {/*
-            Cattle, not every animal on the place. One Animal model serves every
-            species (§2), so the unfiltered list is the herd plus the flock, the
-            dogs and the horses — and a tile labeled "Cattle" that counts the
-            hens is wrong in the quietest possible way.
-          */}
-          <Tile
-            label="Cattle"
-            value={animals.filter((a) => a.species === "cattle" && a.status === "active").length}
-            tone="identity"
-          />
-          <Tile
-            label="Pens in use"
-            value={inUse}
-            hint={`of ${zones.filter((z) => z.active).length} active`}
-          />
-          <Tile label="Zones resting" value={zones.filter((z) => z.resting).length} tone="calm" />
-        </StatRow>
-
-        <PenBoard zones={zones} animals={animals} assignments={placements} label={label} />
-      </div>
-    </details>
-  );
-}
-
-interface PenRow {
-  readonly zone: Zone;
-  readonly occupants: readonly Animal[];
-  readonly safety: SafetyLevel;
-}
-
-/**
- * Who is where, and how careful to be.
- *
- * Cards rather than a table (§8). A table is the right shape for comparing
- * forty rows on one number; this is nine pens where the question is "what is
- * in this one and do I need to be careful", which is three facts about each
- * and no comparison at all. The accent edge carries the safety level, so a pen
- * holding a fresh cow is findable by color before anybody reads a word.
- *
- * The safety shown is the *effective* level — the higher of the zone's own
- * baseline and whatever is standing in it. A quiet pen holding a fresh cow is
- * not a quiet pen, and a board that showed the baseline would say it was.
- */
-function PenBoard({
-  zones,
-  animals,
-  assignments,
-  label,
-}: {
-  readonly zones: readonly Zone[];
-  readonly animals: readonly Animal[];
-  readonly assignments: readonly ZoneAssignment[];
-  readonly label: AnimalLabel;
-}) {
-  const byId = new Map(animals.map((animal) => [animal.id, animal]));
-
-  const rows: PenRow[] = zones
-    // An area is not a place — it is North, holding four pens — so it must not
-    // sit on the board as an empty card among them. Same reason
-    // `working_facility` exists: the board is what is standing where, and a
-    // row nothing can stand in is a row that trains people to skim it.
-    .filter((zone) => zone.active && zone.type !== "area")
-    .map((zone) => {
-      // The open assignment is the current one — a closed period is history,
-      // and history is never overwritten (§5.1).
-      const occupants = assignments
-        .filter((a) => a.zoneId === zone.id && a.periodTo === undefined)
-        .map((a) => byId.get(a.animalId))
-        .filter((animal): animal is Animal => animal !== undefined);
-
-      return {
-        zone,
-        occupants,
-        safety: effectiveSafetyLevel(
-          zone.baselineSafetyLevel,
-          occupants.map((animal) => animal.safetyLevel),
-        ),
-      };
-    });
-
-  return (
-    <CardGrid columns={3}>
-      {rows.map((row) => {
-        const raised = row.safety > row.zone.baselineSafetyLevel;
-
-        return (
-          <RecordCard
-            key={row.zone.id}
-            title={row.zone.name}
-            subtitle={row.zone.resting ? "Resting" : row.zone.indoor ? "Indoor" : undefined}
-            // Level 3 and up is the point at which somebody should not walk
-            // in without thinking, so that is where the card turns.
-            tone={row.safety >= 4 ? "danger" : row.safety >= 3 ? "identity" : "calm"}
-            actions={
-              <SafetyBadge
-                level={row.safety}
-                size="default"
-                {...(raised ? { raisedBy: row.occupants.map((a) => label(a)).join(", ") } : {})}
-              />
-            }
-            meta={
-              row.occupants.length === 0 ? (
-                <Pill>Empty</Pill>
+          return (
+            <li key={day.key} className="min-w-0">
+              {index === 0 ? (
+                <a
+                  href="#today-jobs"
+                  onClick={jumpTo}
+                  aria-current="date"
+                  aria-label={`Today, ${weekday} ${day.date.getDate()}: ${things}`}
+                  className={`${cell} bg-action text-action-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action`}
+                >
+                  {face}
+                </a>
+              ) : count === 0 ? (
+                // Not a link, so the words are in the cell: a label on a plain span is not read out.
+                <span className={`${cell} text-muted`}>
+                  {face}
+                  <span className="sr-only">{things}</span>
+                </span>
               ) : (
-                row.occupants.map((animal) => (
-                  <Pill key={animal.id} tone={animal.safetyLevel >= 3 ? "danger" : "neutral"}>
-                    {label(animal)}
-                  </Pill>
-                ))
-              )
-            }
-          />
-        );
-      })}
-    </CardGrid>
+                <a
+                  href={`#week-${day.key}`}
+                  onClick={jumpTo}
+                  aria-label={`${weekday} ${day.date.getDate()}: ${things}`}
+                  className={`${cell} border border-rule bg-panel text-ink hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action`}
+                >
+                  {face}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The small plan, with a red mark and its count where something is late. Opens the full plan. */
+function PlanCard({
+  zones,
+  marks,
+  late: lateJobs,
+}: {
+  readonly zones: readonly Zone[];
+  readonly marks: ReadonlyMap<Ulid, number>;
+  /** Every late job, marked on the plan or not. */
+  readonly late: number;
+}) {
+  const late = zones.filter((zone) => marks.has(zone.id)).map((zone) => zone.name);
+  // A late job with no one place has no mark, so no mark is not "nothing late".
+  const caption =
+    late.length > 0
+      ? `Late at ${listed(late)}`
+      : lateJobs === 0
+        ? "Nothing late on the place"
+        : "Open the plan";
+
+  return (
+    <Link
+      href="/admin/farm"
+      className="flex min-w-0 items-stretch overflow-hidden rounded-density border border-rule bg-panel hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:flex-col"
+    >
+      {/* Beside its words on a phone, so the plan costs one short row; over them on a laptop. */}
+      <PlacePlan
+        zones={zones}
+        marks={marks}
+        label="Plan of the place"
+        className="h-20 min-w-0 flex-1 lg:h-auto lg:min-h-24"
+      />
+      <span
+        className={`flex w-32 shrink-0 items-center border-l border-rule px-3 text-sm lg:w-auto lg:border-l-0 lg:border-t lg:py-1.5 ${
+          late.length === 0 ? "text-muted" : "font-semibold text-danger"
+        }`}
+      >
+        {caption}
+      </span>
+    </Link>
   );
 }

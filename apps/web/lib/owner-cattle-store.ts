@@ -2,9 +2,11 @@ import {
   animalSchema,
   encodeUlid,
   herdClash,
+  taggedForOwner,
   type Animal,
   type SafetyLevel,
   type Sex,
+  type TaggedAnimal,
   type Ulid,
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
@@ -67,6 +69,8 @@ export interface OwnerCow {
   readonly id: Ulid;
   readonly tag: string;
   readonly name?: string | undefined;
+  /** What her card is drawn from: her tags, her coat, and how she is called. */
+  readonly mark: TaggedAnimal;
   readonly color?: string | undefined;
   readonly identification?: string | undefined;
   readonly breed?: string | undefined;
@@ -273,6 +277,7 @@ export async function ownerCows(
         id: cow.id,
         tag: tagOf(cow),
         name: cow.name,
+        mark: { ...taggedForOwner(cow), color: cow.color ?? profile?.color },
         color: cow.color ?? profile?.color,
         identification: cow.marks ?? profile?.markings,
         breed: cow.breed ?? profile?.breed?.join(", "),

@@ -53,27 +53,36 @@ export function SeedsScreen({
   const [tab, setTab] = useState("catalog");
 
   const now = new Date();
-  const stale = seed.filter((entry) => isStaleSeed(entry, now));
+  // Counted by plant, as the box lists them (GARDEN-R22).
+  const stale = new Set(
+    seed
+      .filter((entry) => entry.quantity !== 0 && isStaleSeed(entry, now))
+      .map((entry) => entry.varietyId),
+  );
   const withSeed = new Set(seed.map((entry) => entry.varietyId));
   // What four tiles used to say, as facts beside the title — kept short, so
   // a big seed box does not push the line past a fact into an explanation.
+  // Counted as the list counts them: every plant, and a crop with none under it.
+  const ideas =
+    varieties.length +
+    crops.filter((crop) => !varieties.some((variety) => variety.cropId === crop.id)).length;
   const facts =
-    varieties.length === 0
+    ideas === 0
       ? "Jot down anything you might grow — no seeds needed"
       : [
-          `${varieties.length} idea${varieties.length === 1 ? "" : "s"}`,
+          `${ideas} idea${ideas === 1 ? "" : "s"}`,
           withSeed.size === 0 ? "no seeds yet" : `seeds for ${withSeed.size}`,
         ].join(" · ");
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Garden" title="What to grow" subtitle={facts} />
+      <PageHeader eyebrow="Garden" title="Seeds" subtitle={facts} />
 
       {/* The stale count earns its line everywhere but the box, which says
           it again with the packets beside it. */}
-      {stale.length === 0 || tab === "box" ? null : (
+      {stale.size === 0 || tab === "box" ? null : (
         <StatusLine tone="danger">
-          {stale.length} worth a germination test.{" "}
+          {stale.size} worth a germination test.{" "}
           <button
             type="button"
             onClick={() => setTab("box")}
@@ -85,7 +94,7 @@ export function SeedsScreen({
       )}
 
       <Tabs
-        label="What to grow"
+        label="Seeds"
         activeTab={tab}
         onTabChange={setTab}
         tabs={[

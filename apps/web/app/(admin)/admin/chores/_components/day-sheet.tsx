@@ -39,7 +39,7 @@ import {
   type Zone,
 } from "@galaxy-farm/core";
 
-import { describeRecurrence, toggleChore } from "@/lib/chores";
+import { describeRecurrence, tickToast, toggleChore } from "@/lib/chores";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 import { roundTargets, type FeedingRound } from "@/lib/feeding-rounds";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
@@ -208,7 +208,9 @@ export function DaySheet({
       try {
         // The whole round: every pen still open, or all of them back to open.
         let failed = false;
-        for (const stop of roundTargets(round).stops) {
+        const { stops, done } = roundTargets(round);
+        const written = [];
+        for (const stop of stops) {
           const result = await toggleChore(tasks, {
             entry: stop,
             template: undefined,
@@ -216,9 +218,12 @@ export function DaySheet({
             at: new Date(),
             actorId,
           });
-          if (!result.ok) failed = true;
+          if (result.ok) written.push({ entry: stop, task: result.value });
+          else failed = true;
         }
         if (failed) show({ message: "Could not change all of that feeding", tone: "danger" });
+        // Undo puts back the pens this tap changed, and no others.
+        else show(tickToast(tasks, entry.title, done, written));
       } finally {
         setBusy(undefined);
       }
@@ -241,8 +246,14 @@ export function DaySheet({
       }
       // Ticking off today's egg round opens the egg count. Another day's is
       // catching up the record, not a basket in hand, so it opens nothing.
-      if (dayKey(date) === dayKey(new Date())) {
-        eggHandoff(entry, entry.completedAt !== undefined);
+      const handed =
+        dayKey(date) === dayKey(new Date()) && eggHandoff(entry, entry.completedAt !== undefined);
+      if (!handed) {
+        show(
+          tickToast(tasks, entry.title, entry.completedAt === undefined, [
+            { entry, task: result.value },
+          ]),
+        );
       }
     } finally {
       setBusy(undefined);

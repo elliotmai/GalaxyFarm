@@ -290,6 +290,29 @@ export function startFrom(
   return { kind, animalIds: ids, step: ids.length > 0 ? 3 : 2 };
 }
 
+/**
+ * Where the flow stands, from the address. `step` is the one the address
+ * carries (absent means "as startFrom says"). An address that makes no sense is
+ * repaired to the step before it, never trusted: a step with no kind is step 1,
+ * and step 3 for a kind that needs animals with nobody picked is step 2.
+ */
+export function addressStart(
+  params: {
+    readonly kind: string | null;
+    readonly animals: string | null;
+    readonly step: string | null;
+  },
+  animals: readonly Animal[],
+): LogStart {
+  const start = startFrom(params, animals);
+  const asked = params.step === null ? undefined : Number(params.step);
+  if (asked === undefined || ![1, 2, 3].includes(asked)) return start;
+  if (start.kind === undefined || asked === 1) return { ...start, step: 1 };
+  if (!needsAnimals(start.kind)) return { ...start, step: 3 };
+  if (asked === 2) return { ...start, step: 2 };
+  return { ...start, step: start.animalIds.length > 0 ? 3 : 2 };
+}
+
 export function plural(count: number, noun: string, many = `${noun}s`): string {
   return `${count} ${count === 1 ? noun : many}`;
 }
@@ -321,22 +344,28 @@ export function returnTo(from: string | null | undefined): string {
  * page means *that* coop's basket. It is a separate parameter rather than one
  * more id in `animals`, because a flock is not an `Animal` and the who step
  * would quietly drop it.
+ *
+ * `to` is the place a move starts with picked: "Move animals in" on an empty
+ * pasture's page means into that pasture.
  */
 export function logHref({
   kind,
   animals = [],
   flock,
+  to,
   from,
 }: {
   readonly kind?: LogKind;
   readonly animals?: readonly Ulid[];
   readonly flock?: Ulid | undefined;
+  readonly to?: Ulid | undefined;
   readonly from?: string | null;
 }): string {
   const query = [
     kind === undefined ? undefined : `kind=${kind}`,
     animals.length === 0 ? undefined : `animals=${animals.join(",")}`,
     flock === undefined ? undefined : `flock=${flock}`,
+    to === undefined ? undefined : `to=${to}`,
     returnTo(from) === LOG_HOME ? undefined : `from=${encodeURIComponent(returnTo(from))}`,
   ].filter((part) => part !== undefined);
   return query.length === 0 ? "/admin/log" : `/admin/log?${query.join("&")}`;

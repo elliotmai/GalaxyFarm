@@ -24,11 +24,16 @@ import {
 export const BREEDING_METHODS = ["AI", "natural", "ET"] as const;
 export type BreedingMethod = (typeof BREEDING_METHODS)[number];
 
-export const PREG_CHECK_METHODS = ["palpation", "ultrasound", "blood", "visual"] as const;
+/** The farm's three (question 6): no "visual", which read a cow far too late to act on. */
+export const PREG_CHECK_METHODS = ["palpation", "ultrasound", "blood"] as const;
 export type PregCheckMethod = (typeof PREG_CHECK_METHODS)[number];
 
 export const PREG_CHECK_RESULTS = ["open", "bred", "recheck"] as const;
 export type PregCheckResult = (typeof PREG_CHECK_RESULTS)[number];
+
+/** What is to become of a cow that came back open (CATTLE-R14). Kept on her check. */
+export const OPEN_COW_DECISIONS = ["rebreed", "cull"] as const;
+export type OpenCowDecision = (typeof OPEN_COW_DECISIONS)[number];
 
 /**
  * §12 decision 2: a flat 283 days for every breed, editable in settings.
@@ -58,6 +63,8 @@ export interface PregCheck {
   readonly result: PregCheckResult;
   readonly method: PregCheckMethod;
   readonly notes?: string | undefined;
+  /** Only on an open result: re-breed her or cull her. Unset is undecided. */
+  readonly decision?: OpenCowDecision | undefined;
 }
 
 export interface BreedingRecord extends BaseRecord {
@@ -82,6 +89,13 @@ export interface BreedingRecord extends BaseRecord {
   /** Donor dam and embryo identifier, for `ET`. */
   readonly embryoDonorId?: Ulid | undefined;
   readonly embryoCode?: string | undefined;
+  /**
+   * The embryo out of a flush on file (`FlushEmbryo.id`).
+   *
+   * The link is kept here and nowhere else: an embryo is in a cow because a
+   * service says so, and deleting the service puts it back in the tank.
+   */
+  readonly embryoId?: string | undefined;
   readonly date: Date;
   /** Contact — the AI technician or vet who bred her. */
   readonly technicianId?: Ulid | undefined;
@@ -138,8 +152,14 @@ export function sireUnknown(
 export const pregCheckSchema = z.object({
   date: z.coerce.date(),
   result: z.enum(PREG_CHECK_RESULTS),
-  method: z.enum(PREG_CHECK_METHODS),
+  // A check stored as "visual" before it was dropped still reads, as the
+  // nearest the farm uses: the cow was looked at by hand, late.
+  method: z.preprocess(
+    (value) => (value === "visual" ? "palpation" : value),
+    z.enum(PREG_CHECK_METHODS),
+  ),
   notes: z.string().max(2000).optional(),
+  decision: z.enum(OPEN_COW_DECISIONS).optional(),
 });
 
 export const breedingRecordSchema = baseRecordSchema
@@ -152,6 +172,7 @@ export const breedingRecordSchema = baseRecordSchema
     sireName: z.string().min(1, "Name the sire, or leave it out").max(160).optional(),
     embryoDonorId: ulidSchema.optional(),
     embryoCode: z.string().max(80).optional(),
+    embryoId: z.string().min(1).max(40).optional(),
     date: z.coerce.date(),
     technicianId: ulidSchema.optional(),
     syncProtocolId: ulidSchema.optional(),
@@ -222,23 +243,59 @@ export function daysBred(record: Pick<BreedingRecord, "date">, now: Date): numbe
  * When to check her.
  *
  * Thirty days for blood, thirty-five for ultrasound, forty-five for palpation —
- * the earliest each method is reliable. Checking too early reads open on a
- * bred cow, which is the expensive direction of the mistake: she gets sold or
+ * the earliest each method is reliable, until the farm sets its vet's days in
+ * Settings, which then win (AI-R10). Checking too early reads open on a bred
+ * cow, which is the expensive direction of the mistake: she gets sold or
  * re-bred.
  */
 export const PREG_CHECK_EARLIEST_DAYS: Readonly<Record<PregCheckMethod, number>> = {
   blood: 30,
   ultrasound: 35,
   palpation: 45,
-  visual: 150,
+};
+
+/** How this farm checks, and the day each way can first be read (from Settings). */
+export interface PregCheckPlan {
+  readonly method: PregCheckMethod;
+  readonly days: Readonly<Record<PregCheckMethod, number>>;
+}
+
+export const DEFAULT_PREG_CHECK_PLAN: PregCheckPlan = {
+  method: "ultrasound",
+  days: PREG_CHECK_EARLIEST_DAYS,
 };
 
 export function pregCheckDue(
   record: Pick<BreedingRecord, "date" | "pregCheck">,
   method: PregCheckMethod = "ultrasound",
+  days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
 ): Date | undefined {
   if (record.pregCheck !== undefined && record.pregCheck.result !== "recheck") return undefined;
-  return addDays(record.date, PREG_CHECK_EARLIEST_DAYS[method]);
+  return addDays(record.date, days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound);
+}
+
+/**
+ * How many days too early a check on `checkedOn` was for its method, or
+ * undefined when it was on or after the method's day (CATTLE-R5). Flagged, not
+ * refused: the result still stands, and the vet may know better.
+ */
+export function pregCheckDaysEarly(
+  bredOn: Date,
+  checkedOn: Date,
+  method: PregCheckMethod,
+  days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
+): number | undefined {
+  // Calendar days, not hours: a breeding late one evening and a check early
+  // on day 35 is day 35. Rounded for the hour a clock change adds or takes.
+  const elapsed = Math.round((midnightOf(checkedOn) - midnightOf(bredOn)) / MS_PER_DAY);
+  const short = (days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound) - elapsed;
+  return short > 0 ? short : undefined;
+}
+
+function midnightOf(date: Date): number {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day.getTime();
 }
 
 /**
@@ -467,10 +524,21 @@ export function standingServices(
  * She came back open and has not been bred again.
  *
  * The list somebody works from: every cow whose last service failed, waiting
- * on a decision about which bull to try next.
+ * on a decision about which bull to try next. A cow marked to cull is not on
+ * it: nobody is choosing a bull for her.
  */
 export function needsRebreeding(group: ServiceGroup<CalvingLike>): boolean {
+  return cameBackOpen(group) && group.standing.pregCheck?.decision !== "cull";
+}
+
+/** Her last service came back open and nothing has answered it since. */
+export function cameBackOpen(group: ServiceGroup<CalvingLike>): boolean {
   return group.calving === undefined && group.standing.pregCheck?.result === "open";
+}
+
+/** She came back open and the farm has decided to cull her (CATTLE-R14). */
+export function markedToCull(group: ServiceGroup<CalvingLike>): boolean {
+  return cameBackOpen(group) && group.standing.pregCheck?.decision === "cull";
 }
 
 /**
@@ -529,6 +597,22 @@ export function ourBreedings<T extends Pick<BreedingRecord, "damId">>(
     animals.filter((animal) => animal.ownership === "client").map((animal) => animal.id),
   );
   return records.filter((record) => !theirs.has(record.damId));
+}
+
+/**
+ * The dam on the calf's papers.
+ *
+ * The cow who calved, except for an embryo. An embryo's dam is its donor, so
+ * an ET service that names her puts her on the pedigree, and one that does not
+ * leaves the dam blank: the recipient carried the calf and is not its mother,
+ * and a wrong dam on a registration application is worse than a missing one.
+ * Who raised the calf is still the calving record's business.
+ */
+export function pedigreeDam(
+  calvedBy: Ulid,
+  service: Pick<BreedingRecord, "method" | "embryoDonorId"> | undefined,
+): Ulid | undefined {
+  return service?.method === "ET" ? service.embryoDonorId : calvedBy;
 }
 
 /** The open breedings for one dam, most recent first. */

@@ -685,6 +685,11 @@ export function PeopleScreen({
                   ) : null}
                   <Button
                     disabled={pending || editing.user.id === actorId}
+                    why={
+                      editing.user.id === actorId
+                        ? "You cannot do this to your own account"
+                        : undefined
+                    }
                     onClick={() =>
                       fromPanel(() =>
                         run(() => setPersonActive(editing.user.id, !editing.user.active)),
@@ -696,6 +701,11 @@ export function PeopleScreen({
                   <Button
                     variant="danger"
                     disabled={pending || editing.user.id === actorId}
+                    why={
+                      editing.user.id === actorId
+                        ? "You cannot do this to your own account"
+                        : undefined
+                    }
                     onClick={() => fromPanel(() => void remove(editing))}
                   >
                     Delete

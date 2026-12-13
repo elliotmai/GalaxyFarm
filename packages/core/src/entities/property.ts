@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { safetyLabelOverridesSchema } from "../value-objects/safety-level.js";
+import { usStateSchema, type UsState } from "../value-objects/us-state.js";
 import { watchSettingsSchema, type WatchSettings } from "../weather/watch-settings.js";
+import { PAPER_KINDS, type PaperKind } from "./paper.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
 
 /**
@@ -61,6 +63,26 @@ export interface Property extends BaseRecord {
    * already tuned.
    */
   readonly watchSettings?: WatchSettings | undefined;
+  /**
+   * The state the farm is in. A show or a sale in any other state is a trip
+   * across a state line, which is what asks for papers (CATTLE-R9).
+   */
+  readonly state?: UsState | undefined;
+  /**
+   * The vet's list: what an animal needs in hand before she leaves the state
+   * (the owner, 2026-12-10: "the vet's list, stored once per farm"). Unset
+   * means a health paper alone; see `travelPapersOf`.
+   */
+  readonly travelPapers?: readonly PaperKind[] | undefined;
+}
+
+/** What the farm asks for until its vet's list says otherwise: the health paper. */
+export const DEFAULT_TRAVEL_PAPERS: readonly PaperKind[] = ["cvi"];
+
+/** The vet's list in the order the kinds are always shown in. */
+export function travelPapersOf(property: Pick<Property, "travelPapers"> | undefined): PaperKind[] {
+  const chosen = property?.travelPapers ?? DEFAULT_TRAVEL_PAPERS;
+  return PAPER_KINDS.filter((kind) => chosen.includes(kind));
 }
 
 export const propertySchema = baseRecordSchema.extend({
@@ -100,6 +122,8 @@ export const propertySchema = baseRecordSchema.extend({
     .optional(),
   safetyLevelLabels: safetyLabelOverridesSchema.optional(),
   watchSettings: watchSettingsSchema.optional(),
+  state: usStateSchema.optional(),
+  travelPapers: z.array(z.enum(PAPER_KINDS)).max(PAPER_KINDS.length).optional(),
 }) as unknown as z.ZodType<Property>;
 
 /** Weather and calving watch need coordinates; nothing else does (§6). */

@@ -90,7 +90,13 @@ export function ItemForm({
       editing?.reorderThreshold === undefined ? "" : String(editing.reorderThreshold),
     storageLocation: editing?.storageLocation ?? "",
     notes: editing?.notes ?? "",
+    partNumber: editing?.partNumber ?? "",
+    preHarvestDays: editing?.preHarvestDays === undefined ? "" : String(editing.preHarvestDays),
   }));
+  // Shown where they mean something, and kept when already written.
+  const showsPart = draft.category === "engine_parts" || draft.partNumber !== "";
+  const showsInterval =
+    draft.category === "sprays" || draft.category === "pasture_seed_chem" || draft.preHarvestDays !== "";
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -116,6 +122,8 @@ export function ItemForm({
         storageLocation:
           draft.storageLocation.trim() === "" ? undefined : draft.storageLocation.trim(),
         notes: draft.notes.trim() === "" ? undefined : draft.notes.trim(),
+        partNumber: draft.partNumber.trim() === "" ? undefined : draft.partNumber.trim(),
+        preHarvestDays: draft.preHarvestDays === "" ? undefined : Number(draft.preHarvestDays),
       };
 
       const result =
@@ -196,6 +204,28 @@ export function ItemForm({
           numeric
           value={draft.reorderThreshold}
           onChange={(event) => setDraft({ ...draft, reorderThreshold: event.target.value })}
+        />
+      ) : null}
+      {showsPart ? (
+        <TextInput
+          label="Part number"
+          hint="Off the box or the old part, so nobody looks it up twice."
+          value={draft.partNumber}
+          onChange={(event) => setDraft({ ...draft, partNumber: event.target.value })}
+        />
+      ) : null}
+      {showsInterval ? (
+        <TextInput
+          label="Days before picking"
+          hint="The pre-harvest interval on the label. A garden entry with this fills it in."
+          type="number"
+          inputMode="numeric"
+          min="0"
+          max="730"
+          step="1"
+          numeric
+          value={draft.preHarvestDays}
+          onChange={(event) => setDraft({ ...draft, preHarvestDays: event.target.value })}
         />
       ) : null}
       <TextInput

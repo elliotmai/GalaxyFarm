@@ -11,6 +11,7 @@ import {
   useToast,
   type StatusKind,
   useHashSearch,
+  faceOf,
 } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 import {
@@ -107,13 +108,23 @@ function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now:
     if (job.kind !== "steps") return;
     setBusy(true);
     const made: Ulid[] = [];
-    for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
-    setBusy(false);
-    show({
-      message: `${job.label}: ${list.length} head done`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
-    });
+    try {
+      for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
+      show({
+        message: `${job.label}: ${list.length} head done`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+      });
+    } catch {
+      // Some may have saved before the signal went: say how many, and offer Undo for those.
+      show({
+        message: `${made.length === 0 ? "That did not save" : "Only some saved"}. Check the signal and try the rest again.`,
+        tone: "danger",
+        ...(made.length === 0 ? {} : { action: { label: "Undo", onAct: () => void api.undoSteps(made) } }),
+      });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -199,19 +210,24 @@ function StepRow({
 
   async function done() {
     setBusy(true);
-    const made: Ulid[] = await api.markStep([cow.id], left);
-    setBusy(false);
-    show({
-      message: `${job.label}: ${ownerCowLabel(cow, api.contacts)} done`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
-    });
+    try {
+      const made: Ulid[] = await api.markStep([cow.id], left);
+      show({
+        message: `${job.label}: ${ownerCowLabel(cow, api.contacts)} done`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <li className="px-density py-2">
       <AnimalRow
-        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        face={faceOf(cow, ownerCowLabel(cow, api.contacts))}
         title={ownerCowLabel(cow, api.contacts)}
         sub={
           left.length < job.steps.length
@@ -241,23 +257,28 @@ function BreedRow({
 
   async function bred() {
     setBusy(true);
-    const result = await api.markBred(cow.id, new Date());
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
-      return;
+    try {
+      const result = await api.markBred(cow.id, new Date());
+      if (!result.ok) {
+        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
-    });
   }
 
   return (
     <li className="px-density py-2">
       <AnimalRow
-        face={{ name: ownerCowLabel(cow, api.contacts), coat: cow.color, tag: tagOf(cow) }}
+        face={faceOf(cow, ownerCowLabel(cow, api.contacts))}
         title={ownerCowLabel(cow, api.contacts)}
         sub={`First seen ${formatTime(first)}`}
         chip={
@@ -297,11 +318,7 @@ function PickupRows({
         return (
           <li key={drop.id} className="px-density py-2">
             <AnimalRow
-              face={{
-                name: owner?.name ?? "Owner",
-                coat: cows[0]?.color,
-                tag: cows[0] === undefined ? undefined : tagOf(cows[0]),
-              }}
+              face={faceOf(cows[0], owner?.name ?? "Owner")}
               title={owner?.name ?? "Owner"}
               sub={cows.map((cow) => ownerCowLabel(cow, api.contacts)).join(", ")}
               chip={<StatusChip kind="due" label="Due back" />}
@@ -332,8 +349,4 @@ function DoneButton({
       {label}
     </Button>
   );
-}
-
-function tagOf(cow: Animal) {
-  return cow.tagNumber === undefined ? undefined : { number: cow.tagNumber, color: cow.tagColor };
 }

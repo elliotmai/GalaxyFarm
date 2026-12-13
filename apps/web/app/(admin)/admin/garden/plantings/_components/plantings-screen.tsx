@@ -79,11 +79,24 @@ export function PlantingsScreen({
   const [tab, setTab] = useState("next");
   /** Up next asking the plantings tab to open a planting, or start a sowing. */
   const [handoff, setHandoff] = useState<
-    { readonly openPlantingId: Ulid } | { readonly newVarietyId: Ulid } | undefined
+    | { readonly openPlantingId: Ulid }
+    | { readonly newVarietyId: Ulid }
+    | { readonly startNew: true }
+    | undefined
   >();
   const [focusedBed, setFocusedBed] = useState<Ulid | undefined>();
   /** A bed the address asked to open — the layout's bed rows link here. */
   const [openBed, setOpenBed] = useState<Ulid | undefined>();
+  /** A bed whose page asked to record a spray or manure on it. */
+  const [careFor, setCareFor] = useState<Ulid | undefined>();
+  /**
+   * Every way off the Care tab. A bed's hand-over opens the care form once:
+   * leaving drops it, so coming back shows the log and not a second blank form.
+   */
+  const goTo = (next: string) => {
+    setTab(next);
+    if (next !== "care") setCareFor(undefined);
+  };
 
   // `?tab=beds&bed=<id>` opens that bed's editor; `?tab=care` or `?tab=plan`
   // opens on that tab. Read off `window` once, so the page needs no Suspense
@@ -107,6 +120,19 @@ export function PlantingsScreen({
     if (bed !== null && bed !== "") {
       setTab("beds");
       setOpenBed(bed as Ulid);
+    }
+    // A bed's own page hands over "Planted": the form opens on that bed.
+    const plantIn = params.get("plantIn");
+    if (plantIn !== null && plantIn !== "") {
+      setFocusedBed(plantIn as Ulid);
+      setHandoff({ startNew: true });
+      setTab("plantings");
+    }
+    // A bed's own page hands over "Spray or manure": the care form opens on it.
+    const careBed = params.get("careFor");
+    if (careBed !== null && careBed !== "") {
+      setCareFor(careBed as Ulid);
+      setTab("care");
     }
     // Today's jobs hand a planting or a sowing over by address, the same way
     // Up next does in place.
@@ -141,7 +167,7 @@ export function PlantingsScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Farm" title="Plantings" subtitle={facts} />
+      <PageHeader eyebrow="Garden" title="Plantings" subtitle={facts} />
 
       {/*
         Status by exception: the one thing on this screen with a deadline. Not
@@ -152,7 +178,7 @@ export function PlantingsScreen({
           {openNow.length} planting window{openNow.length === 1 ? "" : "s"} open now.{" "}
           <button
             type="button"
-            onClick={() => setTab("plan")}
+            onClick={() => goTo("plan")}
             className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
           >
             See the plan
@@ -163,7 +189,7 @@ export function PlantingsScreen({
       <Tabs
         label="Plantings"
         activeTab={tab}
-        onTabChange={setTab}
+        onTabChange={goTo}
         // Five, so they fit a phone: the plan second, because planning is
         // the way in, and "When to plant" inside it rather than a tab of its
         // own — it is the page somebody reads while deciding the plan.
@@ -237,6 +263,9 @@ export function PlantingsScreen({
             />
           ) : active === "care" ? (
             <CareLogPanel
+              // Remounted when the address names a bed, so the form opens on it.
+              key={careFor ?? "care"}
+              startForBedId={careFor}
               care={care}
               beds={beds}
               plantings={plantings}

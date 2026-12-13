@@ -27,10 +27,14 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePoisonLine,
+  type GuideGarden,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
 } from "@/lib/guide-composition";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone } from "@/lib/phone-format";
 
 /**
  * The guide as somebody will read it (spec §5.10).
@@ -56,6 +60,31 @@ import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
  */
 
 const includes = (guide: CareGuide, kind: GuideSectionKind) => guide.includes.includes(kind);
+
+/** Water, pick, and how to leave it: the garden's three lists, each only when it has lines. */
+export function GardenLines({ garden }: { readonly garden: GuideGarden }) {
+  const parts = [
+    { title: "Water", lines: garden.water },
+    { title: "Ready to pick", lines: garden.pick },
+    { title: "Before you leave it", lines: garden.notes },
+  ].filter((part) => part.lines.length > 0);
+  return (
+    <>
+      {parts.map((part) => (
+        <div key={part.title} className="flex flex-col gap-1 border-l-2 border-edge pl-4">
+          <h4 className="text-ink">{part.title}</h4>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink">
+            {part.lines.map((line) => (
+              <li key={line} className="whitespace-pre-wrap">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /**
  * The instant the document is dated, refreshed the moment somebody prints.
@@ -97,6 +126,7 @@ export function GuidePreview({
   plans,
   feeds,
   health,
+  garden,
   farmName,
 }: {
   readonly guide: CareGuide | undefined;
@@ -109,6 +139,8 @@ export function GuidePreview({
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly FeedType[];
   readonly health: readonly HealthRecord[];
+  /** The garden, composed by `guideGarden`; undefined when there is nothing to say. */
+  readonly garden?: GuideGarden | undefined;
   /** What this place is called (§5.1). It goes at the head of every sheet. */
   readonly farmName: string;
 }) {
@@ -125,26 +157,38 @@ export function GuidePreview({
 
   const composed = composeGuide(
     guide,
-    includes(guide, "pens") ? guideZonesFrom(zones, assignments, animals, now) : [],
+    includes(guide, "pens")
+      ? guideZonesFrom(zones, assignments, animals, now, includes(guide, "garden"))
+      : [],
     sections,
     now,
   );
   const dangerous = doNotHandleList(composed);
+  const plot = includes(guide, "garden") ? garden : undefined;
   const chores = includes(guide, "chores") ? guideChores(templates, zones) : [];
   const feeding = includes(guide, "cattle_feeding")
     ? guideFeedingPlans(plans, feeds, animals, zones, assignments, now)
     : [];
   const emergency = includes(guide, "emergency_contacts") ? guideEmergencyContacts(contacts) : [];
-  const vets = includes(guide, "vet") ? guideVets(contacts) : [];
+  // A vet tagged for emergencies is under "Who to ring" already, and one
+  // person under two headings reads as two people to choose between.
+  const everyVet = includes(guide, "vet") ? guideVets(contacts) : [];
+  const vets = everyVet.filter((vet) => !emergency.some((person) => person.id === vet.id));
+  // The vet's note moves with the vet, and nobody else's is printed. With the
+  // Vet heading switched off it stays off the page, as it did before.
+  const vetIds = new Set<string>(everyVet.map((vet) => vet.id));
   const pets = includes(guide, "pets")
     ? petBriefings(
         petsOnFarm(animals).map((pet) => ({
           pet,
           feeding: feedingLinesFor(pet.id, plans, feeds, animals).map((text) => ({ text })),
           medicines: currentMedicinesFor(pet.id, health, now),
+          rabies: rabiesLineFor(pet, health, now),
         })),
       )
     : [];
+  const poison = guidePoisonLine(pets);
+  const limit = guideSpendingLimit(guide);
 
   const printed = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -232,7 +276,7 @@ export function GuidePreview({
                       </section>
                     )}
 
-                    {emergency.length === 0 ? null : (
+                    {emergency.length === 0 && poison.length === 0 && limit === undefined ? null : (
                       <section>
                         <h3 className="text-ink">Who to ring</h3>
                         <ul className="mt-2 flex flex-col gap-1 text-density text-ink">
@@ -243,11 +287,25 @@ export function GuidePreview({
                                 <span className="text-muted"> · {person.company}</span>
                               )}{" "}
                               —{" "}
-                              {person.phone ?? (
+                              {person.phone === undefined ? (
                                 <span className="text-danger">no number on file</span>
+                              ) : (
+                                formatPhone(person.phone)
+                              )}
+                              {person.note === undefined || !vetIds.has(person.id) ? null : (
+                                <span className="text-muted"> · {person.note}</span>
                               )}
                             </li>
                           ))}
+                          {poison.map((line) => (
+                            <li key={line.id}>
+                              <strong>{line.name}</strong>
+                              <span className="text-muted"> · {line.company}</span> —{" "}
+                              {line.phone === undefined ? null : formatPhone(line.phone)}
+                              <span className="text-muted"> · {line.note}</span>
+                            </li>
+                          ))}
+                          {limit === undefined ? null : <li>{limit}</li>}
                         </ul>
                       </section>
                     )}
@@ -262,7 +320,10 @@ export function GuidePreview({
                               {person.company === undefined ? null : (
                                 <span className="text-muted"> · {person.company}</span>
                               )}{" "}
-                              — {person.phone ?? "no number on file"}
+                              —{" "}
+                              {person.phone === undefined
+                                ? "no number on file"
+                                : formatPhone(person.phone)}
                               {person.note === undefined ? null : (
                                 <span className="text-muted"> · {person.note}</span>
                               )}
@@ -392,7 +453,7 @@ export function GuidePreview({
 
                     {pets.length === 0 ? null : (
                       <section className="flex flex-col gap-3">
-                        <h3 className="text-ink">The dogs and cats</h3>
+                        <h3 className="text-ink">The pets</h3>
                         {pets.map((pet) => (
                           <div
                             key={pet.animalId}
@@ -429,8 +490,20 @@ export function GuidePreview({
                                 <strong>On now:</strong> {pet.medicines.join("; ")}
                               </p>
                             )}
+                            {pet.rabies === undefined ? null : (
+                              <p className="text-sm text-ink">
+                                <strong>Rabies:</strong> {pet.rabies}
+                              </p>
+                            )}
                           </div>
                         ))}
+                      </section>
+                    )}
+
+                    {plot === undefined ? null : (
+                      <section className="flex flex-col gap-2">
+                        <h3 className="text-ink">The garden</h3>
+                        <GardenLines garden={plot} />
                       </section>
                     )}
 

@@ -16,6 +16,7 @@ import {
   describeTimeOfDay,
   groupChoresForBoard,
   parseMonthDays,
+  tickToast,
   toggleChore,
 } from "../lib/chores.js";
 import type { Mutations } from "../lib/local/mutations.js";
@@ -336,5 +337,71 @@ describe("groupChoresForBoard", () => {
       "First, done",
       "Third, done",
     ]);
+  });
+});
+
+describe("tickToast (decision 99)", () => {
+  const task = (id: Ulid) => ({ id }) as Task;
+
+  it("says what was ticked, under the one key every tick shares", () => {
+    const { api } = spy();
+
+    expect(tickToast(api, "Fix the north gate", true, [])).toMatchObject({
+      message: "Fix the north gate: done",
+      key: "tick",
+      action: { label: "Undo" },
+    });
+    expect(tickToast(api, "Fix the north gate", false, []).message).toBe(
+      "Fix the north gate: not done",
+    );
+  });
+
+  it("takes a tick back off by clearing both fields, not dropping them", () => {
+    const { calls, api } = spy();
+
+    tickToast(api, stored.title, true, [
+      { entry: stored, task: task(stored.taskId as Ulid) },
+    ]).action.onAct();
+
+    expect(calls).toEqual([
+      {
+        kind: "update",
+        id: stored.taskId,
+        fields: { completedAt: undefined, completedBy: undefined },
+      },
+    ]);
+    expect(Object.keys(calls[0]?.fields ?? {})).toEqual(["completedAt", "completedBy"]);
+  });
+
+  it("gives an un-ticked chore its own time and name back, not new ones", () => {
+    const { calls, api } = spy();
+    const done = { ...stored, completedAt: at, completedBy: ACTOR };
+
+    tickToast(api, done.title, false, [
+      { entry: done, task: task(done.taskId as Ulid) },
+    ]).action.onAct();
+
+    expect(calls).toEqual([
+      { kind: "update", id: done.taskId, fields: { completedAt: at, completedBy: ACTOR } },
+    ]);
+  });
+
+  it("takes back every row a round wrote", () => {
+    const { calls, api } = spy();
+    const first = encodeUlid(11) as Ulid;
+    const second = encodeUlid(12) as Ulid;
+
+    tickToast(api, "Morning cattle feeding", true, [
+      { entry: projected, task: task(first) },
+      { entry: stored, task: task(second) },
+    ]).action.onAct();
+
+    expect(calls.map((call) => [call.kind, call.id])).toEqual([
+      ["update", first],
+      ["update", second],
+    ]);
+    // The row a tick made for a feeding trip is un-ticked where it is, as a
+    // second tap on it would leave it: not removed.
+    expect(calls[0]?.fields).toEqual({ completedAt: undefined, completedBy: undefined });
   });
 });

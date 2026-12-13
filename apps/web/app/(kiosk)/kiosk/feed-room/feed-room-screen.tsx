@@ -1,17 +1,21 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import { PageBody, useToast } from "@galaxy-farm/ui";
+import { PageBody, StatusChip, useToast } from "@galaxy-farm/ui";
 import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
-import type { FeedType } from "@galaxy-farm/module-feed";
+import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
+import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
-import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
+import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { feedRoomDay, type FeedRoomStop } from "@/lib/feed-room";
+import { feedShelf, shelfAmount, shelfDays } from "@/lib/feed-shelf";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The feed room board (spec §4.4; Eli, 2026-12-01).
@@ -23,6 +27,10 @@ import { useRecords } from "@/lib/local/use-records";
  * The ticks are the feeding chores themselves, written through the same
  * kiosk action under the same ids, so a pen fed here is fed on Today's
  * Chores, the phone and the sitter's screen too.
+ *
+ * Under the columns, what is on the shelf (design requirements 2026-12-10,
+ * build step 1b): the same lines the old hand's page shows, read off this
+ * screen's own copy. Reading only here; the count is entered on his page.
  */
 
 /** Noon on the day in this device's timezone; see `ChoreBoard`. */
@@ -37,8 +45,15 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: feeds } = useRecords<FeedType>("feedTypes", query);
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
+  const { records: purchases } = useRecords<FeedPurchase>("feedPurchases", query);
+  const { records: consumption } = useRecords<FeedConsumption>("feedConsumption", query);
+  const { records: flocks } = useRecords<Flock>("flocks", query);
+  const { records: flockAdjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
   const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
+  const { kept, send, takeBack } = useKeptTaps();
+  /** Ticks still waiting to send (no signal): drawn until the store has them. */
+  const waiting = useMemo(() => keptShows(kept, "chore"), [kept]);
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /** What a tapped pen shows until the synced store agrees. */
@@ -50,36 +65,92 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
     [plans, zones, feeds, animals, tasks, today],
   );
 
-  const isDone = (stop: FeedRoomStop): boolean => overrides.get(stop.id) ?? stop.done;
+  const shelf = useMemo(
+    () =>
+      feedShelf({
+        feeds,
+        purchases,
+        consumption,
+        plans,
+        animals,
+        flocks,
+        flockAdjustments,
+        now: today,
+      }),
+    [feeds, purchases, consumption, plans, animals, flocks, flockAdjustments, today],
+  );
+
+  // A pen un-ticked on another screen has to read so here: the tap's own
+  // answer is kept only until the store agrees with it.
+  useEffect(() => {
+    const stored = new Map(
+      times.flatMap((time) => time.stops.map((stop) => [stop.id, stop.done] as const)),
+    );
+    setOverrides((current) => unsettled(current, stored));
+  }, [times]);
+
+  const isDone = (stop: FeedRoomStop): boolean => {
+    const held = waiting.get(stop.id);
+    return overrides.get(stop.id) ?? (held === undefined ? stop.done : held !== false);
+  };
 
   function toggle(stop: FeedRoomStop) {
     if (busy.has(stop.id)) return;
-    const done = !isDone(stop);
+    change(stop, !isDone(stop), stop.task?.id, false);
+  }
+
+  /**
+   * Tick or un-tick one pen. `undoing` is the toast's Undo: it says so and
+   * offers nothing further. One toast at a time, as on the chore board
+   * (decision 99).
+   */
+  function change(stop: FeedRoomStop, done: boolean, taskId: string | undefined, undoing: boolean) {
     setBusy((current) => new Set(current).add(stop.id));
     setOverrides((current) => new Map(current).set(stop.id, done));
 
     startTransition(async () => {
-      const result = await setKioskChoreDone({
-        ...(stop.task === undefined ? { sourceKey: stop.id } : { taskId: stop.task.id }),
-        day: dayString(today),
-        done,
-      });
-      setBusy((current) => {
-        const next = new Set(current);
-        // crud-guard: allow-unconfirmed — clears an in-flight id, nothing persisted
-        next.delete(stop.id);
-        return next;
-      });
+      const result = await send(
+        "chore",
+        {
+          ...(taskId === undefined ? { sourceKey: stop.id } : { taskId }),
+          day: dayString(today),
+          done,
+        },
+        { [stop.id]: done ? new Date().toISOString() : false },
+      );
+      setBusy((current) => new Set([...current].filter((id) => id !== stop.id)));
       if (!result.ok) {
-        setOverrides((current) => {
-          const next = new Map(current);
-          // crud-guard: allow-unconfirmed — puts a render-local tick back, nothing persisted
-          next.delete(stop.id);
-          return next;
-        });
+        // Put the tick back the way it was, and say why.
+        setOverrides((current) => new Map([...current].filter(([id]) => id !== stop.id)));
         show({ message: result.error, tone: "danger" });
         return;
       }
+      // Kept with no signal: it is on this screen's list, not yet a row.
+      const held = "kept" in result ? result.kept : undefined;
+      const row = "kept" in result ? taskId : (result.id ?? taskId);
+      show(
+        undoing
+          ? { message: "Taken back", tone: "success", key: "kiosk-tick" }
+          : {
+              message: `${stop.where}: ${done ? "fed" : "not fed"}${held === undefined ? "" : `. ${KEPT_NOTE}`}`,
+              tone: "success",
+              key: "kiosk-tick",
+              action: {
+                label: "Undo",
+                onAct: () => {
+                  // One that never left this screen is dropped from the list.
+                  if (held !== undefined && takeBack(held)) {
+                    setOverrides(
+                      (current) => new Map([...current].filter(([id]) => id !== stop.id)),
+                    );
+                    show({ message: "Taken back", tone: "success", key: "kiosk-tick" });
+                    return;
+                  }
+                  change(stop, !done, row, true);
+                },
+              },
+            },
+      );
       await syncNow();
     });
   }
@@ -105,7 +176,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <RecordsWait />
       ) : times.length === 0 && caughtUp === false ? (
         <KioskFetching what="the feeding plans" />
       ) : times.length === 0 ? (
@@ -124,9 +195,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
 
               {/* The scoop list: everything for this part of the day. */}
               <div className="bg-panel p-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Scoop in all
-                </h3>
+                <h3 className="text-base font-semibold text-muted">Scoop in all</h3>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {time.totals.map((total) => (
                     <li
@@ -169,7 +238,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                             ? null
                             : stop.groups.map((group) => (
                                 <span key={group.name} className="flex flex-col gap-0.5">
-                                  <span className="text-sm font-semibold text-muted">
+                                  <span className="text-base font-semibold text-muted">
                                     {group.name}
                                     {group.head > 1 ? ` · ${group.head} head` : ""}
                                   </span>
@@ -185,14 +254,14 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                                         <span className="text-muted"> · {line.into}</span>
                                       )}
                                       {line.notes === undefined ? null : (
-                                        <span className="block text-sm text-muted">
+                                        <span className="block text-base text-muted">
                                           {line.notes}
                                         </span>
                                       )}
                                     </span>
                                   ))}
                                   {group.specialNotes === undefined ? null : (
-                                    <span className="text-sm font-semibold text-ink">
+                                    <span className="text-base font-semibold text-ink">
                                       {group.specialNotes}
                                     </span>
                                   )}
@@ -219,6 +288,44 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
             </section>
           ))}
         </div>
+      )}
+
+      {loading || shelf.length === 0 ? null : (
+        <section aria-labelledby="on-hand" className="flex flex-col gap-2 bg-raised p-2">
+          <h2 id="on-hand" className="text-xl text-ink">
+            On hand
+          </h2>
+          <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+            {shelf.map((line) => {
+              const days = shelfDays(line);
+              return (
+                <li
+                  key={line.feedTypeId}
+                  className="flex items-center justify-between gap-3 bg-panel p-3"
+                >
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-lg text-ink">
+                    {line.name}
+                    {line.onHand <= 0 ? (
+                      <StatusChip kind="danger" label="Out" />
+                    ) : line.low ? (
+                      <StatusChip kind="due" label="Low" />
+                    ) : null}
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end">
+                    <span className="text-lg font-semibold tabular-nums text-ink">
+                      {shelfAmount(line)}
+                    </span>
+                    {line.overUsed ? (
+                      <span className="text-base text-muted">More was used than bought</span>
+                    ) : days === undefined || line.onHand <= 0 ? null : (
+                      <span className="text-base text-muted">{days}</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </PageBody>
   );

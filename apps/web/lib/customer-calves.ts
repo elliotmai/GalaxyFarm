@@ -10,9 +10,18 @@
  * portal and the tests all read one definition of "a calf here".
  */
 
-import { ageInDays, displayName, isOnFarm, type Animal, type Ulid } from "@galaxy-farm/core";
+import {
+  ageInDays,
+  displayName,
+  isOnFarm,
+  taggedOf,
+  type Animal,
+  type TaggedAnimal,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   WEANED_BY_DAYS,
+  calfIdsOf,
   cowsStillHere,
   weaningCandidates,
   type GroupDropOff,
@@ -29,6 +38,8 @@ export interface CalfFacts {
   /** What the calf is called on screen: its name, or its tag, or its color. */
   readonly label: string;
   readonly tag?: string | undefined;
+  /** What its card is drawn from: its coat, its tag, and how it is called. */
+  readonly mark: TaggedAnimal;
   readonly sex: Animal["sex"];
   readonly ownerId?: Ulid | undefined;
   readonly bornOn?: Date | undefined;
@@ -61,7 +72,7 @@ export interface CalfInput {
   >[];
   /** The calving that made each calf, for its birth date when the calf has none on file. */
   readonly calvings?:
-    | readonly (Pick<CalvingRecord, "damId" | "calfAnimalId"> & {
+    | readonly (Pick<CalvingRecord, "damId" | "calfAnimalId" | "twin"> & {
         readonly date?: Date | undefined;
       })[]
     | undefined;
@@ -105,9 +116,11 @@ export function calvesHere(input: CalfInput): CalfFacts[] {
   const calvedBy = new Map<Ulid, Ulid>();
   const calvedOn = new Map<Ulid, Date>();
   for (const calving of input.calvings ?? []) {
-    if (calving.calfAnimalId === undefined) continue;
-    calvedBy.set(calving.calfAnimalId, calving.damId);
-    if (calving.date !== undefined) calvedOn.set(calving.calfAnimalId, calving.date);
+    // Both calves of twins: each was calved by her, on that day.
+    for (const calfId of calfIdsOf(calving)) {
+      calvedBy.set(calfId, calving.damId);
+      if (calving.date !== undefined) calvedOn.set(calfId, calving.date);
+    }
   }
   const birthWeighed = new Set(
     (input.weights ?? []).filter((w) => w.context === "birth").map((w) => w.animalId),
@@ -154,6 +167,7 @@ export function calvesHere(input: CalfInput): CalfFacts[] {
       id: animal.id,
       label: label(animal),
       ...(tag === undefined ? {} : { tag }),
+      mark: taggedOf(animal),
       sex: animal.sex,
       ...(animal.ownerId === undefined ? {} : { ownerId: animal.ownerId }),
       ...(bornOn === undefined ? {} : { bornOn }),

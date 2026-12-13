@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
-import type { Contact, Ulid } from "@galaxy-farm/core";
+import { isDialable, type Contact, type Ulid } from "@galaxy-farm/core";
 import { ownerDropDay } from "@galaxy-farm/module-cattle";
 import {
   Button,
@@ -20,6 +20,8 @@ import {
   buttonClass,
   useConfirmDelete,
   useToast,
+  AnimalFace,
+  faceOf,
 } from "@galaxy-farm/ui";
 
 import { Check } from "@phosphor-icons/react/dist/ssr";
@@ -321,6 +323,7 @@ function AddToGroupSheet({
       sub: cow.status === "departed" ? `${cowLine(cow)} · here before` : cowLine(cow),
       // New ones ticked; cows from an earlier round only when picked.
       defaultOn: cow.status === "expected",
+      mark: cow.mark,
       calf:
         cow.calf === undefined
           ? undefined
@@ -389,6 +392,7 @@ function AddToGroupSheet({
             variant="primary"
             busy={busy}
             disabled={groupId === ""}
+            why={"Pick a group"}
           >
             Add to group
           </Button>
@@ -680,16 +684,23 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
   return (
     <div className="flex flex-col gap-1 text-density text-ink">
       <p className="flex flex-wrap gap-2">
-        {owner.phones.map((phone) => (
-          <span key={phone} className="flex flex-wrap gap-2">
-            <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
-              Call {formatPhone(phone)}
-            </a>
-            <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
-              Text
-            </a>
-          </span>
-        ))}
+        {owner.phones.map((phone) =>
+          // A box with no number in it ("n/a") is read, not dialed.
+          isDialable(phone) ? (
+            <span key={phone} className="flex flex-wrap gap-2">
+              <a className={buttonClass("secondary")} href={phoneHref("tel", phone)}>
+                Call {formatPhone(phone)}
+              </a>
+              <a className={buttonClass("secondary")} href={phoneHref("sms", phone)}>
+                Text
+              </a>
+            </span>
+          ) : (
+            <span key={phone} className="self-center">
+              {phone}
+            </span>
+          ),
+        )}
         {owner.emails.map((email) => (
           <a
             key={email}
@@ -711,7 +722,8 @@ function OwnerDetails({ owner }: { readonly owner: OwnerCard }) {
           </summary>
           <ul className="mt-1 flex flex-col gap-1 text-sm">
             {owner.cows.map((cow) => (
-              <li key={cow.id} className="flex flex-wrap items-baseline gap-x-2">
+              <li key={cow.id} className="flex flex-wrap items-center gap-x-2">
+                <AnimalFace {...faceOf(cow.mark, cowLabelOf(cow))} size="sm" />
                 <span>
                   {cowLine(cow)}
                   {cow.calf === undefined ? null : <> · calf {cow.calf.tag}</>}

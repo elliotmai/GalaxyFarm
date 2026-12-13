@@ -530,6 +530,12 @@ describe("the guide's care sections", () => {
     NOW,
   );
 
+  it("closes the numbers with the animal poison line when a pet is on the guide", () => {
+    expect(result.contacts).toEqual([
+      { name: "Animal poison control", role: "Poison control — ASPCA", phone: "(888) 426-4435" },
+    ]);
+  });
+
   it("lays out the animals tab and the written sections in the kiosk's order", () => {
     expect(result.intro).toBe("Thanks for minding the place.");
     expect(result.doNotHandle).toEqual(["Bruno — Charges the gate"]);
@@ -550,7 +556,8 @@ describe("the guide's care sections", () => {
         items: [
           {
             name: "Rex",
-            detail: "dog · Sleeps inside. · 2 cups of Coastal hay, once a day, evening",
+            detail:
+              "dog · Sleeps inside. · 2 cups of Coastal hay, once a day, evening · Rabies: No rabies shot on file.",
             safety: 2,
             safetyLabel: "Safe with basic caution",
           },
@@ -591,6 +598,31 @@ describe("the guide's care sections", () => {
         ],
       },
     ]);
+  });
+
+  it("adds the sitter's spending limit to the notes when the owner set one", () => {
+    const limited = boardSitter(
+      {
+        guide: { ...full, includes: ["pens"], emergencyLimit: { cents: 50000 } },
+        sections: [],
+        zones: [zone(NORTH)],
+        assignments: [],
+        animals,
+        contacts: [],
+        templates: [],
+        plans: [],
+        feeds: [feed],
+        health: [],
+      },
+      NOW,
+    );
+
+    expect(limited.notes.at(-1)).toEqual({
+      safety: false,
+      text: "In an emergency, go ahead with vet care up to $500 without ringing first.",
+    });
+    // No pet on this guide, so no poison line either.
+    expect(limited.contacts).toEqual([]);
   });
 
   it("keeps the first cut's notes exactly as they were", () => {

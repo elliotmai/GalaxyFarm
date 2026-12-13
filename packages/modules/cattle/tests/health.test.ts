@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { quantity, type Ulid } from "@galaxy-farm/core";
+import { quantity, startOfDay, type Ulid } from "@galaxy-farm/core";
 
 import {
   animalsUnderWithdrawal,
   boosterDue,
+  boosterGiven,
   healthHistoryFor,
   healthRecordSchema,
   isClearForSale,
   isUnderWithdrawal,
+  needsProduct,
+  nextDose,
   withdrawalEndDate,
   type HealthRecord,
 } from "../src/domain/health-record.js";
@@ -20,10 +23,13 @@ import {
   medInventorySchema,
   type MedInventory,
 } from "../src/domain/med-inventory.js";
+import { deliveryRefusal } from "../src/domain/processing-record.js";
 import {
   averageDailyGain,
   lifetimeGain,
   unadjusted205DayWeight,
+  adjusted205DayWeight,
+  damAgeAtCalving,
   weightIn,
   weightRecordSchema,
   weightsFor,
@@ -146,6 +152,87 @@ describe("isClearForSale", () => {
   });
 });
 
+describe("deliveryRefusal", () => {
+  // Every form saves a day at noon; treated 1 August with 18 days clears on the 19th.
+  const treated = health({ date: new Date("2026-08-01T12:00:00Z") });
+  const on = (day: string) => new Date(`${day}T12:00:00Z`);
+
+  it("refuses a delivery the day before she clears, and names what holds her", () => {
+    const refusal = deliveryRefusal([treated], id(2), on("2026-08-18"));
+    expect(refusal?.clearsOn).toEqual(startOfDay(on("2026-08-19")));
+    expect(refusal?.daysRemaining).toBe(1);
+    expect(refusal?.product).toBe("Draxxin");
+  });
+
+  it("allows a delivery on the day she clears", () => {
+    expect(deliveryRefusal([treated], id(2), on("2026-08-19"))).toBeUndefined();
+  });
+
+  it("holds to the later of two withdrawals", () => {
+    const longer = health({
+      id: id(3),
+      date: on("2026-08-05"),
+      product: "Nuflor",
+      withdrawalDays: 28,
+    });
+    const refusal = deliveryRefusal([treated, longer], id(2), on("2026-08-20"));
+    expect(refusal?.clearsOn).toEqual(startOfDay(on("2026-09-02")));
+    expect(refusal?.product).toBe("Nuflor");
+  });
+
+  it("ignores another animal's withdrawal", () => {
+    expect(deliveryRefusal([treated], id(99), on("2026-08-10"))).toBeUndefined();
+  });
+
+  it("does not count a treatment given after the delivery day", () => {
+    // A delivery typed in late, for a day before she was treated.
+    expect(deliveryRefusal([treated], id(2), on("2026-07-30"))).toBeUndefined();
+  });
+
+  it("counts a treatment given on the delivery day", () => {
+    expect(deliveryRefusal([treated], id(2), on("2026-08-01"))).toBeDefined();
+  });
+
+  it("allows the clearance day when the clocks change inside the withdrawal", () => {
+    // Local noon, as the forms save it. 18 days of 24 hours from 1 March lands
+    // at 1 pm on the 19th where the clocks go forward on the 8th: held to the
+    // instant, noon on the 19th would still be refused.
+    const march = health({ date: new Date(2026, 2, 1, 12) });
+
+    expect(deliveryRefusal([march], id(2), new Date(2026, 2, 18, 12))).toBeDefined();
+    expect(deliveryRefusal([march], id(2), new Date(2026, 2, 19, 12))).toBeUndefined();
+
+    // And the other way, where they go back on 1 November.
+    const october = health({ date: new Date(2026, 9, 25, 12) });
+    expect(deliveryRefusal([october], id(2), new Date(2026, 10, 11, 12))).toBeDefined();
+    expect(deliveryRefusal([october], id(2), new Date(2026, 10, 12, 12))).toBeUndefined();
+  });
+
+  it("counts calendar days from a treatment written just after midnight on a clock change", () => {
+    // Half past midnight on the day the clocks go back, one day of withdrawal:
+    // 24 hours on is 11:30 that same night, but she clears the next day.
+    const fallBack = health({ date: new Date(2026, 10, 1, 0, 30), withdrawalDays: 1 });
+    expect(deliveryRefusal([fallBack], id(2), new Date(2026, 10, 1, 12))?.daysRemaining).toBe(1);
+    expect(deliveryRefusal([fallBack], id(2), new Date(2026, 10, 2, 12))).toBeUndefined();
+
+    // Late on the night before they go forward: 24 hours on is half past
+    // midnight two days later, but she clears the very next day.
+    const springForward = health({ date: new Date(2026, 2, 7, 23, 30), withdrawalDays: 1 });
+    expect(deliveryRefusal([springForward], id(2), new Date(2026, 2, 7, 12))).toBeDefined();
+    expect(deliveryRefusal([springForward], id(2), new Date(2026, 2, 8, 12))).toBeUndefined();
+  });
+
+  it("is held to the day whatever the time of day either was written at", () => {
+    const morning = health({ date: new Date(2026, 7, 1, 6, 30) });
+
+    expect(deliveryRefusal([morning], id(2), new Date(2026, 7, 18, 23, 0))).toBeDefined();
+    expect(deliveryRefusal([morning], id(2), new Date(2026, 7, 19, 0, 5))).toBeUndefined();
+    // Treated in the evening, delivered that morning: the same day counts.
+    const evening = health({ date: new Date(2026, 7, 1, 19) });
+    expect(deliveryRefusal([evening], id(2), new Date(2026, 7, 1, 8))).toBeDefined();
+  });
+});
+
 describe("boosterDue", () => {
   const shot = health({
     id: id(10),
@@ -218,6 +305,41 @@ describe("healthRecordSchema", () => {
       boosterDueOn: new Date("2026-07-01"),
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("what a treatment has to say (CATTLE-R7)", () => {
+  const issues = (over: Partial<HealthRecord>) => {
+    const parsed = healthRecordSchema.safeParse(health(over));
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join("."));
+  };
+
+  it("refuses a treatment, a vaccination or a worming that names no product", () => {
+    for (const type of ["treatment", "vaccination", "deworming"] as const) {
+      expect(needsProduct(type)).toBe(true);
+      expect(issues({ type, product: undefined })).toEqual(["product"]);
+      expect(issues({ type, product: "   " })).toEqual(["product"]);
+    }
+  });
+
+  it("asks no product of an exam, an injury, a trim or a float", () => {
+    for (const type of ["exam", "injury", "farrier", "dental"] as const) {
+      expect(needsProduct(type)).toBe(false);
+      expect(issues({ type, product: undefined, withdrawalDays: undefined })).toEqual([]);
+    }
+  });
+
+  it("refuses a dose of nothing, and keeps a real one with its unit", () => {
+    expect(issues({ dose: quantity(0, "ml") })).toEqual(["dose"]);
+    expect(issues({ dose: quantity(-2, "ml") })).toEqual(["dose"]);
+
+    const parsed = healthRecordSchema.parse(health({ dose: quantity(6, "ml") }));
+    expect(parsed.dose).toEqual({ amount: 6, unit: "ml" });
+  });
+
+  it("keeps the lot off the bottle", () => {
+    const parsed = healthRecordSchema.parse(health({ lotNumber: "A1234" }));
+    expect(parsed.lotNumber).toBe("A1234");
   });
 });
 
@@ -339,6 +461,60 @@ const weight = (over: Partial<WeightRecord> = {}): WeightRecord => ({
   ...over,
 });
 
+describe("adjusted205DayWeight", () => {
+  const birth = weight();
+  // 205 days: the unadjusted weight is the weaning weight, 578 lb.
+  const weaning = weight({
+    id: id(41),
+    date: new Date("2027-06-15"),
+    weightLb: 578,
+    context: "weaning",
+  });
+
+  it("adds the federation's pounds for a young or old dam, by the calf's sex", () => {
+    expect(adjusted205DayWeight(birth, weaning, "male", 2)).toEqual({
+      kind: "adjusted",
+      weightLb: 638,
+      damAgeYears: 2,
+    });
+    expect(adjusted205DayWeight(birth, weaning, "female", 3)).toMatchObject({ weightLb: 614 });
+    expect(adjusted205DayWeight(birth, weaning, "steer", 7)).toMatchObject({ weightLb: 578 });
+    expect(adjusted205DayWeight(birth, weaning, "female", 12)).toMatchObject({ weightLb: 596 });
+  });
+
+  it("is worked only from 160 to 250 days, and says so", () => {
+    const early = weight({
+      id: id(43),
+      date: new Date("2027-04-01"),
+      weightLb: 400,
+      context: "weaning",
+    });
+    const result = adjusted205DayWeight(birth, early, "male", 5);
+    expect(result.kind).toBe("none");
+    expect(result.kind === "none" ? result.reason : "").toMatch(/^Weaned at 130 days/);
+  });
+
+  it("says what it needs when the dam's age or the calf's sex is missing", () => {
+    expect(adjusted205DayWeight(birth, weaning, "male", undefined)).toEqual({
+      kind: "none",
+      reason: "Adjusted needs the dam's birth date",
+    });
+    expect(adjusted205DayWeight(birth, weaning, "unknown", 5)).toMatchObject({ kind: "none" });
+    // Born after her calf: a mistyped date, not a young cow.
+    expect(adjusted205DayWeight(birth, weaning, "female", -1)).toEqual({
+      kind: "none",
+      reason: "Check the dam's birth date",
+    });
+  });
+});
+
+describe("damAgeAtCalving", () => {
+  it("counts whole years to the calf's birthday", () => {
+    expect(damAgeAtCalving(new Date(2023, 2, 10), new Date(2026, 2, 9))).toBe(2);
+    expect(damAgeAtCalving(new Date(2023, 2, 10), new Date(2026, 2, 10))).toBe(3);
+  });
+});
+
 describe("averageDailyGain", () => {
   it("divides the gain by the days between", () => {
     const birth = weight();
@@ -428,5 +604,120 @@ describe("weightRecordSchema", () => {
 
   it("accepts a real weight", () => {
     expect(weightRecordSchema.safeParse(weight()).success).toBe(true);
+  });
+});
+
+describe("boosterGiven: the next dose answers the reminder (decision 99)", () => {
+  const first = health({
+    id: id(20),
+    type: "treatment",
+    product: "Heartworm chew",
+    date: new Date("2026-08-01T00:00:00Z"),
+    boosterDueOn: new Date("2026-08-31T00:00:00Z"),
+    withdrawalDays: undefined,
+  });
+  const later = (over: Partial<HealthRecord>) =>
+    health({
+      id: id(21),
+      type: "treatment",
+      product: "Heartworm chew",
+      date: new Date("2026-08-28T00:00:00Z"),
+      withdrawalDays: undefined,
+      ...over,
+    });
+
+  it("counts a dose given a few days early", () => {
+    expect(boosterGiven(first, [first, later({})])).toBe(true);
+    expect(boosterDue([first, later({})], new Date("2026-09-05"), 7)).toEqual([]);
+  });
+
+  it("reads the product as people type it: case and stray spaces aside", () => {
+    expect(boosterGiven(first, [first, later({ product: " heartworm CHEW " })])).toBe(true);
+  });
+
+  it("does not count an earlier dose, another animal's, another product or a deleted one", () => {
+    expect(boosterGiven(first, [first])).toBe(false);
+    expect(boosterGiven(first, [first, later({ date: new Date("2026-07-01T00:00:00Z") })])).toBe(
+      false,
+    );
+    // The same chew logged nine days in, for something else: nearer the
+    // first dose than the day the next was due, so the reminder stays.
+    expect(boosterGiven(first, [first, later({ date: new Date("2026-08-10T00:00:00Z") })])).toBe(
+      false,
+    );
+    expect(
+      boosterDue(
+        [first, later({ date: new Date("2026-08-10T00:00:00Z") })],
+        new Date("2026-09-05"),
+        7,
+      ),
+    ).toHaveLength(1);
+    expect(boosterGiven(first, [first, later({ animalId: id(3) })])).toBe(false);
+    expect(boosterGiven(first, [first, later({ product: "Flea drops" })])).toBe(false);
+    expect(boosterGiven(first, [first, later({ deletedAt: AT })])).toBe(false);
+  });
+
+  it("with no product written down, goes by the kind of record", () => {
+    const bare = { ...first, product: undefined };
+    expect(boosterGiven(bare, [bare, later({ product: undefined })])).toBe(true);
+    expect(boosterGiven(bare, [bare, later({ product: undefined, type: "deworming" })])).toBe(
+      false,
+    );
+    expect(
+      boosterGiven(bare, [
+        bare,
+        later({ product: undefined, date: new Date("2026-08-10T00:00:00Z") }),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("nextDose: today's date and the product from last time (PETS-R7)", () => {
+  const last = health({
+    id: id(30),
+    type: "deworming",
+    product: "Panacur",
+    dose: quantity(2, "ml"),
+    route: "oral",
+    date: new Date("2026-08-01T12:00:00Z"),
+    boosterDueOn: new Date("2026-08-31T12:00:00Z"),
+    withdrawalDays: 0,
+    lotNumber: "L-1",
+    notes: "Took it in cheese",
+    administeredBy: "Sam",
+  });
+  const at = new Date("2026-09-02T14:30:00Z");
+
+  it("copies who it is for and what was given, and nothing about that one dose", () => {
+    expect(nextDose(last, at)).toEqual({
+      animalId: last.animalId,
+      type: "deworming",
+      date: at,
+      product: "Panacur",
+      dose: quantity(2, "ml"),
+      route: "oral",
+      withdrawalDays: 0,
+      boosterDueOn: new Date("2026-10-02T14:30:00Z"),
+    });
+  });
+
+  it("sets the dose after it as far ahead as the last one was", () => {
+    const weekly = { ...last, boosterDueOn: new Date("2026-08-08T12:00:00Z") };
+    expect(nextDose(weekly, at).boosterDueOn).toEqual(new Date("2026-09-09T14:30:00Z"));
+  });
+
+  it("sets no next date when the last dose had none, and is a record the schema takes", () => {
+    const { boosterDueOn: _due, ...once } = last;
+    const next = nextDose(once, at);
+    expect(next).not.toHaveProperty("boosterDueOn");
+    expect(
+      healthRecordSchema.safeParse({
+        ...next,
+        id: id(31),
+        propertyId: id(0),
+        createdAt: at,
+        updatedAt: at,
+      }).success,
+    ).toBe(true);
   });
 });

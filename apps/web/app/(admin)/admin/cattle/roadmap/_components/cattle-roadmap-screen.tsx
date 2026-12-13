@@ -20,6 +20,9 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  AnimalFace,
+  faceOf,
+  type AnimalFaceProps,
 } from "@galaxy-farm/ui";
 import { encodeUlid, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -147,7 +150,24 @@ export function CattleRoadmapScreen({
       realizedAt: at,
     } as Partial<PlannedMating>);
 
-    show({ message: "Bred. The plan is now a breeding record.", tone: "success" });
+    show({
+      message: "Bred. The plan is now a breeding record.",
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () => {
+          // The plan first, so it never points at a breeding that is gone.
+          void plansApi
+            .update(plan.id, {
+              planStatus: plan.planStatus,
+              realizedAs: undefined,
+              realizedAt: undefined,
+            } as Partial<PlannedMating>)
+            // crud-guard: allow-unconfirmed — the Undo on the toast for a breeding just recorded
+            .then(() => breedingsApi.remove(created.value.id, "Undone"));
+        },
+      },
+    });
   }
 
   async function abandon(plan: PlannedMating) {
@@ -157,7 +177,18 @@ export function CattleRoadmapScreen({
       planStatus: "abandoned",
       abandonedReason: "Abandoned from the roadmap",
     } as Partial<PlannedMating>);
-    show({ message: "Plan set aside", tone: "warning" });
+    show({
+      message: "Plan set aside",
+      tone: "warning",
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void plansApi.update(plan.id, {
+            planStatus: plan.planStatus,
+            abandonedReason: plan.abandonedReason,
+          } as Partial<PlannedMating>),
+      },
+    });
   }
 
   async function removeGoal(goal: GeneticGoal) {
@@ -234,14 +265,17 @@ export function CattleRoadmapScreen({
               : [`${committed} straw${committed === 1 ? "" : "s"} committed`]),
           ].join(" · ")}
           actions={
-            // A wrapper hides it on a phone: the button's own `inline-flex`
-            // would win over a `hidden` passed to it.
-            <span className="block">
-              <Button variant="primary" onClick={() => setPlanning(true)}>
-                <PlusIcon />
-                Plan a mating
-              </Button>
-            </span>
+            // With nothing planned, the empty state below has the one button.
+            plans.length === 0 ? null : (
+              // A wrapper hides it on a phone: the button's own `inline-flex`
+              // would win over a `hidden` passed to it.
+              <span className="block">
+                <Button variant="primary" onClick={() => setPlanning(true)}>
+                  <PlusIcon />
+                  Plan a mating
+                </Button>
+              </span>
+            )
           }
         />
 
@@ -268,9 +302,11 @@ export function CattleRoadmapScreen({
                 )
                 .map((plan) => {
                   const name = damName(plan);
+                  const dam = plan.damId === undefined ? undefined : byId.get(plan.damId);
                   return (
                     <Row
                       key={plan.id}
+                      face={dam === undefined ? undefined : faceOf(dam, name)}
                       title={name}
                       line={[
                         plan.method,
@@ -415,11 +451,14 @@ const ICON_BUTTON =
 
 /** One row: a bold name, one muted line, at most one chip, and its controls. */
 function Row({
+  face,
   title,
   line,
   chip,
   children,
 }: {
+  /** The dam's face, once one is chosen. */
+  readonly face?: AnimalFaceProps | undefined;
   readonly title: string;
   readonly line: readonly (string | undefined)[];
   readonly chip?: ReactNode;
@@ -427,7 +466,8 @@ function Row({
 }) {
   const facts = line.filter((part): part is string => part !== undefined && part !== "");
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pl-density pr-1">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pl-density pr-1">
+      {face === undefined ? null : <AnimalFace {...face} size="sm" />}
       <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5 py-1">
         <span className="truncate font-semibold text-ink">{title}</span>
         {facts.length === 0 ? null : (

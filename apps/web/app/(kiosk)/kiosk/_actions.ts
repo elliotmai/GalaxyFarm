@@ -14,7 +14,7 @@ import {
   setBarnStepForKiosk,
   type LogEggsInput,
 } from "@/lib/kiosk-store";
-import { verifyKioskPin } from "@/lib/kiosk-pin-store";
+import { tapTime, tooOldToSend } from "@/lib/kiosk-limits";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { tickChore } from "@/lib/sitter-store";
 
@@ -33,7 +33,16 @@ export type KioskResult =
       readonly ok: true;
       /** The record just written, when it can be taken back. */ readonly id?: string;
     }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /**
+       * The farm's records did not answer, so nothing was decided: the same
+       * tap can be sent again. A screen holding taps made with no signal
+       * keeps this one and waits (`kept-taps.tsx`).
+       */
+      readonly again?: true;
+    };
 
 async function kioskActor() {
   const actor = await currentActor();
@@ -62,7 +71,11 @@ async function orUnreachable(
     return await work();
   } catch (error) {
     console.error(`[kiosk:${label}]`, error);
-    return { ok: false, error: "Could not reach the farm's records. Try again in a moment." };
+    return {
+      ok: false,
+      error: "Could not reach the farm's records. Try again in a moment.",
+      again: true,
+    };
   }
 }
 
@@ -80,6 +93,8 @@ export async function setKioskChoreDone(input: {
   readonly sourceKey?: string | undefined;
   readonly day: string;
   readonly done: boolean;
+  /** When it was tapped, for a tick kept with no signal and sent later (`tapTime`). */
+  readonly at?: string | undefined;
 }): Promise<KioskResult> {
   return orUnreachable(() => tickFromKiosk(input), "chores");
 }
@@ -124,7 +139,7 @@ async function tickFromKiosk(input: Parameters<typeof setKioskChoreDone>[0]): Pr
     ...(templateId === undefined ? {} : { templateId }),
     ...(sourceKey === undefined ? {} : { sourceKey }),
     date,
-    at: now,
+    at: tapTime(input.at, now),
     done: input.done,
     deviceId: actor.deviceId ?? `kiosk-surface:${actor.id}`,
     timeZone: await requestTimeZone(),
@@ -134,15 +149,36 @@ async function tickFromKiosk(input: Parameters<typeof setKioskChoreDone>[0]): Pr
 
   revalidatePath("/kiosk/chores");
   revalidatePath("/kiosk/housesitter");
-  return { ok: true };
+  // The stored row: what the tick's Undo un-ticks, whatever the row was derived from.
+  return { ok: true, id: result.taskId };
 }
 
-export async function logKioskEggs(input: LogEggsInput): Promise<KioskResult> {
+export async function logKioskEggs(input: {
+  readonly flockId?: Ulid | undefined;
+  readonly count?: number | undefined;
+  /**
+   * The collection's own id, made on the screen, so a count sent twice is one
+   * collection: a tap kept with no signal is sent again until it is answered.
+   */
+  readonly id?: string | undefined;
+  /** When it was counted, for a count kept with no signal (`tapTime`). */
+  readonly at?: string | undefined;
+}): Promise<KioskResult> {
   const actor = await kioskActor();
   if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
+  if (input.id !== undefined && !isUlid(input.id)) {
+    return { ok: false, error: "That collection could not be read." };
+  }
 
   return orUnreachable(async () => {
-    const outcome = await logEggsForKiosk(actor, input, new Date());
+    const now = new Date();
+    const entry: LogEggsInput = {
+      ...(input.flockId === undefined ? {} : { flockId: input.flockId }),
+      ...(input.count === undefined ? {} : { count: input.count }),
+      ...(input.id === undefined ? {} : { id: input.id as Ulid }),
+      collectedOn: tapTime(input.at, now),
+    };
+    const outcome = await logEggsForKiosk(actor, entry, now);
     if (!outcome.ok) return { ok: false, error: outcome.reason };
 
     revalidatePath("/kiosk/eggs");
@@ -169,6 +205,8 @@ export async function removeKioskEggs(input: { readonly id: string }): Promise<K
 export async function moveKioskAnimal(input: {
   readonly animalId: string;
   readonly zoneId: string;
+  /** When it was tapped, for a move kept with no signal and sent later (`tapTime`). */
+  readonly at?: string | undefined;
 }): Promise<KioskResult> {
   const actor = await kioskActor();
   if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
@@ -177,10 +215,23 @@ export async function moveKioskAnimal(input: {
   }
 
   return orUnreachable(async () => {
+    const now = new Date();
+    if (tooOldToSend(input.at, now)) {
+      return {
+        ok: false,
+        error: "It was tapped more than a week ago. Move her again if it still stands.",
+      };
+    }
+    const at = tapTime(input.at, now);
     const outcome = await moveAnimalForKiosk(
       actor,
-      { animalId: input.animalId as Ulid, zoneId: input.zoneId as Ulid },
-      new Date(),
+      {
+        animalId: input.animalId as Ulid,
+        zoneId: input.zoneId as Ulid,
+        // Only a kept tap says when it was made: any move since then stands.
+        ...(input.at === undefined ? {} : { late: true }),
+      },
+      at,
     );
     if (!outcome.ok) return { ok: false, error: outcome.reason };
 
@@ -225,24 +276,12 @@ export async function setKioskBarnStep(input: {
 }
 
 /**
- * Check the shared kiosk PIN, without ever sending its hash — or its
- * plaintext — to the browser. The Elevated confirm dialog asks "are you
- * sure"; this is the separate, server-verified "prove somebody is really
- * standing here" step in front of the one destructive thing a kiosk can do to
- * itself.
- */
-export async function checkKioskPin(pin: string): Promise<boolean> {
-  const actor = await currentActor();
-  if (actor === undefined) return false;
-  return verifyKioskPin(actor.propertyId, pin);
-}
-
-/**
  * A screen taking itself out of service (spec §4.5: revoking a device is an
- * Elevated, irreversible non-delete). Self-service and PIN-gated rather than
- * routed through `devices.manage`, because the authority to do this is
- * standing in front of the screen, not a capability on the session — the same
- * reasoning that lets a kiosk log eggs without `records.write`.
+ * Elevated, irreversible non-delete). Self-service rather than routed through
+ * `devices.manage`, because the authority to do this is standing in front of
+ * the screen, not a capability on the session: the same reasoning that lets a
+ * kiosk log eggs without `records.write`. No PIN (the owner, 2026-12-10): the
+ * screen asks "are you sure", and pairing again undoes it.
  */
 export async function unpairThisDevice(): Promise<KioskResult> {
   const actor = await currentActor();
@@ -250,8 +289,8 @@ export async function unpairThisDevice(): Promise<KioskResult> {
     return { ok: false, error: "This is not a paired screen." };
   }
 
-  // The write half of an Elevated confirmation, plus a server-verified PIN
-  // when one is set, kiosk-home.tsx's UnpairButton already ran before this.
+  // The write half of the Elevated confirmation kiosk-home.tsx's UnpairButton
+  // already asked.
   // crud-guard: allow-unconfirmed — confirmed client-side before this runs
   await revokeDevice(actor.deviceId as Ulid, new Date());
   // Both halves of being signed in, not just the session: a screen that kept
@@ -261,19 +300,4 @@ export async function unpairThisDevice(): Promise<KioskResult> {
   await forgetDeviceToken();
   await signOut({ redirect: false });
   return { ok: true };
-}
-
-/** Whether this session is even allowed to ask — used to hide the PIN step when there is none set. */
-export async function kioskCapabilities(): Promise<{
-  readonly canMoveAnimals: boolean;
-  readonly canLogEggs: boolean;
-  readonly canCompleteChores: boolean;
-}> {
-  const actor = await currentActor();
-  const now = new Date();
-  return {
-    canMoveAnimals: actor !== undefined && can(actor, "animals.move", now),
-    canLogEggs: actor !== undefined && can(actor, "eggs.log", now),
-    canCompleteChores: actor !== undefined && can(actor, "chores.complete", now),
-  };
 }

@@ -25,6 +25,9 @@ import { encode } from "next-auth/jwt";
  * here would give the suite a session the app never issues.
  */
 
+/** `CAUGHT_UP_KEY` in `lib/local/cursors.ts`: the flag a device that has pulled the farm once keeps. */
+const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
+
 /** Matches Auth.js's own default over plain http. Also the encryption salt. */
 export const SESSION_COOKIE = "authjs.session-token";
 
@@ -105,7 +108,16 @@ export async function writeStorageState(role: E2ERole): Promise<void> {
           sameSite: "Lax" as const,
         },
       ],
-      origins: [],
+      // The e2e server has no database, so a device here never finishes its
+      // first pull, and the first-sync gate would stand in for every page.
+      // Marking the device as already pulled is what a returning phone looks
+      // like, and what these tests are about.
+      origins: [
+        {
+          origin: `http://127.0.0.1:${process.env["E2E_PORT"] ?? 3100}`,
+          localStorage: [{ name: CAUGHT_UP_KEY, value: "1" }],
+        },
+      ],
     }),
     "utf8",
   );

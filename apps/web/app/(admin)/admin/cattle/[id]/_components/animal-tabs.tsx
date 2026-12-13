@@ -50,6 +50,7 @@ import {
   compositionTotal,
   isCompositionComplete,
   unadjusted205DayWeight,
+  weightRecordSchema,
   weightsFor,
   weightIn,
   withdrawalEndDate,
@@ -70,6 +71,7 @@ import {
   type ProcessingRecord,
   type SaleRecord,
   type WeightRecord,
+  calvesOf,
 } from "@galaxy-farm/module-cattle";
 
 import { facts, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
@@ -79,6 +81,8 @@ import { breedingsOf, type CowBreeding } from "@/lib/customer-profile";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { adjustedWeightOf, weaningWords } from "@/lib/adjusted-weight";
+import { AddWeight } from "@/app/(admin)/admin/cattle/weights/_components/weights-screen";
 
 /**
  * The per-animal views §7 asks for (issues #15, #16, #20).
@@ -441,7 +445,7 @@ export function Pedigree({
         {!hasParents || tree === undefined ? (
           <EmptyState
             title="No pedigree recorded"
-            detail="Set the sire and dam, and everything above them follows from the ancestors on file."
+            detail="Set the sire and dam, and everything above them follows from the pedigrees on file."
             action={
               <Button variant="primary" aria-haspopup="dialog" onClick={() => setEditing(true)}>
                 Set sire and dam
@@ -867,9 +871,14 @@ export function BreedingTab({
                 key={record.id}
                 title={`Calved ${formatDate(record.date)}`}
                 line={facts(
+                  record.twin === undefined ? undefined : "twins",
                   `ease ${record.calvingEase}`,
-                  `vigor ${record.vigor}`,
-                  record.birthWeightLb === undefined ? undefined : lb(record.birthWeightLb),
+                  `vigor ${calvesOf(record)
+                    .map((birth) => birth.vigor)
+                    .join(" and ")}`,
+                  ...calvesOf(record).map((birth) =>
+                    birth.birthWeightLb === undefined ? undefined : lb(birth.birthWeightLb),
+                  ),
                 )}
                 notes={record.notes}
                 chip={record.assisted ? <Pill tone="action">Assisted</Pill> : undefined}
@@ -949,11 +958,18 @@ export function HealthTab({
 export function WeightsTab({
   animal,
   propertyId,
+  actorId,
 }: {
   readonly animal: Animal;
   readonly propertyId: Ulid;
+  /** Given, a weight can be added here (SHOW-R4: on the calf page, when there is one). */
+  readonly actorId?: Ulid | undefined;
 }) {
+  const [adding, setAdding] = useState(false);
   const { records } = useRecords<WeightRecord>("weightRecords", { propertyId });
+  const { records: animals } = useRecords<Animal>("animals", { propertyId });
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
+  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
 
   const series = weightsFor(records, animal.id);
   const birth = weightIn(records, animal.id, "birth");
@@ -963,6 +979,10 @@ export function WeightsTab({
     birth === undefined || weaning === undefined
       ? undefined
       : unadjusted205DayWeight(birth, weaning);
+  const adjusted =
+    birth === undefined || weaning === undefined
+      ? undefined
+      : adjustedWeightOf(animal, birth, weaning, { animals, profiles, calvings });
   const heaviest = Math.max(...series.map((entry) => entry.weightLb), 1);
   const latest = series[series.length - 1];
 
@@ -974,10 +994,29 @@ export function WeightsTab({
           ? undefined
           : `${series.length} weighing${series.length === 1 ? "" : "s"}`
       }
-      actions={<ActionLink href="/admin/cattle/weights">Weights screen</ActionLink>}
+      actions={
+        <>
+          {actorId === undefined ? null : (
+            <Button aria-haspopup="dialog" onClick={() => setAdding(true)}>
+              Add a weight
+            </Button>
+          )}
+          <ActionLink href="/admin/cattle/weights">Weights screen</ActionLink>
+        </>
+      }
     >
+      {adding && actorId !== undefined ? (
+        <WeightEntry
+          animal={animal}
+          animals={animals}
+          weights={records}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
       {series.length === 0 ? (
-        <p className="text-sm text-muted">Never weighed.</p>
+        <p className="text-sm text-muted">Never weighed. Add a weight when she is weighed.</p>
       ) : (
         <div className="flex flex-col gap-density">
           <StatRow>
@@ -991,9 +1030,13 @@ export function WeightsTab({
             <Tile
               label="Weaning"
               value={lb(weaning?.weightLb)}
-              // Unadjusted: the age-of-dam and sex factors are not applied, and
-              // the label says so because the adjusted figure is the one quoted.
-              hint={w205 === undefined ? undefined : `205-day ${lb(w205)}, unadjusted`}
+              // Both, labeled (CATTLE-R10): the adjusted figure is the one
+              // quoted, so the unadjusted one is never shown as if it were.
+              hint={
+                w205 === undefined || adjusted === undefined
+                  ? undefined
+                  : weaningWords(w205, adjusted)
+              }
             />
           </StatRow>
 
@@ -1011,6 +1054,42 @@ export function WeightsTab({
         </div>
       )}
     </Section>
+  );
+}
+
+/** The weights screen's form, opened on one animal; mounted only to add one. */
+function WeightEntry({
+  animal,
+  animals,
+  weights,
+  propertyId,
+  actorId,
+  onClose,
+}: {
+  readonly animal: Animal;
+  readonly animals: readonly Animal[];
+  readonly weights: readonly WeightRecord[];
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+  readonly onClose: () => void;
+}) {
+  const label = useAnimalLabel(propertyId);
+  const api = useMutations<WeightRecord>(
+    "weightRecords",
+    "weightRecords",
+    weightRecordSchema,
+    propertyId,
+    actorId,
+  );
+  return (
+    <AddWeight
+      cattle={animals.filter((entry) => entry.species === "cattle")}
+      weights={weights}
+      label={label}
+      api={api}
+      preset={animal.id}
+      onClose={onClose}
+    />
   );
 }
 

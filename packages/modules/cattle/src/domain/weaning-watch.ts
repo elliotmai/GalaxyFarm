@@ -12,6 +12,7 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 
+import { calfIdsOf } from "./calving-record.js";
 import type { CattleProfile } from "./cattle-profile.js";
 
 /**
@@ -168,7 +169,12 @@ export interface WeaningWatchInput {
    * Optional only so an existing caller keeps working. Without them an ET
    * calf resolves to its donor, which is the wrong pen.
    */
-  readonly calvings?: readonly { readonly damId: Ulid; readonly calfAnimalId?: Ulid | undefined }[];
+  readonly calvings?: readonly {
+    readonly damId: Ulid;
+    readonly calfAnimalId?: Ulid | undefined;
+    /** The second calf of twins: it runs with the same cow. */
+    readonly twin?: { readonly animalId?: Ulid | undefined } | undefined;
+  }[];
   readonly asOf: Date;
   /** Old enough to come off. Defaults to 120 days. */
   readonly earliestDays?: number | undefined;
@@ -212,7 +218,7 @@ export function weaningCandidates(input: WeaningWatchInput): WeaningCandidate[] 
 
   const calvedBy = new Map<Ulid, Ulid>();
   for (const calving of input.calvings ?? []) {
-    if (calving.calfAnimalId !== undefined) calvedBy.set(calving.calfAnimalId, calving.damId);
+    for (const calfId of calfIdsOf(calving)) calvedBy.set(calfId, calving.damId);
   }
 
   const found: WeaningCandidate[] = [];

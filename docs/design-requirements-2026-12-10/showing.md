@@ -1,5 +1,7 @@
 # Showing beef cattle: processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: no scale, so no weigh-in day; new show cattle will likely not be quarantined; customers' show cattle follow the owner's rule (bulls ringed by 8 months and gone by 10, heifers and steers gone by 12); shows are mostly entered by hand.
+
 Scope: the show-calf program the farm runs for its own calves and for customers' calves. In the app this is the "show string" (route `/admin/glxy`, spec §7), the calf page (`/admin/glxy/[id]`), the owner page (`/account/shows`) and the barn day board (`/kiosk/program-day`). Sources read: spec §4.4, §5.7, §7, §12; README; UX audit 2026-12-09; the decisions note; `apps/web/lib/glxy.ts`; `apps/web/lib/glxy-portal-store.ts`; `apps/web/app/(admin)/admin/glxy/`; `packages/modules/business/src/domain/` (entities, billing, barn-day, schedule). Where a claim about the app is not backed by a file read here, it says "not checked".
 
 Note on the farm's own name: the report says "the farm" and "the show program". Route paths are quoted because the spec and the code use them.

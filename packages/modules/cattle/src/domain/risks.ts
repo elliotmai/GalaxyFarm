@@ -2,7 +2,7 @@ import type { Animal, Ulid } from "@galaxy-farm/core";
 
 import { predictColor, readExtension, readRoan, type CoatGenotype } from "./coat-color.js";
 import type { BreedingRecord } from "./breeding-record.js";
-import type { CalvingRecord } from "./calving-record.js";
+import { calfIdsOf, calvesOf, type CalvingRecord } from "./calving-record.js";
 import type { CattleProfile } from "./cattle-profile.js";
 import type { HealthRecord } from "./health-record.js";
 
@@ -198,15 +198,18 @@ export function earlyCalfDeaths(input: RiskInput): Risk[] {
   const note = (damId: Ulid) => counts.set(damId, (counts.get(damId) ?? 0) + 1);
 
   for (const record of input.calvings) {
-    if (record.vigor === "stillborn") {
-      note(record.damId);
-      continue;
-    }
+    // Each calf of twins is counted for itself: two lost is two.
+    for (const birth of calvesOf(record)) {
+      if (birth.vigor === "stillborn") {
+        note(record.damId);
+        continue;
+      }
 
-    const calf = record.calfAnimalId === undefined ? undefined : byId.get(record.calfAnimalId);
-    if (calf?.diedOn === undefined) continue;
-    if (days(record.date, calf.diedOn) > CALF_DEATH_WINDOW_DAYS) continue;
-    note(record.damId);
+      const calf = birth.animalId === undefined ? undefined : byId.get(birth.animalId);
+      if (calf?.diedOn === undefined) continue;
+      if (days(record.date, calf.diedOn) > CALF_DEATH_WINDOW_DAYS) continue;
+      note(record.damId);
+    }
   }
 
   return [...counts].map(([animalId, count]) => ({
@@ -238,10 +241,10 @@ export function impossibleColors(input: RiskInput): Risk[] {
   const profileByAnimal = new Map(input.profiles.map((profile) => [profile.animalId, profile]));
   const risks: Risk[] = [];
 
-  for (const record of input.calvings) {
-    if (record.calfAnimalId === undefined) continue;
-
-    const calf = profileByAnimal.get(record.calfAnimalId);
+  for (const { record, calfId } of input.calvings.flatMap((entry) =>
+    calfIdsOf(entry).map((calfId) => ({ record: entry, calfId })),
+  )) {
+    const calf = profileByAnimal.get(calfId);
     const dam = profileByAnimal.get(record.damId);
     if (calf?.coatGenotype === undefined || dam?.coatGenotype === undefined) continue;
 
@@ -265,7 +268,7 @@ export function impossibleColors(input: RiskInput): Risk[] {
 
     risks.push({
       kind: "impossible_color",
-      animalId: record.calfAnimalId,
+      animalId: calfId,
       severity: "serious",
       detail: `Her genotype is ${actual}, which this sire and dam cannot produce.`,
       measure: "Either a color is typed wrong, or the sire on the record is not the sire.",

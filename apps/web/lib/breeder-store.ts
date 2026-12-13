@@ -5,11 +5,13 @@ import {
   encodeUlid,
   ownedName,
   systemClock,
+  taggedOf,
   type Animal,
   type Contact,
   type FeedingPlan,
   type FieldValue,
   type TagColor,
+  type TaggedAnimal,
   type Task,
   type Ulid,
 } from "@galaxy-farm/core";
@@ -37,6 +39,7 @@ import {
   type ProtocolStepLog,
   type SemenInventory,
   drawStraw,
+  returnStraw,
   tankLocation,
 } from "@galaxy-farm/module-cattle";
 
@@ -187,6 +190,8 @@ export interface BreederCow {
   readonly tagColor?: TagColor | undefined;
   readonly secondTag?: string | undefined;
   readonly secondTagColor?: TagColor | undefined;
+  /** What her tile is drawn from: her coat, her tags, and how she is called (decision 80). */
+  readonly tile: TaggedAnimal;
   readonly ours: boolean;
   /** "Ours", or the owner's name: the bunch she stands in. */
   readonly owner?: string | undefined;
@@ -240,6 +245,7 @@ export interface BreederView {
     readonly id: Ulid;
     readonly tag: string;
     readonly label: string;
+    readonly tile: TaggedAnimal;
     readonly standing: boolean;
     readonly firstSeen: Date;
     readonly breedBy: Date;
@@ -407,6 +413,7 @@ export async function breederView(
       tagColor: cow.tagColor,
       secondTag: cow.secondTag,
       secondTagColor: cow.secondTagColor,
+      tile: taggedOf(cow),
       ours: cow.ownership !== "client",
       owner:
         cow.ownership !== "client"
@@ -443,6 +450,7 @@ export async function breederView(
         id: cow.id,
         tag: tagOf(cow),
         label: labelOf(cow, contacts),
+        tile: taggedOf(cow),
         ours: false,
         done: bredInGroup(facts, cow.id, facts.breedings) !== undefined,
         sire: sireOf(facts, group, cow.id),
@@ -461,6 +469,7 @@ export async function breederView(
         id: cow.id,
         tag: tagOf(cow),
         label: labelOf(cow, contacts),
+        tile: taggedOf(cow),
         standing: heat.standing,
         firstSeen: clock.off(heat.first),
         breedBy: clock.off(breedBy),
@@ -591,8 +600,8 @@ export async function breederLogHeat(
   return create(db, input.propertyId, input.deviceId, "heatRecords", record, now);
 }
 
-/** How long a heat he logged can be taken back from his page. */
-const UNDO_HEAT_MS = 10 * 60_000;
+/** How long a heat or a breeding he logged can be taken back from his page. */
+const UNDO_MS = 10 * 60_000;
 
 /**
  * Take back a heat just logged: the Undo on his confirmation. Only a heat on a
@@ -610,7 +619,7 @@ export async function breederUndoHeat(
   }
   // Already taken back (a second tap): the same answer as the first.
   if (heat.deletedAt !== undefined) return { ok: true, id: heat.id };
-  if (now.getTime() - new Date(heat.createdAt).getTime() > UNDO_HEAT_MS) {
+  if (now.getTime() - new Date(heat.createdAt).getTime() > UNDO_MS) {
     return { ok: false, reason: "Too late to take that back here. Ask Eli to fix it." };
   }
   if ((await inGroup(input.propertyId, heat.animalId, now, db)) === undefined) {
@@ -646,7 +655,8 @@ export async function breederMarkBred(
     note?: string | undefined;
   },
   db: Database = database(),
-): Promise<BreederOutcome> {
+  // `drew`: a straw came off the tank's count, which is what Undo puts back.
+): Promise<BreederOutcome & { readonly drew?: boolean }> {
   const now = new Date();
   const group = await inGroup(input.propertyId, input.animalId, now, db);
   if (group === undefined) return { ok: false, reason: "That cow is not in the breeding group." };
@@ -679,11 +689,77 @@ export async function breederMarkBred(
     return { ok: false, reason: "That breeding could not be saved." };
   }
   const result = await create(db, input.propertyId, input.deviceId, "breedingRecords", record, now);
+  if (!result.ok) return result;
   // A straw in our tank comes off the count, whoever owns it.
-  if (result.ok && strawId !== undefined) {
-    await drawPlannedStraw(input.propertyId, input.deviceId, strawId, now, db);
+  const drew =
+    strawId !== undefined &&
+    (await drawPlannedStraw(input.propertyId, input.deviceId, strawId, now, db));
+  return { ...result, drew };
+}
+
+/**
+ * Take back a breeding just marked: the Undo on his confirmation (decision
+ * 99). Only a breeding on a cow in the running group, and only for a few
+ * minutes, as with a heat. `drew` is whether marking it took a straw off the
+ * count: that straw goes back on, and never a straw that was not drawn.
+ */
+export async function breederUndoBred(
+  input: { propertyId: Ulid; deviceId: string; by: string; breedingId: Ulid; drew: boolean },
+  db: Database = database(),
+): Promise<BreederOutcome> {
+  const now = new Date();
+  const bred = await repositoryFor<BreedingRecord>(db, "breedingRecords").findById(
+    input.breedingId,
+  );
+  if (bred === undefined || bred.propertyId !== input.propertyId) {
+    return { ok: false, reason: "That breeding is not on file." };
   }
-  return result;
+  // Already taken back (a second tap): the same answer as the first, and no second straw.
+  if (bred.deletedAt !== undefined) return { ok: true, id: bred.id };
+  if (now.getTime() - new Date(bred.createdAt).getTime() > UNDO_MS) {
+    return { ok: false, reason: "Too late to take that back here. Ask Eli to fix it." };
+  }
+  if ((await inGroup(input.propertyId, bred.damId, now, db)) === undefined) {
+    return { ok: false, reason: "That cow is not in the breeding group." };
+  }
+  const kept =
+    input.drew && bred.semenInventoryId !== undefined
+      ? await repositoryFor<SemenInventory>(db, "semenInventory").findById(bred.semenInventoryId)
+      : undefined;
+  // `drew` is the caller's word. A straw drawn for this breeding was last
+  // changed when she was marked or since, so one untouched since before then
+  // was never drawn and does not go back on.
+  const straw =
+    kept !== undefined && new Date(kept.updatedAt).getTime() >= new Date(bred.createdAt).getTime()
+      ? kept
+      : undefined;
+  const saved = await writeRecords(
+    db,
+    input.propertyId,
+    input.deviceId,
+    [
+      {
+        entity: "breedingRecords",
+        operation: "delete",
+        recordId: bred.id,
+        before: bred,
+        after: tombstoned(bred, input.by, "Undone", now),
+      },
+      ...(straw === undefined || straw.propertyId !== input.propertyId
+        ? []
+        : [
+            {
+              entity: "semenInventory" as const,
+              operation: "update" as const,
+              recordId: straw.id,
+              before: straw,
+              after: returnStraw(straw, now),
+            },
+          ]),
+    ],
+    now,
+  );
+  return saved.ok ? { ok: true, id: bred.id } : { ok: false, reason: saved.error };
 }
 
 /**
@@ -808,12 +884,12 @@ async function drawPlannedStraw(
   strawId: Ulid,
   now: Date,
   db: Database,
-): Promise<void> {
+): Promise<boolean> {
   const straw = await repositoryFor<SemenInventory>(db, "semenInventory").findById(strawId);
-  if (straw === undefined || straw.propertyId !== propertyId) return;
+  if (straw === undefined || straw.propertyId !== propertyId) return false;
   const drawn = drawStraw(straw, now);
-  if (!drawn.ok) return;
-  await writeRecords(
+  if (!drawn.ok) return false;
+  const saved = await writeRecords(
     db,
     propertyId,
     deviceId,
@@ -828,6 +904,7 @@ async function drawPlannedStraw(
     ],
     now,
   );
+  return saved.ok;
 }
 
 /** Tick, or un-tick, one of the group's feedings. */

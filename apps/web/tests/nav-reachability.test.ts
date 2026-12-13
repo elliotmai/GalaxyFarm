@@ -62,7 +62,7 @@ describe("admin nav reachability", () => {
     // more herds, flocks, a hay field, a second business — and each of those
     // is a card inside a room. If the bar creeps up, the plan has been undone
     // one convenient addition at a time.
-    expect(BAR.map((tab) => tab.label)).toEqual(["Today", "Animals", "Farm", "Business"]);
+    expect(BAR.map((tab) => tab.label)).toEqual(["Today", "Animals", "Places", "Business"]);
   });
 
   it("puts every route under exactly one destination", () => {

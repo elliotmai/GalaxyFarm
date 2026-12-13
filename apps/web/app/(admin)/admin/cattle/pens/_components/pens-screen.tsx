@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { EmptyState, PageBody, Pill, SafetyBadge, SkeletonScreen } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  EmptyState,
+  PageBody,
+  Pill,
+  SafetyBadge,
+  SkeletonScreen,
+  faceOf,
+  buttonClass,
+} from "@galaxy-farm/ui";
 import type { Animal, FeedingPlan, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 import {
   cattleClass,
@@ -70,6 +79,11 @@ export function PensScreen({ propertyId }: { readonly propertyId: Ulid }) {
           <EmptyState
             title="No cattle on the place yet"
             detail="Cattle added to the herd show up here, grouped by the pen they are in."
+            action={
+              <Link href="/admin/cattle" className={buttonClass("secondary")}>
+                Open the herd
+              </Link>
+            }
           />
         ) : (
           <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
@@ -133,8 +147,9 @@ function PenRow({ pen }: { readonly pen: CattlePen }) {
             <li key={animal.id}>
               <Link
                 href={`/admin/cattle/${animal.id}`}
-                className="inline-flex min-h-target items-center rounded-full border border-rule px-3 text-sm text-ink hover:bg-raised"
+                className="inline-flex min-h-target items-center gap-2 rounded-density border border-rule py-0.5 pl-0.5 pr-3 text-sm text-ink hover:bg-raised"
               >
+                <AnimalFace {...faceOf(animal.mark, animal.label)} size="sm" />
                 {animal.label}
               </Link>
             </li>

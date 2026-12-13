@@ -1,5 +1,6 @@
 import {
   choreCalendarEntries,
+  DEFAULT_TANK_CHECK_DAYS,
   EVENT_KIND_MODULE,
   openAssignments,
   projectedId,
@@ -19,6 +20,7 @@ import {
   cattleCalendarEntries,
   groupDay,
   ourBreedings,
+  semenTankEntries,
   STEP_DAYS,
   type BreedingGroup,
   type BreedingRecord,
@@ -26,7 +28,11 @@ import {
   type CalvingRecord,
   type HealthRecord,
   type MedInventory,
+  type SemenInventory,
   type SyncProtocol,
+  type TankReading,
+  type TankRule,
+  type PregCheckPlan,
 } from "@galaxy-farm/module-cattle";
 import {
   equipmentCalendarEntries,
@@ -49,6 +55,14 @@ import {
   type Planting,
   type Variety,
 } from "@galaxy-farm/module-garden";
+
+import {
+  eggClearEntries,
+  feedSwitchCalendarEntries,
+  meatBatchCalendarEntries,
+  type Flock,
+  type MeatBatch,
+} from "@galaxy-farm/module-poultry";
 
 import { varietyFacts, varietyLabel } from "@/lib/garden";
 
@@ -81,6 +95,8 @@ export interface CalendarSources {
   readonly calvings: readonly CalvingRecord[];
   /** The farm's gestation setting, so every projected due date uses it. */
   readonly defaultGestationDays?: number;
+  /** The farm's check method and its days, so a preg check is due on the farm's day. */
+  readonly pregCheck?: PregCheckPlan;
   readonly protocols: readonly SyncProtocol[];
   readonly health: readonly HealthRecord[];
   readonly meds: readonly MedInventory[];
@@ -105,6 +121,14 @@ export interface CalendarSources {
   readonly groups?: readonly BreedingGroup[];
   readonly dropOffs?: readonly GroupDropOff[];
   readonly contacts?: readonly Contact[];
+  /** The semen tank's nitrogen: its readings, the straws in it, and the farm's rule. */
+  readonly tankReadings?: readonly TankReading[];
+  readonly semen?: readonly SemenInventory[];
+  readonly tankRule?: TankRule;
+  /** The flocks, for the day a medicine lets their eggs go again. */
+  readonly flocks?: readonly Flock[];
+  /** Batches of meat birds, for the days the chicks come and go to the processor. */
+  readonly meatBatches?: readonly MeatBatch[];
 }
 
 export interface CalendarHorizon {
@@ -141,6 +165,12 @@ export function projectedCalendarEntries(
         ...(sources.defaultGestationDays === undefined
           ? {}
           : { defaultGestationDays: sources.defaultGestationDays }),
+        ...(sources.pregCheck === undefined
+          ? {}
+          : {
+              pregCheckMethod: sources.pregCheck.method,
+              pregCheckDays: sources.pregCheck.days,
+            }),
       },
     ),
     ...feedCalendarEntries(
@@ -166,11 +196,24 @@ export function projectedCalendarEntries(
     ),
     ...gardenEntries(sources),
     ...groupEntries(sources),
+    ...eggClearEntries({
+      flocks: sources.flocks ?? [],
+      feeds: sources.feeds,
+      plans: sources.plans,
+      now: horizon.now,
+    }),
+    ...meatBatchCalendarEntries(sources.meatBatches ?? []),
+    ...feedSwitchCalendarEntries(sources.flocks ?? []),
+    ...semenTankEntries({
+      readings: sources.tankReadings ?? [],
+      straws: sources.semen ?? [],
+      rule: sources.tankRule ?? { checkEveryDays: DEFAULT_TANK_CHECK_DAYS },
+    }),
   ];
 }
 
 /**
- * The breeding groups' dates (spec §5.2): CIDR in, CIDR out and Lutalyse, the
+ * The breeding groups' dates (spec §5.2): CIDR in and GnRH, CIDR out and Lutalyse, the
  * breeding days as a window, and each owner's drop-off and pick-up. The dates
  * Dad writes on the whiteboard's group table, worked out from the CIDR-in day
  * so they cannot be copied wrong.
@@ -192,7 +235,7 @@ export function groupEntries(
       source: { entity: "breedingGroups", id: group.id },
     });
     entries.push(
-      step("cidr_in", "CIDR in", groupDay(group, STEP_DAYS.cidr_in)),
+      step("cidr_in", "CIDR in and GnRH", groupDay(group, STEP_DAYS.cidr_in)),
       step("cidr_out", "CIDR out and Lutalyse", groupDay(group, STEP_DAYS.cidr_out)),
       step(
         "breed",

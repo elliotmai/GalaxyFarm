@@ -93,7 +93,8 @@ describe("Egg Quick-Entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "One fewer" }));
     await userEvent.click(screen.getByRole("button", { name: "Log 13 eggs" }));
 
-    expect(calls.logged).toEqual([{ flockId: COOP, count: 13 }]);
+    // With an id of its own, so a count sent twice is one collection.
+    expect(calls.logged).toEqual([{ flockId: COOP, count: 13, id: expect.any(String) }]);
     // Opened from the boards, it stays put for the next coop.
     expect(calls.pushed).toEqual([]);
   });
@@ -105,7 +106,7 @@ describe("Egg Quick-Entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log 6 eggs" }));
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
-    expect(calls.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5E99" }]);
+    expect(calls.removed).toEqual([{ id: (calls.logged[0] as { id: string }).id }]);
     expect(await screen.findByText("Removed 6 eggs.")).toBeInTheDocument();
   });
 
@@ -126,7 +127,7 @@ describe("Egg Quick-Entry", () => {
     expect(calls.removed).toEqual([{ id: "01ARZ3NDEKTSV4RRFFQ69G5E01" }]);
     // Removed by mistake: Undo logs the same count again.
     await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    expect(calls.logged).toEqual([{ flockId: COOP, count: 7 }]);
+    expect(calls.logged).toEqual([{ flockId: COOP, count: 7, id: expect.any(String) }]);
   });
 
   it("hands back to the chore board it was opened from", async () => {
@@ -152,7 +153,7 @@ describe("Egg Quick-Entry", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add 12" }));
     await userEvent.click(screen.getByRole("button", { name: "Log 12 eggs" }));
 
-    expect(calls.logged).toEqual([{ flockId: COOP, count: 12 }]);
+    expect(calls.logged).toEqual([{ flockId: COOP, count: 12, id: expect.any(String) }]);
     expect(posted).toEqual([{ type: "hive:close", v: 1 }]);
     expect(calls.pushed).toEqual([]);
     spy.mockRestore();

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +25,7 @@ const stored = vi.hoisted(() => ({
 
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: stored.current[store] ?? [], loading: false }),
+  useStoresReady: () => true,
   useRecord: () => ({ record: undefined, loading: false }),
 }));
 
@@ -146,7 +147,11 @@ describe("the pet page", () => {
     view();
 
     expect(screen.getByRole("heading", { level: 1, name: "Biscuit" })).toBeTruthy();
-    expect(screen.getByText(/Dog · Male/)).toBeTruthy();
+    expect(document.querySelector("[data-animal-story]")?.textContent).toMatch(
+      /^\w+-year-old male dog\.$/,
+    );
+    // He eats and nothing is late, so the news is what he is on.
+    expect(document.querySelector("[data-animal-news]")?.textContent).toBe("On medication");
 
     const sitter = screen.getByRole("region", { name: "What a sitter needs" });
     expect(within(sitter).getByText("Bites if you reach for his bowl.")).toBeTruthy();
@@ -160,32 +165,102 @@ describe("the pet page", () => {
   it("opens the Log for a note and closes back to this page", () => {
     view();
 
-    const actions = screen.getByRole("navigation", { name: "Record for this pet" });
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
     expect(within(actions).getByRole("link", { name: /Note/ }).getAttribute("href")).toBe(
       `/admin/log?kind=note&animals=${DOG.id}&from=%2Fadmin%2Fpets%2Fbiscuit`,
     );
-    expect(within(actions).getByLabelText("Photo")).toBeTruthy();
+  });
+
+  it("shows six buttons, the care that is due next first, and the rest under More", async () => {
+    const user = userEvent.setup();
+    view();
+
+    expect(screen.getByRole("heading", { level: 2, name: "What happened?" })).toBeTruthy();
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    // His next dose of medicine is what is coming up, so Medicine leads.
+    const tiles = [...actions.querySelectorAll("a, button")];
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "Medicine",
+      "Shot",
+      "Wormed",
+      "Vet visit",
+      "Note",
+      "More",
+    ]);
+    expect(tiles.filter((tile) => tile.hasAttribute("data-lead"))).toEqual([tiles[0]]);
+
+    await user.click(within(actions).getByRole("button", { name: "More" }));
+    const more = screen.getByRole("navigation", { name: "More things to log for this pet" });
+    expect(within(more).getByRole("button", { name: /Feeding plan/ })).toBeTruthy();
+    expect(within(more).getByRole("link", { name: /Moved/ }).getAttribute("href")).toBe(
+      `/admin/log?kind=move&animals=${DOG.id}&from=%2Fadmin%2Fpets%2Fbiscuit`,
+    );
+    expect(within(more).getByLabelText("Photo")).toBeTruthy();
+  });
+
+  it("makes overdue care the news, ahead of the ration", () => {
+    stored.current = {
+      ...stored.current,
+      feedingPlans: [],
+      healthRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5H02",
+          animalId: DOG.id,
+          type: "vaccination",
+          product: "Rabies",
+          date: new Date("2025-09-20"),
+          boosterDueOn: new Date(Date.now() - 30 * 86_400_000),
+        },
+      ],
+    };
+    view();
+
+    const news = document.querySelector("[data-animal-news]")?.textContent ?? "";
+    expect(news).toMatch(/^Rabies overdue/);
+    expect(news).toContain("was due");
+    // Nothing is written for him to eat, and the card is the way to write it.
+    expect(screen.getByRole("button", { name: "Write a feeding plan" })).toBeTruthy();
+    // The shot that is late leads the buttons.
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    expect(actions.querySelector("[data-lead]")?.textContent).toBe("Shot");
   });
 
   it("records a worming through the pets screen's own form, already on him", async () => {
     const user = userEvent.setup();
     view();
 
-    const actions = screen.getByRole("navigation", { name: "Record for this pet" });
-    await user.click(within(actions).getByRole("button", { name: /Worming/ }));
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    await user.click(within(actions).getByRole("button", { name: /Wormed/ }));
 
     const panel = screen.getByRole("dialog");
     // One pet, so it is not asked which.
     expect(within(panel).queryByLabelText("Pet")).toBeNull();
     expect((within(panel).getByLabelText("What") as HTMLSelectElement).value).toBe("deworming");
     await user.type(within(panel).getByLabelText(/Product/), "Drontal");
+    await user.type(within(panel).getByLabelText(/^Lot/), "DR-118");
     await user.click(within(panel).getByRole("button", { name: "Record it" }));
 
     expect(stored.writes[0]).toMatchObject({
       animalId: DOG.id,
       type: "deworming",
       product: "Drontal",
+      lotNumber: "DR-118",
     });
+  });
+
+  it("asks a lot only of an entry that gives something, and must name the product", async () => {
+    const user = userEvent.setup();
+    view();
+
+    const actions = screen.getByRole("navigation", { name: "Log for this pet" });
+    await user.click(within(actions).getByRole("button", { name: /Wormed/ }));
+    const panel = screen.getByRole("dialog");
+    expect((within(panel).getByLabelText(/Product/) as HTMLInputElement).required).toBe(true);
+
+    // A check-up gives nothing: no lot to read, and no product to name.
+    await user.selectOptions(within(panel).getByLabelText("What"), "exam");
+    expect(within(panel).queryByLabelText(/^Lot/)).toBeNull();
+    expect((within(panel).getByLabelText(/Product/) as HTMLInputElement).required).toBe(false);
   });
 
   it("merges the vet, the feeding plan and the Log's notes into one History, newest first", () => {
@@ -210,7 +285,7 @@ describe("the pet page", () => {
     const user = userEvent.setup();
     view();
 
-    const more = screen.getByRole("button", { name: "Feeding, vet and details" });
+    const more = screen.getByRole("button", { name: "Feeding, microchip and details" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Rescued from the county shelter.")).toBeNull();
 
@@ -228,7 +303,7 @@ describe("the pet page", () => {
     };
     view();
 
-    expect(screen.getByText(/Died Dec 10, 2026\..*records stay on this page\./)).toBeTruthy();
+    expect(document.querySelector("[data-animal-news]")?.textContent).toMatch(/^Died December 10/);
     // Nothing to feed, nothing for a sitter to do, nothing to record.
     expect(screen.queryByText("Today's meal")).toBeNull();
     expect(screen.queryByText("What a sitter needs")).toBeNull();
@@ -273,5 +348,215 @@ describe("the pet page", () => {
     };
     view("biscuit");
     expect(screen.getByText("No pet by that name")).toBeTruthy();
+  });
+});
+
+describe("the numbers on a pet's page (PETS-R2, R12, R13, R25)", () => {
+  const VET = {
+    id: "01ARZ3NDEKTSV4RRFFQ69G5C01",
+    name: "Dr Okafor",
+    tags: ["vet"],
+    phones: [
+      { label: "Office", number: "9405550142" },
+      { label: "After hours", number: "940-555-0177" },
+    ],
+    emails: [],
+  };
+
+  it("dials each of the vet's numbers and the poison line when tapped", () => {
+    stored.current = { ...stored.current, contacts: [VET] };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(940\) 555-0142.*Office/ })
+        .getAttribute("href"),
+    ).toBe("tel:9405550142");
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(940\) 555-0177.*After hours/ })
+        .getAttribute("href"),
+    ).toBe("tel:9405550177");
+    expect(
+      within(sitter)
+        .getByRole("link", { name: /\(888\) 426-4435/ })
+        .getAttribute("href"),
+    ).toBe("tel:8884264435");
+  });
+
+  it("shows a phone box with no number in it as written, and makes no link of it", () => {
+    stored.current = {
+      ...stored.current,
+      contacts: [
+        {
+          ...VET,
+          phones: [
+            { label: "Office", number: "ask at the desk" },
+            { label: "Front desk", number: "ext. 204" },
+            { label: "After hours", number: "940-555-0177 ext. 4" },
+          ],
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("ask at the desk").closest("a")).toBeNull();
+    expect(within(sitter).getByText("ext. 204").closest("a")).toBeNull();
+    // The one that can be rung rings the number, with the extension to read.
+    expect(
+      within(sitter)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["tel:9405550177", "tel:8884264435"]);
+    expect(within(sitter).getByRole("link", { name: /ext\. 4.*After hours/ })).toBeTruthy();
+  });
+
+  it("drops the sitter's block for a pet that has left the place", () => {
+    stored.current = { ...stored.current, animals: [{ ...DOG, status: "sold" }] };
+    view();
+
+    expect(screen.queryByText("What a sitter needs")).toBeNull();
+    expect(screen.queryByText("Poison control")).toBeNull();
+  });
+
+  it("shows both lines when two of the vet's numbers are the same", () => {
+    stored.current = {
+      ...stored.current,
+      contacts: [
+        {
+          ...VET,
+          phones: [
+            { label: "Office", number: "9405550142" },
+            { label: "After hours", number: "9405550142" },
+          ],
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getAllByRole("link", { name: /\(940\) 555-0142/ })).toHaveLength(2);
+  });
+
+  it("says where he stands on rabies, with the tag number when it is on file", () => {
+    stored.current = {
+      ...stored.current,
+      animals: [{ ...DOG, identifiers: [{ kind: "rabies_tag", value: "48213" }] }],
+      healthRecords: [
+        {
+          id: "01ARZ3NDEKTSV4RRFFQ69G5H02",
+          animalId: DOG.id,
+          type: "vaccination",
+          product: "Rabies",
+          date: new Date(2026, 2, 3, 12),
+        },
+      ],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("Last shot Mar 3, 2026. Tag 48213.")).toBeTruthy();
+  });
+
+  it("says no rabies shot is on file when there is none", () => {
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).getByText("No rabies shot on file.")).toBeTruthy();
+  });
+
+  it("takes a microchip number behind the disclosure and writes it to his record", async () => {
+    const user = userEvent.setup();
+    view();
+
+    await user.click(screen.getByRole("button", { name: "Feeding, microchip and details" }));
+    expect(screen.getByRole("heading", { name: "Microchip and tags" })).toBeTruthy();
+    expect(screen.getByText("No microchip or tag numbers recorded.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Add microchip or tag" }));
+    const dialog = screen.getByRole("dialog");
+    // A dog is offered his own three, and never a cow's.
+    expect([...dialog.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+      "Microchip",
+      "Rabies tag",
+      "License",
+    ]);
+
+    await user.type(within(dialog).getByLabelText(/^Number/), "985112003456789");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(stored.writes).toContainEqual({
+      identifiers: [{ kind: "microchip", value: "985112003456789" }],
+    });
+  });
+
+  it("asks a reptile for a microchip and nothing about rabies", async () => {
+    const user = userEvent.setup();
+    stored.current = {
+      ...stored.current,
+      animals: [{ ...DOG, species: "reptile", name: "Biscuit", sex: "unknown" }],
+      healthRecords: [],
+    };
+    view();
+
+    const sitter = screen.getByRole("region", { name: "What a sitter needs" });
+    expect(within(sitter).queryByText("Rabies")).toBeNull();
+    // The poison line is for anything that eats what it should not.
+    expect(within(sitter).getByRole("link", { name: /\(888\) 426-4435/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Feeding, microchip and details" }));
+    expect(screen.getByRole("heading", { name: "Microchip" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add microchip" })).toBeTruthy();
+  });
+});
+
+describe("recording a pet's death (decision 99)", () => {
+  async function markDied(user: ReturnType<typeof userEvent.setup>) {
+    view();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(within(dialog).getByLabelText("Status"), "Died");
+    fireEvent.change(within(dialog).getByLabelText(/Died on/), { target: { value: "2026-12-10" } });
+    return dialog;
+  }
+
+  it("asks once, with his name and the day, before it saves", async () => {
+    const user = userEvent.setup();
+    const dialog = await markDied(user);
+    const before = stored.writes.length;
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(within(dialog).getByText(/^Record that Biscuit died on December 10\?/)).toBeTruthy();
+    expect(stored.writes).toHaveLength(before);
+    // Q15: his feeding ends with him, offered on the same sheet and on by default.
+    const ending = within(dialog).getByRole("checkbox", { name: /^End Biscuit's 1 feeding/ });
+    expect((ending as HTMLInputElement).checked).toBe(true);
+
+    await user.click(within(dialog).getByRole("button", { name: "Record death" }));
+    const after = stored.writes.slice(before);
+    expect(after[0]).toMatchObject({ status: "deceased" });
+    // The plan he was alone on switches off (a plan must feed someone).
+    expect(after[1]).toEqual({ active: false });
+  });
+
+  it("goes back without saving, and asks again when the day is changed", async () => {
+    const user = userEvent.setup();
+    const dialog = await markDied(user);
+    const before = stored.writes.length;
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await user.click(within(dialog).getByRole("button", { name: "Go back" }));
+    expect(within(dialog).queryByText(/^Record that/)).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    fireEvent.change(within(dialog).getByLabelText(/Died on/), { target: { value: "2026-12-09" } });
+    // A different day is a different thing to be sure of.
+    expect(within(dialog).queryByText(/^Record that/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(within(dialog).getByText(/^Record that Biscuit died on December 9\?/)).toBeTruthy();
+    expect(stored.writes).toHaveLength(before);
   });
 });

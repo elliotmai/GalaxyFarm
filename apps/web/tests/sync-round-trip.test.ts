@@ -400,6 +400,14 @@ describe("a server whose migrations have not been run", () => {
     expect(reasons).toMatch(/kind|died_on|cause_of_death/);
   }, 60_000);
 
+  it("still pulls before 0083 makes the purge notes, which it simply has none of", async () => {
+    // Every migration but the last: the deploy window before 0083 is run.
+    const stack = localStack(await freshServer(migrationFiles().length - 1));
+    const outcome = await stack.engine.pull();
+    expect(outcome.offline).toBe(false);
+    expect(outcome.problem).toBeUndefined();
+  }, 60_000);
+
   it("sends the held-back entries once the migration is applied", async () => {
     // Nothing is lost while the schema is behind: running the migration is the
     // whole fix, and the queue drains on the next sync without anybody

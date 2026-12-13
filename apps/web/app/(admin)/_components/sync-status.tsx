@@ -29,16 +29,18 @@ interface Pill {
   readonly tone: Tone;
 }
 
-function pillFor(state: ReturnType<typeof useSync>): Pill {
+export function pillFor(state: ReturnType<typeof useSync>): Pill {
   const { offline, problem, syncing, pending, stuck } = state;
   // Set-aside entries first: the only state that will not fix itself.
   if (stuck > 0) return { label: `${stuck} not sent`, tone: "danger" };
-  if (syncing) return { label: "Syncing…", tone: "neutral" };
-  if (problem !== undefined) {
-    return { label: `Sync failing${pending > 0 ? ` · ${pending} queued` : ""}`, tone: "danger" };
+  // A refusal outranks no signal: it is the one of the two that will not pass.
+  if (problem !== undefined && !syncing) {
+    return { label: `Sync failing${pending > 0 ? ` · ${pending} to send` : ""}`, tone: "danger" };
   }
+  // Offline before syncing: a device with no signal keeps saying so while it retries.
   if (offline)
-    return { label: `Offline${pending > 0 ? ` · ${pending} queued` : ""}`, tone: "calm" };
+    return { label: `Offline${pending > 0 ? ` · ${pending} to send` : ""}`, tone: "calm" };
+  if (syncing) return { label: "Syncing…", tone: "neutral" };
   if (pending > 0) return { label: `${pending} to send`, tone: "action" };
   return { label: "Up to date", tone: "calm" };
 }
@@ -83,7 +85,11 @@ export function SyncStatus({
             : "inline-flex min-h-target items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         }
       >
-        {dot ? (
+        {dot && sync.offline && sync.stuck === 0 ? (
+          <Pill tone={pill.tone} className="shrink-0 whitespace-nowrap">
+            {pill.label}
+          </Pill>
+        ) : dot ? (
           <span
             aria-hidden="true"
             className={`h-2.5 w-2.5 rounded-full bg-current ${DOT_TEXT[pill.tone]}`}

@@ -110,8 +110,8 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
   housesitter: ["care.read", "chores.complete"],
 
   // §4.4: read plus a whitelist. A barn screen is unattended and unlocked, so
-  // it can log what it is for and nothing else. Anything further wants a PIN,
-  // which elevates the actor rather than widening the device. Breeding is on
+  // it can log what it is for and nothing else. There is no PIN to go further
+  // (the owner, 2026-12-10): anything else is done signed in. Breeding is on
   // the list for the ZNT office tablet: heats, breedings and the whiteboard,
   // the same narrow writes the breeder's link has.
   kiosk: [

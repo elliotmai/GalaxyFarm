@@ -422,3 +422,103 @@ describe("feeding on the board", () => {
     ]);
   });
 });
+
+describe("taking a tick back (AI-R30)", () => {
+  /** The farm's answer to the write in flight, with the row it wrote. */
+  const answer = (id: string) =>
+    act(async () =>
+      (action.resolve as ((result: { ok: boolean; id?: string }) => void) | undefined)?.({
+        ok: true,
+        id,
+      }),
+    );
+  const day = new Date(2026, 10, 12, 12, 0, 0).toISOString();
+
+  it("says what was ticked, with Undo, and Undo un-ticks that row", async () => {
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Break ice on the north tank/ }));
+    await answer(ICE.id);
+    expect(await screen.findByText("Break ice on the north tank: done")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(action.calls.at(-1)).toEqual({ taskId: ICE.id, day, done: false });
+    await answer(ICE.id);
+
+    // It says so, and offers nothing further: the row is there to tap.
+    expect(await screen.findByText("Taken back")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Break ice on the north tank/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("keeps one toast however many chores are ticked", async () => {
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Break ice on the north tank/ }));
+    await answer(ICE.id);
+    await userEvent.click(screen.getByRole("button", { name: /Rinse and blow out/ }));
+    await answer(RINSE.id);
+
+    expect(await screen.findByText("Rinse and blow out: done")).toBeInTheDocument();
+    expect(screen.queryByText("Break ice on the north tank: done")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Undo" })).toHaveLength(1);
+  });
+
+  it("says nothing when the egg screen takes over", async () => {
+    stored.current = { ...stored.current, tasks: [ICE, EGGS] };
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Collect chicken eggs/ }));
+    await answer(EGGS.id);
+
+    expect(navigation.pushed).toEqual(["/kiosk/eggs?from=/kiosk/chores"]);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("takes a feeding round back by the rows the tap wrote, and no others", async () => {
+    const plan = (n: number, name: string, zoneId?: Ulid) =>
+      ({
+        ...base,
+        id: `01ARZ3NDEKTSV4RRFFQ69G5P0${n}` as Ulid,
+        name,
+        species: "cattle",
+        animalIds: [],
+        flockIds: [],
+        portion: "each",
+        ...(zoneId === undefined ? { placeLabel: "Barn" } : { placeZoneId: zoneId }),
+        lines: [
+          {
+            feedTypeId: "01ARZ3NDEKTSV4RRFFQ69G5F01",
+            amount: { amount: 5, unit: "lb" },
+            frequency: "once_daily",
+            timeOfDay: "morning",
+          },
+        ],
+        active: true,
+      }) as unknown;
+    stored.current = {
+      ...stored.current,
+      tasks: [],
+      feedingPlans: [plan(1, "Cows", NORTH.id), plan(2, "Show heifers")],
+      feedTypes: [{ ...base, id: "01ARZ3NDEKTSV4RRFFQ69G5F01", name: "Range cubes", active: true }],
+    };
+    view();
+
+    await userEvent.click(screen.getByRole("button", { name: /Morning cattle feeding/ }));
+    await answer("01ARZ3NDEKTSV4RRFFQ69G5W01");
+    await answer("01ARZ3NDEKTSV4RRFFQ69G5W02");
+    expect(await screen.findByText("Morning cattle feeding: done")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await answer("01ARZ3NDEKTSV4RRFFQ69G5W01");
+    await answer("01ARZ3NDEKTSV4RRFFQ69G5W02");
+
+    expect(action.calls.slice(2)).toEqual([
+      { taskId: "01ARZ3NDEKTSV4RRFFQ69G5W01", day, done: false },
+      { taskId: "01ARZ3NDEKTSV4RRFFQ69G5W02", day, done: false },
+    ]);
+  });
+});

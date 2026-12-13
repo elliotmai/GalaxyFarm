@@ -25,7 +25,6 @@ import {
   fromDollars,
   PRIORITIES,
   purchaseCandidateSchema,
-  ROADMAP_ITEM_TYPES,
   ROADMAP_STATUSES,
   roadmapItemSchema,
   toDollars,
@@ -43,6 +42,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The horse roadmap (spec §5.9, §5.1's generic Roadmap with `domain: horses`).
@@ -63,14 +63,31 @@ import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-ro
  * the module.
  */
 
+/**
+ * Two words on this screen, goal and step (audit C19): where this is going,
+ * and what gets done or bought on the way. The record keeps its four kinds;
+ * a milestone reads as a goal and a planned action as a step.
+ */
 const TYPE_LABEL: Readonly<Record<RoadmapItemType, string>> = {
   goal: "Goal",
-  milestone: "Milestone",
-  wishlist: "Want",
-  planned_action: "Planned",
+  milestone: "Goal",
+  wishlist: "Step",
+  planned_action: "Step",
 };
 
-/** Goals and milestones say where this is going; wants are what to shop for. */
+/**
+ * The kind picker: a goal, or a step to buy or to do. A milestone already on
+ * file keeps its own kind, under the word goal.
+ */
+function kindOptions(type: RoadmapItemType): { value: RoadmapItemType; label: string }[] {
+  return [
+    { value: type === "milestone" ? "milestone" : "goal", label: "Goal" },
+    { value: "wishlist", label: "Step: to buy" },
+    { value: "planned_action", label: "Step: to do" },
+  ];
+}
+
+/** Goals say where this is going; steps are what to do or shop for. */
 const INTENT_TYPES: readonly RoadmapItemType[] = ["goal", "milestone"];
 
 function formatDate(value: Date | undefined): string | undefined {
@@ -321,38 +338,33 @@ export function HorseRoadmapScreen({
             .filter((part) => part !== undefined)
             .join(" · ")}
           actions={
-            <span className="block">
-              <Button variant="primary" onClick={() => startCreate("wishlist")}>
-                <PlusIcon />
-                Add want
-              </Button>
-            </span>
+            // An empty shopping list's own empty state has the one button.
+            shopping.length === 0 ? null : (
+              <span className="block">
+                <Button variant="primary" onClick={() => startCreate("wishlist")}>
+                  <PlusIcon />
+                  Add step
+                </Button>
+              </span>
+            )
           }
         />
 
-        {loading ? <p className="text-muted">Looking…</p> : null}
+        {loading ? <RecordsWait /> : null}
 
         {/*
           The shopping list first: it is what this screen is opened for. Each
           want with what is being looked at against it, priced on the all-in
           cost — the number §5.1 says decides things.
         */}
-        <RoadmapSection
-          title="Shopping list"
-          count={shopping.length}
-          action={
-            <Button variant="ghost" onClick={() => startCreate("planned_action")}>
-              + Planned step
-            </Button>
-          }
-        >
+        <RoadmapSection title="Shopping list" count={shopping.length}>
           {shopping.length === 0 ? (
             <EmptyState
               title="Nothing on the list"
-              detail="A want: “a quiet ranch gelding, under $6,000, by next spring”."
+              detail="A step: “a quiet ranch gelding, under $6,000, by next spring”."
               action={
                 <Button variant="primary" onClick={() => startCreate("wishlist")}>
-                  Add want
+                  Add step
                 </Button>
               }
             />
@@ -366,9 +378,6 @@ export function HorseRoadmapScreen({
                     title={item.title}
                     onOpen={() => setLooked(item.id)}
                     line={[
-                      // Only the planned steps are labeled; everything else
-                      // here is a want, and "Want" beside "want" says nothing.
-                      item.type === "wishlist" ? undefined : TYPE_LABEL[item.type],
                       capitalize(item.priority),
                       item.budgetEstimate === undefined
                         ? "no budget"
@@ -403,14 +412,14 @@ export function HorseRoadmapScreen({
           count={intent.length}
           action={
             <Button variant="ghost" onClick={() => startCreate("goal")}>
-              + Goal or milestone
+              + Goal
             </Button>
           }
         >
           {intent.length === 0 ? (
             <EmptyState
               title="Nothing written down yet"
-              detail="“Everyone can ride together” is a goal; “the north trap is fenced” is a milestone."
+              detail="“Everyone can ride together” is a goal; so is “the north trap is fenced”."
               action={<Button onClick={() => startCreate("goal")}>Add the first</Button>}
             />
           ) : (
@@ -420,11 +429,7 @@ export function HorseRoadmapScreen({
                   key={item.id}
                   title={item.title}
                   onOpen={() => setLooked(item.id)}
-                  line={[
-                    TYPE_LABEL[item.type],
-                    capitalize(item.priority),
-                    whenOf(item, isOverdue(item)),
-                  ]}
+                  line={[capitalize(item.priority), whenOf(item, isOverdue(item))]}
                   chip={
                     item.status === "open" ? undefined : (
                       <StatusChip
@@ -612,7 +617,7 @@ export function HorseRoadmapScreen({
               onChange={(event) =>
                 setDraft({ ...draft, type: event.target.value as RoadmapItemType })
               }
-              options={ROADMAP_ITEM_TYPES.map((value) => ({ value, label: TYPE_LABEL[value] }))}
+              options={kindOptions(draft.type)}
             />
             <Select
               label="How badly"
@@ -690,7 +695,7 @@ function RoadmapSection({
 }: {
   readonly title: string;
   readonly count: number;
-  readonly action: ReactNode;
+  readonly action?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (

@@ -21,6 +21,7 @@ import { KitHeader } from "../../equipment/_components/kit-controls";
 import { isEnding, itemHolds, line, qty, unitLabel } from "./supplies-format";
 import { DurableForm, ItemForm, PurchaseForm, UsageForm, useSupplyActions } from "./supplies-forms";
 import { DurablesTab, ItemsTab, PurchasesTab, ShelfTab, UsedTab } from "./supplies-views";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The shelf (spec §5.11, §7's `/admin/supplies`).
@@ -127,7 +128,7 @@ export function SuppliesScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Supplies"
           facts={loading ? undefined : facts}
           action={
@@ -174,7 +175,7 @@ export function SuppliesScreen({
           {(active) =>
             active === "shelf" ? (
               loading ? (
-                <p className="text-muted">Looking…</p>
+                <RecordsWait />
               ) : (
                 <ShelfTab
                   items={items}

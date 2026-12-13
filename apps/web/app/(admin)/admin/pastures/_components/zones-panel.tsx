@@ -47,6 +47,7 @@ import {
   FILTER_BAR_CHIPS_CLASS,
   FILTER_BAR_CLASS,
 } from "./land-kit";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Zones — the full §4.5 surface (list, create, edit, delete, restore).
@@ -420,7 +421,7 @@ export function ZonesPanel({
     return undefined;
   }
 
-  if (loading) return <p className="text-muted">Loading zones…</p>;
+  if (loading) return <RecordsWait label="Loading zones…" />;
 
   /*
    * One list per group, rather than one list with a group column. The place
@@ -530,12 +531,16 @@ export function ZonesPanel({
                       quiet={zone.resting || !zone.active}
                       onOpen={() => startEdit(zone)}
                       action={
-                        <RowAction
-                          label={zone.resting ? `Graze ${zone.name}` : `Rest ${zone.name}`}
-                          onClick={() => void toggleResting(zone)}
-                        >
-                          {zone.resting ? "Graze" : "Rest"}
-                        </RowAction>
+                        // Ground rests; a stall or a coop does not (audit C19).
+                        // One already resting can still be put back to grazing.
+                        zone.type === "pasture" || zone.resting ? (
+                          <RowAction
+                            label={zone.resting ? `Graze ${zone.name}` : `Rest ${zone.name}`}
+                            onClick={() => void toggleResting(zone)}
+                          >
+                            {zone.resting ? "Graze" : "Rest"}
+                          </RowAction>
+                        ) : undefined
                       }
                     />
                   ))}

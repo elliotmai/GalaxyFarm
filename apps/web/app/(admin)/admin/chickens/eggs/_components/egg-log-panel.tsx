@@ -28,12 +28,20 @@ import {
   describeBreakdown,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
 import {
+  conditionCount,
+  conditionOf,
+  describeCondition,
+  EggConditionFields,
+  type EggCondition,
+} from "@/app/(admin)/admin/chickens/eggs/_components/egg-condition-fields";
+import {
   ChipRow,
   FilteredLine,
   ListRow,
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Every collection, and the way to correct one (spec §4.5 clause 1).
@@ -53,6 +61,7 @@ interface Draft {
   readonly flockId: string;
   readonly collectedOn: string;
   readonly total: string;
+  readonly condition: EggCondition;
   readonly breakdown: readonly EggBreakdown[];
   readonly notes: string;
 }
@@ -104,6 +113,7 @@ export function EggLogPanel({
       flockId: log.flockId ?? "",
       collectedOn: log.collectedOn.toISOString().slice(0, 10),
       total: String(log.total),
+      condition: conditionOf(log),
       breakdown: log.breakdown,
       notes: log.notes ?? "",
     });
@@ -147,6 +157,8 @@ export function EggLogPanel({
           : draft.total.trim() === ""
             ? Number.NaN
             : Number(draft.total),
+      cracked: conditionCount(draft.condition.cracked),
+      dirty: conditionCount(draft.condition.dirty),
       breakdown: [...draft.breakdown],
       notes: draft.notes.trim() === "" ? undefined : draft.notes.trim(),
     });
@@ -198,7 +210,7 @@ export function EggLogPanel({
       : []),
   ];
 
-  if (loading) return <p className="text-muted">Loading the egg log…</p>;
+  if (loading) return <RecordsWait label="Loading the egg log…" />;
 
   return (
     <div className="flex flex-col gap-density">
@@ -231,6 +243,7 @@ export function EggLogPanel({
                 // Logged before a flock existed (Eli, 2026-12-07): flagged, and
                 // assigned later from the edit form.
                 flockName(log.flockId) ?? "No flock yet",
+                describeCondition(log),
                 log.breakdown.length === 0 ? undefined : describeBreakdown(log.breakdown),
                 log.notes,
               ]}
@@ -246,7 +259,7 @@ export function EggLogPanel({
           key={editing.id}
           placement="side"
           title={`Edit ${formatDate(editing.collectedOn)}`}
-          description="Correct the count, the day, or which coop it came from."
+          description="Correct the count, the day, how they came in, or which coop it came from."
           onClose={closeEdit}
           footer={
             <>
@@ -305,6 +318,17 @@ export function EggLogPanel({
                 onChange={(event) => setDraft({ ...draft, total: event.target.value })}
               />
             </div>
+
+            <EggConditionFields
+              value={draft.condition}
+              total={
+                draft.breakdown.length > 0
+                  ? breakdownSum(draft.breakdown)
+                  : Number(draft.total) || 0
+              }
+              errors={errors}
+              onChange={(condition) => setDraft({ ...draft, condition })}
+            />
 
             <BreakdownEditor
               rows={draft.breakdown}

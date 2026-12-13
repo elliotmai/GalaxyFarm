@@ -22,6 +22,8 @@ export const TODAY_STORES = [
   "feedConsumption",
   "flocks",
   "flockAdjustments",
+  // A batch of meat birds puts its days on the week (lib/use-calendar-sources.ts).
+  "meatBatches",
   "waterSources",
   "plantings",
   "varieties",
@@ -35,4 +37,22 @@ export const TODAY_STORES = [
   "semenInventory",
   // The "Needs you" list shows medicine that is expired or running low.
   "medInventory",
+  // And what is coming due: shots and withdrawals, service and papers on the
+  // machines, the nitrogen in the semen tank (lib/use-due-list.ts).
+  "healthRecords",
+  "equipment",
+  "maintenanceRules",
+  "maintenanceLogs",
+  "meterReadings",
+  "tankReadings",
+  // The week across the top and under the jobs is the calendar's own reads
+  // (lib/use-calendar-sources.ts).
+  "calendarEvents",
+  "syncProtocols",
+  "purchaseCandidates",
+  "plannedPlantings",
+  // The show string: a shown animal is owed an official eartag at any age.
+  "programEnrollments",
+  // Her shows: one in another state is checked against her papers.
+  "showEntries",
 ] as const satisfies readonly LocalStoreName[];

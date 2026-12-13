@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
+  can,
   canWriteEntity,
   capabilityToWrite,
   encodeUlid,
@@ -14,6 +15,8 @@ import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
+import { photoKeysToPurge, removePurgedPhotos } from "@/lib/photos/purge-objects";
+import { fileStorage } from "@/lib/storage";
 
 /**
  * /api/sync/push — a device's queued work, applied and merged (spec §4.2).
@@ -67,7 +70,13 @@ export async function POST(request: Request) {
   const refused: PushRejection[] = [];
 
   for (const entry of entries) {
-    if (canWriteEntity(actor, entry.patch.entity, now)) {
+    // "Delete for good" is owner-only (§4.5 clause 4), whoever may write the record.
+    if (entry.operation === "purge" && !can(actor, "records.purge", now)) {
+      refused.push({
+        id: entry.id,
+        reason: "Deleting for good needs records.purge, which only the owner has.",
+      });
+    } else if (canWriteEntity(actor, entry.patch.entity, now)) {
       permitted.push(entry);
     } else {
       refused.push({
@@ -78,11 +87,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    const photoKeys = await photoKeysToPurge(database(), actor.propertyId, permitted);
     const result = await applyPushAndMark(database(), permitted, {
       propertyId: actor.propertyId,
       clock: systemClock(),
       ids: { next: () => encodeUlid(Date.now()) },
     });
+    await removePurgedPhotos(fileStorage(), photoKeys, permitted, result.accepted);
 
     return NextResponse.json({ ...result, rejected: [...refused, ...result.rejected] });
   } catch (error) {

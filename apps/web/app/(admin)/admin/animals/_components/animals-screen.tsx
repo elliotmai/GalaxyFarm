@@ -22,7 +22,13 @@ import {
 import { useLegacyQuery } from "@/lib/use-hash-state";
 import type { Icon } from "@phosphor-icons/react";
 
-import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
+import {
+  type Animal,
+  type Contact,
+  type Ulid,
+  type Zone,
+  type ZoneAssignment,
+} from "@galaxy-farm/core";
 import type { BreedingRecord, CalvingRecord, HealthRecord } from "@galaxy-farm/module-cattle";
 import type { EggLog, Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
@@ -33,7 +39,6 @@ import {
   GROUP_BY_LABELS,
   GROUP_BYS,
   GROUP_LABELS,
-  GROUPS,
   groupEntries,
   resolveClass,
   viewFacts,
@@ -41,7 +46,9 @@ import {
   type EntryView,
   type GroupBy,
 } from "@/app/(admin)/admin/animals/_components/animal-entries";
-import { HerdCards } from "@/app/(admin)/admin/animals/_components/herd-cards";
+import { AnimalTile } from "@/app/(admin)/admin/animals/_components/animal-tile";
+import { ViewToggle, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
+import { ownerBands } from "@/lib/owner-color";
 import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
 import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
@@ -50,13 +57,15 @@ import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/recor
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Animals — every one on the place, in one list (V2 Animals).
  *
  * The species screens stay where they are; this is the way in that does not
- * make anybody remember which species a name belongs to. A card per herd,
- * search, and a Select mode for "these four all got the same shot" — which hands the picked animals to the Log flow
+ * make anybody remember which species a name belongs to. The species switch,
+ * search, the animals as tiles grouped by where they are (look K3), and a
+ * Select mode for "these four all got the same shot" — which hands the picked animals to the Log flow
  * rather than growing a second way to write a record here.
  *
  * Filter and group sit behind one button — where it stands (outside or in),
@@ -86,6 +95,15 @@ export interface AddAction {
 }
 
 const ACTION_LINK = buttonClass("primary");
+const ADD_LINK = buttonClass("secondary");
+/** Rows a list needs before its search, filters and Select show. */
+const LIST_TOOLS_FROM = 6;
+
+type Layout = "tags" | "list";
+const LAYOUTS: readonly ViewChoice<Layout>[] = [
+  { key: "tags", label: "Tags" },
+  { key: "list", label: "List" },
+];
 
 export function AnimalsScreen({
   propertyId,
@@ -118,6 +136,7 @@ export function AnimalsScreen({
   const { records: breedings } = useRecords<BreedingRecord>("breedingRecords", query);
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const { records: eggLogs } = useRecords<EggLog>("eggLogs", query);
+  const { records: contacts } = useRecords<Contact>("contacts", query);
 
   // Every filter, the sort and the search live in the hash (decision 79). The
   // names are the ones this list's `?` links always used, so an old link lands.
@@ -130,7 +149,7 @@ export function AnimalsScreen({
   ]);
   const [filtering, setFiltering] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [selecting, setSelecting] = useState(false);
+  const [selectOn, setSelectOn] = useState(false);
   const [selected, setSelected] = useState<readonly Ulid[]>([]);
 
   // One clock for the render, so a class or a due date cannot flip mid-list.
@@ -197,6 +216,8 @@ export function AnimalsScreen({
   const [groupBy, setGroupBy] = useHashTab<GroupBy>("by", GROUP_BYS, "");
   const [search, setSearch] = useHashSearch("q");
   const [showGone, setShowGone] = useHashFlag("archived");
+  /** Tiles by place, or the list. Picking several for the Log is done on the list. */
+  const [layout, setLayout] = useHashTab<Layout>("layout", ["tags", "list"], "tags");
   const view: EntryView = { where, sex, status, kind, groupBy };
 
   const here = mine.filter((entry) => entry.onFarm);
@@ -205,15 +226,46 @@ export function AnimalsScreen({
   const pool = showGone || view.status !== "" ? mine : here;
   const viewed = filterEntries(pool, view);
 
-  // A herd card counts what is on the place, whatever the list is filtered to.
-  const herdCounts = new Map<AnimalGroup, number>(
-    GROUPS.map((key) => [key, here.filter((entry) => entry.group === key).length]),
-  );
-
   const needle = search.trim().toLowerCase();
   const shown = viewed.filter((entry) => needle === "" || entry.haystack.includes(needle));
-  const sections = groupEntries(shown, view.groupBy);
   const facts = viewFacts(view, zones, classes);
+  const narrowed = needle !== "" || facts.length > 0;
+  // A list of a few is read at a glance: search, Filter & group, Select and
+  // the class chips wait until there are six (audit C19, extends C3). A link
+  // that already narrows or groups the list keeps them, so it can be undone.
+  const tools = mine.length >= LIST_TOOLS_FROM || narrowed || view.groupBy !== "";
+  // Select mode ends with its tools: a list that drops under six is not left
+  // picking with no Done.
+  const selecting = selectOn && tools;
+  const asTiles = layout === "tags" && !selecting;
+  // Tiles are always in groups: by where they are, unless something else was asked for.
+  const sections =
+    asTiles && view.groupBy === ""
+      ? groupEntries(shown, "where", { standing: true })
+      : groupEntries(shown, view.groupBy);
+  // Nobody placed anywhere is one plain grid, not a grid headed "Not placed".
+  const headed = !(
+    asTiles &&
+    view.groupBy === "" &&
+    sections.length === 1 &&
+    sections[0]?.label === "Not placed"
+  );
+
+  // A cow is drawn as her ear tag, and a customer's wears her owner's band.
+  const cattleById = useMemo(
+    () =>
+      new Map(
+        animals
+          .filter((animal) => animal.species === "cattle")
+          .map((animal) => [animal.id, animal] as const),
+      ),
+    [animals],
+  );
+  // The same pick the cattle page makes, so an owner is one color on both.
+  const bandOf = useMemo(
+    () => ownerBands([...cattleById.values()], contacts),
+    [cattleById, contacts],
+  );
 
   // On a species page the chips are its classes, counted before the search.
   const kindCounts = new Map(
@@ -229,13 +281,12 @@ export function AnimalsScreen({
   }
 
   function toggleSelecting() {
-    setSelecting((was) => !was);
+    setSelectOn(!selecting);
     setSelected([]);
   }
 
-  if (loading || flocksLoading) return <p className="text-muted">Loading the animals…</p>;
+  if (loading || flocksLoading) return <RecordsWait label="Loading the animals…" />;
 
-  const narrowed = needle !== "" || facts.length > 0;
   const addButton = (className: string, children: ReactNode) =>
     add.href !== undefined ? (
       <Link href={add.href} className={className}>
@@ -249,86 +300,70 @@ export function AnimalsScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      <header className="flex flex-wrap items-center justify-between gap-density">
-        {group === "" ? (
-          // The room's own page: a plain title. The herd cards below are the
-          // way to each species, so it needs no switcher of its own.
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
-            <h1 className="text-ink">Animals</h1>
-            <span data-share-detail className="text-sm text-muted">
-              {here.length} here
-            </span>
-          </div>
-        ) : (
-          <SpeciesSwitcher
-            propertyId={propertyId}
-            current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
-            detail={`${here.length} here`}
-          />
-        )}
-        <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <Button
-            variant={selecting ? "primary" : "secondary"}
-            aria-pressed={selecting}
-            onClick={toggleSelecting}
-          >
-            {selecting ? "Done" : "Select"}
-          </Button>
-          <span className="block">
-            {addButton(
-              ACTION_LINK,
-              <>
-                <PlusIcon />
-                {add.label}
-              </>,
-            )}
-          </span>
-        </div>
+      {/* The top is three short rows (look K3): the species, the search, the filters. The animals start under them. */}
+      <header className="flex">
+        <SpeciesSwitcher
+          propertyId={propertyId}
+          current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
+          detail={`${here.length} here`}
+        />
       </header>
 
-      {actions === undefined || actions.length === 0 ? null : (
-        <nav
-          aria-label={`Quick actions for ${title.toLowerCase()}`}
-          className="grid grid-cols-4 gap-2"
-        >
-          {actions.map((action) => (
-            <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
-              <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
-              {action.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {glance}
-
-      {group === "" ? (
-        <>
-          <HerdCards counts={herdCounts} />
-          <h2 className="mt-2 text-ink">Every animal</h2>
-        </>
-      ) : null}
-
-      <TextInput
-        label="Find an animal"
-        hideLabel
-        placeholder="Find an animal"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
-          Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
-        </Button>
-        {view.groupBy === "" ? null : (
-          <span className="text-sm text-muted">
-            Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
-          </span>
+      <div className="flex items-end gap-2">
+        {tools ? (
+          <div className="min-w-0 flex-1">
+            <TextInput
+              label="Find an animal"
+              hideLabel
+              placeholder="Find by name or tag"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+        ) : null}
+        {addButton(
+          `${ADD_LINK} shrink-0 whitespace-nowrap`,
+          <>
+            <PlusIcon />
+            {add.label}
+          </>,
         )}
       </div>
 
-      {group !== "" && classes.length >= 2 ? (
+      {/* Without the tools the row keeps only the desktop layout choice. */}
+      <div className={`${tools ? "flex" : "hidden md:flex"} flex-wrap items-center gap-2`}>
+        {!tools ? null : (
+          <>
+            <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
+              Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
+            </Button>
+            <Button
+              variant={selecting ? "primary" : "secondary"}
+              aria-pressed={selecting}
+              onClick={toggleSelecting}
+            >
+              {selecting ? "Done" : "Select"}
+            </Button>
+            {view.groupBy === "" ? null : (
+              <span className="text-sm text-muted">
+                Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
+              </span>
+            )}
+          </>
+        )}
+        {/* Picking several is done on the list, so the choice is put away until Done. */}
+        {selecting ? null : (
+          <ViewToggle
+            label="Show the animals as"
+            choices={LAYOUTS}
+            value={layout}
+            onPick={setLayout}
+            className="ml-auto hidden md:flex"
+          />
+        )}
+      </div>
+
+      {tools && group !== "" && classes.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>
           <Chip on={view.kind === ""} onClick={() => setKind("")}>
             All{" "}
@@ -399,10 +434,17 @@ export function AnimalsScreen({
         sections.map((section) => (
           <section
             key={section.label}
-            aria-label={section.label === "" ? undefined : section.label}
+            aria-label={section.label === "" || !headed ? undefined : section.label}
             className="flex flex-col gap-2"
           >
-            {section.label === "" ? null : (
+            {section.label === "" || !headed ? null : asTiles ? (
+              <h2 className="flex items-baseline justify-between gap-2 font-heading text-lg font-semibold text-ink">
+                {section.label}
+                <span className="gf-numeric text-sm font-normal text-muted">
+                  {section.entries.length}
+                </span>
+              </h2>
+            ) : (
               <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink">
                 {section.label}
                 <span className="gf-numeric text-xs font-normal text-muted">
@@ -412,23 +454,37 @@ export function AnimalsScreen({
             )}
             <ul
               aria-label={
-                section.label === ""
+                section.label === "" || !headed
                   ? group === ""
                     ? "Animals on this property"
                     : `${title} on this property`
                   : section.label
               }
-              className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+              className={
+                asTiles
+                  ? "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 p-0"
+                  : "flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel"
+              }
             >
-              {section.entries.map((entry) => (
-                <AnimalListRow
-                  key={`${entry.group}:${entry.id}`}
-                  entry={entry}
-                  selecting={selecting}
-                  selected={selected.includes(entry.id)}
-                  onToggle={() => toggle(entry.id)}
-                />
-              ))}
+              {section.entries.map((entry) =>
+                asTiles ? (
+                  <li key={`${entry.group}:${entry.id}`} className="flex min-w-0">
+                    <AnimalTile
+                      entry={entry}
+                      cow={cattleById.get(entry.id)}
+                      owner={bandOf(cattleById.get(entry.id))}
+                    />
+                  </li>
+                ) : (
+                  <AnimalListRow
+                    key={`${entry.group}:${entry.id}`}
+                    entry={entry}
+                    selecting={selecting}
+                    selected={selected.includes(entry.id)}
+                    onToggle={() => toggle(entry.id)}
+                  />
+                ),
+              )}
             </ul>
           </section>
         ))
@@ -522,6 +578,34 @@ export function AnimalsScreen({
           {showGone ? "Hide the ones no longer here" : `Show ${gone} no longer here`}
         </button>
       )}
+
+      {/* On a phone the choice of tiles or list sits under the animals, out of the way of them. */}
+      {selecting ? null : (
+        <ViewToggle
+          label="Show the animals as"
+          choices={LAYOUTS}
+          value={layout}
+          onPick={setLayout}
+          className="flex self-start md:hidden"
+        />
+      )}
+
+      {/* The species' own jobs and facts (decision 45), under the animals since look K3. */}
+      {actions === undefined || actions.length === 0 ? null : (
+        <nav
+          aria-label={`Quick actions for ${title.toLowerCase()}`}
+          className="grid grid-cols-4 gap-2"
+        >
+          {actions.map((action) => (
+            <Link key={action.label} href={action.href} className={ACTION_TILE_CLASS}>
+              <action.icon aria-hidden size={24} weight="duotone" className="text-action" />
+              {action.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {glance}
 
       {selecting ? (
         // Sticky rather than fixed, so it sits above the phone's tab bar and

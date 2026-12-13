@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
+  AnimalFace,
   Button,
+  buttonClass,
   Callout,
   Checkbox,
   EmptyState,
   Modal,
+  faceOf,
   SearchSelect,
   Section,
   Select,
@@ -19,6 +22,7 @@ import {
 } from "@galaxy-farm/ui";
 import {
   herdClash,
+  primaryPhone,
   TIMES_OF_DAY,
   type Animal,
   type TagColor,
@@ -32,7 +36,6 @@ import {
   cowsStillHere,
   dropHead,
   pickUpTally,
-  GROUP_SERVICE_LABELS,
   LBS_PER_HEAD,
   ownerDropDay,
   SEMEN_SOURCE_LABELS,
@@ -68,7 +71,8 @@ import { fromDateInput, toDateInput } from "@/lib/date-input";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
-import { cowLabelIn, formatDay, ownerCowLabel } from "./format";
+import { SheetBlock } from "./breeding-sheet";
+import { cowLabelIn, formatDay, ownerCowLabel, serviceLine } from "./format";
 import type { CalfAtSide, GroupApi } from "./use-group";
 import { PickUpSheet } from "./pickup-sheet";
 
@@ -92,13 +96,30 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
 
   return (
     <div className="flex flex-col gap-density">
+      {group.notes === undefined || group.notes.trim() === "" ? null : (
+        <p className="whitespace-pre-wrap text-sm text-ink">
+          <span className="font-semibold">Group note: </span>
+          {group.notes}
+        </p>
+      )}
       <Section
         title="Owners"
         description="Who is coming and how many head. When they arrive, pick which cattle they brought."
         actions={
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            Add owner
-          </Button>
+          <span className="flex flex-wrap items-center gap-2">
+            {/* His paper sheet, one per owner, in one print job (AI-R17). */}
+            {api.drops.length === 0 && group.animalIds.length === 0 ? null : (
+              <Link
+                href={`/admin/cattle/group/sheet?group=${group.id}`}
+                className={buttonClass("ghost")}
+              >
+                Print blank sheets
+              </Link>
+            )}
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              Add owner
+            </Button>
+          </span>
         }
       >
         {api.drops.length === 0 ? (
@@ -143,6 +164,10 @@ export function GroupPanel({ api, group }: { api: GroupApi; group: BreedingGroup
                 ))}
             </div>
           </div>
+        )}
+        {/* The sheet he keeps for our own cows: they have no owner's card to hold it. */}
+        {group.animalIds.length === 0 ? null : (
+          <SheetBlock api={api} group={group} ownerName="Our cows" heading="h3" />
         )}
       </Section>
 
@@ -200,18 +225,6 @@ function SemenToOrder({ api }: { api: GroupApi }) {
   );
 }
 
-/** What the farm does for this owner, in a line. */
-function serviceLine(drop: GroupDropOff): string | undefined {
-  if (drop.service === undefined) return undefined;
-  const base = GROUP_SERVICE_LABELS[drop.service];
-  if (drop.service === "own_cidr") {
-    return `${base}, ${drop.ownerPullsCidrs ? "they pull them too" : "we pull them"}`;
-  }
-  if (drop.service === "own_cidr_lutalyse")
-    return `${base}, arrives ${formatDay(drop.droppedOffOn)}`;
-  return base;
-}
-
 function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const { show } = useToast();
   const [tagging, setTagging] = useState<Ulid | undefined>(undefined);
@@ -251,18 +264,27 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     const ids = expected.filter((animal) => !notComing.has(animal.id)).map((animal) => animal.id);
     if (ids.length === 0) return;
     setBusy(true);
-    const made = await api.arrive(drop, ids);
-    setBusy(false);
-    show({
-      message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoArrive(made) },
-    });
+    try {
+      const made = await api.arrive(drop, ids);
+      show({
+        message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoArrive(made) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function finishVisit() {
-    await api.finishVisit(drop, drop.breedingOn ?? new Date());
-    show({ message: `Breeding day at ${owner?.name ?? "their farm"} done`, tone: "success" });
+    const went = await api.finishVisit(drop, drop.breedingOn ?? new Date());
+    show({
+      message: `Breeding day at ${owner?.name ?? "their farm"} done`,
+      tone: "success",
+      action: { label: "Undo", onAct: () => void api.undoFinishVisit(drop, went) },
+    });
   }
 
   async function bred(id: Ulid) {
@@ -275,7 +297,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       });
     }
   }
-  const phone = owner?.phones[0]?.number;
+  // The first box with a number in it: "n/a" in the first is not the one to ring.
+  const phone = owner === undefined ? undefined : primaryPhone(owner);
   const known = new Set(
     cows.flatMap((cow) => (cow.tagNumber === undefined ? [] : [cow.tagNumber])),
   );
@@ -290,11 +313,20 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   async function addBack() {
     if (backAgain.size === 0) return;
     setBusy(true);
-    const made = await api.addReturning(drop, [...backAgain]);
-    setBusy(false);
-    setBackAgain(new Set());
-    setAddingMore(false);
-    show({ message: `${made} came for ${owner?.name ?? "this owner"}`, tone: "success" });
+    try {
+      const added = await api.addReturning(drop, [...backAgain]);
+      setBackAgain(new Set());
+      setAddingMore(false);
+      show({
+        message: `${added.made.length} came for ${owner?.name ?? "this owner"}`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoReturning(drop, added) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const head = dropHead(drop);
@@ -315,14 +347,24 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const existingDraft = invoicing.draftFor(drop.id);
   async function buildInvoice() {
     setBusy(true);
-    const made = await invoicing.buildDraft({
-      drop,
-      animals: api.animals,
-      contacts: api.contacts,
-    });
-    setBusy(false);
-    if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
-    else show({ message: "Could not build the invoice", tone: "danger" });
+    try {
+      const made = await invoicing.buildDraft({
+        drop,
+        animals: api.animals,
+        contacts: api.contacts,
+      });
+      if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
+      else {
+        show({
+          message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
+          tone: "danger",
+        });
+      }
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   // The pick-up sheet: the day they went home, and which cows did.
@@ -403,6 +445,14 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {serviceLine(drop) === undefined ? null : (
         <p className="text-sm font-semibold text-ink">{serviceLine(drop)}</p>
       )}
+      {/* What was said about them when they were put down for the group, from
+          the breeder's link or Hive. */}
+      {drop.notes === undefined || drop.notes.trim() === "" ? null : (
+        <p className="whitespace-pre-wrap text-sm text-ink">
+          <span className="font-semibold">Note: </span>
+          {drop.notes}
+        </p>
+      )}
 
       {!onSite && drop.pickedUpOn === undefined ? (
         <div className="flex flex-wrap items-end gap-x-density gap-y-2">
@@ -435,13 +485,19 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   <button
                     type="button"
                     onClick={() => setTagging(cow.id)}
-                    className="flex min-h-target flex-col items-start rounded-density border-2 border-dashed border-edge bg-canvas px-3 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                    className="flex min-h-target items-center gap-2 rounded-density border-2 border-dashed border-edge bg-canvas py-1 pl-1 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   >
-                    <span className="font-semibold text-ink">
-                      {ownerCowLabel(cow, api.contacts, { headed: true })}
-                    </span>
-                    <span className="text-sm text-action underline underline-offset-2">
-                      Put in her tag
+                    <AnimalFace
+                      {...faceOf(cow, ownerCowLabel(cow, api.contacts, { headed: true }))}
+                      size="sm"
+                    />
+                    <span className="flex flex-col items-start">
+                      <span className="font-semibold text-ink">
+                        {ownerCowLabel(cow, api.contacts, { headed: true })}
+                      </span>
+                      <span className="text-sm text-action underline underline-offset-2">
+                        Put in her tag
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -492,21 +548,27 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             .map((animal) => {
               const plan = planOf(animal.id)!;
               return (
-                <li key={animal.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span>
-                    {/* Usage showed taps on these names doing nothing: they open her page. */}
-                    <Link
-                      href={animalHref(animal)}
-                      className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                    >
-                      {cowLabelIn(animal, api.animals, api.contacts)}
-                    </Link>
-                    <span className="text-muted">
-                      {" "}
-                      · {plan.sireName ?? "sire not picked"}
-                      {plan.semenSource === undefined
-                        ? ""
-                        : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
+                <li key={animal.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <AnimalFace
+                      {...faceOf(animal, cowLabelIn(animal, api.animals, api.contacts))}
+                      size="sm"
+                    />
+                    <span>
+                      {/* Usage showed taps on these names doing nothing: they open her page. */}
+                      <Link
+                        href={animalHref(animal)}
+                        className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        {cowLabelIn(animal, api.animals, api.contacts)}
+                      </Link>
+                      <span className="text-muted">
+                        {" "}
+                        · {plan.sireName ?? "sire not picked"}
+                        {plan.semenSource === undefined
+                          ? ""
+                          : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
+                      </span>
                     </span>
                   </span>
                   {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
@@ -592,6 +654,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   variant="secondary"
                   busy={busy}
                   disabled={backAgain.size === 0}
+                  why={"Tick the ones that came back"}
                   onClick={() => void addBack()}
                 >
                   {backAgain.size === 0 ? "These came" : `These ${backAgain.size} came`}
@@ -611,6 +674,15 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </div>
         </fieldset>
       ) : null}
+
+      {api.group === undefined ? null : (
+        <SheetBlock
+          api={api}
+          group={api.group}
+          drop={drop}
+          ownerName={owner?.name ?? "This owner"}
+        />
+      )}
 
       {addingNew ? (
         <NewCow
@@ -846,6 +918,7 @@ function TagCow({
   const [second, setSecond] = useState(cow.secondTag ?? "");
   const [secondColor, setSecondColor] = useState<TagColor | undefined>(cow.secondTagColor);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   // Her own tag is not a clash with herself.
   const clash = tag.trim() !== cow.tagNumber && taken.has(tag.trim());
   const error =
@@ -857,16 +930,22 @@ function TagCow({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     if (tag.trim() === "" || clash) return;
+    saving.current = true;
     setBusy(true);
-    await onSave({
-      name: name.trim() === "" ? undefined : name.trim(),
-      tagNumber: tag.trim(),
-      tagColor: color,
-      secondTag: second.trim() === "" ? undefined : second.trim(),
-      secondTagColor: second.trim() === "" ? undefined : secondColor,
-    });
-    setBusy(false);
+    try {
+      await onSave({
+        name: name.trim() === "" ? undefined : name.trim(),
+        tagNumber: tag.trim(),
+        tagColor: color,
+        secondTag: second.trim() === "" ? undefined : second.trim(),
+        secondTagColor: second.trim() === "" ? undefined : secondColor,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -876,7 +955,14 @@ function TagCow({
       onClose={onClose}
       footer={
         <>
-          <Button type="submit" form={formId} variant="primary" busy={busy} disabled={clash}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={clash}
+            why={"Another animal in the herd has that tag"}
+          >
             Save
           </Button>
           <Button onClick={onClose}>Cancel</Button>
@@ -933,6 +1019,7 @@ function AddOwner({
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const customerLabels = contactPickerLabels(customers);
@@ -963,11 +1050,7 @@ function AddOwner({
             label: ownerCowLabel(animal, api.contacts),
             sub: animal.status === "departed" ? "Here before" : undefined,
             defaultOn: animal.status === "expected",
-            color: animal.color,
-            tag:
-              animal.tagNumber === undefined
-                ? undefined
-                : { number: animal.tagNumber, color: animal.tagColor },
+            mark: animal,
           }));
   const straws: DropStraw[] = api.tank.map((straw) => ({
     id: straw.id,
@@ -979,6 +1062,7 @@ function AddOwner({
   }));
 
   async function submit(values: DropOffValues) {
+    if (saving.current) return;
     if (name === "") return;
     const dropped =
       values.service === "on_site"
@@ -998,27 +1082,34 @@ function AddOwner({
         : {}),
       ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
     }));
+    saving.current = true;
     setBusy(true);
-    const result = await api.addDropOff({
-      ownerId: existing?.id as Ulid | undefined,
-      ownerName: name,
-      phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
-      droppedOffOn: dropped,
-      pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
-      head: values.head,
-      service: values.service,
-      ownerPullsCidrs: values.ownerPullsCidrs,
-      breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
-      site: values.service === "on_site" ? values.site.trim() : undefined,
-      cows,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: "Could not add the owner", tone: "danger" });
-      return;
+    try {
+      const result = await api.addDropOff({
+        ownerId: existing?.id as Ulid | undefined,
+        ownerName: name,
+        phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
+        droppedOffOn: dropped,
+        pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
+        head: values.head,
+        service: values.service,
+        ownerPullsCidrs: values.ownerPullsCidrs,
+        breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
+        site: values.service === "on_site" ? values.site.trim() : undefined,
+        cows,
+      });
+      if (!result.ok) {
+        show({ message: "Could not add the owner", tone: "danger" });
+        return;
+      }
+      show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
+      onDone();
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
-    onDone();
   }
 
   return (
@@ -1129,9 +1220,11 @@ function NewCow({
   const [identity, setIdentity] = useState<HerdIdentity>({ color: "", marks: "", breed: "" });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const fields = identityFields(identity);
     if (fields.color === undefined) {
       setErrors({ color: "Give her color." });
@@ -1154,17 +1247,22 @@ function NewCow({
       setErrors({ marks: message });
       return;
     }
+    saving.current = true;
     setBusy(true);
-    await onSave({
-      tagNumber,
-      tagColor,
-      color: fields.color,
-      marks: fields.marks,
-      breed: fields.breed,
-      name: name.trim() === "" ? undefined : name.trim(),
-      hasCalf,
-    });
-    setBusy(false);
+    try {
+      await onSave({
+        tagNumber,
+        tagColor,
+        color: fields.color,
+        marks: fields.marks,
+        breed: fields.breed,
+        name: name.trim() === "" ? undefined : name.trim(),
+        hasCalf,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -1317,10 +1415,12 @@ function CalfSheet({
   const [born, setBorn] = useState(calf?.dob === undefined ? "" : toDateInput(calf.dob));
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const mother = dams.find((cow) => cow.id === dam);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const problems: Record<string, string | undefined> = {};
     if (dam === "") problems.dam = "Pick the cow it is with.";
     if (color.trim() === "") problems.color = "Give its color.";
@@ -1330,16 +1430,21 @@ function CalfSheet({
       setErrors(problems);
       return;
     }
+    saving.current = true;
     setBusy(true);
-    await onSave(dam as Ulid, {
-      sex,
-      color: color.trim(),
-      tagNumber: tag.trim() === "" ? undefined : tag.trim(),
-      tagColor: tag.trim() === "" ? undefined : tagColor,
-      marks: marks.trim() === "" ? undefined : marks.trim(),
-      born: bornOn,
-    });
-    setBusy(false);
+    try {
+      await onSave(dam as Ulid, {
+        sex,
+        color: color.trim(),
+        tagNumber: tag.trim() === "" ? undefined : tag.trim(),
+        tagColor: tag.trim() === "" ? undefined : tagColor,
+        marks: marks.trim() === "" ? undefined : marks.trim(),
+        born: bornOn,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   async function remove() {
@@ -1352,8 +1457,11 @@ function CalfSheet({
     });
     if (!ok) return;
     setBusy(true);
-    await onRemove(dam as Ulid);
-    setBusy(false);
+    try {
+      await onRemove(dam as Ulid);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -1499,18 +1607,23 @@ function Feeding({ api }: { api: GroupApi }) {
   async function start() {
     if (zoneId === "" || feedTypeId === "") return;
     setBusy(true);
-    const result = await api.startFeeding({
-      zoneId: zoneId as Ulid,
-      feedTypeId: feedTypeId as Ulid,
-      timeOfDay,
-    });
-    setBusy(false);
-    if (result === undefined) return;
-    show(
-      result.ok
-        ? { message: "Feeding added to the chores", tone: "success" }
-        : { message: "Could not start the feeding", tone: "danger" },
-    );
+    try {
+      const result = await api.startFeeding({
+        zoneId: zoneId as Ulid,
+        feedTypeId: feedTypeId as Ulid,
+        timeOfDay,
+      });
+      if (result === undefined) return;
+      show(
+        result.ok
+          ? { message: "Feeding added to the chores", tone: "success" }
+          : { message: "Could not start the feeding", tone: "danger" },
+      );
+    } catch {
+      show({ message: "Could not start the feeding", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -1547,6 +1660,7 @@ function Feeding({ api }: { api: GroupApi }) {
               variant="primary"
               busy={busy}
               disabled={zoneId === "" || feedTypeId === ""}
+              why={zoneId === "" ? "Pick where to feed them" : "Pick a feed"}
               onClick={() => void start()}
             >
               Feed {head} head, {head * LBS_PER_HEAD} lb a day

@@ -5,6 +5,8 @@ import { ToastProvider, Wordmark } from "@galaxy-farm/ui";
 
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { PwaShell } from "@/app/_components/pwa-shell";
+import { KeepShells } from "@/app/(admin)/_components/keep-shells";
+import { BrowserNoSignalNote } from "@/app/(admin)/_components/no-signal-note";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { currentActor } from "@/lib/auth";
 import { snapshotScope } from "@/lib/open-snapshot";
@@ -40,16 +42,26 @@ export default async function BreederLayout({ children }: { children: React.Reac
         </div>
       </header>
       {/* Toasts: what he just did is confirmed at the bottom edge, where his
-          thumb is, with Undo (audit G2). */}
+          thumb is, with Undo (audit G2). The room under the last row is for
+          that: at the end of the page the row he taps next (Tank, Groups,
+          Office) clears the confirmation instead of sitting under it for the
+          ten seconds Undo is offered. */}
       <ToastProvider>
-        <main className="mx-auto flex max-w-6xl flex-col gap-density p-density">
+        <main className="mx-auto flex max-w-6xl flex-col gap-density p-density pb-28">
           <SurfaceUp />
+          {/* His pages are drawn on the server, so with no signal they are the
+              last copy, and say when it loaded (audit J2, for the link). */}
+          <BrowserNoSignalNote renderedAt={Date.now()} className="text-base text-muted" />
           {children}
         </main>
       </ToastProvider>
       {/* Opens from the copy on the device (app/sw.ts), so the server-drawn
           parts are asked for again on open and on coming back. */}
       <RefreshOnOpen />
+      {/* All of his pages, kept on the phone before the signal drops (audit J1). */}
+      {actor === undefined ? null : (
+        <KeepShells who={actor.breederLinkId ?? actor.id} surface="breeder" />
+      )}
       {snapshot === undefined ? null : <OpenSnapshotKeeper surface="breeder" scope={snapshot} />}
       <PwaShell />
     </div>

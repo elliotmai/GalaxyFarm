@@ -1,21 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
 import type { Property, Ulid } from "@galaxy-farm/core";
 import {
   frostDatesFor,
+  type Bed,
   type Crop,
+  type GardenCareLog,
+  type HarvestLog,
   type PlannedPlanting,
   type Planting,
   type Variety,
 } from "@galaxy-farm/module-garden";
 
 import { formatDate } from "@/app/(admin)/admin/garden/_components/labels";
+import { PickPanel } from "@/app/(admin)/admin/garden/_components/pick-panel";
 import { UpNextPanel } from "@/app/(admin)/admin/garden/plantings/_components/up-next-panel";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Garden today (spec §5.5, §7 `/admin/garden`).
@@ -25,13 +29,6 @@ import { useRecords } from "@/lib/local/use-records";
  * section that holds it: a planting or a sowing hands over by address, the
  * plan by its tab.
  */
-const ELSEWHERE = [
-  { href: "/admin/garden/plantings", label: "Beds" },
-  { href: "/admin/garden/seeds", label: "Seeds" },
-  { href: "/admin/garden/harvest", label: "Pantry" },
-  { href: "/admin/garden/layout", label: "Layout" },
-] as const;
-
 export function GardenTodayScreen({
   propertyId,
   actorId,
@@ -46,6 +43,9 @@ export function GardenTodayScreen({
   const { records: varieties } = useRecords<Variety>("varieties", query);
   const { records: crops } = useRecords<Crop>("crops", query);
   const { records: properties } = useRecords<Property>("properties", query);
+  const { records: beds } = useRecords<Bed>("beds", query);
+  const { records: harvests } = useRecords<HarvestLog>("harvestLogs", query);
+  const { records: care } = useRecords<GardenCareLog>("gardenCareLogs", query);
   const property = properties.find((held) => held.id === propertyId) ?? properties[0];
   const frost =
     property === undefined
@@ -56,11 +56,11 @@ export function GardenTodayScreen({
     (planting) => planting.status === "growing" || planting.status === "harvesting",
   ).length;
 
-  if (loading) return <p className="text-muted">Loading the garden…</p>;
+  if (loading) return <RecordsWait label="Loading the garden…" />;
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Farm" title="Garden today" subtitle={`${inGround} in the ground`} />
+      <PageHeader eyebrow="Garden" title="Today" subtitle={`${inGround} in the ground`} />
 
       <UpNextPanel
         planned={planned}
@@ -79,6 +79,17 @@ export function GardenTodayScreen({
         }
       />
 
+      <PickPanel
+        plantings={plantings}
+        harvests={harvests}
+        care={care}
+        beds={beds}
+        varieties={varieties}
+        crops={crops}
+        propertyId={propertyId}
+        actorId={actorId}
+      />
+
       <Section title="Frost dates">
         {frost === undefined ? (
           <p className="text-muted">Set the property&rsquo;s growing zone to see frost dates.</p>
@@ -89,18 +100,6 @@ export function GardenTodayScreen({
           </p>
         )}
       </Section>
-
-      <nav aria-label="Elsewhere in the garden" className="flex flex-wrap gap-2">
-        {ELSEWHERE.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="inline-flex min-h-target items-center rounded-full border border-rule bg-panel px-3 text-sm font-semibold text-ink hover:border-action"
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
     </PageBody>
   );
 }

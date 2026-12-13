@@ -24,7 +24,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { HeatCard } from "@/app/(admin)/admin/cattle/_shared/heat-card";
-import { EarTag, matchesTag } from "@/app/_components/ear-tag";
+import { EarTag, RowTag, matchesTag } from "@/app/_components/ear-tag";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import type { BreederStraw } from "@/lib/breeder-store";
 
@@ -106,38 +106,48 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   async function heat(kind: HeatKind) {
     if (cow === undefined) return;
     setBusy(true);
-    const result = await api.logHeat(cow.id, at(), kind);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`, tone: "danger" });
-      return;
+    try {
+      const result = await api.logHeat(cow.id, at(), kind);
+      if (!result.ok) {
+        show({ message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoHeat(result.value.id) },
+      });
+      setPicked(undefined);
+      setWhen("");
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoHeat(result.value.id) },
-    });
-    setPicked(undefined);
-    setWhen("");
   }
 
   async function bred(choice: BredChoice) {
     if (cow === undefined) return;
     setBusy(true);
-    const result = await api.markBred(cow.id, at(), choice);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
-      return;
+    try {
+      const result = await api.markBred(cow.id, at(), choice);
+      if (!result.ok) {
+        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+      });
+      setPicked(undefined);
+      setChoosing(false);
+      setWhen("");
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
-    });
-    setPicked(undefined);
-    setChoosing(false);
-    setWhen("");
   }
 
   if (herd.length === 0) {
@@ -307,18 +317,21 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
                 key={hot.id}
                 className="flex items-center justify-between gap-density px-density py-2"
               >
-                <span className="flex flex-col">
-                  <span className="flex items-baseline gap-3">
-                    <span className="font-heading text-2xl font-semibold tabular-nums">
-                      {ownerCowLabel(hot, api.contacts)}
+                <span className="flex min-w-0 items-center gap-3">
+                  <RowTag animal={hot} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex flex-wrap items-baseline gap-x-3">
+                      <span className="font-heading text-2xl font-semibold tabular-nums">
+                        {ownerCowLabel(hot, api.contacts)}
+                      </span>
+                      {heat.standing ? (
+                        <Pill tone="danger">Standing</Pill>
+                      ) : (
+                        <Pill tone="action">Patch</Pill>
+                      )}
                     </span>
-                    {heat.standing ? (
-                      <Pill tone="danger">Standing</Pill>
-                    ) : (
-                      <Pill tone="action">Patch</Pill>
-                    )}
+                    <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                   </span>
-                  <span className="text-sm text-muted">First seen {formatTime(heat.first)}</span>
                 </span>
                 <Button
                   onClick={() => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { CURSOR_REVISION, loadCursors, saveCursors, verifyCursors } from "../lib/local/cursors.js";
+import {
+  CURSOR_REVISION,
+  loadCaughtUp,
+  loadCursors,
+  saveCaughtUp,
+  saveCursors,
+  verifyCursors,
+} from "../lib/local/cursors.js";
 
 /**
  * Cursors across restarts (spec §4.2).
@@ -175,5 +182,31 @@ describe("verifyCursors", () => {
       },
     );
     expect(kept).toEqual({});
+  });
+});
+
+describe("whether this device has the farm on it yet (audit A14)", () => {
+  it("has not, on a new device", () => {
+    expect(loadCaughtUp(fakeStorage())).toBe(false);
+  });
+
+  it("has, once a pull has finished", () => {
+    const storage = fakeStorage();
+    saveCaughtUp(true, storage);
+    expect(loadCaughtUp(storage)).toBe(true);
+  });
+
+  it("has not, when a first pull was cut short, even with cursors saved", () => {
+    const storage = fakeStorage();
+    saveCaughtUp(false, storage);
+    saveCursors(CURSORS, storage);
+    expect(loadCaughtUp(storage)).toBe(false);
+  });
+
+  it("has, on a device that pulled before the answer was kept", () => {
+    // A full phone opened with no signal must not be told it is empty.
+    const storage = fakeStorage();
+    saveCursors(CURSORS, storage);
+    expect(loadCaughtUp(storage)).toBe(true);
   });
 });

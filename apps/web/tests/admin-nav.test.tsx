@@ -67,7 +67,7 @@ describe("AdminNav", () => {
     renderNav();
 
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
-    for (const label of ["Today", "Animals", "Farm", "Business", "Settings"]) {
+    for (const label of ["Today", "Animals", "Places", "Business", "Settings"]) {
       expect(within(nav).getAllByRole("link", { name: new RegExp(label) }).length).toBeGreaterThan(
         0,
       );
@@ -118,20 +118,20 @@ describe("AdminNav", () => {
 });
 
 describe("BottomTabs", () => {
-  it("is the four rooms, with nothing raised over the page", () => {
+  it("is Today, Animals, Places and Log, with nothing raised over the page", () => {
     at("/admin");
     render(<BottomTabs />);
     const names = within(screen.getByRole("navigation", { name: "Main" }))
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(names).toEqual(["Today", "Animals", "Farm", "Business"]);
+    expect(names).toEqual(["Today", "Animals", "Places", "Log"]);
   });
 
-  it("lights Farm inside a farm section", () => {
+  it("lights Places inside one of its sections", () => {
     at("/admin/garden/harvest");
     render(<BottomTabs />);
     const current = lit(screen.getByRole("navigation", { name: "Main" }));
-    expect(current.map((link) => link.textContent)).toEqual(["Farm"]);
+    expect(current.map((link) => link.textContent)).toEqual(["Places"]);
   });
 });
 
@@ -170,7 +170,7 @@ describe("SectionStrip", () => {
       within(strips[0]!)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Today", "Beds", "Seeds", "Pantry", "Layout"]);
+    ).toEqual(["Today", "Plantings", "Seeds", "Harvest", "Layout"]);
   });
 
   it("lights the tab that is open, and only that one", () => {
@@ -229,7 +229,7 @@ describe("SectionStrip", () => {
     expect(views).not.toBe(feed);
   });
 
-  it("gives Business › Breeding only its service tabs: groups and the log", () => {
+  it("gives Business › Breeding only its service tabs: groups, the log and his blank sheets", () => {
     at("/admin/cattle/breeding");
     render(<SectionStrip />);
     const tabs = screen.getByRole("navigation", { name: "Breeding tabs" });
@@ -237,7 +237,7 @@ describe("SectionStrip", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Breeding groups", "Breeding log"]);
+    ).toEqual(["Breeding groups", "Breeding log", "Blank sheets"]);
     expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding log"]);
   });
 });

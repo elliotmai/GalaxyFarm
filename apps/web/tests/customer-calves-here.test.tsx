@@ -30,6 +30,7 @@ const cow = { id: COW, propertyId: PROPERTY, sex: "female", tagNumber: "12" } as
 const homeCalf: CalfFacts = {
   id: CALF,
   label: "Calf 7",
+  mark: { name: undefined, tagNumber: "7", tagColor: undefined },
   sex: "female",
   damId: COW,
   damLabel: "Cow 12",

@@ -91,6 +91,33 @@ export function saveCursors(
 }
 
 const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
+const LAST_SYNCED_KEY = "galaxy-farm:last-synced";
+
+/**
+ * When this device last finished a sync, kept across a restart so a screen
+ * opened with no signal can say how old its records are (X-R12, PETS-R24).
+ */
+export function loadLastSynced(
+  storage: Storage | undefined = globalThis.localStorage,
+): Date | undefined {
+  try {
+    const at = Number(storage?.getItem(LAST_SYNCED_KEY) ?? Number.NaN);
+    return Number.isFinite(at) && at > 0 ? new Date(at) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveLastSynced(
+  at: Date,
+  storage: Storage | undefined = globalThis.localStorage,
+): void {
+  try {
+    storage?.setItem(LAST_SYNCED_KEY, String(at.getTime()));
+  } catch {
+    // The cost is no "as of" time after a restart with no signal.
+  }
+}
 
 /**
  * Whether this device has ever finished a pull.
@@ -101,7 +128,13 @@ const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
  */
 export function loadCaughtUp(storage: Storage | undefined = globalThis.localStorage): boolean {
   try {
-    return storage?.getItem(CAUGHT_UP_KEY) === "1";
+    const flag = storage?.getItem(CAUGHT_UP_KEY);
+    if (flag === "1") return true;
+    if (flag === "0") return false;
+    // No answer either way: a device from before the flag was kept. One that
+    // has pulled (it holds cursors) has the farm on it, and must not be told
+    // it is empty the first time it opens with no signal (audit A14).
+    return Object.keys(loadCursors(storage)).length > 0;
   } catch {
     return false;
   }
@@ -112,8 +145,8 @@ export function saveCaughtUp(
   storage: Storage | undefined = globalThis.localStorage,
 ): void {
   try {
-    if (caughtUp) storage?.setItem(CAUGHT_UP_KEY, "1");
-    else storage?.removeItem(CAUGHT_UP_KEY);
+    // "0" is an answer too: a first pull cut short is not a device from before the flag.
+    storage?.setItem(CAUGHT_UP_KEY, caughtUp ? "1" : "0");
   } catch {
     // The cost is one more "Getting the list" on the next visit.
   }

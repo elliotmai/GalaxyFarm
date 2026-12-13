@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 import {
@@ -18,6 +20,7 @@ import {
   type Column,
   useHashTab,
   useHashValue,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -57,6 +60,7 @@ import {
 } from "@/lib/reports";
 import { useRecords } from "@/lib/local/use-records";
 import { toDateInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The reports suite (spec §6, §7).
@@ -282,7 +286,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
     },
   ];
 
-  if (loading) return <p className="text-muted">Loading records…</p>;
+  if (loading) return <RecordsWait label="Loading records…" />;
 
   return (
     <PageBody>
@@ -567,6 +571,14 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
                           <EmptyState
                             title="No milestones set"
                             detail="Add a herd-size milestone with a year and a head count on the cattle roadmap."
+                            action={
+                              <Link
+                                href="/admin/cattle/roadmap"
+                                className={buttonClass("secondary")}
+                              >
+                                Open the cattle roadmap
+                              </Link>
+                            }
                           />
                         }
                       />

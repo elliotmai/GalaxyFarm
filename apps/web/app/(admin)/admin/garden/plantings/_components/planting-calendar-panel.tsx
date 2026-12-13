@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMemo, useState } from "react";
 
 import {
@@ -8,6 +10,7 @@ import {
   SEGMENT_TRACK_CLASS,
   segmentClass,
   useHashTab,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import {
   cropGrowing,
@@ -98,6 +101,11 @@ export function PlantingCalendarPanel({
       <EmptyState
         title="No frost dates yet"
         detail="Set the growing zone, or your own frost dates, in Settings → Farm. Every planting date is worked out from them."
+        action={
+          <Link href="/admin/settings/farm" className={buttonClass("secondary")}>
+            Open Settings → Farm
+          </Link>
+        }
       />
     );
   }

@@ -105,7 +105,15 @@ describe("writes", () => {
     expect(
       (
         await owners.POST(
-          req({ ownerName: "Butch", tags: ["B7"], head: 3, ownerPullsCidrs: true, notes: "n" }),
+          req({
+            ownerName: "Butch",
+            tags: ["B7"],
+            head: 3,
+            ownerPullsCidrs: true,
+            notes: "n",
+            breedingOn: "2026-12-12",
+            site: "North lot",
+          }),
           params,
         )
       ).status,
@@ -130,8 +138,29 @@ describe("writes", () => {
       tags: ["B7"],
       head: 3,
       ownerPullsCidrs: true,
+      breedingOn: "2026-12-12",
+      site: "North lot",
     });
     expect(state.calls[3]?.args[1]).toMatchObject({ kind: "heat", standing: false });
+  });
+
+  it("takes a blank from the chatbot as nothing sent", async () => {
+    await owners.POST(
+      req({
+        ownerName: "Butch",
+        head: 3,
+        service: "full",
+        breedingOn: "",
+        site: " ",
+        pickUpOn: "",
+      }),
+      params,
+    );
+    const sent = state.calls[0]?.args[2] as Record<string, unknown>;
+    expect(sent).toMatchObject({ ownerName: "Butch", head: 3, service: "full" });
+    expect(sent["breedingOn"]).toBeUndefined();
+    expect(sent["site"]).toBeUndefined();
+    expect(sent["pickUpOn"]).toBeUndefined();
   });
 
   it("answers a refusal as a 409 with the reason, and a bad body as a 400", async () => {

@@ -31,6 +31,8 @@ export const TAG_LABELS: Readonly<Record<ContactTag, string>> = {
   hauler: "Hauler",
   emergency: "Emergency",
   friend_family: "Friend / family",
+  dealer: "Dealer",
+  mechanic: "Mechanic",
 };
 
 export interface LabeledValue {

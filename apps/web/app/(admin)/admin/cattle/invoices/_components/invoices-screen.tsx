@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -17,6 +19,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import { fromDollars, labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -202,6 +205,11 @@ export function InvoicesScreen({
           <EmptyState
             title="No drafts yet"
             detail="Open a breeding group and tap Build invoice on an owner."
+            action={
+              <Link href="/admin/cattle/group" className={buttonClass("secondary")}>
+                Open the breeding group
+              </Link>
+            }
           />
         ) : (
           <>

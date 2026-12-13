@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { AnimalRow, Button, Modal, Select, StatusChip, useToast } from "@galaxy-farm/ui";
+import { AnimalRow, Button, Modal, Select, StatusChip, faceOf, useToast } from "@galaxy-farm/ui";
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
 import { CalvingDetails } from "@/app/(admin)/admin/log/_components/calving-details";
@@ -65,11 +65,7 @@ function CalfRow({ calf, href }: { readonly calf: CalfFacts; readonly href?: str
   const body = (
     <>
       <AnimalRow
-        face={{
-          name: calf.label,
-          tag: calf.tag === undefined ? undefined : { number: calf.tag },
-          size: "md",
-        }}
+        face={{ ...faceOf(calf.mark, calf.label), size: "md" }}
         title={calf.label}
         sub={sub}
       />

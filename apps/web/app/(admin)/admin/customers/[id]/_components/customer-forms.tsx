@@ -8,6 +8,7 @@ import { formTemplate } from "@galaxy-farm/module-business";
 import type { StoredForm } from "@/lib/forms-store";
 
 import { customerSignedForms } from "../_actions";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The forms this customer has signed, read only. A signed record is never
@@ -41,7 +42,7 @@ export function CustomerForms({ contactId }: { readonly contactId: string }) {
       </Callout>
     );
   }
-  if (forms === undefined) return <p className="text-muted">Loading forms…</p>;
+  if (forms === undefined) return <RecordsWait label="Loading forms…" />;
   if (forms.length === 0) {
     return (
       <EmptyState

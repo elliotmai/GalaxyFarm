@@ -40,9 +40,11 @@ import {
   RowList,
   StatusLine,
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
+import { bedHref } from "@/lib/bed-story";
 import { byId } from "@/lib/garden";
 import { bedReport, fillLabel } from "@/lib/garden-plan";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The ground itself (spec §5.5).
@@ -291,7 +293,7 @@ export function BedsPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading beds…</p>;
+  if (loading) return <RecordsWait label="Loading beds…" />;
 
   /** The one line: what it is, where, how big, what is in it. */
   function lineFor(bed: Bed): string {
@@ -325,7 +327,12 @@ export function BedsPanel({
           title="No beds yet"
           detail="Add the beds you have. Length and width give the square footage — whether the tomatoes fit."
           action={
-            <Button variant="primary" onClick={startCreate} disabled={places.length === 0}>
+            <Button
+              variant="primary"
+              onClick={startCreate}
+              disabled={places.length === 0}
+              why={"Add a garden zone in Settings first"}
+            >
               Add the first bed
             </Button>
           }
@@ -333,7 +340,12 @@ export function BedsPanel({
       ) : (
         <>
           <div className="flex items-center justify-end">
-            <AddAction label="Add bed" onClick={startCreate} disabled={places.length === 0} />
+            <AddAction
+              label="Add bed"
+              onClick={startCreate}
+              disabled={places.length === 0}
+              why="Add a garden zone in Settings first"
+            />
           </div>
           <RowList label="Beds">
             {[...beds]
@@ -345,7 +357,9 @@ export function BedsPanel({
                 <LandRow
                   key={bed.id}
                   title={bed.name}
-                  openLabel={`Edit ${bed.name}`}
+                  // The bed has a page of its own (look K5); its Edit comes back here.
+                  href={bedHref(bed.id)}
+                  openLabel={`Open ${bed.name}`}
                   line={lineFor(bed)}
                   chip={
                     !bed.active
@@ -355,7 +369,6 @@ export function BedsPanel({
                         : undefined
                   }
                   quiet={!bed.active}
-                  onOpen={() => startEdit(bed)}
                   action={
                     bed.active ? (
                       <RowAction

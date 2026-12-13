@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { CheckCircle, Info, Warning, WarningOctagon, X } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
@@ -37,6 +45,12 @@ export interface ToastOptions {
   readonly action?: ToastAction;
   /** Milliseconds. Defaults to 5s, or 10s when there is an action to take. */
   readonly durationMs?: number;
+  /**
+   * Toasts that share a key take turns: a new one takes the place of the one
+   * showing. For ticks made one after another, so a run of them never stacks
+   * up over the list being ticked.
+   */
+  readonly key?: string;
 }
 
 interface ActiveToast extends ToastOptions {
@@ -95,6 +109,11 @@ export function useToast(): ToastApi {
   return api;
 }
 
+/** The toasts when a provider is above, for a kit piece that also works without one. */
+export function useOptionalToast(): ToastApi | undefined {
+  return useContext(ToastContext);
+}
+
 export interface ToastProviderProps {
   readonly children: ReactNode;
   /** Injected in tests so timing is asserted rather than waited out. */
@@ -106,7 +125,12 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, number>());
+  /** The toast now showing under each key. */
+  const keyed = useRef(new Map<string, number>());
   const [held, setHeld] = useState(false);
+  const stack = useRef<HTMLDivElement>(null);
+  /** `release` as of the last render, for `show`, which is made before it. */
+  const letGo = useRef<(gone?: number) => void>(() => {});
 
   const schedule = setTimer ?? ((fn, ms) => window.setTimeout(fn, ms));
   const unschedule = clearTimer ?? ((handle) => window.clearTimeout(handle));
@@ -127,6 +151,23 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
   const show = useCallback(
     (options: ToastOptions) => {
       const id = nextId.current++;
+      if (options.key !== undefined) {
+        const before = keyed.current.get(options.key);
+        if (before !== undefined) {
+          // A toast replaced while the focus is on it goes with no blur, so
+          // the hold that focus started ends with it and the others get their
+          // clocks back. Not while a pointer is on the stack: that hold is
+          // the pointer's too, and its leave still comes.
+          const spot = stack.current?.querySelector(`[data-toast="${before}"]`);
+          const focused =
+            spot != null &&
+            spot.contains(document.activeElement) &&
+            stack.current?.matches(":hover") !== true;
+          dismiss(before);
+          if (focused) letGo.current(before);
+        }
+        keyed.current.set(options.key, id);
+      }
       setToasts((current) => [...current, { ...options, id }]);
 
       const ms =
@@ -159,11 +200,17 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
    * the toast it froze then sat on top of the confirmation sheet's Delete
    * button. Each one gets its whole time back — whoever let go was looking
    * at it a moment ago.
+   *
+   * `gone` is a toast a tap has just closed. It was under the pointer or the
+   * finger when it went, so no leave ever comes for it, and the hold it
+   * started has to end with it: a "Taken back" beside an Undo that was tapped
+   * stayed for good, and three of them covered the row beneath (seen in the
+   * browser, 2026-12-12).
    */
-  const release = () => {
+  const release = (gone?: number) => {
     setHeld(false);
     for (const toast of toasts) {
-      if (timers.current.has(toast.id)) continue;
+      if (toast.id === gone || timers.current.has(toast.id)) continue;
       const ms =
         toast.durationMs ?? (toast.action === undefined ? DEFAULT_TOAST_MS : ACTIONABLE_TOAST_MS);
       timers.current.set(
@@ -172,6 +219,9 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
       );
     }
   };
+  useEffect(() => {
+    letGo.current = release;
+  });
 
   return (
     <ToastContext.Provider value={api}>
@@ -180,12 +230,17 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
         // Polite: a toast is a confirmation, not an interruption. The one
         // exception is a failure, which is announced by role="alert" below.
         aria-live="polite"
+        ref={stack}
         aria-label="Notifications"
         data-held={held}
         onMouseEnter={hold}
-        onMouseLeave={release}
+        // A tap that closes one toast lets the others go, and a mouse still
+        // resting where it was is then on the stack with no enter to say so:
+        // the first move it makes holds the stack again. A finger makes none.
+        onMouseMove={held ? undefined : hold}
+        onMouseLeave={() => release()}
         onFocus={hold}
-        onBlur={release}
+        onBlur={() => release()}
         // Stands on the phone's tab bar where there is one, so a toast never
         // covers the four tabs for its ten seconds (audit A2). The surface
         // says how tall its bar is; with none, the stack sits on the edge.
@@ -194,6 +249,7 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
         {toasts.map((toast) => (
           <div
             key={toast.id}
+            data-toast={toast.id}
             role={toast.tone === "danger" || toast.tone === "warning" ? "alert" : "status"}
             className={[
               // The accent is a bar down the left rather than a colored
@@ -220,6 +276,7 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
                   onClick={() => {
                     toast.action?.onAct();
                     dismiss(toast.id);
+                    release(toast.id);
                   }}
                   className="min-h-target font-semibold text-action underline underline-offset-2"
                 >
@@ -228,7 +285,10 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
               )}
               <button
                 type="button"
-                onClick={() => dismiss(toast.id)}
+                onClick={() => {
+                  dismiss(toast.id);
+                  release(toast.id);
+                }}
                 aria-label={`Dismiss: ${toast.message}`}
                 className="flex h-11 w-11 shrink-0 items-center justify-center text-muted hover:text-ink"
               >

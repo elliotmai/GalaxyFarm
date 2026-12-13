@@ -229,7 +229,7 @@ function statusChip(
 }
 
 const EXPLANATION =
-  "Every animal the crawl found in the association herdbooks. It is read-only: nothing here is yours until you bring it across, and it then lands in Ancestors, where you can correct it.";
+  "Every animal the crawl found in the association herdbooks. It is read-only: nothing here is yours until you bring it across, and it then lands in Pedigrees, where you can correct it.";
 
 /** The chip-shaped toggle under the search box. */
 const CHIP =
@@ -802,7 +802,7 @@ export function CatalogScreen({
           detail={
             unpapered > 0
               ? "Nothing with papers, at least. The crawl knows these animals by name but has not read their registrations yet."
-              : "Try part of the name, the start of the registration number, or the tattoo. An animal from another association is imported from its own page on Ancestors."
+              : "Try part of the name, the start of the registration number, or the tattoo. An animal from another association is imported from its own page on Pedigrees."
           }
         />
       ) : (
@@ -1091,6 +1091,7 @@ function AddToTank({
         <Button
           variant="primary"
           disabled={!valid || busy}
+          why={!valid ? "Enter how many, a whole number above zero" : undefined}
           onClick={() => {
             setBusy(true);
             void onAdd(count).finally(() => setBusy(false));

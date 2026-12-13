@@ -1,9 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Button, DetailList, EmptyState } from "@galaxy-farm/ui";
-import { formatMoney, type Money } from "@galaxy-farm/core";
+import { formatMoney, type Contact, type Money, type Zone } from "@galaxy-farm/core";
+
+import { formatPhone, phoneDigits, phoneHref } from "@/lib/phone-format";
+import { placeHref } from "@/lib/places";
 import {
   currentMeter,
   fuelEfficiency,
@@ -359,11 +363,39 @@ export function FuelTab({
 
 /* ---------------------------------------------------------------- details */
 
+/** A contact by name, and their first number as a tap-to-call link (EQUIP-R17). */
+function Caller({ contact }: { readonly contact: Contact | undefined }) {
+  if (contact === undefined) return null;
+  const phone = contact.phones.find((entry) => phoneDigits(entry.number) !== "");
+  return (
+    <span className="flex flex-col">
+      <Link href={`/admin/contacts/${contact.id}`} className="text-action underline-offset-2 hover:underline">
+        {contact.name}
+      </Link>
+      {phone === undefined ? null : (
+        <a
+          href={phoneHref("tel", phone.number)}
+          aria-label={`Call ${contact.name}`}
+          className="inline-flex min-h-target w-fit items-center text-action underline underline-offset-2"
+        >
+          {formatPhone(phone.number)}
+        </a>
+      )}
+    </span>
+  );
+}
+
 export function DetailsTab({
   machine,
+  dealer,
+  mechanic,
+  stands,
   onEdit,
 }: {
   readonly machine: Equipment;
+  readonly dealer: Contact | undefined;
+  readonly mechanic: Contact | undefined;
+  readonly stands: Zone | undefined;
   readonly onEdit: () => void;
 }) {
   return (
@@ -385,6 +417,39 @@ export function DetailsTab({
             {
               label: "Paid",
               value: machine.purchasePrice === undefined ? "" : formatMoney(machine.purchasePrice),
+            },
+            {
+              label: "Registration runs out",
+              value:
+                machine.registrationExpiresOn === undefined
+                  ? ""
+                  : formatDate(machine.registrationExpiresOn),
+            },
+            {
+              label: "Insurance runs out",
+              value:
+                machine.insuranceExpiresOn === undefined
+                  ? ""
+                  : formatDate(machine.insuranceExpiresOn),
+            },
+            { label: "Dealer", value: <Caller contact={dealer} /> },
+            { label: "Mechanic", value: <Caller contact={mechanic} /> },
+            ...(stands === undefined
+              ? []
+              : [
+                  {
+                    label: "Kept at",
+                    value: (
+                      <Link href={placeHref(stands.id)} className="text-action underline-offset-2 hover:underline">
+                        {stands.name}
+                      </Link>
+                    ),
+                  },
+                ]),
+            {
+              label: "Pre-use check",
+              value: (machine.checklist ?? []).length === 0 ? "" : (machine.checklist ?? []).join(", "),
+              wide: true,
             },
             { label: "Notes", value: machine.notes ?? "", wide: true },
           ]}

@@ -50,6 +50,8 @@ import { petHref } from "@/lib/animal-slug";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
+import { careWords, useEndCare } from "@/lib/end-care";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Who lives here (spec §5.8).
@@ -171,7 +173,7 @@ export function PetPanel({
     })),
   );
 
-  if (loading) return <p className="text-muted">Loading pets…</p>;
+  if (loading) return <RecordsWait label="Loading pets…" />;
 
   return (
     <div className="flex flex-col gap-density">
@@ -295,6 +297,8 @@ export function PetEditor({
   readonly onDeleted?: () => void;
 }) {
   const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
+  const endCare = useEndCare(propertyId, actorId);
+  const [endingCare, setEndingCare] = useState(true);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
@@ -354,10 +358,28 @@ export function PetEditor({
     };
   }
 
+  // A death is asked about once before it saves (decision 99), in place where
+  // the Save button is. Asked again if the status or the day changes.
+  const [askedDeath, setAskedDeath] = useState<string | undefined>();
+  const deathKey = `${draft.status}:${draft.diedOn}`;
+  const newDeath = draft.status === "deceased" && editing?.status !== "deceased";
+  const askingDeath = newDeath && askedDeath === deathKey;
+  // Q15: her chores and feedings end with her, offered here and on by default.
+  const care = editing === undefined ? undefined : endCare.find([editing.id]);
+  const careToEnd = care === undefined ? undefined : careWords(care);
+  const diedOnWords = fromDateInput(draft.diedOn)?.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });
+
   async function save() {
     setErrors({});
     if (draft.status === "deceased" && fromDateInput(draft.diedOn) === undefined) {
       setErrors({ diedOn: "Say the day it happened." });
+      return;
+    }
+    if (newDeath && !askingDeath) {
+      setAskedDeath(deathKey);
       return;
     }
     setBusy(true);
@@ -371,6 +393,42 @@ export function PetEditor({
 
       if (!result.ok) {
         reportErrors(result.error);
+        return;
+      }
+
+      if (
+        askingDeath &&
+        editing !== undefined &&
+        care !== undefined &&
+        careToEnd !== undefined &&
+        endingCare
+      ) {
+        const ended = await endCare.end([editing.id], care);
+        show({
+          message: ended.ok
+            ? `Saved. ${careToEnd} ended`
+            : "Saved, but some of the chores and feedings could not be ended",
+          tone: ended.ok ? "success" : "danger",
+          // Takes the whole save back: every field it wrote, as it was, and
+          // the chores and feedings it ended.
+          action: {
+            label: "Undo",
+            onAct: () =>
+              void (async () => {
+                await ended.undo();
+                const before = Object.fromEntries(
+                  Object.keys(patch).map((key) => [key, editing[key as keyof Animal]]),
+                ) as Partial<Animal>;
+                const back = await mutations.update(editing.id, before);
+                show(
+                  back.ok
+                    ? { message: `${displayName(editing)} is as before`, tone: "success" }
+                    : { message: `Could not put back ${displayName(editing)}`, tone: "danger" },
+                );
+              })(),
+          },
+        });
+        onClose();
         return;
       }
 
@@ -440,10 +498,30 @@ export function PetEditor({
       onClose={onClose}
       footer={
         <>
+          {askingDeath ? (
+            <p role="status" className="w-full text-density text-ink">
+              Record that {draft.name.trim() || "this pet"} died
+              {diedOnWords === undefined ? "" : ` on ${diedOnWords}`}? Every record stays on the
+              pet&apos;s page, and changing the status puts them back.
+            </p>
+          ) : null}
+          {askingDeath && careToEnd !== undefined ? (
+            <Checkbox
+              className="w-full"
+              label={`End ${draft.name.trim() || "this pet"}'s ${careToEnd}`}
+              hint="Undo puts them back."
+              checked={endingCare}
+              onChange={(event) => setEndingCare(event.target.checked)}
+            />
+          ) : null}
           <Button variant="primary" busy={busy} onClick={() => void save()}>
-            {editing === undefined ? "Add them" : "Save changes"}
+            {askingDeath ? "Record death" : editing === undefined ? "Add them" : "Save changes"}
           </Button>
-          <Button onClick={onClose}>Cancel</Button>
+          {askingDeath ? (
+            <Button onClick={() => setAskedDeath(undefined)}>Go back</Button>
+          ) : (
+            <Button onClick={onClose}>Cancel</Button>
+          )}
           {editing === undefined ? null : (
             // The editor closes first, so the typed confirmation is the
             // only dialog on screen.

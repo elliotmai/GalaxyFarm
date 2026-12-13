@@ -33,13 +33,16 @@ import type {
   MeterReading,
 } from "@galaxy-farm/module-equipment";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
+import type { Flock, MeatBatch } from "@galaxy-farm/module-poultry";
 
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import { dayLabel } from "@/lib/chores";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useGestationDays, usePregCheckPlan } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { useTankSources } from "@/lib/use-due-list";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The Calendar board (spec §4.4, §5.1 "Unified calendar").
@@ -98,7 +101,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
       <KioskHeader back={false} title="Calendar" fact={`The next ${WINDOW_DAYS} days.`} />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <RecordsWait />
       ) : entries.length === 0 && caughtUp === false ? (
         <KioskFetching what="the calendar" />
       ) : (
@@ -171,6 +174,7 @@ function useCalendarStore(propertyId: Ulid) {
   const { store: local, caughtUp } = useSyncEngine();
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const gestationDays = useGestationDays(propertyId);
+  const pregCheck = usePregCheckPlan(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -193,6 +197,10 @@ function useCalendarStore(propertyId: Ulid) {
   const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
   const { records: choreTemplates } = useRecords<ChoreTemplate>("choreTemplates", query);
+  // The flocks and meat batches, so the feed switch and a batch's days are on the wall too.
+  const { records: flocks } = useRecords<Flock>("flocks", query);
+  const { records: meatBatches } = useRecords<MeatBatch>("meatBatches", query);
+  const tank = useTankSources(propertyId);
 
   const store = useMemo(
     () => ({
@@ -200,6 +208,7 @@ function useCalendarStore(propertyId: Ulid) {
       sources: {
         propertyId,
         defaultGestationDays: gestationDays,
+        pregCheck,
         animals,
         breedings,
         calvings,
@@ -218,6 +227,9 @@ function useCalendarStore(propertyId: Ulid) {
         meterReadings,
         tasks,
         choreTemplates,
+        flocks,
+        meatBatches,
+        ...tank,
       },
     }),
     [
@@ -241,7 +253,11 @@ function useCalendarStore(propertyId: Ulid) {
       meterReadings,
       tasks,
       choreTemplates,
+      flocks,
+      meatBatches,
       gestationDays,
+      pregCheck,
+      tank,
     ],
   );
 

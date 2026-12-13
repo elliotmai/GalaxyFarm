@@ -160,4 +160,26 @@ describe("schemas", () => {
 
     expect(careGuideSchema.safeParse(guide).success).toBe(true);
   });
+
+  it("takes a sitter's spending limit above zero, or none at all (PETS-R26)", () => {
+    const guide = {
+      id: id(30),
+      propertyId: id(0),
+      createdAt: AT,
+      updatedAt: AT,
+      title: "While we are away",
+      includes: ["pets" as const],
+      active: true,
+    };
+
+    expect(careGuideSchema.safeParse({ ...guide, emergencyLimit: { cents: 50000 } }).success).toBe(
+      true,
+    );
+    expect(careGuideSchema.safeParse({ ...guide, emergencyLimit: { cents: 0 } }).success).toBe(
+      false,
+    );
+    expect(careGuideSchema.safeParse({ ...guide, emergencyLimit: { cents: 12.5 } }).success).toBe(
+      false,
+    );
+  });
 });

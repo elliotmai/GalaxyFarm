@@ -54,6 +54,8 @@ import {
 } from "@galaxy-farm/module-cattle";
 
 import { OrdersTab } from "./orders-tab";
+import { TankNitrogen } from "./tank-nitrogen";
+import { TankScales } from "./tank-scales";
 import { animalHref } from "@/lib/animal-slug";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -174,7 +176,19 @@ export function CattleSuppliesScreen({
         <PageHeader
           eyebrow="Cattle"
           title="Tank and fridge"
-          subtitle={`${strawCount} straw${strawCount === 1 ? "" : "s"} · ${meds.length} product${meds.length === 1 ? "" : "s"} · ${activeProtocols} protocol${activeProtocols === 1 ? "" : "s"}`}
+          subtitle={
+            [
+              strawCount === 0 ? undefined : `${strawCount} straw${strawCount === 1 ? "" : "s"}`,
+              meds.length === 0
+                ? undefined
+                : `${meds.length} product${meds.length === 1 ? "" : "s"}`,
+              activeProtocols === 0
+                ? undefined
+                : `${activeProtocols} protocol${activeProtocols === 1 ? "" : "s"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
           actions={
             // A wrapper hides it on a phone: the button's own `inline-flex`
             // would win over a `hidden` passed to it.
@@ -357,6 +371,7 @@ function SemenTab({
   const { show } = useToast();
   // The cane open in its panel, and whether it opened straight onto the join.
   const [open, setOpen] = useState<{ readonly id: Ulid; readonly joining: boolean } | undefined>();
+  const [find, setFind] = useState("");
   const opened = open === undefined ? undefined : straws.find((entry) => entry.id === open.id);
   // Canes with a draw still being written. A second tap in that gap would read
   // the old count and write it again, losing a straw with no toast to say so.
@@ -453,9 +468,32 @@ function SemenTab({
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, items]) => ({ key: `owner:${name}`, title: name, items })),
   ].filter((group) => group.items.length > 0);
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = words.length > 0;
+  const found = tankGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((entry) => {
+        // The words the row shows, so "gold tank" or "canister 5" finds it.
+        const text = [
+          group.title,
+          entry.sireName,
+          entry.tank === undefined ? undefined : tankName(entry.tank),
+          entry.canister === undefined ? undefined : `canister ${entry.canister}`,
+          entry.cane === undefined ? undefined : `cane ${entry.cane}`,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return words.every((word) => text.includes(word));
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <>
+      <TankNitrogen straws={straws} propertyId={propertyId} actorId={actorId} />
+      <TankScales />
       {straws.length === 0 ? (
         <EmptyState
           title="The tank is empty"
@@ -468,10 +506,21 @@ function SemenTab({
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {tankGroups.map((group) => (
+          {straws.length < TANK_SEARCH_FROM ? null : (
+            <TextInput
+              label="Find a bull"
+              type="search"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+            />
+          )}
+          {found.length === 0 ? (
+            <p className="text-density text-muted">No bull matches that.</p>
+          ) : null}
+          {found.map((group) => (
             <details
-              key={group.key}
-              open={group.key === "ours"}
+              key={`${group.key}${searching ? ":found" : ""}`}
+              open={searching || group.key === "ours"}
               className="group rounded-density border border-rule bg-panel"
             >
               <summary className="flex min-h-target cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action [&::-webkit-details-marker]:hidden">
@@ -495,87 +544,48 @@ function SemenTab({
                 {group.items.map((entry) => {
                   const low = isLowSemenInventory(entry);
                   const where = [
-                    `${entry.strawsOnHand} straw${entry.strawsOnHand === 1 ? "" : "s"}`,
                     entry.tank === undefined ? undefined : tankName(entry.tank),
                     entry.canister === undefined ? undefined : `canister ${entry.canister}`,
                     entry.cane === undefined ? undefined : `cane ${entry.cane}`,
-                    entry.reorderThreshold === undefined
-                      ? undefined
-                      : `reorder at ${entry.reorderThreshold}`,
                   ].filter((part): part is string => part !== undefined);
-                  const joined = sireOf(entry, lookup);
-                  const owner =
-                    entry.ownerContactId === undefined
-                      ? undefined
-                      : (owners.find((one) => one.id === entry.ownerContactId)?.name ??
-                        "A customer");
+                  const nameOnly = sireOf(entry, lookup) === undefined;
+                  const second = [...(nameOnly ? ["Name only"] : []), ...where].join(" · ");
                   return (
-                    <SupplyRow
-                      key={entry.id}
-                      title={entry.sireName}
-                      line={
-                        <>
-                          {[
-                            ...(owner === undefined ? [] : [`${owner}'s`]),
-                            ...(joined === undefined ? [] : [joined.line]),
-                            ...where,
-                          ].join(" · ")}
-                          {joined === undefined ? (
-                            // The one state of a cane worth a control on its row: a
-                            // name only, which a calf can never be pedigreed from.
-                            <span className="flex flex-wrap items-center gap-x-2">
-                              <span>Name only — a calf out of it cannot be pedigreed.</span>
-                              <button
-                                type="button"
-                                onClick={() => setOpen({ id: entry.id, joining: true })}
-                                className="inline-flex min-h-target items-center font-semibold text-action underline-offset-2 hover:underline"
-                              >
-                                Join to a sire
-                              </button>
-                            </span>
-                          ) : null}
-                          {entry.strawsOnHand === 0 ? (
-                            <span className="block text-danger">
-                              None left to draw. Restock to take one out.
-                            </span>
-                          ) : null}
-                        </>
-                      }
-                      chip={
-                        entry.strawsOnHand === 0 ? (
-                          <StatusChip kind="overdue" label="None left" />
-                        ) : low ? (
-                          <StatusChip kind="withheld" label="Low" />
-                        ) : undefined
-                      }
-                    >
+                    // Two lines a sire at 390 px: the name and the count, then where
+                    // it sits. The papers and the rest are one tap away (AI-R4, B11).
+                    <li key={entry.id} className="flex items-center gap-2 py-1 pl-1 pr-1">
                       <button
                         type="button"
-                        aria-label={`Draw one straw of ${entry.sireName}`}
-                        title={entry.strawsOnHand === 0 ? "No straws left to draw" : undefined}
-                        onClick={() => void draw(entry, -1)}
-                        disabled={entry.strawsOnHand === 0}
-                        className={ICON_BUTTON}
-                      >
-                        <Minus aria-hidden size={18} weight="bold" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Add one straw of ${entry.sireName}`}
-                        onClick={() => void draw(entry, 1)}
-                        className={ICON_BUTTON}
-                      >
-                        <Plus aria-hidden size={18} weight="bold" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Edit ${entry.sireName}`}
                         onClick={() => setOpen({ id: entry.id, joining: false })}
-                        className={ICON_BUTTON}
+                        className="flex min-h-target min-w-0 flex-1 flex-col justify-center rounded-density px-density py-1 text-left hover:bg-canvas focus-visible:outline-2 focus-visible:outline-action"
                       >
-                        <PencilIcon />
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate font-semibold text-ink">
+                            {entry.sireName}
+                          </span>
+                          <span
+                            className={`shrink-0 tabular-nums ${entry.strawsOnHand === 0 ? "font-semibold text-danger" : low ? "font-semibold text-ink" : "text-ink"}`}
+                          >
+                            {entry.strawsOnHand === 0
+                              ? "None left"
+                              : `${entry.strawsOnHand} straw${entry.strawsOnHand === 1 ? "" : "s"}${low ? ", low" : ""}`}
+                          </span>
+                        </span>
+                        {second === "" ? null : (
+                          <span className="truncate text-sm text-muted">{second}</span>
+                        )}
                       </button>
-                    </SupplyRow>
+                      {/* At none left the row says so; the sheet says how to restock. */}
+                      {entry.strawsOnHand === 0 ? null : (
+                        <Button
+                          aria-label={`Draw one straw of ${entry.sireName}`}
+                          onClick={() => void draw(entry, -1)}
+                          className="shrink-0"
+                        >
+                          Draw one
+                        </Button>
+                      )}
+                    </li>
                   );
                 })}
               </ul>
@@ -616,6 +626,27 @@ function SemenTab({
             </>
           }
         >
+          <span className="flex flex-wrap gap-2">
+            <Button
+              aria-label={`Draw one straw of ${opened.sireName}`}
+              onClick={() => void draw(opened, -1)}
+              disabled={opened.strawsOnHand === 0}
+              why="None left to draw. Restock to take one out."
+            >
+              <Minus aria-hidden size={18} weight="bold" />
+              Draw one
+            </Button>
+            <Button
+              aria-label={`Add one straw of ${opened.sireName}`}
+              onClick={() => void draw(opened, 1)}
+            >
+              <Plus aria-hidden size={18} weight="bold" />
+              Add one
+            </Button>
+          </span>
+          {sireOf(opened, lookup) === undefined ? (
+            <p className="text-sm text-muted">Name only: a calf out of it cannot be pedigreed.</p>
+          ) : null}
           <DetailList
             items={[
               { label: "On hand", value: opened.strawsOnHand },
@@ -654,7 +685,10 @@ function SemenTab({
   );
 }
 
-/** Who a cane is joined to, as the row's line says it — or undefined for a name only. */
+/** A search above the tank once it is longer than a glance, as the bull pickers do. */
+const TANK_SEARCH_FROM = 8;
+
+/** Who a cane is joined to, as its sheet says it — or undefined for a name only. */
 function sireOf(
   entry: SemenInventory,
   lookup: SireLookup,
@@ -880,7 +914,19 @@ function StrawSire({
       await api.update(entry.id, named as Partial<SemenInventory>);
       setOpenForm(false);
       onJoined();
-      show({ message: `${named.sireName} joined to this cane` });
+      show({
+        message: `${named.sireName} joined to this cane`,
+        action: {
+          label: "Undo",
+          // The cane goes back to the name and the bull it had.
+          onAct: () =>
+            void api.update(entry.id, {
+              sireName: entry.sireName,
+              sireAnimalId: entry.sireAnimalId,
+              sireExternalId: entry.sireExternalId,
+            } as Partial<SemenInventory>),
+        },
+      });
     } finally {
       setBusy(false);
     }
@@ -928,7 +974,12 @@ function StrawSire({
         onChange={setChoice}
       />
       <span className="flex flex-wrap gap-2">
-        <Button onClick={() => void join()} busy={busy} disabled={choice === ""}>
+        <Button
+          onClick={() => void join()}
+          busy={busy}
+          disabled={choice === ""}
+          why={"Pick the sire first"}
+        >
           Join
         </Button>
         {choice === "" ? (
@@ -1293,9 +1344,22 @@ function ProtocolsTab({
   const opened = protocols.find((protocol) => protocol.id === openId);
 
   async function addStep(protocol: SyncProtocol, dayOffset: number, action: string, label: string) {
-    await api.update(protocol.id, {
+    const result = await api.update(protocol.id, {
       steps: [...protocol.steps, { dayOffset, action, label }],
     } as Partial<SyncProtocol>);
+    if (!result.ok) {
+      show({ message: "Could not save that step", tone: "danger" });
+      return;
+    }
+    show({
+      message: `${label} added to ${protocol.name}`,
+      tone: "success",
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void api.update(protocol.id, { steps: protocol.steps } as Partial<SyncProtocol>),
+      },
+    });
   }
 
   async function remove(protocol: SyncProtocol) {

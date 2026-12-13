@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 import { Button, Card, Select, TextInput } from "@galaxy-farm/ui";
@@ -24,6 +24,7 @@ const ASK_KINDS: readonly ServiceKind[] = ["breeding", "boarding"];
  * typo guard; the server only ever receives one copy.
  */
 export function SignUpForm() {
+  const saving = useRef(false);
   // First and last, because their cattle go by the last name here: the
   // Waller 52 cow (Eli, 2026-12-01).
   const [firstName, setFirstName] = useState("");
@@ -44,29 +45,37 @@ export function SignUpForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
     if (password !== again) {
       setError("The two passwords do not match. Type the same one in both boxes.");
       return;
     }
+    saving.current = true;
     setBusy(true);
-    const result = await signUp({
-      name,
-      email,
-      phone,
-      password,
-      website,
-      kind,
-      service: kind === "breeding" ? service : undefined,
-      headCount: Number(head),
-      preferredOn: when,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await signUp({
+        name,
+        email,
+        phone,
+        password,
+        website,
+        kind,
+        service: kind === "breeding" ? service : undefined,
+        headCount: Number(head),
+        preferredOn: when,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setDone(true);
+    } catch {
+      setError("Your account was not made. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    setDone(true);
   }
 
   if (done) {

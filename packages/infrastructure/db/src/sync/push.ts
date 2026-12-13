@@ -18,7 +18,7 @@ import {
 } from "@galaxy-farm/core";
 
 import { PostgresRepository, type Database } from "../repositories/postgres-repository.js";
-import { syncAudit, syncFieldMeta } from "../schema/index.js";
+import { syncAudit, syncFieldMeta, syncPurges } from "../schema/index.js";
 import { columnsFor, dateFieldsOf, tableFor } from "./entities.js";
 
 /**
@@ -93,6 +93,10 @@ async function applyEntry(
 
   const table = tableFor(entity);
   if (table === undefined) throw new Error(`Unknown entity "${entity}"`);
+  if (entry.operation === "purge") {
+    await applyPurge(db, table, entity, recordId, context);
+    return [];
+  }
   const columns = columnsFor(table);
   const dateFields = dateFieldsOf(table);
 
@@ -104,9 +108,10 @@ async function applyEntry(
     .map((change) => reviveTimestamp(change, dateFields));
   if (changes.length === 0) return [];
 
-  const now = context.clock.now();
-
   return db.transaction(async (tx) => {
+    // Taken inside the transaction, so the gap to its commit is as short as it
+    // can be: a pull holds back rows younger than that gap may be (pull.ts).
+    const now = context.clock.now();
     const existing = (
       await tx.select().from(table).where(eq(table.id, recordId)).for("update").limit(1)
     )[0] as Record<string, unknown> | undefined;
@@ -114,6 +119,10 @@ async function applyEntry(
     if (existing !== undefined && existing["propertyId"] !== context.propertyId) {
       throw new Error(`Record ${recordId} belongs to another property`);
     }
+
+    // Deleted for good: an edit queued before the purge is accepted and dropped,
+    // or it would bring the record back as a row of just the fields it named.
+    if (existing === undefined && (await wasPurged(tx as Database, entity, recordId))) return [];
 
     const current = await currentState(tx as Database, entity, recordId, existing, columns);
     const merged = mergePatch(current, { entity, recordId, changes }, now);
@@ -142,6 +151,76 @@ async function applyEntry(
 
     return merged.audit;
   });
+}
+
+/**
+ * "Delete for good" (§4.5): the row and its field history go, and a note in
+ * `sync_purges` tells every other device to drop its copy.
+ *
+ * Only a record already in Trash can be purged, so a purge that crosses an
+ * edit restoring the record on another device loses, and the record stays. A
+ * purge of a record already purged, or never seen here, is accepted as done:
+ * a device that pushes twice must not have its entry stick.
+ */
+async function applyPurge(
+  db: Database,
+  table: NonNullable<ReturnType<typeof tableFor>>,
+  entity: string,
+  recordId: Ulid,
+  context: PushContext,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const now = context.clock.now();
+    const existing = (
+      await tx.select().from(table).where(eq(table.id, recordId)).for("update").limit(1)
+    )[0] as Record<string, unknown> | undefined;
+
+    if (existing === undefined) return;
+    if (existing["propertyId"] !== context.propertyId) {
+      throw new Error(`Record ${recordId} belongs to another property`);
+    }
+    if (existing["deletedAt"] === null || existing["deletedAt"] === undefined) {
+      throw new Error("Only a record in Trash can be deleted for good. It was restored first.");
+    }
+
+    await tx.delete(table).where(eq(table.id, recordId));
+    await tx
+      .delete(syncFieldMeta)
+      .where(and(eq(syncFieldMeta.entity, entity), eq(syncFieldMeta.recordId, recordId)));
+    await tx
+      .insert(syncPurges)
+      .values({
+        id: context.ids.next(),
+        propertyId: context.propertyId,
+        entity,
+        recordId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing();
+  });
+}
+
+/**
+ * Asked only when the row is missing, so only for a create or a late edit.
+ *
+ * In a savepoint and forgiving: on a server whose migration 0083 has not run
+ * yet there is no `sync_purges`, nothing can have been purged, and a failed
+ * query must not abort the transaction and with it every create the farm makes.
+ */
+async function wasPurged(db: Database, entity: string, recordId: Ulid): Promise<boolean> {
+  try {
+    return await db.transaction(async (savepoint) => {
+      const rows = await savepoint
+        .select({ id: syncPurges.id })
+        .from(syncPurges)
+        .where(and(eq(syncPurges.entity, entity), eq(syncPurges.recordId, recordId)))
+        .limit(1);
+      return rows.length > 0;
+    });
+  } catch {
+    return false;
+  }
 }
 
 /**

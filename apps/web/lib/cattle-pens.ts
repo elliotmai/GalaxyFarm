@@ -3,6 +3,7 @@ import {
   isOnFarm,
   type Animal,
   type FeedingPlan,
+  type MarkedAnimal,
   type Ulid,
   type Zone,
   type ZoneAssignment,
@@ -34,6 +35,8 @@ export interface PenAnimal {
   /** "Andromeda 6001A". */
   readonly label: string;
   readonly cattleClass?: CattleClass | undefined;
+  /** What her face is drawn from: her coat, her tag, and how she is called. */
+  readonly mark: MarkedAnimal;
 }
 
 export interface PenFeeding {
@@ -112,6 +115,7 @@ export function cattlePens({
         id: animal.id,
         label: labelOf(animal),
         cattleClass: classOf(animal),
+        mark: animal,
       }))
       .sort((left, right) => left.label.localeCompare(right.label, undefined, { numeric: true }));
     const feeding = cattlePlans

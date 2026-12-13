@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -64,6 +65,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, familyHistory, familyOf, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What is in the ground, and the rotation guard (spec §5.5).
@@ -120,6 +122,7 @@ export function PlantingsPanel({
   propertyId,
   actorId,
   focusedBedId,
+  startNew,
   openPlantingId,
   newVarietyId,
   onNeedsBeds,
@@ -134,6 +137,8 @@ export function PlantingsPanel({
   readonly propertyId: Ulid;
   readonly actorId: Ulid;
   readonly focusedBedId?: Ulid;
+  /** Open a new planting on arrival: a bed's page sent "Planted" here. */
+  readonly startNew?: boolean;
   /** Open this planting's editor on arrival — Up next's "Planted" with no bed yet. */
   readonly openPlantingId?: Ulid;
   /** Start a new planting of this variety on arrival — Up next's "Sow more". */
@@ -306,7 +311,7 @@ export function PlantingsPanel({
     setDraft({
       ...BLANK,
       bedId: focusedBedId ?? openBeds[0]?.id ?? "",
-      plantedOn: dateInputValue(new Date()),
+      plantedOn: todayInput(),
     });
     setErrors({});
   }
@@ -340,8 +345,11 @@ export function PlantingsPanel({
       setDraft((current) =>
         current === undefined
           ? current
-          : { ...current, status: "growing", plantedOn: dateInputValue(new Date()) },
+          : { ...current, status: "growing", plantedOn: todayInput() },
       );
+    } else if (startNew === true) {
+      arrived.current = true;
+      startCreate();
     } else if (newVarietyId !== undefined) {
       arrived.current = true;
       startCreate();
@@ -476,7 +484,7 @@ export function PlantingsPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading plantings…</p>;
+  if (loading) return <RecordsWait label="Loading plantings…" />;
 
   const closedOf = (planting: Planting) => ["finished", "failed"].includes(planting.status);
   const inGroup = (planting: Planting, key: string) =>
@@ -593,7 +601,12 @@ export function PlantingsPanel({
                 onChange={setFilter}
               />
             </div>
-            <AddAction label="Plant something" onClick={startCreate} disabled={!canPlant} />
+            <AddAction
+              label="Plant something"
+              onClick={startCreate}
+              disabled={!canPlant}
+              why={openBeds.length === 0 ? "Add a bed first" : "Add a seed first"}
+            />
           </div>
 
           <FilteredLine
@@ -616,7 +629,12 @@ export function PlantingsPanel({
               {...(plantings.length === 0
                 ? {
                     action: (
-                      <Button variant="primary" onClick={startCreate} disabled={!canPlant}>
+                      <Button
+                        variant="primary"
+                        onClick={startCreate}
+                        disabled={!canPlant}
+                        why={openBeds.length === 0 ? "Add a bed first" : "Add a seed first"}
+                      >
                         Plant something
                       </Button>
                     ),

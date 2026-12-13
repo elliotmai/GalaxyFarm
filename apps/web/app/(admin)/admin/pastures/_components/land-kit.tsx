@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import Link from "next/link";
+import { useId, type ReactNode } from "react";
 
 import {
   Button,
@@ -61,6 +62,8 @@ export interface LandRowProps {
   readonly chip?: RowChip | undefined;
   /** What tapping the row does — nearly always opening the editor. */
   readonly onOpen?: () => void;
+  /** The record's own page, where it has one: the row is then a link to it. */
+  readonly href?: string;
   /** The accessible name for that, when the title alone does not say it. */
   readonly openLabel?: string;
   /** One quick action beside the row: the one-tap toggle a panel keeps. */
@@ -76,19 +79,41 @@ export interface LandRowProps {
  * opens the record. The quick action sits beside it rather than inside — a
  * button nested in a button is two targets the browser has to guess between.
  */
-export function LandRow({ title, line, chip, onOpen, openLabel, action, quiet }: LandRowProps) {
+export function LandRow({
+  title,
+  line,
+  chip,
+  onOpen,
+  href,
+  openLabel,
+  action,
+  quiet,
+}: LandRowProps) {
+  const lineId = useId();
+  const chipId = useId();
+  const hasLine = line !== undefined && line !== "";
+  // A label replaces what the row holds as its name, so the line and the chip
+  // are given as its description. Without that "Past its day" is only seen.
+  const described =
+    openLabel === undefined
+      ? undefined
+      : [hasLine ? lineId : undefined, chip === undefined ? undefined : chipId]
+          .filter((part) => part !== undefined)
+          .join(" ") || undefined;
   const face = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={`truncate font-semibold ${quiet === true ? "text-muted" : "text-ink"}`}>
           {title}
         </span>
-        {line === undefined || line === "" ? null : (
-          <span className="truncate text-sm text-muted">{line}</span>
-        )}
+        {hasLine ? (
+          <span id={lineId} className="truncate text-sm text-muted">
+            {line}
+          </span>
+        ) : null}
       </span>
       {chip === undefined ? null : (
-        <span className="shrink-0">
+        <span id={chipId} className="shrink-0">
           <StatusChip kind={CHIP_KIND[chip.tone]} label={chip.label} />
         </span>
       )}
@@ -99,13 +124,23 @@ export function LandRow({ title, line, chip, onOpen, openLabel, action, quiet }:
 
   return (
     <li className="flex items-center bg-panel">
-      {onOpen === undefined ? (
+      {href !== undefined ? (
+        <Link
+          href={href}
+          aria-label={openLabel}
+          aria-describedby={described}
+          className={`${faceClass} hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
+        >
+          {face}
+        </Link>
+      ) : onOpen === undefined ? (
         <div className={faceClass}>{face}</div>
       ) : (
         <button
           type="button"
           onClick={onOpen}
           aria-label={openLabel}
+          aria-describedby={described}
           className={`${faceClass} hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action`}
         >
           {face}
@@ -257,14 +292,23 @@ export function AddAction({
   label,
   onClick,
   disabled = false,
+  why,
 }: {
   readonly label: string;
   readonly onClick: () => void;
   /** When there is nothing yet to add against — no beds, no varieties. */
   readonly disabled?: boolean;
+  /** Why it is off, said to whoever taps it. */
+  readonly why?: string | undefined;
 }) {
   return (
-    <Button variant="primary" onClick={onClick} disabled={disabled} className="whitespace-nowrap">
+    <Button
+      variant="primary"
+      onClick={onClick}
+      disabled={disabled}
+      why={why}
+      className="whitespace-nowrap"
+    >
       <PlusIcon />
       {label}
     </Button>

@@ -39,6 +39,7 @@ import { useMutations } from "@/lib/local/mutations";
 
 import { AddAction, FilteredLine, LandRow, RowList, StatusLine } from "./land-kit";
 import { todayInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Pasture care — what has been put on the ground, when, and what it cost
@@ -363,7 +364,7 @@ export function CarePanel({
       .join(" · ");
   }
 
-  if (loading) return <p className="text-muted">Loading care logs…</p>;
+  if (loading) return <RecordsWait label="Loading care logs…" />;
 
   const filterLabel =
     filter === "all" ? [] : [zones.find((zone) => zone.id === filter)?.name ?? "A zone"];

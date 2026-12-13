@@ -1,6 +1,7 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { todayInput } from "@/lib/date-input";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -57,6 +58,7 @@ import {
 import { GardenPlanner } from "@/app/(admin)/admin/garden/plantings/_components/garden-planner";
 import { byId, varietyFacts, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The season plan, and the one tap that makes it real (spec §5.5).
@@ -478,7 +480,7 @@ export function SeasonPlanPanel({
       varietyId: "",
       method: "direct_sow",
       bedId: "",
-      windowFrom: dateInputValue(new Date()),
+      windowFrom: todayInput(),
       windowTo: "",
       quantity: "",
       notes: "",
@@ -584,7 +586,7 @@ export function SeasonPlanPanel({
     setEditingEntry(undefined);
   }
 
-  if (loading) return <p className="text-muted">Loading the season plan…</p>;
+  if (loading) return <RecordsWait label="Loading the season plan…" />;
 
   const plantIt = (entry: PlannedPlanting) => (
     <RowAction
@@ -704,7 +706,7 @@ export function SeasonPlanPanel({
                             if (varieties.length > 0) startCreateEntry(plan);
                             else
                               show({
-                                message: "Add something to grow under Garden → What to grow first.",
+                                message: "Add something to grow under Garden → Seeds first.",
                                 tone: "warning",
                               });
                           }}
@@ -786,6 +788,7 @@ export function SeasonPlanPanel({
                 variant="primary"
                 // A tray started indoors needs no bed yet.
                 disabled={convertBed === "" && converting.method !== "indoor_start"}
+                why={"Pick a bed"}
                 onClick={() =>
                   void convert(converting, convertBed === "" ? undefined : (convertBed as Ulid))
                 }

@@ -26,10 +26,20 @@ import type { RecordTable } from "../repositories/postgres-repository.js";
  *   administered through the server, not replicated to it. `breederLinks`
  *   carries a link token hash, the same thing again.
  */
-const NOT_SYNCED = new Set(["syncAudit", "syncFieldMeta", "users", "kioskDevices", "breederLinks"]);
+const NOT_SYNCED = new Set([
+  "syncAudit",
+  "syncFieldMeta",
+  "syncPurges",
+  "users",
+  "kioskDevices",
+  "breederLinks",
+]);
 
-/** Tables that are not entities at all — no CRUD, no repository, no search. */
-export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta"];
+/**
+ * Tables that are not entities at all — no CRUD, no repository, no search.
+ * `syncPurges` is pulled, but by `pullSince` as `PURGES_ENTITY`, never as a store.
+ */
+export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta", "syncPurges"];
 
 /**
  * Tables a migration creates that `allTables` never names — the SQL name, not
@@ -81,6 +91,12 @@ export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMet
  * notes from calling a customer. Read on the Customers page, on the server.
  * `office_notes` is the ZNT office whiteboard (§5.2), read and written on the
  * server for the office screen and the ZNT page.
+ *
+ * `reminder_sends` joined it with the reminder job: which notices have gone
+ * out already. The job's own memory, read by nothing else.
+ *
+ * `tank_scales` joined it with the scales under the semen tanks: each one's
+ * key hash, calibration and running state, read and written on the server.
  */
 export const UNTRACKED_TABLES: readonly string[] = [
   "kiosk_pins",
@@ -94,6 +110,8 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "form_submissions",
   "customer_contacts",
   "office_notes",
+  "reminder_sends",
+  "tank_scales",
 ];
 
 export const SYNCED_ENTITIES: readonly string[] = Object.keys(allTables).filter(

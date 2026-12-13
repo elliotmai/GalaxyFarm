@@ -388,7 +388,7 @@ export function AncestorsScreen({
     setError(undefined);
 
     if (draft.name.trim() === "") {
-      setError("An ancestor needs a name");
+      setError("A pedigree needs a name");
       return;
     }
 
@@ -458,7 +458,7 @@ export function AncestorsScreen({
       }
 
       show({
-        message: editing === undefined ? `${draft.name.trim()} added` : "Ancestor updated",
+        message: editing === undefined ? `${draft.name.trim()} added` : "Pedigree updated",
         tone: "success",
       });
       setDraft(undefined);
@@ -481,7 +481,7 @@ export function AncestorsScreen({
 
     if (named.length > 0) {
       show({
-        message: `${outsider.name} is an ancestor of ${[...new Set(named)].join(", ")}. Clear that first.`,
+        message: `${outsider.name} is in the pedigree of ${[...new Set(named)].join(", ")}. Clear that first.`,
         tone: "warning",
       });
       return;
@@ -490,15 +490,15 @@ export function AncestorsScreen({
     const confirmed = await confirmDelete({
       tier: "standard",
       recordName: outsider.name,
-      entity: "ancestor",
+      entity: "pedigree",
       dependents: [],
       consequence:
-        "Nothing points at this ancestor. Re-entering one off the papers is a certificate and five minutes.",
+        "Nothing points at this pedigree. Re-entering one off the papers is a certificate and five minutes.",
       action: "Delete",
     });
     if (!confirmed) return;
 
-    await api.remove(outsider.id, "Removed from the ancestors");
+    await api.remove(outsider.id, "Removed from the pedigrees");
     show({ message: `${outsider.name} deleted`, tone: "danger" });
   }
 
@@ -538,8 +538,8 @@ export function AncestorsScreen({
       // Typed: §4.5 puts a bulk delete above Standard, and this is every
       // ancestor on the place at once.
       tier: "typed",
-      recordName: "Clear all ancestors",
-      entity: "ancestors",
+      recordName: "Clear all pedigrees",
+      entity: "pedigrees",
       bulkCount: outsiders.length,
       // Named, not counted. "12 records affected" is not something anybody can
       // act on; the list of pedigrees that lose a parent is.
@@ -549,7 +549,7 @@ export function AncestorsScreen({
         effect: "detached" as const,
       })),
       consequence:
-        `${outsiders.length} ancestors go to Trash. ` +
+        `${outsiders.length} pedigrees go to Trash. ` +
         (detaching.length === 0
           ? "Nothing on this farm names any of them as a parent."
           : `${detaching.length} of this farm's own pedigrees lose a sire or dam and will need pointing at the new records by hand — a fresh pull writes new records with new ids, so nothing reconnects on its own.`),
@@ -587,7 +587,7 @@ export function AncestorsScreen({
         tone: failed === 0 ? "success" : "warning",
         message:
           failed === 0
-            ? `${cleared} ancestors cleared. Pull what you need from the catalog.`
+            ? `${cleared} pedigrees cleared. Pull what you need from the catalog.`
             : `${cleared} cleared, ${failed} could not be saved.`,
       });
     } finally {
@@ -708,7 +708,7 @@ export function AncestorsScreen({
               <span className="block">
                 <Button variant="primary" onClick={startCreate}>
                   <PlusIcon />
-                  Add ancestor
+                  Add pedigree
                 </Button>
               </span>
             </span>
@@ -819,7 +819,7 @@ export function AncestorsScreen({
           <SkeletonScreen stats={0} rows={4} />
         ) : outsiders.length === 0 ? (
           <EmptyState
-            title="No ancestors on file"
+            title="No pedigrees on file"
             detail="Add a sire and dam off a certificate, or import an association page and get thirty at once."
             action={
               <Button variant="primary" onClick={() => setImporting(true)}>
@@ -1039,7 +1039,7 @@ export function AncestorsScreen({
       {!checkingAll ? null : (
         <Modal
           size="wide"
-          title="Check every papered ancestor"
+          title="Check every papered pedigree"
           description="For papers read months ago and quietly going stale since."
           onClose={() => setCheckingAll(false)}
         >
@@ -1077,14 +1077,14 @@ export function AncestorsScreen({
         <Modal
           key={editing?.id ?? "new"}
           placement="side"
-          title={editing === undefined ? "New ancestor" : `Edit ${editing.name}`}
+          title={editing === undefined ? "New pedigree" : `Edit ${editing.name}`}
           description="Off the certificate. Only the name is required."
           onClose={() => setDraft(undefined)}
           footer={
             <>
               {/* Tied to the form by `form`, so it stays pinned while fields scroll. */}
               <Button type="submit" form={formId} variant="primary" busy={busy}>
-                {editing === undefined ? "Add ancestor" : "Save ancestor"}
+                {editing === undefined ? "Add pedigree" : "Save pedigree"}
               </Button>
               <Button onClick={() => setDraft(undefined)}>Cancel</Button>
             </>

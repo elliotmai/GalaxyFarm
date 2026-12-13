@@ -1,5 +1,7 @@
 # Cattle ranching: processes, requirements and design for two personas
 
+> **Read this first.** This report was written before the owner answered its questions on 2026-12-10. Where it disagrees with "The owner's answers" in [the main document](../design-requirements-2026-12-10.md), the main document wins. Nothing below was rewritten. The main changes: three pregnancy-check methods (blood test, ultrasound, palpation); a packer delivery takes no withdrawal override; the barn tablet has no PIN; the farm has no scale.
+
 Scope: a small beef cow-calf herd, one family, a few dozen head, with customer cattle on the same place. Read-only review. Repo facts cite a file path (and line where it matters) or a spec section. Anything not checked says "not checked". Outside numbers cite a URL or say "expert judgment, unverified".
 
 ## 1. The work itself

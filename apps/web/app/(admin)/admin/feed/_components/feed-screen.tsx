@@ -29,7 +29,7 @@ import {
 
 import { FeedingPlanEditor, usePlanFlocks } from "@/app/(admin)/_components/feeding-plan-editor";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
-import { toggleChore } from "@/lib/chores";
+import { tickToast, toggleChore } from "@/lib/chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
@@ -255,7 +255,13 @@ export function FeedScreen({
         at: new Date(),
         actorId,
       });
-      if (!result.ok) show({ message: "Could not tick that off", tone: "danger" });
+      show(
+        result.ok
+          ? tickToast(tasksApi, entry.title, entry.completedAt === undefined, [
+              { entry, task: result.value },
+            ])
+          : { message: "Could not tick that off", tone: "danger" },
+      );
     } finally {
       setTicking(undefined);
     }
@@ -399,7 +405,6 @@ export function FeedScreen({
                     onUse={(feedTypeId) =>
                       setPanel({ kind: "use", start: { kind: "extra", feedTypeId } })
                     }
-                    onAddFeed={() => setPanel({ kind: "type" })}
                   />
                   <ShedView
                     rows={shed}

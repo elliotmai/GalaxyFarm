@@ -50,3 +50,4 @@ next-env.d.ts
 
 # per-repo agent runbook, kept local
 .claude/napkin.md
+hardware/**/secrets.h

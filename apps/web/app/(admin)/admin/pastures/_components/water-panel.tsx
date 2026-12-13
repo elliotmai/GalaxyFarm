@@ -42,6 +42,7 @@ import {
   FILTER_BAR_CHIPS_CLASS,
   FILTER_BAR_CLASS,
 } from "./land-kit";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The tanks (spec §5.1, §6).
@@ -385,7 +386,7 @@ export function WaterPanel({
           : true,
   );
 
-  if (loading) return <p className="text-muted">Loading tanks…</p>;
+  if (loading) return <RecordsWait label="Loading tanks…" />;
 
   return (
     <div className="flex flex-col gap-density">

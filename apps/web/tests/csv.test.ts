@@ -69,15 +69,36 @@ describe("toCsv", () => {
   });
 });
 
+describe("a cell that starts like a formula", () => {
+  it("is made text, so a typed note cannot run in a spreadsheet", () => {
+    expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
+    expect(csvCell("+1 dose")).toBe("'+1 dose");
+    expect(csvCell("- limping, off feed")).toBe('"\'- limping, off feed"');
+    expect(csvCell("@home")).toBe("'@home");
+  });
+
+  it("leaves a number and money alone, so a loss still sums", () => {
+    expect(csvCell(-5)).toBe("-5");
+    expect(csvCell({ cents: -70_000 })).toBe("-700.00");
+    expect(csvCell("Dolly")).toBe("Dolly");
+  });
+});
+
 describe("csvFilename", () => {
   it("is dated, because a report is a snapshot", () => {
-    expect(csvFilename("Herd P&L", new Date(Date.UTC(2026, 7, 13)))).toBe(
+    expect(csvFilename("Herd P&L", new Date(2026, 7, 13, 9))).toBe(
       "galaxy-farm-herd-p-l-2026-08-13.csv",
     );
   });
 
+  it("is dated by the farm's day, not by UTC's", () => {
+    expect(csvFilename("Treatments", new Date(2026, 11, 11, 23, 30))).toBe(
+      "galaxy-farm-treatments-2026-12-11.csv",
+    );
+  });
+
   it("leaves no trailing punctuation in the slug", () => {
-    expect(csvFilename("Feed spend!", new Date(Date.UTC(2026, 0, 1)))).toBe(
+    expect(csvFilename("Feed spend!", new Date(2026, 0, 1, 9))).toBe(
       "galaxy-farm-feed-spend-2026-01-01.csv",
     );
   });

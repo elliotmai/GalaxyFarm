@@ -310,3 +310,33 @@ describe("the rows merge into the kernel's calendar", () => {
     expect(projectEvents({ manual: [], projected: entries }, undefined, ["feed"])).toEqual([]);
   });
 });
+
+describe("a dose due (decision 99)", () => {
+  const due = new Date("2026-09-01T00:00:00Z");
+  const rows = (records: HealthRecord[]) =>
+    cattleCalendarEntries({ animals: [andromeda], health: records }).filter(
+      (entry) => entry.kind === "booster_due",
+    );
+
+  it("calls a vaccine's next shot a booster and a medicine's a dose", () => {
+    const shot = health({ type: "vaccination", product: "Bovi-Shield Gold", boosterDueOn: due });
+    const chew = health({ id: id(8), product: "Heartworm chew", boosterDueOn: due });
+
+    expect(rows([shot, chew]).map((entry) => entry.title)).toEqual([
+      expect.stringMatching(/ — booster due$/),
+      expect.stringMatching(/ — dose due$/),
+    ]);
+  });
+
+  it("leaves the calendar once the next dose is logged, and that dose brings its own", () => {
+    const chew = health({ product: "Heartworm chew", boosterDueOn: due });
+    const next = health({
+      id: id(8),
+      product: "Heartworm chew",
+      date: new Date("2026-08-30T00:00:00Z"),
+      boosterDueOn: new Date("2026-09-29T00:00:00Z"),
+    });
+
+    expect(rows([chew, next]).map((entry) => entry.at)).toEqual([next.boosterDueOn]);
+  });
+});

@@ -213,12 +213,27 @@ describe("The breeding workspace", () => {
 
     const cows = within(screen.getByRole("region", { name: "Cows to breed" }));
     const rows = cows.getAllByRole("button").map((button) => button.textContent);
-    // Rosie first (a date on her), then the open cows by name; Duchess is
+    // Each row opens with her face's letter. Rosie first (a date on her), then the open cows by name; Duchess is
     // carrying past the season and is not asked about.
-    expect(rows[0]).toMatch(/^Rosie.*Calves.*Planned$/);
-    expect(rows[1]).toMatch(/^Marigold.*Open.*To plan$/);
-    expect(rows[2]).toMatch(/^Pearl.*came back open.*To plan$/);
+    expect(rows[0]).toMatch(/^R?Rosie.*Calves.*Planned$/);
+    expect(rows[1]).toMatch(/^M?Marigold.*Open.*To plan$/);
+    expect(rows[2]).toMatch(/^P?Pearl.*came back open.*To plan$/);
     expect(rows.join(" ")).not.toMatch(/Duchess/);
+  });
+
+  it("leaves out an open cow marked to cull", () => {
+    stored.current = {
+      ...stored.current,
+      breedingRecords: BREEDINGS.map((record) =>
+        record.damId === PEARL.id
+          ? { ...record, pregCheck: { ...record.pregCheck!, decision: "cull" as const } }
+          : record,
+      ),
+    };
+    view();
+
+    const cows = within(screen.getByRole("region", { name: "Cows to breed" }));
+    expect(cows.queryByRole("button", { name: /^P?Pearl/ })).toBeNull();
   });
 
   it("screens the sires for her and plans a mating through the roadmap's write", async () => {
@@ -270,9 +285,9 @@ describe("The breeding workspace", () => {
     expect(pairing.getByText("PHA carriers, none affected")).toBeTruthy();
     expect(pairing.getByRole("alert").textContent).toMatch(/Carries PHA/);
     expect(pairing.getByText("At least half polled")).toBeTruthy();
-    expect(pairing.getByRole("button", { name: "Can't plan this pairing" })).toHaveProperty(
-      "disabled",
-      true,
+    expect(pairing.getByRole("button", { name: "Can't plan this pairing" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
     );
 
     await user.click(screen.getByRole("button", { name: "ZNT Montego Bay 14B" }));

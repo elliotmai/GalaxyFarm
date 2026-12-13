@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Select, TextInput, toOptions } from "@galaxy-farm/ui";
 import { type Ulid, type Unit } from "@galaxy-farm/core";
@@ -17,7 +18,10 @@ import {
   type MedInventory,
 } from "@galaxy-farm/module-cattle";
 
+import { isPet } from "@galaxy-farm/module-pets";
+
 import { MoreDisclosure } from "@/app/(admin)/_components/animal-page";
+import { DOSE_UNITS } from "@/lib/dose-units";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
@@ -45,15 +49,6 @@ import { useAnimalLabel } from "@/lib/local/use-animal-label";
  * somebody has already sold an animal against.
  */
 
-/** What a dose is measured in when it does not come out of a counted bottle. */
-const DOSE_UNITS: readonly { readonly value: Unit; readonly label: string }[] = [
-  { value: "ml", label: "mL" },
-  { value: "cc", label: "cc" },
-  { value: "each", label: "tablet or bolus" },
-  { value: "oz", label: "oz" },
-  { value: "lb", label: "lb" },
-];
-
 /** How many last-used products are offered as chips above Product. */
 const RECENT_PRODUCTS = 5;
 
@@ -66,6 +61,9 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   const query = { propertyId };
   const { records } = useRecords<HealthRecord>("healthRecords", query);
   const { records: meds } = useRecords<MedInventory>("medInventory", query);
+  // A dog or a cat is not sold for meat (PETS-R8): no withdrawal to ask for
+  // or to warn about.
+  const allPets = animals.length > 0 && animals.every(isPet);
 
   const api = useMutations<HealthRecord>(
     "healthRecords",
@@ -106,15 +104,22 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
 
   const [type, setType] = useState<HealthRecordType>("vaccination");
   const [medId, setMedId] = useState(lastUsed?.medInventoryId ?? "");
+  // Not kept across a refresh: the bottle picked with them (`medId`) is not,
+  // and a product kept without its bottle would be saved against the wrong one.
   const [product, setProduct] = useState(lastUsed?.product ?? "");
+  // The lot is the bottle's, so it starts from the bottle and never from the
+  // last treatment: last month's lot on this month's bottle is a wrong record.
+  const [lot, setLot] = useState(
+    () => meds.find((entry) => entry.id === lastUsed?.medInventoryId)?.lotNumber ?? "",
+  );
   const [route, setRoute] = useState<AdministrationRoute>(lastUsed?.route ?? "subcutaneous");
   const [date, setDate] = useState(todayValue);
   const [withdrawal, setWithdrawal] = useState("");
   const [dose, setDose] = useState("");
   const [looseUnit, setLooseUnit] = useState<Unit>("ml");
-  const [by, setBy] = useState("");
-  const [booster, setBooster] = useState("");
-  const [notes, setNotes] = useState("");
+  const [by, setBy] = useLogDraft("treatment.by", "");
+  const [booster, setBooster] = useLogDraft("treatment.booster", "");
+  const [notes, setNotes] = useLogDraft("treatment.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   // The bottle the person has been warned is out of date. Saving again with the
@@ -133,6 +138,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
     const med = meds.find((entry) => entry.id === id);
     if (med === undefined) return;
     setProduct(med.product);
+    setLot(med.lotNumber ?? "");
     if (med.defaultWithdrawalDays !== undefined) setWithdrawal(String(med.defaultWithdrawalDays));
   }
 
@@ -142,6 +148,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
     // A bottle since used up is not in the fridge any more: leave no stale choice behind.
     const med = meds.find((entry) => entry.id === record.medInventoryId);
     setMedId(med?.id ?? "");
+    setLot(med?.lotNumber ?? "");
     if (record.route !== undefined) setRoute(record.route);
     if (med?.defaultWithdrawalDays !== undefined) setWithdrawal(String(med.defaultWithdrawalDays));
   }
@@ -149,7 +156,7 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
   // Shown before saving: the clearance date is the point of the record, and a
   // mistyped withdrawal is invisible until somebody tries to sell her.
   const clears =
-    withdrawal === "" || date === ""
+    allPets || withdrawal === "" || date === ""
       ? undefined
       : new Date(atNoon(date).getTime() + Number(withdrawal) * 86_400_000);
 
@@ -193,11 +200,12 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
           type,
           date: atNoon(date),
           product: product.trim(),
+          lotNumber: lot.trim() === "" ? undefined : lot.trim(),
           medInventoryId: medId === "" ? undefined : (medId as Ulid),
           dose: dose.trim() === "" ? undefined : { amount: Number(dose), unit: doseUnit },
           route,
           administeredBy: by.trim() === "" ? undefined : by.trim(),
-          withdrawalDays: withdrawal === "" ? undefined : Number(withdrawal),
+          withdrawalDays: allPets || withdrawal === "" ? undefined : Number(withdrawal),
           boosterDueOn: booster === "" ? undefined : atNoon(booster),
           notes: notes.trim() === "" ? undefined : notes.trim(),
         } as never);
@@ -234,14 +242,21 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
       if (saved < animals.length) return;
 
       const details = [
-        clears === undefined ? "No withdrawal" : `Not clear for sale until ${formatDate(clears)}`,
+        allPets
+          ? undefined
+          : clears === undefined
+            ? "No withdrawal"
+            : `Not clear for sale until ${formatDate(clears)}`,
         drawn === undefined
           ? undefined
           : `${drawn.onHand.amount} ${drawn.onHand.unit} of ${drawn.product} left`,
         booster === "" ? undefined : `Booster due ${formatDate(atNoon(booster))}`,
       ].filter((part): part is string => part !== undefined);
 
-      onSaved({ headline: `Saved for ${forCount(saved)}`, detail: `${details.join(" · ")}.` });
+      onSaved({
+        headline: `Saved for ${forCount(saved)}`,
+        ...(details.length === 0 ? {} : { detail: `${details.join(" · ")}.` }),
+      });
     } finally {
       setBusy(false);
     }
@@ -333,6 +348,12 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
             label: `${med.product} · ${med.onHand.amount} ${med.onHand.unit}`,
           }))}
         />
+        <TextInput
+          label="Lot"
+          hint="Off the bottle. A bottle from the fridge fills it in."
+          value={lot}
+          onChange={(event) => setLot(event.target.value)}
+        />
         <Select
           label="Route"
           value={route}
@@ -346,14 +367,16 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
           options={toOptions(HEALTH_RECORD_TYPES)}
         />
         <div className="grid grid-cols-2 gap-density">
-          <TextInput
-            label="Withdrawal (days)"
-            hint="Blank means none."
-            type="number"
-            inputMode="numeric"
-            value={withdrawal}
-            onChange={(event) => setWithdrawal(event.target.value)}
-          />
+          {allPets ? null : (
+            <TextInput
+              label="Withdrawal (days)"
+              hint="Blank means none."
+              type="number"
+              inputMode="numeric"
+              value={withdrawal}
+              onChange={(event) => setWithdrawal(event.target.value)}
+            />
+          )}
           <TextInput
             label="Booster due"
             type="date"
@@ -365,17 +388,27 @@ export function TreatmentDetails({ propertyId, actorId, animals, onSaved }: Deta
         <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
       </MoreDisclosure>
 
-      <p
-        className={[
-          "rounded-density px-3.5 py-2.5 text-sm",
-          clears === undefined ? "bg-calm/15 text-calm" : "bg-danger/10 text-danger",
-        ].join(" ")}
-      >
-        {clears === undefined ? "No withdrawal" : `Not clear for sale until ${formatDate(clears)}`}
-        {chosenMed === undefined || dose.trim() === ""
-          ? ""
-          : ` · ${Number(dose) * animals.length} ${chosenMed.onHand.unit} of ${chosenMed.onHand.amount} on hand`}
-      </p>
+      {allPets && (chosenMed === undefined || dose.trim() === "") ? null : (
+        <p
+          className={[
+            "rounded-density px-3.5 py-2.5 text-sm",
+            clears === undefined ? "bg-calm/15 text-calm" : "bg-danger/10 text-danger",
+          ].join(" ")}
+        >
+          {[
+            allPets
+              ? undefined
+              : clears === undefined
+                ? "No withdrawal"
+                : `Not clear for sale until ${formatDate(clears)}`,
+            chosenMed === undefined || dose.trim() === ""
+              ? undefined
+              : `${Number(dose) * animals.length} ${chosenMed.onHand.unit} of ${chosenMed.onHand.amount} on hand`,
+          ]
+            .filter((part) => part !== undefined)
+            .join(" · ")}
+        </p>
+      )}
     </DetailsForm>
   );
 }

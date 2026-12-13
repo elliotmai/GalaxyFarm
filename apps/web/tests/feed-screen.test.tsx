@@ -331,17 +331,17 @@ describe("Farm › Feed › Shed", () => {
     const shed = screen.getByRole("list", { name: "In the shed" });
     expect(within(shed).getByText(/2 round bales · runs out/)).toBeTruthy();
 
-    await user.click(within(shed).getByRole("button", { name: "Restock Grass hay" }));
+    await user.click(within(shed).getByRole("button", { name: "Feed came: Grass hay" }));
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     expect((within(panel).getByLabelText(/^Feed/) as HTMLSelectElement).value).toBe(HAY);
   });
 
-  it("offers Add feed when the shed already has feed in it", async () => {
+  it("offers New feed when the shed already has feed in it", async () => {
     const user = userEvent.setup();
     farm();
     openFeed("shed");
 
-    await user.click(screen.getByRole("button", { name: "Add feed" }));
+    await user.click(screen.getByRole("button", { name: "New feed" }));
     const panel = screen.getByRole("dialog", { name: "Add feed" });
     await user.type(within(panel).getByLabelText(/^Name/), "Sweet feed");
     // The lead time is not required: blank is a week.
@@ -356,7 +356,8 @@ describe("Farm › Feed › Shed", () => {
     farm();
     openFeed("shed");
 
-    await user.click(screen.getByRole("button", { name: "Restock Grass hay" }));
+    const shed = screen.getByRole("list", { name: "In the shed" });
+    await user.click(within(shed).getByRole("button", { name: "Feed came: Grass hay" }));
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     expect((within(panel).getByLabelText(/^Cost each/) as HTMLInputElement).required).toBe(false);
     await user.type(within(panel).getByLabelText(/^Quantity/), "3");

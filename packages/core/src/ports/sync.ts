@@ -31,7 +31,12 @@ export interface Patch {
   readonly changes: readonly FieldChange[];
 }
 
-export type OutboxOperation = "create" | "update" | "delete";
+/**
+ * `purge` is "Delete for good" from Trash: the server removes the row outright,
+ * and every other device drops its copy on the next pull (see `PURGES_ENTITY`).
+ * Its patch names the record and carries no changes.
+ */
+export type OutboxOperation = "create" | "update" | "delete" | "purge";
 
 export interface OutboxEntry {
   /** ULID — sorts by creation time, which is the drain order. */

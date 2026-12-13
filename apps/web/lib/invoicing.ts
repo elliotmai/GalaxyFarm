@@ -2,7 +2,13 @@
 
 import { useMemo } from "react";
 
-import { labelerFor, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import {
+  labelerFor,
+  type Animal,
+  type Contact,
+  type CrudError,
+  type Ulid,
+} from "@galaxy-farm/core";
 import {
   buildGroupInvoiceLines,
   draftOrderLines,
@@ -14,6 +20,7 @@ import {
   type BreedingRecord,
   type GroupDropOff,
   type GroupInvoice,
+  type HealthRecord,
   type InvoiceLine,
   type ProtocolStepLog,
   type SemenInventory,
@@ -31,6 +38,13 @@ import { useRecords } from "@/lib/local/use-records";
  * farm reads it, fixes it, and types it into QuickBooks by hand.
  */
 
+/** What a Build tap is told when it lands before the records have. */
+const STILL_LOADING: CrudError = {
+  kind: "blocked",
+  message: "The records are still loading. Try again in a moment.",
+  blockedBy: [],
+};
+
 export interface OrderLineInput {
   readonly ownerContactId?: Ulid | undefined;
   readonly sireName: string;
@@ -45,6 +59,17 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
   const straws = useRecords<SemenInventory>("semenInventory", query);
   const steps = useRecords<ProtocolStepLog>("protocolStepLogs", query);
   const breedings = useRecords<BreedingRecord>("breedingRecords", query);
+  const health = useRecords<HealthRecord>("healthRecords", query);
+
+  // A draft is built from the straws, the ticks, the breedings and the health
+  // log too, so none of them may still be loading when one is built.
+  const loading =
+    orders.loading ||
+    drafts.loading ||
+    straws.loading ||
+    steps.loading ||
+    breedings.loading ||
+    health.loading;
 
   const orderApi = useMutations<SemenOrder>(
     "semenOrders",
@@ -148,6 +173,9 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
     readonly animals: readonly Animal[];
     readonly contacts: readonly Contact[];
   }) {
+    // Built early, a draft is short of lines and is kept, so every caller is
+    // turned away here, not only the ones that remember to wait.
+    if (loading) return { ok: false as const, error: STILL_LOADING };
     const { drop } = input;
     const asOf = new Date();
     const semen = unbilledStraws(orders.records, drop.ownerId);
@@ -164,6 +192,7 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
         .map((animal) => ({ id: animal.id, label: label(animal, { headed: true }) })),
       steps: steps.records,
       breedings: breedings.records,
+      health: health.records,
       semen,
       storage: owned > 0 ? { straws: owned, from: period.from, to: period.to } : undefined,
       asOf,
@@ -191,7 +220,7 @@ export function useInvoicing(propertyId: Ulid, actorId: Ulid) {
     orders: orders.records,
     drafts: drafts.records,
     straws: straws.records,
-    loading: orders.loading || drafts.loading,
+    loading,
     orderApi,
     draftApi,
     draftFor,

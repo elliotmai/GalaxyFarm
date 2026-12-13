@@ -36,7 +36,8 @@ export const SEARCHABLE_FIELDS = {
   externalAnimals: ["name", "regNumber"],
   breedingRecords: ["sireName", "notes", "embryoCode"],
   calvingRecords: ["notes", "assistDetail"],
-  healthRecords: ["product", "notes", "administeredBy"],
+  flushRecords: ["sireName", "doneBy", "notes"],
+  healthRecords: ["product", "lotNumber", "notes", "administeredBy"],
   // A heat is found through its cow and its date, never by typing.
   heatRecords: ["notes", "observedBy"],
   breedingGroups: ["name", "notes"],
@@ -51,6 +52,8 @@ export const SEARCHABLE_FIELDS = {
   showEntries: ["showName", "location", "result"],
   medInventory: ["product", "lotNumber", "storageLocation", "notes"],
   semenInventory: ["sireName", "tank", "canister", "cane", "source", "notes"],
+  // A reading is found through its tank, never by typing a depth.
+  tankReadings: ["tank", "readBy", "notes"],
   // An order is found through its date and the bulls on it.
   semenOrders: ["vendor", "notes"],
   // A draft is found through its owner, never by typing.
@@ -81,6 +84,7 @@ export const SEARCHABLE_FIELDS = {
   flockAdjustments: ["notes"],
   eggLogs: ["notes"],
   eggDispositions: ["notes"],
+  meatBatches: ["name", "breed", "source", "notes"],
   // A serial number is what somebody has in their hand at a parts counter, so
   // it is searchable alongside the name the machine is never remembered by.
   equipment: ["name", "make", "model", "vin", "notes"],
@@ -102,11 +106,11 @@ export const SEARCHABLE_FIELDS = {
   // came from and what last year's germination test said.
   seedInventory: ["source", "germinationNotes"],
   plantings: ["notes"],
-  gardenCareLogs: ["product", "notes"],
+  gardenCareLogs: ["product", "rate", "notes"],
   harvestLogs: ["notes"],
   // The label is the whole point of a pantry search: somebody is standing in
   // front of a shelf reading jars.
-  preservationLogs: ["label", "storageLocation", "notes"],
+  preservationLogs: ["label", "storageLocation", "lot", "notes"],
   seasonPlans: ["name", "notes"],
   plannedPlantings: ["notes", "abandonedReason"],
   contacts: ["name", "company", "address", "notes"],

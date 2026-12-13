@@ -78,6 +78,9 @@ export const properties = pgTable(
     /** The farm's own frost dates, "MM-DD", over the zone's (0043). Last, as added. */
     lastFrost: text("last_frost"),
     firstFrost: text("first_frost"),
+    /** The farm's own state and its vet's list of papers for leaving it (0071). */
+    state: text("state"),
+    travelPapers: jsonb("travel_papers").$type<string[]>(),
   },
   baseIndexes("properties"),
 );
@@ -190,6 +193,13 @@ export const animals = pgTable(
     tagColor: text("tag_color"),
     secondTag: text("second_tag"),
     secondTagColor: text("second_tag_color"),
+    /** Official eartag, calfhood tag, tattoo: one of each kind (0070). */
+    identifiers:
+      jsonb("identifiers").$type<
+        { kind: string; value: string; checkedOn?: string | undefined }[]
+      >(),
+    /** Health papers, tests and permits she travels on, newest first (0071). */
+    papers: jsonb("papers").$type<Record<string, unknown>[]>(),
     /** Required on every add and edit since 0054; older rows may be blank. */
     color: text("color"),
     /** Brands, build, markings: the physical identifier of the herd key. */
@@ -409,6 +419,8 @@ export const breedingRecords = pgTable(
     sireName: text("sire_name"),
     embryoDonorId: text("embryo_donor_id"),
     embryoCode: text("embryo_code"),
+    /** The embryo out of a flush on file. See migration 0073. */
+    embryoId: text("embryo_id"),
     date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
     technicianId: text("technician_id"),
     syncProtocolId: text("sync_protocol_id"),
@@ -419,6 +431,7 @@ export const breedingRecords = pgTable(
       result: string;
       method: string;
       notes?: string;
+      decision?: string;
     }>(),
     /** Overrides the property default; §12 decision 2 makes it configurable. */
     gestationDays: integer("gestation_days"),
@@ -453,9 +466,42 @@ export const calvingRecords = pgTable(
     assisted: boolean("assisted").notNull(),
     assistDetail: text("assist_detail"),
     calfAnimalId: text("calf_animal_id"),
+    /** The second calf of twins (CATTLE-R3, migration 0073). */
+    twin: jsonb("twin").$type<{
+      vigor: string;
+      sex?: string;
+      birthWeightLb?: number;
+      animalId?: string;
+    }>(),
     notes: text("notes"),
   },
   baseIndexes("calving_records"),
+);
+
+/**
+ * A flush: a donor cow, a day, and the embryos collected (migration 0073).
+ *
+ * The embryos are a list on the flush. Which cow one went into is not stored
+ * here: the ET breeding names the embryo (`breeding_records.embryo_id`).
+ */
+export const flushRecords = pgTable(
+  "flush_records",
+  {
+    ...baseColumns,
+    donorId: text("donor_id").notNull(),
+    date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
+    bullId: text("bull_id"),
+    sireExternalId: text("sire_external_id"),
+    sireName: text("sire_name"),
+    doneBy: text("done_by"),
+    unusable: integer("unusable"),
+    embryos: jsonb("embryos")
+      .$type<{ id: string; code?: string; fate: string; where?: string }[]>()
+      .notNull()
+      .default([]),
+    notes: text("notes"),
+  },
+  baseIndexes("flush_records"),
 );
 
 /**
@@ -493,6 +539,7 @@ export const healthRecords = pgTable(
     type: text("type").notNull(),
     date: timestamp("date", { withTimezone: true, mode: "date" }).notNull(),
     product: text("product"),
+    lotNumber: text("lot_number"),
     medInventoryId: text("med_inventory_id"),
     dose: jsonb("dose").$type<{ amount: number; unit: string }>(),
     route: text("route"),
@@ -501,6 +548,8 @@ export const healthRecords = pgTable(
     cost: jsonb("cost").$type<{ cents: number }>(),
     withdrawalDays: integer("withdrawal_days"),
     boosterDueOn: timestamp("booster_due_on", { withTimezone: true, mode: "date" }),
+    parasite: text("parasite"),
+    heartwormTest: text("heartworm_test"),
     notes: text("notes"),
   },
   baseIndexes("health_records"),
@@ -605,6 +654,13 @@ export const programEnrollments = pgTable(
     dailyServiceRate: jsonb("daily_service_rate").$type<{ cents: number }>(),
     walks: boolean("walks"),
     endedOn: timestamp("ended_on", { withTimezone: true, mode: "date" }),
+    /** A customer's calf sold off the program (SHOW-R12, migration 0074). */
+    sale: jsonb("sale").$type<{
+      price: { cents: number };
+      buyerName?: string;
+      weightLb?: number;
+      withdrawal?: { clearsOn: string; product?: string; reason: string };
+    }>(),
     active: boolean("active").notNull(),
   },
   baseIndexes("program_enrollments"),
@@ -636,10 +692,22 @@ export const showEntries = pgTable(
     showName: text("show_name").notNull(),
     showDate: timestamp("show_date", { withTimezone: true, mode: "date" }).notNull(),
     location: text("location"),
+    /** The state the show is in (0071). */
+    state: text("state"),
     requestUsToShow: boolean("request_us_to_show").notNull(),
     approved: boolean("approved"),
     notes: text("notes"),
     result: text("result"),
+    /** Entry details and results, typed in by hand (0078). */
+    entriesCloseOn: timestamp("entries_close_on", { withTimezone: true, mode: "date" }),
+    entryFee: jsonb("entry_fee").$type<{ cents: number }>(),
+    showClass: text("show_class"),
+    enteredBy: text("entered_by"),
+    placing: integer("placing"),
+    entrants: integer("entrants"),
+    premium: jsonb("premium").$type<{ cents: number }>(),
+    judgeRemarks: text("judge_remarks"),
+    packing: jsonb("packing").$type<{ item: string; packed: boolean }[]>(),
   },
   baseIndexes("show_entries"),
 );
@@ -704,6 +772,29 @@ export const semenInventory = pgTable(
  * A semen order (0058): one shipment of straws for the farm's tank and for
  * customers, each line with the vendor's price and one shipping total.
  */
+/**
+ * The nitrogen in the semen tank, read off the dipstick (AI-R5, migration 0067).
+ *
+ * There is no tank table: a tank is whatever the straw lines call it, and a
+ * reading belongs to the tank whose name it carries.
+ */
+export const tankReadings = pgTable(
+  "tank_readings",
+  {
+    ...baseColumns,
+    /** As typed on the straws kept in it; null is the one tank nobody named. */
+    tank: text("tank"),
+    readOn: timestamp("read_on", { withTimezone: true, mode: "date" }).notNull(),
+    /** Fractional on purpose: a dipstick reads 6.5. */
+    inches: doublePrecision("inches").notNull(),
+    frost: boolean("frost").notNull(),
+    source: text("source").notNull(),
+    readBy: text("read_by"),
+    notes: text("notes"),
+  },
+  baseIndexes("tank_readings"),
+);
+
 export const semenOrders = pgTable(
   "semen_orders",
   {
@@ -836,6 +927,8 @@ export const saleRecords = pgTable(
     commission: jsonb("commission").$type<{ cents: number }>(),
     transportNotes: text("transport_notes"),
     notes: text("notes"),
+    /** The state she was sold into (0071). */
+    destinationState: text("destination_state"),
   },
   baseIndexes("sale_records"),
 );
@@ -930,6 +1023,10 @@ export const feedTypes = pgTable(
     reorderThreshold: doublePrecision("reorder_threshold"),
     active: boolean("active").notNull(),
     notes: text("notes"),
+    /** A drug is in the feed; the two below are off its tag. Migration 0072. */
+    medicated: boolean("medicated"),
+    eggWithdrawalDays: integer("egg_withdrawal_days"),
+    notForLayers: boolean("not_for_layers"),
   },
   baseIndexes("feed_types"),
 );
@@ -1033,6 +1130,18 @@ export const equipment = pgTable(
     purchasePrice: jsonb("purchase_price").$type<{ cents: number }>(),
     photoKeys: text("photo_keys").array().notNull().default([]),
     notes: text("notes"),
+    /** The papers that lapse (EQUIP-R13). A title has no end date, so only these two. */
+    registrationExpiresOn: timestamp("registration_expires_on", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    insuranceExpiresOn: timestamp("insurance_expires_on", { withTimezone: true, mode: "date" }),
+    /** Step 15 (0081): what is wrong, who sells and fixes it, where it stands, its pre-use check. */
+    downReason: text("down_reason"),
+    dealerId: text("dealer_id"),
+    mechanicId: text("mechanic_id"),
+    zoneId: text("zone_id"),
+    checklist: text("checklist").array(),
   },
   baseIndexes("equipment"),
 );
@@ -1084,6 +1193,13 @@ export const maintenanceLogs = pgTable(
     hours: doublePrecision("hours"),
     miles: doublePrecision("miles"),
     notes: text("notes"),
+    /** Step 15 (0081): service, repair or check, and what a repair or check carries. */
+    kind: text("kind"),
+    symptom: text("symptom"),
+    fixedOn: timestamp("fixed_on", { withTimezone: true, mode: "date" }),
+    contactId: text("contact_id"),
+    doneBy: text("done_by"),
+    checkId: text("check_id"),
   },
   baseIndexes("maintenance_logs"),
 );
@@ -1125,6 +1241,9 @@ export const supplyItems = pgTable(
     storageLocation: text("storage_location"),
     photoKey: text("photo_key"),
     notes: text("notes"),
+    /** Step 16 (0082): an engine part's number, a spray's pre-harvest days. */
+    partNumber: text("part_number"),
+    preHarvestDays: integer("pre_harvest_days"),
   },
   baseIndexes("supply_items"),
 );
@@ -1155,6 +1274,8 @@ export const supplyUsage = pgTable(
     animalId: text("animal_id"),
     zoneId: text("zone_id"),
     notes: text("notes"),
+    /** Step 16 (0082): the service or garden entry it went into. */
+    recordId: text("record_id"),
   },
   baseIndexes("supply_usage"),
 );
@@ -1224,6 +1345,18 @@ export const flocks = pgTable(
     openingCount: integer("opening_count").notNull(),
     active: boolean("active").notNull(),
     notes: text("notes"),
+    /** Medicine given to the flock, newest first. Migration 0072. */
+    medicines: jsonb("medicines").$type<Record<string, unknown>[]>(),
+    /** Purpose, arrival, the chick count and the feed switch (POULTRY-R1, R9, R11). Migration 0079. */
+    purpose: text("purpose"),
+    arrivedOn: timestamp("arrived_on", { withTimezone: true, mode: "date" }),
+    source: text("source"),
+    received: integer("received"),
+    deadOnArrival: integer("dead_on_arrival"),
+    layerFeedOn: timestamp("layer_feed_on", { withTimezone: true, mode: "date" }),
+    layerFeedStartedOn: timestamp("layer_feed_started_on", { withTimezone: true, mode: "date" }),
+    /** Chick-level brooder temperatures, newest first (POULTRY-R10). Migration 0079. */
+    brooderReadings: jsonb("brooder_readings").$type<Record<string, unknown>[]>(),
   },
   baseIndexes("flocks"),
 );
@@ -1237,6 +1370,8 @@ export const flockAdjustments = pgTable(
     quantity: integer("quantity").notNull(),
     occurredOn: timestamp("occurred_on", { withTimezone: true, mode: "date" }).notNull(),
     notes: text("notes"),
+    /** For "moved": the flock the birds went to (POULTRY-R5). Migration 0079. */
+    toFlockId: text("to_flock_id"),
   },
   baseIndexes("flock_adjustments"),
 );
@@ -1258,6 +1393,9 @@ export const eggLogs = pgTable(
     zoneId: text("zone_id"),
     collectedOn: timestamp("collected_on", { withTimezone: true, mode: "date" }).notNull(),
     total: integer("total").notNull(),
+    /** Of the total: cracked ones stay out of the kitchen, dirty ones count. Migration 0076. */
+    cracked: integer("cracked"),
+    dirty: integer("dirty"),
     breakdown: jsonb("breakdown")
       .$type<{ color: string; size: string; count: number }[]>()
       .notNull()
@@ -1279,8 +1417,48 @@ export const eggDispositions = pgTable(
     /** What that lot brought, not a price per egg. Only a sale carries one. */
     price: jsonb("price").$type<{ cents: number }>(),
     notes: text("notes"),
+    /** Why they went while a flock's eggs were held. Migration 0072. */
+    holdReason: text("hold_reason"),
+    /** Graded, and washed, before they left. Null means nobody said. Migration 0076. */
+    graded: boolean("graded"),
+    washed: boolean("washed"),
   },
   baseIndexes("egg_dispositions"),
+);
+
+/**
+ * A batch of meat birds (POULTRY-R15, R16, R17). Migration 0077.
+ *
+ * One row for the whole run, filled in at the order, the arrival and the
+ * processing day. Weights are for the whole batch in pounds; yield and cost
+ * per bird are worked out when read and have no column.
+ */
+export const meatBatches = pgTable(
+  "meat_batches",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    breed: text("breed"),
+    source: text("source"),
+    orderedOn: timestamp("ordered_on", { withTimezone: true, mode: "date" }),
+    ordered: integer("ordered").notNull(),
+    arrivedOn: timestamp("arrived_on", { withTimezone: true, mode: "date" }),
+    received: integer("received"),
+    deadOnArrival: integer("dead_on_arrival"),
+    movedOutOn: timestamp("moved_out_on", { withTimezone: true, mode: "date" }),
+    growWeeks: integer("grow_weeks"),
+    processOn: timestamp("process_on", { withTimezone: true, mode: "date" }),
+    /** Contact: the processor. */
+    processorId: text("processor_id"),
+    processed: integer("processed"),
+    liveWeightLb: doublePrecision("live_weight_lb"),
+    dressedWeightLb: doublePrecision("dressed_weight_lb"),
+    chickCost: jsonb("chick_cost").$type<{ cents: number }>(),
+    feedCost: jsonb("feed_cost").$type<{ cents: number }>(),
+    processingCost: jsonb("processing_cost").$type<{ cents: number }>(),
+    notes: text("notes"),
+  },
+  baseIndexes("meat_batches"),
 );
 
 /**
@@ -1425,6 +1603,9 @@ export const gardenCareLogs = pgTable(
     action: text("action").notNull(),
     performedOn: timestamp("performed_on", { withTimezone: true, mode: "date" }).notNull(),
     product: text("product"),
+    /** How much went on, and the days from it to a safe picking. Migration 0076. */
+    rate: text("rate"),
+    preHarvestDays: integer("pre_harvest_days"),
     notes: text("notes"),
   },
   baseIndexes("garden_care_logs"),
@@ -1462,6 +1643,9 @@ export const preservationLogs = pgTable(
     unit: text("unit").notNull(),
     preservedOn: timestamp("preserved_on", { withTimezone: true, mode: "date" }).notNull(),
     storageLocation: text("storage_location"),
+    /** The lid code, and whether it is a low-acid food. Migration 0076. */
+    lot: text("lot"),
+    lowAcid: boolean("low_acid"),
     notes: text("notes"),
   },
   baseIndexes("preservation_logs"),
@@ -1629,6 +1813,8 @@ export const careGuides = pgTable(
     intro: text("intro"),
     includes: text("includes").array().notNull().default([]),
     active: boolean("active").notNull(),
+    /** What a sitter may spend at the vet without ringing first (PETS-R26). */
+    emergencyLimit: jsonb("emergency_limit").$type<{ cents: number }>(),
   },
   baseIndexes("care_guides"),
 );
@@ -1906,21 +2092,16 @@ export const breederLinks = pgTable(
 );
 
 /**
- * The shared PIN a kiosk screen asks for beyond its whitelist (spec §4.3,
- * §4.4, §4.5 tier "Elevated").
+ * The shared kiosk PIN, no longer used.
  *
- * One row per property, not per device: it is a "someone is really standing
- * here" latch, the same code the whole household uses, not a credential that
- * identifies who. It never widens what a `kiosk`-role session may do — §4.3's
- * grant table has no PIN-gated branch — it only gates the one Elevated action
- * a screen can take on itself (unpairing). Hashed with scrypt like a password,
- * not SHA-256 like a token: a human chooses this one, so it *is* the kind of
- * secret a dictionary attack is worth being resistant to.
+ * The owner ruled a PIN out on the barn tablet (2026-12-10, spec decision
+ * 99), so nothing reads or writes this table any more. It stays declared so
+ * the table in the database still has a definition here, and no migration
+ * drops it: a row an owner once set is theirs to keep.
  *
  * Deliberately outside `allTables`. It is not a synced entity, has no domain
- * schema, and is never handed a `Repository` — `schema-conformance.test.ts`
- * and `sync/entities.ts` both walk `allTables`, and this row must never appear
- * in either: the hash must not be a column a device could ever be sent.
+ * schema, and is never handed a `Repository`: the hash must not be a column
+ * a device could ever be sent.
  */
 export const kioskPins = pgTable("kiosk_pins", {
   propertyId: text("property_id").primaryKey(),
@@ -2158,6 +2339,30 @@ export const syncAudit = pgTable(
   ],
 );
 
+/**
+ * Records deleted for good from Trash (§4.5): the row is gone, and this is how
+ * every other device learns to drop its copy. Pulled as `PURGES_ENTITY`, by
+ * `(updated_at, id)` like any entity. Also what stops an edit queued on a
+ * phone before the purge from bringing the record back when it is pushed.
+ * Append-only bookkeeping, not an entity: never synced as a store, never edited.
+ */
+export const syncPurges = pgTable(
+  "sync_purges",
+  {
+    id: text("id").primaryKey(),
+    propertyId: text("property_id").notNull(),
+    entity: text("entity").notNull(),
+    recordId: text("record_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+    /** The pull cursor: when the purge arrived. Equal to createdAt. */
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    index("sync_purges_property_updated_idx").on(table.propertyId, table.updatedAt, table.id),
+    uniqueIndex("sync_purges_record_idx").on(table.entity, table.recordId),
+  ],
+);
+
 export const allTables = {
   properties,
   brandingConfigs,
@@ -2182,6 +2387,8 @@ export const allTables = {
   showEntries,
   medInventory,
   semenInventory,
+  tankReadings,
+  flushRecords,
   semenOrders,
   qbCustomerLinks,
   herdHistoryEvents,
@@ -2213,6 +2420,7 @@ export const allTables = {
   flockAdjustments,
   eggLogs,
   eggDispositions,
+  meatBatches,
   beds,
   crops,
   varieties,
@@ -2238,7 +2446,62 @@ export const allTables = {
   breederLinks,
   syncAudit,
   syncFieldMeta,
+  syncPurges,
 };
+
+/**
+ * Which reminders have already gone to which phones (migration 0067).
+ *
+ * **Deliberately outside `allTables`**: it is the reminder job's own memory,
+ * written after a notice is sent so the next hour's run does not send it
+ * again. No screen reads it. The key is `<audience>|<due item id>|<day>`.
+ */
+export const reminderSends = pgTable(
+  "reminder_sends",
+  {
+    propertyId: text("property_id").notNull(),
+    key: text("key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [primaryKey({ name: "reminder_sends_pk", columns: [table.propertyId, table.key] })],
+);
+
+/**
+ * The scales under the semen tanks (migration 0068).
+ *
+ * **Deliberately outside `allTables`**: a scale talks to the server by its own
+ * key, never through sync, and no barn device should hold its key hash. One
+ * row per tank. The weights themselves are not kept: `state` holds the small
+ * running picture the alert rules need (`tank-scale.ts`), so a report costs one
+ * read and one write however long the scale has run.
+ */
+export const tankScales = pgTable(
+  "tank_scales",
+  {
+    id: text("id").primaryKey(),
+    propertyId: text("property_id").notNull(),
+    /** As typed on the straws kept in it; null is the one tank nobody named. */
+    tank: text("tank"),
+    /** SHA-256 of the key the ESP32 sends. The key itself is shown once and kept nowhere. */
+    keyHash: text("key_hash").notNull(),
+    capacityLiters: doublePrecision("capacity_liters").notNull(),
+    zeroRaw: doublePrecision("zero_raw"),
+    countsPerKg: doublePrecision("counts_per_kg"),
+    fullTotalKg: doublePrecision("full_total_kg"),
+    dryKg: doublePrecision("dry_kg"),
+    minLn2Kg: doublePrecision("min_ln2_kg"),
+    state: jsonb("state").$type<unknown>().notNull(),
+    /** Which alerts went out and when, so none is sent twice in a row. */
+    alertLedger: jsonb("alert_ledger").$type<Record<string, number>>().notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+    retiredAt: timestamp("retired_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [
+    uniqueIndex("tank_scales_key_hash_idx").on(table.keyHash),
+    index("tank_scales_property_idx").on(table.propertyId),
+  ],
+);
 
 /**
  * What a customer asks the farm for from the portal (breeding, boarding or

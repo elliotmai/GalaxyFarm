@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Callout, TextArea, TextInput } from "@galaxy-farm/ui";
 
@@ -47,6 +47,7 @@ const FOCUS_BUTTON =
 
 export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind }) {
   const router = useRouter();
+  const saving = useRef(false);
   const [kind, setKind] = useState<ServiceKind>(initialKind);
   const [service, setService] = useState<GroupService>("full");
   const [head, setHead] = useState("1");
@@ -60,6 +61,7 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
     const problem = headProblem(head);
     if (problem !== undefined) {
@@ -70,21 +72,28 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
       setError("Say what you need in the note.");
       return;
     }
+    saving.current = true;
     setBusy(true);
-    const result = await sendRequest({
-      kind,
-      headCount: Number(head),
-      preferredOn: when,
-      notes,
-      service: kind === "breeding" ? service : undefined,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await sendRequest({
+        kind,
+        headCount: Number(head),
+        preferredOn: when,
+        notes,
+        service: kind === "breeding" ? service : undefined,
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSent({ kind });
+      router.push("/account/requests?sent=1");
+    } catch {
+      setError("That request was not sent. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    setSent({ kind });
-    router.push("/account/requests?sent=1");
   }
 
   if (sent !== undefined) {

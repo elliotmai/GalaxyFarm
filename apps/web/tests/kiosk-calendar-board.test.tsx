@@ -44,7 +44,13 @@ const sync = vi.hoisted(() => ({ caughtUp: true }));
 vi.mock("@/lib/local/use-records", () => ({
   useRecords: (store: string) => ({ records: RECORDS[store] ?? [], loading: false }),
 }));
-vi.mock("@/lib/local/use-gestation-days", () => ({ useGestationDays: () => 283 }));
+vi.mock("@/lib/local/use-gestation-days", () => ({
+  useGestationDays: () => 283,
+  usePregCheckPlan: () => ({
+    method: "ultrasound",
+    days: { blood: 30, ultrasound: 35, palpation: 45 },
+  }),
+}));
 vi.mock("@/app/_components/sync-provider", () => ({
   useSyncEngine: () => ({ store: {}, syncNow: async () => {}, caughtUp: sync.caughtUp }),
 }));

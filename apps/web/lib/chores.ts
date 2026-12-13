@@ -253,6 +253,38 @@ export async function toggleChore(
 }
 
 /**
+ * What a tick says at the bottom edge, with its Undo (decision 99).
+ *
+ * Undo puts each row back as its entry showed it: a tick comes off, and an
+ * un-tick gets its own time and name back, not a new one. `key` keeps it to
+ * one toast however many ticks are made, so a run of them never stacks up
+ * over the list.
+ */
+export function tickToast(
+  tasks: Mutations<Task>,
+  title: string,
+  done: boolean,
+  written: readonly { readonly entry: ChoreEntry; readonly task: Task }[],
+) {
+  return {
+    message: `${title}: ${done ? "done" : "not done"}`,
+    tone: "success" as const,
+    key: "tick",
+    action: {
+      label: "Undo",
+      onAct: () => {
+        for (const { entry, task } of written) {
+          void tasks.update(task.id, {
+            completedAt: entry.completedAt,
+            completedBy: entry.completedBy,
+          });
+        }
+      },
+    },
+  };
+}
+
+/**
  * Whether a chore is the egg round — "Collect eggs", "Collect chicken eggs",
  * "Gather the eggs".
  *

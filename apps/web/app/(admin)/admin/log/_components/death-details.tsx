@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
-import { Button, Modal, TextInput, useToast } from "@galaxy-farm/ui";
+import { Button, Checkbox, Modal, TextInput, useToast } from "@galaxy-farm/ui";
 import { animalSchema, type Animal } from "@galaxy-farm/core";
 
 import { formatDay } from "@/lib/date-input";
 import { beforeDeath, deathPatch } from "@/lib/herd-events";
 import { useMutations } from "@/lib/local/mutations";
+import { careWords, useEndCare } from "@/lib/end-care";
 
 import {
   atNoon,
@@ -25,7 +27,8 @@ import { useAnimalLabel } from "@/lib/local/use-animal-label";
  *
  * Writes the animal itself (status, date of death, cause) in one update, the
  * same fields the animal's own page reads. Nothing else is touched: a dead
- * cow's past records stay where they were.
+ * cow's past records stay where they were. Her own chores and feedings are
+ * offered to end with her (Q15), on by default, and Undo brings them back too.
  *
  * One deliberate confirm, naming every animal, because a quick group ("Whole
  * House 4") is one tap away from this form. And Undo, on the saved screen and
@@ -37,10 +40,14 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
   const { show } = useToast();
 
   const [date, setDate] = useState(todayValue);
-  const [cause, setCause] = useState("");
+  const [cause, setCause] = useLogDraft("death.cause", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const endCare = useEndCare(propertyId, actorId);
+  const [endingCare, setEndingCare] = useState(true);
+  const care = endCare.find(animals.map((animal) => animal.id));
+  const careToEnd = careWords(care);
 
   const one = animals.length === 1 ? animals[0] : undefined;
   const action =
@@ -81,12 +88,29 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
         recorded.push(animal);
       }
 
-      const undoAll = () => void undo(recorded);
+      const ended =
+        endingCare && careToEnd !== undefined
+          ? await endCare.end(
+              recorded.map((animal) => animal.id),
+              care,
+            )
+          : undefined;
+      const undoAll = () =>
+        void (async () => {
+          await ended?.undo();
+          await undo(recorded);
+        })();
       show({
         message:
-          one === undefined
+          (one === undefined
             ? `Death recorded for ${forCount(recorded.length)}`
-            : `Death recorded for ${label(one)}`,
+            : `Death recorded for ${label(one)}`) +
+          (ended === undefined
+            ? ""
+            : ended.ok
+              ? `. ${careToEnd} ended`
+              : ". Some chores and feedings could not be ended"),
+        tone: ended?.ok === false ? "danger" : undefined,
         action: { label: "Undo", onAct: undoAll },
       });
       onSaved({
@@ -159,6 +183,15 @@ export function DeathDetails({ propertyId, actorId, animals, onSaved }: DetailsP
               ))}
             </ul>
           ) : null}
+          {careToEnd === undefined ? null : (
+            <Checkbox
+              className="mt-3"
+              label={`End ${one === undefined ? "their" : `${label(one)}'s`} ${careToEnd}`}
+              hint="Undo puts them back."
+              checked={endingCare}
+              onChange={(event) => setEndingCare(event.target.checked)}
+            />
+          )}
         </Modal>
       ) : null}
     </>

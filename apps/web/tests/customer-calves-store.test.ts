@@ -99,7 +99,10 @@ async function signUp(email: string) {
 const actorFor = (userId: Ulid): Actor => ({ id: userId, role: "customer", propertyId: PROPERTY });
 
 /** A drop-off of the cow, dropped off the day before NOW, present unless picked up. */
-async function seedDrop(ownerId: Ulid, extra: { pickedUpOn?: Date }) {
+async function seedDrop(
+  ownerId: Ulid,
+  extra: { pickedUpOn?: Date; cows?: readonly { animalId: Ulid; calfId?: Ulid }[] },
+) {
   await repositoryFor<GroupDropOff>(db, "groupDropOffs").save({
     id: "01ARZ3NDEKTSV4RRFFQ69G5FD1" as Ulid,
     propertyId: PROPERTY,
@@ -282,6 +285,47 @@ describe("a customer's calf", () => {
       db,
     );
     expect(result.ok).toBe(false);
+  });
+
+  it("names both twins at the cow's side when her drop-off named only one", async () => {
+    const TWIN = "01ARZ3NDEKTSV4RRFFQ69G5FF2" as Ulid;
+    const { userId, ownerId } = await signUp("edwin@example.com");
+    await seedCowAndCalf(ownerId);
+    const calf = await repositoryFor<Animal>(db, "animals").findById(CALF);
+    await repositoryFor<Animal>(db, "animals").save({
+      ...(calf as Animal),
+      id: TWIN,
+      sex: "female",
+      tagNumber: "76",
+      color: "Red",
+    });
+    // Each calf the flow makes gets its dam on its papers.
+    await repositoryFor<CattleProfile>(db, "cattleProfiles").save({
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FQ2" as Ulid,
+      propertyId: PROPERTY,
+      createdAt: NOW,
+      updatedAt: NOW,
+      animalId: TWIN,
+      breedComposition: [],
+      geneticTests: [],
+      registrations: [],
+      dam: { kind: "animal", id: COW },
+    } as CattleProfile);
+    const calving = await repositoryFor<CalvingRecord>(db, "calvingRecords").findById(CALVING);
+    await repositoryFor<CalvingRecord>(db, "calvingRecords").save({
+      ...(calving as CalvingRecord),
+      twin: { vigor: "vigorous", sex: "female", animalId: TWIN },
+    });
+    // The plan for her visit names the first calf only.
+    await seedDrop(ownerId, { cows: [{ animalId: COW, calfId: CALF }] });
+
+    const view = await customerView(actorFor(userId), NOW, db);
+
+    expect(view.calves.map((one) => one.id).sort()).toEqual([CALF, TWIN].sort());
+    const cow = view.animals.find((one) => one.id === COW);
+    expect(cow?.calfAtSide).toContain(" and ");
+    expect(cow?.calfAtSide).toContain("76");
+    expect(view.cows.map((one) => one.id)).not.toContain(TWIN);
   });
 
   it("shows in the portal under its dam, and not as a cow of its own", async () => {

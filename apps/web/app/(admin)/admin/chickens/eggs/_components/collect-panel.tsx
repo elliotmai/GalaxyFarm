@@ -16,7 +16,14 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import {
+  conditionCount,
+  describeCondition,
+  EggConditionFields,
+  NO_CONDITION,
+} from "@/app/(admin)/admin/chickens/eggs/_components/egg-condition-fields";
 import { NestSitHint } from "@/app/(admin)/admin/chickens/coop/_components/nest-sit-hint";
+import { EggHoldNote } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
@@ -64,6 +71,7 @@ export function CollectPanel({
   const [collectedOn, setCollectedOn] = useState(todayValue);
   const [tally, setTally] = useState(0);
   const [rows, setRows] = useState<readonly EggBreakdown[]>([]);
+  const [condition, setCondition] = useState(NO_CONDITION);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -93,6 +101,7 @@ export function CollectPanel({
   function startOver() {
     setTally(0);
     setRows([]);
+    setCondition(NO_CONDITION);
     setNotes("");
     setErrors({});
   }
@@ -110,6 +119,8 @@ export function CollectPanel({
         zoneId: chosenFlock?.zoneId,
         collectedOn: new Date(`${collectedOn}T12:00:00`),
         total,
+        cracked: conditionCount(condition.cracked),
+        dirty: conditionCount(condition.dirty),
         breakdown: [...rows],
         notes: notes.trim() === "" ? undefined : notes.trim(),
       } as never);
@@ -118,13 +129,19 @@ export function CollectPanel({
         reportErrors(result.error);
         return;
       }
+      const noted = describeCondition(result.value);
 
-      // No undo on this toast, deliberately. Undoing a create means deleting
-      // the record, and §4.5 clause 3 does not have an exception for a delete
-      // somebody meant — it is one tap away on the Log tab, with a dialog.
+      // Undo takes back the count this tap wrote (POULTRY-R20, decision 99):
+      // a tombstone, which Trash still holds. Deleting an older collection is
+      // on the Log tab, with its dialog.
       show({
-        message: `${total} egg${total === 1 ? "" : "s"} logged${chosenFlock === undefined ? "" : ` — ${chosenFlock.name}`}`,
+        message: `${total} egg${total === 1 ? "" : "s"} logged${chosenFlock === undefined ? "" : ` — ${chosenFlock.name}`}${noted === undefined ? "" : `. ${noted}.`}`,
         tone: "success",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for a count just logged
+          onAct: () => void mutations.remove(result.value.id, "Undone"),
+        },
       });
       startOver();
       // The date stays. Entering yesterday's basket is usually followed by
@@ -155,6 +172,7 @@ export function CollectPanel({
         <p className="text-sm text-muted">No flocks yet — a total is all this needs.</p>
       ) : null}
       <NestSitHint />
+      <EggHoldNote flocks={live} flockId={chosen} day={collectedOn} propertyId={propertyId} />
 
       {/*
         Tap it in. The date is already today and the count is already zero,
@@ -212,6 +230,7 @@ export function CollectPanel({
             <Button
               onClick={() => setTally(Math.max(0, tally - 1))}
               disabled={tally === 0}
+              why={"Nothing counted yet"}
               aria-label="Take one off"
               className="h-14 text-xl font-semibold"
             >
@@ -232,7 +251,12 @@ export function CollectPanel({
         )}
         {rows.length > 0 ? null : (
           <div className="flex justify-end">
-            <Button variant="ghost" onClick={startOver} disabled={tally === 0}>
+            <Button
+              variant="ghost"
+              onClick={startOver}
+              disabled={tally === 0}
+              why={"Nothing counted yet"}
+            >
               Start over
             </Button>
           </div>
@@ -246,18 +270,33 @@ export function CollectPanel({
         */}
         <details
           className="rounded-density border border-rule"
-          open={rows.length > 0 || notes !== "" ? true : undefined}
+          open={
+            rows.length > 0 ||
+            notes !== "" ||
+            condition.cracked !== "" ||
+            condition.dirty !== "" ||
+            errors["cracked"] !== undefined ||
+            errors["dirty"] !== undefined
+              ? true
+              : undefined
+          }
         >
           <summary className="flex min-h-target cursor-pointer items-center px-3 text-sm font-medium text-ink">
-            Breakdown and note
+            Cracked, dirty, breakdown and note
             {rows.length === 0 ? "" : ` · ${rows.length} row${rows.length === 1 ? "" : "s"}`}
           </summary>
           <div className="flex flex-col gap-density border-t border-rule p-density">
+            <EggConditionFields
+              value={condition}
+              total={total}
+              errors={errors}
+              onChange={setCondition}
+            />
             <BreakdownEditor rows={rows} onChange={setRows} error={errors["breakdown"]} />
             <TextArea
               label="Note"
               rows={2}
-              hint="A cracked one, a nest found under the barn."
+              hint="A soft shell, a nest found under the barn."
               value={notes}
               error={errors["notes"]}
               onChange={(event) => setNotes(event.target.value)}
@@ -266,7 +305,14 @@ export function CollectPanel({
         </details>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" block busy={busy} disabled={total === 0}>
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            busy={busy}
+            disabled={total === 0}
+            why={"Count at least one egg"}
+          >
             Log {total} egg{total === 1 ? "" : "s"}
           </Button>
           {/* A disabled button says why, beside it. */}

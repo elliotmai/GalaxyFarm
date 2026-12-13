@@ -1,15 +1,18 @@
 import {
   displayNameOr,
   isImage,
+  taggedForOwner,
   type Actor,
   type Animal,
   type Attachment,
   type Money,
+  type TaggedAnimal,
   type Ulid,
 } from "@galaxy-farm/core";
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   milestoneStateOf,
+  placingWords,
   runningBill,
   type Milestone,
   type ProgramEnrollment,
@@ -47,16 +50,28 @@ export interface OwnerShow {
   readonly on: Date;
   readonly location?: string | undefined;
   readonly result?: string | undefined;
+  /** Her class, where she placed and what the judge said (SHOW-R11). */
+  readonly showClass?: string | undefined;
+  readonly placing?: string | undefined;
+  readonly judgeRemarks?: string | undefined;
 }
 
 export interface OwnerShowCalf {
   readonly id: Ulid;
   readonly label: string;
+  /** What the calf's face is drawn from, once it is on the records. */
+  readonly mark?: TaggedAnimal | undefined;
   readonly halterColor: string;
   readonly packages: string;
   readonly startDate: Date;
   readonly estPickupDate?: Date | undefined;
   readonly endedOn?: Date | undefined;
+  /**
+   * What she sold for, when she left by being sold (the owner, 2026-12-10:
+   * "yes they see the sale price"). The price only: the buyer, her weight and
+   * any withdrawal note stay with the farm.
+   */
+  readonly soldFor?: Money | undefined;
   readonly daysWorked: number;
   readonly milestones: readonly { readonly milestone: Milestone; readonly on?: Date | undefined }[];
   readonly notes: readonly OwnerShowNote[];
@@ -140,11 +155,15 @@ export async function ownerShowCalves(
       return {
         id: enrollment.id,
         label: animal === undefined ? "Your calf" : displayNameOr(animal, "Your calf"),
+        ...(animal === undefined ? {} : { mark: taggedForOwner(animal) }),
         halterColor: enrollment.halterColor,
         packages: enrollment.packages.map((name) => PACKAGE_LABELS[name]).join(", "),
         startDate: enrollment.startDate,
         estPickupDate: enrollment.estPickupDate,
         endedOn: enrollment.endedOn,
+        ...(enrollment.sale === undefined || enrollment.endedOn === undefined
+          ? {}
+          : { soldFor: { cents: enrollment.sale.price.cents } }),
         daysWorked: daysWorked(theirLogs, enrollment.id),
         milestones: MILESTONES.map((milestone) => ({ milestone, on: reached.get(milestone) })),
         notes: progressNotes(theirLogs, enrollment.id, { ownerView: true }).map((log) => ({
@@ -163,6 +182,9 @@ export async function ownerShowCalves(
             on: entry.showDate,
             location: entry.location,
             result: entry.result,
+            showClass: entry.showClass,
+            placing: placingWords(entry),
+            judgeRemarks: entry.judgeRemarks,
           })),
         photos: signed.filter((photo) => photo !== undefined),
         bill: runningBill(enrollment, now),

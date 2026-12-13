@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import { can, isUlid, type Actor, type Ulid } from "@galaxy-farm/core";
 
 import { currentActor, signIn } from "@/lib/auth";
+import { addBoardOwner, createBoardGroup, type GroupCaller } from "@/lib/board-groups";
 import {
   breederLinkLive,
   breederLogHeat,
   breederMarkBred,
   breederPlanBull,
   breederTickFeeding,
+  breederUndoBred,
   breederUndoHeat,
 } from "@/lib/breeder-store";
 import {
@@ -23,6 +25,13 @@ import {
   wipeNote,
 } from "@/lib/office-store";
 import { isDeviceLive } from "@/lib/device-store";
+import {
+  countFeed as countFeedOnShelf,
+  readTank,
+  takeBackCount,
+  takeBackReading,
+  tickSitterChore,
+} from "@/lib/simple-view";
 import { findUser } from "@/lib/user-store";
 
 /**
@@ -111,7 +120,7 @@ export async function markBred(input: {
   at?: string;
   strawId?: string;
   note?: string;
-}): Promise<BreederActionResult> {
+}): Promise<BreederActionResult & { readonly drew?: boolean }> {
   const who = await breeder();
   if (who === undefined) return { ok: false, error: REFUSED };
   if (!isUlid(input.animalId)) return { ok: false, error: "That cow is not in the group." };
@@ -125,6 +134,30 @@ export async function markBred(input: {
     at: when(input.at),
     ...(input.strawId === undefined ? {} : { strawId: input.strawId as Ulid }),
     ...(typeof input.note === "string" ? { note: input.note } : {}),
+  });
+  revalidatePath("/breeder");
+  revalidatePath("/kiosk/office");
+  refreshOffice();
+  // The id and the straw are what the confirmation's Undo hands back.
+  return result.ok
+    ? { ok: true, id: result.id, drew: result.drew === true }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on "marked bred": takes back a breeding marked a moment ago, and its straw. */
+export async function undoBred(input: {
+  breedingId: string;
+  drew: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.breedingId)) return { ok: false, error: "That breeding is not on file." };
+  const result = await breederUndoBred({
+    propertyId: who.actor.propertyId,
+    deviceId: who.deviceId,
+    by: who.actor.id,
+    breedingId: input.breedingId,
+    drew: input.drew === true,
   });
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");
@@ -174,6 +207,143 @@ export async function tickFeeding(input: {
   revalidatePath("/breeder");
   revalidatePath("/kiosk/office");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/* ------------------------------------------------------------------------
+ * Setting a group up (Eli, 2026-12-10): a new group, and who is coming to it
+ * with how many head, what the farm does for them, and a note. The same
+ * writers Hive's chatbot uses, so the group screen reads them as its own.
+ * ---------------------------------------------------------------------- */
+
+const GROUP_GONE = "That group is not open any more. Go back and pick it again.";
+const PICK_AGAIN = "Pick the owner from the list again.";
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
+
+const groupCaller = (who: { actor: Actor; deviceId: string }): GroupCaller => ({
+  propertyId: who.actor.propertyId,
+  deviceId: who.deviceId,
+  from: who.actor.role === "kiosk" ? "the office tablet" : "the breeder's link",
+});
+
+function refreshGroups() {
+  revalidatePath("/breeder");
+  revalidatePath("/breeder/groups");
+  revalidatePath("/kiosk/office");
+}
+
+export async function startGroup(input: {
+  name: string;
+  startsOn: string;
+  notes?: string;
+  /** One per open form, so a try again finds the group the first try started. */
+  key?: string;
+  at?: number;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  const startsOn = text(input.startsOn) ?? "";
+  if (!DAY.test(startsOn)) return { ok: false, error: "Pick the day the CIDRs go in." };
+  // A slip of the year would put a group years off onto every screen.
+  const days = (new Date(`${startsOn}T12:00:00Z`).getTime() - Date.now()) / 86_400_000;
+  if (!(days > -31 && days < 367)) {
+    return { ok: false, error: "That day is too far off. Pick one within the next year." };
+  }
+  const result = await createBoardGroup(
+    groupCaller(who),
+    {
+      name: text(input.name) ?? "",
+      startsOn,
+      notes: text(input.notes),
+      key: text(input.key),
+      at: typeof input.at === "number" ? input.at : undefined,
+    },
+    new Date(),
+  );
+  refreshGroups();
+  return result.ok ? { ok: true, id: result.group.id } : { ok: false, error: result.error };
+}
+
+/**
+ * An owner coming to a group. Somebody already in it is changed, never added
+ * twice: their head count is set to what is sent.
+ */
+export async function addGroupOwner(input: {
+  groupId: string;
+  /** A customer on file, or... */
+  ownerId?: string;
+  /** ...a new owner by name, with a phone if he has it. */
+  ownerName?: string;
+  phone?: string;
+  head: number;
+  service: string;
+  ownerPullsCidrs?: boolean;
+  droppedOffOn?: string;
+  breedingOn?: string;
+  site?: string;
+  notes?: string;
+  /** The form was showing the entry they already have in this group. */
+  changing?: boolean;
+}): Promise<
+  BreederActionResult & {
+    readonly owner?: string;
+    readonly head?: number;
+    /** They were in the group already, and this changed their entry. */
+    readonly changed?: boolean;
+  }
+> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.groupId)) return { ok: false, error: GROUP_GONE };
+  const ownerId = text(input.ownerId);
+  if (ownerId !== undefined && !isUlid(ownerId)) return { ok: false, error: PICK_AGAIN };
+  const head = Number(input.head);
+  if (!Number.isInteger(head) || head < 1) {
+    return { ok: false, error: "Say how many head they are bringing." };
+  }
+  const service = text(input.service);
+  const result = await addBoardOwner(
+    groupCaller(who),
+    input.groupId,
+    {
+      ...(ownerId === undefined
+        ? { ownerName: text(input.ownerName), phone: text(input.phone) }
+        : { ownerId }),
+      head,
+      service,
+      ...(service === "own_cidr" ? { ownerPullsCidrs: input.ownerPullsCidrs === true } : {}),
+      ...(service === "on_site"
+        ? { breedingOn: text(input.breedingOn), site: text(input.site) }
+        : { droppedOffOn: text(input.droppedOffOn) }),
+      notes: text(input.notes),
+      // His form showed the note they had, so an emptied box means take it off.
+      clearNotes: input.changing === true && text(input.notes) === undefined,
+    },
+    new Date(),
+  );
+  refreshGroups();
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.code === "no_group"
+          ? GROUP_GONE
+          : result.code === "no_owner"
+            ? PICK_AGAIN
+            : result.code === "which_owner"
+              ? "More than one customer has that name. Pick the right one from the list."
+              : result.error,
+    };
+  }
+  return {
+    ok: true,
+    id: result.dropOff.id,
+    owner: result.owner.name,
+    head: result.headCount,
+    changed: !result.dropOff.new,
+  };
 }
 
 /** Opening the link: the token from the address signs him in. */
@@ -230,7 +400,8 @@ export async function addOfficeNote(input: { body: string }): Promise<BreederAct
     new Date(),
   );
   refreshOffice();
-  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+  // The id is what the board's Undo wipes.
+  return result.ok ? { ok: true, id: result.id } : { ok: false, error: result.reason };
 }
 
 export async function wipeOfficeNote(input: {
@@ -298,5 +469,120 @@ export async function undoHayDelivery(input: { id: string }): Promise<BreederAct
     new Date(),
   );
   refreshOffice();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/* ------------------------------------------------------------------------
+ * The Simple view (build step 1b): his other two jobs, and the tank
+ * ---------------------------------------------------------------------- */
+
+function refreshSimple() {
+  revalidatePath("/breeder");
+  // The shed, the tank card and Today all read what these write.
+  revalidatePath("/admin");
+}
+
+/** What is on the shelf right now, counted by whoever is standing there. */
+export async function countFeed(input: {
+  feedTypeId: string;
+  quantity: number;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.feedTypeId)) return { ok: false, error: "That feed is not on file." };
+  const result = await countFeedOnShelf(
+    {
+      propertyId: who.actor.propertyId,
+      deviceId: who.deviceId,
+      feedTypeId: input.feedTypeId,
+      // A number as sent, or nothing: a blank must not arrive as a count of zero.
+      quantity: typeof input.quantity === "number" ? input.quantity : Number.NaN,
+    },
+    new Date(),
+  );
+  refreshSimple();
+  return result.ok
+    ? { ok: true, ...(result.id === undefined ? {} : { id: result.id }) }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on a count: the count just entered comes back off, and the one before it stands. */
+export async function undoFeedCount(input: { id: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That count is not on file." };
+  const result = await takeBackCount(
+    { propertyId: who.actor.propertyId, deviceId: who.deviceId, id: input.id },
+    new Date(),
+  );
+  refreshSimple();
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** The nitrogen level off the dipstick, so a "read the tank" notice can be answered here. */
+export async function logTankReading(input: {
+  tank: string;
+  inches: number;
+  frost: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (typeof input.tank !== "string" || input.tank.length > 80) {
+    return { ok: false, error: "That tank holds no straws now." };
+  }
+  const result = await readTank(
+    {
+      propertyId: who.actor.propertyId,
+      deviceId: who.deviceId,
+      tank: input.tank,
+      inches: typeof input.inches === "number" ? input.inches : Number.NaN,
+      frost: input.frost === true,
+      readBy: await signature(who),
+    },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/kiosk/office");
+  return result.ok
+    ? { ok: true, ...(result.id === undefined ? {} : { id: result.id }) }
+    : { ok: false, error: result.reason };
+}
+
+/** The Undo on a tank reading: the reading just entered comes back off. */
+export async function undoTankReading(input: { id: string }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (!isUlid(input.id)) return { ok: false, error: "That reading is not on file." };
+  const result = await takeBackReading(
+    { propertyId: who.actor.propertyId, deviceId: who.deviceId, id: input.id },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/kiosk/office");
+  return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** A job on the house list, ticked while he is housesitting. */
+export async function tickHouseChore(input: {
+  id: string;
+  done: boolean;
+}): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  if (typeof input.id !== "string" || input.id.length === 0 || input.id.length > 200) {
+    return { ok: false, error: "That job is not on today's list." };
+  }
+  const result = await tickSitterChore(
+    {
+      propertyId: who.actor.propertyId,
+      actorId: who.actor.id,
+      deviceId: who.deviceId,
+      id: input.id,
+      done: input.done === true,
+    },
+    new Date(),
+  );
+  refreshSimple();
+  revalidatePath("/sitter");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
 }

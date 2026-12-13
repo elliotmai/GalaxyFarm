@@ -28,7 +28,10 @@ describe("Search, given a shared link", () => {
   it("offers the shared screen, and Enter goes there", async () => {
     const user = userEvent.setup();
     render(
-      <SearchPaletteProvider propertyId={"01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid}>
+      <SearchPaletteProvider
+        propertyId={"01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid}
+        actorId={"01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid}
+      >
         <Opener />
       </SearchPaletteProvider>,
     );

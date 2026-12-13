@@ -38,14 +38,9 @@ export function AnimalListRow({
       ) : (
         <span aria-hidden="true" className="w-[26px] shrink-0" />
       )}
-      {/* An animal gets her face, named first; a tag shows only if she has one. Flocks keep their headcount badge. */}
+      {/* An animal gets her face: her coat, and her tag or her letter by how she is called. Flocks keep their headcount badge. */}
       {entry.selectable ? (
-        <AnimalFace
-          name={entry.title}
-          coat={entry.coat}
-          size="sm"
-          {...(entry.tag === undefined ? {} : { tag: entry.tag })}
-        />
+        <AnimalFace {...(entry.face ?? { name: entry.title })} size="sm" />
       ) : (
         <TagMark tag={entry.badge} />
       )}

@@ -52,3 +52,19 @@ export async function commitRecord<T extends BaseRecord>(
     });
   }
 }
+
+/**
+ * "Delete for good" from Trash (§4.5): gone from this device now, and queued
+ * so the server removes the row and every other device drops its copy.
+ *
+ * Same order as `commitRecord`: the local purge first, then the queue. The
+ * patch names the record and carries no changes; the operation says the rest.
+ */
+export async function purgeRecord(
+  local: LocalStore,
+  store: LocalStoreName,
+  recordId: BaseRecord["id"],
+): Promise<void> {
+  await local.repository(store).purge(recordId);
+  await local.engine.enqueue("purge", { entity: store, recordId, changes: [] });
+}

@@ -1,9 +1,21 @@
 import { and, asc, eq, gte, lt, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import type { BaseRecord, Cursor, CursorSet, PullPage, Ulid } from "@galaxy-farm/core";
+import {
+  PURGES_ENTITY,
+  type BaseRecord,
+  type Cursor,
+  type CursorSet,
+  type PullPage,
+  type Ulid,
+} from "@galaxy-farm/core";
 
-import { rowToRecord, type Database } from "../repositories/postgres-repository.js";
+import {
+  rowToRecord,
+  type Database,
+  type RecordTable,
+} from "../repositories/postgres-repository.js";
+import { syncPurges } from "../schema/index.js";
 import { columnsFor, tableFor, SYNCED_ENTITIES } from "./entities.js";
 
 /**
@@ -27,6 +39,15 @@ export interface PullContext {
   /** Which entities the device holds a store for. */
   readonly entities: readonly string[];
   readonly limit?: number;
+  /**
+   * Rows stamped at or after this are held back until a later pull.
+   *
+   * `updatedAt` is taken before a write commits, so two writes can commit in
+   * the other order from their stamps. A device that pulled the later one
+   * first would move its cursor past the earlier one and never receive it.
+   * Waiting until no write still in flight can carry an older stamp closes that.
+   */
+  readonly settledBefore?: Date;
 }
 
 export async function pullSince<T extends BaseRecord = BaseRecord>(
@@ -39,22 +60,34 @@ export async function pullSince<T extends BaseRecord = BaseRecord>(
   for (const entity of context.entities) {
     // An unknown entity is skipped rather than refused: a device on an older
     // build asking for something this deploy renamed should still sync
-    // everything else.
-    const table = tableFor(entity);
+    // everything else. The purge notes page like a table but are not one.
+    const table =
+      entity === PURGES_ENTITY ? (syncPurges as unknown as RecordTable) : tableFor(entity);
     if (table === undefined) continue;
 
-    const rows = (await db
-      .select()
-      .from(table)
-      .where(
-        and(eq(table.propertyId, context.propertyId), newerThan(table, context.cursors[entity])),
-      )
-      // Ordered exactly as the cursor is compared, or a page boundary could
-      // skip a record that no later pull would ever return — so by the
-      // millisecond, as the cursor holds it (see `newerThan`).
-      .orderBy(asc(atMillisecond(table.updatedAt)), asc(sql`${table.id} collate "C"`))
-      // One extra row, purely to answer "is there more?" without a count.
-      .limit(limit + 1)) as Record<string, unknown>[];
+    const query = () =>
+      db
+        .select()
+        .from(table)
+        .where(
+          and(
+            eq(table.propertyId, context.propertyId),
+            newerThan(table, context.cursors[entity]),
+            context.settledBefore === undefined
+              ? undefined
+              : lt(table.updatedAt, context.settledBefore),
+          ),
+        )
+        // Ordered exactly as the cursor is compared, or a page boundary could
+        // skip a record that no later pull would ever return — so by the
+        // millisecond, as the cursor holds it (see `newerThan`).
+        .orderBy(asc(atMillisecond(table.updatedAt)), asc(sql`${table.id} collate "C"`))
+        // One extra row, purely to answer "is there more?" without a count.
+        .limit(limit + 1);
+    // Before migration 0083 there are no purge notes to give; the stores still sync.
+    const rows = (
+      entity === PURGES_ENTITY ? await query().catch(() => []) : await query()
+    ) as Record<string, unknown>[];
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;

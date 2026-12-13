@@ -39,6 +39,7 @@ import { setUpOverride } from "@/app/(admin)/_components/up-override";
 import { pickUpComplete, pickedUpWithoutDraft } from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Build invoice (Eli, 2026-12-07): services and charges for one customer, shown
@@ -117,7 +118,7 @@ export function InvoiceBuilder({
   if (loading && customer === undefined) {
     return (
       <PageBody>
-        <p className="text-muted">Loading customer…</p>
+        <RecordsWait label="Loading customer…" />
       </PageBody>
     );
   }
@@ -253,7 +254,13 @@ export function InvoiceBuilder({
     try {
       const made = await invoicing.buildDraft({ drop, animals, contacts });
       if (made.ok) setResult(made.value);
-      else show({ message: "Could not build that invoice", tone: "danger" });
+      else {
+        show({
+          message:
+            made.error.kind === "blocked" ? made.error.message : "Could not build that invoice",
+          tone: "danger",
+        });
+      }
     } finally {
       // crud-guard: allow-unconfirmed — clears an in-flight flag in a local Set; nothing is stored
       building.current.delete(drop.id);
@@ -368,6 +375,7 @@ export function InvoiceBuilder({
                       <Button
                         aria-label={`Fewer ${item.name}`}
                         disabled={quantity <= 0}
+                        why={"None to take off"}
                         onClick={() => setCount(item.name, Math.max(0, quantity - 1))}
                       >
                         −

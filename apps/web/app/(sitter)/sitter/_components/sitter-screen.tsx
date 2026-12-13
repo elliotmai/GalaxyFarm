@@ -1,7 +1,7 @@
 import { CaretRight, Phone } from "@phosphor-icons/react/dist/ssr";
 import type { ReactNode } from "react";
 
-import { AnimalFace, Callout, EmptyState, SafetyBadge } from "@galaxy-farm/ui";
+import { AnimalFace, Callout, EmptyState, SafetyBadge, faceOf } from "@galaxy-farm/ui";
 import type { ChoreEntry, Ulid } from "@galaxy-farm/core";
 import { composeGuide, doNotHandleList } from "@galaxy-farm/module-housesitting";
 import { petBriefings, petsOnFarm } from "@galaxy-farm/module-pets";
@@ -12,13 +12,17 @@ import {
   guideChores,
   guideEmergencyContacts,
   guideFeedingPlans,
+  guidePeople,
+  guidePoisonLine,
+  guideSpendingLimit,
   guideVets,
   guideZonesFrom,
   type GuideContact,
 } from "@/lib/guide-composition";
 import { wallClock } from "@/lib/farm-time";
 import type { PeopleNames } from "@/lib/people-names";
-import { currentMedicinesFor, feedingLinesFor } from "@/lib/pet-care";
+import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
+import { formatPhone, phoneHref } from "@/lib/phone-format";
 import { guideIncludes, type SitterView } from "@/lib/sitter-store";
 
 /**
@@ -32,7 +36,8 @@ import { guideIncludes, type SitterView } from "@/lib/sitter-store";
  *   than sitting in their pen's section. Somebody reading the top of a phone
  *   screen and no further has to have read that part.
  * - **Today's jobs come next**, ticked in place — the one write a housesitter
- *   has, and the reason they opened the page this morning.
+ *   has, and the reason they opened the page this morning. Left and done are
+ *   one line, and what was already finished folds to one gray line.
  * - **Help is one tap away from anywhere.** A bar pinned to the foot of the
  *   screen rings the first emergency number, and the full list sits straight
  *   under the jobs. Scrolling to the bottom of a guide to find the vet's
@@ -84,32 +89,22 @@ function Column({
   );
 }
 
-function Header({
-  farmName,
-  title,
-  day,
-  timeZone,
-}: {
-  farmName: string;
-  title: string;
-  day?: Date;
-  timeZone?: string;
-}) {
+/** The guide's name and the day on one line. The farm's name is on the bar above. */
+function Header({ title, day, timeZone }: { title: string; day?: Date; timeZone?: string }) {
   return (
-    <header className="flex flex-col gap-1">
-      <p className="gf-label">{farmName}</p>
+    <header className="flex flex-wrap items-baseline gap-x-3">
       <h1 className="text-ink">{title}</h1>
       {day === undefined || timeZone === undefined ? null : (
-        <p className="text-sm text-muted">{formatDay(day, timeZone)}</p>
+        <p className="m-0 text-density text-muted">{formatDay(day, timeZone)}</p>
       )}
     </header>
   );
 }
 
-/** A small label over a list — the admin's section heading. */
+/** A section's heading, in the same slab the owner's Today sets its places in. */
 function Label({ id, children }: { readonly id?: string; readonly children: ReactNode }) {
   return (
-    <h2 id={id} className="gf-label">
+    <h2 id={id} className="font-heading text-lg font-bold text-ink">
       {children}
     </h2>
   );
@@ -172,7 +167,7 @@ function CallBar({ first }: { readonly first: GuideContact & { readonly phone: s
     >
       <div className="mx-auto flex max-w-2xl items-center gap-2">
         <a
-          href={`tel:${first.phone}`}
+          href={phoneHref("tel", first.phone)}
           className="flex min-h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-2 rounded-density bg-action px-4 text-lg font-semibold text-action-ink"
         >
           <Phone aria-hidden size={24} weight="bold" className="shrink-0" />
@@ -200,14 +195,14 @@ function NoCallBar() {
       className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-panel px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
     >
       <p className="mx-auto max-w-2xl text-density text-danger">
-        No number is written down yet. Ask whoever asked you to help before you need one.
+        No vet or emergency number is written down yet. Ask whoever asked you to help before you
+        need one.
       </p>
     </nav>
   );
 }
 
 export function SitterScreen({
-  farmName,
   view,
   chores,
   day,
@@ -219,7 +214,6 @@ export function SitterScreen({
   unavailable,
   photos = {},
 }: {
-  readonly farmName: string;
   /** Records on the sitter's wall clock (`onWallClock`), for judging "today". */
   readonly view: SitterView;
   /** Real instants, for the browser to show in its own zone. */
@@ -242,7 +236,7 @@ export function SitterScreen({
   if (closed !== undefined) {
     return (
       <Column callBar={false}>
-        <Header farmName={farmName} title="Care guide" />
+        <Header title="Care guide" />
         <Callout tone="danger" title="This visit is over">
           <p>
             Your access ran {formatDate(closed.from)} to {formatDate(closed.to)}. An out-of-date
@@ -261,7 +255,7 @@ export function SitterScreen({
   if (unavailable !== undefined) {
     return (
       <Column callBar={false}>
-        <Header farmName={farmName} title="Care guide" />
+        <Header title="Care guide" />
         <Callout tone="danger" title="Could not load the guide" actions={<TryAgain />}>
           {unavailable}
         </Callout>
@@ -276,7 +270,13 @@ export function SitterScreen({
   const composed = composeGuide(
     guide ?? { title: "Care guide" },
     guideIncludes(guide, "pens")
-      ? guideZonesFrom(view.zones, view.assignments, view.animals, now)
+      ? guideZonesFrom(
+          view.zones,
+          view.assignments,
+          view.animals,
+          now,
+          guideIncludes(guide, "garden"),
+        )
       : [],
     view.sections,
     now,
@@ -286,7 +286,7 @@ export function SitterScreen({
     ? guideEmergencyContacts(view.contacts)
     : [];
   const vets = guideIncludes(guide, "vet") ? guideVets(view.contacts) : [];
-  const people = [...emergency, ...vets];
+  const people = guidePeople(emergency, vets);
   const first = people.find(
     (person): person is GuideContact & { readonly phone: string } => person.phone !== undefined,
   );
@@ -302,16 +302,21 @@ export function SitterScreen({
             text,
           })),
           medicines: currentMedicinesFor(pet.id, view.petHealth, now),
+          rabies: rabiesLineFor(pet, view.petHealth, now),
         })),
       )
     : [];
+  // The poison line closes the list and never takes the pinned Call button:
+  // that one is for whoever knows the place.
+  const ring = [...people, ...guidePoisonLine(pets)];
+  const limit = guideSpendingLimit(guide);
   const head = composed.pens.reduce((sum, pen) => sum + pen.animals.length, 0);
   // Faces come from the animal records already on this page: no new read.
   const animalById = new Map(view.animals.map((animal) => [animal.id, animal] as const));
 
   return (
     <Column callBar={first !== undefined}>
-      <Header farmName={farmName} title={composed.title} day={day} timeZone={timeZone} />
+      <Header title={composed.title} day={day} timeZone={timeZone} />
 
       {guide === undefined ? (
         <EmptyState
@@ -340,11 +345,11 @@ export function SitterScreen({
         names={names}
       />
 
-      {people.length === 0 ? null : (
+      {ring.length === 0 && limit === undefined ? null : (
         <section aria-labelledby="who-to-ring" className="flex scroll-mt-4 flex-col gap-2.5">
           <Label id="who-to-ring">Who to ring</Label>
           <ul className={LIST}>
-            {people.map((person) => (
+            {ring.map((person) => (
               <li
                 key={`${person.id}-${person.name}`}
                 className="flex min-h-[64px] items-center gap-3 px-4 py-3"
@@ -364,15 +369,18 @@ export function SitterScreen({
                   <span className="shrink-0 text-sm text-danger">No number</span>
                 ) : (
                   <a
-                    href={`tel:${person.phone}`}
+                    href={phoneHref("tel", person.phone)}
                     className="flex min-h-target shrink-0 items-center gap-1.5 rounded-density border border-action px-3 text-sm font-semibold text-action [font-variant-numeric:tabular-nums]"
                   >
                     <PhoneIcon />
-                    {person.phone}
+                    {formatPhone(person.phone)}
                   </a>
                 )}
               </li>
             ))}
+            {limit === undefined ? null : (
+              <li className="px-4 py-3 text-density text-ink">{limit}</li>
+            )}
           </ul>
         </section>
       )}
@@ -419,14 +427,8 @@ export function SitterScreen({
                         return (
                           <li key={animal.id} className="flex min-w-0 items-center gap-3">
                             <AnimalFace
-                              name={animal.name}
+                              {...faceOf(record, animal.name)}
                               photoUrl={photos[animal.id]}
-                              coat={record?.color}
-                              tag={
-                                record?.tagNumber === undefined
-                                  ? undefined
-                                  : { number: record.tagNumber, color: record.tagColor }
-                              }
                               size="sm"
                             />
                             <span className="min-w-0">
@@ -490,7 +492,7 @@ export function SitterScreen({
           )}
 
           {pets.length === 0 ? null : (
-            <Fold title="The dogs and cats" fact={`${pets.length}`}>
+            <Fold title="The pets" fact={`${pets.length}`}>
               {pets.map((pet) => (
                 <div key={pet.animalId} className="flex flex-col gap-1">
                   <div className="flex min-w-0 items-center gap-3">
@@ -499,6 +501,7 @@ export function SitterScreen({
                       photoUrl={photos[pet.animalId]}
                       coat={animalById.get(pet.animalId)?.color}
                       size="md"
+                      decorative
                     />
                     <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-density text-ink">
                       <SafetyBadge level={pet.safetyLevel} showLabel size="compact" />
@@ -528,6 +531,11 @@ export function SitterScreen({
                       <strong>On now:</strong> {pet.medicines.join("; ")}
                     </p>
                   )}
+                  {pet.rabies === undefined ? null : (
+                    <p className="text-sm text-ink">
+                      <strong>Rabies:</strong> {pet.rabies}
+                    </p>
+                  )}
                 </div>
               ))}
             </Fold>
@@ -550,6 +558,37 @@ export function SitterScreen({
               </ul>
             </Fold>
           )}
+        </section>
+      )}
+
+      {view.garden === undefined || !guideIncludes(guide, "garden") ? null : (
+        <section aria-labelledby="the-garden" className="flex flex-col gap-2.5">
+          <Label id="the-garden">The garden</Label>
+          {[
+            {
+              title: "Water",
+              lines: view.garden.water,
+              fact: `${view.garden.water.length}`,
+            },
+            { title: "Ready to pick", lines: view.garden.pick, fact: `${view.garden.pick.length}` },
+            { title: "Before you leave it", lines: view.garden.notes, fact: undefined },
+          ]
+            .filter((part) => part.lines.length > 0)
+            .map((part) => (
+              <Fold
+                key={part.title}
+                title={part.title}
+                {...(part.fact === undefined ? {} : { fact: part.fact })}
+              >
+                <ul className="flex flex-col gap-1.5 text-density text-ink">
+                  {part.lines.map((line) => (
+                    <li key={line} className="whitespace-pre-wrap">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </Fold>
+            ))}
         </section>
       )}
 

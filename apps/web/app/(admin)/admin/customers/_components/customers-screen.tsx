@@ -58,6 +58,8 @@ import { humanizeValidationMessage } from "@/lib/validation-message";
 import { phoneDigits, phoneHref } from "@/lib/phone-format";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { jumpTo } from "@/lib/jump";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Customers (Eli, 2026-12-05): one list of everyone who brings us cattle,
@@ -343,6 +345,7 @@ export function CustomersScreen({
             <a
               key={letter}
               href={`#customers-${letter}`}
+              onClick={jumpTo}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-density px-2 font-semibold text-action hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
             >
               {letter === OTHER_LETTER ? "#" : letter}
@@ -352,7 +355,7 @@ export function CustomersScreen({
       ) : null}
 
       {loading ? (
-        <p className="text-muted">Loading customers…</p>
+        <RecordsWait label="Loading customers…" />
       ) : shown.length === 0 ? (
         <EmptyState
           title={rows.length === 0 ? "No customers yet" : "Nobody matches"}

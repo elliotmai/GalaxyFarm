@@ -133,6 +133,13 @@ describe("density follows the viewport unless a surface fixes it", () => {
     }
   });
 
+  it("keeps the dense measurements for a mouse, so a touched tablet stays at 44px", () => {
+    // Audit D4: width alone gave a 1024px tablet 36px buttons, fields and tabs.
+    expect(CSS).toMatch(
+      /@media \(min-width: 48rem\) and \(pointer: fine\)\s*\{\s*\[data-theme\]:not\(\[data-density\]\)/,
+    );
+  });
+
   it("is mobile-first, so the smallest screen needs no media query", () => {
     const mobileAt = CSS.indexOf("[data-theme]:not([data-density])");
     const mediaAt = CSS.indexOf("@media (min-width: 48rem)");
@@ -166,6 +173,21 @@ describe("what the tokens promise", () => {
   it("paints its own ground, so a surface never borrows a color", () => {
     expect(CSS).toMatch(/\[data-theme\]\s*\{[^}]*background-color:\s*var\(--gf-canvas\)/);
     expect(CSS).toMatch(/\[data-theme\]\s*\{[^}]*color:\s*var\(--gf-text\)/);
+  });
+
+  it("lets nothing under 16px onto a barn screen, but the small tag on a face", () => {
+    const rule = CSS.match(
+      /\[data-density="kiosk"\]\s*:is\(\.text-xs, \.text-sm\):not\(([^)]*)\)\s*\{([^}]*)\}/,
+    );
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toContain('[data-tag-shape="xs"] *');
+    expect(rule![1]).toContain('[data-tag-shape="sm"] *');
+    expect(rule![2]).toMatch(/font-size:\s*1rem/);
+    // Unlayered, or the size utilities would win: no @layer opens between
+    // the kiosk heading rule and this one.
+    const from = CSS.indexOf('[data-density="kiosk"] :is(h1, h2, h3, h4)');
+    expect(from).toBeGreaterThan(-1);
+    expect(CSS.slice(from, rule!.index)).not.toMatch(/@layer/);
   });
 
   it("honors a reduced-motion preference", () => {

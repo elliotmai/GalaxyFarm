@@ -7,7 +7,6 @@ import { SettingsFrame } from "@/app/(admin)/admin/settings/_components/settings
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
 import { listDeletedDevices, listDevices, type KioskDevice } from "@/lib/device-store";
-import { hasKioskPin } from "@/lib/kiosk-pin-store";
 
 export const metadata = { title: "Settings: Devices" };
 
@@ -20,15 +19,10 @@ export default async function SettingsDevicesPage() {
 
   let devices: readonly KioskDevice[] = [];
   let deleted: readonly KioskDevice[] = [];
-  let pinSet = false;
   let unavailable = false;
   try {
-    [devices, deleted, pinSet] = await withDeadline(
-      Promise.all([
-        listDevices(actor.propertyId),
-        listDeletedDevices(actor.propertyId),
-        hasKioskPin(actor.propertyId),
-      ]),
+    [devices, deleted] = await withDeadline(
+      Promise.all([listDevices(actor.propertyId), listDeletedDevices(actor.propertyId)]),
       "the kiosk device list",
     );
   } catch (error) {
@@ -42,7 +36,6 @@ export default async function SettingsDevicesPage() {
         propertyId={actor.propertyId}
         devices={devices}
         deleted={deleted}
-        pinSet={pinSet}
         unavailable={unavailable}
       />
     </SettingsFrame>

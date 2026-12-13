@@ -34,6 +34,7 @@ import { useRecords } from "@/lib/local/use-records";
 import { ChipRow, KitHeader, KitList, KitRow } from "../../_components/kit-controls";
 import { RoadmapForm } from "./roadmap-form";
 import { StatusPill } from "../../_components/kit-controls";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -297,7 +298,7 @@ export function EquipmentRoadmapScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <KitHeader
-          eyebrow="Farm"
+          eyebrow="Places"
           title="Equipment goals"
           facts={loading ? undefined : facts}
           action={
@@ -313,7 +314,7 @@ export function EquipmentRoadmapScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <RecordsWait />
         ) : visible.length === 0 ? (
           <EmptyState
             title={

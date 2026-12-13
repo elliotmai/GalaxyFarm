@@ -360,6 +360,13 @@ export function WeaningPanel({
                 <Button
                   onClick={() => void wean(batch)}
                   disabled={working || destination === "" || taking.length === 0}
+                  why={
+                    destination === ""
+                      ? "Pick where they go"
+                      : taking.length === 0
+                        ? "Pick at least one calf"
+                        : undefined
+                  }
                 >
                   {working
                     ? "Weaning…"

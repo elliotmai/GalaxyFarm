@@ -4,6 +4,9 @@ import Link from "next/link";
 import { FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
 import { ConfirmProvider, ToastProvider, Wordmark } from "@galaxy-farm/ui";
 
+import { KeepShells } from "@/app/(admin)/_components/keep-shells";
+import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
+import { KeptTapsProvider, KioskSignal } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { KioskNav } from "@/app/(kiosk)/kiosk/_components/kiosk-nav";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
@@ -13,6 +16,7 @@ import { findDevice } from "@/lib/device-store";
 import { kioskBoardFor } from "@/lib/kiosk-boards";
 
 import "./kiosk.css";
+import { DayKeyed } from "@/app/_components/day-keyed";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { snapshotScope } from "@/lib/open-snapshot";
@@ -94,11 +98,9 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       {/* A screen that reloads (a new build, a power cut) comes back on the
           board it was showing rather than on a skeleton (lib/open-snapshot.ts). */}
       <OpenSnapshotBoot scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)} />
-      <KioskMasthead
-        locked={locked}
-        backToApp={actor.role === "owner" || actor.role === "member"}
-      />
       <RefreshOnOpen />
+      {/* Every board, on the screen before the signal drops (audit J1, for the barn). */}
+      <KeepShells who={actor.deviceId ?? actor.id} surface="kiosk" />
       <OpenSnapshotKeeper
         surface="kiosk"
         scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)}
@@ -110,9 +112,21 @@ export default async function KioskLayout({ children }: { children: React.ReactN
           role: reads are the entire reason a barn screen keeps a local store. */}
       <SyncProvider pushEnabled={actor.role === "owner" || actor.role === "member"} quietOvernight>
         <ToastProvider>
-          <ConfirmProvider>
-            <main className="gf-kiosk-main p-density">{children}</main>
-          </ConfirmProvider>
+          {/* A tap made with no signal is kept on the screen and sent when it
+              is back (decision 100). The masthead sits inside so it can say
+              how many are waiting. */}
+          <KeptTapsProvider who={actor.deviceId ?? actor.id}>
+            <KioskMasthead
+              locked={locked}
+              backToApp={actor.role === "owner" || actor.role === "member"}
+            />
+            <ConfirmProvider>
+              <main className="gf-kiosk-main p-density">
+                <NoSignalNote renderedAt={Date.now()} className="mb-3 text-base text-muted" />
+                <DayKeyed>{children}</DayKeyed>
+              </main>
+            </ConfirmProvider>
+          </KeptTapsProvider>
         </ToastProvider>
       </SyncProvider>
       {/* `unattended`: a screen on a barn wall is never reloaded by hand, so it
@@ -136,9 +150,12 @@ function KioskMasthead({
     // the iron, the same split the household app uses.
     <header className="gf-kiosk-masthead" data-theme="flying-iron" data-density="kiosk">
       <div className="gf-kiosk-masthead__inner">
-        <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
-          <Wordmark farmName={farmName} size="small" />
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
+            <Wordmark farmName={farmName} size="small" />
+          </Link>
+          <KioskSignal />
+        </div>
         {locked ? null : <KioskNav backToApp={backToApp} />}
       </div>
     </header>

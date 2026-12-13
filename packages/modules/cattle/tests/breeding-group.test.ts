@@ -134,9 +134,9 @@ describe("the day heat checks start", () => {
 });
 
 describe("the catch list", () => {
-  it("has CIDR in on day 0 for everybody in the group, even one bred before", () => {
+  it("has CIDR in and GnRH on day 0 for everybody in the group, even one bred before", () => {
     const jobs = catchList(facts(), at(0));
-    expect(jobs.map((job) => job.label)).toEqual(["CIDR in"]);
+    expect(jobs.map((job) => job.label)).toEqual(["CIDR in and GnRH"]);
     expect(jobs[0]?.cows.map((c) => (c as { tagNumber: string }).tagNumber)).toEqual([
       "7",
       "12",

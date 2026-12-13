@@ -100,6 +100,19 @@ export function addCalendarDays(date: Date, days: number): Date {
 }
 
 /**
+ * The first day a withdrawal no longer holds: the day it was given plus the
+ * label's days, as a calendar day.
+ *
+ * One rule for every product and target (X-R11): the packer's check on a
+ * steer and the egg check on a flock both ask it, so "held through the 19th,
+ * clear on the 20th" means the same thing at the processor and at the coop.
+ * Day against day, so a clock change cannot move the day it names.
+ */
+export function withdrawalClearDay(givenOn: Date, days: number): Date {
+  return addCalendarDays(startOfDay(givenOn), days);
+}
+
+/**
  * Local midnight, and the instant before the next one.
  *
  * Local, deliberately. A chore due "today" is due on the day the person

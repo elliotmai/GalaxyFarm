@@ -23,15 +23,21 @@ import {
   type OwnershipChange,
   type Ulid,
 } from "@galaxy-farm/core";
-import type { SaleRecord } from "@galaxy-farm/module-cattle";
+import {
+  deliveryRefusal,
+  type HealthRecord,
+  type ProcessingRecord,
+  type SaleRecord,
+} from "@galaxy-farm/module-cattle";
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { planSaleRedo } from "@/lib/cattle-sale";
-import { commitRecord } from "@/lib/local/commit";
+import { commitRecord, purgeRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { isBackupRow, trashDay, trashTitle } from "@/lib/trash-title";
 import { useLegacyBare } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Trash (spec §4.5 clause 4).
@@ -75,6 +81,7 @@ const LABELS: Record<LocalStoreName, string> = {
   showEntries: "Show entries",
   medInventory: "Medicine",
   semenInventory: "Semen",
+  tankReadings: "Nitrogen readings",
   semenOrders: "Semen orders",
   invoiceDrafts: "Invoice drafts",
   qbCustomerLinks: "QuickBooks links",
@@ -89,6 +96,7 @@ const LABELS: Record<LocalStoreName, string> = {
   plannedMatings: "Planned matings",
   zoneAssignments: "Zone assignments",
   fertilityTests: "Fertility tests",
+  flushRecords: "Flushes",
   feedTypes: "Feeds",
   feedPurchases: "Feed purchases",
   feedConsumption: "Feed used",
@@ -97,6 +105,7 @@ const LABELS: Record<LocalStoreName, string> = {
   flockAdjustments: "Headcount entries",
   eggLogs: "Egg collections",
   eggDispositions: "Egg dispositions",
+  meatBatches: "Meat-bird batches",
   beds: "Beds",
   crops: "Crops",
   varieties: "Plants",
@@ -148,7 +157,7 @@ const SCOPE_STORES: Readonly<Record<TrashScope, readonly LocalStoreName[]>> = {
   everything: LOCAL_STORES,
   animals: ["animals"],
   health: ["healthRecords"],
-  birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions"],
+  birds: ["flocks", "flockAdjustments", "eggLogs", "eggDispositions", "meatBatches"],
   sales: ["saleRecords", "acquisitionRecords", "processingRecords"],
   chores: ["tasks", "choreTemplates"],
 };
@@ -308,6 +317,22 @@ export function TrashScreen({
       const before = await local.repository(row.store).findById(row.record.id);
       if (before === undefined) return;
 
+      // A delivery to the processor comes back under the rule a new one is
+      // held to (CATTLE-R6): a treatment written down since it was deleted can
+      // put that day inside a withdrawal, and nothing overrides that.
+      if (row.store === "processingRecords") {
+        const delivery = before as unknown as ProcessingRecord;
+        const health = await local.repository<HealthRecord>("healthRecords").list({ propertyId });
+        const refusal = deliveryRefusal(health, delivery.animalId, delivery.deliveredOn);
+        if (refusal !== undefined) {
+          show({
+            message: `Not restored. She was under withdrawal until ${refusal.clearsOn.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })} on that delivery day.`,
+            tone: "danger",
+          });
+          return;
+        }
+      }
+
       // Through the outbox like any other edit. Saving straight to the device
       // left the tombstone on the server and on every other screen.
       await commitRecord(local, {
@@ -337,7 +362,8 @@ export function TrashScreen({
 
     if (!confirmed || local === undefined) return;
 
-    await local.repository(row.store).purge(row.record.id);
+    // Gone here now, and from the farm and every other device once it syncs.
+    await purgeRecord(local, row.store, row.record.id);
     show({ message: `${nameOf(row.record, row.store)} deleted for good`, tone: "danger" });
   }
 
@@ -365,7 +391,7 @@ export function TrashScreen({
       >
         {() =>
           looking && rows.length === 0 ? (
-            <p className="pt-density text-muted">Looking…</p>
+            <RecordsWait />
           ) : rows.length === 0 ? (
             <div className="pt-density">
               <EmptyState

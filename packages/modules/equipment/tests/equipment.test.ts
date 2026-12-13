@@ -143,8 +143,41 @@ describe("maintenanceDue", () => {
     expect(maintenanceDue([rule({ active: false })], [], [reading()], AT)).toEqual([]);
   });
 
-  it("measures from the first reading when nothing has been serviced yet", () => {
+  it("measures from zero when nothing has been serviced yet", () => {
+    // Nothing on record says when it was last done, so it is owed.
     expect(maintenanceDue([rule()], [], [reading()], AT)[0]?.dueAtMiles).toBe(5000);
+  });
+
+  it("reports an overdue meter over a months date that has not come up (EQUIP-R7)", () => {
+    // Serviced on Apr 1 at 92,000: the 12-month date is next spring, but the
+    // truck has run 6,500 miles on a 5,000-mile rule. The miles are the news.
+    const both = rule({ everyMonths: 12 });
+    const far = reading({ id: id(25), value: 98_500 });
+    const due = maintenanceDue([both], [serviced], [far], AT);
+
+    expect(due).toHaveLength(1);
+    expect(due[0]?.reason).toBe("miles");
+    expect(due[0]?.dueAtMiles).toBe(97_000);
+    expect(due[0]?.overdue).toBe(true);
+  });
+
+  it("measures from the meter on the service day when the miles were left blank", () => {
+    // EQUIP-R6. A blank used to count as zero, so the next 5,000-mile change
+    // on a 96,000-mile truck was "due at 5,000" and overdue on the spot.
+    const blank: MaintenanceLog = { ...serviced, miles: undefined };
+    const atService = reading({ id: id(24), value: 92_400, readOn: new Date("2026-03-28") });
+    const due = maintenanceDue([rule()], [blank], [atService, reading()], AT);
+
+    expect(due[0]?.dueAtMiles).toBe(97_400);
+    expect(due[0]?.overdue).toBe(false);
+  });
+
+  it("falls to the first reading after the service when none came before it", () => {
+    const blank: MaintenanceLog = { ...serviced, miles: undefined };
+    const due = maintenanceDue([rule()], [blank], [reading()], AT);
+
+    expect(due[0]?.dueAtMiles).toBe(101_000);
+    expect(due[0]?.overdue).toBe(false);
   });
 
   it("skips a meter trigger on a machine with no readings", () => {
@@ -289,5 +322,57 @@ describe("concerns", () => {
 describe("equipmentCandidateSchema", () => {
   it("accepts a real listing", () => {
     expect(equipmentCandidateSchema.safeParse(detail).success).toBe(true);
+  });
+});
+
+import { openRepairsOf, repairDownReason, statusAfterRepairs } from "../src/domain/equipment.js";
+
+describe("down until fixed (EQUIP-R16)", () => {
+  const M = "01ARZ3NDEKTSV4RRFFQ69G5M01";
+  const repair = (id: string, symptom: string, day: number, fixed = false) =>
+    ({
+      id,
+      propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1",
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+      equipmentId: M,
+      kind: "repair",
+      task: symptom,
+      symptom,
+      performedOn: new Date(2026, 11, day),
+      ...(fixed ? { fixedOn: new Date(2026, 11, day + 1) } : {}),
+    }) as never;
+  const a = repair("a", "Tires", 1);
+  const b = repair("b", "Lights", 2);
+
+  it("lists open repairs oldest first and names them", () => {
+    const open = openRepairsOf([b, repair("c", "Old", 1, true), a], M as never);
+    expect(open.map((log: { id: string }) => log.id)).toEqual(["a", "b"]);
+    expect(repairDownReason(open)).toBe("Tires, Lights");
+  });
+
+  it("goes down with the list, narrows it, and comes back when the last closes", () => {
+    expect(statusAfterRepairs({ status: "in_service" }, [], [a], true)).toEqual({
+      status: "down",
+      downReason: "Tires",
+    });
+    expect(statusAfterRepairs({ status: "in_service" }, [], [a], false)).toBeUndefined();
+    // Running with open repairs: fixing one, editing one or a clean check leaves it running.
+    expect(statusAfterRepairs({ status: "in_service" }, [a, b], [b], true)).toBeUndefined();
+    expect(statusAfterRepairs({ status: "in_service" }, [a], [a], true)).toBeUndefined();
+    expect(
+      statusAfterRepairs({ status: "down", downReason: "Tires, Lights" }, [a, b], [b], true),
+    ).toEqual({ downReason: "Lights" });
+    expect(statusAfterRepairs({ status: "down", downReason: "Lights" }, [b], [], true)).toEqual({
+      status: "in_service",
+      downReason: undefined,
+    });
+  });
+
+  it("leaves a machine set down by hand alone", () => {
+    const manual = { status: "down" as const, downReason: "Waiting on parts" };
+    expect(statusAfterRepairs(manual, [a], [], true)).toBeUndefined();
+    expect(statusAfterRepairs(manual, [], [], true)).toBeUndefined();
+    expect(statusAfterRepairs(manual, [a], [a, b], true)).toBeUndefined();
   });
 });

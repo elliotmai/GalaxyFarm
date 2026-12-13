@@ -33,7 +33,7 @@ import {
 } from "@galaxy-farm/ui";
 
 import { batchLabel } from "@/app/(admin)/admin/cattle/group/_components/format";
-import { EarTag } from "@/app/_components/ear-tag";
+import { EarTag, RowTag } from "@/app/_components/ear-tag";
 import {
   addOfficeNote,
   logHayDelivery,
@@ -42,10 +42,12 @@ import {
   pinOfficeNote,
   planBull,
   tickFeeding,
+  undoBred,
   undoHayDelivery,
+  undoHeat,
   wipeOfficeNote,
 } from "@/app/(breeder)/breeder/_actions";
-import { BullPicker } from "@/app/(breeder)/breeder/_components/bull-picker";
+import { BullPicker, planBefore } from "@/app/(breeder)/breeder/_components/bull-picker";
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
 import { amountWords } from "@/lib/feed-lines";
 import { AfterMount } from "@/lib/device-clock";
@@ -92,7 +94,13 @@ const dayShort = (date: Date) =>
     day: "numeric",
   });
 
-type Result = { readonly ok: boolean; readonly error?: string; readonly id?: string };
+type Result = {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly id?: string;
+  /** A breeding that took a straw off the tank's count. */
+  readonly drew?: boolean;
+};
 
 /** How to take the last thing back, and what the board says once it has. */
 type Undo = { readonly run: () => Promise<Result>; readonly said: string };
@@ -227,6 +235,18 @@ function OfficeDashBody({
           setPutting((current) =>
             current.map((line) => (line.key === key ? { ...line, saved: true } : line)),
           );
+          const id = result.id;
+          // A chip brushed by a sleeve: the line comes straight back off.
+          if (id !== undefined) {
+            setSaid({
+              text: "Put up",
+              undo: {
+                // crud-guard: allow-unconfirmed — the Undo for a line put up a moment ago
+                run: () => wipeOfficeNote({ id }),
+                said: "Taken back",
+              },
+            });
+          }
           router.refresh();
         } else {
           setPutting((current) => current.filter((line) => line.key !== key));
@@ -261,12 +281,14 @@ function OfficeDashBody({
       readonly close?: boolean;
     } = {},
   ) {
+    // The sheet this write came from, if any: the only one its answer may close.
+    const from = sheet;
     start(async () => {
       const result = await action();
       if (result.ok) {
         const undo = options.undo?.(result);
         setSaid({ text: done, ...(undo === undefined ? {} : { undo }) });
-        if (options.close !== false) setSheet(undefined);
+        if (options.close !== false) setSheet((now) => (now === from ? undefined : now));
       } else {
         setSaid({ text: result.error ?? "That did not save.", bad: true });
       }
@@ -343,7 +365,7 @@ function OfficeDashBody({
             <button
               type="button"
               disabled={pending}
-              className="min-h-10 px-3 underline underline-offset-4"
+              className="min-h-target px-3 underline underline-offset-4"
               onClick={() => {
                 const { run: takeBack, said: after } = said.undo!;
                 run(takeBack, after, { close: false });
@@ -403,9 +425,10 @@ function OfficeDashBody({
                           {hots.map((hot) => (
                             <li
                               key={hot.id}
-                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-3"
+                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-1"
                             >
-                              <span className="flex min-w-0 items-baseline gap-3">
+                              <RowTag animal={hot.tile} />
+                              <span className="flex min-w-0 flex-1 items-baseline gap-3">
                                 <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
                                   {hot.label}
                                 </span>
@@ -475,15 +498,16 @@ function OfficeDashBody({
                         away.done ? (
                           <li
                             key={away.id}
-                            className="border border-rule px-3 py-2 text-base text-muted"
+                            className="flex items-center gap-2 border border-rule py-1 pl-1 pr-3 text-base text-muted"
                           >
-                            {away.label} · Bred
+                            <RowTag animal={away.tile} />
+                            <span>{away.label} · Bred</span>
                           </li>
                         ) : (
                           <li key={away.id}>
                             <button
                               type="button"
-                              className={CHIP}
+                              className={`${CHIP} py-1 !pl-1`}
                               onClick={() =>
                                 setSheet({
                                   kind: "bull",
@@ -493,6 +517,7 @@ function OfficeDashBody({
                                 })
                               }
                             >
+                              <RowTag animal={away.tile} />
                               {away.label}
                               <span className="text-action">Bred</span>
                             </button>
@@ -526,7 +551,13 @@ function OfficeDashBody({
                           run(
                             () => tickFeeding({ key: feeding.key, done: !feeding.done }),
                             feeding.done ? "Feeding un-ticked" : "Fed",
-                            { close: false },
+                            {
+                              close: false,
+                              undo: () => ({
+                                run: () => tickFeeding({ key: feeding.key, done: feeding.done }),
+                                said: "Taken back",
+                              }),
+                            },
                           )
                         }
                         className={`${CHIP} ${feeding.done ? "!border-calm !text-calm" : "!bg-action/10"}`}
@@ -593,7 +624,9 @@ function OfficeDashBody({
                   className="flex shrink-0 flex-col border border-rule bg-canvas px-4 py-1.5"
                 >
                   <span className="text-lg leading-snug text-ink">{line.body}</span>
-                  <span className="text-sm text-muted">{line.saved ? "Just now" : "Saving…"}</span>
+                  <span className="text-base text-muted">
+                    {line.saved ? "Just now" : "Saving…"}
+                  </span>
                 </li>
               ))}
               {notes.map((note) => (
@@ -608,7 +641,7 @@ function OfficeDashBody({
                     <span className="line-clamp-2 whitespace-pre-line text-lg leading-snug text-ink">
                       {note.body}
                     </span>
-                    <span className="text-sm text-muted" suppressHydrationWarning>
+                    <span className="text-base text-muted" suppressHydrationWarning>
                       {note.byName === undefined ? "" : `${note.byName}, `}
                       {dayShort(note.createdAt)}
                     </span>
@@ -622,7 +655,13 @@ function OfficeDashBody({
                       run(
                         () => pinOfficeNote({ id: note.id, pinned: !note.pinned }),
                         note.pinned ? "Unpinned" : "Pinned to the top",
-                        { close: false },
+                        {
+                          close: false,
+                          undo: () => ({
+                            run: () => pinOfficeNote({ id: note.id, pinned: note.pinned }),
+                            said: "Taken back",
+                          }),
+                        },
                       )
                     }
                     className={`inline-flex min-h-target min-w-target items-center justify-center ${
@@ -737,7 +776,7 @@ function OfficeDashBody({
                       </li>
                     ))}
                     {office.movements.length > 2 ? (
-                      <li className="px-3 py-1 text-sm text-muted">
+                      <li className="px-3 py-1 text-base text-muted">
                         +{office.movements.length - 2} more
                       </li>
                     ) : null}
@@ -801,6 +840,14 @@ function OfficeDashBody({
             run(
               () => logHeat({ animalId: cow.id, standing }),
               `${cow.label}: ${standing ? "standing heat" : "heat patch"} logged`,
+              {
+                undo: (result) => {
+                  const heatId = result.id;
+                  return heatId === undefined
+                    ? undefined
+                    : { run: () => undoHeat({ heatId }), said: "Heat taken back" };
+                },
+              },
             )
           }
           onBred={(cow) => setSheet({ kind: "bull", id: cow.id, mode: "breed", tag: cow.label })}
@@ -832,8 +879,34 @@ function OfficeDashBody({
                     choice.strawId === undefined
                       ? `${sheet.tag}: plan taken off`
                       : `${sheet.tag}: bull planned`,
+                    {
+                      undo: () => {
+                        const cow = cowFor(sheet.id);
+                        const before = cow === undefined ? undefined : planBefore(cow);
+                        return before === undefined
+                          ? undefined
+                          : {
+                              run: () => planBull({ animalId: sheet.id, ...before }),
+                              said: "Plan put back",
+                            };
+                      },
+                    },
                   )
-                : run(() => markBred({ animalId: sheet.id, ...choice }), `${sheet.tag} marked bred`)
+                : run(
+                    () => markBred({ animalId: sheet.id, ...choice }),
+                    `${sheet.tag} marked bred`,
+                    {
+                      undo: (result) => {
+                        const breedingId = result.id;
+                        return breedingId === undefined
+                          ? undefined
+                          : {
+                              run: () => undoBred({ breedingId, drew: result.drew === true }),
+                              said: "Breeding taken back",
+                            };
+                      },
+                    },
+                  )
             }
           />
         </Modal>
@@ -870,15 +943,15 @@ function GroupsStrip({ groups }: { readonly groups: OfficeView["groups"] }) {
             className={`${index > 0 ? "max-xl:hidden " : ""}grid grid-cols-3 gap-1 whitespace-nowrap px-3 py-1 font-heading text-xl font-semibold tabular-nums text-ink`}
           >
             <span>
-              <span className="font-body text-sm font-normal text-muted">CIDR </span>
+              <span className="font-body text-base font-normal text-muted">CIDR </span>
               {md(cidr)}
             </span>
             <span>
-              <span className="font-body text-sm font-normal text-muted">Lut </span>
+              <span className="font-body text-base font-normal text-muted">Lut </span>
               {md(lut)}
             </span>
             <span>
-              <span className="font-body text-sm font-normal text-muted">AI </span>
+              <span className="font-body text-base font-normal text-muted">AI </span>
               {md(from)}–{from.getMonth() === to.getMonth() ? to.getDate() : md(to)}
             </span>
           </li>
@@ -933,7 +1006,7 @@ function TankTiles({
             <span className="font-heading text-3xl font-semibold leading-tight tabular-nums text-ink">
               {one.straws}
             </span>
-            <span className="text-sm text-muted">
+            <span className="text-base text-muted">
               {one.lines.length} {one.lines.length === 1 ? "cane" : "canes"}
             </span>
           </button>
@@ -973,7 +1046,12 @@ function HayStrip({
           : ` · last ${hay.last.quantity} on ${md(new Date(hay.last.on))}`}
       </Sub>
       <div className="flex items-center gap-2">
-        <Button aria-label="One fewer" disabled={pending || count <= 0} onClick={() => step(-1)}>
+        <Button
+          aria-label="One fewer"
+          disabled={pending || count <= 0}
+          why={count <= 0 ? "None to take off" : undefined}
+          onClick={() => step(-1)}
+        >
           <Minus aria-hidden size={22} weight="bold" />
         </Button>
         <output
@@ -999,7 +1077,7 @@ function HayStrip({
         </Button>
       </div>
       {count === 0 ? (
-        <p id="hay-count-first" className="text-sm text-muted">
+        <p id="hay-count-first" className="text-base text-muted">
           Count the bales with + first.
         </p>
       ) : null}
@@ -1066,14 +1144,15 @@ function NoteSheet({
         className="w-full border-2 border-edge bg-panel p-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       />
       {draft.trim() === "" ? (
-        <p className="text-sm text-muted">Type a note to put it up on the board.</p>
+        <p className="text-base text-muted">Type a note to put it up on the board.</p>
       ) : pending ? (
-        <p className="text-sm text-muted">Putting it up…</p>
+        <p className="text-base text-muted">Putting it up…</p>
       ) : null}
       <div className="flex gap-3">
         <Button
           variant="primary"
           disabled={pending || draft.trim() === ""}
+          why={draft.trim() === "" ? "Type the note first" : undefined}
           onClick={() => onPut(draft)}
         >
           Put it up
@@ -1152,7 +1231,7 @@ function TankSheet({
             <li key={line.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <span className="flex min-w-0 flex-col">
                 <span className="text-density font-semibold text-ink">{line.sireName}</span>
-                <span className="text-sm text-muted">
+                <span className="text-base text-muted">
                   {[line.owner ?? "Ours", line.where].filter(Boolean).join(", ")}
                 </span>
               </span>
@@ -1194,22 +1273,14 @@ function RosterTile({ cow, onPick }: { readonly cow: BreederCow; readonly onPick
       aria-label={`${hasOwner ? `${cow.owner}, ${cow.tag}` : cow.label}: ${state.label}. Log a heat`}
       className="flex min-h-[4.5rem] w-full items-center gap-3 border-2 border-edge bg-canvas px-3 py-2 text-left text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:opacity-50"
     >
-      <EarTag
-        animal={{
-          tagNumber: cow.tag,
-          tagColor: cow.tagColor,
-          secondTag: cow.secondTag,
-          secondTagColor: cow.secondTagColor,
-        }}
-        size="md"
-      />
+      <EarTag animal={cow.tile} size="md" />
       <span className="flex min-w-0 flex-1 flex-col">
         {hasOwner ? (
           <>
             <span data-owner className="truncate text-lg font-semibold">
               {cow.owner}
             </span>
-            <span className="truncate text-sm text-muted">{cow.tag}</span>
+            <span className="truncate text-base text-muted">{cow.tag}</span>
           </>
         ) : cow.label === cow.tag ? null : (
           <span className="truncate text-lg font-semibold">{cow.label}</span>
@@ -1257,9 +1328,10 @@ function HeatSheet({
         <p className="text-density text-muted">Tap her tag.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2 border-2 border-action p-2">
+          <RowTag animal={cow.tile} />
           <span className="mr-2 flex flex-col">
             <span className="font-heading text-3xl font-semibold text-ink">{cow.label}</span>
-            <span className="text-sm text-muted">
+            <span className="text-base text-muted">
               {cow.sire === undefined ? "No bull planned" : `Planned: ${cow.sire}`}
             </span>
           </span>
@@ -1315,16 +1387,9 @@ function HeatSheet({
                               : "border-edge"
                     }`}
                   >
-                    <EarTag
-                      animal={{
-                        tagNumber: candidate.tag,
-                        tagColor: candidate.tagColor,
-                        secondTag: candidate.secondTag,
-                        secondTagColor: candidate.secondTagColor,
-                      }}
-                    />
+                    <EarTag animal={candidate.tile} />
                     {state === undefined ? null : (
-                      <span className="bg-canvas px-1 text-center text-xs font-semibold text-ink">
+                      <span className="bg-canvas px-1 text-center text-base font-semibold text-ink">
                         {state}
                       </span>
                     )}

@@ -183,19 +183,24 @@ export function EnrollForm({
 
     setBusy(true);
     setError(undefined);
-    const failure = await onSave({
-      animalId: animalId as Ulid,
-      customerId: owner === OURS ? undefined : (owner as Ulid),
-      halterColor: halter,
-      packages,
-      startDate,
-      estPickupDate: pickupDate,
-      walks,
-      dailyFeedRate: feedRate,
-      dailyServiceRate: serviceRate,
-    });
-    setBusy(false);
-    if (failure !== undefined) setError(failure);
+    try {
+      const failure = await onSave({
+        animalId: animalId as Ulid,
+        customerId: owner === OURS ? undefined : (owner as Ulid),
+        halterColor: halter,
+        packages,
+        startDate,
+        estPickupDate: pickupDate,
+        walks,
+        dailyFeedRate: feedRate,
+        dailyServiceRate: serviceRate,
+      });
+      if (failure !== undefined) setError(failure);
+    } catch {
+      setError("That did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -217,6 +222,7 @@ export function EnrollForm({
             onClick={() => void save()}
             busy={busy}
             disabled={blockedBecause !== undefined}
+            why={blockedBecause}
           >
             {editing ? "Save" : "Put her on the program"}
           </Button>

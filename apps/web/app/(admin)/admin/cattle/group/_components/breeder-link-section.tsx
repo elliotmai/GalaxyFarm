@@ -32,19 +32,28 @@ export function BreederLinkSection({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void breederLinks().then(setLinks);
+    // With no signal the list stays empty; it is not a page error.
+    void breederLinks()
+      .then(setLinks)
+      .catch(() => undefined);
   }, []);
 
   async function make() {
     setBusy(true);
-    const result = await makeBreederLink(name);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: result.error, tone: "danger" });
-      return;
+    try {
+      const result = await makeBreederLink(name);
+      if (!result.ok) {
+        show({ message: result.error, tone: "danger" });
+        return;
+      }
+      setUrl(office ? `${result.url}&to=office` : result.url);
+      // The link is made; a list that will not refresh is said as just that.
+      setLinks(await breederLinks().catch(() => links));
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    setUrl(office ? `${result.url}&to=office` : result.url);
-    setLinks(await breederLinks());
   }
 
   async function copy() {

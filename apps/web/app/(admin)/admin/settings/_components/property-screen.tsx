@@ -6,19 +6,35 @@ import { useState } from "react";
 import {
   Button,
   Card,
+  Checkbox,
   DetailList,
   EmptyState,
   Pill,
   Section,
+  Select,
   TextInput,
   useToast,
 } from "@galaxy-farm/ui";
-import { propertySchema, zoneSchema, type Property, type Ulid, type Zone } from "@galaxy-farm/core";
+import {
+  PAPER_KINDS,
+  PAPER_LABELS,
+  propertySchema,
+  stateName,
+  travelPapersOf,
+  zoneSchema,
+  type PaperKind,
+  type Property,
+  type Ulid,
+  type UsState,
+  type Zone,
+} from "@galaxy-farm/core";
 import { frostDatesFor } from "@galaxy-farm/module-garden";
 
 import { AddressLookup } from "@/app/(admin)/admin/settings/_components/address-lookup";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { STATE_OPTIONS } from "@/lib/state-options";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The place itself (spec §5.1, §7 `/admin/settings`).
@@ -58,7 +74,7 @@ export function PropertyScreen({
     actorId,
   );
 
-  if (loading) return <p className="text-muted">Loading…</p>;
+  if (loading) return <RecordsWait />;
   if (property === undefined) {
     return (
       <p className="text-sm text-danger">
@@ -79,6 +95,8 @@ export function PropertyScreen({
       </Section>
 
       <GrowingZone property={property} api={api} />
+
+      <StateLine property={property} api={api} />
 
       <OfflineBackground property={property} api={api} />
 
@@ -233,7 +251,7 @@ function GrowingZone({
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" busy={busy} disabled={!dirty}>
+            <Button type="submit" busy={busy} disabled={!dirty} why={"Nothing changed yet"}>
               Save growing season
             </Button>
             {dirty ? null : <span className="text-sm text-muted">Change a date to save it.</span>}
@@ -244,6 +262,133 @@ function GrowingZone({
                   // crud-guard: allow-unconfirmed — drops an unsaved edit in a
                   // form, nothing persisted
                   setDirty(false);
+                  setError(undefined);
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+          </div>
+        </form>
+      </Card>
+    </Section>
+  );
+}
+
+/**
+ * The farm's own state, and what its vet wants an animal to carry before she
+ * leaves it (CATTLE-R9, CATTLE-R31; the owner, 2026-12-10: "the vet's list,
+ * stored once per farm").
+ *
+ * A show or a sale in any other state is a trip across a state line. This is
+ * the list that trip is checked against, on the show and on the sale: an
+ * official eartag where the federal rule asks for one, and whatever is ticked
+ * here. It warns and never refuses, because the state she is going to has the
+ * last word and this is one farm's standing answer, not that state's rule.
+ */
+function StateLine({
+  property,
+  api,
+}: {
+  readonly property: Property;
+  readonly api: ReturnType<typeof useMutations<Property>>;
+}) {
+  const { show } = useToast();
+  // Each half is held only once somebody changes it, and the stored value
+  // shows until then: a state the address lookup writes while the list is
+  // being ticked still lands, and is not put back by saving the list.
+  const [edit, setEdit] = useState<
+    { readonly state?: string; readonly papers?: readonly PaperKind[] } | undefined
+  >();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const state = edit?.state ?? property.state ?? "";
+  const papers = edit?.papers ?? travelPapersOf(property);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+    setBusy(true);
+    try {
+      const result = await api.update(property.id, {
+        state: state === "" ? undefined : (state as UsState),
+        travelPapers: PAPER_KINDS.filter((kind) => papers.includes(kind)),
+      } as Partial<Property>);
+      if (!result.ok) {
+        setError("Could not save that.");
+        return;
+      }
+      setEdit(undefined);
+      show({ message: "Saved", tone: "success" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section
+      title="Crossing a state line"
+      description="A show or a sale in another state asks for papers. This is what each animal is checked for before she goes."
+    >
+      <Card>
+        <form onSubmit={(event) => void save(event)} className="flex flex-col gap-density">
+          <Select
+            label="The farm's state"
+            hint="Filled in from the address. Anywhere else is out of state."
+            value={state}
+            onChange={(event) => setEdit({ ...edit, state: event.target.value })}
+            placeholder="Not set"
+            placeholderChoosable
+            options={STATE_OPTIONS}
+          />
+          <fieldset className="flex flex-col gap-2">
+            <legend className="pb-1 text-density font-semibold text-ink">
+              What she carries to leave{state === "" ? " the state" : ` ${stateName(state)}`}
+            </legend>
+            <p className="text-sm text-muted">
+              Your vet&rsquo;s list. An official eartag is checked as well, for anything shown and
+              for intact cattle 18 months or older.
+            </p>
+            {PAPER_KINDS.map((kind) => (
+              <Checkbox
+                key={kind}
+                label={PAPER_LABELS[kind]}
+                checked={papers.includes(kind)}
+                onChange={(event) =>
+                  setEdit({
+                    ...edit,
+                    papers: event.target.checked
+                      ? [...papers, kind]
+                      : papers.filter((entry) => entry !== kind),
+                  })
+                }
+              />
+            ))}
+          </fieldset>
+          {error === undefined ? null : (
+            <p role="alert" className="text-sm font-semibold text-danger">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="submit"
+              busy={busy}
+              disabled={edit === undefined}
+              why={"Nothing changed yet"}
+            >
+              Save state and papers
+            </Button>
+            {edit === undefined ? (
+              <span className="text-sm text-muted">Change something to save it.</span>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  // crud-guard: allow-unconfirmed — drops an unsaved edit in a
+                  // form, nothing persisted
+                  setEdit(undefined);
                   setError(undefined);
                 }}
               >
@@ -352,7 +497,7 @@ function Identity({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" busy={busy} disabled={!dirty}>
+            <Button type="submit" busy={busy} disabled={!dirty} why={"Nothing changed yet"}>
               Save
             </Button>
             {dirty ? null : <span className="text-sm text-muted">Change a field to save it.</span>}
@@ -486,7 +631,12 @@ function OfflineBackground({
             ))}
           </div>
 
-          <Button type="submit" busy={busy} disabled={draft === undefined}>
+          <Button
+            type="submit"
+            busy={busy}
+            disabled={draft === undefined}
+            why={"Nothing changed yet"}
+          >
             {/* Named, not a bare "Save": this screen has three forms on it and
                 a column of identical buttons says nothing about which one. */}
             Save offline aerial

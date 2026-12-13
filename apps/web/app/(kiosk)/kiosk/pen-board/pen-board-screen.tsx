@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import { Button, Card, Modal, PageBody, SafetyBadge, useToast } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  Button,
+  Card,
+  Modal,
+  PageBody,
+  SafetyBadge,
+  faceOf,
+  useToast,
+} from "@galaxy-farm/ui";
 import {
   effectiveSafetyLevel,
   isOnFarm,
@@ -21,10 +30,11 @@ import {
   KioskHeader,
   KioskQuiet,
 } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
-import { moveKioskAnimal } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /** What the board calls a pen. Pastures and stalls count; areas, buildings and coops do not (Eli, 2026-12-10). */
 const PEN_TYPES: readonly ZoneType[] = ["pen", "pasture", "stall"];
@@ -52,6 +62,19 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const [moving, setMoving] = useState<Animal | undefined>();
   /** Where each tapped animal is drawn until the store agrees. */
   const [moved, setMoved] = useState<ReadonlyMap<Ulid, Ulid>>(new Map());
+  const { kept, send } = useKeptTaps();
+  /**
+   * Where each animal is drawn: a move still waiting to send (no signal), then
+   * anything tapped since. A screen that restarts keeps the first.
+   */
+  const drawn = useMemo(() => {
+    const next = new Map<Ulid, Ulid>();
+    for (const [id, to] of keptShows(kept, "move")) {
+      if (typeof to === "string") next.set(id as Ulid, to as Ulid);
+    }
+    for (const [id, to] of moved) next.set(id, to);
+    return next;
+  }, [kept, moved]);
 
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
@@ -112,8 +135,8 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
     .map(({ zone, occupants }) => ({
       zone,
       occupants: [
-        ...occupants.filter((animal) => (moved.get(animal.id) ?? zone.id) === zone.id),
-        ...[...moved]
+        ...occupants.filter((animal) => (drawn.get(animal.id) ?? zone.id) === zone.id),
+        ...[...drawn]
           .filter(([id, to]) => to === zone.id && !occupants.some((animal) => animal.id === id))
           .map(([id]) => animalsById.get(id))
           .filter((animal): animal is Animal => animal !== undefined),
@@ -134,16 +157,35 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
     });
 
     startTransition(async () => {
-      const result = await moveKioskAnimal({ animalId: animal.id, zoneId: to.id });
+      const result = await send(
+        "move",
+        { animalId: animal.id, zoneId: to.id },
+        { [animal.id]: to.id },
+      );
       if (!result.ok) {
-        // Put her back where the store has her, and say why.
+        // Put her back where the store has her, and say why. Not if she has
+        // been tapped somewhere else since: that move is still on its way.
         setMoved((current) => {
+          if (current.get(animal.id) !== to.id) return current;
           const next = new Map(current);
           // crud-guard: allow-unconfirmed — drops a render-local note, nothing persisted
           next.delete(animal.id);
           return next;
         });
         show({ message: `${label(animal)} was not moved. ${result.error}`, tone: "danger" });
+        return;
+      }
+      // Kept with no signal: said under the move's own toast, which keeps its Undo.
+      if ("kept" in result) {
+        // The kept tap draws her from here, so a refusal later puts her back.
+        setMoved((current) => {
+          if (current.get(animal.id) !== to.id) return current;
+          const next = new Map(current);
+          // crud-guard: allow-unconfirmed — hands the drawing to the kept tap
+          next.delete(animal.id);
+          return next;
+        });
+        show({ message: KEPT_NOTE });
         return;
       }
       // The action wrote to Postgres, not to this device's store (spec §4.3):
@@ -161,7 +203,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {zonesLoading || store === undefined ? (
-        <p className="text-muted">Loading…</p>
+        <RecordsWait />
       ) : pens.length === 0 && caughtUp === false ? (
         <KioskFetching what="the pens" />
       ) : pens.length === 0 ? (
@@ -200,9 +242,10 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
                         <button
                           type="button"
                           onClick={() => setMoving(animal)}
-                          className="min-h-target w-full rounded-density border border-edge px-3 text-left text-density text-ink hover:border-action"
+                          className="flex min-h-target w-full items-center gap-3 rounded-density border border-edge px-2 py-1 text-left text-density text-ink hover:border-action"
                         >
-                          {label(animal)}
+                          <AnimalFace {...faceOf(animal, label(animal))} size="sm" />
+                          <span className="min-w-0">{label(animal)}</span>
                         </button>
                       </li>
                     ))}

@@ -33,6 +33,7 @@ import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
 import { cattleFeedingKeys, collapseFeedingRounds } from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Chores — today, and the templates behind it (spec §6, §7).
@@ -196,7 +197,7 @@ function ChoresScreenBody({
             >
               <CaretLeft aria-hidden size={18} weight="bold" />
             </Button>
-            <Button onClick={() => setOffset(0)} disabled={offset === 0}>
+            <Button onClick={() => setOffset(0)} disabled={offset === 0} why={"Already on today"}>
               Today
             </Button>
             <Button aria-label="Next day" onClick={() => setOffset(offset + 1)} disabled={loading}>
@@ -222,7 +223,7 @@ function ChoresScreenBody({
           <div className="pt-density">
             {active === "today" ? (
               loading ? (
-                <p className="text-muted">Loading the day…</p>
+                <RecordsWait label="Loading the day…" />
               ) : (
                 <>
                   <DaySheet
@@ -250,7 +251,7 @@ function ChoresScreenBody({
                             <li key={task.id}>
                               <button
                                 type="button"
-                                className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-raised"
+                                className="flex min-h-target w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-raised"
                                 onClick={() => setOffset(days)}
                               >
                                 <span>{task.title}</span>

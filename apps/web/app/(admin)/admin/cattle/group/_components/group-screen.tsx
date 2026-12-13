@@ -2,7 +2,7 @@
 
 import { DotsThree } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   Button,
@@ -24,6 +24,7 @@ import { GroupPanel } from "./group-panel";
 import { HeatsPanel } from "./heats-panel";
 import { TodayPanel } from "./today-panel";
 import { useGroup } from "./use-group";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The breeding group: who is in it, what needs doing to them today, and who
@@ -94,7 +95,7 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         />
 
         {api.loading ? (
-          <p className="text-muted">Looking…</p>
+          <RecordsWait />
         ) : group === undefined || facts === undefined ? (
           <EmptyState
             title="No breeding group yet"
@@ -211,20 +212,32 @@ function NewGroup({
   const [name, setName] = useState(`${start.toLocaleDateString("en-US", { month: "long" })} group`);
   const [startsOn, setStartsOn] = useState(toDateInput(start));
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const day = fromDateInput(startsOn);
     if (day === undefined || name.trim() === "") return;
+    saving.current = true;
     setBusy(true);
-    const result = await create({ name: name.trim(), startsOn: day });
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: "Could not start the group", tone: "danger" });
-      return;
+    try {
+      const result = await create({ name: name.trim(), startsOn: day });
+      if (!result.ok) {
+        show({ message: "Could not start the group", tone: "danger" });
+        return;
+      }
+      show({ message: `${result.value.name} started`, tone: "success" });
+      onDone(result.value.id);
+    } catch {
+      show({
+        message: "Could not start the group. Check the signal and try again.",
+        tone: "danger",
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    show({ message: `${result.value.name} started`, tone: "success" });
-    onDone(result.value.id);
   }
 
   return (

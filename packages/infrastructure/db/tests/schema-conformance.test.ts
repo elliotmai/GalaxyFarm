@@ -31,6 +31,7 @@ import {
   externalAnimalSchema,
   geneticGoalSchema,
   fertilityTestSchema,
+  flushRecordSchema,
   healthRecordSchema,
   heatRecordSchema,
   breedingGroupSchema,
@@ -48,6 +49,7 @@ import {
   qbImportRowSchema,
   groupInvoiceSchema,
   syncProtocolSchema,
+  tankReadingSchema,
   weightRecordSchema,
 } from "@galaxy-farm/module-cattle";
 
@@ -90,6 +92,7 @@ import {
   eggLogSchema,
   flockAdjustmentSchema,
   flockSchema,
+  meatBatchSchema,
 } from "@galaxy-farm/module-poultry";
 
 import {
@@ -144,6 +147,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   showEntries: showEntrySchema,
   medInventory: medInventorySchema,
   semenInventory: semenInventorySchema,
+  tankReadings: tankReadingSchema,
   semenOrders: semenOrderSchema,
   invoiceDrafts: groupInvoiceSchema,
   qbCustomerLinks: qbCustomerLinkSchema,
@@ -158,6 +162,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   plannedMatings: plannedMatingSchema,
   zoneAssignments: zoneAssignmentSchema,
   fertilityTests: fertilityTestSchema,
+  flushRecords: flushRecordSchema,
   feedTypes: feedTypeSchema,
   feedPurchases: feedPurchaseSchema,
   feedConsumption: feedConsumptionSchema,
@@ -166,6 +171,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodTypeAny>> = {
   flockAdjustments: flockAdjustmentSchema,
   eggLogs: eggLogSchema,
   eggDispositions: eggDispositionSchema,
+  meatBatches: meatBatchSchema,
   equipment: equipmentSchema,
   meterReadings: meterReadingSchema,
   maintenanceRules: maintenanceRuleSchema,

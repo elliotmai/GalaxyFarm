@@ -56,6 +56,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import { amountWords } from "@/lib/feed-lines";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What the cattle get fed (spec §5.1, §5.3, issue #18).
@@ -216,12 +217,12 @@ export function CattleFeedScreen({
           href="/admin/feed#view=plan"
           className="inline-flex min-h-target items-center self-start text-sm font-medium text-action underline-offset-2 hover:underline"
         >
-          All species: Farm › Feed › Plan
+          All species: Places › Feed › Plan
         </Link>
 
         {view === "plans" ? (
           loading ? (
-            <p className="text-muted">Looking…</p>
+            <RecordsWait />
           ) : plans.length === 0 ? (
             <EmptyState
               title="Nothing planned"

@@ -52,7 +52,7 @@ export function settingsRowsFor(access: SettingsRowAccess): readonly Row[] {
           {
             href: "/admin/settings/devices",
             title: "Kiosk devices",
-            detail: "The barn screens paired to this farm, and the kiosk PIN",
+            detail: "The barn screens paired to this farm",
           },
         ]
       : []),

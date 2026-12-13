@@ -21,6 +21,7 @@ import {
   eggTotalsByPeriod,
   eggsOnHand,
   layRate,
+  soundEggs,
   type EggDisposition,
   type EggLog,
 } from "../src/domain/eggs.js";
@@ -271,6 +272,14 @@ describe("eggsOnHand", () => {
   it("goes negative rather than hiding a disagreement behind a zero", () => {
     expect(eggsOnHand([], [disposition()], AT)).toBe(-12);
   });
+
+  it("leaves the cracked eggs out and keeps the dirty ones in (POULTRY-R2)", () => {
+    // The owner's rule: a cracked egg never reaches the kitchen, a dirty one
+    // is washed and does.
+    const logs = [log({ id: id(48), total: 24, cracked: 3, dirty: 5 })];
+    expect(eggsOnHand(logs, [], AT)).toBe(21);
+    expect(eggsOnHand(logs, [disposition()], AT)).toBe(9);
+  });
 });
 
 describe("dispositionTotals", () => {
@@ -410,5 +419,64 @@ describe("headCountShortfall", () => {
   it("reports the day and the count it fell to", () => {
     const short = adjustment({ reason: "died", quantity: 20 });
     expect(headCountShortfall(flock, [short])).toEqual({ on: short.occurredOn, count: -2 });
+  });
+});
+
+describe("egg condition (POULTRY-R2, R13)", () => {
+  it("accepts a collection with cracked and dirty counts, and one with neither", () => {
+    expect(eggLogSchema.safeParse(log({ cracked: 2, dirty: 4 })).success).toBe(true);
+    expect(eggLogSchema.safeParse(log()).success).toBe(true);
+  });
+
+  it("lets one egg be both, so the two are not summed against the total", () => {
+    expect(eggLogSchema.safeParse(log({ total: 6, cracked: 4, dirty: 5 })).success).toBe(true);
+  });
+
+  it("refuses more cracked or more dirty eggs than were collected, naming the field", () => {
+    const cracked = eggLogSchema.safeParse(log({ total: 6, cracked: 7 }));
+    expect(cracked.success).toBe(false);
+    expect(cracked.error?.issues[0]?.path).toEqual(["cracked"]);
+
+    const dirty = eggLogSchema.safeParse(log({ total: 6, dirty: 7 }));
+    expect(dirty.success).toBe(false);
+    expect(dirty.error?.issues[0]?.path).toEqual(["dirty"]);
+  });
+
+  it("refuses a count that is not a whole number of eggs", () => {
+    expect(eggLogSchema.safeParse(log({ cracked: 1.5 })).success).toBe(false);
+    expect(eggLogSchema.safeParse(log({ dirty: -1 })).success).toBe(false);
+  });
+
+  it("counts the sound eggs of a collection, never below zero", () => {
+    expect(soundEggs({ total: 12, cracked: 2 })).toBe(10);
+    expect(soundEggs({ total: 12, cracked: undefined })).toBe(12);
+    expect(soundEggs({ total: 2, cracked: 5 })).toBe(0);
+  });
+
+  it("keeps the lay figures on every egg laid, cracked or not", () => {
+    const logs = [log({ id: id(49), total: 12, cracked: 4 })];
+    expect(eggTotalsByPeriod(logs, "day").get("2026-08-10")).toBe(12);
+  });
+
+  it("carries graded and washed on eggs that leave, and neither when nobody said", () => {
+    const sold = {
+      id: id(32),
+      ...base,
+      disposedOn: AT,
+      quantity: 12,
+      kind: "sold" as const,
+      price: fromDollars(4),
+      graded: false,
+      washed: true,
+    };
+    const parsed = eggDispositionSchema.safeParse(sold);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.graded).toBe(false);
+    expect(parsed.data?.washed).toBe(true);
+
+    const { graded: _graded, washed: _washed, ...unsaid } = sold;
+    const blank = eggDispositionSchema.safeParse(unsaid);
+    expect(blank.data?.graded).toBeUndefined();
+    expect(blank.data?.washed).toBeUndefined();
   });
 });

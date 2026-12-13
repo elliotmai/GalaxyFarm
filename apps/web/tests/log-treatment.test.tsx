@@ -43,7 +43,7 @@ const COW = {
   status: "active",
 } as Animal;
 
-function open() {
+function open(animals: readonly Animal[] = [COW]) {
   const saved: string[] = [];
   render(
     <TreatmentDetails
@@ -51,7 +51,7 @@ function open() {
       actorId={"01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid}
       kind="treatment"
       onKind={() => {}}
-      animals={[COW]}
+      animals={animals}
       onSaved={(summary) => saved.push(summary.headline)}
     />,
   );
@@ -106,6 +106,35 @@ describe("a treatment", () => {
       dose: { amount: 5, unit: "cc" },
     });
     expect(saved).toEqual(["Saved for 1 animal"]);
+  });
+});
+
+describe("a pet's treatment from the Log (PETS-R8)", () => {
+  const DOG = {
+    ...COW,
+    id: "01ARZ3NDEKTSV4RRFFQ69G5C02" as Ulid,
+    species: "dog",
+    name: "Test Dog",
+  } as Animal;
+
+  it("asks nothing about withdrawal and never says clear for sale", async () => {
+    const user = userEvent.setup();
+    open([DOG]);
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.queryByLabelText(/^Withdrawal/)).toBeNull();
+    expect(screen.queryByText(/withdrawal|clear for sale/i)).toBeNull();
+
+    await user.type(screen.getByLabelText(/^Product/), "Test Ointment");
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(created[0]).toMatchObject({ animalId: DOG.id, product: "Test Ointment" });
+    expect(created[0]?.["withdrawalDays"]).toBeUndefined();
+  });
+
+  it("still asks when a cow is in the run", async () => {
+    const user = userEvent.setup();
+    open([DOG, COW]);
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.getByLabelText(/^Withdrawal/)).toBeTruthy();
   });
 });
 
@@ -194,5 +223,54 @@ describe("a treatment's first screen (audit B10)", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByLabelText("Withdrawal (days)")).toBeInTheDocument();
+  });
+});
+
+describe("the lot on a treatment (CATTLE-R7)", () => {
+  const bottle = {
+    id: "01ARZ3NDEKTSV4RRFFQ69G5M07" as Ulid,
+    propertyId: PROPERTY,
+    product: "Draxxin",
+    onHand: { amount: 100, unit: "ml" },
+    lotNumber: "B7781",
+    defaultWithdrawalDays: 18,
+  };
+
+  it("is copied off the bottle from the fridge and saved on every animal's record", async () => {
+    const user = userEvent.setup();
+    stored.records = { medInventory: [bottle] };
+    open();
+
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    await user.selectOptions(screen.getByLabelText("From the fridge"), bottle.id);
+    expect(screen.getByLabelText(/^Lot/)).toHaveValue("B7781");
+
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(created[0]).toMatchObject({ product: "Draxxin", lotNumber: "B7781" });
+  });
+
+  it("can be typed for a bottle that is not in the fridge, and is left off when blank", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.type(screen.getByLabelText(/^Product/), "Pyrantel");
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(created[0]?.["lotNumber"]).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    await user.type(screen.getByLabelText(/^Lot/), "L-42");
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(created[1]?.["lotNumber"]).toBe("L-42");
+  });
+
+  it("does not carry last time's lot onto a bottle that has none", async () => {
+    stored.records = {
+      healthRecords: [given("Pyrantel", "2026-11-20", { lotNumber: "OLD-1" })],
+    };
+    const user = userEvent.setup();
+    open();
+
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.getByLabelText(/^Lot/)).toHaveValue("");
   });
 });

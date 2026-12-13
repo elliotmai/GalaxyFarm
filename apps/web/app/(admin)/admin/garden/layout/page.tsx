@@ -4,7 +4,7 @@ import { GardenLayoutScreen } from "@/app/(admin)/admin/garden/layout/_component
 import { currentActor } from "@/lib/auth";
 import { AfterMount } from "@/lib/device-clock";
 
-export const metadata = { title: "Garden Layout" };
+export const metadata = { title: "Garden: Layout" };
 
 /**
  * The layout designer (§5.5, §8, issue #33).

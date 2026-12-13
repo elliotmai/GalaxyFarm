@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { SEMEN_SOURCES, type SemenSource } from "@galaxy-farm/module-cattle";
-import { Button, Select, TextInput, useToast } from "@galaxy-farm/ui";
+import { AnimalFace, Button, Select, TextInput, faceOf, useToast } from "@galaxy-farm/ui";
 
 import { changeSire } from "@/app/(account)/account/animals/_actions";
 import type { CustomerCowPlan } from "@/lib/account-store";
@@ -27,8 +27,9 @@ export function SireForm({ plan }: { readonly plan: CustomerCowPlan }) {
 
   if (plan.bred || !open) {
     return (
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-density text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AnimalFace {...faceOf(plan.mark, plan.tag)} size="sm" />
+        <span className="min-w-0 flex-1 text-density text-ink">
           <span className="font-semibold tabular-nums">{plan.tag}</span>
           {plan.calfTag === undefined ? null : (
             <span className="text-muted"> · calf {plan.calfTag}</span>
@@ -71,7 +72,10 @@ export function SireForm({ plan }: { readonly plan: CustomerCowPlan }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-density border border-rule p-3">
-      <p className="font-semibold tabular-nums text-ink">{plan.tag}</p>
+      <p className="flex items-center gap-2 font-semibold tabular-nums text-ink">
+        <AnimalFace {...faceOf(plan.mark, plan.tag)} size="sm" />
+        {plan.tag}
+      </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <TextInput label="Sire" value={sire} onChange={(event) => setSire(event.target.value)} />
         <Select

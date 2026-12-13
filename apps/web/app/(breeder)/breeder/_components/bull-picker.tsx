@@ -8,6 +8,18 @@ import { Button } from "@galaxy-farm/ui";
 import type { BreederCow, BreederStraw } from "@/lib/breeder-store";
 
 /**
+ * Her bull plan as it stands, in the shape `planBull` takes: what the Undo on
+ * a new plan writes back. Undefined when the plan only names a sire that is
+ * not in our tank, because this page has no way to write that name back.
+ */
+export function planBefore(
+  cow: Pick<BreederCow, "sire" | "strawId">,
+): { readonly strawId?: string } | undefined {
+  if (cow.strawId !== undefined) return { strawId: cow.strawId };
+  return cow.sire === undefined ? {} : undefined;
+}
+
+/**
  * Picking her bull, for breeding her now or planning ahead. Big rows to tap,
  * the planned bull first, and only the canes she can have: ours, and her own
  * owner's. A note is there for whatever does not fit, and never required.

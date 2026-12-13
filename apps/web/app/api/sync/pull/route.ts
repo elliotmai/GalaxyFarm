@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
-import type { Ulid } from "@galaxy-farm/core";
+import { can, type Ulid } from "@galaxy-farm/core";
 import { pullSince, retryOnDroppedConnection, syncedEntities } from "@galaxy-farm/infra-db";
 
 import { syncErrorResponse } from "@/lib/api-errors";
 import { currentActor } from "@/lib/auth";
-import { currentStamp } from "@/lib/change-stamp";
+import { currentStamp, SETTLE_MS, stampSettled } from "@/lib/change-stamp";
 import { database } from "@/lib/credential-store";
 import { isDeviceLive } from "@/lib/device-store";
 import { reviveCursors } from "@/lib/sync-payload";
@@ -31,10 +31,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
-  // A customer's device holds only their own animals, which is a different
-  // query than "everything on the property" — until /account is built, they
-  // get nothing rather than everything.
-  if (actor.role === "customer") {
+  // A pull is scoped to a property, not to a capability, so it is for the
+  // roles that may read the whole record. A customer's device holds only their
+  // own animals and a housesitter reads the care guide from the server
+  // (lib/sitter-store.ts): both get nothing here rather than everything, and a
+  // housesitter's stops with their window.
+  if (!can(actor, "records.read", new Date())) {
     return NextResponse.json({ pages: [] });
   }
 
@@ -80,17 +82,20 @@ export async function POST(request: Request) {
     // Inside the try along with the pull itself: this is a database query
     // too, and outside it a dropped connection escaped as a bare 500 with no
     // body — the "responded 500" a barn screen showed after sitting idle.
+    const now = Date.now();
     const pages = await retryOnDroppedConnection(() =>
       pullSince(database(), {
         propertyId: actor.propertyId,
         cursors: body.cursors,
+        settledBefore: new Date(now - SETTLE_MS),
         // An unrecognized entity is skipped rather than refused, so a device on
         // an older build still syncs everything else it knows about.
         entities: body.entities ?? syncedEntities(),
       }),
     );
 
-    return NextResponse.json({ pages, ...(stamp === undefined ? {} : { stamp }) });
+    const settled = stamp !== undefined && stampSettled(stamp, now);
+    return NextResponse.json({ pages, ...(settled ? { stamp } : {}) });
   } catch (error) {
     // Never a bare 500. A device whose sync is failing keeps working from its
     // local store, so nobody finds out unless the response says so.

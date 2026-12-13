@@ -2,9 +2,10 @@
 
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { buttonClass, type ButtonVariant } from "./button-styles.js";
+import { useOptionalToast } from "./toast.js";
 
 /**
  * The button (spec §8).
@@ -25,6 +26,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly block?: boolean;
   /** Shown in place of the label while an action is in flight. */
   readonly busy?: boolean;
+  /**
+   * Why it is disabled, said whenever `disabled` is true (AI-R25). The
+   * button then stays in reach — hover shows the reason, a screen reader
+   * reads it — and the press does nothing.
+   */
+  readonly why?: string | undefined;
   readonly children?: ReactNode;
 }
 
@@ -33,12 +40,53 @@ export function Button({
   block = false,
   busy = false,
   disabled,
+  why,
   className,
   children,
   type = "button",
   onClick,
   ...rest
 }: ButtonProps) {
+  const reasonId = useId();
+  // A phone has no hover: a tap on a button that is off says why, in words —
+  // in a toast where there is one, so nothing in a tight row is pushed aside.
+  const toast = useOptionalToast();
+  const [told, setTold] = useState(false);
+  const blocked = (disabled ?? false) && why !== undefined && why !== "";
+  // Said for this spell of being off only: once on again, the next spell starts quiet.
+  if (!blocked && told) setTold(false);
+  if (blocked) {
+    const describedBy = rest["aria-describedby"];
+    return (
+      <>
+        <button
+          type={type}
+          // The look of `disabled:`, which an aria-disabled button does not match.
+          className={buttonClass(variant, {
+            block,
+            className: `cursor-not-allowed opacity-50 ${className ?? ""}`.trim(),
+          })}
+          title={why}
+          {...rest}
+          aria-disabled
+          aria-describedby={describedBy === undefined ? reasonId : `${describedBy} ${reasonId}`}
+          // A disabled submit must not submit: `aria-disabled` alone would.
+          onClick={(event) => {
+            event.preventDefault();
+            // A toast paints under an open dialog, so inside one the reason is said in place.
+            if (toast === undefined || event.currentTarget.closest("dialog") !== null)
+              setTold(true);
+            else toast.show({ message: why ?? "", key: "why-off" });
+          }}
+        >
+          {children}
+        </button>
+        <span id={reasonId} className={told ? "self-center text-sm text-muted" : "sr-only"}>
+          {why}
+        </span>
+      </>
+    );
+  }
   return (
     <button
       // Defaulting to "button": a bare <button> inside a form submits it, and

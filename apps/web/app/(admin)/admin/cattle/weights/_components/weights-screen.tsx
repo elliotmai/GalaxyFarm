@@ -22,6 +22,7 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  faceOf,
 } from "@galaxy-farm/ui";
 import { type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -36,7 +37,10 @@ import {
   largeWeightDrop,
   weightBefore,
   type WeightRecord,
+  type CalvingRecord,
+  type CattleProfile,
 } from "@galaxy-farm/module-cattle";
+import { adjustedWeightOf, weaningWords } from "@/lib/adjusted-weight";
 
 import {
   Chip,
@@ -82,6 +86,8 @@ export function WeightsScreen({
   const query = { propertyId };
   const { records: animals } = useRecords<Animal>("animals", query);
   const { records: weights, loading } = useRecords<WeightRecord>("weightRecords", query);
+  const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", query);
+  const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   // Our cattle by name; a customer's by her owner's last name ("Waller 52"),
   // the same labeler the pens and the herd use (decisions 68 and 71).
   const label = useAnimalLabel(propertyId);
@@ -123,8 +129,15 @@ export function WeightsScreen({
           latest,
           birth,
           adg: lifetimeGain(weights, animalId),
-          // Unadjusted, and said so everywhere it is shown. The age-of-dam and
-          // sex adjustment factors are a future enhancement per §5.2.
+          adjusted:
+            birth === undefined || weaning === undefined || byId.get(animalId) === undefined
+              ? undefined
+              : adjustedWeightOf(byId.get(animalId) as Animal, birth, weaning, {
+                  animals,
+                  profiles,
+                  calvings,
+                }),
+          // Unadjusted, and said so everywhere it is shown, beside the adjusted.
           w205:
             birth === undefined || weaning === undefined
               ? undefined
@@ -138,7 +151,7 @@ export function WeightsScreen({
       .sort(
         (left, right) => (right.latest?.date.getTime() ?? 0) - (left.latest?.date.getTime() ?? 0),
       );
-  }, [weights, byId]);
+  }, [weights, byId, animals, profiles, calvings]);
 
   async function remove(record: WeightRecord) {
     const animal = byId.get(record.animalId);
@@ -259,24 +272,14 @@ export function WeightsScreen({
                   `last ${formatDate(row.latest?.date)}`,
                   row.adg !== undefined && `${row.adg.toFixed(2)} lb/d lifetime`,
                   row.recent !== undefined && `${row.recent.toFixed(2)} since last`,
-                  // Unadjusted, and said so everywhere it is shown.
-                  row.w205 !== undefined && `205 d ${Math.round(row.w205)} lb unadj.`,
+                  // Both, labeled (CATTLE-R10).
+                  row.w205 !== undefined &&
+                    row.adjusted !== undefined &&
+                    weaningWords(row.w205, row.adjusted),
                 );
                 const content = (
                   <AnimalRow
-                    face={{
-                      name: title,
-                      ...(row.animal?.color === undefined ? {} : { coat: row.animal.color }),
-                      ...(row.animal?.tagNumber === undefined
-                        ? {}
-                        : {
-                            tag: {
-                              number: row.animal.tagNumber,
-                              color: row.animal.tagColor,
-                            },
-                          }),
-                      size: "sm",
-                    }}
+                    face={{ ...faceOf(row.animal, title), size: "sm" }}
                     title={title}
                     sub={line}
                     chip={<Weight lb={row.latest?.weightLb} />}
@@ -307,6 +310,7 @@ export function WeightsScreen({
               return (
                 <Row
                   key={record.id}
+                  face={faceOf(animal, name)}
                   title={name}
                   href={animal === undefined ? undefined : animalHref(animal)}
                   line={facts(formatDate(record.date), record.context)}
@@ -358,13 +362,16 @@ function TrashIcon() {
  * and the weight cleared: weighing goes down a line of calves in a chute, and
  * the next one is the same form again.
  */
-function AddWeight({
+export function AddWeight({
   cattle,
   weights,
   label,
   api,
   onClose,
+  preset,
 }: {
+  /** Opened from one animal's page: she is already chosen. */
+  readonly preset?: Ulid | undefined;
   /** The herd, already narrowed to cattle — never the whole menagerie. */
   readonly cattle: readonly Animal[];
   readonly label: AnimalLabel;
@@ -377,7 +384,7 @@ function AddWeight({
   // The save button is in the panel's footer and names this form, so Enter in
   // the weight field and the button are the same submit.
   const formId = useId();
-  const [animalId, setAnimalId] = useState("");
+  const [animalId, setAnimalId] = useState<string>(preset ?? "");
   const [weight, setWeight] = useState("");
   const [context, setContext] = useState<WeightContext>("other");
   const [date, setDate] = useState(() => todayInput());

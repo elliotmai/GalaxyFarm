@@ -6,7 +6,9 @@ import {
   drainableNow,
   isServerError,
   isStuck,
+  PURGES_ENTITY,
   type FieldValue,
+  type PurgeNote,
 } from "@galaxy-farm/core";
 import type {
   AuditEntry,
@@ -38,6 +40,11 @@ import { type OutboxEntry, type OutboxOperation, type OutboxStore } from "./outb
  * than holding this one open indefinitely.
  */
 const MAX_PULL_ROUNDS = 20;
+
+/** The fewest entries a push sends once it has backed off. */
+const MIN_BATCH = 5;
+/** A push that took longer than this sends half as many next time (audit J9). */
+const SLOW_PUSH_MS = 10_000;
 
 export interface SyncEngineOptions<T extends BaseRecord> {
   readonly outbox: OutboxStore;
@@ -84,7 +91,30 @@ export class SyncEngine<T extends BaseRecord> {
   private transportFailures = 0;
   private lastFailureAt: Date | undefined;
 
-  constructor(private readonly options: SyncEngineOptions<T>) {}
+  /**
+   * How many entries the next push sends (audit J9). A long backlog in one
+   * request can outlast the host's time limit: the server applies it, the
+   * device never hears, and sends the same batch again. So a slow or failed
+   * push halves the next one, down to MIN_BATCH, and a quick one doubles it
+   * back up to the configured size.
+   */
+  private batch: number;
+
+  constructor(private readonly options: SyncEngineOptions<T>) {
+    this.batch = options.batchSize ?? 50;
+  }
+
+  /** The size the next push will send, for tests and the sync status. */
+  nextBatchSize(): number {
+    return this.batch;
+  }
+
+  private resize(slowOrFailed: boolean): void {
+    const most = this.options.batchSize ?? 50;
+    this.batch = slowOrFailed
+      ? Math.max(Math.min(MIN_BATCH, most), Math.floor(this.batch / 2))
+      : Math.min(most, this.batch * 2);
+  }
 
   /**
    * Record a local mutation.
@@ -161,10 +191,7 @@ export class SyncEngine<T extends BaseRecord> {
     // edit behind them invisible to this method, and the count on screen goes
     // up forever while nothing is ever sent. That is exactly what happened.
     const queued = await this.options.outbox.pending();
-    const ready = drainableNow(queued, now, this.lastAttemptAt).slice(
-      0,
-      this.options.batchSize ?? 50,
-    );
+    const ready = drainableNow(queued, now, this.lastAttemptAt).slice(0, this.batch);
 
     if (ready.length === 0) {
       return { pushed: 0, rejected: 0, audit: [], offline: false };
@@ -186,6 +213,7 @@ export class SyncEngine<T extends BaseRecord> {
       // whole outbox eight minutes into a server being down.
       for (const entry of ready) await this.options.outbox.defer(entry.id, reason);
 
+      this.resize(true);
       this.transportFailures += 1;
       this.lastFailureAt = now;
 
@@ -196,6 +224,7 @@ export class SyncEngine<T extends BaseRecord> {
 
     // Reached the server: the connection backoff resets whatever the server
     // then had to say about individual entries.
+    this.resize(this.options.clock.now().getTime() - now.getTime() > SLOW_PUSH_MS);
     this.transportFailures = 0;
     this.lastFailureAt = undefined;
 
@@ -227,16 +256,22 @@ export class SyncEngine<T extends BaseRecord> {
     /** Set when the rounds ran out with the server still holding more for this device. */
     readonly more?: true;
   }> {
-    const entities = [...this.options.repositories.keys()];
-    if (entities.length === 0) return { pulled: 0, offline: false };
+    if (this.options.repositories.size === 0) return { pulled: 0, offline: false };
+    // The purge notes ride along with the stores: each names a record deleted
+    // for good on another device, to drop here too.
+    const entities = [...this.options.repositories.keys(), PURGES_ENTITY];
 
     let pulled = 0;
     let more = false;
+    // After the first round only the tables with more to come are asked
+    // again. Asking for all of them every round made a new device wait on
+    // every finished table for each page of the one long one.
+    let asking = entities;
 
     for (let round = 0; round < MAX_PULL_ROUNDS; round += 1) {
       let pages: readonly PullPage<T>[];
       try {
-        pages = await this.options.transport.pull(this.cursors, entities);
+        pages = await this.options.transport.pull(this.cursors, asking);
       } catch (error) {
         // Whatever earlier rounds wrote is kept — the cursors moved with it,
         // so the next sync resumes rather than starting over.
@@ -250,7 +285,19 @@ export class SyncEngine<T extends BaseRecord> {
       const queued = (await this.options.outbox.pending()).filter((entry) => !isStuck(entry));
 
       let written = 0;
+      const unfinished: string[] = [];
       for (const page of pages) {
+        if (page.entity === PURGES_ENTITY) {
+          for (const note of page.records as unknown as readonly PurgeNote[]) {
+            await this.options.repositories.get(note.entity)?.purge(note.recordId);
+          }
+          if (page.records.length > 0) {
+            this.cursors = advance(this.cursors, page.entity, page.records);
+            written += page.records.length;
+          }
+          if (page.hasMore) unfinished.push(page.entity);
+          continue;
+        }
         const repository = this.options.repositories.get(page.entity);
         if (repository === undefined || page.records.length === 0) continue;
 
@@ -260,14 +307,16 @@ export class SyncEngine<T extends BaseRecord> {
         await repository.saveMany(rebased(page.entity, page.records, queued));
         this.cursors = advance(this.cursors, page.entity, page.records);
         written += page.records.length;
+        if (page.hasMore) unfinished.push(page.entity);
       }
 
       pulled += written;
 
-      // Stop when the server says there is no more, or when a round wrote
-      // nothing — the second guard is what stops a server that always claims
-      // more from spinning this loop forever.
-      more = written > 0 && pages.some((page) => page.hasMore);
+      // Stop when the server says there is no more. A table that claims more
+      // but sent nothing is not asked again, which is what stops a server
+      // that always claims more from spinning this loop forever.
+      asking = unfinished;
+      more = asking.length > 0;
       if (!more) break;
     }
 

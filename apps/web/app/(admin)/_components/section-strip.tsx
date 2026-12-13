@@ -87,6 +87,9 @@ function Strip({
   );
 }
 
+/** Pages that are a list of their section's doors. */
+const DOOR_PAGES: ReadonlySet<string> = new Set(["/admin/settings"]);
+
 function SectionTabs() {
   const pathname = usePathname();
   const section = sectionFor(pathname);
@@ -103,6 +106,9 @@ function SectionTabs() {
   // The breeding group is worked standing in a pen: its header links to the
   // log, so the two-tab row is not spent above the tags (audit B2).
   if (pathname === "/admin/cattle/group") return null;
+  // A landing page whose body is the same doors keeps the doors and draws no
+  // strip of them (audit C10). Its pages still show the strip.
+  if (DOOR_PAGES.has(pathname)) return null;
 
   if (groups === undefined) {
     return (

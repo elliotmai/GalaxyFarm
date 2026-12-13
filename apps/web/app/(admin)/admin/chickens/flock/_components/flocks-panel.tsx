@@ -7,6 +7,7 @@ import { Button, EmptyState, PlusIcon, StatusChip } from "@galaxy-farm/ui";
 import { endOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   headCountOn,
+  touchesFlock,
   type EggLog,
   type Flock,
   type FlockAdjustment,
@@ -18,6 +19,7 @@ import {
 } from "@/app/(admin)/admin/chickens/flock/_components/flock-editor";
 import { ListRow, RowIconButton, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { flockHref } from "@/lib/flock-slug";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The flocks themselves (spec §5.4).
@@ -67,7 +69,7 @@ export function FlocksPanel({
   // losses out of the count on the row.
   const now = endOfDay(new Date());
 
-  if (loading) return <p className="text-muted">Loading flocks…</p>;
+  if (loading) return <RecordsWait label="Loading flocks…" />;
 
   return (
     <div className="flex flex-col gap-density">
@@ -88,7 +90,7 @@ export function FlocksPanel({
               .sort((left, right) => Number(right.active) - Number(left.active))
               .map((flock) => {
                 const count = headCountOn(flock, adjustments, now);
-                const entries = adjustments.filter((entry) => entry.flockId === flock.id).length;
+                const entries = adjustments.filter((entry) => touchesFlock(flock.id, entry)).length;
                 const coop = zoneName(flock.zoneId);
 
                 return (

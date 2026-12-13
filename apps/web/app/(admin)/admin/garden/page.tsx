@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { GardenTodayScreen } from "@/app/(admin)/admin/garden/_components/garden-today-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Garden today" };
+export const metadata = { title: "Garden: Today" };
 
 /**
  * The garden's front door (§5.5, §7 `/admin/garden`).

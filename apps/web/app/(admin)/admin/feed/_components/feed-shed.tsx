@@ -7,15 +7,17 @@ import { isProjectionLow, type FeedProjection, type FeedType } from "@galaxy-far
 
 import { formatDate, line } from "./feed-format";
 import { amountWords } from "@/lib/feed-lines";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What is in the shed, and when it runs out (Farm › Feed › Shed).
  *
- * One row a feed: how much is left, a small gauge, and "Restock" opening the
+ * One row a feed: how much is left, a small gauge, and "Feed came" opening the
  * purchase form already on that feed. The row itself counts the feed — a
- * correction, which is where the projection restarts. "Add feed" sits in
- * the header whatever the shed holds — it used to appear only on an empty
- * shed, so the second feed anybody bought had nowhere to go. The logs behind the
+ * correction, which is where the projection restarts. Three verbs, no more
+ * (audit C19): "Feed came" (stock in), "Count" (set the number) and "New
+ * feed" (a new kind), which sits in the header whatever the shed holds. The
+ * row is the one place a feed's status is said. The logs behind the
  * numbers (purchases, counts, feed types, cost a head) fold underneath, as
  * `history`, because they are looked at when something does not add up rather
  * than every time somebody restocks.
@@ -109,30 +111,35 @@ export function ShedView({
           {!loading && rows.length === 0 ? null : (
             <Button aria-haspopup="dialog" onClick={onAddFeed}>
               <PlusIcon />
-              Add feed
+              New feed
             </Button>
           )}
-          <Button aria-haspopup="dialog" onClick={() => onCount()}>
-            Count the shed
-          </Button>
-          <span className="block">
-            <Button variant="primary" aria-haspopup="dialog" onClick={() => onRestock()}>
-              <PlusIcon />
-              Put feed in
-            </Button>
-          </span>
+          {/* With no feed on file there is nothing to count or buy yet. */}
+          {!loading && rows.length === 0 ? null : (
+            <>
+              <Button aria-haspopup="dialog" onClick={() => onCount()}>
+                Count
+              </Button>
+              <span className="block">
+                <Button variant="primary" aria-haspopup="dialog" onClick={() => onRestock()}>
+                  <PlusIcon />
+                  Feed came
+                </Button>
+              </span>
+            </>
+          )}
         </span>
       </div>
 
       {loading ? (
-        <p className="text-muted">Looking…</p>
+        <RecordsWait />
       ) : rows.length === 0 ? (
         <EmptyState
           title="No feed on file"
-          detail="Add the feeds you buy, then record a purchase. The run-out date follows from the plans."
+          detail="Name the feeds you buy, then say when feed came. The run-out date follows from the plans."
           action={
             <Button variant="primary" aria-haspopup="dialog" onClick={onAddFeed}>
-              Add feed
+              New feed
             </Button>
           }
         />
@@ -145,14 +152,16 @@ export function ShedView({
             const { feed, projection } = row;
             const low = isLow(row, now);
             const fill = Math.round(Math.max(0, Math.min(1, fullness(row, now))) * 100);
-            const left = line(
-              // Not clamped at zero: below zero means the records disagree
-              // with the shed, which is worth seeing.
-              amountWords(Math.round(projection.onHand * 10) / 10, feed.unit),
-              low && projection.runsOutOn !== undefined && runsOut(projection.runsOutOn, now),
-              projection.onHand < 0 && "count it",
-              projection.dailyDemand === 0 && "no plan eats it",
-            );
+            // Below zero means the records disagree with the shed: say to
+            // count it rather than show stock nobody can have.
+            const left =
+              projection.onHand < 0
+                ? "Count needed"
+                : line(
+                    amountWords(Math.round(projection.onHand * 10) / 10, feed.unit),
+                    low && projection.runsOutOn !== undefined && runsOut(projection.runsOutOn, now),
+                    projection.dailyDemand === 0 && "no plan eats it",
+                  );
             return (
               <li key={feed.id} className="flex items-center gap-1 bg-panel pr-2">
                 <button
@@ -177,10 +186,10 @@ export function ShedView({
                 </button>
                 <Button
                   aria-haspopup="dialog"
-                  aria-label={`Restock ${feed.name}`}
+                  aria-label={`Feed came: ${feed.name}`}
                   onClick={() => onRestock(feed)}
                 >
-                  Restock
+                  Feed came
                 </Button>
               </li>
             );

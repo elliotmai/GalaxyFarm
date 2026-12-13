@@ -196,12 +196,38 @@ export async function tickBoardChore(
   now: Date,
   db: Database = database(),
 ): Promise<BoardTickOutcome> {
+  return tickSheetChore(
+    {
+      propertyId: apiToken.propertyId,
+      actorId: apiToken.id,
+      deviceId: apiTokenDeviceId(apiToken),
+    },
+    id,
+    done,
+    now,
+    db,
+  );
+}
+
+/**
+ * The same tick for a caller that is not a connected app: the old hand's link
+ * ticks the sitter's list through here while somebody is away (build step 1b).
+ * The caller has already decided this person may tick; this decides only that
+ * the chore is one today's sheet shows.
+ */
+export async function tickSheetChore(
+  who: { readonly propertyId: Ulid; readonly actorId: Ulid; readonly deviceId: string },
+  id: string,
+  done: boolean,
+  now: Date,
+  db: Database = database(),
+): Promise<BoardTickOutcome> {
   const [property, view] = await Promise.all([
-    propertyFor(apiToken.propertyId, db),
-    sitterView(apiToken.propertyId, db),
+    propertyFor(who.propertyId, db),
+    sitterView(who.propertyId, db),
   ]);
   const timeZone = resolveTimeZone(property?.timezone);
-  const sheet = todaySheet({ propertyId: apiToken.propertyId, ...view }, now, timeZone);
+  const sheet = todaySheet({ propertyId: who.propertyId, ...view }, now, timeZone);
 
   // A feeding round: every pen in it that is not already where it is asked
   // to be, each under its own trip id, as the kiosk's round tick does.
@@ -213,13 +239,13 @@ export async function tickBoardChore(
       if (!done && stop.taskId === undefined) continue;
       const result = await tickChore(
         {
-          propertyId: apiToken.propertyId,
-          actorId: apiToken.id,
+          propertyId: who.propertyId,
+          actorId: who.actorId,
           ...tickKeys(stop),
           date: zonedNoon(sheet.date, timeZone),
           at: now,
           done,
-          deviceId: apiTokenDeviceId(apiToken),
+          deviceId: who.deviceId,
         },
         db,
       );
@@ -237,13 +263,13 @@ export async function tickBoardChore(
 
   const result = await tickChore(
     {
-      propertyId: apiToken.propertyId,
-      actorId: apiToken.id,
+      propertyId: who.propertyId,
+      actorId: who.actorId,
       ...tickKeys(entry),
       date: zonedNoon(sheet.date, timeZone),
       at: now,
       done,
-      deviceId: apiTokenDeviceId(apiToken),
+      deviceId: who.deviceId,
     },
     db,
   );

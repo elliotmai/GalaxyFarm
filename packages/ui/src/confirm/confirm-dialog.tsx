@@ -47,7 +47,6 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: ConfirmDialogPro
   const titleId = useId();
   const descriptionId = useId();
   const [typed, setTyped] = useState("");
-  const [pinEntry, setPinEntry] = useState("");
   const cancelRef = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -81,11 +80,9 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: ConfirmDialogPro
   );
 
   const needsTypedName = request.tier === "typed";
-  const needsPin = request.tier === "elevated" && request.pin !== undefined;
 
   const nameMatches = typed.trim() === request.recordName.trim();
-  const pinMatches = request.pin === undefined || pinEntry === request.pin;
-  const canConfirm = (!needsTypedName || nameMatches) && (!needsPin || pinMatches);
+  const canConfirm = !needsTypedName || nameMatches;
 
   const summary = dependentSummary(request.dependents);
 
@@ -145,21 +142,6 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: ConfirmDialogPro
               onChange={(event) => setTyped(event.target.value)}
               aria-label={`Type ${request.recordName} to confirm`}
               autoComplete="off"
-              className="min-h-control w-full rounded-density border border-edge bg-canvas px-3 text-density text-ink"
-            />
-          </label>
-        )}
-
-        {needsPin && (
-          <label className="flex flex-col gap-1 text-sm text-muted">
-            <span>Enter PIN</span>
-            <input
-              type="password"
-              value={pinEntry}
-              onChange={(event) => setPinEntry(event.target.value)}
-              aria-label="Enter PIN"
-              autoComplete="off"
-              inputMode="numeric"
               className="min-h-control w-full rounded-density border border-edge bg-canvas px-3 text-density text-ink"
             />
           </label>

@@ -1,6 +1,8 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useLogDraft } from "@/lib/log-draft";
 
 import { Button, Select, TextArea, TextInput } from "@galaxy-farm/ui";
 import { type Ulid } from "@galaxy-farm/core";
@@ -15,6 +17,13 @@ import {
   BreakdownEditor,
   breakdownSum,
 } from "@/app/(admin)/admin/chickens/eggs/_components/breakdown-editor";
+import {
+  conditionCount,
+  describeCondition,
+  EggConditionFields,
+  NO_CONDITION,
+} from "@/app/(admin)/admin/chickens/eggs/_components/egg-condition-fields";
+import { EggHoldNote } from "@/app/(admin)/admin/chickens/eggs/_components/egg-hold-note";
 import { eggsLoggedOn } from "@/lib/egg-day";
 import { flockPickerLabels } from "@/lib/flock-labels";
 import { useMutations } from "@/lib/local/mutations";
@@ -32,6 +41,8 @@ import { atNoon, DetailsForm, errorText, todayValue, type DetailsProps } from ".
  */
 
 const STEPS = [1, 6, 12] as const;
+/** The most an address may put in the total. Past this it is a typo, not a basket. */
+const MOST_SAID = 9999;
 
 export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: DetailsProps) {
   const query = { propertyId };
@@ -45,9 +56,17 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
   // not a live flock falls through to the rules below, as an empty one does.
   const [flockId, setFlockId] = useState<string>(linked ?? "");
   const [collectedOn, setCollectedOn] = useState(todayValue);
-  const [tally, setTally] = useState(0);
+  // "12 eggs" said in Ask arrives as `?count=12`, to check and save. Read
+  // from the router: on the way here `window.location` is still the page Ask
+  // was opened over.
+  const params = useSearchParams();
+  const [tally, setTally] = useState(() => {
+    const said = Number(params.get("count"));
+    return Number.isFinite(said) && said > 0 ? Math.min(Math.trunc(said), MOST_SAID) : 0;
+  });
   const [rows, setRows] = useState<readonly EggBreakdown[]>([]);
-  const [notes, setNotes] = useState("");
+  const [condition, setCondition] = useState(NO_CONDITION);
+  const [notes, setNotes] = useLogDraft("eggs.notes", "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -74,6 +93,8 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
         zoneId: chosenFlock?.zoneId,
         collectedOn: atNoon(collectedOn),
         total,
+        cracked: conditionCount(condition.cracked),
+        dirty: conditionCount(condition.dirty),
         breakdown: [...rows],
         notes: notes.trim() === "" ? undefined : notes.trim(),
       } as never);
@@ -83,9 +104,10 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
         return;
       }
 
+      const noted = describeCondition(result.value);
       onSaved({
         headline: `${total} egg${total === 1 ? "" : "s"} saved`,
-        detail: `${chosenFlock === undefined ? "Whole place" : chosenFlock.name} · ${alreadyThatDay + total} that day.`,
+        detail: `${chosenFlock === undefined ? "Whole place" : chosenFlock.name} · ${alreadyThatDay + total} that day${noted === undefined ? "" : ` · ${noted}`}.`,
       });
     } finally {
       setBusy(false);
@@ -101,6 +123,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
       busy={busy}
       error={error}
     >
+      <EggHoldNote flocks={live} flockId={chosen} day={collectedOn} propertyId={propertyId} />
       <div className="grid grid-cols-2 gap-density">
         {live.length <= 1 ? null : (
           <Select
@@ -151,6 +174,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
           <Button
             onClick={() => setTally(Math.max(0, tally - 1))}
             disabled={tally === 0}
+            why={"Nothing counted yet"}
             aria-label="Take one off"
           >
             −1
@@ -166,12 +190,17 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
 
       <details
         className="rounded-density border border-rule bg-panel"
-        open={rows.length > 0 || notes !== "" ? true : undefined}
+        open={
+          rows.length > 0 || notes !== "" || condition.cracked !== "" || condition.dirty !== ""
+            ? true
+            : undefined
+        }
       >
         <summary className="flex min-h-target cursor-pointer items-center px-3 text-sm font-medium text-ink">
-          Breakdown and note
+          Cracked, dirty, breakdown and note
         </summary>
         <div className="flex flex-col gap-density border-t border-rule p-density">
+          <EggConditionFields value={condition} total={total} onChange={setCondition} />
           <BreakdownEditor rows={rows} onChange={setRows} />
           <TextArea
             label="Note"

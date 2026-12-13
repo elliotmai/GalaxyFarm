@@ -29,6 +29,7 @@ import {
 } from "@galaxy-farm/module-housesitting";
 
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Writing the guide (spec §5.10).
@@ -53,7 +54,8 @@ const KIND_LABELS: Readonly<Record<GuideSectionKind, string>> = {
   emergency_contacts: "Who to ring",
   vet: "Vet",
   equipment_quirks: "Equipment quirks",
-  pets: "The dogs and cats",
+  pets: "The pets",
+  garden: "The garden — what to water, what to pick, how to leave it",
   custom: "Sections you write",
 };
 
@@ -64,6 +66,24 @@ interface GuideDraft {
   readonly title: string;
   readonly intro: string;
   readonly active: boolean;
+  /** Dollars as typed; blank for no limit. */
+  readonly limit: string;
+}
+
+/**
+ * The limit as typed: blank is "none", a number above zero is whole cents,
+ * and anything else is refused by name instead of saved as nothing.
+ */
+function limitOf(value: string): { cents: number } | undefined | "invalid" {
+  if (value.trim() === "") return undefined;
+  const typed = value.trim().replace(/^\$\s*/, "");
+  // Plain dollars and cents only: "1e3" and "0x1F" are numbers to a computer
+  // and nothing a person means, and a lone "$" must not read as "no limit".
+  // A comma has to sit between thousands: "12,50" is a slip for 12.50, and
+  // dropping the comma would save it as $1,250.
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{0,2})?$|^\.\d{1,2}$/.test(typed)) return "invalid";
+  const cents = Math.round(Number(typed.replace(/,/g, "")) * 100);
+  return cents > 0 ? { cents } : "invalid";
 }
 
 interface SectionDraft {
@@ -134,8 +154,16 @@ export function GuideBuilder({
     setEditingGuide(existing);
     setGuideDraft(
       existing === undefined
-        ? { title: "While we are away", intro: "", active: true }
-        : { title: existing.title, intro: existing.intro ?? "", active: existing.active },
+        ? { title: "While we are away", intro: "", active: true, limit: "" }
+        : {
+            title: existing.title,
+            intro: existing.intro ?? "",
+            active: existing.active,
+            limit:
+              existing.emergencyLimit === undefined
+                ? ""
+                : String(existing.emergencyLimit.cents / 100),
+          },
     );
     setErrors({});
   }
@@ -143,6 +171,11 @@ export function GuideBuilder({
   async function saveGuide() {
     if (guideDraft === undefined) return;
     setErrors({});
+    const emergencyLimit = limitOf(guideDraft.limit);
+    if (emergencyLimit === "invalid") {
+      setErrors({ emergencyLimit: "Type an amount in dollars, like 500, or leave it blank." });
+      return;
+    }
     setBusy(true);
 
     try {
@@ -150,6 +183,7 @@ export function GuideBuilder({
         title: guideDraft.title.trim(),
         intro: guideDraft.intro.trim() === "" ? undefined : guideDraft.intro.trim(),
         active: guideDraft.active,
+        emergencyLimit,
         // A new guide starts with everything that has something in it. The
         // alternative — starting empty — produces a blank document somebody
         // has to assemble before they can see whether it is any good.
@@ -350,6 +384,15 @@ export function GuideBuilder({
             error={errors["intro"]}
             onChange={(event) => setGuideDraft({ ...guideDraft, intro: event.target.value })}
           />
+          <TextInput
+            label="Emergency vet limit (optional)"
+            hint="Dollars a sitter may spend at the vet without ringing you first. Blank says nothing about money."
+            inputMode="decimal"
+            numeric
+            value={guideDraft.limit}
+            error={errors["emergencyLimit"]}
+            onChange={(event) => setGuideDraft({ ...guideDraft, limit: event.target.value })}
+          />
           <Checkbox
             label="In use"
             hint="Retire an old guide without losing it."
@@ -361,7 +404,7 @@ export function GuideBuilder({
     );
   }
 
-  if (loading) return <p className="text-muted">Loading guides…</p>;
+  if (loading) return <RecordsWait label="Loading guides…" />;
 
   if (chosen === undefined) {
     return (
@@ -437,7 +480,11 @@ export function GuideBuilder({
                 hint={
                   kind === "equipment_quirks"
                     ? "Not available yet"
-                    : count === 0
+                    : kind === "garden"
+                      ? count === 0
+                        ? "Nothing growing and no note on the garden yet"
+                        : "Read from the beds and plantings"
+                      : count === 0
                       ? "Nothing to show — prints empty"
                       : `${count} to show`
                 }

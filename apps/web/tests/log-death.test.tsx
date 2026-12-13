@@ -22,6 +22,16 @@ vi.mock("@/lib/local/use-animal-label", async () => {
   return { useAnimalLabel: () => labelerFor([]) };
 });
 
+// The chores and feedings that end with an animal have their own test
+// (end-care.test.ts); here there are none to offer.
+vi.mock("@/lib/end-care", () => ({
+  careWords: () => undefined,
+  useEndCare: () => ({
+    find: () => ({ chores: [], plans: [] }),
+    end: async () => ({ ok: true, undo: async () => {} }),
+  }),
+}));
+
 vi.mock("@/lib/local/mutations", () => ({
   useMutations: () => ({
     update: async (id: string, patch: Record<string, unknown>) => {

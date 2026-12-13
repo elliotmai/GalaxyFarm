@@ -23,6 +23,21 @@
 export const OFFLINE_ROUTE = "/offline";
 
 /**
+ * The app-shell cache's name, and why it carries a version.
+ *
+ * Bumping it makes every device drop what it is holding and start again. That
+ * matters because of what the worker's `onlyPlainDocuments` refuses to store: a
+ * screen that already has a sign-in page cached under a board's URL would keep
+ * being handed it every time a navigation timed out, and a rule that only
+ * governs future writes cannot reach a poisoned entry that is already there.
+ * `maxAgeFrom: "last-used"` means it would never age out on its own either —
+ * being served is what keeps it fresh.
+ *
+ * Here, not in the worker, because the page empties it at sign-out too.
+ */
+export const APP_SHELL_CACHE = "app-shell-v2";
+
+/**
  * The message a waiting worker understands as "take over now".
  *
  * Serwist registers a listener for exactly this shape when `skipWaiting` is
