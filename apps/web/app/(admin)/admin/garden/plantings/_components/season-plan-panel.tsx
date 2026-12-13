@@ -788,6 +788,7 @@ export function SeasonPlanPanel({
                 variant="primary"
                 // A tray started indoors needs no bed yet.
                 disabled={convertBed === "" && converting.method !== "indoor_start"}
+                why={"Pick a bed"}
                 onClick={() =>
                   void convert(converting, convertBed === "" ? undefined : (convertBed as Ulid))
                 }

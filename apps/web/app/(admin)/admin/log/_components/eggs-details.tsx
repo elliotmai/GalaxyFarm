@@ -174,6 +174,7 @@ export function EggsDetails({ propertyId, actorId, flockId: linked, onSaved }: D
           <Button
             onClick={() => setTally(Math.max(0, tally - 1))}
             disabled={tally === 0}
+            why={"Nothing counted yet"}
             aria-label="Take one off"
           >
             −1

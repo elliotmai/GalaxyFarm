@@ -324,7 +324,12 @@ export function SimpleFrame({
         aria-label="More"
         className={full ? "grid grid-cols-2 gap-2 sm:grid-cols-4" : "grid grid-cols-3 gap-2"}
       >
-        <Button block disabled={missing} onClick={() => setSheet({ kind: "tank" })}>
+        <Button
+          block
+          disabled={missing}
+          why={"The tank could not be read. Try again above."}
+          onClick={() => setSheet({ kind: "tank" })}
+        >
           Tank
         </Button>
         <Link href="/breeder/groups" className={buttonClass("secondary", { block: true })}>

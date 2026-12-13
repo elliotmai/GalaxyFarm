@@ -1091,6 +1091,7 @@ function AddToTank({
         <Button
           variant="primary"
           disabled={!valid || busy}
+          why={!valid ? "Enter how many, a whole number above zero" : undefined}
           onClick={() => {
             setBusy(true);
             void onAdd(count).finally(() => setBusy(false));

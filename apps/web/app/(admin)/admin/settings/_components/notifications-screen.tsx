@@ -278,6 +278,13 @@ export function NotificationsScreen({
           <Button
             variant={subscribedHere ? "secondary" : "primary"}
             disabled={pending || publicKey === undefined || !supported}
+            why={
+              !supported
+                ? "This browser cannot show notifications"
+                : publicKey === undefined
+                  ? "Notifications are not set up on the server"
+                  : undefined
+            }
             onClick={() => (subscribedHere ? turnOff() : turnOn())}
           >
             {subscribedHere ? "Turn off on this device" : "Turn on for this device"}
@@ -297,6 +304,13 @@ export function NotificationsScreen({
             ) : null}
             <Button
               disabled={pending || pushUnavailable === true || devices.length === 0}
+              why={
+                pushUnavailable === true
+                  ? "Notifications are not set up on the server"
+                  : devices.length === 0
+                    ? "No device has notifications on"
+                    : undefined
+              }
               onClick={() => run(() => sendTestNotification())}
             >
               Send a test

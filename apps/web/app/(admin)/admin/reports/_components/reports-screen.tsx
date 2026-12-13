@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState } from "react";
 
 import {
@@ -18,6 +20,7 @@ import {
   type Column,
   useHashTab,
   useHashValue,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -568,6 +571,14 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
                           <EmptyState
                             title="No milestones set"
                             detail="Add a herd-size milestone with a year and a head count on the cattle roadmap."
+                            action={
+                              <Link
+                                href="/admin/cattle/roadmap"
+                                className={buttonClass("secondary")}
+                              >
+                                Open the cattle roadmap
+                              </Link>
+                            }
                           />
                         }
                       />

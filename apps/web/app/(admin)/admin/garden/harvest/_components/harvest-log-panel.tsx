@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { todayInput } from "@/lib/date-input";
 import { useState } from "react";
@@ -15,6 +17,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -377,6 +380,11 @@ export function HarvestLogPanel({
         <EmptyState
           title="Nothing to harvest from"
           detail="A harvest is a harvest of a planting. Record what is in the ground first."
+          action={
+            <Link href="/admin/garden/plantings" className={buttonClass("secondary")}>
+              Open Plantings
+            </Link>
+          }
         />
       ) : harvests.length === 0 ? (
         <EmptyState

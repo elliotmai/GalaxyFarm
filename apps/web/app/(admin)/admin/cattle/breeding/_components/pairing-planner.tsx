@@ -94,7 +94,7 @@ function PlanAction({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="primary" disabled={blocked !== undefined} onClick={onPlan}>
+      <Button variant="primary" disabled={blocked !== undefined} why={blocked} onClick={onPlan}>
         Plan with {sireLabel}
       </Button>
       {blocked === undefined ? null : <p className="text-sm text-muted">{blocked}</p>}

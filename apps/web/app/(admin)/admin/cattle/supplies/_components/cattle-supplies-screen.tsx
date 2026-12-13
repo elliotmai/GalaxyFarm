@@ -944,7 +944,12 @@ function StrawSire({
         onChange={setChoice}
       />
       <span className="flex flex-wrap gap-2">
-        <Button onClick={() => void join()} busy={busy} disabled={choice === ""}>
+        <Button
+          onClick={() => void join()}
+          busy={busy}
+          disabled={choice === ""}
+          why={"Pick the sire first"}
+        >
           Join
         </Button>
         {choice === "" ? (

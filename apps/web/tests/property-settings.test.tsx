@@ -165,7 +165,7 @@ describe("the place", () => {
 
     expect(screen.getByLabelText(/^Property name/)).toHaveValue("Home Place");
     expect(screen.getByLabelText(/^Timezone/)).toHaveValue("America/Chicago");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("refuses a blank name and writes nothing", async () => {
@@ -320,7 +320,10 @@ describe("crossing a state line", () => {
     expect(screen.getByLabelText(/^The farm's state/)).toHaveValue("TX");
     expect(screen.getByRole("checkbox", { name: "Health paper (CVI)" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "TB test" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Save state and papers" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save state and papers" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("saves the state and the vet's list together", async () => {

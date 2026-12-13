@@ -1352,6 +1352,7 @@ export function HerdScreen({
               <Button
                 variant="primary"
                 disabled={saveBlocked !== undefined}
+                why={saveBlocked}
                 onClick={() => void save()}
               >
                 {editing === undefined ? "Add animal" : "Save changes"}

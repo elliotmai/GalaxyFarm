@@ -11,6 +11,7 @@ import {
   SafetyBadge,
   SkeletonScreen,
   faceOf,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import type { Animal, FeedingPlan, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 import {
@@ -78,6 +79,11 @@ export function PensScreen({ propertyId }: { readonly propertyId: Ulid }) {
           <EmptyState
             title="No cattle on the place yet"
             detail="Cattle added to the herd show up here, grouped by the pen they are in."
+            action={
+              <Link href="/admin/cattle" className={buttonClass("secondary")}>
+                Open the herd
+              </Link>
+            }
           />
         ) : (
           <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">

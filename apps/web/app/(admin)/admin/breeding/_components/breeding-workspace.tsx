@@ -532,6 +532,7 @@ export function BreedingWorkspace({
                     block
                     busy={busy}
                     disabled={alreadyPlanned || blockedWhy !== undefined}
+                    why={blockedWhy ?? (alreadyPlanned ? "Already planned" : undefined)}
                     onClick={() => void planMating()}
                   >
                     {blockedWhy !== undefined

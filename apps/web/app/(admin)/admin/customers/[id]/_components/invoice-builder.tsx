@@ -375,6 +375,7 @@ export function InvoiceBuilder({
                       <Button
                         aria-label={`Fewer ${item.name}`}
                         disabled={quantity <= 0}
+                        why={"None to take off"}
                         onClick={() => setCount(item.name, Math.max(0, quantity - 1))}
                       >
                         −

@@ -443,7 +443,12 @@ export function GardenPlanner({
   const footer =
     step === "want" ? (
       <>
-        <Button variant="primary" disabled={wishes.length === 0} onClick={() => setStep("how")}>
+        <Button
+          variant="primary"
+          disabled={wishes.length === 0}
+          why={"Pick at least one plant"}
+          onClick={() => setStep("how")}
+        >
           Next
         </Button>
         <Button onClick={onClose}>Cancel</Button>
@@ -457,7 +462,12 @@ export function GardenPlanner({
       </>
     ) : step === "years" ? (
       <>
-        <Button variant="primary" disabled={years.length === 0} onClick={() => setStep("review")}>
+        <Button
+          variant="primary"
+          disabled={years.length === 0}
+          why={"Pick at least one year"}
+          onClick={() => setStep("review")}
+        >
           Next: see the plan
         </Button>
         <Button onClick={() => setStep("how")}>Back</Button>
@@ -467,6 +477,7 @@ export function GardenPlanner({
         <Button
           variant="primary"
           disabled={saving || keptRows.length === 0}
+          why={keptRows.length === 0 ? "Keep at least one row" : undefined}
           onClick={() => void save()}
         >
           {saving

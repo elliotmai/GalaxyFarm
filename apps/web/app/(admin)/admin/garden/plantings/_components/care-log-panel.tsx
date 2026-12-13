@@ -341,7 +341,12 @@ export function CareLogPanel({
           title="Nothing recorded yet"
           detail="What went on the beds and when. The product is what makes it worth keeping — next year's question is which one worked."
           action={
-            <Button variant="primary" onClick={startCreate} disabled={options.length === 1}>
+            <Button
+              variant="primary"
+              onClick={startCreate}
+              disabled={options.length === 1}
+              why={"Add a bed or a planting first"}
+            >
               Record the first entry
             </Button>
           }
@@ -357,7 +362,12 @@ export function CareLogPanel({
                 onChange={setFilter}
               />
             </div>
-            <AddAction label="Record care" onClick={startCreate} disabled={options.length === 1} />
+            <AddAction
+              label="Record care"
+              onClick={startCreate}
+              disabled={options.length === 1}
+              why="Add a bed or a planting first"
+            />
           </div>
           <FilteredLine
             shown={shown.length}

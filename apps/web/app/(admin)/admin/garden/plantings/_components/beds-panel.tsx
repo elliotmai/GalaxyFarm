@@ -327,7 +327,12 @@ export function BedsPanel({
           title="No beds yet"
           detail="Add the beds you have. Length and width give the square footage — whether the tomatoes fit."
           action={
-            <Button variant="primary" onClick={startCreate} disabled={places.length === 0}>
+            <Button
+              variant="primary"
+              onClick={startCreate}
+              disabled={places.length === 0}
+              why={"Add a garden zone in Settings first"}
+            >
               Add the first bed
             </Button>
           }
@@ -335,7 +340,12 @@ export function BedsPanel({
       ) : (
         <>
           <div className="flex items-center justify-end">
-            <AddAction label="Add bed" onClick={startCreate} disabled={places.length === 0} />
+            <AddAction
+              label="Add bed"
+              onClick={startCreate}
+              disabled={places.length === 0}
+              why="Add a garden zone in Settings first"
+            />
           </div>
           <RowList label="Beds">
             {[...beds]

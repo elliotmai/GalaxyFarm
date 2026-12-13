@@ -131,7 +131,13 @@ export function WatchSettingsScreen({
         title="Calving watch"
         description="What the forecast has to do before anybody hears about it."
         actions={
-          <Button variant="primary" onClick={() => void save()} busy={busy} disabled={!dirty}>
+          <Button
+            variant="primary"
+            onClick={() => void save()}
+            busy={busy}
+            disabled={!dirty}
+            why={"Nothing changed yet"}
+          >
             {dirty ? "Save" : "Saved"}
           </Button>
         }

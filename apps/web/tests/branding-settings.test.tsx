@@ -234,7 +234,10 @@ describe("naming the farm", () => {
     stored.current = { brandingConfigs: [config("Home Place")] };
     settings(true);
 
-    expect(screen.getByRole("button", { name: "Save farm name" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save farm name" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });
 
@@ -335,7 +338,10 @@ describe("the landing page words, on the Farm page", () => {
     stored.current = { brandingConfigs: [config("Home Place")] };
     settings(true);
 
-    expect(screen.getByRole("button", { name: "Save landing page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save landing page" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("enables Save as soon as the region label or headline is typed into", async () => {
@@ -372,7 +378,7 @@ describe("the landing page words, on the Farm page", () => {
     settings(true);
 
     const save = screen.getByRole("button", { name: "Save landing page" });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
     await user.type(screen.getByLabelText(/^Headline/), "Show calves");
     expect(save).toBeEnabled();
     await user.click(save);

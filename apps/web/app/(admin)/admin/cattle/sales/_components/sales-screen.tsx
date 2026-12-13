@@ -342,18 +342,28 @@ function PanelFooter({
   formId,
   busy,
   disabled,
+  why,
   label,
   onClose,
 }: {
   readonly formId: string;
   readonly busy: boolean;
   readonly disabled?: boolean;
+  /** Said beside the button while it is off. */
+  readonly why?: string | undefined;
   readonly label: string;
   readonly onClose: () => void;
 }) {
   return (
     <>
-      <Button variant="primary" type="submit" form={formId} busy={busy} disabled={disabled}>
+      <Button
+        variant="primary"
+        type="submit"
+        form={formId}
+        busy={busy}
+        disabled={disabled}
+        why={why}
+      >
         {label}
       </Button>
       <Button onClick={onClose}>Done</Button>
@@ -515,6 +525,7 @@ function SalesTab({
               formId={formId}
               busy={form.busy}
               disabled={form.blocked}
+              why="Still under withdrawal. Tick Sell it anyway and give a reason."
               label={
                 form.transfer
                   ? "Record transfer"
@@ -906,6 +917,11 @@ function ProcessingTab({
               formId={formId}
               busy={busy}
               disabled={refusal !== undefined}
+              why={
+                refusal === undefined
+                  ? undefined
+                  : `Under withdrawal until ${formatDate(refusal.clearsOn)}`
+              }
               label="Record delivery"
               onClose={onClose}
             />

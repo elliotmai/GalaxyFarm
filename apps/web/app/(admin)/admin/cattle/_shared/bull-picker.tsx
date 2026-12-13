@@ -411,7 +411,11 @@ export function BullPicker({
                 }}
                 className="min-h-11 min-w-0 flex-1 rounded-density border-2 border-edge bg-panel px-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
               />
-              <Button disabled={draft.trim() === ""} onClick={useDraft}>
+              <Button
+                disabled={draft.trim() === ""}
+                why={"Type a bull's name first"}
+                onClick={useDraft}
+              >
                 Use this bull
               </Button>
             </div>

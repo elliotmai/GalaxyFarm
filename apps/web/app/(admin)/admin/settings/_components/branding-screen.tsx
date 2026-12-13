@@ -223,7 +223,12 @@ export function BrandingScreen({
             <div className="flex flex-wrap items-center gap-2">
               {/* Named, not a bare "Save": it shares a tab with the property's
                 own forms, and a column of identical buttons says nothing. */}
-              <Button type="submit" busy={busy} disabled={!dirty}>
+              <Button
+                type="submit"
+                busy={busy}
+                disabled={!dirty}
+                why={"Change the name to save it"}
+              >
                 Save farm name
               </Button>
               {dirty ? null : (
@@ -305,7 +310,12 @@ export function BrandingScreen({
             )}
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" busy={landingBusy} disabled={!landingDirty}>
+              <Button
+                type="submit"
+                busy={landingBusy}
+                disabled={!landingDirty}
+                why={"Nothing changed yet"}
+              >
                 Save landing page
               </Button>
             </div>

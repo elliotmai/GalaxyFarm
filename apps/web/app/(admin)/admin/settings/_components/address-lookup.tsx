@@ -117,7 +117,12 @@ export function AddressLookup({
         {address.trim() === "" ? (
           <span className="self-center text-sm text-muted">Type the address first.</span>
         ) : null}
-        <Button onClick={() => void lookUp()} busy={busy} disabled={address.trim() === ""}>
+        <Button
+          onClick={() => void lookUp()}
+          busy={busy}
+          disabled={address.trim() === ""}
+          why={"Type the address first"}
+        >
           Look it up
         </Button>
       </div>

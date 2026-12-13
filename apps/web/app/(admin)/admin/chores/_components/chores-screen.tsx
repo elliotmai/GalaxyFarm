@@ -197,7 +197,7 @@ function ChoresScreenBody({
             >
               <CaretLeft aria-hidden size={18} weight="bold" />
             </Button>
-            <Button onClick={() => setOffset(0)} disabled={offset === 0}>
+            <Button onClick={() => setOffset(0)} disabled={offset === 0} why={"Already on today"}>
               Today
             </Button>
             <Button aria-label="Next day" onClick={() => setOffset(offset + 1)} disabled={loading}>

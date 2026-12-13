@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useId, useState } from "react";
 
@@ -15,6 +17,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -411,7 +414,15 @@ export function RecordVisit({
       }
     >
       {pets.length === 0 ? (
-        <EmptyState title="No pets yet" detail="Add a pet before recording anything for one." />
+        <EmptyState
+          title="No pets yet"
+          detail="Add a pet before recording anything for one."
+          action={
+            <Link href="/admin/pets/dogs" className={buttonClass("secondary")}>
+              Open the pets
+            </Link>
+          }
+        />
       ) : (
         <form
           id={formId}

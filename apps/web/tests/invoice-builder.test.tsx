@@ -112,7 +112,10 @@ describe("Build invoice: the quantity", () => {
     await user.clear(quantityOf("Yardage-Cow"));
 
     expect(quantityOf("Yardage-Cow")).toHaveValue(null);
-    expect(screen.getByRole("button", { name: "Fewer Yardage-Cow" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Fewer Yardage-Cow" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     const total = screen.getByRole("region", { name: /Total/ });
     expect(within(total).getByText("$0.00")).toBeVisible();
   });
@@ -123,7 +126,10 @@ describe("Build invoice: the quantity", () => {
     fireEvent.change(quantityOf("Eartag"), { target: { value: "-4" } });
 
     expect(quantityOf("Eartag")).toHaveValue(null);
-    expect(screen.getByRole("button", { name: "Fewer Eartag" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Fewer Eartag" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("still steps with the minus and plus buttons", async () => {

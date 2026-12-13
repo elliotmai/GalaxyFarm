@@ -639,6 +639,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   variant="secondary"
                   busy={busy}
                   disabled={backAgain.size === 0}
+                  why={"Tick the ones that came back"}
                   onClick={() => void addBack()}
                 >
                   {backAgain.size === 0 ? "These came" : `These ${backAgain.size} came`}
@@ -932,7 +933,14 @@ function TagCow({
       onClose={onClose}
       footer={
         <>
-          <Button type="submit" form={formId} variant="primary" busy={busy} disabled={clash}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={clash}
+            why={"Another animal in the herd has that tag"}
+          >
             Save
           </Button>
           <Button onClick={onClose}>Cancel</Button>
@@ -1599,6 +1607,7 @@ function Feeding({ api }: { api: GroupApi }) {
               variant="primary"
               busy={busy}
               disabled={zoneId === "" || feedTypeId === ""}
+              why={zoneId === "" ? "Pick where to feed them" : "Pick a feed"}
               onClick={() => void start()}
             >
               Feed {head} head, {head * LBS_PER_HEAD} lb a day

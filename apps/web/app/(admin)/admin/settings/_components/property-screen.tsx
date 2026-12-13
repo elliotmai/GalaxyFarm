@@ -251,7 +251,7 @@ function GrowingZone({
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" busy={busy} disabled={!dirty}>
+            <Button type="submit" busy={busy} disabled={!dirty} why={"Nothing changed yet"}>
               Save growing season
             </Button>
             {dirty ? null : <span className="text-sm text-muted">Change a date to save it.</span>}
@@ -372,7 +372,12 @@ function StateLine({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" busy={busy} disabled={edit === undefined}>
+            <Button
+              type="submit"
+              busy={busy}
+              disabled={edit === undefined}
+              why={"Nothing changed yet"}
+            >
               Save state and papers
             </Button>
             {edit === undefined ? (
@@ -492,7 +497,7 @@ function Identity({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" busy={busy} disabled={!dirty}>
+            <Button type="submit" busy={busy} disabled={!dirty} why={"Nothing changed yet"}>
               Save
             </Button>
             {dirty ? null : <span className="text-sm text-muted">Change a field to save it.</span>}
@@ -626,7 +631,12 @@ function OfflineBackground({
             ))}
           </div>
 
-          <Button type="submit" busy={busy} disabled={draft === undefined}>
+          <Button
+            type="submit"
+            busy={busy}
+            disabled={draft === undefined}
+            why={"Nothing changed yet"}
+          >
             {/* Named, not a bare "Save": this screen has three forms on it and
                 a column of identical buttons says nothing about which one. */}
             Save offline aerial

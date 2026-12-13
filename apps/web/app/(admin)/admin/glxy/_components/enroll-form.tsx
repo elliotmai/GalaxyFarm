@@ -217,6 +217,7 @@ export function EnrollForm({
             onClick={() => void save()}
             busy={busy}
             disabled={blockedBecause !== undefined}
+            why={blockedBecause}
           >
             {editing ? "Save" : "Put her on the program"}
           </Button>

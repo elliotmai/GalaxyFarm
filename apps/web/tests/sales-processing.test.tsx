@@ -122,7 +122,7 @@ describe("a delivery to the processor under withdrawal", () => {
     expect(screen.queryByRole("button", { name: /override/i })).toBeNull();
 
     const submit = submitButton();
-    expect(submit.disabled).toBe(true);
+    expect(submit).toHaveAttribute("aria-disabled", "true");
     await user.click(submit);
     expect(saved.created).toEqual([]);
   });
@@ -134,7 +134,7 @@ describe("a delivery to the processor under withdrawal", () => {
 
     expect(screen.queryByText(/is under withdrawal until/)).toBeNull();
     const submit = submitButton();
-    expect(submit.disabled).toBe(false);
+    expect(submit).not.toHaveAttribute("aria-disabled", "true");
     await user.click(submit);
 
     expect(saved.created).toHaveLength(1);
@@ -148,7 +148,7 @@ describe("a delivery to the processor under withdrawal", () => {
     fireEvent.change(screen.getByLabelText(/^Delivered/), { target: { value: day(15) } });
 
     expect(screen.getByText(/is under withdrawal until/)).toBeTruthy();
-    expect(submitButton().disabled).toBe(true);
+    expect(submitButton()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("marks her in the picker for the delivery day in the form, not for today", async () => {

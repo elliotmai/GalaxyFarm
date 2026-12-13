@@ -660,6 +660,7 @@ export function RefreshAllAncestors({
                 variant="ghost"
                 onClick={() => setOpenPaste(openPaste === entry.key ? undefined : entry.key)}
                 disabled={entry.url === undefined}
+                why={"No association page for this one"}
               >
                 {openPaste === entry.key ? "Hide" : "Paste the page"}
               </Button>
@@ -780,7 +781,12 @@ export function RefreshAllAncestors({
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-edge pt-density">
-        <Button onClick={() => void apply()} busy={busy} disabled={running || tickedCount === 0}>
+        <Button
+          onClick={() => void apply()}
+          busy={busy}
+          disabled={running || tickedCount === 0}
+          why={tickedCount === 0 ? "Tick at least one" : undefined}
+        >
           Apply {tickedCount === 0 ? "the ticked ones" : `${tickedCount} change(s)`}
         </Button>
         <Button variant="ghost" onClick={onDone}>

@@ -238,7 +238,12 @@ export function MergeAncestors({
       )}
 
       <div className="flex flex-wrap gap-2 border-t border-rule pt-density">
-        <Button onClick={() => void merge()} busy={busy} disabled={drop === undefined}>
+        <Button
+          onClick={() => void merge()}
+          busy={busy}
+          disabled={drop === undefined}
+          why={"Pick the record to merge in"}
+        >
           Merge them
         </Button>
         <Button variant="ghost" onClick={onDone}>

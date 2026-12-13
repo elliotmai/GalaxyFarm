@@ -102,7 +102,12 @@ export function OfficeBoard({
           className="w-full rounded-density border-2 border-edge bg-panel p-3 text-density text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         />
         <div>
-          <Button type="submit" variant="primary" disabled={pending || draft.trim() === ""}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={pending || draft.trim() === ""}
+            why={draft.trim() === "" ? "Type the note first" : undefined}
+          >
             Put it up
           </Button>
         </div>

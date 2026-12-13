@@ -230,6 +230,7 @@ export function CollectPanel({
             <Button
               onClick={() => setTally(Math.max(0, tally - 1))}
               disabled={tally === 0}
+              why={"Nothing counted yet"}
               aria-label="Take one off"
               className="h-14 text-xl font-semibold"
             >
@@ -250,7 +251,12 @@ export function CollectPanel({
         )}
         {rows.length > 0 ? null : (
           <div className="flex justify-end">
-            <Button variant="ghost" onClick={startOver} disabled={tally === 0}>
+            <Button
+              variant="ghost"
+              onClick={startOver}
+              disabled={tally === 0}
+              why={"Nothing counted yet"}
+            >
               Start over
             </Button>
           </div>
@@ -299,7 +305,14 @@ export function CollectPanel({
         </details>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" block busy={busy} disabled={total === 0}>
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            busy={busy}
+            disabled={total === 0}
+            why={"Count at least one egg"}
+          >
             Log {total} egg{total === 1 ? "" : "s"}
           </Button>
           {/* A disabled button says why, beside it. */}

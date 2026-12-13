@@ -814,6 +814,7 @@ export function ContactsScreen({
                 variant="primary"
                 busy={mergePending}
                 disabled={mergeInto === ""}
+                why={"Choose which one to keep first"}
                 onClick={() => {
                   const from = merging;
                   const into = contacts.find((held) => held.id === mergeInto);

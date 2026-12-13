@@ -601,7 +601,12 @@ export function PlantingsPanel({
                 onChange={setFilter}
               />
             </div>
-            <AddAction label="Plant something" onClick={startCreate} disabled={!canPlant} />
+            <AddAction
+              label="Plant something"
+              onClick={startCreate}
+              disabled={!canPlant}
+              why={openBeds.length === 0 ? "Add a bed first" : "Add a seed first"}
+            />
           </div>
 
           <FilteredLine
@@ -624,7 +629,12 @@ export function PlantingsPanel({
               {...(plantings.length === 0
                 ? {
                     action: (
-                      <Button variant="primary" onClick={startCreate} disabled={!canPlant}>
+                      <Button
+                        variant="primary"
+                        onClick={startCreate}
+                        disabled={!canPlant}
+                        why={openBeds.length === 0 ? "Add a bed first" : "Add a seed first"}
+                      >
                         Plant something
                       </Button>
                     ),

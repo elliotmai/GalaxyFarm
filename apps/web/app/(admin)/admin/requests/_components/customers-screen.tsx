@@ -392,6 +392,7 @@ function AddToGroupSheet({
             variant="primary"
             busy={busy}
             disabled={groupId === ""}
+            why={"Pick a group"}
           >
             Add to group
           </Button>

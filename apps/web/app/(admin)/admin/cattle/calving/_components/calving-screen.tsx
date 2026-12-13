@@ -779,6 +779,7 @@ function RecordCalving({
             variant="primary"
             busy={busy}
             disabled={saveBlocked !== undefined}
+            why={saveBlocked}
           >
             Record calving
           </Button>
@@ -1089,7 +1090,14 @@ function EditCalving({
       onClose={onClose}
       footer={
         <>
-          <Button type="submit" form={formId} variant="primary" busy={busy} disabled={date === ""}>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            busy={busy}
+            disabled={date === ""}
+            why={"Enter the date"}
+          >
             Save calving
           </Button>
           <Button onClick={onClose}>Cancel</Button>

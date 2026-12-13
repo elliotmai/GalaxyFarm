@@ -1046,7 +1046,12 @@ function HayStrip({
           : ` · last ${hay.last.quantity} on ${md(new Date(hay.last.on))}`}
       </Sub>
       <div className="flex items-center gap-2">
-        <Button aria-label="One fewer" disabled={pending || count <= 0} onClick={() => step(-1)}>
+        <Button
+          aria-label="One fewer"
+          disabled={pending || count <= 0}
+          why={count <= 0 ? "None to take off" : undefined}
+          onClick={() => step(-1)}
+        >
           <Minus aria-hidden size={22} weight="bold" />
         </Button>
         <output
@@ -1147,6 +1152,7 @@ function NoteSheet({
         <Button
           variant="primary"
           disabled={pending || draft.trim() === ""}
+          why={draft.trim() === "" ? "Type the note first" : undefined}
           onClick={() => onPut(draft)}
         >
           Put it up

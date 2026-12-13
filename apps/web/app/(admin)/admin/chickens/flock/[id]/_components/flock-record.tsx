@@ -19,6 +19,7 @@ import {
   StatusChip,
   TextArea,
   useToast,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import {
   dayKey,
@@ -650,6 +651,7 @@ function MovePanel({
             form={formId}
             busy={busy}
             disabled={options.length === 0}
+            why={"Nowhere else to move them yet"}
           >
             Move them
           </Button>
@@ -661,6 +663,11 @@ function MovePanel({
         <EmptyState
           title="Nowhere else to go"
           detail="Add a coop in Settings, under property and zones, to move the flock to it."
+          action={
+            <Link href="/admin/settings/farm" className={buttonClass("secondary")}>
+              Open Settings → Farm
+            </Link>
+          }
         />
       ) : (
         <form

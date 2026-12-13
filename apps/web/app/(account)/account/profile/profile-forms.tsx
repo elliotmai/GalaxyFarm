@@ -66,7 +66,13 @@ export function ProfileForm(props: {
           </p>
         )}
         <div>
-          <Button type="submit" variant="primary" busy={busy} disabled={!changed}>
+          <Button
+            type="submit"
+            variant="primary"
+            busy={busy}
+            disabled={!changed}
+            why={"Nothing changed yet"}
+          >
             {busy ? "Saving…" : "Save details"}
           </Button>
         </div>

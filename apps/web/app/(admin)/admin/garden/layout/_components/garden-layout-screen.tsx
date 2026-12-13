@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -19,6 +21,7 @@ import {
   useToast,
   type SpatialDraft,
   type SpatialReassignment,
+  buttonClass,
 } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
@@ -399,6 +402,11 @@ export function GardenLayoutScreen({
         <EmptyState
           title="No beds in this garden yet"
           detail="Add them under Plantings → Beds. This screen draws the beds that already exist."
+          action={
+            <Link href="/admin/garden/plantings?tab=beds" className={buttonClass("secondary")}>
+              Open Plantings → Beds
+            </Link>
+          }
         />
       ) : (
         <RowList label="Beds and where they sit">
@@ -490,6 +498,11 @@ export function GardenLayoutScreen({
         <EmptyState
           title="No garden zone yet"
           detail="Beds sit inside a garden zone. Add one under Settings → Farm, record the beds under Plantings → Beds, then draw them here."
+          action={
+            <Link href="/admin/settings/farm" className={buttonClass("secondary")}>
+              Open Settings → Farm
+            </Link>
+          }
         />
       ) : origin === undefined ? (
         <Callout tone="action" title="The garden has nowhere to hang">
@@ -531,6 +544,7 @@ export function GardenLayoutScreen({
                       setDraft({ shapeId: draft.shapeId, boundary: draft.boundary.slice(0, -1) })
                     }
                     disabled={draft.boundary.length === 0 || saving}
+                    why={draft.boundary.length === 0 ? "No corners yet" : undefined}
                   >
                     Undo corner
                   </Button>
@@ -538,6 +552,7 @@ export function GardenLayoutScreen({
                     variant="ghost"
                     onClick={() => setDraft({ shapeId: draft.shapeId, boundary: [] })}
                     disabled={draft.boundary.length === 0 || saving}
+                    why={draft.boundary.length === 0 ? "No corners yet" : undefined}
                   >
                     Start over
                   </Button>
@@ -548,6 +563,9 @@ export function GardenLayoutScreen({
                     variant="primary"
                     onClick={saveDraft}
                     disabled={draft.boundary.length < 3 || saving}
+                    why={
+                      draft.boundary.length < 3 ? "A bed needs at least three corners" : undefined
+                    }
                   >
                     {saving ? "Saving…" : "Save the bed"}
                   </Button>
@@ -582,6 +600,11 @@ export function GardenLayoutScreen({
               <EmptyState
                 title="No plants yet"
                 detail="Jot down what you would like to grow under Garden → Seeds, and the plan colors itself by rotation."
+                action={
+                  <Link href="/admin/garden/seeds" className={buttonClass("secondary")}>
+                    Open Seeds
+                  </Link>
+                }
               />
             ) : (
               <div className="flex flex-col gap-density">
@@ -640,6 +663,7 @@ export function GardenLayoutScreen({
                       <Button
                         variant="primary"
                         disabled={varietyId === "" || !selectedBed.active}
+                        why={varietyId === "" ? "Pick what to plant" : "This bed is retired"}
                         onClick={() => void plantHere()}
                       >
                         Plant it in {selectedBed.name}

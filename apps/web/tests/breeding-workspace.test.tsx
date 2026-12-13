@@ -270,9 +270,9 @@ describe("The breeding workspace", () => {
     expect(pairing.getByText("PHA carriers, none affected")).toBeTruthy();
     expect(pairing.getByRole("alert").textContent).toMatch(/Carries PHA/);
     expect(pairing.getByText("At least half polled")).toBeTruthy();
-    expect(pairing.getByRole("button", { name: "Can't plan this pairing" })).toHaveProperty(
-      "disabled",
-      true,
+    expect(pairing.getByRole("button", { name: "Can't plan this pairing" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
     );
 
     await user.click(screen.getByRole("button", { name: "ZNT Montego Bay 14B" }));

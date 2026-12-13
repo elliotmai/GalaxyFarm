@@ -604,6 +604,7 @@ export function PropertyMapScreen({
                 variant="ghost"
                 onClick={() => setDraft({ ...draft, boundary: draft.boundary.slice(0, -1) })}
                 disabled={draft.boundary.length === 0 || saving}
+                why={draft.boundary.length === 0 ? "No points yet" : undefined}
               >
                 {draft.open === true ? "Undo point" : "Undo corner"}
               </Button>
@@ -611,6 +612,7 @@ export function PropertyMapScreen({
                 variant="ghost"
                 onClick={() => setDraft({ ...draft, boundary: [] })}
                 disabled={draft.boundary.length === 0 || saving}
+                why={draft.boundary.length === 0 ? "No points yet" : undefined}
               >
                 Start over
               </Button>
@@ -622,6 +624,7 @@ export function PropertyMapScreen({
                   variant="primary"
                   onClick={finishFenceLine}
                   disabled={draft.boundary.length < 2}
+                  why={"A fence line needs two points"}
                 >
                   Use this line
                 </Button>
@@ -630,6 +633,11 @@ export function PropertyMapScreen({
                   variant="primary"
                   onClick={() => void saveBoundary()}
                   disabled={draft.boundary.length < 3 || saving}
+                  why={
+                    draft.boundary.length < 3
+                      ? "A boundary needs at least three corners"
+                      : undefined
+                  }
                 >
                   {saving ? "Saving…" : "Save boundary"}
                 </Button>

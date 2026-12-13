@@ -2,7 +2,7 @@
 
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { buttonClass, type ButtonVariant } from "./button-styles.js";
 
@@ -25,6 +25,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly block?: boolean;
   /** Shown in place of the label while an action is in flight. */
   readonly busy?: boolean;
+  /**
+   * Why it is disabled, said whenever `disabled` is true (AI-R25). The
+   * button then stays in reach — hover shows the reason, a screen reader
+   * reads it — and the press does nothing.
+   */
+  readonly why?: string | undefined;
   readonly children?: ReactNode;
 }
 
@@ -33,12 +39,40 @@ export function Button({
   block = false,
   busy = false,
   disabled,
+  why,
   className,
   children,
   type = "button",
   onClick,
   ...rest
 }: ButtonProps) {
+  const reasonId = useId();
+  const blocked = (disabled ?? false) && why !== undefined && why !== "";
+  if (blocked) {
+    return (
+      <>
+        <button
+          type={type}
+          // The look of `disabled:`, which an aria-disabled button does not match.
+          className={buttonClass(variant, {
+            block,
+            className: `cursor-not-allowed opacity-50 ${className ?? ""}`.trim(),
+          })}
+          aria-disabled
+          aria-describedby={reasonId}
+          title={why}
+          {...rest}
+          // A disabled submit must not submit: `aria-disabled` alone would.
+          onClick={(event) => event.preventDefault()}
+        >
+          {children}
+        </button>
+        <span id={reasonId} className="sr-only">
+          {why}
+        </span>
+      </>
+    );
+  }
   return (
     <button
       // Defaulting to "button": a bare <button> inside a form submits it, and

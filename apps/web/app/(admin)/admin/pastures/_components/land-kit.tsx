@@ -292,14 +292,23 @@ export function AddAction({
   label,
   onClick,
   disabled = false,
+  why,
 }: {
   readonly label: string;
   readonly onClick: () => void;
   /** When there is nothing yet to add against — no beds, no varieties. */
   readonly disabled?: boolean;
+  /** Why it is off, said to whoever taps it. */
+  readonly why?: string | undefined;
 }) {
   return (
-    <Button variant="primary" onClick={onClick} disabled={disabled} className="whitespace-nowrap">
+    <Button
+      variant="primary"
+      onClick={onClick}
+      disabled={disabled}
+      why={why}
+      className="whitespace-nowrap"
+    >
       <PlusIcon />
       {label}
     </Button>
