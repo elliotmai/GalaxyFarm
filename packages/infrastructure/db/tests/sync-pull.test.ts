@@ -122,6 +122,28 @@ describe("pullSince", () => {
     expect(pages[0]?.records.map((r) => r.id)).toEqual([id(2)]);
   });
 
+  it("holds back a write too new to be settled, so one committing late is not skipped", async () => {
+    // B was stamped after A but committed first. Pulled at once, B would move
+    // the cursor past A, and A would never arrive.
+    await repository().save(animal(id(2), { updatedAt: new Date("2026-06-01T08:00:05Z") }));
+    const early = await pullSince<AnimalRecord>(db, {
+      propertyId: PROPERTY,
+      cursors: {},
+      entities: ["animals"],
+      settledBefore: new Date("2026-06-01T08:00:03Z"),
+    });
+    expect(early).toEqual([]);
+
+    await repository().save(animal(id(1), { updatedAt: new Date("2026-06-01T08:00:04Z") }));
+    const later = await pullSince<AnimalRecord>(db, {
+      propertyId: PROPERTY,
+      cursors: {},
+      entities: ["animals"],
+      settledBefore: new Date("2026-06-01T08:00:15Z"),
+    });
+    expect(later[0]?.records.map((r) => r.id)).toEqual([id(1), id(2)]);
+  });
+
   it("does not skip a record sharing the cursor's millisecond", async () => {
     // Two records written in the same millisecond, split across a page
     // boundary. Without the id tie-break the second is gone for good.

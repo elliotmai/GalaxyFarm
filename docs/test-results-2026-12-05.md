@@ -342,7 +342,7 @@ What happened: delete confirms "restore for 30 days" and syncs. Restore shows th
 Cause: `restore()` in `trash-screen.tsx` saves straight to the local repository, skipping `lib/local/commit.ts`, which queues the change. `purge()` uses the same pattern (read in code, not exercised).
 Pain points: Trash opens on Animals and lists raw names such as `pastureCareLogs`, `animalNotes`, `careGuides`. `/admin/log` is the Log wizard; no who-changed-what view was seen.
 Fix: send restore and purge through the commit queue; label every kind in plain words. [needs decision]
-Status 2026-12-13: restore now goes through `commitRecord` and syncs, and every kind has a plain label. Purge ("Delete for good") now syncs too (Eli, 2026-12-13; spec decision 110): the server removes the row and every other device drops its copy.
+Status 2026-12-13: restore now goes through `commitRecord` and syncs, and every kind has a plain label. Purge ("Delete for good") now syncs too (Eli, 2026-12-13; spec decision 110): the server removes the row and every other device drops its copy. A photo deleted for good loses its file in storage too.
 
 ### C13 Settings — BROKEN
 Width: phone. Role: Eli

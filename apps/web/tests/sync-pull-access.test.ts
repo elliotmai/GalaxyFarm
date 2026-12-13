@@ -11,15 +11,21 @@ import type { Ulid } from "@galaxy-farm/core";
 const state = vi.hoisted(() => ({
   actor: undefined as Record<string, unknown> | undefined,
   pulls: 0,
+  stamp: undefined as string | undefined,
+  settledBefore: undefined as Date | undefined,
 }));
 
 vi.mock("@/lib/auth", () => ({ currentActor: async () => state.actor }));
-vi.mock("@/lib/change-stamp", () => ({ currentStamp: async () => undefined }));
+vi.mock("@/lib/change-stamp", async (actual) => ({
+  ...(await actual<Record<string, unknown>>()),
+  currentStamp: async () => state.stamp,
+}));
 vi.mock("@/lib/credential-store", () => ({ database: () => ({}) }));
 vi.mock("@/lib/device-store", () => ({ isDeviceLive: async () => true }));
 vi.mock("@galaxy-farm/infra-db", () => ({
-  pullSince: async () => {
+  pullSince: async (_db: unknown, context: { settledBefore?: Date }) => {
     state.pulls += 1;
+    state.settledBefore = context.settledBefore;
     return [{ entity: "animals", rows: [], cursor: undefined }];
   },
   retryOnDroppedConnection: (run: () => unknown) => run(),
@@ -27,6 +33,7 @@ vi.mock("@galaxy-farm/infra-db", () => ({
 }));
 
 const { POST } = await import("../app/api/sync/pull/route.js");
+const { SETTLE_MS, stampSettled } = await import("@/lib/change-stamp");
 
 const PERSON = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid,
@@ -44,6 +51,7 @@ const pull = () =>
 
 beforeEach(() => {
   state.pulls = 0;
+  state.stamp = undefined;
 });
 
 describe("who a sync pull answers", () => {
@@ -74,5 +82,41 @@ describe("who a sync pull answers", () => {
   it("refuses a request with no session", async () => {
     state.actor = undefined;
     expect((await pull()).status).toBe(401);
+  });
+});
+
+describe("a pull and writes still committing", () => {
+  const owner = () => ({ ...PERSON, role: "owner", deviceId: PERSON.id });
+  const stampAt = (ms: number) => `${ms.toString(36)}-x`;
+
+  it("holds back the last few seconds of writes", async () => {
+    state.actor = owner();
+    const before = Date.now();
+    await pull();
+    expect(state.settledBefore!.getTime()).toBeLessThanOrEqual(before - SETTLE_MS + 1000);
+    expect(state.settledBefore!.getTime()).toBeGreaterThan(before - SETTLE_MS - 5000);
+  });
+
+  it("does not hand out a stamp whose writes may still be held back", async () => {
+    state.actor = owner();
+    state.stamp = stampAt(Date.now() - 1000);
+    const body = (await (await pull()).json()) as { stamp?: string };
+    expect(body.stamp).toBeUndefined();
+  });
+
+  it("hands out a stamp once its writes have settled", async () => {
+    state.actor = owner();
+    state.stamp = stampAt(Date.now() - SETTLE_MS - 1000);
+    const body = (await (await pull()).json()) as { stamp?: string };
+    expect(body.stamp).toBe(state.stamp);
+  });
+});
+
+describe("stampSettled", () => {
+  it("reads the time the stamp was made", () => {
+    const at = 1_800_000_000_000;
+    expect(stampSettled(`${at.toString(36)}-a`, at + SETTLE_MS + 1)).toBe(true);
+    expect(stampSettled(`${at.toString(36)}-a`, at + SETTLE_MS)).toBe(false);
+    expect(stampSettled("-no-time", at)).toBe(false);
   });
 });

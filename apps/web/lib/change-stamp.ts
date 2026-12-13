@@ -43,6 +43,24 @@ function stamps() {
   return getStore({ name: STORE_NAME, consistency: "strong" });
 }
 
+/**
+ * How long a write may take between taking its `updatedAt` and committing.
+ * A pull leaves rows younger than this for the next one (see `settledBefore`
+ * in the server pull); one entry's transaction is milliseconds, so this is
+ * the margin for a slow connection and for clocks on two servers disagreeing.
+ */
+export const SETTLE_MS = 10_000;
+
+/**
+ * Whether every write before this stamp is old enough to have been pulled.
+ * A stamp that is not settled is not handed to a device: some of the writes
+ * behind it were held back, and "unchanged" would hide them.
+ */
+export function stampSettled(stamp: string, now: number): boolean {
+  const at = parseInt(stamp.split("-")[0] ?? "", 36);
+  return Number.isFinite(at) && now - at > SETTLE_MS;
+}
+
 function freshStamp(): string {
   return `${Date.now().toString(36)}-${crypto.randomUUID()}`;
 }

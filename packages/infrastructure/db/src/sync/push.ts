@@ -108,9 +108,10 @@ async function applyEntry(
     .map((change) => reviveTimestamp(change, dateFields));
   if (changes.length === 0) return [];
 
-  const now = context.clock.now();
-
   return db.transaction(async (tx) => {
+    // Taken inside the transaction, so the gap to its commit is as short as it
+    // can be: a pull holds back rows younger than that gap may be (pull.ts).
+    const now = context.clock.now();
     const existing = (
       await tx.select().from(table).where(eq(table.id, recordId)).for("update").limit(1)
     )[0] as Record<string, unknown> | undefined;
@@ -168,8 +169,8 @@ async function applyPurge(
   recordId: Ulid,
   context: PushContext,
 ): Promise<void> {
-  const now = context.clock.now();
   await db.transaction(async (tx) => {
+    const now = context.clock.now();
     const existing = (
       await tx.select().from(table).where(eq(table.id, recordId)).for("update").limit(1)
     )[0] as Record<string, unknown> | undefined;

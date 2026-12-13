@@ -15,6 +15,8 @@ import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
+import { photoKeysToPurge, removePurgedPhotos } from "@/lib/photos/purge-objects";
+import { fileStorage } from "@/lib/storage";
 
 /**
  * /api/sync/push — a device's queued work, applied and merged (spec §4.2).
@@ -85,11 +87,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    const photoKeys = await photoKeysToPurge(database(), actor.propertyId, permitted);
     const result = await applyPushAndMark(database(), permitted, {
       propertyId: actor.propertyId,
       clock: systemClock(),
       ids: { next: () => encodeUlid(Date.now()) },
     });
+    await removePurgedPhotos(fileStorage(), photoKeys, permitted, result.accepted);
 
     return NextResponse.json({ ...result, rejected: [...refused, ...result.rejected] });
   } catch (error) {

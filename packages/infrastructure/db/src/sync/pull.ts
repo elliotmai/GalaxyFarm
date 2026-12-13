@@ -39,6 +39,15 @@ export interface PullContext {
   /** Which entities the device holds a store for. */
   readonly entities: readonly string[];
   readonly limit?: number;
+  /**
+   * Rows stamped at or after this are held back until a later pull.
+   *
+   * `updatedAt` is taken before a write commits, so two writes can commit in
+   * the other order from their stamps. A device that pulled the later one
+   * first would move its cursor past the earlier one and never receive it.
+   * Waiting until no write still in flight can carry an older stamp closes that.
+   */
+  readonly settledBefore?: Date;
 }
 
 export async function pullSince<T extends BaseRecord = BaseRecord>(
@@ -61,7 +70,13 @@ export async function pullSince<T extends BaseRecord = BaseRecord>(
         .select()
         .from(table)
         .where(
-          and(eq(table.propertyId, context.propertyId), newerThan(table, context.cursors[entity])),
+          and(
+            eq(table.propertyId, context.propertyId),
+            newerThan(table, context.cursors[entity]),
+            context.settledBefore === undefined
+              ? undefined
+              : lt(table.updatedAt, context.settledBefore),
+          ),
         )
         // Ordered exactly as the cursor is compared, or a page boundary could
         // skip a record that no later pull would ever return — so by the
