@@ -355,6 +355,9 @@ export const SHOW_BOX_START: readonly string[] = [
   "Show clothes",
 ];
 
+/** The most lines one show box holds. */
+export const SHOW_BOX_MOST = 60;
+
 /** "3rd of 11 · $25.00 premium", "$25.00 premium" alone, or undefined when neither is in. */
 export function placingWords(
   entry: Pick<ShowEntry, "placing" | "entrants" | "premium">,
@@ -405,7 +408,7 @@ export const showEntrySchema = baseRecordSchema
     judgeRemarks: z.string().max(2000).optional(),
     packing: z
       .array(z.object({ item: z.string().min(1).max(80), packed: z.boolean() }))
-      .max(60)
+      .max(SHOW_BOX_MOST)
       .optional(),
   })
   .refine(

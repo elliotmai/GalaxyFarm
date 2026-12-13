@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "@phosphor-icons/react/dist/ssr";
+import { Check, X } from "@phosphor-icons/react/dist/ssr";
 
 import {
   Button,
@@ -48,6 +48,7 @@ import {
   packedCount,
   placingWords,
   programEnrollmentSchema,
+  SHOW_BOX_MOST,
   SHOW_BOX_START,
   showEntrySchema,
   trainingLogSchema,
@@ -827,7 +828,13 @@ export function CalfScreen({
             onClose={() => setPackingFor(undefined)}
             onChange={async (packing) => {
               const saved = await showMutations.update(entry.id, { packing });
-              if (!saved.ok) show({ message: "The show box could not be saved.", tone: "danger" });
+              if (!saved.ok) {
+                show({
+                  message: "The show box could not be saved. Check the connection and try again.",
+                  tone: "danger",
+                });
+              }
+              return saved.ok;
             }}
           />
         );
@@ -1118,6 +1125,9 @@ function ShowForm({
     if (entriesCloseOn !== undefined && entriesCloseOn > showDate) {
       return setError("Entries close on or before the day of the show.");
     }
+    if (place === undefined && of !== undefined) {
+      return setError("Write where she placed, or leave Out of blank.");
+    }
     if (place !== undefined && of !== undefined && place > of) {
       return setError(
         `She cannot place ${place} in a class of ${of}. Check the placing or the class size.`,
@@ -1220,7 +1230,9 @@ function ShowForm({
             value={enteredBy}
             onChange={(event) => setEnteredBy(event.target.value)}
             options={[
-              ...(enteredBy === "" ? [{ value: "", label: "Not written down" }] : []),
+              ...(initial !== undefined && initial.enteredBy === undefined
+                ? [{ value: "", label: "Not written down" }]
+                : []),
               { value: "farm", label: "We do" },
               { value: "owner", label: "Her owner does" },
             ]}
@@ -1283,7 +1295,7 @@ function ShowBox({
   onClose,
 }: {
   readonly entry: ShowEntry;
-  readonly onChange: (packing: PackingLine[]) => Promise<void>;
+  readonly onChange: (packing: PackingLine[]) => Promise<boolean>;
   readonly onClose: () => void;
 }) {
   const [lines, setLines] = useState<PackingLine[]>(() =>
@@ -1295,14 +1307,19 @@ function ShowBox({
   const { packed, of } = packedCount({ packing: lines });
   const already = lines.some((line) => line.item.toLowerCase() === adding.trim().toLowerCase());
 
+  const full = lines.length >= SHOW_BOX_MOST;
+
   function change(next: PackingLine[]) {
+    const before = lines;
     setLines(next);
-    void onChange(next);
+    void onChange(next).then((saved) => {
+      if (!saved) setLines(before);
+    });
   }
 
   function add() {
     const item = adding.trim();
-    if (item === "" || already) return;
+    if (item === "" || already || full) return;
     setAdding("");
     change([...lines, { item, packed: false }]);
   }
@@ -1317,7 +1334,7 @@ function ShowBox({
     >
       <ul className="flex flex-col divide-y divide-rule">
         {lines.map((line, index) => (
-          <li key={line.item} className="py-1">
+          <li key={line.item} className="flex items-center justify-between gap-2 py-1">
             <Checkbox
               label={line.item}
               checked={line.packed}
@@ -1329,6 +1346,13 @@ function ShowBox({
                 )
               }
             />
+            <Button
+              variant="ghost"
+              aria-label={`Take ${line.item} off the list`}
+              onClick={() => change(lines.filter((_, at) => at !== index))}
+            >
+              <X aria-hidden size={18} />
+            </Button>
           </li>
         ))}
       </ul>
@@ -1348,8 +1372,14 @@ function ShowBox({
         />
         <Button
           type="submit"
-          disabled={adding.trim() === "" || already}
-          why={already ? "That is already in the box." : "Write what to add first."}
+          disabled={adding.trim() === "" || already || full}
+          why={
+            full
+              ? `The box holds ${SHOW_BOX_MOST} lines. Take one off first.`
+              : already
+                ? "That is already in the box."
+                : "Write what to add first."
+          }
         >
           Add
         </Button>
