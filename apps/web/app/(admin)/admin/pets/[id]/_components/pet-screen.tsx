@@ -32,6 +32,7 @@ import {
   type Ulid,
   type Zone,
   type ZoneAssignment,
+  birthDateLabel,
 } from "@galaxy-farm/core";
 import type { HealthRecord, HealthRecordType } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
@@ -664,7 +665,7 @@ export function PetScreen({
                 value:
                   pet.dob === undefined
                     ? undefined
-                    : `${pet.dob.toLocaleDateString("en-US")}${pet.dobIsEstimate ? " (a guess)" : ""}`,
+                    : `${birthDateLabel(pet.dob)}${pet.dobIsEstimate ? " (a guess)" : ""}`,
               },
               { label: "Status", value: optionLabel(pet.status) },
               { label: "Tag", value: pet.tagNumber },

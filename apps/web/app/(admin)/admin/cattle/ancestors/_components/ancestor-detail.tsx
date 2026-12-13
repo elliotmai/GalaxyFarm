@@ -15,7 +15,7 @@ import {
 } from "@galaxy-farm/ui";
 import { ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 
-import { displayName, type Animal, type Ulid } from "@galaxy-farm/core";
+import { birthDateLabel, displayName, type Animal, type Ulid } from "@galaxy-farm/core";
 import {
   allRegistrations,
   buildPedigree,
@@ -254,7 +254,7 @@ export function AncestorDetail({
                     ].join(" · "),
               wide: true,
             },
-            { label: "DOB", value: animal.dob?.toLocaleDateString("en-US") },
+            { label: "DOB", value: animal.dob === undefined ? undefined : birthDateLabel(animal.dob) },
             { label: "Horns", value: animal.hornStatus },
             { label: "Class on the papers", value: animal.classification },
             {

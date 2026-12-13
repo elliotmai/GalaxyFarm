@@ -38,6 +38,7 @@ import {
   type Ulid,
   type Zone,
   type ZoneAssignment,
+  birthDateLabel,
 } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
@@ -841,7 +842,7 @@ function Overview({
       value:
         animal.dob === undefined
           ? undefined
-          : `${animal.dob.toLocaleDateString("en-US")}${animal.dobIsEstimate ? " (estimated)" : ""}`,
+          : `${birthDateLabel(animal.dob)}${animal.dobIsEstimate ? " (estimated)" : ""}`,
     },
     { label: "Status", value: animal.status },
     { label: "Ownership", value: animal.ownership === "own" ? "Ours" : "Client" },

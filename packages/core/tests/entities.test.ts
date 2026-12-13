@@ -312,7 +312,7 @@ describe("Animal", () => {
 
   it("computes age, and admits when it cannot", () => {
     const dob = new Date("2026-01-01T00:00:00Z");
-    const now = new Date("2026-07-01T00:00:00Z");
+    const now = new Date(2026, 6, 1, 9, 0, 0); // a morning on the farm, July 1
 
     expect(ageInDays({ dob }, now)).toBe(181);
     expect(ageInMonths({ dob }, now)).toBe(5);

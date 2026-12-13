@@ -338,13 +338,34 @@ export const animalSchema = baseRecordSchema
  * Counted between calendar dates, not elapsed hours: a date-only birth date is
  * stored at midday, so an elapsed-time floor reads a calf born the 5th as one
  * day old at 9 am on the 7th. Both sides are read in local time, as the
- * kernel's day arithmetic is.
+ * kernel's day arithmetic is. The birth day itself comes from birthDay.
  */
 export function ageInDays(animal: Pick<Animal, "dob">, now: Date): number | undefined {
   if (animal.dob === undefined) return undefined;
-  const born = Date.UTC(animal.dob.getFullYear(), animal.dob.getMonth(), animal.dob.getDate());
+  const born = birthDay(animal.dob);
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((today - born) / 86_400_000);
+}
+
+/**
+ * The calendar day of a birth, as a UTC timestamp at midnight. Cattle save a
+ * date-only birth at UTC midnight; horses and pets at local noon. Read in local
+ * time, the first puts a calf born the 1st on the 30th west of UTC (audit A29),
+ * so a value at exactly UTC midnight is read as the UTC day and anything else
+ * as the local day: right in every zone for both.
+ */
+function birthDay(value: Date): number {
+  const dob = new Date(value);
+  const dateOnly =
+    dob.getUTCHours() === 0 && dob.getUTCMinutes() === 0 && dob.getUTCSeconds() === 0 && dob.getUTCMilliseconds() === 0;
+  return dateOnly
+    ? Date.UTC(dob.getUTCFullYear(), dob.getUTCMonth(), dob.getUTCDate())
+    : Date.UTC(dob.getFullYear(), dob.getMonth(), dob.getDate());
+}
+
+/** A birth date as printed, "5/1/2026", on the day birthDay reads. */
+export function birthDateLabel(dob: Date): string {
+  return new Date(birthDay(dob)).toLocaleDateString("en-US", { timeZone: "UTC" });
 }
 
 export function ageInMonths(animal: Pick<Animal, "dob">, now: Date): number | undefined {

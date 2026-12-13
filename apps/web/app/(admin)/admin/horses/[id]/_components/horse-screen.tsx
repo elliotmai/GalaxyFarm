@@ -23,6 +23,7 @@ import {
   type Ulid,
   type Zone,
   type ZoneAssignment,
+  birthDateLabel,
 } from "@galaxy-farm/core";
 import {
   ALL_HEALTH_RECORD_TYPES,
@@ -353,7 +354,7 @@ export function HorseScreen({
                 value:
                   horse.dob === undefined
                     ? undefined
-                    : `${horse.dob.toLocaleDateString("en-US")}${horse.dobIsEstimate ? " (estimated)" : ""}`,
+                    : `${birthDateLabel(horse.dob)}${horse.dobIsEstimate ? " (estimated)" : ""}`,
               },
               { label: "Status", value: optionLabel(horse.status) },
               { label: "Ownership", value: horse.ownership === "own" ? "Ours" : "Client" },
