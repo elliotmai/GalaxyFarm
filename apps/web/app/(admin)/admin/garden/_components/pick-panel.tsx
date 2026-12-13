@@ -142,7 +142,11 @@ export function PickPanel({
           ? `Picked ${name(planting)}, not weighed`
           : `Picked ${presetLabel(preset)} of ${name(planting)}`,
       tone: "success",
-      action: { label: "Undo", onAct: () => void api.remove(made.id, "Undone") },
+      action: {
+        label: "Undo",
+        // crud-guard: allow-unconfirmed — the Undo on the toast for a picking just logged
+        onAct: () => void api.remove(made.id, "Undone"),
+      },
     });
   }
 
