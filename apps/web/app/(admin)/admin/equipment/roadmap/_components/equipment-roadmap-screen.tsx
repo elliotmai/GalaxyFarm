@@ -10,6 +10,7 @@ import {
   PlusIcon,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   byPriority,
@@ -313,7 +314,7 @@ export function EquipmentRoadmapScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : visible.length === 0 ? (
           <EmptyState
             title={

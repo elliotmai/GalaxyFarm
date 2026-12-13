@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EmptyState, Pill, PlusIcon } from "@galaxy-farm/ui";
+import { Button, EmptyState, Pill, PlusIcon, SkeletonRows } from "@galaxy-farm/ui";
 import {
   animalsOf,
   audienceOf,
@@ -73,7 +73,7 @@ export function PlanView({
   /** Names customers' cattle the way the farm says them. */
   readonly labelOf?: (animal: Animal) => string;
 }) {
-  if (loading) return <p className="text-muted">Looking…</p>;
+  if (loading) return <SkeletonRows />;
 
   if (plans.length === 0) {
     return (

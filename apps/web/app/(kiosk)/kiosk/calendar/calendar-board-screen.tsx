@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { PageBody } from "@galaxy-farm/ui";
+import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   dayKey,
@@ -99,7 +99,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
       <KioskHeader back={false} title="Calendar" fact={`The next ${WINDOW_DAYS} days.`} />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : entries.length === 0 && caughtUp === false ? (
         <KioskFetching what="the calendar" />
       ) : (

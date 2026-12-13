@@ -16,6 +16,7 @@ import {
   buttonClass,
   useToast,
   type StatusKind,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
@@ -117,7 +118,7 @@ export function InvoiceBuilder({
   if (loading && customer === undefined) {
     return (
       <PageBody>
-        <p className="text-muted">Loading customer…</p>
+        <SkeletonRows label="Loading customer…" />
       </PageBody>
     );
   }

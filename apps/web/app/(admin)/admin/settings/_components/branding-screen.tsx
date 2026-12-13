@@ -3,7 +3,15 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import { Button, Card, Section, TextArea, TextInput, useToast } from "@galaxy-farm/ui";
+import {
+  Button,
+  Card,
+  Section,
+  TextArea,
+  TextInput,
+  useToast,
+  SkeletonRows,
+} from "@galaxy-farm/ui";
 import {
   brandingConfigSchema,
   FALLBACK_FARM_NAME,
@@ -194,7 +202,7 @@ export function BrandingScreen({
     }
   }
 
-  if (loading) return <p className="text-muted">Loading…</p>;
+  if (loading) return <SkeletonRows />;
 
   return (
     <>

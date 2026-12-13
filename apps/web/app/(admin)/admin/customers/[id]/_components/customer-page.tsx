@@ -13,6 +13,7 @@ import {
   buttonClass,
   useScrollFade,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
@@ -349,7 +350,7 @@ export function CustomerPage({
     return (
       <PageBody>
         {loading ? (
-          <p className="text-muted">Loading customer…</p>
+          <SkeletonRows label="Loading customer…" />
         ) : (
           <EmptyState
             title="Customer not found"

@@ -1,6 +1,6 @@
 "use client";
 
-import { PageBody } from "@galaxy-farm/ui";
+import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
@@ -49,7 +49,7 @@ export function ChoresBoardScreen({
       ) : null}
 
       {!ready ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : (
         <ChoreBoard
           entries={entries}

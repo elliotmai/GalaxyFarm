@@ -20,6 +20,7 @@ import {
   TextArea,
   TextInput,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -175,7 +176,7 @@ export function CalfScreen({
   if (loading) {
     return (
       <PageBody>
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       </PageBody>
     );
   }

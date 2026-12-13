@@ -15,6 +15,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
@@ -455,7 +456,7 @@ export function DispositionsPanel({
     (left, right) => right.disposedOn.getTime() - left.disposedOn.getTime(),
   );
 
-  if (loading) return <p className="text-muted">Loading dispositions…</p>;
+  if (loading) return <SkeletonRows label="Loading dispositions…" />;
 
   /**
    * The thirty days, as one line of facts. What is left in the basket is in

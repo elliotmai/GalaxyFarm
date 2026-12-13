@@ -17,6 +17,7 @@ import {
   PlusIcon,
   SafetyBadge,
   Section,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -232,7 +233,7 @@ export function PetScreen({
     return setUpOverride(pathname, up);
   }, [pathname, up]);
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   if (found === undefined) {
     return (

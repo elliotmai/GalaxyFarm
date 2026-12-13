@@ -14,6 +14,7 @@ import {
   Select,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   compareToBudget,
@@ -553,7 +554,7 @@ export function EquipmentCandidatesScreen({
         />
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : (
           // Sorted on total acquisition cost. Price per mile and per hour divide
           // that same figure, the only honest way to weigh a low-hour expensive

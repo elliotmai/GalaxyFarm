@@ -13,6 +13,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid, Zone } from "@galaxy-farm/core";
 import {
@@ -292,7 +293,7 @@ export function BedsPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading beds…</p>;
+  if (loading) return <SkeletonRows label="Loading beds…" />;
 
   /** The one line: what it is, where, how big, what is in it. */
   function lineFor(bed: Bed): string {

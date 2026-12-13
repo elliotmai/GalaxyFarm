@@ -14,6 +14,7 @@ import {
   useToast,
   useHashSearch,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -224,7 +225,7 @@ export function SeedBoxPanel({
     "",
   );
 
-  if (loading) return <p className="text-muted">Loading the seed box…</p>;
+  if (loading) return <SkeletonRows label="Loading the seed box…" />;
 
   // Named once each, not twice per comparison.
   const sorted = seed

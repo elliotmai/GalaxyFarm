@@ -12,6 +12,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   DEFAULT_RETENTION_DAYS,
@@ -389,7 +390,7 @@ export function TrashScreen({
       >
         {() =>
           looking && rows.length === 0 ? (
-            <p className="pt-density text-muted">Looking…</p>
+            <SkeletonRows />
           ) : rows.length === 0 ? (
             <div className="pt-density">
               <EmptyState

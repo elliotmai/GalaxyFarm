@@ -17,6 +17,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -402,7 +403,7 @@ export function GuideBuilder({
     );
   }
 
-  if (loading) return <p className="text-muted">Loading guides…</p>;
+  if (loading) return <SkeletonRows label="Loading guides…" />;
 
   if (chosen === undefined) {
     return (

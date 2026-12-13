@@ -19,6 +19,7 @@ import {
   StatusChip,
   TextArea,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   dayKey,
@@ -156,7 +157,7 @@ export function FlockRecordScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   if (found === undefined) {
     return (

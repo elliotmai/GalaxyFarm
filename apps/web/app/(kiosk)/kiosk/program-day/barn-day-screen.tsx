@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import { AnimalFace, HalterSwatch, PageBody, faceOf, useToast } from "@galaxy-farm/ui";
+import {
+  AnimalFace,
+  HalterSwatch,
+  PageBody,
+  faceOf,
+  useToast,
+  SkeletonRows,
+} from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
   BARN_PARTS,
@@ -193,7 +200,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : calves.length === 0 && caughtUp === false ? (
         <KioskFetching what="the show string" />
       ) : calves.length === 0 ? (

@@ -21,6 +21,7 @@ import {
   useToast,
   useHashSearch,
   useScrollFade,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CONTACT_TAGS,
@@ -581,7 +582,7 @@ export function ContactsScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Loading contacts…</p>
+          <SkeletonRows label="Loading contacts…" />
         ) : shown.length === 0 ? (
           <EmptyState
             title={contacts.length === 0 ? "Nobody yet" : "Nobody matches"}

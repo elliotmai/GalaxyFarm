@@ -15,6 +15,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -335,7 +336,7 @@ export function HarvestLogPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading the harvest log…</p>;
+  if (loading) return <SkeletonRows label="Loading the harvest log…" />;
 
   /** What each planting has given in total, for the summary under the list. */
   // One pass over the log, grouped, rather than a scan of it per planting.

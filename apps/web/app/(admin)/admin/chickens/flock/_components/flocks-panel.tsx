@@ -3,7 +3,7 @@
 import { PlusMinus } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 
-import { Button, EmptyState, PlusIcon, StatusChip } from "@galaxy-farm/ui";
+import { Button, EmptyState, PlusIcon, StatusChip, SkeletonRows } from "@galaxy-farm/ui";
 import { endOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   headCountOn,
@@ -67,7 +67,7 @@ export function FlocksPanel({
   // losses out of the count on the row.
   const now = endOfDay(new Date());
 
-  if (loading) return <p className="text-muted">Loading flocks…</p>;
+  if (loading) return <SkeletonRows label="Loading flocks…" />;
 
   return (
     <div className="flex flex-col gap-density">

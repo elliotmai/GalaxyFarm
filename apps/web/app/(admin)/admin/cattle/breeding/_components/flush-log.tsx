@@ -15,6 +15,7 @@ import {
   faceOf,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { encodeUlid, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -136,7 +137,7 @@ export function FlushLog({
     <>
       <Section title="Every flush">
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : sorted.length === 0 ? (
           <EmptyState
             title="No flushes on file"

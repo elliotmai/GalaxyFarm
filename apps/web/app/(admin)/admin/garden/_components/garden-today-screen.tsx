@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Section, SkeletonRows } from "@galaxy-farm/ui";
 import type { Property, Ulid } from "@galaxy-farm/core";
 import {
   frostDatesFor,
@@ -48,7 +48,7 @@ export function GardenTodayScreen({
     (planting) => planting.status === "growing" || planting.status === "harvesting",
   ).length;
 
-  if (loading) return <p className="text-muted">Loading the garden…</p>;
+  if (loading) return <SkeletonRows label="Loading the garden…" />;
 
   return (
     <PageBody>

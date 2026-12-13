@@ -19,6 +19,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -74,11 +75,15 @@ const TYPE_LABEL: Readonly<Record<RoadmapItemType, string>> = {
   planned_action: "Step",
 };
 
-/** The kind picker: one goal and one step, keeping a record's own kind when it has the other. */
+/**
+ * The kind picker: a goal, or a step to buy or to do. A milestone already on
+ * file keeps its own kind, under the word goal.
+ */
 function kindOptions(type: RoadmapItemType): { value: RoadmapItemType; label: string }[] {
   return [
     { value: type === "milestone" ? "milestone" : "goal", label: "Goal" },
-    { value: type === "planned_action" ? "planned_action" : "wishlist", label: "Step" },
+    { value: "wishlist", label: "Step: to buy" },
+    { value: "planned_action", label: "Step: to do" },
   ];
 }
 
@@ -345,7 +350,7 @@ export function HorseRoadmapScreen({
           }
         />
 
-        {loading ? <p className="text-muted">Looking…</p> : null}
+        {loading ? <SkeletonRows /> : null}
 
         {/*
           The shopping list first: it is what this screen is opened for. Each

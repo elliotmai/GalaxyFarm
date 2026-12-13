@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { Button, EmptyState, PageBody, PageHeader } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PageHeader, SkeletonRows } from "@galaxy-farm/ui";
 import { isUlid, type Ulid } from "@galaxy-farm/core";
 
 import { PrintSheet, useMadeAt } from "@/app/_components/print-sheet";
@@ -107,7 +107,7 @@ export function SheetScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         </div>
 
         {api.loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : group === undefined ? (
           named ? (
             <EmptyState

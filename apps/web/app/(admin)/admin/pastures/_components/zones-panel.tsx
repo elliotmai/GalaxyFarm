@@ -14,6 +14,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -420,7 +421,7 @@ export function ZonesPanel({
     return undefined;
   }
 
-  if (loading) return <p className="text-muted">Loading zones…</p>;
+  if (loading) return <SkeletonRows label="Loading zones…" />;
 
   /*
    * One list per group, rather than one list with a group column. The place

@@ -33,6 +33,7 @@ import {
   useToast,
   faceOf,
   AnimalFace,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { asDate, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -683,7 +684,7 @@ export function BreedingScreen({
 
                 <Section title="Every breeding">
                   {loading ? (
-                    <p className="text-muted">Looking…</p>
+                    <SkeletonRows />
                   ) : (
                     <DataTable
                       caption="Breeding records"

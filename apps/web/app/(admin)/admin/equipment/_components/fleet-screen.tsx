@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Button, EmptyState, PageBody, PlusIcon, useToast } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PlusIcon, useToast, SkeletonRows } from "@galaxy-farm/ui";
 import { formatMoney, type Money, type Ulid } from "@galaxy-farm/core";
 import {
   latestReadings,
@@ -300,7 +300,7 @@ export function FleetScreen({
         />
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : fleet.length === 0 ? (
           <EmptyState
             title="Nothing on the place yet"

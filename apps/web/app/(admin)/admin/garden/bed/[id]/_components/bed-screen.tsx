@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 
-import { DetailList, EmptyState, PageBody, PageHeader, useToast } from "@galaxy-farm/ui";
+import {
+  DetailList,
+  EmptyState,
+  PageBody,
+  PageHeader,
+  useToast,
+  SkeletonRows,
+} from "@galaxy-farm/ui";
 import type { Ulid, Zone } from "@galaxy-farm/core";
 import {
   bedAreaSqFt,
@@ -110,7 +117,7 @@ export function BedScreen({
   );
   const { show } = useToast();
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   const bed = beds.find((entry) => entry.id === bedId);
   if (bed === undefined) {

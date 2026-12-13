@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Button, PageBody, PlusIcon, Tabs } from "@galaxy-farm/ui";
+import { Button, PageBody, PlusIcon, Tabs, SkeletonRows } from "@galaxy-farm/ui";
 import { formatMoney, type Animal, type Contact, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   currentlyAssigned,
@@ -174,7 +174,7 @@ export function SuppliesScreen({
           {(active) =>
             active === "shelf" ? (
               loading ? (
-                <p className="text-muted">Looking…</p>
+                <SkeletonRows />
               ) : (
                 <ShelfTab
                   items={items}

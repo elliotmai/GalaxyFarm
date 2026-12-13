@@ -17,6 +17,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -316,7 +317,7 @@ export function PantryPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading the pantry…</p>;
+  if (loading) return <SkeletonRows label="Loading the pantry…" />;
 
   // The methods in use, as chips carrying what the old row of pills counted.
   const chips = [

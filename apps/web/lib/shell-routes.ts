@@ -328,16 +328,18 @@ export async function keepShells({
       for (let url = next(); url !== undefined; url = next()) {
         try {
           const response = await fetchPage(url);
-          if (mayKeep(response)) {
-            await cache.put(url, response);
-            // Checked after the put: one made before the stamp is in the
-            // forget's own sweep, one made after is taken back here.
-            if (forgotten || (await forgottenStamp(cache)) !== stamp) {
-              forgotten = true;
-              // crud-guard: allow-unconfirmed — a cached copy of a page; every record stays where it is
-              await cache.delete(url);
-              return;
-            }
+          const keep = mayKeep(response);
+          if (keep) await cache.put(url, response);
+          // Checked after the put: one made before the stamp is in the
+          // forget's own sweep, one made after is taken back here. A refusal
+          // after sign-out is the server saying so, not one to note for a day.
+          if (forgotten || (await forgottenStamp(cache)) !== stamp) {
+            forgotten = true;
+            // crud-guard: allow-unconfirmed — a cached copy of a page; every record stays where it is
+            if (keep) await cache.delete(url);
+            return;
+          }
+          if (keep) {
             done.add(url);
             delete note.refused[url];
             kept += 1;
@@ -346,6 +348,14 @@ export async function keepShells({
             missed += 1;
           }
           await write();
+          // A forget that landed between the check and the note: the note is
+          // for whoever left, so it goes too.
+          if ((await forgottenStamp(cache)) !== stamp) {
+            forgotten = true;
+            // crud-guard: allow-unconfirmed — the note of kept pages, not a record
+            await cache.delete(SHELLS_KEPT_MARK);
+            return;
+          }
         } catch {
           // No answer at all: no signal, or the server too slow. Nothing to note.
           missed += 1;

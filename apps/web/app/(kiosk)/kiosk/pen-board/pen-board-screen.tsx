@@ -11,6 +11,7 @@ import {
   SafetyBadge,
   faceOf,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   effectiveSafetyLevel,
@@ -162,8 +163,10 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
         { [animal.id]: to.id },
       );
       if (!result.ok) {
-        // Put her back where the store has her, and say why.
+        // Put her back where the store has her, and say why. Not if she has
+        // been tapped somewhere else since: that move is still on its way.
         setMoved((current) => {
+          if (current.get(animal.id) !== to.id) return current;
           const next = new Map(current);
           // crud-guard: allow-unconfirmed — drops a render-local note, nothing persisted
           next.delete(animal.id);
@@ -200,7 +203,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {zonesLoading || store === undefined ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : pens.length === 0 && caughtUp === false ? (
         <KioskFetching what="the pens" />
       ) : pens.length === 0 ? (

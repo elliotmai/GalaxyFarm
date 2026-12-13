@@ -15,6 +15,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -483,7 +484,7 @@ export function PlantingsPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading plantings…</p>;
+  if (loading) return <SkeletonRows label="Loading plantings…" />;
 
   const closedOf = (planting: Planting) => ["finished", "failed"].includes(planting.status);
   const inGroup = (planting: Planting, key: string) =>

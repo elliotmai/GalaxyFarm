@@ -15,6 +15,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -177,7 +178,7 @@ export function PetHealthPanel({
   const shown = filter === "all" ? records : records.filter((record) => record.animalId === filter);
   const history = [...shown].sort((left, right) => right.date.getTime() - left.date.getTime());
 
-  if (loading) return <p className="text-muted">Loading health records…</p>;
+  if (loading) return <SkeletonRows label="Loading health records…" />;
 
   return (
     <div className="flex flex-col gap-density">

@@ -493,7 +493,7 @@ export function AncestorsScreen({
       entity: "pedigree",
       dependents: [],
       consequence:
-        "Nothing points at this ancestor. Re-entering one off the papers is a certificate and five minutes.",
+        "Nothing points at this pedigree. Re-entering one off the papers is a certificate and five minutes.",
       action: "Delete",
     });
     if (!confirmed) return;

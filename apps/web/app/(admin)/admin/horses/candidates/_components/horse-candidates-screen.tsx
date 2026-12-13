@@ -25,6 +25,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -579,7 +580,7 @@ export function HorseCandidatesScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : shown.length === 0 ? (
           <EmptyState
             title={candidates.length === 0 ? "Nothing under consideration" : "None here"}

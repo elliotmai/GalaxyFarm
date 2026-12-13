@@ -16,6 +16,7 @@ import {
   useConfirmDelete,
   useScrollFade,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CALENDAR_MODULES,
@@ -278,7 +279,7 @@ export function CalendarScreen({
         )}
 
         {loading ? (
-          <p className="text-muted">Loading…</p>
+          <SkeletonRows />
         ) : (
           <div className="flex flex-col gap-density">
             <CalendarGrid

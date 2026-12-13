@@ -24,6 +24,7 @@ import {
   useConfirmDelete,
   useToast,
   faceOf,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   startOfDay,
@@ -452,7 +453,7 @@ export function CalvingScreen({
 
         <Section title="Every calving">
           {loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonRows />
           ) : (
             <DataTable
               caption="Calving records"

@@ -18,6 +18,7 @@ import {
   useHashTab,
   useScrollFade,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   contactSchema,
@@ -354,7 +355,7 @@ export function CustomersScreen({
       ) : null}
 
       {loading ? (
-        <p className="text-muted">Loading customers…</p>
+        <SkeletonRows label="Loading customers…" />
       ) : shown.length === 0 ? (
         <EmptyState
           title={rows.length === 0 ? "No customers yet" : "Nobody matches"}

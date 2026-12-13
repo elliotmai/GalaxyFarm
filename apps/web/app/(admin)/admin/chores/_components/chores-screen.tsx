@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, Meter, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
+import { Button, Meter, PageBody, PageHeader, Tabs, SkeletonRows } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   choreDaySheet,
@@ -222,7 +222,7 @@ function ChoresScreenBody({
           <div className="pt-density">
             {active === "today" ? (
               loading ? (
-                <p className="text-muted">Loading the day…</p>
+                <SkeletonRows label="Loading the day…" />
               ) : (
                 <>
                   <DaySheet

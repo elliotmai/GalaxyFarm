@@ -18,6 +18,7 @@ import {
   useHashSearch,
   useHashTab,
   useHashValue,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { useLegacyQuery } from "@/lib/use-hash-state";
 import type { Icon } from "@phosphor-icons/react";
@@ -148,7 +149,7 @@ export function AnimalsScreen({
   ]);
   const [filtering, setFiltering] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [selecting, setSelecting] = useState(false);
+  const [selectOn, setSelectOn] = useState(false);
   const [selected, setSelected] = useState<readonly Ulid[]>([]);
 
   // One clock for the render, so a class or a due date cannot flip mid-list.
@@ -227,6 +228,15 @@ export function AnimalsScreen({
 
   const needle = search.trim().toLowerCase();
   const shown = viewed.filter((entry) => needle === "" || entry.haystack.includes(needle));
+  const facts = viewFacts(view, zones, classes);
+  const narrowed = needle !== "" || facts.length > 0;
+  // A list of a few is read at a glance: search, Filter & group, Select and
+  // the class chips wait until there are six (audit C19, extends C3). A link
+  // that already narrows or groups the list keeps them, so it can be undone.
+  const tools = mine.length >= LIST_TOOLS_FROM || narrowed || view.groupBy !== "";
+  // Select mode ends with its tools: a list that drops under six is not left
+  // picking with no Done.
+  const selecting = selectOn && tools;
   const asTiles = layout === "tags" && !selecting;
   // Tiles are always in groups: by where they are, unless something else was asked for.
   const sections =
@@ -256,7 +266,6 @@ export function AnimalsScreen({
     () => ownerBands([...cattleById.values()], contacts),
     [cattleById, contacts],
   );
-  const facts = viewFacts(view, zones, classes);
 
   // On a species page the chips are its classes, counted before the search.
   const kindCounts = new Map(
@@ -272,17 +281,12 @@ export function AnimalsScreen({
   }
 
   function toggleSelecting() {
-    setSelecting((was) => !was);
+    setSelectOn(!selecting);
     setSelected([]);
   }
 
-  if (loading || flocksLoading) return <p className="text-muted">Loading the animals…</p>;
+  if (loading || flocksLoading) return <SkeletonRows label="Loading the animals…" />;
 
-  const narrowed = needle !== "" || facts.length > 0;
-  // A list of a few is read at a glance: search, Filter & group, Select and
-  // the class chips wait until there are six (audit C19, extends C3). A link
-  // that already narrows the list keeps them, so it can be cleared.
-  const tools = mine.length >= LIST_TOOLS_FROM || narrowed;
   const addButton = (className: string, children: ReactNode) =>
     add.href !== undefined ? (
       <Link href={add.href} className={className}>
@@ -326,35 +330,38 @@ export function AnimalsScreen({
         )}
       </div>
 
-      {!tools ? null : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
-            Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
-          </Button>
-          <Button
-            variant={selecting ? "primary" : "secondary"}
-            aria-pressed={selecting}
-            onClick={toggleSelecting}
-          >
-            {selecting ? "Done" : "Select"}
-          </Button>
-          {view.groupBy === "" ? null : (
-            <span className="text-sm text-muted">
-              Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
-            </span>
-          )}
-          {/* Picking several is done on the list, so the choice is put away until Done. */}
-          {selecting ? null : (
-            <ViewToggle
-              label="Show the animals as"
-              choices={LAYOUTS}
-              value={layout}
-              onPick={setLayout}
-              className="ml-auto hidden md:flex"
-            />
-          )}
-        </div>
-      )}
+      {/* Without the tools the row keeps only the desktop layout choice. */}
+      <div className={`${tools ? "flex" : "hidden md:flex"} flex-wrap items-center gap-2`}>
+        {!tools ? null : (
+          <>
+            <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
+              Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
+            </Button>
+            <Button
+              variant={selecting ? "primary" : "secondary"}
+              aria-pressed={selecting}
+              onClick={toggleSelecting}
+            >
+              {selecting ? "Done" : "Select"}
+            </Button>
+            {view.groupBy === "" ? null : (
+              <span className="text-sm text-muted">
+                Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
+              </span>
+            )}
+          </>
+        )}
+        {/* Picking several is done on the list, so the choice is put away until Done. */}
+        {selecting ? null : (
+          <ViewToggle
+            label="Show the animals as"
+            choices={LAYOUTS}
+            value={layout}
+            onPick={setLayout}
+            className="ml-auto hidden md:flex"
+          />
+        )}
+      </div>
 
       {tools && group !== "" && classes.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>

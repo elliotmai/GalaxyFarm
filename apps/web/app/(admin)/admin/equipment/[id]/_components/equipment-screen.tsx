@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { EmptyState, PageBody, PageHeader, useConfirmDelete, useToast } from "@galaxy-farm/ui";
+import {
+  EmptyState,
+  PageBody,
+  PageHeader,
+  useConfirmDelete,
+  useToast,
+  SkeletonRows,
+} from "@galaxy-farm/ui";
 import { formatMoney, type Ulid } from "@galaxy-farm/core";
 import {
   costOfOwnership,
@@ -211,7 +218,7 @@ export function EquipmentScreen({
     onRemoved: () => router.push("/admin/equipment"),
   });
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   if (machine === undefined) {
     return (

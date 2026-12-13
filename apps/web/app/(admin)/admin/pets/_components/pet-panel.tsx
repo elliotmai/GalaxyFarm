@@ -18,6 +18,7 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   SAFETY_LEVEL_DEFAULTS,
@@ -171,7 +172,7 @@ export function PetPanel({
     })),
   );
 
-  if (loading) return <p className="text-muted">Loading pets…</p>;
+  if (loading) return <SkeletonRows label="Loading pets…" />;
 
   return (
     <div className="flex flex-col gap-density">

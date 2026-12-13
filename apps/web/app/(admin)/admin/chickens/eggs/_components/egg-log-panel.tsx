@@ -13,6 +13,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -209,7 +210,7 @@ export function EggLogPanel({
       : []),
   ];
 
-  if (loading) return <p className="text-muted">Loading the egg log…</p>;
+  if (loading) return <SkeletonRows label="Loading the egg log…" />;
 
   return (
     <div className="flex flex-col gap-density">

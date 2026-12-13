@@ -542,7 +542,7 @@ export function RefreshAllAncestors({
 
       show({
         message:
-          changed === 0 ? "Nothing ticked, so nothing changed" : `${changed} ancestor(s) updated`,
+          changed === 0 ? "Nothing ticked, so nothing changed" : `${changed} pedigree(s) updated`,
         tone: changed === 0 ? "info" : "success",
       });
       onDone();

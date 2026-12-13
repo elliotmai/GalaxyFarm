@@ -14,6 +14,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -312,7 +313,7 @@ export function CareLogPanel({
     "",
   );
 
-  if (loading) return <p className="text-muted">Loading the care log…</p>;
+  if (loading) return <SkeletonRows label="Loading the care log…" />;
 
   // Only the actions that have actually been recorded, so the row of chips is
   // this garden's habits rather than every verb the schema knows.

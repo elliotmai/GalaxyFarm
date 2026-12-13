@@ -18,6 +18,7 @@ import {
   type Column,
   useHashTab,
   useHashValue,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -282,7 +283,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
     },
   ];
 
-  if (loading) return <p className="text-muted">Loading records…</p>;
+  if (loading) return <SkeletonRows label="Loading records…" />;
 
   return (
     <PageBody>

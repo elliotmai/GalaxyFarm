@@ -14,6 +14,7 @@ import {
   Select,
   TextInput,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   PAPER_KINDS,
@@ -73,7 +74,7 @@ export function PropertyScreen({
     actorId,
   );
 
-  if (loading) return <p className="text-muted">Loading…</p>;
+  if (loading) return <SkeletonRows />;
   if (property === undefined) {
     return (
       <p className="text-sm text-danger">

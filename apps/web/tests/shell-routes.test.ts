@@ -309,6 +309,27 @@ describe("keeping the screens", () => {
     ]);
   });
 
+  it("notes nothing for a page refused after the screens were forgotten", async () => {
+    const { cache, held } = fakeCache();
+    const result = await keep(cache, {
+      urls: ["/admin", "/admin/business"],
+      atOnce: 1,
+      fetchPage: async (url) => {
+        // Signed out after the first page: the server now refuses the rest.
+        if (url === "/admin/business") {
+          held.set(SHELLS_FORGOTTEN_MARK, "signed out");
+          held.delete("/admin");
+          held.delete(SHELLS_KEPT_MARK);
+          return { status: 0, type: "opaqueredirect" } as unknown as Response;
+        }
+        return page(url);
+      },
+    });
+    expect(result.kept).toBe(1);
+    expect(held.has(SHELLS_KEPT_MARK)).toBe(false);
+    expect(held.has("/admin/business")).toBe(false);
+  });
+
   it("stops a run still under way when the screens are forgotten, and takes back what it put", async () => {
     const { cache, held } = fakeCache();
     let forget: () => void = () => undefined;

@@ -106,3 +106,33 @@ export function SkeletonScreen({ title, stats = 4, rows = 5 }: SkeletonScreenPro
     </div>
   );
 }
+
+/**
+ * Rows of skeleton with no heading: the space a list or a panel will take,
+ * kept while the device answers (audit C, "no network waits on screens").
+ * The words a reader would have seen go to a screen reader instead.
+ */
+export interface SkeletonRowsProps {
+  /** Said once by a screen reader, e.g. "Loading the egg log…". */
+  readonly label?: string;
+  readonly rows?: number;
+}
+
+export function SkeletonRows({ label = "Loading…", rows = 4 }: SkeletonRowsProps) {
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density"
+      role="status"
+      aria-busy="true"
+    >
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <Skeleton circle className="h-5 w-5 shrink-0" />
+          <Skeleton className="h-4 flex-1" />
+          <Skeleton className="h-4 w-20 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}

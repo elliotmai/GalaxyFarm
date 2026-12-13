@@ -14,6 +14,7 @@ import {
   Select,
   TextInput,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   isOnFarm,
@@ -221,7 +222,7 @@ export function CattleFeedScreen({
 
         {view === "plans" ? (
           loading ? (
-            <p className="text-muted">Looking…</p>
+            <SkeletonRows />
           ) : plans.length === 0 ? (
             <EmptyState
               title="Nothing planned"

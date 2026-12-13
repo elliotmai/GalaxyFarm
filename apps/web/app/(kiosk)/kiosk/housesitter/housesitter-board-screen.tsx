@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { PageBody } from "@galaxy-farm/ui";
+import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
 import {
   choreProgress,
   type Animal,
@@ -93,7 +93,7 @@ export function HousesitterBoardScreen({
       />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : store.zones.length === 0 && caughtUp === false ? (
         // Every farm has zones: none here means nothing has arrived yet.
         <KioskFetching what="the farm's guide" />

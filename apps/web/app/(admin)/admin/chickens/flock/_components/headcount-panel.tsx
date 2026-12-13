@@ -13,6 +13,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { endOfDay, type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -440,7 +441,7 @@ export function HeadcountPanel({
     });
   }
 
-  if (loading) return <p className="text-muted">Loading the headcount log…</p>;
+  if (loading) return <SkeletonRows label="Loading the headcount log…" />;
 
   return (
     <div className="flex flex-col gap-density">

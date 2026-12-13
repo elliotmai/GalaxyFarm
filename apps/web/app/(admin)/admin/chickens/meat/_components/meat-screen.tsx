@@ -10,6 +10,7 @@ import {
   Section,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Contact, CrudError, Ulid } from "@galaxy-farm/core";
 import { batchStage, meatBatchSchema, type MeatBatch } from "@galaxy-farm/module-poultry";
@@ -171,7 +172,7 @@ export function MeatScreen({
       />
 
       {loading ? (
-        <p className="text-muted">Loading the batches…</p>
+        <SkeletonRows label="Loading the batches…" />
       ) : batches.length === 0 ? (
         <EmptyState
           title="No batch of meat birds yet"

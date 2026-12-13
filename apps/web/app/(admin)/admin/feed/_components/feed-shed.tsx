@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import { Button, EmptyState, HeroStat, PlusIcon } from "@galaxy-farm/ui";
+import { Button, EmptyState, HeroStat, PlusIcon, SkeletonRows } from "@galaxy-farm/ui";
 import { isProjectionLow, type FeedProjection, type FeedType } from "@galaxy-farm/module-feed";
 
 import { formatDate, line } from "./feed-format";
@@ -131,7 +131,7 @@ export function ShedView({
       </div>
 
       {loading ? (
-        <p className="text-muted">Looking…</p>
+        <SkeletonRows />
       ) : rows.length === 0 ? (
         <EmptyState
           title="No feed on file"

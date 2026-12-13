@@ -173,6 +173,13 @@ describe("the Animals list", () => {
     expect(added).toBeGreaterThan(0);
   });
 
+  it("keeps the tools on a short list a link has grouped, so the grouping can be undone", () => {
+    window.history.replaceState(null, "", "/admin/animals#by=sex");
+    render(<AnimalsScreen propertyId={PROPERTY} />);
+    expect(screen.getByRole("button", { name: /Filter & group/ })).toBeTruthy();
+    expect(screen.getByText(/Grouped by sex/)).toBeTruthy();
+  });
+
   it("searches by name or tag", async () => {
     const user = userEvent.setup();
     withMore();

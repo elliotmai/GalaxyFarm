@@ -14,6 +14,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   coversToFit,
@@ -385,7 +386,7 @@ export function WaterPanel({
           : true,
   );
 
-  if (loading) return <p className="text-muted">Loading tanks…</p>;
+  if (loading) return <SkeletonRows label="Loading tanks…" />;
 
   return (
     <div className="flex flex-col gap-density">

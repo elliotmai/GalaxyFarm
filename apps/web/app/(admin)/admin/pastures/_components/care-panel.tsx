@@ -15,6 +15,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   careHistoryFor,
@@ -363,7 +364,7 @@ export function CarePanel({
       .join(" · ");
   }
 
-  if (loading) return <p className="text-muted">Loading care logs…</p>;
+  if (loading) return <SkeletonRows label="Loading care logs…" />;
 
   const filterLabel =
     filter === "all" ? [] : [zones.find((zone) => zone.id === filter)?.name ?? "A zone"];

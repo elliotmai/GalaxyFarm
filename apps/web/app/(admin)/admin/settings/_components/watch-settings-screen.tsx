@@ -3,7 +3,7 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import { Button, Checkbox, Section, TextInput, useToast } from "@galaxy-farm/ui";
+import { Button, Checkbox, Section, TextInput, useToast, SkeletonRows } from "@galaxy-farm/ui";
 import {
   DEFAULT_WATCH_SETTINGS,
   propertySchema,
@@ -111,7 +111,7 @@ export function WatchSettingsScreen({
     }
   }
 
-  if (loading) return <p className="text-muted">Loading…</p>;
+  if (loading) return <SkeletonRows />;
 
   if (property === undefined) {
     return <p className="text-muted">No property on this device yet.</p>;

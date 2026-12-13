@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 
-import { PageBody, Select, useToast } from "@galaxy-farm/ui";
+import { PageBody, Select, useToast, SkeletonRows } from "@galaxy-farm/ui";
 import { dayKey, encodeUlid, type Ulid } from "@galaxy-farm/core";
 import type { EggLog, Flock } from "@galaxy-farm/module-poultry";
 
@@ -230,7 +230,7 @@ export function EggsBoardScreen({
       />
 
       {flocksLoading || store === undefined ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : (
         <div className="flex flex-col gap-density">
           {/* No flock yet (Eli, 2026-12-07): the eggs are still saved, unassigned,

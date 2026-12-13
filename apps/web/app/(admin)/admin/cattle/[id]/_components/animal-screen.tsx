@@ -24,6 +24,7 @@ import {
   useConfirmDelete,
   useToast,
   faceOf,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -198,7 +199,7 @@ export function AnimalScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   if (found === undefined) {
     return (

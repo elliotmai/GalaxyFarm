@@ -56,6 +56,7 @@ import { SuppliesDetails } from "./supplies-details";
 import { TreatmentDetails } from "./treatment-details";
 import { WeightDetails } from "./weight-details";
 import { WhoStep } from "./who-step";
+import { SkeletonRows } from "@galaxy-farm/ui";
 
 /**
  * ＋ Log — record something in four full-screen steps: what, who, details,
@@ -182,7 +183,7 @@ export function LogFlow({
       {waiting ? (
         <Shell step={undefined} onBack={undefined} home={home}>
           <StepBody>
-            <p className="text-muted">Looking…</p>
+            <SkeletonRows />
           </StepBody>
         </Shell>
       ) : (

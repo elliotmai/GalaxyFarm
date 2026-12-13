@@ -14,6 +14,7 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -296,7 +297,7 @@ export function PlantsPanel({
     return map;
   }, [varieties]);
 
-  if (loading) return <p className="text-muted">Loading the plants…</p>;
+  if (loading) return <SkeletonRows label="Loading the plants…" />;
 
   const resolved =
     draft === undefined ? undefined : resolveGrowsLike(draft.name, crops, draft.growsLike, pick);

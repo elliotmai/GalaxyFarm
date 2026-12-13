@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import { PageBody, StatusChip, useToast } from "@galaxy-farm/ui";
+import { PageBody, StatusChip, useToast, SkeletonRows } from "@galaxy-farm/ui";
 import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
@@ -175,7 +175,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {loading ? (
-        <p className="text-muted">Loading…</p>
+        <SkeletonRows />
       ) : times.length === 0 && caughtUp === false ? (
         <KioskFetching what="the feeding plans" />
       ) : times.length === 0 ? (

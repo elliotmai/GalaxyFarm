@@ -17,6 +17,7 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -585,7 +586,7 @@ export function SeasonPlanPanel({
     setEditingEntry(undefined);
   }
 
-  if (loading) return <p className="text-muted">Loading the season plan…</p>;
+  if (loading) return <SkeletonRows label="Loading the season plan…" />;
 
   const plantIt = (entry: PlannedPlanting) => (
     <RowAction

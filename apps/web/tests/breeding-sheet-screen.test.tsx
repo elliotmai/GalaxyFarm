@@ -179,7 +179,7 @@ describe("the breeding sheets page", () => {
   it("waits for the records, and says when there is no group at all", () => {
     state.api = api({ loading: true });
     const { unmount } = render(<SheetScreen propertyId={PROPERTY} actorId={ACTOR} />);
-    expect(screen.getByText("Looking…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
     unmount();
 
     state.api = api({ group: undefined, drops: [] });

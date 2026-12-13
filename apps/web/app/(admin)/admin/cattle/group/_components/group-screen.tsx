@@ -13,6 +13,7 @@ import {
   Tabs,
   TextInput,
   useToast,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import { catchList, phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
@@ -94,7 +95,7 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         />
 
         {api.loading ? (
-          <p className="text-muted">Looking…</p>
+          <SkeletonRows />
         ) : group === undefined || facts === undefined ? (
           <EmptyState
             title="No breeding group yet"

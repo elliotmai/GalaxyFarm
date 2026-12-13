@@ -14,6 +14,7 @@ import {
   buttonClass,
   useToast,
   faceOf,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -145,7 +146,7 @@ function ShowStringScreenBody({
         </p>
 
         {loading ? (
-          <p className="text-muted">Loading…</p>
+          <SkeletonRows />
         ) : current.length === 0 ? (
           <EmptyState
             title="No calves on the program"

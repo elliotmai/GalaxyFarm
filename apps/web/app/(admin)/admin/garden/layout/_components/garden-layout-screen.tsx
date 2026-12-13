@@ -19,6 +19,7 @@ import {
   useToast,
   type SpatialDraft,
   type SpatialReassignment,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
@@ -475,7 +476,7 @@ export function GardenLayoutScreen({
     </Section>
   );
 
-  if (bedsLoading) return <p className="text-muted">Loading the garden…</p>;
+  if (bedsLoading) return <SkeletonRows label="Loading the garden…" />;
 
   return (
     <PageBody>

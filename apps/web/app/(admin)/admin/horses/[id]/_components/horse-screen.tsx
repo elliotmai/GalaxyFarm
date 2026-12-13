@@ -13,6 +13,7 @@ import {
   SafetyBadge,
   Section,
   optionLabel,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -131,7 +132,7 @@ export function HorseScreen({
     if (moveTo !== undefined) router.replace(horseHref(moveTo));
   }, [moveTo, router]);
 
-  if (loading || !ready) return <p className="text-muted">Looking…</p>;
+  if (loading || !ready) return <SkeletonRows />;
 
   if (found === undefined) {
     return (

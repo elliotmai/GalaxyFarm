@@ -20,6 +20,7 @@ import {
   useHashFlag,
   useHashSearch,
   useHashTab,
+  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -970,7 +971,7 @@ export function HerdScreen({
     ...counts.map((entry) => ({ key: entry.cattleClass, label: entry.label, count: entry.count })),
   ];
 
-  if (loading) return <p className="text-muted">Loading the herd…</p>;
+  if (loading) return <SkeletonRows label="Loading the herd…" />;
 
   return (
     <div className="flex flex-col gap-density">

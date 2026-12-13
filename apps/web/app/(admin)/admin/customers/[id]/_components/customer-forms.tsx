@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Callout, EmptyState } from "@galaxy-farm/ui";
+import { Callout, EmptyState, SkeletonRows } from "@galaxy-farm/ui";
 import { formTemplate } from "@galaxy-farm/module-business";
 
 import type { StoredForm } from "@/lib/forms-store";
@@ -41,7 +41,7 @@ export function CustomerForms({ contactId }: { readonly contactId: string }) {
       </Callout>
     );
   }
-  if (forms === undefined) return <p className="text-muted">Loading forms…</p>;
+  if (forms === undefined) return <SkeletonRows label="Loading forms…" />;
   if (forms.length === 0) {
     return (
       <EmptyState
