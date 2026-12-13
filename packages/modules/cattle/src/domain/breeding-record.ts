@@ -285,11 +285,17 @@ export function pregCheckDaysEarly(
   method: PregCheckMethod,
   days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
 ): number | undefined {
-  // Rounded, not ceiled: two dates an hour apart across a clock change are
-  // the same day, and the day the method reads from is not early.
-  const elapsed = Math.round((checkedOn.getTime() - bredOn.getTime()) / MS_PER_DAY);
+  // Calendar days, not hours: a breeding late one evening and a check early
+  // on day 35 is day 35. Rounded for the hour a clock change adds or takes.
+  const elapsed = Math.round((midnightOf(checkedOn) - midnightOf(bredOn)) / MS_PER_DAY);
   const short = (days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound) - elapsed;
   return short > 0 ? short : undefined;
+}
+
+function midnightOf(date: Date): number {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day.getTime();
 }
 
 /**

@@ -196,6 +196,17 @@ describe("pregCheckDaysEarly", () => {
     ).toBeUndefined();
   });
 
+  it("counts calendar days, not hours", () => {
+    // Bred late on the 14th, checked early on day 35: on time.
+    expect(
+      pregCheckDaysEarly(new Date(2026, 1, 14, 23, 0), new Date(2026, 2, 21, 6, 0), "ultrasound"),
+    ).toBeUndefined();
+    // Bred early on the 14th, checked late on day 34: a day early.
+    expect(
+      pregCheckDaysEarly(new Date(2026, 1, 14, 6, 0), new Date(2026, 2, 20, 22, 0), "ultrasound"),
+    ).toBe(1);
+  });
+
   it("follows the farm's days", () => {
     const days = { blood: 30, ultrasound: 30, palpation: 45 };
     expect(

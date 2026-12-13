@@ -106,15 +106,19 @@ describe("Came back open", () => {
     });
   });
 
-  it("shows a cow marked to cull as such, with a way to keep her", () => {
+  it("shows a cow marked to cull as such, with Re-breed to take her off", () => {
     stored.current = {
       ...stored.current,
       breedingRecords: [{ ...OPEN, pregCheck: { ...OPEN.pregCheck!, decision: "cull" } }],
     };
     view();
     expect(openList().getByText("To cull")).toBeTruthy();
-    expect(openList().getByRole("button", { name: "Keep Vega 7001 to re-breed" })).toBeTruthy();
-    expect(openList().queryByRole("button", { name: "Cull Vega 7001" })).toBeNull();
+    expect(openList().getByRole("button", { name: "Re-breed Vega 7001" })).toBeTruthy();
+    // Still there, so focus is not lost, but says why it does nothing.
+    expect(openList().getByRole("button", { name: "Cull Vega 7001" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("leaves out a cow who has already gone", () => {

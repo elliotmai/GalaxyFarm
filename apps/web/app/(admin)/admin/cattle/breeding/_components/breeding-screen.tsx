@@ -251,8 +251,10 @@ export function BreedingScreen({
   const watched = awaitingCalving(breedings, calvings, now, {
     defaultGestationDays: gestationDays,
   });
-  const toRebreed = attempts.filter((attempt) => needsRebreeding(attempt));
   // Open cows still here: one that has been sold or has died is decided.
+  const toRebreed = attempts.filter(
+    (attempt) => needsRebreeding(attempt) && damOf(attempt.standing)?.status === "active",
+  );
   const cameOpen = attempts
     .filter((attempt) => cameBackOpen(attempt) && damOf(attempt.standing)?.status === "active")
     .map((attempt) => attempt.standing);
@@ -758,40 +760,33 @@ export function BreedingScreen({
                               }
                               action={
                                 <span className="flex flex-wrap gap-2">
-                                  {decision === "cull" ? (
+                                  {decision === "rebreed" ? (
                                     <Button
-                                      aria-label={`Keep ${name} to re-breed`}
-                                      onClick={() => void decide(record, "rebreed")}
+                                      key="first"
+                                      variant="primary"
+                                      aria-label={`Breed her: ${name}`}
+                                      onClick={() => startRecording(record)}
                                     >
-                                      Keep her
+                                      Breed her
                                     </Button>
                                   ) : (
-                                    <>
-                                      {decision === "rebreed" ? (
-                                        <Button
-                                          variant="primary"
-                                          aria-label={`Breed ${name} again`}
-                                          onClick={() => startRecording(record)}
-                                        >
-                                          Breed her
-                                        </Button>
-                                      ) : (
-                                        <Button
-                                          variant="primary"
-                                          aria-label={`Re-breed ${name}`}
-                                          onClick={() => void decide(record, "rebreed")}
-                                        >
-                                          Re-breed
-                                        </Button>
-                                      )}
-                                      <Button
-                                        aria-label={`Cull ${name}`}
-                                        onClick={() => void decide(record, "cull")}
-                                      >
-                                        Cull
-                                      </Button>
-                                    </>
+                                    <Button
+                                      key="first"
+                                      variant={decision === "cull" ? "secondary" : "primary"}
+                                      aria-label={`Re-breed ${name}`}
+                                      onClick={() => void decide(record, "rebreed")}
+                                    >
+                                      Re-breed
+                                    </Button>
                                   )}
+                                  <Button
+                                    aria-label={`Cull ${name}`}
+                                    disabled={decision === "cull"}
+                                    why="She is on the cull list. Re-breed takes her off it."
+                                    onClick={() => void decide(record, "cull")}
+                                  >
+                                    Cull
+                                  </Button>
                                 </span>
                               }
                             />
@@ -1327,6 +1322,7 @@ const RESULT_CHOICES: readonly {
 const DECISION_CHOICES = [
   { value: "rebreed", label: "Re-breed her" },
   { value: "cull", label: "Cull her" },
+  { value: "", label: "Not yet" },
 ] as const;
 
 /** The three ways, named as the vet and the lab name them. */
@@ -1424,7 +1420,7 @@ function PregCheckPanel({
   // chosen, not assumed. The date is the day of the check, which may not be today.
   const [result, setResult] = useState<PregCheckResult | "">("");
   const [method, setMethod] = useState<PregCheckMethod>(plan.method);
-  const [decision, setDecision] = useState<OpenCowDecision | "">("");
+  const [decision, setDecision] = useState<OpenCowDecision | "">(record.pregCheck?.decision ?? "");
   const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -1531,7 +1527,7 @@ function PregCheckPanel({
           name={`${formId}-decision`}
           value={decision}
           options={DECISION_CHOICES}
-          onChange={(value) => setDecision(value as OpenCowDecision)}
+          onChange={(value) => setDecision(value as OpenCowDecision | "")}
         />
       )}
       {early === undefined ? null : (

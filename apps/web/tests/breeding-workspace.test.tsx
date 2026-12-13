@@ -221,6 +221,21 @@ describe("The breeding workspace", () => {
     expect(rows.join(" ")).not.toMatch(/Duchess/);
   });
 
+  it("leaves out an open cow marked to cull", () => {
+    stored.current = {
+      ...stored.current,
+      breedingRecords: BREEDINGS.map((record) =>
+        record.damId === PEARL.id
+          ? { ...record, pregCheck: { ...record.pregCheck!, decision: "cull" as const } }
+          : record,
+      ),
+    };
+    view();
+
+    const cows = within(screen.getByRole("region", { name: "Cows to breed" }));
+    expect(cows.queryByRole("button", { name: /^P?Pearl/ })).toBeNull();
+  });
+
   it("screens the sires for her and plans a mating through the roadmap's write", async () => {
     const user = userEvent.setup();
     view();
