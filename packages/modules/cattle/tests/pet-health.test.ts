@@ -72,7 +72,7 @@ describe("what a worming dose is against", () => {
 });
 
 describe("a gone animal's next dose", () => {
-  const rows = (status: "active" | "deceased" | undefined) =>
+  const rows = (status: "active" | "retired" | "sold" | "deceased" | undefined) =>
     cattleCalendarEntries({
       animals: [{ id: id(2), name: "Test Dog", ...(status === undefined ? {} : { status }) }],
       health: [record()],
@@ -81,6 +81,11 @@ describe("a gone animal's next dose", () => {
   it("stays off Today once the animal has died", () => {
     expect(rows("active")).toHaveLength(1);
     expect(rows("deceased")).toHaveLength(0);
+    expect(rows("sold")).toHaveLength(0);
+  });
+
+  it("keeps a retired animal's, who is still here and still cared for", () => {
+    expect(rows("retired")).toHaveLength(1);
   });
 
   it("still shows when the caller does not say the status", () => {

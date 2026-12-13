@@ -1,9 +1,9 @@
 import {
   displayName,
-  isOnFarm,
   MS_PER_DAY,
   projectedId,
   type Animal,
+  type AnimalStatus,
   type CalendarEntry,
   type PurchaseCandidate,
   type Ulid,
@@ -105,13 +105,19 @@ export function cattleCalendarEntries(
   ];
 }
 
-/** Animals no longer here: their next doses are not anyone's job (PETS-R16). */
+/**
+ * Animals that have left for good: their next doses are not anyone's job
+ * (PETS-R16). A retired one is still here and still cared for, and a customer
+ * cow not yet arrived may come, so neither is gone.
+ */
+const GONE: ReadonlySet<AnimalStatus> = new Set(["deceased", "sold", "processed", "departed"]);
+
 function gone(
   animals: ReadonlyArray<Pick<Animal, "id"> & Partial<Pick<Animal, "status">>>,
 ): Set<Ulid> {
   return new Set(
     animals
-      .filter((animal) => animal.status !== undefined && !isOnFarm({ status: animal.status }))
+      .filter((animal) => animal.status !== undefined && GONE.has(animal.status))
       .map((animal) => animal.id),
   );
 }

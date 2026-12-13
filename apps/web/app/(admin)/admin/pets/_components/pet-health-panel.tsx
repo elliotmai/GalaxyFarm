@@ -109,6 +109,15 @@ export function parasiteWords(entry: HealthRecord): string | undefined {
   return undefined;
 }
 
+/**
+ * The worming kind, the heartworm test and the certificate are a dog's and a
+ * cat's: a horse's page writes through these forms too, and has none of them.
+ */
+function isDogOrCat(pets: readonly Animal[], id: string): boolean {
+  const species = pets.find((pet) => pet.id === id)?.species;
+  return species === "dog" || species === "cat";
+}
+
 interface Draft {
   readonly animalId: string;
   readonly type: HealthRecordType;
@@ -406,6 +415,7 @@ export function RecordVisit({
     return pet === undefined ? "a pet" : displayName(pet);
   };
   const vets = vetsIn(contacts);
+  const dogOrCat = isDogOrCat(pets, chosen);
 
   async function record(event: React.FormEvent) {
     event.preventDefault();
@@ -532,7 +542,7 @@ export function RecordVisit({
               onChange={(event) => setDraft({ ...draft, lotNumber: event.target.value })}
             />
           ) : null}
-          {draft.type === "deworming" ? (
+          {draft.type === "deworming" && dogOrCat ? (
             <Select
               label="Against"
               hint="A flea chew does not count as the heartworm dose."
@@ -544,7 +554,7 @@ export function RecordVisit({
               }
             />
           ) : null}
-          {draft.type === "exam" ? (
+          {draft.type === "exam" && dogOrCat ? (
             <Select
               label="Heartworm test"
               value={draft.heartwormTest}
@@ -555,7 +565,7 @@ export function RecordVisit({
               }
             />
           ) : null}
-          {draft.type === "vaccination" ? (
+          {draft.type === "vaccination" && dogOrCat ? (
             <p className="text-sm text-muted">
               The certificate photo goes on once it is recorded: open it from the history.
             </p>
@@ -654,6 +664,7 @@ export function EditVisit({
     return pet === undefined ? "a pet" : displayName(pet);
   };
   const vets = vetsIn(contacts);
+  const dogOrCat = isDogOrCat(pets, editDraft.animalId);
 
   async function saveEdit() {
     const result = await mutations.update(entry.id, fields(editDraft));
@@ -764,7 +775,7 @@ export function EditVisit({
             onChange={(event) => setEditDraft({ ...editDraft, lotNumber: event.target.value })}
           />
         ) : null}
-        {editDraft.type === "deworming" ? (
+        {editDraft.type === "deworming" && dogOrCat ? (
           <Select
             label="Against"
             hint="A flea chew does not count as the heartworm dose."
@@ -776,7 +787,7 @@ export function EditVisit({
             }
           />
         ) : null}
-        {editDraft.type === "exam" ? (
+        {editDraft.type === "exam" && dogOrCat ? (
           <Select
             label="Heartworm test"
             value={editDraft.heartwormTest}
@@ -832,7 +843,7 @@ export function EditVisit({
         />
       </div>
       {/* PETS-R3: the paper the vet hands over, kept with the shot it proves. */}
-      {entry.type === "vaccination" ? (
+      {entry.type === "vaccination" && dogOrCat ? (
         <PhotoPanel
           propertyId={propertyId}
           actorId={actorId}

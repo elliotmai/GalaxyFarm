@@ -51,6 +51,7 @@ import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
 import { careWords, useEndCare } from "@/lib/end-care";
+import { beforeDeath } from "@/lib/herd-events";
 import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
@@ -409,7 +410,21 @@ export function PetEditor({
             ? `Saved. ${careToEnd} ended`
             : "Saved, but some of the chores and feedings could not be ended",
           tone: ended.ok ? "success" : "danger",
-          action: { label: "Undo", onAct: () => void ended.undo() },
+          // Takes the whole save back, the death and the chores, as the
+          // Log's Undo does.
+          action: {
+            label: "Undo",
+            onAct: () =>
+              void (async () => {
+                await ended.undo();
+                const back = await mutations.update(editing.id, beforeDeath(editing));
+                show(
+                  back.ok
+                    ? { message: `${displayName(editing)} is as before`, tone: "success" }
+                    : { message: `Could not put back ${displayName(editing)}`, tone: "danger" },
+                );
+              })(),
+          },
         });
         onClose();
         return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import {
   choreTemplateSchema,
@@ -68,6 +68,10 @@ export function useEndCare(propertyId: Ulid, actorId: Ulid) {
   const query = { propertyId };
   const { records: chores } = useRecords<ChoreTemplate>("choreTemplates", query);
   const { records: plans } = useRecords<FeedingPlan>("feedingPlans", query);
+  // Undo reads the plans as they are then, not as they were at the death, so
+  // an animal added to a plan in between is not dropped by putting hers back.
+  const latestPlans = useRef(plans);
+  latestPlans.current = plans;
   const choreApi = useMutations<ChoreTemplate>(
     "choreTemplates",
     "choreTemplates",
@@ -106,16 +110,25 @@ export function useEndCare(propertyId: Ulid, actorId: Ulid) {
       }
       for (const plan of care.plans) {
         const animalIds = plan.animalIds.filter((id) => !gone.has(id));
+        const removed = plan.animalIds.filter((id) => gone.has(id));
+        // A plan must feed someone (feeding-plan.ts), so one left feeding
+        // nobody keeps her on it and is switched off instead.
         const feedsNobody = animalIds.length === 0 && plan.flockIds.length === 0;
-        const result = await planApi.update(plan.id, {
-          animalIds,
-          ...(feedsNobody ? { active: false } : {}),
+        const result = await planApi.update(
+          plan.id,
+          feedsNobody ? { active: false } : { animalIds },
+        );
+        if (!result.ok) {
+          ok = false;
+          continue;
+        }
+        done.push(() => {
+          if (feedsNobody) return planApi.update(plan.id, { active: true });
+          const now = latestPlans.current.find((held) => held.id === plan.id)?.animalIds ?? [];
+          return planApi.update(plan.id, {
+            animalIds: [...now, ...removed.filter((id) => !now.includes(id))],
+          });
         });
-        if (result.ok) {
-          done.push(() =>
-            planApi.update(plan.id, { animalIds: [...plan.animalIds], active: plan.active }),
-          );
-        } else ok = false;
       }
 
       return {

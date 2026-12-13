@@ -538,8 +538,8 @@ describe("recording a pet's death (decision 99)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Record death" }));
     const after = stored.writes.slice(before);
     expect(after[0]).toMatchObject({ status: "deceased" });
-    // Off the plan he was alone on, which then feeds nobody and switches off.
-    expect(after[1]).toMatchObject({ animalIds: [], active: false });
+    // The plan he was alone on switches off (a plan must feed someone).
+    expect(after[1]).toEqual({ active: false });
   });
 
   it("goes back without saving, and asks again when the day is changed", async () => {
