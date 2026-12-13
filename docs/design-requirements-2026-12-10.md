@@ -1643,9 +1643,9 @@ Wireframe, her first screen (phone width):
 | ID | Requirement | For | Priority | In the app today |
 |---|---|---|---|---|
 | EQUIP-R1 | Machine record with name, category, make, model, year, serial or VIN, status, purchase price, notes | both | Must | Have. equipment.ts `equipmentSchema` |
-| EQUIP-R2 | Attachments on a machine (manual, receipt, title, registration card) | both | Must | Missing. Shared Attachment entity unused by equipment |
+| EQUIP-R2 | Attachments on a machine (manual, receipt, title, registration card) | both | Must | Built 2026-12-13 (build step 15, spec decision 108): a machine's Papers tab holds photos of the manual, receipt, title and registration card, captioned, through the shared photo panel. |
 | EQUIP-R3 | Hour and mile readings with date; latest shows on machine and fleet list | both | Must | Have. `latestReading` |
-| EQUIP-R4 | Hour-meter entry in at most two taps from the fleet list and beside the fuel entry, screen locked to one machine. Whoever fills up reads it (the owner); no PIN on the barn tablet | both | Must | Partly. MeterForm only on machine page |
+| EQUIP-R4 | Hour-meter entry in at most two taps from the fleet list and beside the fuel entry, screen locked to one machine. Whoever fills up reads it (the owner); no PIN on the barn tablet | both | Must | Built 2026-12-13 (build step 15, spec decision 108): a fleet row's meter button opens the reading with the box focused, so it is two taps; a fill with a higher hours or miles figure writes the reading beside it. |
 | EQUIP-R5 | Maintenance rule on hour, mile or month trigger; due at whichever comes first | both | Must | Have. `maintenanceDue` |
 | EQUIP-R6 | A service logged with no hours must not reset the next hour interval to zero | both | Must | Built (checked 2026-12-12, spec decision 97): a service with no hours counts from the meter reading nearest its day, never from zero; the form now leaves hours blank for back-dated work in place of today's meter. A rule never serviced still counts from zero. |
 | EQUIP-R7 | Overdue hour or mile rule shows on calendar and due list even when a months date exists | both | Must | Built (checked 2026-12-12, spec decision 97): an overdue hour or mile rule comes first on the due list and the calendar takes the earliest day; the fleet list now names the overdue job first. |
@@ -1654,14 +1654,14 @@ Wireframe, her first screen (phone width):
 | EQUIP-R10 | Engine parts on the supplies shelf with reorder threshold (the owner: yes) | both | Must | Missing. No parts category |
 | EQUIP-R11 | Bulk fuel fill distinct from pump; miles per gallon only with miles | both | Must | Partly. No source field |
 | EQUIP-R13 | Registration, insurance and title expiry, reminded 30 days ahead | both | Must | Missing |
-| EQUIP-R16 | Breakdown or repair record: symptom, cost; down until fixed | both | Must | Partly. Status `down` only |
+| EQUIP-R16 | Breakdown or repair record: symptom, cost; down until fixed | both | Must | Built 2026-12-13 (build step 15, spec decision 108): Broke down writes a repair with its symptom; the machine is down with the open repairs as its reason until the last is fixed or deleted. A machine set down by hand is left alone. |
 | EQUIP-R19 | Undo after one-tap writes; machine deletion offers Undo | both | Must | Have (checked). equipment-screen.tsx; machine-removal.ts |
 | EQUIP-R20 | Fleet, due list, fuel and cost readable with no signal; offline writes show as saved | both | Must | Have (local-first). Not checked on device |
 | EQUIP-R21 | Loading state reserves space; empty state with one action | both | Must | Partly. Text "Looking…"; duplicate button (audit C11) |
 | EQUIP-R22 | Fleet due list printable as one page with readings and dates. Waits until asked for (only the breeding sheet is in the plan) | B, both | Could | Missing |
 | EQUIP-R24 | Candidate shows total acquisition cost and cost per mile and hour | both | Must | Have. equipment-candidate.ts |
 | EQUIP-R25 | A purchase becomes an equipment record in one tap | both | Must | Have (spec 5.1). Not checked on device |
-| EQUIP-R26 | Squeeze chute and handling gear as records with service and safety checks, linked to the tub and chute zone | both | Should | Missing. Chute is a zone (docs/property-layout.md line 28) |
+| EQUIP-R26 | Squeeze chute and handling gear as records with service and safety checks, linked to the tub and chute zone | both | Should | Built 2026-12-13 (build step 15, spec decision 108): handling gear is a machine category, kept at a place (the tub and chute), with its own pre-use check; the place lists the gear kept there. |
 
 Nine further rows (EQUIP-R12, R14, R15, R17, R18, R23, R27, R28, R29) are in the full report.
 
@@ -1794,7 +1794,7 @@ The look was settled on 2026-12-11 ("The look, settled 2026-12-11"). Its stages 
 | Step | Requirement IDs | Who | Size | Depends on |
 |---|---|---|---|---|
 | 14. Built 2026-12-13. Garden day, all year: harvest units, one-tap picking, one seed count, sitter garden section. Her screens only; he does not keep the garden. As built (spec decision 107): dozen, pint, gallon and bushel join the harvest units; Garden Today has a Picking list, two taps and Undo; the seed box shows each plant once with one amount; the care guide has a Garden section everywhere it is read. No migration. | GARDEN-R1, R2, R17, R22 | A | M | none (Q32 answered) |
-| 15. Equipment day: two-tap meter entry, breakdown record, pre-use checklist, chute as machine, machine attachments. | EQUIP-R2, R4, R15, R16, R17, R26 | Both | L | none (Q30 answered: whoever fills a machine reads its meter) |
+| 15. Built 2026-12-13. Equipment day: two-tap meter entry, breakdown record, pre-use checklist, chute as machine, machine attachments. | EQUIP-R2, R4, R15, R16, R17, R26 | Both | L | none (Q30 answered: whoever fills a machine reads its meter) |
 | 16. One shelf for sprays and engine parts, with intervals and reorder. | EQUIP-R9, R10; GARDEN-R7 | Both | M | Now 6 (Q17, Q30 answered) |
 
 ### Later

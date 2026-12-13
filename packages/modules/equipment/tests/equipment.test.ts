@@ -357,6 +357,9 @@ describe("down until fixed (EQUIP-R16)", () => {
       downReason: "Tires",
     });
     expect(statusAfterRepairs({ status: "in_service" }, [], [a], false)).toBeUndefined();
+    // Running with open repairs: fixing one, editing one or a clean check leaves it running.
+    expect(statusAfterRepairs({ status: "in_service" }, [a, b], [b], true)).toBeUndefined();
+    expect(statusAfterRepairs({ status: "in_service" }, [a], [a], true)).toBeUndefined();
     expect(
       statusAfterRepairs({ status: "down", downReason: "Tires, Lights" }, [a, b], [b], true),
     ).toEqual({ downReason: "Lights" });

@@ -480,7 +480,10 @@ export function statusAfterRepairs(
   }
   const reason = repairDownReason(after);
   if (machine.status === "in_service") {
-    return takeDown ? { status: "down", downReason: reason } : undefined;
+    // Only a repair opened now takes it down: fixing, editing or a clean check
+    // on a machine running with an open repair leaves it running.
+    const opened = after.some((log) => !before.some((held) => held.id === log.id));
+    return takeDown && opened ? { status: "down", downReason: reason } : undefined;
   }
   return byRepairs && reason !== machine.downReason ? { downReason: reason } : undefined;
 }
