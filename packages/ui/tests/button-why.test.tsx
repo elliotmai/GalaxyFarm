@@ -47,6 +47,22 @@ describe("a disabled button with a reason", () => {
     expect(reason).not.toHaveClass("sr-only");
   });
 
+  it("starts quiet again after it has been on in between", () => {
+    const { rerender } = render(
+      <Button disabled why="Type a reason">
+        Save
+      </Button>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    rerender(<Button why="Type a reason">Save</Button>);
+    rerender(
+      <Button disabled why="Type a reason">
+        Save
+      </Button>,
+    );
+    expect(screen.getByText("Type a reason")).toHaveClass("sr-only");
+  });
+
   it("is a plain disabled button with no reason given, and an enabled one ignores the reason", () => {
     const { rerender } = render(<Button disabled>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();

@@ -64,6 +64,12 @@ describe("waiting on the device", () => {
     expect(readFailedSnapshot()).toBe(false);
   });
 
+  it("keeps the notice while the failed read is still failing, whatever else answers", () => {
+    subscribeRecords(device(), queryKey("beds", { propertyId: PROPERTY }), () => undefined);
+    subscribeRecords(device([]), queryKey("crops", { propertyId: PROPERTY }), () => undefined);
+    expect(readFailedSnapshot()).toBe(true);
+  });
+
   it("keeps rows it already has when a later read fails", () => {
     subscribeRecords(device([]), queryKey("crops", { propertyId: PROPERTY }), () => undefined);
     expect(readFailedSnapshot()).toBe(false);

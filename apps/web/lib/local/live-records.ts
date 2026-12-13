@@ -137,7 +137,8 @@ export function recordKey(store: LocalStoreName, id: Ulid): string {
  * say so rather than wait forever (GARDEN-R24). A failure after rows arrived
  * keeps those rows and is not counted.
  */
-let readFailed = false;
+/** The queries whose first read failed and have not answered since. */
+const failing = new Set<object>();
 const failWatchers = new Set<() => void>();
 
 export function subscribeReadFailed(onChange: () => void): () => void {
@@ -147,20 +148,24 @@ export function subscribeReadFailed(onChange: () => void): () => void {
 }
 
 export function readFailedSnapshot(): boolean {
-  return readFailed;
+  return failing.size > 0;
 }
 
-function noteReadFailed(loading: boolean): void {
-  if (!loading || readFailed) return;
-  readFailed = true;
-  for (const watcher of failWatchers) watcher();
+function setFailing(entry: object, failed: boolean): void {
+  const was = failing.size > 0;
+  if (failed) failing.add(entry);
+  // crud-guard: allow-unconfirmed — forgetting a failed read, nothing persisted
+  else failing.delete(entry);
+  if (was !== failing.size > 0) for (const watcher of failWatchers) watcher();
 }
 
-/** A first answer that arrived is proof the device can read again. */
-function noteReadAnswered(loading: boolean): void {
-  if (!loading || !readFailed) return;
-  readFailed = false;
-  for (const watcher of failWatchers) watcher();
+function noteReadFailed(entry: { snapshot: { loading: boolean } }): void {
+  if (entry.snapshot.loading) setFailing(entry, true);
+}
+
+/** The query that failed answered after all: its own failure is over. */
+function noteReadAnswered(entry: object): void {
+  if (failing.has(entry)) setFailing(entry, false);
 }
 
 export function snapshotFor(key: string): RecordsState<BaseRecord> {
@@ -195,11 +200,11 @@ export function subscribeRecords(local: LocalStore, key: string, onChange: () =>
         // moved is what keeps the pull off the render path.
         if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
 
-        noteReadAnswered(entry.snapshot.loading);
+        noteReadAnswered(entry);
         entry.snapshot = { records, loading: false };
         announce(entry);
       },
-      () => noteReadFailed(entry.snapshot.loading),
+      () => noteReadFailed(entry),
     );
   }
 
@@ -223,11 +228,11 @@ export function subscribeRecord(
       (record) => {
         if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
 
-        noteReadAnswered(entry.snapshot.loading);
+        noteReadAnswered(entry);
         entry.snapshot = { record, loading: false };
         announce(entry);
       },
-      () => noteReadFailed(entry.snapshot.loading),
+      () => noteReadFailed(entry),
     );
   }
 
@@ -243,7 +248,8 @@ export function subscribeRecord(
  * reloads are the only callers.
  */
 export function resetLiveRecords(): void {
-  readFailed = false;
+  // crud-guard: allow-unconfirmed — forgetting failed reads, nothing persisted
+  failing.clear();
   for (const map of [lists, singles]) {
     for (const entry of map.values()) {
       if (entry.idle !== undefined) clearTimeout(entry.idle);
@@ -302,6 +308,8 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
     // Stop reading, but keep the answer: a return visit has something to draw.
     entry.stop?.();
     entry.stop = undefined;
+    // No screen waits on it any more, so it no longer speaks for the device.
+    noteReadAnswered(entry);
   }, IDLE_MS);
 }
 

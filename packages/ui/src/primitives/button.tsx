@@ -50,6 +50,8 @@ export function Button({
   // A phone has no hover: a tap on a button that is off says why, in words.
   const [told, setTold] = useState(false);
   const blocked = (disabled ?? false) && why !== undefined && why !== "";
+  // Said for this spell of being off only: once on again, the next spell starts quiet.
+  if (!blocked && told) setTold(false);
   if (blocked) {
     const describedBy = rest["aria-describedby"];
     return (
