@@ -137,7 +137,9 @@ export function recordKey(store: LocalStoreName, id: Ulid): string {
  * say so rather than wait forever (GARDEN-R24). A failure after rows arrived
  * keeps those rows and is not counted.
  */
-/** The queries whose first read failed and have not answered since. */
+/** Queries whose first read failed and have not answered since. */
+const failedReads = new WeakSet<object>();
+/** Of those, the ones a screen is waiting on now: these speak for the device. */
 const failing = new Set<object>();
 const failWatchers = new Set<() => void>();
 
@@ -160,12 +162,21 @@ function setFailing(entry: object, failed: boolean): void {
 }
 
 function noteReadFailed(entry: { snapshot: { loading: boolean } }): void {
-  if (entry.snapshot.loading) setFailing(entry, true);
+  if (!entry.snapshot.loading) return;
+  failedReads.add(entry);
+  setFailing(entry, true);
 }
 
 /** The query that failed answered after all: its own failure is over. */
 function noteReadAnswered(entry: object): void {
+  // crud-guard: allow-unconfirmed — forgetting a failed read, nothing persisted
+  failedReads.delete(entry);
   if (failing.has(entry)) setFailing(entry, false);
+}
+
+/** A screen came back to a query whose read had failed: it waits on it again. */
+function noteWaiting(entry: { snapshot: { loading: boolean } }): void {
+  if (entry.snapshot.loading && failedReads.has(entry)) setFailing(entry, true);
 }
 
 export function snapshotFor(key: string): RecordsState<BaseRecord> {
@@ -189,6 +200,7 @@ export function subscribeRecords(local: LocalStore, key: string, onChange: () =>
 
   const entry = claim(lists, key, NO_RECORDS);
   entry.listeners.add(onChange);
+  noteWaiting(entry);
 
   if (entry.stop === undefined) {
     entry.stop = local.repository<BaseRecord>(store).observe(
@@ -221,6 +233,7 @@ export function subscribeRecord(
 ): () => void {
   const entry = claim(singles, key, NO_RECORD);
   entry.listeners.add(onChange);
+  noteWaiting(entry);
 
   if (entry.stop === undefined) {
     entry.stop = local.repository<BaseRecord>(store).observeById(
@@ -296,6 +309,8 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
   // crud-guard: allow-unconfirmed — unsubscribing a listener, not deleting data.
   entry.listeners.delete(onChange);
   if (entry.listeners.size > 0) return;
+  // No screen waits on it now. Its failure is kept, and counts again if one returns.
+  if (failing.has(entry)) setFailing(entry, false);
 
   // Kept running for a moment rather than torn down on the spot. A navigation
   // unmounts the outgoing screen before it mounts the incoming one, and
@@ -308,7 +323,7 @@ function release<S>(entry: Entry<S>, onChange: () => void): void {
     // Stop reading, but keep the answer: a return visit has something to draw.
     entry.stop?.();
     entry.stop = undefined;
-    // No screen waits on it any more, so it no longer speaks for the device.
+    // Stopped reading: a later visit starts a fresh read with a fresh chance.
     noteReadAnswered(entry);
   }, IDLE_MS);
 }

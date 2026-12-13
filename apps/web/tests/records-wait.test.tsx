@@ -70,6 +70,16 @@ describe("waiting on the device", () => {
     expect(readFailedSnapshot()).toBe(true);
   });
 
+  it("stops speaking for the device when no screen waits on the failed read, and again when one returns", () => {
+    const key = queryKey("beds", { propertyId: PROPERTY });
+    const leave = subscribeRecords(device(), key, () => undefined);
+    expect(readFailedSnapshot()).toBe(true);
+    leave();
+    expect(readFailedSnapshot()).toBe(false);
+    subscribeRecords(device(), key, () => undefined);
+    expect(readFailedSnapshot()).toBe(true);
+  });
+
   it("keeps rows it already has when a later read fails", () => {
     subscribeRecords(device([]), queryKey("crops", { propertyId: PROPERTY }), () => undefined);
     expect(readFailedSnapshot()).toBe(false);
