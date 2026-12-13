@@ -28,6 +28,7 @@ import {
   guideEmergencyContacts,
   guideFeedingPlans,
   guidePoisonLine,
+  type GuideGarden,
   guideSpendingLimit,
   guideVets,
   guideZonesFrom,
@@ -59,6 +60,31 @@ import { formatPhone } from "@/lib/phone-format";
  */
 
 const includes = (guide: CareGuide, kind: GuideSectionKind) => guide.includes.includes(kind);
+
+/** Water, pick, and how to leave it: the garden's three lists, each only when it has lines. */
+export function GardenLines({ garden }: { readonly garden: GuideGarden }) {
+  const parts = [
+    { title: "Water", lines: garden.water },
+    { title: "Ready to pick", lines: garden.pick },
+    { title: "Before you leave it", lines: garden.notes },
+  ].filter((part) => part.lines.length > 0);
+  return (
+    <>
+      {parts.map((part) => (
+        <div key={part.title} className="flex flex-col gap-1 border-l-2 border-edge pl-4">
+          <h4 className="text-ink">{part.title}</h4>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-ink">
+            {part.lines.map((line) => (
+              <li key={line} className="whitespace-pre-wrap">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /**
  * The instant the document is dated, refreshed the moment somebody prints.
@@ -100,6 +126,7 @@ export function GuidePreview({
   plans,
   feeds,
   health,
+  garden,
   farmName,
 }: {
   readonly guide: CareGuide | undefined;
@@ -112,6 +139,8 @@ export function GuidePreview({
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly FeedType[];
   readonly health: readonly HealthRecord[];
+  /** The garden, composed by `guideGarden`; undefined when there is nothing to say. */
+  readonly garden?: GuideGarden | undefined;
   /** What this place is called (§5.1). It goes at the head of every sheet. */
   readonly farmName: string;
 }) {
@@ -128,11 +157,14 @@ export function GuidePreview({
 
   const composed = composeGuide(
     guide,
-    includes(guide, "pens") ? guideZonesFrom(zones, assignments, animals, now) : [],
+    includes(guide, "pens")
+      ? guideZonesFrom(zones, assignments, animals, now, includes(guide, "garden"))
+      : [],
     sections,
     now,
   );
   const dangerous = doNotHandleList(composed);
+  const plot = includes(guide, "garden") ? garden : undefined;
   const chores = includes(guide, "chores") ? guideChores(templates, zones) : [];
   const feeding = includes(guide, "cattle_feeding")
     ? guideFeedingPlans(plans, feeds, animals, zones, assignments, now)
@@ -465,6 +497,13 @@ export function GuidePreview({
                             )}
                           </div>
                         ))}
+                      </section>
+                    )}
+
+                    {plot === undefined ? null : (
+                      <section className="flex flex-col gap-2">
+                        <h3 className="text-ink">The garden</h3>
+                        <GardenLines garden={plot} />
                       </section>
                     )}
 

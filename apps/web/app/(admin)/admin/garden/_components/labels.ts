@@ -1,6 +1,8 @@
+import type { Ulid } from "@galaxy-farm/core";
 import {
   BED_TYPES,
   GARDEN_CARE_ACTIONS,
+  HARVEST_UNITS,
   PLANTING_METHODS,
   PLANTING_STATUSES,
   PRESERVATION_METHODS,
@@ -8,7 +10,6 @@ import {
   type BedType,
   type GardenCareAction,
   type GardenCareLog,
-  type HarvestLog,
   type PlantingMethod,
   type PlantingStatus,
   type PreservationLog,
@@ -103,8 +104,6 @@ export const SEED_UNITS: readonly SeedInventory["unit"][] = ["packet", "gram", "
 
 export const SEED_UNIT_OPTIONS = SEED_UNITS.map((unit) => ({ value: unit, label: unit }));
 
-export const HARVEST_UNITS: readonly HarvestLog["unit"][] = ["lb", "oz", "each", "bunch", "quart"];
-
 export const HARVEST_UNIT_OPTIONS = HARVEST_UNITS.map((unit) => ({ value: unit, label: unit }));
 
 export const PANTRY_UNITS: readonly PreservationLog["unit"][] = [
@@ -116,6 +115,20 @@ export const PANTRY_UNITS: readonly PreservationLog["unit"][] = [
 ];
 
 export const PANTRY_UNIT_OPTIONS = PANTRY_UNITS.map((unit) => ({ value: unit, label: unit }));
+
+const PLURALS: Readonly<Record<string, string>> = {
+  packet: "packets",
+  seed: "seeds",
+  jar: "jars",
+  quart: "quarts",
+  pint: "pints",
+  gallon: "gallons",
+  bushel: "bushels",
+  bag: "bags",
+  bunch: "bunches",
+  gram: "grams",
+  ounce: "ounces",
+};
 
 /**
  * "6 jars", "1 packet" — the unit pluralized only when it is a countable one.
@@ -132,18 +145,45 @@ export function quantityLabel(
   const rounded = Number.isInteger(quantity)
     ? String(quantity)
     : String(Number(quantity.toFixed(2)));
-  const countable = [
-    "packet",
-    "seed",
-    "jar",
-    "quart",
-    "pint",
-    "bag",
-    "bunch",
-    "gram",
-    "ounce",
-  ].includes(unit);
-  return `${rounded} ${countable && quantity !== 1 ? `${unit}s` : unit}`;
+  // "dozen" stays as it is ("2 dozen"); lb, oz and each never take an s.
+  const plural = PLURALS[unit];
+  return `${rounded} ${plural !== undefined && quantity !== 1 ? plural : unit}`;
+}
+
+/** One plant's seed: every packet of it, read as one line (GARDEN-R22). */
+export interface SeedLot {
+  readonly varietyId: Ulid;
+  readonly entries: readonly SeedInventory[];
+}
+
+/**
+ * The seed box by plant, each plant once.
+ *
+ * Two packets of the same tomato bought a year apart are two entries and one
+ * plant. Listed as entries, the plant shows twice and the box counts one more
+ * than the plants screen does; every screen that counts seed counts these.
+ */
+export function seedByVariety(seed: readonly SeedInventory[]): SeedLot[] {
+  const lots = new Map<Ulid, SeedInventory[]>();
+  for (const entry of seed) {
+    const list = lots.get(entry.varietyId) ?? [];
+    list.push(entry);
+    lots.set(entry.varietyId, list);
+  }
+  return [...lots].map(([varietyId, entries]) => ({ varietyId, entries }));
+}
+
+/** "3 packets, 20 grams": added within a unit and never across one. */
+export function seedAmount(entries: readonly SeedInventory[]): string {
+  const totals = new Map<string, number>();
+  let uncounted = false;
+  for (const entry of entries) {
+    if (entry.quantity === undefined) uncounted = true;
+    else totals.set(entry.unit, (totals.get(entry.unit) ?? 0) + entry.quantity);
+  }
+  const parts = [...totals].map(([unit, amount]) => quantityLabel(amount, unit));
+  if (uncounted) parts.push(parts.length === 0 ? "amount not counted" : "some not counted");
+  return parts.join(", ");
 }
 
 export function formatDate(value: Date): string {

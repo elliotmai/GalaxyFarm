@@ -39,6 +39,7 @@ import {
   optionalNumber,
   optionalText,
   quantityLabel,
+  seedAmount,
 } from "@/app/(admin)/admin/garden/_components/labels";
 import { GrowingFields } from "@/app/(admin)/admin/garden/seeds/_components/growing-fields";
 import {
@@ -587,12 +588,12 @@ export function PlantsPanel({
     const { variety } = row;
     const facts = varietyFacts(variety.id, varieties, crops);
     const found = usage.get(variety.id);
-    const packets = found?.seed.length ?? 0;
+    const packets = found?.seed ?? [];
     return [
       typeLabel(variety.name, cropById.get(variety.cropId)?.name),
       facts?.daysToMaturity === undefined ? undefined : `${facts.daysToMaturity} days`,
       facts?.spacingInches === undefined ? undefined : `${facts.spacingInches}" apart`,
-      packets === 0 ? "no seeds yet" : `seeds on hand (${packets})`,
+      packets.length === 0 ? "no seeds yet" : `seed: ${seedAmount(packets)}`,
       ...new Set((found?.blocking ?? []).filter((what) => what !== "a season plan")),
     ]
       .filter((part) => part !== undefined)

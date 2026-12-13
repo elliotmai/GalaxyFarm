@@ -18,6 +18,7 @@ import { isPet } from "@galaxy-farm/module-pets";
 import type { CareGuide, GuideSection, Trip } from "@galaxy-farm/module-housesitting";
 import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
+import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 
 import { GuideBuilder } from "@/app/(admin)/admin/housesitter/_components/guide-builder";
 import { GuidePreview } from "@/app/(admin)/admin/housesitter/_components/guide-preview";
@@ -28,7 +29,7 @@ import {
 import { TripsPanel } from "@/app/(admin)/admin/housesitter/_components/trips-panel";
 import { WanderPanel } from "@/app/(admin)/admin/housesitter/_components/wander-panel";
 import { useFarmName } from "@/lib/branding";
-import { guideFeedingPlans, guideZonesFrom } from "@/lib/guide-composition";
+import { guideFeedingPlans, guideGarden, guideZonesFrom } from "@/lib/guide-composition";
 import { useRecords } from "@/lib/local/use-records";
 import type { WanderConnection } from "@/lib/wander-store";
 
@@ -79,6 +80,10 @@ export function HousesitterScreen({
   const { records: plans } = useRecords<FeedingPlan>("feedingPlans", query);
   const { records: feeds } = useRecords<FeedType>("feedTypes", query);
   const { records: health } = useRecords<HealthRecord>("healthRecords", query);
+  const { records: beds } = useRecords<Bed>("beds", query);
+  const { records: plantings } = useRecords<Planting>("plantings", query);
+  const { records: varieties } = useRecords<Variety>("varieties", query);
+  const { records: crops } = useRecords<Crop>("crops", query);
   const { records: trips } = useRecords<Trip>("trips", query);
 
   const [chosenId, setChosenId] = useState<Ulid | undefined>();
@@ -106,6 +111,7 @@ export function HousesitterScreen({
   const now = new Date();
   const pens = guideZonesFrom(zones, assignments, animals, now);
   const feeding = guideFeedingPlans(plans, feeds, animals, zones, assignments, now);
+  const garden = guideGarden(beds, plantings, varieties, crops, zones);
   const emergency = emergencyContacts(contacts);
   const open = sitters.filter((row) => {
     const to = row.user.accessTo;
@@ -194,6 +200,7 @@ export function HousesitterScreen({
                 vet: contacts.filter((contact) => contact.tags.includes("vet")).length,
                 pets: animals.filter(isPet).length,
                 equipment_quirks: 0,
+                garden: garden === undefined ? 0 : 1,
                 custom: mine.length,
               }}
               loading={loading}
@@ -217,6 +224,7 @@ export function HousesitterScreen({
               plans={plans}
               feeds={feeds}
               health={health}
+              garden={garden}
               farmName={name}
             />
           ) : (

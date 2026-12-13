@@ -389,3 +389,86 @@ describe("plants — one list, what it grows like worked out", () => {
     });
   });
 });
+
+describe("the seed box counts each plant once (GARDEN-R22)", () => {
+  it("folds two packets of one plant into one row with one amount", async () => {
+    stored.current = {
+      ...stored.current,
+      seedInventory: [
+        OLD_PACKET,
+        { ...OLD_PACKET, id: id(41), quantity: 2, packedForYear: 2026 } as SeedInventory,
+      ],
+    };
+    const user = userEvent.setup();
+    wrap(<SeedsScreen propertyId={PROPERTY} actorId={ACTOR} />);
+    await user.click(screen.getByRole("tab", { name: "Seeds I have" }));
+
+    expect(screen.getByRole("button", { name: /^All 1$/ })).toBeInTheDocument();
+    const list = within(screen.getByRole("list", { name: "Tomato seed" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByText(/3 packets · 2 packets · packed for 2022, 2026/)).toBeInTheDocument();
+
+    await user.click(list.getByRole("button", { name: /^Open the 2 packets of Cherokee Purple/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getAllByRole("listitem")).toHaveLength(2);
+    await user.click(dialog.getByRole("button", { name: /^Edit 2 packets of Cherokee Purple/ }));
+    expect(within(await screen.findByRole("dialog")).getByLabelText(/Quantity/)).toHaveValue(2);
+  });
+});
+
+describe("picking in two taps (GARDEN-R2)", () => {
+  it("records a preset amount for today, with Undo", async () => {
+    const { PickPanel } = await import("../app/(admin)/admin/garden/_components/pick-panel.js");
+    const ready = { ...GROWING, status: "harvesting" } as Planting;
+    const user = userEvent.setup();
+    wrap(
+      <PickPanel
+        plantings={[ready, FINISHED]}
+        harvests={[PICKING]}
+        care={[]}
+        beds={[BED]}
+        varieties={[CHEROKEE]}
+        crops={[TOMATO]}
+        propertyId={PROPERTY}
+        actorId={ACTOR}
+      />,
+    );
+
+    const list = within(screen.getByRole("list", { name: "Ready to pick" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    await user.click(list.getByRole("button", { name: /^Picked Cherokee Purple/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    // Last time's 4 lb is offered first, then the baskets.
+    expect(dialog.getAllByRole("button")[1]).toHaveTextContent("4 lb");
+    await user.click(dialog.getByRole("button", { name: "1 bushel" }));
+
+    expect(writes.created).toHaveLength(1);
+    expect(writes.created[0]).toMatchObject({
+      store: "harvestLogs",
+      plantingId: ready.id,
+      quantity: 1,
+      unit: "bushel",
+    });
+    expect((writes.created[0]?.["harvestedOn"] as Date).getTime()).toBe(NOW.getTime());
+
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(writes.removed).toEqual([{ store: "harvestLogs", id: "01ARZ3NDEKTSV4RRFFQ69G5GZZ" }]);
+  });
+
+  it("shows nothing when nothing is ready to pick", async () => {
+    const { PickPanel } = await import("../app/(admin)/admin/garden/_components/pick-panel.js");
+    wrap(
+      <PickPanel
+        plantings={[GROWING]}
+        harvests={[]}
+        care={[]}
+        beds={[BED]}
+        varieties={[CHEROKEE]}
+        crops={[TOMATO]}
+        propertyId={PROPERTY}
+        actorId={ACTOR}
+      />,
+    );
+    expect(screen.queryByRole("list", { name: "Ready to pick" })).not.toBeInTheDocument();
+  });
+});

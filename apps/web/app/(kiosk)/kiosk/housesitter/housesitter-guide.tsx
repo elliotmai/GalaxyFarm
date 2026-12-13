@@ -41,6 +41,7 @@ import {
   guideSpendingLimit,
   guideVets,
   guideZonesFrom,
+  type GuideGarden,
 } from "@/lib/guide-composition";
 import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
 import { formatPhone, phoneHref } from "@/lib/phone-format";
@@ -101,6 +102,7 @@ export function HousesitterGuide({
   plans,
   feeds,
   health,
+  garden,
   trip,
   today,
   choresLeft,
@@ -116,6 +118,8 @@ export function HousesitterGuide({
   readonly plans: readonly FeedingPlan[];
   readonly feeds: readonly FeedType[];
   readonly health: readonly HealthRecord[];
+  /** The garden, composed by `guideGarden` (GARDEN-R17). */
+  readonly garden?: GuideGarden | undefined;
   /** Whoever is away now, or leaving soonest. Absent when nobody is going anywhere. */
   readonly trip: Trip | undefined;
   /** The day's chores. Passed in rather than composed here — one board, two surfaces. */
@@ -128,7 +132,9 @@ export function HousesitterGuide({
       ? undefined
       : composeGuide(
           guide,
-          includes(guide, "pens") ? guideZonesFrom(zones, assignments, animals, now) : [],
+          includes(guide, "pens")
+            ? guideZonesFrom(zones, assignments, animals, now, includes(guide, "garden"))
+            : [],
           sections,
           now,
         );
@@ -158,6 +164,15 @@ export function HousesitterGuide({
       : [];
   const people = [...guidePeople(emergency, vets), ...guidePoisonLine(pets)];
   const limit = guideSpendingLimit(guide);
+  const plot = guide !== undefined && includes(guide, "garden") ? garden : undefined;
+  const plotParts =
+    plot === undefined
+      ? []
+      : [
+          { title: "Water", lines: plot.water },
+          { title: "Ready to pick", lines: plot.pick },
+          { title: "Before you leave it", lines: plot.notes },
+        ].filter((part) => part.lines.length > 0);
 
   const pens = composed?.pens ?? [];
   const custom = composed?.custom ?? [];
@@ -188,6 +203,7 @@ export function HousesitterGuide({
       adornment: pens.length + pets.length,
     });
   }
+  if (plotParts.length > 0) tabs.push({ id: "garden", label: "The garden" });
   if (people.length > 0 || limit !== undefined)
     tabs.push({
       id: "contacts",
@@ -366,6 +382,25 @@ export function HousesitterGuide({
                     )}
                   </div>
                 </div>
+              </Panel>
+            );
+          }
+
+          if (active === "garden") {
+            return (
+              <Panel title="The garden">
+                {plotParts.map((part) => (
+                  <div key={part.title} className="flex flex-col gap-2">
+                    <h3 className={GROUP}>{part.title}</h3>
+                    <ul className={LIST}>
+                      {part.lines.map((line) => (
+                        <li key={line} className="whitespace-pre-wrap px-4 py-3">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </Panel>
             );
           }

@@ -53,7 +53,10 @@ export function SeedsScreen({
   const [tab, setTab] = useState("catalog");
 
   const now = new Date();
-  const stale = seed.filter((entry) => isStaleSeed(entry, now));
+  // Counted by plant, as the box lists them (GARDEN-R22).
+  const stale = new Set(
+    seed.filter((entry) => isStaleSeed(entry, now)).map((entry) => entry.varietyId),
+  );
   const withSeed = new Set(seed.map((entry) => entry.varietyId));
   // What four tiles used to say, as facts beside the title — kept short, so
   // a big seed box does not push the line past a fact into an explanation.
@@ -75,9 +78,9 @@ export function SeedsScreen({
 
       {/* The stale count earns its line everywhere but the box, which says
           it again with the packets beside it. */}
-      {stale.length === 0 || tab === "box" ? null : (
+      {stale.size === 0 || tab === "box" ? null : (
         <StatusLine tone="danger">
-          {stale.length} worth a germination test.{" "}
+          {stale.size} worth a germination test.{" "}
           <button
             type="button"
             onClick={() => setTab("box")}

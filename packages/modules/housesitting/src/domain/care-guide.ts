@@ -49,6 +49,11 @@ export const GUIDE_SECTION_KINDS = [
   "vet",
   "equipment_quirks",
   "pets",
+  /**
+   * What to water, what to pick and how to leave the garden (GARDEN-R17),
+   * read from the beds and plantings rather than written into the guide.
+   */
+  "garden",
   "custom",
 ] as const;
 export type GuideSectionKind = (typeof GUIDE_SECTION_KINDS)[number];

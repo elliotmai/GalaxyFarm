@@ -23,7 +23,7 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import type { CareGuide, GuideSection } from "@galaxy-farm/module-housesitting";
 import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import type { Crop, Planting, Variety } from "@galaxy-farm/module-garden";
+import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 import { isPet } from "@galaxy-farm/module-pets";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
@@ -31,6 +31,7 @@ import { guideForSitter, guideIncludes, visibleToSitter } from "@/lib/care-guide
 import { database } from "@/lib/credential-store";
 import { eggChoresFor, isEggChoreKey } from "@/lib/egg-chores";
 import { feedingChoresFor, feedingChoreText } from "@/lib/feeding-chores";
+import { guideGarden, type GuideGarden } from "@/lib/guide-composition";
 import { weatherSnapshot } from "@/lib/weather-service";
 import { choreWeatherDay, isWeatherChoreKey, weatherChores, weatherJobs } from "@/lib/weather-jobs";
 import { applyPushAndMark } from "@/lib/change-stamp";
@@ -79,6 +80,12 @@ export interface SitterView {
   readonly flockAdjustments: readonly FlockAdjustment[];
   /** Pets only. A herd's treatment history is not care information. */
   readonly petHealth: readonly HealthRecord[];
+  /**
+   * The garden already composed (GARDEN-R17): bed names, crops and the note on
+   * the garden, never the beds' or plantings' rows. Only read when the guide
+   * has a Garden section.
+   */
+  readonly garden?: GuideGarden | undefined;
 }
 
 export const EMPTY_SITTER_VIEW: SitterView = {
@@ -144,8 +151,20 @@ export async function sitterView(propertyId: Ulid, db: Database = database()): P
           petIds.has(record.animalId),
         );
 
+  const garden = guideIncludes(guide, "garden")
+    ? await Promise.all([
+        repositoryFor<Bed>(db, "beds").list(query),
+        repositoryFor<Planting>(db, "plantings").list(query),
+        repositoryFor<Variety>(db, "varieties").list(query),
+        repositoryFor<Crop>(db, "crops").list(query),
+      ]).then(([beds, plantings, varieties, crops]) =>
+        guideGarden(beds, plantings, varieties, crops, zones),
+      )
+    : undefined;
+
   return {
     guide,
+    garden,
     sections:
       guide === undefined
         ? []

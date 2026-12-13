@@ -29,6 +29,9 @@ import {
   optionalNumber,
   optionalText,
   quantityLabel,
+  seedAmount,
+  seedByVariety,
+  type SeedLot,
 } from "@/app/(admin)/admin/garden/_components/labels";
 import {
   AddAction,
@@ -103,6 +106,8 @@ export function SeedBoxPanel({
   const { show } = useToast();
 
   const [editing, setEditing] = useState<SeedInventory | undefined>();
+  /** A plant with more than one packet, opened to pick which one. */
+  const [opened, setOpened] = useState<Ulid | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -113,13 +118,15 @@ export function SeedBoxPanel({
     .map((variety) => ({ value: variety.id, label: varietyLabel(variety, crops) }))
     .sort((left, right) => left.label.localeCompare(right.label));
 
-  function startCreate() {
+  function startCreate(varietyId = "") {
     setEditing(undefined);
-    setDraft(BLANK);
+    setOpened(undefined);
+    setDraft({ ...BLANK, varietyId });
     setErrors({});
   }
 
   function startEdit(entry: SeedInventory) {
+    setOpened(undefined);
     setEditing(entry);
     setDraft({
       varietyId: entry.varietyId,
@@ -227,15 +234,19 @@ export function SeedBoxPanel({
 
   if (loading) return <RecordsWait label="Loading the seed box…" />;
 
-  // Named once each, not twice per comparison.
-  const sorted = seed
-    .map((entry) => ({ entry, name: nameOf(entry.varietyId) }))
+  // One row per plant, however many packets of it (GARDEN-R22). Named once
+  // each, not twice per comparison.
+  const isStale = (lot: SeedLot) => lot.entries.some((entry) => isStaleSeed(entry, now));
+  const isEmpty = (lot: SeedLot) => lot.entries.every((entry) => entry.quantity === 0);
+  const lots = seedByVariety(seed);
+  const sorted = lots
+    .map((lot) => ({ lot, name: nameOf(lot.varietyId) }))
     .sort((left, right) => left.name.localeCompare(right.name))
-    .map(({ entry }) => entry);
-  const staleCount = seed.filter((entry) => isStaleSeed(entry, now)).length;
-  const emptyCount = seed.filter((entry) => entry.quantity === 0).length;
+    .map(({ lot }) => lot);
+  const staleCount = lots.filter(isStale).length;
+  const emptyCount = lots.filter(isEmpty).length;
   const chips = [
-    { key: "", label: "All", count: seed.length },
+    { key: "", label: "All", count: lots.length },
     ...(staleCount === 0 ? [] : [{ key: "stale", label: "Worth testing", count: staleCount }]),
     ...(emptyCount === 0 ? [] : [{ key: "empty", label: "Used up", count: emptyCount }]),
   ];
@@ -244,12 +255,16 @@ export function SeedBoxPanel({
     return (variety && byId(crops).get(variety.cropId)?.name) || "Other";
   };
   const needle = search.trim().toLowerCase();
-  const shown = sorted.filter((entry) => {
-    if (filter === "stale" && !isStaleSeed(entry, now)) return false;
-    if (filter === "empty" && entry.quantity !== 0) return false;
-    if (cropFilter !== "" && cropOf(entry.varietyId) !== cropFilter) return false;
+  const shown = sorted.filter((lot) => {
+    if (filter === "stale" && !isStale(lot)) return false;
+    if (filter === "empty" && !isEmpty(lot)) return false;
+    if (cropFilter !== "" && cropOf(lot.varietyId) !== cropFilter) return false;
     if (needle === "") return true;
-    return [nameOf(entry.varietyId), cropOf(entry.varietyId), entry.source ?? ""]
+    return [
+      nameOf(lot.varietyId),
+      cropOf(lot.varietyId),
+      ...lot.entries.map((entry) => entry.source ?? ""),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(needle);
@@ -260,12 +275,33 @@ export function SeedBoxPanel({
       .sort((left, right) => left.localeCompare(right))
       .map((crop) => ({ value: crop, label: crop })),
   ];
-  const groups = [...new Set(shown.map((entry) => cropOf(entry.varietyId)))]
+  const groups = [...new Set(shown.map((lot) => cropOf(lot.varietyId)))]
     .sort((left, right) => left.localeCompare(right))
     .map((crop) => ({
       crop,
-      entries: shown.filter((entry) => cropOf(entry.varietyId) === crop),
+      lots: shown.filter((lot) => cropOf(lot.varietyId) === crop),
     }));
+
+  /** A plant's line: all its seed in one amount, then how old and where from. */
+  function lotLine(lot: SeedLot): string {
+    if (lot.entries.length === 1 && lot.entries[0] !== undefined) return lineFor(lot.entries[0]);
+    const years = [...new Set(lot.entries.map((entry) => entry.packedForYear))]
+      .filter((year): year is number => year !== undefined)
+      .sort((left, right) => left - right);
+    return [
+      seedAmount(lot.entries),
+      `${lot.entries.length} packets`,
+      years.length === 0 ? "no year on them" : `packed for ${years.join(", ")}`,
+    ].join(" · ");
+  }
+
+  function openLot(lot: SeedLot) {
+    const [only] = lot.entries;
+    if (lot.entries.length === 1 && only !== undefined) startEdit(only);
+    else setOpened(lot.varietyId);
+  }
+
+  const openedLot = lots.find((lot) => lot.varietyId === opened);
 
   /** The one line: how much, how old, where from. */
   function lineFor(entry: SeedInventory): string {
@@ -296,7 +332,7 @@ export function SeedBoxPanel({
           title="The box is empty"
           detail="Add what you have on hand. The packed-for year is what makes the staleness warning work."
           action={
-            <Button variant="primary" onClick={startCreate}>
+            <Button variant="primary" onClick={() => startCreate()}>
               Add the first packet
             </Button>
           }
@@ -325,7 +361,7 @@ export function SeedBoxPanel({
             <div className={FILTER_BAR_CHIPS_CLASS}>
               <ChipGroup label="Filter seed" chips={chips} value={filter} onChange={setFilter} />
             </div>
-            <AddAction label="Add seed" onClick={startCreate} />
+            <AddAction label="Add seed" onClick={() => startCreate()} />
           </div>
 
           <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
@@ -346,7 +382,7 @@ export function SeedBoxPanel({
 
           <FilteredLine
             shown={shown.length}
-            total={seed.length}
+            total={lots.length}
             labels={[
               ...(filter === "" ? [] : [chips.find((chip) => chip.key === filter)?.label ?? ""]),
               ...(cropFilter === "" ? [] : [cropFilter]),
@@ -364,30 +400,67 @@ export function SeedBoxPanel({
           {groups.map((group) => (
             <section key={group.crop} className="flex flex-col gap-2">
               <h3 className="text-sm font-semibold text-muted">
-                {group.crop} <span className="font-normal">· {group.entries.length}</span>
+                {group.crop} <span className="font-normal">· {group.lots.length}</span>
               </h3>
               <RowList label={`${group.crop} seed`}>
-                {group.entries.map((entry) => (
+                {group.lots.map((lot) => (
                   <LandRow
-                    key={entry.id}
-                    title={nameOf(entry.varietyId)}
-                    openLabel={`Edit ${nameOf(entry.varietyId)}`}
-                    line={lineFor(entry)}
+                    key={lot.varietyId}
+                    title={nameOf(lot.varietyId)}
+                    openLabel={
+                      lot.entries.length === 1
+                        ? `Edit ${nameOf(lot.varietyId)}`
+                        : `Open the ${lot.entries.length} packets of ${nameOf(lot.varietyId)}`
+                    }
+                    line={lotLine(lot)}
                     chip={
-                      isStaleSeed(entry, now)
+                      isStale(lot)
                         ? { tone: "danger", label: "Test first" }
-                        : entry.quantity === 0
+                        : isEmpty(lot)
                           ? { tone: "neutral", label: "Used up" }
                           : undefined
                     }
-                    quiet={entry.quantity === 0}
-                    onOpen={() => startEdit(entry)}
+                    quiet={isEmpty(lot)}
+                    onOpen={() => openLot(lot)}
                   />
                 ))}
               </RowList>
             </section>
           ))}
         </>
+      )}
+
+      {openedLot === undefined ? null : (
+        <Modal
+          placement="side"
+          title={nameOf(openedLot.varietyId)}
+          description={`${seedAmount(openedLot.entries)} in ${openedLot.entries.length} packets. Open one to change it.`}
+          onClose={() => setOpened(undefined)}
+          footer={
+            <>
+              <Button variant="primary" onClick={() => startCreate(openedLot.varietyId)}>
+                Add another packet
+              </Button>
+              <Button onClick={() => setOpened(undefined)}>Close</Button>
+            </>
+          }
+        >
+          <RowList label={`Packets of ${nameOf(openedLot.varietyId)}`}>
+            {openedLot.entries.map((entry) => (
+              <LandRow
+                key={entry.id}
+                title={quantityLabel(entry.quantity, entry.unit, "Not counted")}
+                openLabel={`Edit ${quantityLabel(entry.quantity, entry.unit, "a packet")} of ${nameOf(entry.varietyId)}`}
+                line={lineFor(entry)}
+                chip={
+                  isStaleSeed(entry, now) ? { tone: "danger", label: "Test first" } : undefined
+                }
+                quiet={entry.quantity === 0}
+                onOpen={() => startEdit(entry)}
+              />
+            ))}
+          </RowList>
+        </Modal>
       )}
 
       {draft === undefined ? null : (

@@ -270,7 +270,13 @@ export function SitterScreen({
   const composed = composeGuide(
     guide ?? { title: "Care guide" },
     guideIncludes(guide, "pens")
-      ? guideZonesFrom(view.zones, view.assignments, view.animals, now)
+      ? guideZonesFrom(
+          view.zones,
+          view.assignments,
+          view.animals,
+          now,
+          guideIncludes(guide, "garden"),
+        )
       : [],
     view.sections,
     now,
@@ -552,6 +558,37 @@ export function SitterScreen({
               </ul>
             </Fold>
           )}
+        </section>
+      )}
+
+      {view.garden === undefined || !guideIncludes(guide, "garden") ? null : (
+        <section aria-labelledby="the-garden" className="flex flex-col gap-2.5">
+          <Label id="the-garden">The garden</Label>
+          {[
+            {
+              title: "Water",
+              lines: view.garden.water,
+              fact: `${view.garden.water.length} bed${view.garden.water.length === 1 ? "" : "s"}`,
+            },
+            { title: "Ready to pick", lines: view.garden.pick, fact: `${view.garden.pick.length}` },
+            { title: "Before you leave it", lines: view.garden.notes, fact: undefined },
+          ]
+            .filter((part) => part.lines.length > 0)
+            .map((part) => (
+              <Fold
+                key={part.title}
+                title={part.title}
+                {...(part.fact === undefined ? {} : { fact: part.fact })}
+              >
+                <ul className="flex flex-col gap-1.5 text-density text-ink">
+                  {part.lines.map((line) => (
+                    <li key={line} className="whitespace-pre-wrap">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </Fold>
+            ))}
         </section>
       )}
 

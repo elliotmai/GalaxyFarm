@@ -6,13 +6,17 @@ import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
 import type { Property, Ulid } from "@galaxy-farm/core";
 import {
   frostDatesFor,
+  type Bed,
   type Crop,
+  type GardenCareLog,
+  type HarvestLog,
   type PlannedPlanting,
   type Planting,
   type Variety,
 } from "@galaxy-farm/module-garden";
 
 import { formatDate } from "@/app/(admin)/admin/garden/_components/labels";
+import { PickPanel } from "@/app/(admin)/admin/garden/_components/pick-panel";
 import { UpNextPanel } from "@/app/(admin)/admin/garden/plantings/_components/up-next-panel";
 import { useRecords } from "@/lib/local/use-records";
 import { RecordsWait } from "@/app/_components/records-wait";
@@ -39,6 +43,9 @@ export function GardenTodayScreen({
   const { records: varieties } = useRecords<Variety>("varieties", query);
   const { records: crops } = useRecords<Crop>("crops", query);
   const { records: properties } = useRecords<Property>("properties", query);
+  const { records: beds } = useRecords<Bed>("beds", query);
+  const { records: harvests } = useRecords<HarvestLog>("harvestLogs", query);
+  const { records: care } = useRecords<GardenCareLog>("gardenCareLogs", query);
   const property = properties.find((held) => held.id === propertyId) ?? properties[0];
   const frost =
     property === undefined
@@ -70,6 +77,17 @@ export function GardenTodayScreen({
         onRecordSowing={(varietyId) =>
           router.push(`/admin/garden/plantings?variety=${encodeURIComponent(varietyId)}`)
         }
+      />
+
+      <PickPanel
+        plantings={plantings}
+        harvests={harvests}
+        care={care}
+        beds={beds}
+        varieties={varieties}
+        crops={crops}
+        propertyId={propertyId}
+        actorId={actorId}
       />
 
       <Section title="Frost dates">

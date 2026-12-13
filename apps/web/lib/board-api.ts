@@ -37,6 +37,7 @@ import {
   guideFeedingPlans,
   guideVets,
   guideZonesFrom,
+  type GuideGarden,
 } from "@/lib/guide-composition";
 import { currentMedicinesFor, feedingLinesFor, rabiesLineFor } from "@/lib/pet-care";
 import { onWallClock, wallClock, zonedNoon } from "@/lib/farm-time";
@@ -324,6 +325,8 @@ export interface SitterSources {
   readonly feeds: readonly FeedType[];
   /** Health records — only the pets' are read, for what they are on now. */
   readonly health: readonly HealthRecord[];
+  /** The garden, already composed (GARDEN-R17). */
+  readonly garden?: GuideGarden | undefined;
 }
 
 const EMPTY_SITTER: BoardSitter = {
@@ -399,7 +402,13 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
   const composed = composeGuide(
     guide,
     guideIncludes(guide, "pens")
-      ? guideZonesFrom(sources.zones, sources.assignments, sources.animals, now)
+      ? guideZonesFrom(
+          sources.zones,
+          sources.assignments,
+          sources.animals,
+          now,
+          guideIncludes(guide, "garden"),
+        )
       : [],
     sources.sections,
     now,
@@ -499,6 +508,17 @@ export function boardSitter(sources: SitterSources, now: Date): BoardSitter {
     { title: "Pets", items: pets },
     { title: "The rations", items: feeding },
     { title: "The routine", items: routine },
+    {
+      title: "The garden",
+      items:
+        sources.garden === undefined || !guideIncludes(guide, "garden")
+          ? []
+          : [
+              item("Water", sources.garden.water),
+              item("Ready to pick", sources.garden.pick),
+              item("Before you leave it", sources.garden.notes),
+            ].filter((entry) => entry.detail !== ""),
+    },
     // The "Notes" tab's hand-written sections, after the intro it leads with.
     ...composed.custom.map((section) => ({
       title: section.title,

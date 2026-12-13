@@ -55,6 +55,7 @@ const KIND_LABELS: Readonly<Record<GuideSectionKind, string>> = {
   vet: "Vet",
   equipment_quirks: "Equipment quirks",
   pets: "The pets",
+  garden: "The garden — what to water, what to pick, how to leave it",
   custom: "Sections you write",
 };
 
@@ -479,7 +480,11 @@ export function GuideBuilder({
                 hint={
                   kind === "equipment_quirks"
                     ? "Not available yet"
-                    : count === 0
+                    : kind === "garden"
+                      ? count === 0
+                        ? "Nothing growing and no note on the garden yet"
+                        : "Read from the beds and plantings"
+                      : count === 0
                       ? "Nothing to show — prints empty"
                       : `${count} to show`
                 }

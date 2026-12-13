@@ -139,15 +139,33 @@ export interface HarvestLog extends BaseRecord {
   readonly harvestedOn: Date;
   /** Optional: a picking nobody weighed is still a picking, and the date is the point. */
   readonly quantity?: number | undefined;
-  readonly unit: "lb" | "oz" | "each" | "bunch" | "quart";
+  readonly unit: HarvestUnit;
   readonly notes?: string | undefined;
 }
+
+/**
+ * What a picking is measured in (GARDEN-R1). The bushel basket, the gallon
+ * bucket and the dozen ears are how a garden is actually picked; never added
+ * across, so a new unit costs nothing in the totals.
+ */
+export const HARVEST_UNITS = [
+  "lb",
+  "oz",
+  "each",
+  "bunch",
+  "dozen",
+  "pint",
+  "quart",
+  "gallon",
+  "bushel",
+] as const;
+export type HarvestUnit = (typeof HARVEST_UNITS)[number];
 
 export const harvestLogSchema = baseRecordSchema.extend({
   plantingId: ulidSchema,
   harvestedOn: z.coerce.date(),
   quantity: z.number().positive().optional(),
-  unit: z.enum(["lb", "oz", "each", "bunch", "quart"]),
+  unit: z.enum(HARVEST_UNITS),
   notes: z.string().max(1000).optional(),
 }) as unknown as z.ZodType<HarvestLog>;
 

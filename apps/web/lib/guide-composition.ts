@@ -20,6 +20,7 @@ import {
   type ZoneAssignment,
 } from "@galaxy-farm/core";
 import type { CareGuide, GuideZone } from "@galaxy-farm/module-housesitting";
+import type { Bed, Crop, Planting, Variety } from "@galaxy-farm/module-garden";
 import type { FeedType } from "@galaxy-farm/module-feed";
 import { ANIMAL_POISON_CONTROL, penAssignments } from "@galaxy-farm/module-pets";
 
@@ -53,6 +54,8 @@ export function guideZonesFrom(
   assignments: readonly ZoneAssignment[],
   animals: readonly Animal[],
   now: Date,
+  /** The guide has a Garden section, which says what the garden's own note says. */
+  withGarden = false,
 ): GuideZone[] {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
   // The pets have their own section (§5.8). A dog listed under a pasture as
@@ -60,7 +63,7 @@ export function guideZonesFrom(
   const placements = penAssignments(assignments, animals);
 
   return zones
-    .filter((zone) => zone.active)
+    .filter((zone) => zone.active && !(withGarden && zone.type === "garden_area"))
     .map((zone) => {
       const occupants = occupantsOf(placements, zone.id, now)
         .map((animalId) => byId.get(animalId))
@@ -181,6 +184,65 @@ export function guideFeedingPlans(
       (left, right) =>
         (left.where ?? "").localeCompare(right.where ?? "") || left.who.localeCompare(right.who),
     );
+}
+
+export interface GuideGarden {
+  /** "North bed: tomato, pepper": each bed with something growing in it. */
+  readonly water: readonly string[];
+  /** "Lettuce, North bed": what is ready to pick now. */
+  readonly pick: readonly string[];
+  /** What the owner wrote on the garden itself: the gate, the hose, the shed. */
+  readonly notes: readonly string[];
+}
+
+/**
+ * The garden, as a sitter needs it (GARDEN-R17): what to water, what to pick,
+ * and how to leave it.
+ *
+ * Read from the beds and plantings, so a bed pulled up last week is not on it.
+ * Plants are named by their crop ("tomato"), not the variety: the sitter waters
+ * the tomatoes, whichever tomatoes they are. "How to leave it" is the note on
+ * the garden's own place, the same note the Pens section would otherwise print.
+ * Undefined when there is nothing to say, so the heading does not print empty.
+ */
+export function guideGarden(
+  beds: readonly Bed[],
+  plantings: readonly Planting[],
+  varieties: readonly Variety[],
+  crops: readonly Crop[],
+  zones: readonly Zone[],
+): GuideGarden | undefined {
+  const bedById = new Map(beds.filter((bed) => bed.active).map((bed) => [bed.id, bed]));
+  const cropName = (planting: Planting) => {
+    const variety = varieties.find((held) => held.id === planting.varietyId);
+    const crop = variety && crops.find((held) => held.id === variety.cropId);
+    return (crop?.name ?? variety?.name ?? "").trim();
+  };
+
+  const growing = new Map<string, Set<string>>();
+  const pick: string[] = [];
+  for (const planting of plantings) {
+    if (planting.status !== "growing" && planting.status !== "harvesting") continue;
+    const bed = planting.bedId === undefined ? undefined : bedById.get(planting.bedId);
+    const what = cropName(planting);
+    if (bed === undefined || what === "") continue;
+    const list = growing.get(bed.name) ?? new Set<string>();
+    list.add(what.toLowerCase());
+    growing.set(bed.name, list);
+    if (planting.status === "harvesting") pick.push(`${what}, ${bed.name}`);
+  }
+
+  const water = [...growing]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([bed, what]) => `${bed}: ${nameList([...what].sort())}`);
+  const gardenZones = new Set([...bedById.values()].map((bed) => bed.zoneId));
+  const notes = zones
+    .filter((zone) => zone.active && (zone.type === "garden_area" || gardenZones.has(zone.id)))
+    .map((zone) => zone.customInstructions?.trim() ?? "")
+    .filter((note) => note !== "");
+
+  if (water.length === 0 && pick.length === 0 && notes.length === 0) return undefined;
+  return { water, pick: [...new Set(pick)].sort(), notes };
 }
 
 export interface GuideChore {
