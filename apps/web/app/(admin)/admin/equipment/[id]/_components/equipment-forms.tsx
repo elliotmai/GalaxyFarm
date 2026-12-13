@@ -151,7 +151,11 @@ export function MeterForm({
       <Select
         label="Meter"
         value={kind}
-        onChange={(event) => setKind(event.target.value as MeterKind)}
+        onChange={(event) => {
+          setKind(event.target.value as MeterKind);
+          // Another meter has another last reading: ask again about a lower figure.
+          setConfirmedLower(undefined);
+        }}
         options={METER_KINDS.map((option) => ({ value: option, label: option }))}
       />
       <TextInput
@@ -484,7 +488,11 @@ export function ServiceForm({
 
       show({
         message:
-          ruleId === "" ? "Service recorded" : "Service recorded — the rule counts from here now",
+          editing !== undefined
+            ? "Entry updated"
+            : ruleId === ""
+              ? "Service recorded"
+              : "Service recorded — the rule counts from here now",
         tone: "success",
       });
       onClose();
@@ -643,6 +651,7 @@ export function FuelForm({
       // reading is a reading, written beside the fill. One no higher is the
       // prefilled last reading, or a slip, and writes nothing.
       let meterRead = false;
+      let meterFailed = false;
       if (editing === undefined) {
         const typed: [MeterKind, string, number | undefined][] = [
           ["hours", atHours, hours],
@@ -659,12 +668,20 @@ export function FuelForm({
             notes: "Read at the pump",
           } as never);
           if (read.ok) meterRead = true;
+          else meterFailed = true;
         }
       }
 
       show({
         message:
-          editing !== undefined ? "Fill updated" : meterRead ? "Fill and meter recorded" : "Fill recorded",
+          editing !== undefined
+            ? "Fill updated"
+            : meterFailed
+              ? "Fill recorded, but the meter reading did not save. Read the meter again."
+              : meterRead
+                ? "Fill and meter recorded"
+                : "Fill recorded",
+        ...(meterFailed ? { tone: "danger" as const } : {}),
       });
       onClose();
     } finally {
@@ -851,25 +868,31 @@ export function RepairForm({
       // Down until fixed: a new breakdown takes it out of service, and the
       // last open one fixed puts it back.
       let message = editing === undefined ? "Breakdown recorded" : "Repair updated";
-      const stillOpen = logs.some(
+      const others = logs.filter(
         (log) =>
           log.id !== result.value.id &&
           log.kind === "repair" &&
           log.fixedOn === undefined &&
           log.deletedAt === undefined,
       );
-      if (payload.fixedOn === undefined && editing === undefined && down) {
+      if (payload.fixedOn === undefined && machine.status === "in_service" && down) {
+        // A new breakdown, or a fixed one opened again by clearing its day.
         const moved = await machineApi.update(machine.id, {
           status: "down",
           downReason: said,
         } as Partial<Equipment>);
         if (moved.ok) message = `${machine.name} is down`;
-      } else if (payload.fixedOn !== undefined && machine.status === "down" && !stillOpen) {
-        const moved = await machineApi.update(machine.id, {
-          status: "in_service",
-          downReason: undefined,
-        } as Partial<Equipment>);
-        if (moved.ok) message = `${machine.name} is back in service`;
+      } else if (payload.fixedOn !== undefined && machine.status === "down") {
+        // The last open one fixed puts it back; otherwise the reason names what is left.
+        const moved = await machineApi.update(
+          machine.id,
+          (others.length === 0
+            ? { status: "in_service", downReason: undefined }
+            : {
+                downReason: others.map((log) => log.symptom ?? log.task).join(", "),
+              }) as Partial<Equipment>,
+        );
+        if (moved.ok && others.length === 0) message = `${machine.name} is back in service`;
       }
 
       show({ message, tone: "success" });
@@ -947,7 +970,7 @@ export function RepairForm({
         onChange={(event) => setCost(event.target.value)}
       />
       <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-      {editing === undefined && fixedOn === "" ? (
+      {fixedOn === "" && machine.status === "in_service" ? (
         <Checkbox
           label="Down until it is fixed"
           hint="Shows on the fleet, with what went wrong, until the fixed day is filled in."
@@ -1063,21 +1086,30 @@ export function CheckForm({
         } as never);
         if (repair.ok) made.push(repair.value.id);
       }
+      const written = made.length - 1;
+      const unwritten = problems.length - written;
 
       const before = { status: machine.status, downReason: machine.downReason };
-      const wentDown = problems.length > 0 && takeOut && machine.status === "in_service";
-      if (wentDown) {
-        await machineApi.update(machine.id, {
+      let wentDown = false;
+      if (problems.length > 0 && takeOut && machine.status === "in_service") {
+        const moved = await machineApi.update(machine.id, {
           status: "down",
           downReason: `Failed pre-use check: ${problems.join(", ")}`,
         } as Partial<Equipment>);
+        wentDown = moved.ok;
       }
 
       show({
         message:
           problems.length === 0
             ? `Checked, all ${items.length} OK`
-            : `${problems.length} problem${problems.length === 1 ? "" : "s"} written as repairs${wentDown ? `, ${machine.name} is down` : ""}`,
+            : [
+                `${written} problem${written === 1 ? "" : "s"} written as repairs`,
+                unwritten > 0 ? `${unwritten} did not save, add it from Broke down` : undefined,
+                wentDown ? `${machine.name} is down` : undefined,
+              ]
+                .filter(Boolean)
+                .join(", "),
         tone: problems.length === 0 ? "success" : "danger",
         action: {
           label: "Undo",

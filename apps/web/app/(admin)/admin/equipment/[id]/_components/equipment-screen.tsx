@@ -9,6 +9,7 @@ import { formatMoney, type Contact, type Ulid, type Zone } from "@galaxy-farm/co
 import {
   costOfOwnership,
   currentMeter,
+  equipmentSchema,
   fuelEfficiency,
   fuelLogSchema,
   maintenanceDue,
@@ -192,6 +193,13 @@ export function EquipmentScreen({
     actorId,
   );
   const fuelApi = useMutations<FuelLog>("fuelLogs", "fuelLogs", fuelLogSchema, propertyId, actorId);
+  const machineApi = useMutations<Equipment>(
+    "equipment",
+    "equipment",
+    equipmentSchema,
+    propertyId,
+    actorId,
+  );
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const router = useRouter();
@@ -311,29 +319,53 @@ export function EquipmentScreen({
   }
 
   async function removeLog(log: MaintenanceLog) {
+    if (machine === undefined) return;
+    // An open repair is what keeps the machine down. Deleting the last one
+    // (a breakdown written by mistake) puts it back in service, and Undo with it.
+    const openRepair = log.kind === "repair" && log.fixedOn === undefined;
+    const lastOpen =
+      openRepair &&
+      machine.status === "down" &&
+      !logs.some(
+        (other) => other.id !== log.id && other.kind === "repair" && other.fixedOn === undefined,
+      );
     const confirmed = await confirmDelete({
       tier: "standard",
       recordName: `${log.task} on ${formatDate(log.performedOn)}`,
-      entity: "service entry",
+      entity: log.kind === "repair" ? "repair" : log.kind === "check" ? "check" : "service entry",
       dependents: [
         { entity: "Cost of ownership", label: "recomputed", effect: "deleted" as const },
         ...(log.ruleId === undefined
           ? []
           : [{ entity: "Next service due", label: "recomputed", effect: "deleted" as const }]),
       ],
-      consequence:
-        log.ruleId === undefined
+      consequence: lastOpen
+        ? `It is the only thing keeping ${machine.name} down, so ${machine.name} goes back in service.`
+        : log.ruleId === undefined
           ? undefined
           : "Its rule measures the next interval from the most recent entry. Deleting this one moves that back to the entry before it.",
       action: "Delete",
     });
     if (!confirmed) return;
 
+    const before = { status: machine.status, downReason: machine.downReason };
     await logsApi.remove(log.id, "Removed from the service log");
+    if (lastOpen) {
+      await machineApi.update(machine.id, {
+        status: "in_service",
+        downReason: undefined,
+      } as Partial<Equipment>);
+    }
     show({
-      message: "Entry deleted",
+      message: lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
       tone: "danger",
-      action: { label: "Undo", onAct: () => void logsApi.restoreRecord(log.id) },
+      action: {
+        label: "Undo",
+        onAct: () => {
+          void logsApi.restoreRecord(log.id);
+          if (lastOpen) void machineApi.update(machine.id, before as Partial<Equipment>);
+        },
+      },
     });
   }
 
@@ -385,12 +417,32 @@ export function EquipmentScreen({
     setPanel(
       entry.kind === "repair" ? { kind: "repair", editing: entry } : { kind: "service", editing: entry },
     );
-  const fix = () =>
-    setPanel(
-      openRepairs[0] === undefined
-        ? { kind: "repair", fixing: true }
-        : { kind: "repair", editing: openRepairs[0], fixing: true },
-    );
+  // Down with no breakdown written (set from the machine's form): fixed is
+  // only the status, not a repair nobody recorded.
+  const fix = () => {
+    const open = openRepairs[0];
+    if (open !== undefined) {
+      setPanel({ kind: "repair", editing: open, fixing: true });
+      return;
+    }
+    const before = { status: machine.status, downReason: machine.downReason };
+    void machineApi
+      .update(machine.id, { status: "in_service", downReason: undefined } as Partial<Equipment>)
+      .then((moved) => {
+        if (!moved.ok) {
+          show({ message: "Could not put it back in service", tone: "danger" });
+          return;
+        }
+        show({
+          message: `${machine.name} is back in service`,
+          tone: "success",
+          action: {
+            label: "Undo",
+            onAct: () => void machineApi.update(machine.id, before as Partial<Equipment>),
+          },
+        });
+      });
+  };
   const hoursOrMiles = meterHero(readings, hours, miles);
 
   // The one thing to know first. In service is the normal state and says

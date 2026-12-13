@@ -190,6 +190,37 @@ describe("a breakdown (EQUIP-R16, R17)", () => {
   });
 });
 
+describe("fixing one of two open repairs", () => {
+  it("keeps the machine down and names only what is left", async () => {
+    const user = userEvent.setup();
+    const open = (id: string, symptom: string) =>
+      ({
+        ...base,
+        id: id as Ulid,
+        equipmentId: TRACTOR.id,
+        kind: "repair",
+        task: symptom,
+        symptom,
+        performedOn: new Date("2026-12-01T12:00:00"),
+      }) as MaintenanceLog;
+    const tires = open("01ARZ3NDEKTSV4RRFFQ69G5L01", "Tires");
+    const lights = open("01ARZ3NDEKTSV4RRFFQ69G5L02", "Lights");
+    wrap(
+      <RepairForm
+        {...common}
+        machine={{ ...TRACTOR, status: "down", downReason: "Failed pre-use check: Tires, Lights" }}
+        logs={[tires, lights]}
+        contacts={[MECHANIC]}
+        editing={tires}
+        fixing
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Save repair" }));
+    expect(calls.updates.at(-1)).toMatchObject({ store: "equipment", patch: { downReason: "Lights" } });
+    expect(calls.updates.at(-1)?.patch["status"]).toBeUndefined();
+  });
+});
+
 describe("the pre-use check (EQUIP-R15)", () => {
   it("asks about an item left unanswered rather than passing it", async () => {
     const user = userEvent.setup();

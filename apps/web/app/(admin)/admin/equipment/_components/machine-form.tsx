@@ -106,6 +106,17 @@ export function MachineForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+    // Said here, by line, rather than as the schema's count of items.
+    const items = checklist.split("\n").map((item) => item.trim()).filter((item) => item !== "");
+    const long = items.find((item) => item.length > 160);
+    if (items.length > 40) {
+      setError(`The pre-use check has ${items.length} lines. Keep it to 40 or fewer.`);
+      return;
+    }
+    if (long !== undefined) {
+      setError(`Shorten this pre-use check line to 160 characters or fewer: "${long.slice(0, 40)}…"`);
+      return;
+    }
     setBusy(true);
 
     try {
@@ -286,7 +297,7 @@ export function MachineForm({
       ) : null}
       <TextArea
         label="Pre-use check"
-        hint="One thing to look at a line. Ticked from the machine's page before it runs."
+        hint="One item per line. Whoever runs it ticks these off on its page first."
         className="sm:col-span-2"
         rows={4}
         placeholder={

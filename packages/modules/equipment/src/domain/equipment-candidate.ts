@@ -8,6 +8,8 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 
+import { EQUIPMENT_CATEGORIES, type EquipmentCategory } from "./equipment.js";
+
 /**
  * Equipment under consideration (spec §5.6, extending §5.1's PurchaseCandidate).
  *
@@ -29,7 +31,7 @@ export type Condition = (typeof CONDITIONS)[number];
 
 export interface EquipmentCandidateDetail {
   readonly candidateId: Ulid;
-  readonly category: "vehicle" | "trailer" | "implement" | "tool";
+  readonly category: EquipmentCategory;
   readonly make?: string | undefined;
   readonly model?: string | undefined;
   readonly year?: number | undefined;
@@ -47,7 +49,7 @@ export interface EquipmentCandidateDetail {
 
 export const equipmentCandidateSchema = z.object({
   candidateId: ulidSchema,
-  category: z.enum(["vehicle", "trailer", "implement", "tool"]),
+  category: z.enum(EQUIPMENT_CATEGORIES),
   make: z.string().max(80).optional(),
   model: z.string().max(80).optional(),
   year: z.number().int().min(1900).max(2100).optional(),
