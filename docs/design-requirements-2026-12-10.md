@@ -1328,23 +1328,23 @@ The full report has 26 rows. This table holds the 17 rows the report marked Must
 |---|---|---|---|---|
 | PETS-R1 | Pet record: name, kind (dog, cat or reptile), sex, birth date or "about", photo | Both | Must | Have: `pet-panel.tsx:467-530` |
 | PETS-R2 | Microchip number and rabies tag number; an optional license number with no reminder (no dog here is licensed, the owner) | Both | Must | Built 2026-12-12 (spec decision 95): microchip, rabies tag and an optional license on a dog's or cat's page, a microchip on a reptile's; nothing reminds about a license. |
-| PETS-R3 | Booster: product, lot, date, next-due, certificate photo | Both | Must | Partly: lot and photo missing (`health-record.ts:60-97`) |
+| PETS-R3 | Booster: product, lot, date, next-due, certificate photo | Both | Must | Built 2026-12-13 (build step 13, spec decision 106): the lot was already kept; a vaccination for a dog or cat now keeps the certificate photo, added from the entry once it is recorded. |
 | PETS-R4 | Never shows a due date the family did not enter | Both | Must | Have: `pet-health-panel.tsx:53-56` |
 | PETS-R5 | Booster next-due must be after the shot date | Both | Must | Have: `health-record.ts:99-102` |
 | PETS-R6 | Reminder 14 days ahead through ntfy and the Today card, animal's name first | Both | Must | Missing; calendar and in-app only. Channel answered: ntfy (section 12, Q4) |
 | PETS-R7 | One-tap dose log from Today; Undo at least 10 seconds | Both | Must | Have (2026-12-12; spec decision 99): a medicine or a worming due shows on Today with Given, which logs today's date and the product from last time, with Undo. A vaccine is opened on the pet's page instead. |
-| PETS-R9 | Parasite prevention: own product, date, next-due, on Today | Both | Must | Partly: no parasite type (`health-record.ts:26-32`) |
+| PETS-R9 | Parasite prevention: own product, date, next-due, on Today | Both | Must | Built 2026-12-13 (build step 13, spec decision 106): a worming dose says what it is against (heartworm, flea and tick, intestinal worms), and only a later dose against the same thing answers its reminder. |
 | PETS-R12 | Sitter link: feeding, meds with doses, vet, emergency and poison numbers | Both | Must | Built 2026-12-12 (spec decision 95): the animal poison line closes "Who to ring" on every form of the guide whenever a pet is on it, and is on each pet's page. No fee is printed. |
 | PETS-R13 | Every vet and emergency number tap-to-call | Both | Must | Built 2026-12-12 (spec decision 95): on the pet page, the sitter's page and the kiosk guide every number reads (940) 555-0142 and dials when tapped; the pet page lists each of the vet's numbers with its label. |
 | PETS-R14 | Printed card per animal, 14 pt minimum, poison number on each. Waits until asked for (only the breeding sheet is in the plan) | B | Could | Partly: print in spec 5.10; per-card layout missing |
-| PETS-R16 | A dead pet's chores and feedings end, or the sheet asks | Both | Must | Partly: Death has Undo (audit A15); chores open |
+| PETS-R16 | A dead pet's chores and feedings end, or the sheet asks | Both | Must | Built 2026-12-13 (build step 13, spec decision 106): recording a death, from the Log or the pet's form, offers to end that animal's chores and feedings, on by default, with Undo; a plan left feeding nobody switches off; a dead, sold or gone animal's next dose leaves Today. |
 | PETS-R21 | Changes keep history; mistakes undone from the record | Both | Must | Partly: audit A15 |
 | PETS-R22 | New pet asks only for name, species, first care dates | B | Must | Have as a form; field count not checked |
 | PETS-R23 | Sitter list and barn board show the same items | Both | Must | Have: `apps/web/lib/sitter-day.ts` (audit F2) |
 | PETS-R24 | Pet page works with no signal; shows last saved time | Both | Must | Partly: time stamp not checked |
 | PETS-R25 | Last rabies shot shown; under 4 months with none, "first shot due by 4 months" | Both | Must | Built 2026-12-12 (spec decision 95): a Rabies line on a dog's or cat's page and under the pet on every form of the guide. |
-| PETS-R8 | Medicine to a pet logged from Log's Treatment form | B | Should | Missing (audit lines 594-596) |
-| PETS-R10 | Warning if heartworm test is over 12 months old or prevention lapsed | Both | Should | Missing |
+| PETS-R8 | Medicine to a pet logged from Log's Treatment form | B | Should | Built 2026-12-13 (build step 13, spec decision 106): checked in the browser; a dog's treatment from the Log lands on its page, and the form asks no withdrawal and says nothing about sale when every animal is a pet. |
+| PETS-R10 | Warning if heartworm test is over 12 months old or prevention lapsed | Both | Should | Built 2026-12-13 (build step 13, spec decision 106): a dog's page warns when its last heartworm test, written on a check-up, is over a year old; a dog's or cat's when its heartworm dose is past the next-due day. Nothing shows without a record. |
 | PETS-R19 | Barn cats and working dogs without a pen; colony count, neuter status | Both | Should | Missing; spec decision 46 covers moving pets; spec 5.8 is not yet amended |
 
 Six further rows are in the full report: PETS-R11, R15, R17, R18, R20, R26.
@@ -1773,6 +1773,7 @@ Sizes follow the audit: S under half a day, M about a day, L several days. Audit
 | 10. Built 2026-12-12. Weights when there is one: no weigh-in day (the farm has no scale), gain per day once two weights exist, both adjusted weights labeled. As built (spec decision 103): the adjusted 205-day weight beside the unadjusted one from 160 to 250 days, its dam found from her profile or her calving; the calf page shows her weights with Add a weight. Not built: sex adjustments beyond the age-of-dam table, and a breed association's own factors. | SHOW-R4, R5; CATTLE-R10 | Both | S-M | none |
 | 11. Built 2026-12-12. Show entries, typed in by hand: deadline, fee, class, results, box checklist. As built (spec decision 104): each entry takes when entries close, the fee, her class and who enters her, then the placing out of how many, the premium and what the judge said; the show box is a packing list ticked as it goes in, starting from the farm's list, with lines added and taken off. Not built: a reminder before entries close, and the box counted against supplies on the shelf. | SHOW-R1, R10, R11 | Both | M | none (Q23, Q28 answered) |
 | 12. Built 2026-12-12. Flock basics: purpose, arrival, moved and processed reasons, feed switch, brooder log. As built (spec decision 105): a flock says what it is kept for, the day it came, where from, the chicks in the box and the dead on arrival; birds moved to another flock are counted in there, and deleting a flock takes both sides of a move; the layer feed day is on her due list, the calendar and the kiosk until marked done; the brooder log shows the guide for weeks one to four and never flags a reading. Not built: a brooder log for a meat batch, and the guide past week four until the source is read. | POULTRY-R1, R5, R9, R10, R11 | Both | M | Now 2 |
+| 13. Built 2026-12-13. Pet day: parasite and heartworm types, vaccine certificate photo, pets in Log, dead-pet chores end. As built (spec decision 106): worming says what it is against and a check-up can carry the heartworm test; the dog's page warns on a test over a year old or a lapsed heartworm dose; a vaccination keeps its certificate photo; the Log's treatment asks no withdrawal for pets; a death offers to end the animal's chores and feedings with Undo. Not built: the printed cards (PETS-R14, R15), and the worming kind on the Log's treatment form. | PETS-R3, R8, R9, R10, R16 | Both | S-M | none |
 
 ### The look, beside the steps above
 
@@ -1792,7 +1793,6 @@ The look was settled on 2026-12-11 ("The look, settled 2026-12-11"). Its stages 
 
 | Step | Requirement IDs | Who | Size | Depends on |
 |---|---|---|---|---|
-| 13. Pet day: parasite and heartworm types, vaccine lot and certificate photo, pets in Log, dead-pet chores end. | PETS-R3, R8, R9, R10, R16 (PETS-R14 and R15, the printed cards, wait until asked for; see step 5) | Both | S-M | none (Q13, Q15 answered) |
 | 14. Garden day, all year: harvest units, one-tap picking, one seed count, sitter garden section. Her screens only; he does not keep the garden. | GARDEN-R1, R2, R17, R22 | A | M | none (Q32 answered) |
 | 15. Equipment day: two-tap meter entry, breakdown record, pre-use checklist, chute as machine, machine attachments. | EQUIP-R2, R4, R15, R16, R17, R26 | Both | L | none (Q30 answered: whoever fills a machine reads its meter) |
 | 16. One shelf for sprays and engine parts, with intervals and reorder. | EQUIP-R9, R10; GARDEN-R7 | Both | M | Now 6 (Q17, Q30 answered) |
