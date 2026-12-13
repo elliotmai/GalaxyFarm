@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Button } from "../src/primitives/button.js";
+import { ToastProvider } from "../src/primitives/toast.js";
 
 /** AI-R25: a disabled button says why. */
 describe("a disabled button with a reason", () => {
@@ -45,6 +46,20 @@ describe("a disabled button with a reason", () => {
     expect(button.getAttribute("aria-describedby")).toBe(`hint ${reason.id}`);
     fireEvent.click(button);
     expect(reason).not.toHaveClass("sr-only");
+  });
+
+  it("says why in a toast where there is one, leaving the row as it was", () => {
+    render(
+      <ToastProvider>
+        <Button disabled why="Pick a flock first">
+          Save
+        </Button>
+      </ToastProvider>,
+    );
+    const reason = screen.getByText("Pick a flock first");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(reason).toHaveClass("sr-only");
+    expect(screen.getAllByText("Pick a flock first")).toHaveLength(2);
   });
 
   it("starts quiet again after it has been on in between", () => {

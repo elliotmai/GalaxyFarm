@@ -474,7 +474,14 @@ function SemenTab({
     .map((group) => ({
       ...group,
       items: group.items.filter((entry) => {
-        const text = [group.title, entry.sireName, entry.tank, entry.canister, entry.cane]
+        // The words the row shows, so "gold tank" or "canister 5" finds it.
+        const text = [
+          group.title,
+          entry.sireName,
+          entry.tank === undefined ? undefined : tankName(entry.tank),
+          entry.canister === undefined ? undefined : `canister ${entry.canister}`,
+          entry.cane === undefined ? undefined : `cane ${entry.cane}`,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -568,15 +575,16 @@ function SemenTab({
                           <span className="truncate text-sm text-muted">{second}</span>
                         )}
                       </button>
-                      <Button
-                        aria-label={`Draw one straw of ${entry.sireName}`}
-                        onClick={() => void draw(entry, -1)}
-                        disabled={entry.strawsOnHand === 0}
-                        why="None left to draw. Restock to take one out."
-                        className="shrink-0"
-                      >
-                        Draw one
-                      </Button>
+                      {/* At none left the row says so; the sheet says how to restock. */}
+                      {entry.strawsOnHand === 0 ? null : (
+                        <Button
+                          aria-label={`Draw one straw of ${entry.sireName}`}
+                          onClick={() => void draw(entry, -1)}
+                          className="shrink-0"
+                        >
+                          Draw one
+                        </Button>
+                      )}
                     </li>
                   );
                 })}

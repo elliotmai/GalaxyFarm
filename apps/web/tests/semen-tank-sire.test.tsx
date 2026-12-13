@@ -288,6 +288,33 @@ describe("The tank list (AI-R4, audit B11)", () => {
     expect(screen.queryByRole("button", { name: /^Bull 2/ })).toBeNull();
   });
 
+  it("finds a cane by the words its row shows", async () => {
+    stored.current = {
+      ...stored.current,
+      semenInventory: Array.from({ length: 8 }, (_, index) =>
+        cane(index + 1, index === 4 ? { canister: "5" } : {}),
+      ),
+    };
+    const user = userEvent.setup();
+    view();
+    await user.type(screen.getByLabelText("Find a bull"), "canister 5");
+    expect(screen.getByRole("button", { name: /^Bull 5/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Bull 4/ })).toBeNull();
+  });
+
+  it("says none left on the row and keeps the draw for the sheet", async () => {
+    stored.current = { ...stored.current, semenInventory: [cane(0)] };
+    const user = userEvent.setup();
+    view();
+    expect(screen.getByRole("button", { name: /^Bull 0.*None left/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Draw one straw of Bull 0" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Bull 0/ }));
+    expect(screen.getByRole("button", { name: "Draw one straw of Bull 0" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it("has no search on a short tank, and leaves zero counts out of the subtitle", () => {
     stored.current = { ...stored.current, semenInventory: [cane(2)] };
     view();

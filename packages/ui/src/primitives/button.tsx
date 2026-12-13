@@ -5,6 +5,7 @@ import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { buttonClass, type ButtonVariant } from "./button-styles.js";
+import { useOptionalToast } from "./toast.js";
 
 /**
  * The button (spec §8).
@@ -47,7 +48,9 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const reasonId = useId();
-  // A phone has no hover: a tap on a button that is off says why, in words.
+  // A phone has no hover: a tap on a button that is off says why, in words —
+  // in a toast where there is one, so nothing in a tight row is pushed aside.
+  const toast = useOptionalToast();
   const [told, setTold] = useState(false);
   const blocked = (disabled ?? false) && why !== undefined && why !== "";
   // Said for this spell of being off only: once on again, the next spell starts quiet.
@@ -70,7 +73,8 @@ export function Button({
           // A disabled submit must not submit: `aria-disabled` alone would.
           onClick={(event) => {
             event.preventDefault();
-            setTold(true);
+            if (toast === undefined) setTold(true);
+            else toast.show({ message: why ?? "", key: "why-off" });
           }}
         >
           {children}

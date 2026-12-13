@@ -109,6 +109,11 @@ export function useToast(): ToastApi {
   return api;
 }
 
+/** The toasts when a provider is above, for a kit piece that also works without one. */
+export function useOptionalToast(): ToastApi | undefined {
+  return useContext(ToastContext);
+}
+
 export interface ToastProviderProps {
   readonly children: ReactNode;
   /** Injected in tests so timing is asserted rather than waited out. */
