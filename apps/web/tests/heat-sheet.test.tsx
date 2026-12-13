@@ -89,34 +89,6 @@ describe("Dad's link", () => {
       </ToastProvider>,
     );
 
-  it("puts the shots and pick-ups due above the breeding, each with its cows", () => {
-    render(
-      <ToastProvider>
-        <BreederScreen
-          view={
-            {
-              ...view,
-              catches: [
-                {
-                  key: "cidr_in+gnrh_1",
-                  label: "CIDR in and GnRH",
-                  late: true,
-                  cows: [{ id: COW, label: "Waller 18", tile: { tagNumber: "18" } }],
-                },
-                { key: "pickup", label: "Pick up", late: false, cows: [] },
-              ],
-            } as unknown as View
-          }
-          unavailable={false}
-        />
-      </ToastProvider>,
-    );
-    const shots = screen.getByRole("region", { name: /CIDR in and GnRH/ });
-    expect(shots.textContent).toContain("late");
-    expect(within(shots).getByText("Waller 18")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Pick up" })).toBeTruthy();
-  });
-
   it("calls her by one name on her row, under her owner's heading", async () => {
     page();
     const row = await screen.findByRole("button", { name: "Waller 18" });

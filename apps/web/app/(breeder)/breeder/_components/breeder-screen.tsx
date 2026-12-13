@@ -233,25 +233,6 @@ function BreederScreenBody({
         </p>
       </header>
 
-      {/* The rest of the catch list (AI-R1): the shots and pick-ups due, so the
-          catch pen is filled once. Breeding is the section under it. */}
-      {(view.catches ?? []).map((job) => (
-        <section key={job.key} className="flex flex-col gap-2" aria-labelledby={`catch-${job.key}`}>
-          <h2 id={`catch-${job.key}`} className="text-ink">
-            {job.label}
-            {job.late ? <span className="text-danger"> · late</span> : null}
-          </h2>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {job.cows.map((cow) => (
-              <li key={cow.id} className="flex flex-col items-center gap-1 text-center">
-                <EarTag size="md" animal={cow.tile} />
-                <span className="text-density font-semibold text-ink">{cow.label}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
       {/* One heading a card: "Breed now" or "Breed at 10:00 PM today" says it
           needs bred, so "Needs bred" is only said when nobody does. */}
       <section id="needs-bred" className="flex scroll-mt-4 flex-col gap-3" aria-label="Needs bred">
