@@ -22,6 +22,9 @@ export const CONTACT_TAGS = [
   "hauler",
   "emergency",
   "friend_family",
+  // Who sold a machine and who fixes it (EQUIP-R17).
+  "dealer",
+  "mechanic",
 ] as const;
 export type ContactTag = (typeof CONTACT_TAGS)[number];
 

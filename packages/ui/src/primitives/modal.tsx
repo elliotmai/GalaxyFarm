@@ -79,8 +79,9 @@ export function Modal({
     // `showModal()` puts focus on the first focusable descendant, which here is
     // the Close button — so a screen reader opens an editor by announcing the
     // way out of it. Focusing the dialog itself instead means the title is read
-    // first and the next Tab lands on the first field.
-    element.focus();
+    // first and the next Tab lands on the first field. A form whose one job is
+    // a figure (a meter reading) marks that field `data-autofocus` and starts there.
+    (element.querySelector<HTMLElement>("[data-autofocus]") ?? element).focus();
 
     // A dialog taken off the page by its caller (not by `close()`) leaves focus
     // on the body, and the next Tab starts from the top of the page. Back to

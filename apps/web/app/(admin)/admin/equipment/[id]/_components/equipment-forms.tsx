@@ -3,9 +3,10 @@
 import { useState } from "react";
 
 import { Button, Checkbox, Select, TextInput, useToast } from "@galaxy-farm/ui";
-import { fromDollars, type Ulid } from "@galaxy-farm/core";
+import { fromDollars, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
   currentMeter,
+  equipmentSchema,
   fuelLogSchema,
   maintenanceLogSchema,
   maintenanceRuleSchema,
@@ -45,6 +46,18 @@ export interface Common {
 
 /* ----------------------------------------------------------------- meters */
 
+/**
+ * The meter a machine is read by: the one it has been read on, else miles for
+ * something with wheels on the road and hours for the rest (EQUIP-R4).
+ */
+export function meterKindFor(machine: Equipment, readings: readonly MeterReading[]): MeterKind {
+  const own = readings
+    .filter((reading) => reading.equipmentId === machine.id)
+    .sort((left, right) => right.readOn.getTime() - left.readOn.getTime())[0];
+  if (own !== undefined) return own.kind;
+  return machine.category === "vehicle" ? "miles" : "hours";
+}
+
 export function MeterForm({
   machine,
   readings,
@@ -66,7 +79,7 @@ export function MeterForm({
   );
   const { show } = useToast();
 
-  const [kind, setKind] = useState<MeterKind>(editing?.kind ?? "hours");
+  const [kind, setKind] = useState<MeterKind>(editing?.kind ?? meterKindFor(machine, readings));
   const [value, setValue] = useState(editing === undefined ? "" : String(editing.value));
   const [readOn, setReadOn] = useState(
     editing === undefined ? today() : editing.readOn.toISOString().slice(0, 10),
@@ -147,6 +160,8 @@ export function MeterForm({
         inputMode="decimal"
         step="0.1"
         numeric
+        // Two taps from the fleet: the row's Meter, then save (EQUIP-R4).
+        {...(editing === undefined ? { "data-autofocus": "" } : {})}
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
@@ -573,6 +588,13 @@ export function FuelForm({
   readonly miles: number | undefined;
 }) {
   const api = useMutations<FuelLog>("fuelLogs", "fuelLogs", fuelLogSchema, propertyId, actorId);
+  const meterApi = useMutations<MeterReading>(
+    "meterReadings",
+    "meterReadings",
+    meterReadingSchema,
+    propertyId,
+    actorId,
+  );
   const { show } = useToast();
 
   const [gallons, setGallons] = useState(editing === undefined ? "" : String(editing.gallons));
@@ -617,7 +639,33 @@ export function FuelForm({
         return;
       }
 
-      show({ message: editing === undefined ? "Fill recorded" : "Fill updated" });
+      // Whoever fills it reads its meter (EQUIP-R4): a figure past the last
+      // reading is a reading, written beside the fill. One no higher is the
+      // prefilled last reading, or a slip, and writes nothing.
+      let meterRead = false;
+      if (editing === undefined) {
+        const typed: [MeterKind, string, number | undefined][] = [
+          ["hours", atHours, hours],
+          ["miles", atMiles, miles],
+        ];
+        for (const [kind, raw, last] of typed) {
+          if (raw.trim() === "" || Number.isNaN(Number(raw))) continue;
+          if (last !== undefined && Number(raw) <= last) continue;
+          const read = await meterApi.create({
+            equipmentId: machine.id,
+            kind,
+            value: Number(raw),
+            readOn: atNoon(filledOn),
+            notes: "Read at the pump",
+          } as never);
+          if (read.ok) meterRead = true;
+        }
+      }
+
+      show({
+        message:
+          editing !== undefined ? "Fill updated" : meterRead ? "Fill and meter recorded" : "Fill recorded",
+      });
       onClose();
     } finally {
       setBusy(false);
@@ -682,6 +730,434 @@ export function FuelForm({
         onChange={(event) => setAtHours(event.target.value)}
       />
       <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+    </FormPanel>
+  );
+}
+
+/* ---------------------------------------------------------------- repairs */
+
+/** Contacts who fix machines: mechanics and dealers, then whoever is picked. */
+function fixerOptions(contacts: readonly Contact[], picked: string) {
+  return contacts
+    .filter(
+      (contact) =>
+        contact.tags.includes("mechanic") || contact.tags.includes("dealer") || contact.id === picked,
+    )
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((contact) => ({ value: contact.id, label: contact.name }));
+}
+
+/**
+ * A breakdown and its repair, one entry (EQUIP-R16, R17).
+ *
+ * Written when it breaks: what went wrong, and the machine goes down with that
+ * as its reason. Opened again when it runs: the day it was fixed, who fixed it
+ * and what it cost, and the machine is back in service once nothing else on it
+ * is still open.
+ */
+export function RepairForm({
+  machine,
+  logs,
+  contacts,
+  editing,
+  fixing = false,
+  propertyId,
+  actorId,
+  onClose,
+  onDelete,
+}: Common & {
+  /** This machine's entries, to know whether another repair is still open. */
+  readonly logs: readonly MaintenanceLog[];
+  readonly contacts: readonly Contact[];
+  readonly editing?: MaintenanceLog | undefined;
+  /** Opened from "Fixed": the fixed day starts as today. */
+  readonly fixing?: boolean;
+}) {
+  const api = useMutations<MaintenanceLog>(
+    "maintenanceLogs",
+    "maintenanceLogs",
+    maintenanceLogSchema,
+    propertyId,
+    actorId,
+  );
+  const machineApi = useMutations<Equipment>(
+    "equipment",
+    "equipment",
+    equipmentSchema,
+    propertyId,
+    actorId,
+  );
+  const { show } = useToast();
+
+  const [symptom, setSymptom] = useState(
+    editing?.symptom ?? editing?.task ?? (fixing ? (machine.downReason ?? "") : ""),
+  );
+  const [noticed, setNoticed] = useState(
+    editing === undefined ? today() : editing.performedOn.toISOString().slice(0, 10),
+  );
+  const [contactId, setContactId] = useState<string>(
+    editing?.contactId ?? machine.mechanicId ?? "",
+  );
+  const [cost, setCost] = useState(
+    editing?.cost === undefined ? "" : (editing.cost.cents / 100).toFixed(2),
+  );
+  const [fixedOn, setFixedOn] = useState(
+    editing?.fixedOn !== undefined
+      ? editing.fixedOn.toISOString().slice(0, 10)
+      : fixing
+        ? today()
+        : "",
+  );
+  const [down, setDown] = useState(true);
+  const [notes, setNotes] = useState(editing?.notes ?? "");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const fixers = fixerOptions(contacts, contactId);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+    if (fixedOn !== "" && fixedOn < noticed) {
+      setError("The day it was fixed is before the day it broke. Check the two dates.");
+      return;
+    }
+    setBusy(true);
+
+    try {
+      const said = symptom.trim();
+      const payload = {
+        equipmentId: machine.id,
+        kind: "repair" as const,
+        task: said,
+        symptom: said,
+        performedOn: atNoon(noticed),
+        fixedOn: fixedOn === "" ? undefined : atNoon(fixedOn),
+        contactId: contactId === "" ? undefined : (contactId as Ulid),
+        cost: cost.trim() === "" ? undefined : fromDollars(Number(cost)),
+        notes: notes.trim() === "" ? undefined : notes.trim(),
+      };
+
+      const result =
+        editing === undefined
+          ? await api.create(payload as never)
+          : await api.update(editing.id, payload as Partial<MaintenanceLog>);
+
+      if (!result.ok) {
+        setError(errorMessage(result.error));
+        return;
+      }
+
+      // Down until fixed: a new breakdown takes it out of service, and the
+      // last open one fixed puts it back.
+      let message = editing === undefined ? "Breakdown recorded" : "Repair updated";
+      const stillOpen = logs.some(
+        (log) =>
+          log.id !== result.value.id &&
+          log.kind === "repair" &&
+          log.fixedOn === undefined &&
+          log.deletedAt === undefined,
+      );
+      if (payload.fixedOn === undefined && editing === undefined && down) {
+        const moved = await machineApi.update(machine.id, {
+          status: "down",
+          downReason: said,
+        } as Partial<Equipment>);
+        if (moved.ok) message = `${machine.name} is down`;
+      } else if (payload.fixedOn !== undefined && machine.status === "down" && !stillOpen) {
+        const moved = await machineApi.update(machine.id, {
+          status: "in_service",
+          downReason: undefined,
+        } as Partial<Equipment>);
+        if (moved.ok) message = `${machine.name} is back in service`;
+      }
+
+      show({ message, tone: "success" });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const open = editing !== undefined && editing.fixedOn === undefined;
+
+  return (
+    <FormPanel
+      title={
+        editing === undefined
+          ? fixing
+            ? "It runs again"
+            : "It broke down"
+          : open
+            ? `Fix ${editing.symptom ?? editing.task}`
+            : "Edit this repair"
+      }
+      {...(editing === undefined && !fixing
+        ? { description: "Leave the fixed day blank while it is still broken." }
+        : {})}
+      submitLabel={editing === undefined ? (fixing ? "Back in service" : "Record breakdown") : "Save repair"}
+      busy={busy}
+      error={error}
+      onSubmit={(event) => void submit(event)}
+      onClose={onClose}
+      onDelete={onDelete}
+    >
+      <TextInput
+        label="What went wrong"
+        className="sm:col-span-2"
+        placeholder="Won't start, hydraulic leak at the loader"
+        value={symptom}
+        onChange={(event) => setSymptom(event.target.value)}
+        required
+      />
+      <TextInput
+        label="Broke on"
+        type="date"
+        value={noticed}
+        onChange={(event) => setNoticed(event.target.value)}
+        required
+      />
+      <TextInput
+        label="Fixed on"
+        type="date"
+        hint="Blank while it is still broken."
+        value={fixedOn}
+        onChange={(event) => setFixedOn(event.target.value)}
+      />
+      <Select
+        label="Who is fixing it"
+        value={contactId}
+        placeholder={fixers.length === 0 ? "No mechanic or dealer in Contacts" : "Fixed at home"}
+        placeholderChoosable
+        {...(fixers.length === 0
+          ? { hint: "Tag a contact as mechanic or dealer in Contacts to pick them here." }
+          : {})}
+        disabled={fixers.length === 0}
+        onChange={(event) => setContactId(event.target.value)}
+        options={fixers}
+      />
+      <TextInput
+        label="Cost ($)"
+        type="number"
+        inputMode="decimal"
+        step="0.01"
+        min="0"
+        numeric
+        value={cost}
+        onChange={(event) => setCost(event.target.value)}
+      />
+      <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+      {editing === undefined && fixedOn === "" ? (
+        <Checkbox
+          label="Down until it is fixed"
+          hint="Shows on the fleet, with what went wrong, until the fixed day is filled in."
+          checked={down}
+          onChange={(event) => setDown(event.target.checked)}
+        />
+      ) : null}
+    </FormPanel>
+  );
+}
+
+/* ---------------------------------------------------------- pre-use check */
+
+/** The last name typed on a check, so the next one on this device starts with it. */
+const CHECKED_BY_KEY = "gf.equipment.checkedBy";
+
+function rememberedName(): string {
+  try {
+    return window.localStorage.getItem(CHECKED_BY_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The pre-use check, ticked from the phone (EQUIP-R15, R26).
+ *
+ * Each item is OK or a problem; none is assumed, so an item left unanswered is
+ * asked about rather than passed. The check is one entry with the day and the
+ * name; each problem is a repair entry of its own, linked to the check, and
+ * the machine goes down with the problems as its reason unless that is untold.
+ */
+export function CheckForm({
+  machine,
+  propertyId,
+  actorId,
+  onClose,
+}: Common) {
+  const api = useMutations<MaintenanceLog>(
+    "maintenanceLogs",
+    "maintenanceLogs",
+    maintenanceLogSchema,
+    propertyId,
+    actorId,
+  );
+  const machineApi = useMutations<Equipment>(
+    "equipment",
+    "equipment",
+    equipmentSchema,
+    propertyId,
+    actorId,
+  );
+  const { show } = useToast();
+
+  const items = machine.checklist ?? [];
+  const [answers, setAnswers] = useState<Record<number, "ok" | "problem">>({});
+  const [doneBy, setDoneBy] = useState(rememberedName);
+  const [checkedOn, setCheckedOn] = useState(today());
+  const [takeOut, setTakeOut] = useState(true);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const problems = items.filter((_, index) => answers[index] === "problem");
+  const left = items.length - Object.keys(answers).length;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+    if (left > 0) {
+      setError(`Mark each item OK or a problem: ${left} left.`);
+      return;
+    }
+    if (doneBy.trim() === "") {
+      setError("Say who checked it.");
+      return;
+    }
+    setBusy(true);
+
+    try {
+      const name = doneBy.trim();
+      try {
+        window.localStorage.setItem(CHECKED_BY_KEY, name);
+      } catch {
+        // A private window has no storage; the name is asked again next time.
+      }
+      const on = atNoon(checkedOn);
+      const check = await api.create({
+        equipmentId: machine.id,
+        kind: "check",
+        task: "Pre-use check",
+        performedOn: on,
+        doneBy: name,
+        notes:
+          problems.length === 0
+            ? `All ${items.length} OK`
+            : `Problem with ${problems.join(", ")}`,
+      } as never);
+      if (!check.ok) {
+        setError(errorMessage(check.error));
+        return;
+      }
+
+      const made: Ulid[] = [check.value.id];
+      for (const item of problems) {
+        const repair = await api.create({
+          equipmentId: machine.id,
+          kind: "repair",
+          task: item,
+          symptom: item,
+          performedOn: on,
+          checkId: check.value.id,
+          ...(machine.mechanicId === undefined ? {} : { contactId: machine.mechanicId }),
+        } as never);
+        if (repair.ok) made.push(repair.value.id);
+      }
+
+      const before = { status: machine.status, downReason: machine.downReason };
+      const wentDown = problems.length > 0 && takeOut && machine.status === "in_service";
+      if (wentDown) {
+        await machineApi.update(machine.id, {
+          status: "down",
+          downReason: `Failed pre-use check: ${problems.join(", ")}`,
+        } as Partial<Equipment>);
+      }
+
+      show({
+        message:
+          problems.length === 0
+            ? `Checked, all ${items.length} OK`
+            : `${problems.length} problem${problems.length === 1 ? "" : "s"} written as repairs${wentDown ? `, ${machine.name} is down` : ""}`,
+        tone: problems.length === 0 ? "success" : "danger",
+        action: {
+          label: "Undo",
+          onAct: () => {
+            for (const id of made) {
+              // crud-guard: allow-unconfirmed — Undo of the check just written, from its own toast
+              void api.remove(id, "Undone");
+            }
+            if (wentDown) void machineApi.update(machine.id, before as Partial<Equipment>);
+          },
+        },
+      });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FormPanel
+      title={`Check ${machine.name}`}
+      description="Look at each before it runs. A problem is written as a repair."
+      submitLabel={problems.length === 0 ? "Record check" : "Record check and repairs"}
+      busy={busy}
+      error={error}
+      onSubmit={(event) => void submit(event)}
+      onClose={onClose}
+    >
+      <ul aria-label="Pre-use check" className="flex flex-col divide-y divide-rule sm:col-span-2">
+        {items.map((item, index) => {
+          const answer = answers[index];
+          const set = (value: "ok" | "problem") =>
+            setAnswers((current) => ({ ...current, [index]: value }));
+          return (
+            <li key={`${index}:${item}`} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 flex-1 font-semibold">{item}</span>
+              <span className="flex gap-2" role="group" aria-label={item}>
+                <Button
+                  aria-pressed={answer === "ok"}
+                  variant={answer === "ok" ? "primary" : "secondary"}
+                  className="min-h-[48px] min-w-[72px]"
+                  onClick={() => set("ok")}
+                >
+                  OK
+                </Button>
+                <Button
+                  aria-pressed={answer === "problem"}
+                  variant={answer === "problem" ? "danger" : "secondary"}
+                  className="min-h-[48px] min-w-[88px]"
+                  onClick={() => set("problem")}
+                >
+                  Problem
+                </Button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <TextInput
+        label="Checked by"
+        autoComplete="name"
+        value={doneBy}
+        onChange={(event) => setDoneBy(event.target.value)}
+        required
+      />
+      <TextInput
+        label="Checked on"
+        type="date"
+        value={checkedOn}
+        onChange={(event) => setCheckedOn(event.target.value)}
+        required
+      />
+      {problems.length > 0 && machine.status === "in_service" ? (
+        <Checkbox
+          label="Take it out of service"
+          hint="Down until the repairs are marked fixed."
+          checked={takeOut}
+          onChange={(event) => setTakeOut(event.target.checked)}
+        />
+      ) : null}
     </FormPanel>
   );
 }

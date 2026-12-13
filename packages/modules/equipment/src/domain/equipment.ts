@@ -19,7 +19,12 @@ import {
  * sits all winter and then runs eighty hours in a fortnight.
  */
 
-export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool"] as const;
+/**
+ * "handling" is the squeeze chute, the tub, the alley gates and the head
+ * catch (EQUIP-R26): gear with no engine that still wants a service and a
+ * safety check, kept where it stands (`zoneId`, the tub and chute).
+ */
+export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool", "handling"] as const;
 export type EquipmentCategory = (typeof EQUIPMENT_CATEGORIES)[number];
 
 export const EQUIPMENT_STATUSES = ["in_service", "down", "sold", "retired"] as const;
@@ -45,6 +50,15 @@ export interface Equipment extends BaseRecord {
   readonly insuranceExpiresOn?: Date | undefined;
   readonly photoKeys: readonly string[];
   readonly notes?: string | undefined;
+  /** What is wrong, said while it is down (EQUIP-R16). Cleared when it is fixed. */
+  readonly downReason?: string | undefined;
+  /** Who sold it and who fixes it, from Contacts (EQUIP-R17). */
+  readonly dealerId?: Ulid | undefined;
+  readonly mechanicId?: Ulid | undefined;
+  /** Where it stands: the chute in the tub and chute (EQUIP-R26). */
+  readonly zoneId?: Ulid | undefined;
+  /** The pre-use check, one item a line, ticked from the phone (EQUIP-R15). */
+  readonly checklist?: readonly string[] | undefined;
 }
 
 export const equipmentSchema = baseRecordSchema.extend({
@@ -61,6 +75,11 @@ export const equipmentSchema = baseRecordSchema.extend({
   insuranceExpiresOn: z.coerce.date().optional(),
   photoKeys: z.array(z.string()),
   notes: z.string().max(5000).optional(),
+  downReason: z.string().max(300).optional(),
+  dealerId: ulidSchema.optional(),
+  mechanicId: ulidSchema.optional(),
+  zoneId: ulidSchema.optional(),
+  checklist: z.array(z.string().min(1).max(160)).max(40).optional(),
 }) as unknown as z.ZodType<Equipment>;
 
 export const METER_KINDS = ["hours", "miles"] as const;
@@ -112,8 +131,26 @@ export const maintenanceRuleSchema = baseRecordSchema
     { message: "A maintenance rule needs at least one trigger", path: ["everyMonths"] },
   ) as unknown as z.ZodType<MaintenanceRule>;
 
+/**
+ * What a service-log entry is (EQUIP-R15, R16). Absent is "service", which is
+ * every entry written before there was a choice.
+ */
+export const MAINTENANCE_KINDS = ["service", "repair", "check"] as const;
+export type MaintenanceKind = (typeof MAINTENANCE_KINDS)[number];
+
 export interface MaintenanceLog extends BaseRecord {
   readonly equipmentId: Ulid;
+  readonly kind?: MaintenanceKind | undefined;
+  /** A repair: what went wrong, as it was noticed. */
+  readonly symptom?: string | undefined;
+  /** A repair: the day it ran again. Absent while it is still broken. */
+  readonly fixedOn?: Date | undefined;
+  /** Who did the work, from Contacts: the mechanic or the dealer. */
+  readonly contactId?: Ulid | undefined;
+  /** A check: who ticked it, by name, as they said it. */
+  readonly doneBy?: string | undefined;
+  /** A repair opened by a failed pre-use check: that check. */
+  readonly checkId?: Ulid | undefined;
   readonly ruleId?: Ulid | undefined;
   readonly task: string;
   readonly performedOn: Date;
@@ -127,6 +164,12 @@ export interface MaintenanceLog extends BaseRecord {
 
 export const maintenanceLogSchema = baseRecordSchema.extend({
   equipmentId: ulidSchema,
+  kind: z.enum(MAINTENANCE_KINDS).optional(),
+  symptom: z.string().max(300).optional(),
+  fixedOn: z.coerce.date().optional(),
+  contactId: ulidSchema.optional(),
+  doneBy: z.string().max(80).optional(),
+  checkId: ulidSchema.optional(),
   ruleId: ulidSchema.optional(),
   task: z.string().min(1).max(160),
   performedOn: z.coerce.date(),

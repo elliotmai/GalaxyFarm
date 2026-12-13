@@ -1136,6 +1136,12 @@ export const equipment = pgTable(
       mode: "date",
     }),
     insuranceExpiresOn: timestamp("insurance_expires_on", { withTimezone: true, mode: "date" }),
+    /** Step 15 (0081): what is wrong, who sells and fixes it, where it stands, its pre-use check. */
+    downReason: text("down_reason"),
+    dealerId: text("dealer_id"),
+    mechanicId: text("mechanic_id"),
+    zoneId: text("zone_id"),
+    checklist: text("checklist").array(),
   },
   baseIndexes("equipment"),
 );
@@ -1187,6 +1193,13 @@ export const maintenanceLogs = pgTable(
     hours: doublePrecision("hours"),
     miles: doublePrecision("miles"),
     notes: text("notes"),
+    /** Step 15 (0081): service, repair or check, and what a repair or check carries. */
+    kind: text("kind"),
+    symptom: text("symptom"),
+    fixedOn: timestamp("fixed_on", { withTimezone: true, mode: "date" }),
+    contactId: text("contact_id"),
+    doneBy: text("done_by"),
+    checkId: text("check_id"),
   },
   baseIndexes("maintenance_logs"),
 );

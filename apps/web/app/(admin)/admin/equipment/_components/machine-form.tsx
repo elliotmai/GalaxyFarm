@@ -3,8 +3,8 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import { Select, TextInput, useToast, optionLabel } from "@galaxy-farm/ui";
-import { fromDollars, type Ulid } from "@galaxy-farm/core";
+import { Select, TextArea, TextInput, useToast, optionLabel } from "@galaxy-farm/ui";
+import { fromDollars, type Contact, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   EQUIPMENT_CATEGORIES,
   EQUIPMENT_STATUSES,
@@ -16,6 +16,7 @@ import {
 
 import { toDateInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
+import { useRecords } from "@/lib/local/use-records";
 
 import { KitFormPanel as FormPanel } from "./kit-controls";
 
@@ -78,6 +79,27 @@ export function MachineForm({
   const [registration, setRegistration] = useState(toDateInput(machine?.registrationExpiresOn));
   const [insurance, setInsurance] = useState(toDateInput(machine?.insuranceExpiresOn));
   const [notes, setNotes] = useState(machine?.notes ?? "");
+  const [downReason, setDownReason] = useState(machine?.downReason ?? "");
+  const [dealerId, setDealerId] = useState<string>(machine?.dealerId ?? "");
+  const [mechanicId, setMechanicId] = useState<string>(machine?.mechanicId ?? "");
+  const [zoneId, setZoneId] = useState<string>(machine?.zoneId ?? "");
+  const [checklist, setChecklist] = useState((machine?.checklist ?? []).join("\n"));
+  const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
+  const { records: zones } = useRecords<Zone>("zones", { propertyId });
+  // Contacts tagged for the job, plus whoever is already picked, so an
+  // untagged pick still shows its name rather than a blank select.
+  const tagged = (tag: "dealer" | "mechanic", picked: string) =>
+    contacts
+      .filter((contact) => contact.tags.includes(tag) || contact.id === picked)
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((contact) => ({ value: contact.id, label: contact.name }));
+  const dealers = tagged("dealer", dealerId);
+  const mechanics = tagged("mechanic", mechanicId);
+  // Where handling gear stands: the working pens, the tub and chute among them.
+  const stands = zones
+    .filter((zone) => zone.active && (zone.type === "working_facility" || zone.id === zoneId))
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((zone) => ({ value: zone.id, label: zone.name }));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -103,6 +125,15 @@ export function MachineForm({
           registration === "" ? undefined : new Date(`${registration}T12:00:00`),
         insuranceExpiresOn: insurance === "" ? undefined : new Date(`${insurance}T12:00:00`),
         notes: notes.trim() === "" ? undefined : notes.trim(),
+        // Said only while it is down; back in service clears it.
+        downReason: status === "down" && downReason.trim() !== "" ? downReason.trim() : undefined,
+        dealerId: dealerId === "" ? undefined : (dealerId as Ulid),
+        mechanicId: mechanicId === "" ? undefined : (mechanicId as Ulid),
+        zoneId: zoneId === "" ? undefined : (zoneId as Ulid),
+        checklist: checklist
+          .split("\n")
+          .map((item) => item.trim())
+          .filter((item) => item !== ""),
       };
 
       const result =
@@ -161,6 +192,15 @@ export function MachineForm({
         onChange={(event) => setStatus(event.target.value as EquipmentStatus)}
         options={EQUIPMENT_STATUSES.map((value) => ({ value, label: optionLabel(value) }))}
       />
+      {status === "down" ? (
+        <TextInput
+          label="What is wrong"
+          hint="Shown on the fleet until it is fixed."
+          className="sm:col-span-2"
+          value={downReason}
+          onChange={(event) => setDownReason(event.target.value)}
+        />
+      ) : null}
       <TextInput label="Make" value={make} onChange={(event) => setMake(event.target.value)} />
       <TextInput label="Model" value={model} onChange={(event) => setModel(event.target.value)} />
       <TextInput
@@ -205,6 +245,57 @@ export function MachineForm({
         type="date"
         value={insurance}
         onChange={(event) => setInsurance(event.target.value)}
+      />
+      <Select
+        label="Dealer"
+        value={dealerId}
+        placeholder={dealers.length === 0 ? "No contact tagged dealer" : "None"}
+        placeholderChoosable
+        {...(dealers.length === 0
+          ? { hint: "Tag a contact as dealer in Contacts to pick them here." }
+          : {})}
+        disabled={dealers.length === 0}
+        onChange={(event) => setDealerId(event.target.value)}
+        options={dealers}
+      />
+      <Select
+        label="Mechanic"
+        value={mechanicId}
+        placeholder={mechanics.length === 0 ? "No contact tagged mechanic" : "None"}
+        placeholderChoosable
+        {...(mechanics.length === 0
+          ? { hint: "Tag a contact as mechanic in Contacts to pick them here." }
+          : {})}
+        disabled={mechanics.length === 0}
+        onChange={(event) => setMechanicId(event.target.value)}
+        options={mechanics}
+      />
+      {category === "handling" || zoneId !== "" ? (
+        <Select
+          label="Where it stands"
+          value={zoneId}
+          placeholder={stands.length === 0 ? "No tub or chute on the map" : "Not set"}
+          placeholderChoosable
+          {...(stands.length === 0
+            ? { hint: "Draw the tub and chute on the farm map first." }
+            : {})}
+          disabled={stands.length === 0}
+          onChange={(event) => setZoneId(event.target.value)}
+          options={stands}
+        />
+      ) : null}
+      <TextArea
+        label="Pre-use check"
+        hint="One thing to look at a line. Ticked from the machine's page before it runs."
+        className="sm:col-span-2"
+        rows={4}
+        placeholder={
+          category === "handling"
+            ? "Head gate latches\nSqueeze pins in\nNo broken welds"
+            : "Oil level\nTire pressure\nLights and flashers"
+        }
+        value={checklist}
+        onChange={(event) => setChecklist(event.target.value)}
       />
       <TextInput
         label="Notes"

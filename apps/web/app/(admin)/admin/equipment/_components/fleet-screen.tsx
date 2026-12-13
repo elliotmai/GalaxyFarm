@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { Gauge } from "@phosphor-icons/react/dist/ssr";
+
 import { Button, EmptyState, PageBody, PlusIcon, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Money, type Ulid } from "@galaxy-farm/core";
 import {
@@ -22,6 +24,7 @@ import { useRecords } from "@/lib/local/use-records";
 
 import { ChipRow, FilteredLine, KitHeader, KitList, KitRow } from "./kit-controls";
 import { MachineForm } from "./machine-form";
+import { MeterForm } from "../[id]/_components/equipment-forms";
 import { useMachineRemoval } from "./machine-removal";
 import { StatusPill } from "./kit-controls";
 import { RecordsWait } from "@/app/_components/records-wait";
@@ -95,7 +98,10 @@ export function FleetScreen({
 
   /** Which side panel is open: adding a machine, or editing one. */
   const [panel, setPanel] = useState<
-    { readonly kind: "add" } | { readonly kind: "edit"; readonly machine: Equipment } | undefined
+    | { readonly kind: "add" }
+    | { readonly kind: "edit"; readonly machine: Equipment }
+    | { readonly kind: "meter"; readonly machine: Equipment }
+    | undefined
   >();
   /** The chip that is on: a status, "overdue", "gone", or "" for the lot. */
   const [view, setView] = useState("");
@@ -165,6 +171,8 @@ export function FleetScreen({
     const entries = dueByEquipment.get(machine.id) ?? [];
     const next = entries.find((entry) => entry.overdue) ?? entries[0];
     return [
+      // Down says why first (EQUIP-R16): the reason is what decides the day.
+      machine.status === "down" && machine.downReason !== undefined ? machine.downReason : undefined,
       describe(machine) === "" ? machine.category : describe(machine),
       hours === undefined ? undefined : `${num(hours, 1)} hrs`,
       miles === undefined ? undefined : `${num(miles)} mi`,
@@ -191,6 +199,14 @@ export function FleetScreen({
     if (late > 0) return <StatusPill tone="danger">{`${late} overdue`}</StatusPill>;
     return null;
   }
+
+  /** Machines with a meter: read before, or with an engine and still on the books. */
+  const readsMeter = (machine: Equipment) =>
+    machine.status !== "sold" &&
+    machine.status !== "retired" &&
+    (machine.category === "vehicle" ||
+      meters.has(meterKey(machine.id, "hours")) ||
+      meters.has(meterKey(machine.id, "miles")));
 
   const isOverdue = (machine: Equipment) =>
     (dueByEquipment.get(machine.id) ?? []).some((entry) => entry.overdue);
@@ -323,6 +339,19 @@ export function FleetScreen({
                 chip={chipFor(machine)}
                 onEdit={() => setPanel({ kind: "edit", machine })}
                 editLabel={`Edit ${machine.name}`}
+                trailing={
+                  readsMeter(machine) ? (
+                    // Two taps (EQUIP-R4): this, then save; the reading box is focused.
+                    <Button
+                      variant="ghost"
+                      aria-label={`Read the meter on ${machine.name}`}
+                      onClick={() => setPanel({ kind: "meter", machine })}
+                    >
+                      <Gauge aria-hidden size={20} />
+                      <span className="hidden sm:inline">Meter</span>
+                    </Button>
+                  ) : undefined
+                }
               />
             ))}
           </KitList>
@@ -344,6 +373,15 @@ export function FleetScreen({
               },
             })
           }
+        />
+      ) : panel?.kind === "meter" ? (
+        <MeterForm
+          key={`meter:${panel.machine.id}`}
+          machine={panel.machine}
+          readings={readings}
+          propertyId={propertyId}
+          actorId={actorId}
+          onClose={() => setPanel(undefined)}
         />
       ) : panel?.kind === "edit" ? (
         <MachineForm

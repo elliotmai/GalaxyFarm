@@ -93,6 +93,7 @@ const CATEGORY: Readonly<Record<Equipment["category"], string>> = {
   trailer: "Trailer",
   implement: "Implement",
   tool: "Tool",
+  handling: "Handling gear",
 };
 
 const ROWS = "divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel";

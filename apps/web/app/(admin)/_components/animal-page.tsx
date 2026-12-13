@@ -17,6 +17,8 @@ import {
   Flask,
   GasPump,
   Gauge,
+  ListChecks,
+  WarningOctagon,
   Microscope,
   NotePencil,
   PencilSimple,
@@ -310,7 +312,9 @@ export type ActionIconName =
   | "weed"
   | "feed"
   | "spray"
-  | "soil";
+  | "soil"
+  | "breakdown"
+  | "check";
 
 const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   treatment: FirstAidKit,
@@ -341,6 +345,9 @@ const ICONS: Readonly<Record<ActionIconName, Icon>> = {
   feed: Flask,
   spray: SprayBottle,
   soil: Shovel,
+  // A machine's: it stopped, and the look round before it runs.
+  breakdown: WarningOctagon,
+  check: ListChecks,
 };
 
 /** Phosphor icons, one weight, in the action color. */

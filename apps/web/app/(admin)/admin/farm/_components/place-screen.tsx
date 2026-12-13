@@ -7,6 +7,7 @@ import Link from "next/link";
 import { EmptyState, PageBody, SafetyBadge } from "@galaxy-farm/ui";
 import type { PastureCareLog, Task, Ulid } from "@galaxy-farm/core";
 import { NOT_IN_GROUND, type Bed, type Planting, type Variety } from "@galaxy-farm/module-garden";
+import type { Equipment } from "@galaxy-farm/module-equipment";
 
 import { PlacePlan } from "@/app/_components/place-plan";
 import { bedHref } from "@/lib/bed-story";
@@ -76,6 +77,7 @@ function PlaceBody({
   const { records: beds } = useRecords<Bed>("beds", query);
   const { records: plantings } = useRecords<Planting>("plantings", query);
   const { records: varieties } = useRecords<Variety>("varieties", query);
+  const { records: machines } = useRecords<Equipment>("equipment", query);
 
   const { zones } = places;
   const zone = zones.find((candidate) => candidate.id === zoneId);
@@ -122,6 +124,16 @@ function PlaceBody({
 
   const bedsHere = beds
     .filter((bed) => bed.active && view.ids.has(bed.zoneId))
+    .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }));
+  // The chute and the gates kept here (EQUIP-R26), each the way to its checks.
+  const gearHere = machines
+    .filter(
+      (machine) =>
+        machine.zoneId !== undefined &&
+        view.ids.has(machine.zoneId) &&
+        machine.status !== "sold" &&
+        machine.status !== "retired",
+    )
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }));
   const varietyName = new Map(varieties.map((variety) => [variety.id, variety.name] as const));
   const growingIn = (bed: Bed) => [
@@ -204,6 +216,35 @@ function PlaceBody({
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+
+      {gearHere.length === 0 ? null : (
+        <section aria-labelledby="place-gear" className="flex min-w-0 flex-col gap-2">
+          <h2 id="place-gear" className={HEADING}>
+            Gear kept here
+          </h2>
+          <ul className={`m-0 list-none p-0 ${ROWS}`}>
+            {gearHere.map((machine) => (
+              <li key={machine.id} className="flex min-h-12 items-center gap-3 px-4 py-2">
+                <Link
+                  href={`/admin/equipment/${machine.id}`}
+                  className="inline-flex min-h-target min-w-0 flex-1 items-center font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+                >
+                  {machine.name}
+                </Link>
+                <span
+                  className={`min-w-0 text-right text-sm [overflow-wrap:anywhere] ${machine.status === "down" ? "font-semibold text-danger" : "text-muted"}`}
+                >
+                  {machine.status === "down"
+                    ? `Down${machine.downReason === undefined ? "" : `: ${machine.downReason}`}`
+                    : (machine.checklist ?? []).length > 0
+                      ? "Check before use"
+                      : "In service"}
+                </span>
+              </li>
+            ))}
           </ul>
         </section>
       )}
