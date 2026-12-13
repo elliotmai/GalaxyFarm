@@ -31,6 +31,10 @@ export type PregCheckMethod = (typeof PREG_CHECK_METHODS)[number];
 export const PREG_CHECK_RESULTS = ["open", "bred", "recheck"] as const;
 export type PregCheckResult = (typeof PREG_CHECK_RESULTS)[number];
 
+/** What is to become of a cow that came back open (CATTLE-R14). Kept on her check. */
+export const OPEN_COW_DECISIONS = ["rebreed", "cull"] as const;
+export type OpenCowDecision = (typeof OPEN_COW_DECISIONS)[number];
+
 /**
  * §12 decision 2: a flat 283 days for every breed, editable in settings.
  *
@@ -59,6 +63,8 @@ export interface PregCheck {
   readonly result: PregCheckResult;
   readonly method: PregCheckMethod;
   readonly notes?: string | undefined;
+  /** Only on an open result: re-breed her or cull her. Unset is undecided. */
+  readonly decision?: OpenCowDecision | undefined;
 }
 
 export interface BreedingRecord extends BaseRecord {
@@ -146,8 +152,14 @@ export function sireUnknown(
 export const pregCheckSchema = z.object({
   date: z.coerce.date(),
   result: z.enum(PREG_CHECK_RESULTS),
-  method: z.enum(PREG_CHECK_METHODS),
+  // A check stored as "visual" before it was dropped still reads, as the
+  // nearest the farm uses: the cow was looked at by hand, late.
+  method: z.preprocess(
+    (value) => (value === "visual" ? "palpation" : value),
+    z.enum(PREG_CHECK_METHODS),
+  ),
   notes: z.string().max(2000).optional(),
+  decision: z.enum(OPEN_COW_DECISIONS).optional(),
 });
 
 export const breedingRecordSchema = baseRecordSchema
@@ -273,8 +285,10 @@ export function pregCheckDaysEarly(
   method: PregCheckMethod,
   days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
 ): number | undefined {
-  const earliest = addDays(bredOn, days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound);
-  const short = Math.ceil((earliest.getTime() - checkedOn.getTime()) / MS_PER_DAY);
+  // Rounded, not ceiled: two dates an hour apart across a clock change are
+  // the same day, and the day the method reads from is not early.
+  const elapsed = Math.round((checkedOn.getTime() - bredOn.getTime()) / MS_PER_DAY);
+  const short = (days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound) - elapsed;
   return short > 0 ? short : undefined;
 }
 
@@ -504,10 +518,21 @@ export function standingServices(
  * She came back open and has not been bred again.
  *
  * The list somebody works from: every cow whose last service failed, waiting
- * on a decision about which bull to try next.
+ * on a decision about which bull to try next. A cow marked to cull is not on
+ * it: nobody is choosing a bull for her.
  */
 export function needsRebreeding(group: ServiceGroup<CalvingLike>): boolean {
+  return cameBackOpen(group) && group.standing.pregCheck?.decision !== "cull";
+}
+
+/** Her last service came back open and nothing has answered it since. */
+export function cameBackOpen(group: ServiceGroup<CalvingLike>): boolean {
   return group.calving === undefined && group.standing.pregCheck?.result === "open";
+}
+
+/** She came back open and the farm has decided to cull her (CATTLE-R14). */
+export function markedToCull(group: ServiceGroup<CalvingLike>): boolean {
+  return cameBackOpen(group) && group.standing.pregCheck?.decision === "cull";
 }
 
 /**

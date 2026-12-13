@@ -193,6 +193,8 @@ export const watchSettingsSchema = z
         ultrasound: z.number().int().min(14).max(120),
         palpation: z.number().int().min(14).max(120),
       })
+      // Partial, as the resolver merges it day by day.
+      .partial()
       .optional(),
     triggers: z.object({
       cold_snap: triggerSchema,

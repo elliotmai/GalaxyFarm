@@ -431,6 +431,7 @@ export const breedingRecords = pgTable(
       result: string;
       method: string;
       notes?: string;
+      decision?: string;
     }>(),
     /** Overrides the property default; §12 decision 2 makes it configurable. */
     gestationDays: integer("gestation_days"),

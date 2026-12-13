@@ -49,6 +49,7 @@ import {
   ourBreedings,
   groupOf,
   isInCalvingWindow,
+  cameBackOpen,
   needsRebreeding,
   serviceGroups,
   producedLiveCalf,
@@ -64,6 +65,7 @@ import {
   type CattleProfile,
   type ServiceGroup,
   type ExternalAnimal,
+  type OpenCowDecision,
   type PregCheckMethod,
   type PregCheckPlan,
   type PregCheckResult,
@@ -250,6 +252,41 @@ export function BreedingScreen({
     defaultGestationDays: gestationDays,
   });
   const toRebreed = attempts.filter((attempt) => needsRebreeding(attempt));
+  // Open cows still here: one that has been sold or has died is decided.
+  const cameOpen = attempts
+    .filter((attempt) => cameBackOpen(attempt) && damOf(attempt.standing)?.status === "active")
+    .map((attempt) => attempt.standing);
+
+  /**
+   * Re-breed her or cull her, in one tap, kept on her check (CATTLE-R14).
+   * Undo puts back what was there, decided or not.
+   */
+  async function decide(record: BreedingRecord, decision: OpenCowDecision | undefined) {
+    if (record.pregCheck === undefined) return;
+    const before = record.pregCheck;
+    const saved = await breedingsApi.update(record.id, {
+      pregCheck: { ...before, decision },
+    } as Partial<BreedingRecord>);
+    if (!saved.ok) {
+      show({ message: "Could not save that", tone: "danger" });
+      return;
+    }
+    const dam = damOf(record);
+    const name = dam === undefined ? "She" : label(dam);
+    show({
+      message:
+        decision === "cull"
+          ? `${name} is on the cull list`
+          : decision === "rebreed"
+            ? `${name} is on the re-breed list`
+            : `${name} is undecided`,
+      action: {
+        label: "Undo",
+        onAct: () =>
+          void breedingsApi.update(record.id, { pregCheck: before } as Partial<BreedingRecord>),
+      },
+    });
+  }
   const openChecks = attempts
     .filter((attempt) => attempt.calving === undefined)
     .map((attempt) => attempt.standing)
@@ -677,6 +714,85 @@ export function BreedingScreen({
                                 <Button variant="primary" onClick={() => setChecking(record)}>
                                   {record.pregCheck === undefined ? "Check" : "Recheck"}
                                 </Button>
+                              }
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Section>
+                )}
+
+                {cameOpen.length === 0 ? null : (
+                  <Section
+                    title="Came back open"
+                    description="Re-breed her or cull her. The choice stays on her check."
+                  >
+                    <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
+                      {cameOpen.map((record) => {
+                        const dam = damOf(record);
+                        const name = dam === undefined ? "Unknown" : label(dam);
+                        const decision = record.pregCheck?.decision;
+                        return (
+                          <li key={record.id} className="px-density py-3">
+                            <AnimalRow
+                              face={{ ...faceOf(dam, name), size: "md" }}
+                              title={
+                                dam === undefined ? (
+                                  name
+                                ) : (
+                                  <Link href={animalHref(dam)} className={LINK}>
+                                    {name}
+                                  </Link>
+                                )
+                              }
+                              sub={`Open ${formatDate(record.pregCheck?.date)} · bred ${formatDate(record.date)}`}
+                              chip={
+                                decision === "cull" ? (
+                                  <StatusChip kind="overdue" label="To cull" />
+                                ) : decision === "rebreed" ? (
+                                  <StatusChip kind="due" label="To re-breed" />
+                                ) : (
+                                  <StatusChip kind="due" label="Undecided" />
+                                )
+                              }
+                              action={
+                                <span className="flex flex-wrap gap-2">
+                                  {decision === "cull" ? (
+                                    <Button
+                                      aria-label={`Keep ${name} to re-breed`}
+                                      onClick={() => void decide(record, "rebreed")}
+                                    >
+                                      Keep her
+                                    </Button>
+                                  ) : (
+                                    <>
+                                      {decision === "rebreed" ? (
+                                        <Button
+                                          variant="primary"
+                                          aria-label={`Breed ${name} again`}
+                                          onClick={() => startRecording(record)}
+                                        >
+                                          Breed her
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          variant="primary"
+                                          aria-label={`Re-breed ${name}`}
+                                          onClick={() => void decide(record, "rebreed")}
+                                        >
+                                          Re-breed
+                                        </Button>
+                                      )}
+                                      <Button
+                                        aria-label={`Cull ${name}`}
+                                        onClick={() => void decide(record, "cull")}
+                                      >
+                                        Cull
+                                      </Button>
+                                    </>
+                                  )}
+                                </span>
                               }
                             />
                           </li>
@@ -1207,6 +1323,12 @@ const RESULT_CHOICES: readonly {
   { value: "recheck", label: "Recheck", icon: ArrowClockwise },
 ];
 
+/** Optional: left unchosen she shows as undecided under Came back open. */
+const DECISION_CHOICES = [
+  { value: "rebreed", label: "Re-breed her" },
+  { value: "cull", label: "Cull her" },
+] as const;
+
 /** The three ways, named as the vet and the lab name them. */
 const METHOD_LABEL: Readonly<Record<PregCheckMethod, string>> = {
   blood: "Blood test",
@@ -1302,6 +1424,7 @@ function PregCheckPanel({
   // chosen, not assumed. The date is the day of the check, which may not be today.
   const [result, setResult] = useState<PregCheckResult | "">("");
   const [method, setMethod] = useState<PregCheckMethod>(plan.method);
+  const [decision, setDecision] = useState<OpenCowDecision | "">("");
   const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -1332,14 +1455,30 @@ function PregCheckPanel({
     setBusy(true);
     try {
       const saved = await api.update(record.id, {
-        pregCheck: { date: when, result, method },
+        pregCheck: {
+          date: when,
+          result,
+          method,
+          ...(result === "open" && decision !== "" ? { decision } : {}),
+        },
       } as Partial<BreedingRecord>);
       if (!saved.ok) {
         setError("Could not save that");
         return;
       }
       onDone();
-      show({ message: result === "open" ? "Recorded open" : "Recorded bred" });
+      show({
+        message:
+          result !== "open"
+            ? result === "recheck"
+              ? "Recorded, check again"
+              : "Recorded bred"
+            : decision === "cull"
+              ? "Recorded open, on the cull list"
+              : decision === "rebreed"
+                ? "Recorded open, on the re-breed list"
+                : "Recorded open",
+      });
     } finally {
       setBusy(false);
     }
@@ -1386,16 +1525,33 @@ function PregCheckPanel({
         options={METHOD_CHOICES}
         onChange={(value) => setMethod(value as PregCheckMethod)}
       />
+      {result !== "open" ? null : (
+        <ChoiceGroup
+          legend="Then"
+          name={`${formId}-decision`}
+          value={decision}
+          options={DECISION_CHOICES}
+          onChange={(value) => setDecision(value as OpenCowDecision)}
+        />
+      )}
       {early === undefined ? null : (
         <Callout
           tone="danger"
-          title={`${early} day${early === 1 ? "" : "s"} earlier than a ${METHOD_LABEL[method].toLowerCase()} check reads`}
+          title={`${early} day${early === 1 ? "" : "s"} earlier than ${aCheck(method)} reads`}
         >
-          A {METHOD_LABEL[method].toLowerCase()} check reads from day {plan.days[method]} after
-          breeding. An open result this early may be wrong: check her again before she is sold or
-          bred.
+          {capitalize(aCheck(method))} reads from day {plan.days[method]} after breeding. An open
+          result this early may be wrong: check her again before she is sold or bred.
         </Callout>
       )}
     </Modal>
   );
+}
+
+/** The check as said in a sentence: "an ultrasound reads from day 35". */
+function aCheck(method: PregCheckMethod): string {
+  return { blood: "a blood test", ultrasound: "an ultrasound", palpation: "palpation" }[method];
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

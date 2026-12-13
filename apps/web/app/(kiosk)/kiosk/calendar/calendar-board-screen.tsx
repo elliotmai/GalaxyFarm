@@ -38,7 +38,7 @@ import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kios
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import { dayLabel } from "@/lib/chores";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useGestationDays, usePregCheckPlan } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { useTankSources } from "@/lib/use-due-list";
 import { RecordsWait } from "@/app/_components/records-wait";
@@ -173,6 +173,7 @@ function useCalendarStore(propertyId: Ulid) {
   const { store: local, caughtUp } = useSyncEngine();
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const gestationDays = useGestationDays(propertyId);
+  const pregCheck = usePregCheckPlan(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -203,6 +204,7 @@ function useCalendarStore(propertyId: Ulid) {
       sources: {
         propertyId,
         defaultGestationDays: gestationDays,
+        pregCheck,
         animals,
         breedings,
         calvings,
@@ -246,6 +248,7 @@ function useCalendarStore(propertyId: Ulid) {
       tasks,
       choreTemplates,
       gestationDays,
+      pregCheck,
       tank,
     ],
   );
