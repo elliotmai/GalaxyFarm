@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Checkbox, Select, TextInput, useToast } from "@galaxy-farm/ui";
 import { fromDollars, type Contact, type Ulid } from "@galaxy-farm/core";
@@ -453,6 +453,8 @@ export function ServiceForm({
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // One save at a time: Enter or a second tap mid-write would take the parts twice.
+  const saving = useRef(false);
 
   /**
    * The prefill is today's meter. For work done on another day it would put
@@ -469,6 +471,7 @@ export function ServiceForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
     // Checked before anything is written: a part the shelf does not hold.
     const short = shelf.refusal(takes);
@@ -476,6 +479,7 @@ export function ServiceForm({
       setError(short);
       return;
     }
+    saving.current = true;
     setBusy(true);
 
     try {
@@ -529,6 +533,7 @@ export function ServiceForm({
       });
       onClose();
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }

@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -172,5 +172,21 @@ describe("a service takes its parts off the shelf (EQUIP-R9)", () => {
 
     expect(await screen.findByText(/Only 2 each of Oil filter on the shelf/)).toBeInTheDocument();
     expect(calls.creates).toHaveLength(0);
+  });
+});
+
+describe("one save at a time", () => {
+  it("takes the part once when Record service is pressed twice", async () => {
+    const user = userEvent.setup();
+    render(<Service />);
+    await user.type(screen.getByRole("textbox", { name: /^Job/ }), "Oil change");
+    await user.click(screen.getByRole("button", { name: "Add a part from the shelf" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Part 1" }), FILTER.id);
+    const record = screen.getByRole("button", { name: "Record service" });
+    // Both in the same tick, before the first save has written anything.
+    fireEvent.click(record);
+    fireEvent.click(record);
+    expect(await screen.findAllByText("Service recorded, 1 part off the shelf")).toHaveLength(1);
+    expect(calls.creates.filter((call) => call.store === "supplyUsage")).toHaveLength(1);
   });
 });
