@@ -43,7 +43,7 @@ const COW = {
   status: "active",
 } as Animal;
 
-function open() {
+function open(animals: readonly Animal[] = [COW]) {
   const saved: string[] = [];
   render(
     <TreatmentDetails
@@ -51,7 +51,7 @@ function open() {
       actorId={"01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid}
       kind="treatment"
       onKind={() => {}}
-      animals={[COW]}
+      animals={animals}
       onSaved={(summary) => saved.push(summary.headline)}
     />,
   );
@@ -106,6 +106,35 @@ describe("a treatment", () => {
       dose: { amount: 5, unit: "cc" },
     });
     expect(saved).toEqual(["Saved for 1 animal"]);
+  });
+});
+
+describe("a pet's treatment from the Log (PETS-R8)", () => {
+  const DOG = {
+    ...COW,
+    id: "01ARZ3NDEKTSV4RRFFQ69G5C02" as Ulid,
+    species: "dog",
+    name: "Test Dog",
+  } as Animal;
+
+  it("asks nothing about withdrawal and never says clear for sale", async () => {
+    const user = userEvent.setup();
+    open([DOG]);
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.queryByLabelText(/^Withdrawal/)).toBeNull();
+    expect(screen.queryByText(/withdrawal|clear for sale/i)).toBeNull();
+
+    await user.type(screen.getByLabelText(/^Product/), "Test Ointment");
+    await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));
+    expect(created[0]).toMatchObject({ animalId: DOG.id, product: "Test Ointment" });
+    expect(created[0]?.["withdrawalDays"]).toBeUndefined();
+  });
+
+  it("still asks when a cow is in the run", async () => {
+    const user = userEvent.setup();
+    open([DOG, COW]);
+    await user.click(screen.getByRole("button", { name: "More details" }));
+    expect(screen.getByLabelText(/^Withdrawal/)).toBeTruthy();
   });
 });
 

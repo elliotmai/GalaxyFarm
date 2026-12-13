@@ -282,7 +282,9 @@ export function PetScreen({
   // for a sitter to do, nothing coming up.
   const died = pet.status === "deceased";
   const care = died ? [] : outstandingPetCare(careRecordsFor(mine), asOf, LOOK_AHEAD_DAYS);
-  const heartworm = died || !isOnFarm(pet) ? [] : heartwormLinesFor(pet, health, asOf);
+  // Warned while it is still in the family's care: a retired dog too.
+  const stillHere = ["active", "retired", "boarding"].includes(pet.status);
+  const heartworm = stillHere ? heartwormLinesFor(pet, health, asOf) : [];
 
   // The chip is how he handles; the news is the one thing to know first, with
   // overdue care ahead of the ration: an overdue shot is the one thing on this
