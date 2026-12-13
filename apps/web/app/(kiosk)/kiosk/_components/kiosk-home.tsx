@@ -31,11 +31,14 @@ import type { FeedType } from "@galaxy-farm/module-feed";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { unpairThisDevice } from "@/app/(kiosk)/kiosk/_actions";
+import { forgetKept, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { useTodayChores } from "@/app/(kiosk)/kiosk/_components/use-today-chores";
 import { feedRoomDay } from "@/lib/feed-room";
 import { feedStatus, penStatus, type BoardStatus } from "@/lib/kiosk-board-status";
 import { useRecords } from "@/lib/local/use-records";
 import { KIOSK_BOARDS, type KioskBoardSlug } from "@/lib/kiosk-boards";
+import { forgetShells } from "@/lib/shell-routes";
+import { APP_SHELL_CACHE } from "@/lib/sw-contract";
 
 /**
  * The board picker (spec §4.4).
@@ -205,6 +208,7 @@ function UnpairButton() {
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const [pending, startTransition] = useTransition();
+  const waiting = useKeptTaps().kept.length;
 
   async function begin() {
     const confirmed = await confirmDelete({
@@ -213,8 +217,11 @@ function UnpairButton() {
       entity: "kiosk device",
       action: "Unpair",
       dependents: [],
-      consequence:
-        "This screen stops syncing immediately and will not log eggs, complete chores, or move animals again until it is paired with a fresh code from Settings.",
+      consequence: `This screen stops syncing immediately and will not log eggs, complete chores, or move animals again until it is paired with a fresh code from Settings.${
+        waiting === 0
+          ? ""
+          : ` ${waiting} ${waiting === 1 ? "tap" : "taps"} made with no signal ${waiting === 1 ? "has" : "have"} not been sent and will be lost.`
+      }`,
     });
     if (!confirmed) return;
 
@@ -223,6 +230,15 @@ function UnpairButton() {
       if (!result.ok) {
         show({ message: result.error, tone: "danger" });
         return;
+      }
+      // What was kept for this screen goes with it: unsent taps, and the
+      // boards held for opening with no signal.
+      forgetKept();
+      if ("caches" in window) {
+        await caches
+          .open(APP_SHELL_CACHE)
+          .then(forgetShells)
+          .catch(() => undefined);
       }
       window.location.assign("/kiosk/pair");
     });

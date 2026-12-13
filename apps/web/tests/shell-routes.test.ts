@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
+  BREEDER_SHELL_ROUTES,
+  KIOSK_SHELL_ROUTES,
   OWNER_RECORD_PREFIXES,
   OWNER_SHELL_ROUTES,
   REFUSED_FOR_MS,
@@ -77,6 +79,42 @@ describe("the list of owner screens", () => {
     expect(shellsToKeep()).toContain("/admin/cattle");
     expect(shellsToKeep()).toContain(`/admin/cattle/${SHELL_ID}`);
     expect(shellsToKeep()).toHaveLength(OWNER_SHELL_ROUTES.length + OWNER_RECORD_PREFIXES.length);
+  });
+});
+
+describe("the barn boards and the breeder's pages", () => {
+  const KIOSK = fileURLToPath(new URL("../app/(kiosk)", import.meta.url));
+  const BREEDER = fileURLToPath(new URL("../app/(breeder)", import.meta.url));
+
+  it("names every barn board on disk but pairing and the catch-all", () => {
+    // Pairing is nothing without the server, and the catch-all is not a screen.
+    const boards = pagesOnDisk(KIOSK).filter(
+      (route) => route !== "/kiosk/pair" && !route.includes("["),
+    );
+    expect(boards.filter((route) => !KIOSK_SHELL_ROUTES.includes(route as never))).toEqual([]);
+    expect(KIOSK_SHELL_ROUTES.filter((route) => !boards.includes(route))).toEqual([]);
+  });
+
+  it("names every breeder page on disk but the link's landing page", () => {
+    const pages = pagesOnDisk(BREEDER).filter((route) => route !== "/breeder/link");
+    expect(pages.filter((route) => !BREEDER_SHELL_ROUTES.includes(route as never))).toEqual([]);
+    expect(BREEDER_SHELL_ROUTES.filter((route) => !pages.includes(route))).toEqual([]);
+  });
+
+  it("keeps each surface's own screens and no other's", () => {
+    expect(shellsToKeep("kiosk")).toEqual(KIOSK_SHELL_ROUTES);
+    expect(shellsToKeep("breeder")).toEqual(BREEDER_SHELL_ROUTES);
+    expect(shellsToKeep("admin")).toEqual(shellsToKeep());
+    expect(shellsToKeep("kiosk").some((route) => route.startsWith("/admin"))).toBe(false);
+  });
+
+  it("says the server-drawn ones are the last copy, and the device-read boards nothing", () => {
+    expect(drawsOnServer("/kiosk/office")).toBe(true);
+    expect(drawsOnServer("/breeder")).toBe(true);
+    expect(drawsOnServer("/breeder/groups")).toBe(true);
+    expect(drawsOnServer("/kiosk/chores")).toBe(false);
+    expect(drawsOnServer("/kiosk")).toBe(false);
+    expect(drawsOnServer("/breederish")).toBe(false);
   });
 });
 
@@ -242,10 +280,13 @@ describe("keeping the screens", () => {
     expect(again).toEqual({ kept: 1, missed: 0 });
   });
 
-  it("takes the owner's screens off the device at sign-out, and nothing else", async () => {
+  it("takes the kept screens off the device at sign-out or unpair, and nothing else", async () => {
     const held = new Set([
       "https://farm.test/admin",
       `https://farm.test/admin/cattle/${SHELL_ID}`,
+      "https://farm.test/kiosk",
+      "https://farm.test/kiosk/chores",
+      "https://farm.test/breeder/groups",
       `https://farm.test${SHELLS_KEPT_MARK}`,
       "https://farm.test/account",
       "https://farm.test/administrator",

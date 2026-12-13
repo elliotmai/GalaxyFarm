@@ -13,7 +13,7 @@ import {
   type TrainingLog,
 } from "@galaxy-farm/module-business";
 
-import { setKioskBarnStep } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
@@ -77,6 +77,9 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: logs } = useRecords<TrainingLog>("trainingLogs", query);
   const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
+  const { kept, send, takeBack } = useKeptTaps();
+  /** Ticks still waiting to send (no signal): drawn until the store has them. */
+  const waiting = useMemo(() => keptShows(kept, "barn"), [kept]);
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /** What a tapped cell shows until the synced store agrees. */
@@ -103,8 +106,13 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
   }, [calves]);
 
   const cellId = (calf: ShowCalf, key: string) => `${calf.enrollment.id}:${key}`;
-  const isDone = (calf: ShowCalf, key: string) =>
-    overrides.get(cellId(calf, key)) ?? calf.ticked.has(key);
+  const isDone = (calf: ShowCalf, key: string) => {
+    const held = waiting.get(cellId(calf, key));
+    return (
+      overrides.get(cellId(calf, key)) ??
+      (held === undefined ? calf.ticked.has(key) : held === true)
+    );
+  };
 
   function toggle(calf: ShowCalf, key: string) {
     if (busy.has(cellId(calf, key))) return;
@@ -122,12 +130,11 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
     setOverrides((current) => new Map(current).set(id, done));
 
     startTransition(async () => {
-      const result = await setKioskBarnStep({
-        enrollmentId: calf.enrollment.id,
-        step: key,
-        day: dayString(today),
-        done,
-      });
+      const result = await send(
+        "barn",
+        { enrollmentId: calf.enrollment.id, step: key, day: dayString(today), done },
+        { [id]: done },
+      );
       setBusy((current) => new Set([...current].filter((other) => other !== id)));
       if (!result.ok) {
         // Put the tick back the way it was, and say why.
@@ -136,14 +143,29 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
         return;
       }
       const step = calf.steps.find((candidate) => candidate.key === key)?.label ?? key;
+      // Kept with no signal: it is on this screen's list, not yet sent.
+      const held = "kept" in result ? result.kept : undefined;
       show(
         undoing
           ? { message: "Taken back", tone: "success", key: "kiosk-tick" }
           : {
-              message: `${calf.label}: ${step} ${done ? "done" : "not done"}`,
+              message: `${calf.label}: ${step} ${done ? "done" : "not done"}${held === undefined ? "" : `. ${KEPT_NOTE}`}`,
               tone: "success",
               key: "kiosk-tick",
-              action: { label: "Undo", onAct: () => change(calf, key, !done, true) },
+              action: {
+                label: "Undo",
+                onAct: () => {
+                  // One that never left this screen is dropped from the list.
+                  if (held !== undefined && takeBack(held)) {
+                    setOverrides(
+                      (current) => new Map([...current].filter(([other]) => other !== id)),
+                    );
+                    show({ message: "Taken back", tone: "success", key: "kiosk-tick" });
+                    return;
+                  }
+                  change(calf, key, !done, true);
+                },
+              },
             },
       );
       await syncNow();

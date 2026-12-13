@@ -33,7 +33,13 @@ import {
   opensFromDevice,
   parsePushPayload,
 } from "@/lib/sw-contract";
-import { KEEP_SHELLS, keepShells, keptShellFor } from "@/lib/shell-routes";
+import {
+  isKeptSurface,
+  KEEP_SHELLS,
+  keepShells,
+  keptShellFor,
+  shellsToKeep,
+} from "@/lib/shell-routes";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -264,13 +270,17 @@ serwist.addEventListeners();
  * time: a second tab asking joins the run in flight. Someone else signing in
  * on the same device goes after it, so their own run is never skipped.
  */
-let keeping: { readonly who: string; readonly run: Promise<unknown> } | undefined;
+let keeping:
+  { readonly who: string; readonly surface: string; readonly run: Promise<unknown> } | undefined;
 
 self.addEventListener("message", (event) => {
-  const asked = event.data as { type?: unknown; who?: unknown } | null;
+  const asked = event.data as { type?: unknown; who?: unknown; surface?: unknown } | null;
   if (asked?.type !== KEEP_SHELLS || typeof asked.who !== "string") return;
   const who = asked.who;
-  if (keeping?.who === who) {
+  // The barn boards and the breeder's pages are kept the same way, each for
+  // its own surface; a page from before surfaces were named means the owner's.
+  const surface = isKeptSurface(asked.surface) ? asked.surface : "admin";
+  if (keeping?.who === who && keeping.surface === surface) {
     event.waitUntil(keeping.run);
     return;
   }
@@ -290,13 +300,14 @@ self.addEventListener("message", (event) => {
         mayKeep: mayCacheDocument,
         build: BUILD,
         who,
+        urls: shellsToKeep(surface),
       }),
     )
     .catch(() => undefined)
     .finally(() => {
       if (keeping?.run === run) keeping = undefined;
     });
-  keeping = { who, run };
+  keeping = { who, surface, run };
   event.waitUntil(run);
 });
 

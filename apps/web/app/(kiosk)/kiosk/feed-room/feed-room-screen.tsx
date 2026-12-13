@@ -8,7 +8,7 @@ import type { Animal, FeedingPlan, Task, Ulid, Zone } from "@galaxy-farm/core";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 import type { Flock, FlockAdjustment } from "@galaxy-farm/module-poultry";
 
-import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
@@ -50,6 +50,9 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const { records: flockAdjustments } = useRecords<FlockAdjustment>("flockAdjustments", query);
   const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
+  const { kept, send, takeBack } = useKeptTaps();
+  /** Ticks still waiting to send (no signal): drawn until the store has them. */
+  const waiting = useMemo(() => keptShows(kept, "chore"), [kept]);
   const [, startTransition] = useTransition();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /** What a tapped pen shows until the synced store agrees. */
@@ -85,7 +88,10 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
     setOverrides((current) => unsettled(current, stored));
   }, [times]);
 
-  const isDone = (stop: FeedRoomStop): boolean => overrides.get(stop.id) ?? stop.done;
+  const isDone = (stop: FeedRoomStop): boolean => {
+    const held = waiting.get(stop.id);
+    return overrides.get(stop.id) ?? (held === undefined ? stop.done : held !== false);
+  };
 
   function toggle(stop: FeedRoomStop) {
     if (busy.has(stop.id)) return;
@@ -102,11 +108,15 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
     setOverrides((current) => new Map(current).set(stop.id, done));
 
     startTransition(async () => {
-      const result = await setKioskChoreDone({
-        ...(taskId === undefined ? { sourceKey: stop.id } : { taskId }),
-        day: dayString(today),
-        done,
-      });
+      const result = await send(
+        "chore",
+        {
+          ...(taskId === undefined ? { sourceKey: stop.id } : { taskId }),
+          day: dayString(today),
+          done,
+        },
+        { [stop.id]: done ? new Date().toISOString() : false },
+      );
       setBusy((current) => new Set([...current].filter((id) => id !== stop.id)));
       if (!result.ok) {
         // Put the tick back the way it was, and say why.
@@ -114,15 +124,30 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
         show({ message: result.error, tone: "danger" });
         return;
       }
-      const row = result.id ?? taskId;
+      // Kept with no signal: it is on this screen's list, not yet a row.
+      const held = "kept" in result ? result.kept : undefined;
+      const row = "kept" in result ? taskId : (result.id ?? taskId);
       show(
         undoing
           ? { message: "Taken back", tone: "success", key: "kiosk-tick" }
           : {
-              message: `${stop.where}: ${done ? "fed" : "not fed"}`,
+              message: `${stop.where}: ${done ? "fed" : "not fed"}${held === undefined ? "" : `. ${KEPT_NOTE}`}`,
               tone: "success",
               key: "kiosk-tick",
-              action: { label: "Undo", onAct: () => change(stop, !done, row, true) },
+              action: {
+                label: "Undo",
+                onAct: () => {
+                  // One that never left this screen is dropped from the list.
+                  if (held !== undefined && takeBack(held)) {
+                    setOverrides(
+                      (current) => new Map([...current].filter(([id]) => id !== stop.id)),
+                    );
+                    show({ message: "Taken back", tone: "success", key: "kiosk-tick" });
+                    return;
+                  }
+                  change(stop, !done, row, true);
+                },
+              },
             },
       );
       await syncNow();

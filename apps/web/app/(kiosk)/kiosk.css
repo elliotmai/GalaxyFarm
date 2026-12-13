@@ -184,6 +184,16 @@
   text-decoration: none;
 }
 
+/* "Offline · 3 to send": plain words on the band, no badge to decode. */
+.gf-kiosk-signal {
+  margin: 0;
+  color: var(--gf-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .gf-kiosk-nav {
   display: flex;
   flex-wrap: wrap;

@@ -81,6 +81,14 @@ export interface LogEggsInput {
   readonly breakdown?: readonly EggBreakdown[] | undefined;
   /** How many were collected. Wins over the breakdown's sum when both are given. */
   readonly count?: number | undefined;
+  /**
+   * The collection's id, when the screen made one. A count that arrives twice
+   * under one id is one collection (a tap kept with no signal is sent again
+   * until it is answered).
+   */
+  readonly id?: Ulid | undefined;
+  /** When they were collected, when that is not the moment this arrives. */
+  readonly collectedOn?: Date | undefined;
 }
 
 /**
@@ -128,14 +136,26 @@ export async function recordEggLog(
 
   const breakdown = input.count === undefined ? (input.breakdown ?? []) : [];
   const total = input.count ?? (breakdown.reduce((sum, row) => sum + row.count, 0) || 1);
-  const id = encodeUlid(at.getTime()) as Ulid;
+  const id = input.id ?? (encodeUlid(at.getTime()) as Ulid);
+  const collectedOn = input.collectedOn ?? at;
+
+  if (input.id !== undefined) {
+    // Already here: this is the same count arriving again, and the first one
+    // stands, removed or not.
+    const first = await repositoryFor<EggLog>(db, "eggLogs").findById(id);
+    if (first !== undefined) {
+      return first.propertyId === propertyId
+        ? { ok: true, id }
+        : refused("That collection could not be read.");
+    }
+  }
 
   const fields: EggLog = {
     id,
     propertyId,
     createdAt: at,
     updatedAt: at,
-    collectedOn: at,
+    collectedOn,
     total,
     breakdown,
     ...(input.flockId === undefined ? {} : { flockId: input.flockId }),
@@ -200,6 +220,11 @@ export async function removeEggLogForKiosk(
 export interface MoveAnimalInput {
   readonly animalId: Ulid;
   readonly zoneId: Ulid;
+  /**
+   * The move was made a while before it arrived (kept with no signal), and
+   * `at` is when it was made. A move somebody made since then stands.
+   */
+  readonly late?: boolean | undefined;
 }
 
 /**
@@ -240,6 +265,17 @@ export async function moveAnimalForKiosk(
   });
   if (openAssignments(assignments, input.animalId).length === 0) {
     return refused("That animal has no current location to move from.");
+  }
+  if (
+    input.late === true &&
+    assignments.some(
+      (assignment) =>
+        assignment.animalId === input.animalId &&
+        assignment.deletedAt === undefined &&
+        assignment.periodFrom.getTime() > at.getTime(),
+    )
+  ) {
+    return refused("It has been moved again since.");
   }
 
   const [animals, profiles, calvings] = await Promise.all([

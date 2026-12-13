@@ -13,7 +13,8 @@ import {
   type Zone,
 } from "@galaxy-farm/core";
 
-import { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import type { setKioskChoreDone } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { KioskFetching } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { groupChoresForBoard } from "@/lib/chores";
@@ -42,7 +43,9 @@ import { useEggHandoff } from "@/lib/use-egg-handoff";
  * ticking anything.
  *
  * The tick goes through `setKioskChoreDone` — the kiosk's own server action,
- * with its capability check and its attribution to the screen. It does not
+ * with its capability check and its attribution to the screen — by way of the
+ * kept-taps list, so a tick made with no signal is kept on the screen, stays
+ * drawn, and is sent when the signal is back (decision 100). It does not
  * make the finger wait for the round trip: the row moves the moment it is
  * tapped, the write happens behind it, and the tick is put back with an error
  * if the farm refuses it. The overrides that carry that are dropped as soon as
@@ -73,6 +76,12 @@ type TickTarget = Pick<
   Parameters<typeof setKioskChoreDone>[0],
   "taskId" | "templateId" | "sourceKey"
 >;
+
+/** A tick kept with no signal: its place in the list, and what it was for. */
+interface HeldTick {
+  readonly id: string;
+  readonly target: TickTarget;
+}
 
 /** One toast for ticks, however many are made (see `ToastOptions.key`). */
 const TICK_TOAST = "kiosk-tick";
@@ -116,6 +125,7 @@ export function ChoreBoard({
 }) {
   const { syncNow, caughtUp } = useSyncEngine();
   const { show } = useToast();
+  const { kept, send, takeBack } = useKeptTaps();
   const eggHandoff = useEggHandoff();
   const [, startTransition] = useTransition();
   /** In-flight rows, so a double tap cannot write the same chore twice. */
@@ -167,9 +177,15 @@ export function ChoreBoard({
     });
   }, [entries]);
 
-  const shown = entries.map((entry) =>
-    overrides.has(entry.id) ? { ...entry, completedAt: overrides.get(entry.id) } : entry,
-  );
+  // A tick still waiting to send is drawn too, so a screen that restarts
+  // with no signal comes back showing what was ticked on it.
+  const waiting = keptShows(kept, "chore");
+  const shown = entries.map((entry) => {
+    if (overrides.has(entry.id)) return { ...entry, completedAt: overrides.get(entry.id) };
+    const held = waiting.get(entry.id);
+    if (held === undefined || (held !== false) === (entry.completedAt !== undefined)) return entry;
+    return { ...entry, completedAt: typeof held === "string" ? new Date(held) : undefined };
+  });
   const sections = groupChoresForBoard(shown);
   const progress = choreProgress(shown);
 
@@ -230,9 +246,15 @@ export function ChoreBoard({
     startTransition(async () => {
       let failed: string | undefined;
       const written: string[] = [];
+      const held: HeldTick[] = [];
+      // What a kept tick draws: when it was done, or that it is not.
+      const draws = Object.fromEntries(
+        rows.map((id) => [id, done ? new Date().toISOString() : false]),
+      );
       for (const target of targets) {
-        const outcome = await setKioskChoreDone({ ...target, day: dayString(day), done });
+        const outcome = await send("chore", { ...target, day: dayString(day), done }, draws);
         if (!outcome.ok) failed = outcome.error;
+        else if ("kept" in outcome) held.push({ id: outcome.kept, target });
         else if (outcome.id !== undefined) written.push(outcome.id);
       }
 
@@ -250,20 +272,32 @@ export function ChoreBoard({
         // (When the egg screen takes over there is no toast: the row is on
         // the board to un-tick when it hands back.)
         show({
-          message: `${entry.title}: ${done ? "done" : "not done"}`,
+          message: `${entry.title}: ${done ? "done" : "not done"}${held.length > 0 ? `. ${KEPT_NOTE}` : ""}`,
           tone: "success",
           key: TICK_TOAST,
           action: {
             label: "Undo",
-            onAct: () =>
+            onAct: () => {
+              // A tick that never left this screen is dropped from the list.
+              // One that has gone since is un-ticked like any other.
+              const gone = held.filter((tick) => !takeBack(tick.id)).map((tick) => tick.target);
+              const back = [...written.map((taskId) => ({ taskId })), ...gone];
+              if (back.length === 0) {
+                setOverrides(
+                  (current) => new Map([...current].filter(([id]) => !rows.includes(id))),
+                );
+                show({ message: "Taken back", tone: "success", key: TICK_TOAST });
+                return;
+              }
               change(
                 entry,
-                written.map((taskId) => ({ taskId })),
+                back,
                 !done,
                 // A derived trip comes back from the store under its row's id.
                 [entry.id, ...written],
                 true,
-              ),
+              );
+            },
           },
         });
       }

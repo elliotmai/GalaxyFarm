@@ -14,6 +14,7 @@ import {
   setBarnStepForKiosk,
   type LogEggsInput,
 } from "@/lib/kiosk-store";
+import { LATE_TAP_MS, tapTime } from "@/lib/kiosk-limits";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { tickChore } from "@/lib/sitter-store";
 
@@ -32,7 +33,16 @@ export type KioskResult =
       readonly ok: true;
       /** The record just written, when it can be taken back. */ readonly id?: string;
     }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      /**
+       * The farm's records did not answer, so nothing was decided: the same
+       * tap can be sent again. A screen holding taps made with no signal
+       * keeps this one and waits (`kept-taps.tsx`).
+       */
+      readonly again?: true;
+    };
 
 async function kioskActor() {
   const actor = await currentActor();
@@ -61,7 +71,11 @@ async function orUnreachable(
     return await work();
   } catch (error) {
     console.error(`[kiosk:${label}]`, error);
-    return { ok: false, error: "Could not reach the farm's records. Try again in a moment." };
+    return {
+      ok: false,
+      error: "Could not reach the farm's records. Try again in a moment.",
+      again: true,
+    };
   }
 }
 
@@ -79,6 +93,8 @@ export async function setKioskChoreDone(input: {
   readonly sourceKey?: string | undefined;
   readonly day: string;
   readonly done: boolean;
+  /** When it was tapped, for a tick kept with no signal and sent later (`tapTime`). */
+  readonly at?: string | undefined;
 }): Promise<KioskResult> {
   return orUnreachable(() => tickFromKiosk(input), "chores");
 }
@@ -123,7 +139,7 @@ async function tickFromKiosk(input: Parameters<typeof setKioskChoreDone>[0]): Pr
     ...(templateId === undefined ? {} : { templateId }),
     ...(sourceKey === undefined ? {} : { sourceKey }),
     date,
-    at: now,
+    at: tapTime(input.at, now),
     done: input.done,
     deviceId: actor.deviceId ?? `kiosk-surface:${actor.id}`,
     timeZone: await requestTimeZone(),
@@ -137,12 +153,32 @@ async function tickFromKiosk(input: Parameters<typeof setKioskChoreDone>[0]): Pr
   return { ok: true, id: result.taskId };
 }
 
-export async function logKioskEggs(input: LogEggsInput): Promise<KioskResult> {
+export async function logKioskEggs(input: {
+  readonly flockId?: Ulid | undefined;
+  readonly count?: number | undefined;
+  /**
+   * The collection's own id, made on the screen, so a count sent twice is one
+   * collection: a tap kept with no signal is sent again until it is answered.
+   */
+  readonly id?: string | undefined;
+  /** When it was counted, for a count kept with no signal (`tapTime`). */
+  readonly at?: string | undefined;
+}): Promise<KioskResult> {
   const actor = await kioskActor();
   if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
+  if (input.id !== undefined && !isUlid(input.id)) {
+    return { ok: false, error: "That collection could not be read." };
+  }
 
   return orUnreachable(async () => {
-    const outcome = await logEggsForKiosk(actor, input, new Date());
+    const now = new Date();
+    const entry: LogEggsInput = {
+      ...(input.flockId === undefined ? {} : { flockId: input.flockId }),
+      ...(input.count === undefined ? {} : { count: input.count }),
+      ...(input.id === undefined ? {} : { id: input.id as Ulid }),
+      collectedOn: tapTime(input.at, now),
+    };
+    const outcome = await logEggsForKiosk(actor, entry, now);
     if (!outcome.ok) return { ok: false, error: outcome.reason };
 
     revalidatePath("/kiosk/eggs");
@@ -169,6 +205,8 @@ export async function removeKioskEggs(input: { readonly id: string }): Promise<K
 export async function moveKioskAnimal(input: {
   readonly animalId: string;
   readonly zoneId: string;
+  /** When it was tapped, for a move kept with no signal and sent later (`tapTime`). */
+  readonly at?: string | undefined;
 }): Promise<KioskResult> {
   const actor = await kioskActor();
   if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
@@ -177,10 +215,16 @@ export async function moveKioskAnimal(input: {
   }
 
   return orUnreachable(async () => {
+    const now = new Date();
+    const at = tapTime(input.at, now);
     const outcome = await moveAnimalForKiosk(
       actor,
-      { animalId: input.animalId as Ulid, zoneId: input.zoneId as Ulid },
-      new Date(),
+      {
+        animalId: input.animalId as Ulid,
+        zoneId: input.zoneId as Ulid,
+        ...(now.getTime() - at.getTime() > LATE_TAP_MS ? { late: true } : {}),
+      },
+      at,
     );
     if (!outcome.ok) return { ok: false, error: outcome.reason };
 

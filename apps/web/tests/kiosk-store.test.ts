@@ -12,6 +12,7 @@ import type { EggLog } from "@galaxy-farm/module-poultry";
 
 import type { FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 
+import { KEPT_TAP_MAX_AGE_MS, tapTime } from "../lib/kiosk-limits.js";
 import { logEggsForKiosk, moveAnimalForKiosk, removeEggLogForKiosk } from "../lib/kiosk-store.js";
 import { logHay, takeBackHay } from "../lib/office-store.js";
 
@@ -281,6 +282,54 @@ describe("logEggsForKiosk", () => {
     expect(logs).toHaveLength(2);
   });
 
+  it("writes one collection when the same count arrives twice under its own id", async () => {
+    // A count kept with no signal is sent until it is answered, so it can
+    // arrive twice. It carries the id the screen made and when it was counted.
+    const counted = new Date(NOW.getTime() - 3 * 3_600_000);
+    const count = { count: 12, id: id(40), collectedOn: counted };
+
+    const first = await logEggsForKiosk(kioskActor(), count, NOW, db);
+    const again = await logEggsForKiosk(kioskActor(), count, new Date(NOW.getTime() + 5000), db);
+
+    expect(first).toEqual({ ok: true, id: id(40) });
+    expect(again).toEqual({ ok: true, id: id(40) });
+    const logs = await repositoryFor<EggLog>(db, "eggLogs").list({ propertyId: PROPERTY });
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.total).toBe(12);
+    // On the day they were collected, not the day the signal came back.
+    expect(new Date(logs[0]?.collectedOn ?? 0).getTime()).toBe(counted.getTime());
+  });
+
+  it("leaves a collection removed since alone when its count arrives again", async () => {
+    await logEggsForKiosk(kioskActor(), { count: 12, id: id(40) }, NOW, db);
+    await removeEggLogForKiosk(kioskActor(), id(40), new Date(NOW.getTime() + 1000), db);
+
+    const again = await logEggsForKiosk(
+      kioskActor(),
+      { count: 12, id: id(40) },
+      new Date(NOW.getTime() + 2000),
+      db,
+    );
+
+    expect(again.ok).toBe(true);
+    const log = await repositoryFor<EggLog>(db, "eggLogs").findById(id(40));
+    expect(log?.deletedAt).toBeDefined();
+  });
+
+  it("refuses an id that is another property's collection", async () => {
+    await repositoryFor<EggLog>(db, "eggLogs").save({
+      ...base(id(41), OTHER_PROPERTY),
+      collectedOn: NOW,
+      total: 3,
+      breakdown: [],
+    } as EggLog);
+
+    const outcome = await logEggsForKiosk(kioskActor(), { count: 12, id: id(41) }, NOW, db);
+
+    expect(outcome.ok).toBe(false);
+    expect((await repositoryFor<EggLog>(db, "eggLogs").findById(id(41)))?.total).toBe(3);
+  });
+
   it("refuses an actor without eggs.log — a housesitter, say", async () => {
     const outcome = await logEggsForKiosk(kioskActor({ role: "housesitter" }), {}, NOW, db);
 
@@ -297,6 +346,21 @@ describe("logEggsForKiosk", () => {
       db,
     );
     expect(outcome.ok).toBe(true);
+  });
+});
+
+describe("when a tap says it was made", () => {
+  const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
+
+  it("is believed for a tap kept with no signal", () => {
+    expect(tapTime(ago(3 * 3_600_000), NOW).getTime()).toBe(NOW.getTime() - 3 * 3_600_000);
+  });
+
+  it("reads as now when it is missing, not a time, ahead of the clock or over a week old", () => {
+    expect(tapTime(undefined, NOW)).toBe(NOW);
+    expect(tapTime("yesterday-ish", NOW)).toBe(NOW);
+    expect(tapTime(ago(-5 * 60_000), NOW)).toBe(NOW);
+    expect(tapTime(ago(KEPT_TAP_MAX_AGE_MS + 1000), NOW)).toBe(NOW);
   });
 });
 
@@ -366,6 +430,73 @@ describe("moveAnimalForKiosk", () => {
     expect(openFor(id(1)).map((a) => a.zoneId)).toEqual([id(3)]);
     expect(openFor(id(5)).map((a) => a.zoneId)).toEqual([id(3)]);
     expect(openFor(id(6)).map((a) => a.zoneId)).toEqual([id(2)]);
+  });
+
+  it("lets a move made since stand when one kept with no signal arrives late", async () => {
+    // Tapped at the barn at noon with no signal. The owner moved her at one.
+    // The barn's move arrives at two: it must not put her back.
+    await saveZone(id(2), { name: "North Trap" });
+    await saveZone(id(3), { name: "South Trap" });
+    await saveZone(id(5), { name: "Hospital pen" });
+    await saveAnimal(id(1));
+    const one = new Date(NOW.getTime() + 3_600_000);
+    await saveAssignment(id(4), { animalId: id(1), zoneId: id(2), periodFrom: NOW, periodTo: one });
+    await saveAssignment(id(6), { animalId: id(1), zoneId: id(5), periodFrom: one });
+
+    const outcome = await moveAnimalForKiosk(
+      kioskActor(),
+      { animalId: id(1), zoneId: id(3), late: true },
+      new Date(NOW.getTime() + 60_000),
+      db,
+    );
+
+    expect(outcome).toEqual({ ok: false, reason: "It has been moved again since." });
+    const assignments = await repositoryFor<ZoneAssignment>(db, "zoneAssignments").list({
+      propertyId: PROPERTY,
+    });
+    expect(assignments.find((a) => a.periodTo === undefined)?.zoneId).toBe(id(5));
+  });
+
+  it("makes a late move at the time it was tapped when nothing has happened since", async () => {
+    await saveZone(id(2), { name: "North Trap" });
+    await saveZone(id(3), { name: "South Trap" });
+    await saveAnimal(id(1));
+    await saveAssignment(id(4), { animalId: id(1), zoneId: id(2), periodFrom: NOW });
+    const tapped = new Date(NOW.getTime() + 60_000);
+
+    const outcome = await moveAnimalForKiosk(
+      kioskActor(),
+      { animalId: id(1), zoneId: id(3), late: true },
+      tapped,
+      db,
+    );
+
+    expect(outcome.ok).toBe(true);
+    const assignments = await repositoryFor<ZoneAssignment>(db, "zoneAssignments").list({
+      propertyId: PROPERTY,
+    });
+    const opened = assignments.find((a) => a.periodTo === undefined);
+    expect(opened?.zoneId).toBe(id(3));
+    expect(opened?.periodFrom.getTime()).toBe(tapped.getTime());
+  });
+
+  it("changes nothing when the same move arrives twice", async () => {
+    await saveZone(id(2), { name: "North Trap" });
+    await saveZone(id(3), { name: "South Trap" });
+    await saveAnimal(id(1));
+    await saveAssignment(id(4), { animalId: id(1), zoneId: id(2), periodFrom: NOW });
+    const tapped = new Date(NOW.getTime() + 60_000);
+    const move = { animalId: id(1), zoneId: id(3), late: true };
+
+    await moveAnimalForKiosk(kioskActor(), move, tapped, db);
+    const again = await moveAnimalForKiosk(kioskActor(), move, tapped, db);
+
+    expect(again.ok).toBe(true);
+    const assignments = await repositoryFor<ZoneAssignment>(db, "zoneAssignments").list({
+      propertyId: PROPERTY,
+    });
+    expect(assignments).toHaveLength(2);
+    expect(assignments.filter((a) => a.periodTo === undefined)).toHaveLength(1);
   });
 
   it("refuses when the animal has nowhere it is currently assigned", async () => {

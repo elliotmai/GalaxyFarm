@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 
 import { PageBody, Select, useToast } from "@galaxy-farm/ui";
-import { dayKey, type Ulid } from "@galaxy-farm/core";
+import { dayKey, encodeUlid, type Ulid } from "@galaxy-farm/core";
 import type { EggLog, Flock } from "@galaxy-farm/module-poultry";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
-import { logKioskEggs, removeKioskEggs, type KioskResult } from "@/app/(kiosk)/kiosk/_actions";
+import type { KioskResult } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { EggReturn } from "@/lib/chores";
 import { MAX_KIOSK_EGG_COUNT } from "@/lib/kiosk-limits";
@@ -25,6 +26,10 @@ import { useRecords } from "@/lib/local/use-records";
  * A count can be taken back (audit E6): the toast after logging offers Undo,
  * and today's collections are listed under the buttons with Remove beside
  * each, so a miscount is fixed where it was made.
+ *
+ * With no signal a count is kept on the screen and sent when it is back
+ * (decision 100). It is listed and counted like any other, marked "waiting to
+ * send", and carries its own id so that sending it twice is one collection.
  *
  * Opened on its own from the boards, or straight from ticking off the egg
  * round anywhere a chore is ticked; then `returnTo` names that screen, back
@@ -59,6 +64,13 @@ type Collection = {
   readonly flockId?: Ulid | undefined;
 };
 
+/** A collection on the list: one the store has, or one still waiting to send. */
+type Row = Collection & {
+  readonly collectedOn: Date;
+  /** Its place in the kept-taps list, while it has not been sent. */
+  readonly held?: string | undefined;
+};
+
 export function EggsBoardScreen({
   propertyId,
   returnTo,
@@ -68,6 +80,7 @@ export function EggsBoardScreen({
 }) {
   const { store, syncNow } = useSyncEngine();
   const { show } = useToast();
+  const { kept, send, takeBack } = useKeptTaps();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [count, setCount] = useState(0);
@@ -86,17 +99,43 @@ export function EggsBoardScreen({
   // pick — there is nothing to choose between.
   const selected = flockId ?? activeFlocks[0]?.id;
 
+  // What the store has, less anything whose removal is waiting to send, plus
+  // the counts that are waiting themselves.
+  const waiting = kept.flatMap((tap) =>
+    tap.kind === "eggs"
+      ? [
+          {
+            id: tap.input.id,
+            total: tap.input.count ?? 1,
+            flockId: tap.input.flockId,
+            collectedOn: new Date(tap.at),
+            held: tap.id,
+          } satisfies Row,
+        ]
+      : [],
+  );
+  const leaving = keptShows(kept, "eggs-off");
+  const rows: readonly Row[] = [
+    ...logs
+      .filter((log) => !leaving.has(log.id) && !waiting.some((row) => row.id === log.id))
+      .map((log) => ({
+        id: log.id,
+        total: log.total,
+        flockId: log.flockId,
+        collectedOn: log.collectedOn,
+      })),
+    ...waiting,
+  ].filter((row) => selected === undefined || row.flockId === selected);
+
   const today = dayKey(new Date());
-  const todays = logs
-    .filter((log) => dayKey(log.collectedOn) === today)
-    .filter((log) => selected === undefined || log.flockId === selected)
+  const todays = rows
+    .filter((row) => dayKey(row.collectedOn) === today)
     .sort((a, b) => b.collectedOn.getTime() - a.collectedOn.getTime());
-  const todayTotal = todays.reduce((sum, log) => sum + log.total, 0);
+  const todayTotal = todays.reduce((sum, row) => sum + row.total, 0);
   const weekStart = dayKey(new Date(Date.now() - 6 * 86_400_000));
-  const weekTotal = logs
-    .filter((log) => dayKey(log.collectedOn) >= weekStart)
-    .filter((log) => selected === undefined || log.flockId === selected)
-    .reduce((sum, log) => sum + log.total, 0);
+  const weekTotal = rows
+    .filter((row) => dayKey(row.collectedOn) >= weekStart)
+    .reduce((sum, row) => sum + row.total, 0);
 
   const adjust = (by: number) =>
     setCount((current) => Math.min(MAX_KIOSK_EGG_COUNT, Math.max(0, current + by)));
@@ -104,21 +143,34 @@ export function EggsBoardScreen({
   function logCount() {
     if (count < 1) return;
     startTransition(async () => {
-      const result = await logKioskEggs({
+      // Its id is made here, so a count that has to be sent again is the same one.
+      const id = encodeUlid(Date.now());
+      const result = await send("eggs", {
         ...(selected === undefined ? {} : { flockId: selected }),
         count,
+        id,
       });
 
       if (!result.ok) {
         show({ message: result.error, tone: "danger" });
         return;
       }
-      const logged = result.id === undefined ? undefined : { id: result.id, total: count };
-      // crud-guard: allow-unconfirmed — Undo of the collection just logged; a tombstone the owner can restore
-      const takeBack = logged === undefined ? undefined : () => remove(logged, false);
+      const held = "kept" in result ? result.kept : undefined;
+      const logged = { id, total: count };
       show({
-        message: `Logged ${eggs(count)}.`,
-        ...(takeBack === undefined ? {} : { action: { label: "Undo", onAct: takeBack } }),
+        message: `Logged ${eggs(count)}.${held === undefined ? "" : ` ${KEPT_NOTE}`}`,
+        action: {
+          label: "Undo",
+          onAct: () => {
+            // One that never left this screen is dropped from the list.
+            if (held !== undefined && takeBack(held)) {
+              show({ message: `Removed ${eggs(count)}.` });
+              return;
+            }
+            // crud-guard: allow-unconfirmed — Undo of the collection just logged; a tombstone the owner can restore
+            remove(logged, false);
+          },
+        },
       });
       setCount(0);
       if (returnTo === "hive") closeHiveFrame();
@@ -133,7 +185,7 @@ export function EggsBoardScreen({
    */
   function remove(collection: Collection, undoable: boolean) {
     // crud-guard: allow-unconfirmed — a tombstone: the toast offers Undo and the owner can restore it from Trash
-    void removeKioskEggs({ id: collection.id })
+    void send("eggs-off", { id: collection.id }, { [collection.id]: false })
       .catch(unreachable)
       .then(async (result) => {
         if (!result.ok) {
@@ -141,7 +193,7 @@ export function EggsBoardScreen({
           return;
         }
         show({
-          message: `Removed ${eggs(collection.total)}.`,
+          message: `Removed ${eggs(collection.total)}.${"kept" in result ? ` ${KEPT_NOTE}` : ""}`,
           // Removed from the list by mistake: the same count goes back on.
           ...(undoable ? { action: { label: "Undo", onAct: () => logAgain(collection) } } : {}),
         });
@@ -150,9 +202,10 @@ export function EggsBoardScreen({
   }
 
   function logAgain(collection: Collection) {
-    void logKioskEggs({
+    void send("eggs", {
       ...(collection.flockId === undefined ? {} : { flockId: collection.flockId }),
       count: collection.total,
+      id: encodeUlid(Date.now()),
     })
       .catch(unreachable)
       .then(async (result) => {
@@ -160,7 +213,9 @@ export function EggsBoardScreen({
           show({ message: result.error, tone: "danger" });
           return;
         }
-        show({ message: `Logged ${eggs(collection.total)} again.` });
+        show({
+          message: `Logged ${eggs(collection.total)} again.${"kept" in result ? ` ${KEPT_NOTE}` : ""}`,
+        });
         await syncNow();
       });
   }
@@ -248,13 +303,21 @@ export function EggsBoardScreen({
                     <li key={log.id} className="flex items-center justify-between gap-3 pl-4">
                       <span className="text-density text-ink">
                         <span className="font-semibold tabular-nums">{log.total}</span> at {at}
+                        {log.held === undefined ? null : (
+                          <span className="text-muted"> · waiting to send</span>
+                        )}
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          // One that never left this screen is dropped from the list.
+                          if (log.held !== undefined && takeBack(log.held)) {
+                            show({ message: `Removed ${eggs(log.total)}.` });
+                            return;
+                          }
                           // crud-guard: allow-unconfirmed — a tombstone, with Undo on the toast right after
-                          remove(log, true)
-                        }
+                          remove(log, true);
+                        }}
                         className="min-h-16 px-4 text-density font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                       >
                         Remove

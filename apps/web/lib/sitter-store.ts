@@ -2,6 +2,7 @@ import {
   diff,
   encodeUlid,
   isOnFarm,
+  occurrenceId,
   occursOn,
   systemClock,
   taskFromTemplate,
@@ -269,18 +270,34 @@ export async function tickChore(input: TickInput, db: Database = database()): Pr
     if (input.templateId === undefined) {
       return { ok: false, reason: "That chore is not on today's list any more." };
     }
-    if (!done) {
-      // Nothing to un-tick: an occurrence with no row was never finished.
-      return { ok: false, reason: "That chore had not been ticked." };
-    }
-
     const template = await repositoryFor<ChoreTemplate>(db, "choreTemplates").findById(
       input.templateId,
     );
     if (template === undefined || template.propertyId !== propertyId) {
       return { ok: false, reason: "That chore is not on this property." };
     }
-    const farm = onFarmClock(input.timeZone ?? (await farmTimeZone(db, propertyId)), date, at);
+    const timeZone = input.timeZone ?? (await farmTimeZone(db, propertyId));
+    const farm = onFarmClock(timeZone, date, at);
+
+    // The row this template's day already became, if it has one. A tick can
+    // arrive twice (a barn screen sends one it kept with no signal until it is
+    // answered), and a second row for one day is a chore that shows twice.
+    const day = occurrenceId(template.id, farm.day);
+    const claimed = (await repositoryFor<Task>(db, "tasks").list({ propertyId })).find(
+      (task) =>
+        task.templateId === template.id &&
+        task.deletedAt === undefined &&
+        occurrenceId(
+          template.id,
+          timeZone === undefined ? task.dueAt : wallClock(task.dueAt, timeZone),
+        ) === day,
+    );
+    if (claimed !== undefined) return tickChore({ ...input, taskId: claimed.id }, db);
+
+    if (!done) {
+      // Nothing to un-tick: an occurrence with no row was never finished.
+      return { ok: false, reason: "That chore had not been ticked." };
+    }
     // The template has to actually fire on the day being ticked. Without this
     // the day is whatever the request said it was, and a chore could be
     // written onto a date the rule never produced.
@@ -330,6 +347,11 @@ export async function tickChore(input: TickInput, db: Database = database()): Pr
   if (existing === undefined || existing.propertyId !== propertyId) {
     return { ok: false, reason: "That chore is not on this property." };
   }
+
+  // Already done: the first tick's name and time stand. A tick can arrive
+  // twice (a barn screen sends one it kept with no signal until it is
+  // answered, and a lost answer is sent again), and the second one is not news.
+  if (done && existing.completedAt !== undefined) return { ok: true, taskId: input.taskId };
 
   // Named explicitly, both ways. A patch carries the fields that changed, and
   // a key that is merely absent is not a change — dropping them would leave

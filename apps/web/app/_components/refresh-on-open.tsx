@@ -20,7 +20,7 @@ export const PING_TIMEOUT_MS = 5_000;
  * refresh again, and the page reloaded itself many times a second (audit J1).
  * Any answer counts, a refusal included: it is the server that gave it.
  */
-async function serverAnswers(): Promise<boolean> {
+export async function serverAnswers(): Promise<boolean> {
   if (!navigator.onLine) return false;
   try {
     await fetch("/api/ping", { cache: "no-store", signal: AbortSignal.timeout(PING_TIMEOUT_MS) });

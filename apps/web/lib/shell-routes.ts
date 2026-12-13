@@ -135,8 +135,42 @@ export function fillShell(html: string, id: string): string {
   return html.split(SHELL_ID).join(id);
 }
 
+/**
+ * The barn screen's boards (audit J1, for the barn). Each reads the device's
+ * own store but the office board, which is the server's last copy. Pairing is
+ * left out: it is nothing without the server.
+ */
+export const KIOSK_SHELL_ROUTES = [
+  "/kiosk",
+  "/kiosk/calendar",
+  "/kiosk/chores",
+  "/kiosk/eggs",
+  "/kiosk/feed-room",
+  "/kiosk/housesitter",
+  "/kiosk/office",
+  "/kiosk/pen-board",
+  "/kiosk/program-day",
+] as const;
+
+/**
+ * The breeder's pages. Drawn on the server, so what is kept is the last copy,
+ * and each says when it loaded. The link's own landing page is left out: it
+ * only trades the link for a session.
+ */
+export const BREEDER_SHELL_ROUTES = ["/breeder", "/breeder/groups", "/breeder/office"] as const;
+
+/** The surfaces whose screens are kept, by the name the page gives the worker. */
+export const KEPT_SURFACES = ["admin", "kiosk", "breeder"] as const;
+export type KeptSurface = (typeof KEPT_SURFACES)[number];
+
+export function isKeptSurface(value: unknown): value is KeptSurface {
+  return (KEPT_SURFACES as readonly unknown[]).includes(value);
+}
+
 /** Every address the worker fetches and keeps: the fixed screens, then one page per record kind. */
-export function shellsToKeep(): readonly string[] {
+export function shellsToKeep(surface: KeptSurface = "admin"): readonly string[] {
+  if (surface === "kiosk") return KIOSK_SHELL_ROUTES;
+  if (surface === "breeder") return BREEDER_SHELL_ROUTES;
   return [...OWNER_SHELL_ROUTES, ...OWNER_RECORD_PREFIXES.map((prefix) => `${prefix}${SHELL_ID}`)];
 }
 
@@ -158,6 +192,10 @@ export const SERVER_DRAWN_ROUTES = [
 
 export function drawsOnServer(pathname: string): boolean {
   if ((SERVER_DRAWN_ROUTES as readonly string[]).includes(pathname)) return true;
+  // The breeder's pages, and the office board that is one of them on a barn screen.
+  if (pathname === "/kiosk/office" || pathname === "/breeder" || pathname.startsWith("/breeder/")) {
+    return true;
+  }
   // A customer's page: the open asks above its tabs come from the server.
   const customer = "/admin/customers/";
   return pathname.startsWith(customer) && RECORD_ID.test(pathname.slice(customer.length));
@@ -291,8 +329,10 @@ export async function keepShells({
 }
 
 /**
- * Take the owner's kept screens off this device, at sign-out: they were drawn
- * for the person signing out. `keys` and `delete` are a real `Cache`'s own.
+ * Take the kept screens off this device, at sign-out and when a barn screen
+ * is unpaired: they were drawn for whoever is leaving. Every kept surface
+ * goes, since one mark covers them all. `keys` and `delete` are a real
+ * `Cache`'s own.
  */
 export async function forgetShells(cache: {
   keys(): Promise<readonly { readonly url: string }[]>;
@@ -300,7 +340,10 @@ export async function forgetShells(cache: {
 }): Promise<void> {
   for (const request of await cache.keys()) {
     const { pathname } = new URL(request.url);
-    if (pathname === SHELLS_KEPT_MARK || pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (
+      pathname === SHELLS_KEPT_MARK ||
+      KEPT_SURFACES.some((name) => pathname === `/${name}` || pathname.startsWith(`/${name}/`))
+    ) {
       // crud-guard: allow-unconfirmed — a cached copy of a page; every record stays where it is
       await cache.delete(request.url);
     }

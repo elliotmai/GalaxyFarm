@@ -131,7 +131,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                         <SectionStrip />
                         {/* When this page was drawn, for the screens that show the
                           server's copy with no signal (audit J2). */}
-                        <NoSignalNote renderedAt={Date.now()} />
+                        <NoSignalNote renderedAt={Date.now()} asOf />
                         {/* A device that has not pulled the farm yet says so, on
                           every screen, in place of empty lists (audit A14). */}
                         <FirstSyncGate>{children}</FirstSyncGate>

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   pathname: "/admin/business",
   offline: false,
+  lastSyncedAt: undefined as Date | undefined,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -15,7 +16,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/app/_components/sync-provider", () => ({
-  useSyncStatus: () => ({ offline: state.offline }),
+  useSyncStatus: () => ({ offline: state.offline, lastSyncedAt: state.lastSyncedAt }),
 }));
 
 const { NoSignalNote } = await import("../app/(admin)/_components/no-signal-note.js");
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 9, 29, 9, 45));
   state.pathname = "/admin/business";
   state.offline = false;
+  state.lastSyncedAt = undefined;
 });
 
 afterEach(() => {
@@ -43,6 +45,23 @@ describe("the no-signal note", () => {
     state.pathname = "/admin/animals";
     state.offline = true;
     render(<NoSignalNote renderedAt={LOADED} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says how old the device's records are, where asked, on a page drawn from the device", () => {
+    state.pathname = "/admin/pets";
+    state.offline = true;
+    state.lastSyncedAt = new Date(2026, 9, 29, 6, 10);
+    render(<NoSignalNote renderedAt={LOADED} asOf />);
+    expect(screen.getByRole("status").textContent).toBe(
+      "No signal. Records on this device as of 6:10 AM. Changes are kept and sent later.",
+    );
+  });
+
+  it("says nothing about a device that has never synced", () => {
+    state.pathname = "/admin/pets";
+    state.offline = true;
+    render(<NoSignalNote renderedAt={LOADED} asOf />);
     expect(screen.queryByRole("status")).toBeNull();
   });
 

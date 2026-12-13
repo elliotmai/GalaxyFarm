@@ -30,7 +30,7 @@ import {
   KioskHeader,
   KioskQuiet,
 } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
-import { moveKioskAnimal } from "@/app/(kiosk)/kiosk/_actions";
+import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_components/kept-taps";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
@@ -61,6 +61,19 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
   const [moving, setMoving] = useState<Animal | undefined>();
   /** Where each tapped animal is drawn until the store agrees. */
   const [moved, setMoved] = useState<ReadonlyMap<Ulid, Ulid>>(new Map());
+  const { kept, send } = useKeptTaps();
+  /**
+   * Where each animal is drawn: a move still waiting to send (no signal), then
+   * anything tapped since. A screen that restarts keeps the first.
+   */
+  const drawn = useMemo(() => {
+    const next = new Map<Ulid, Ulid>();
+    for (const [id, to] of keptShows(kept, "move")) {
+      if (typeof to === "string") next.set(id as Ulid, to as Ulid);
+    }
+    for (const [id, to] of moved) next.set(id, to);
+    return next;
+  }, [kept, moved]);
 
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const { records: zones, loading: zonesLoading } = useRecords<Zone>("zones", query);
@@ -121,8 +134,8 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
     .map(({ zone, occupants }) => ({
       zone,
       occupants: [
-        ...occupants.filter((animal) => (moved.get(animal.id) ?? zone.id) === zone.id),
-        ...[...moved]
+        ...occupants.filter((animal) => (drawn.get(animal.id) ?? zone.id) === zone.id),
+        ...[...drawn]
           .filter(([id, to]) => to === zone.id && !occupants.some((animal) => animal.id === id))
           .map(([id]) => animalsById.get(id))
           .filter((animal): animal is Animal => animal !== undefined),
@@ -143,7 +156,11 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
     });
 
     startTransition(async () => {
-      const result = await moveKioskAnimal({ animalId: animal.id, zoneId: to.id });
+      const result = await send(
+        "move",
+        { animalId: animal.id, zoneId: to.id },
+        { [animal.id]: to.id },
+      );
       if (!result.ok) {
         // Put her back where the store has her, and say why.
         setMoved((current) => {
@@ -153,6 +170,11 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
           return next;
         });
         show({ message: `${label(animal)} was not moved. ${result.error}`, tone: "danger" });
+        return;
+      }
+      // Kept with no signal: said under the move's own toast, which keeps its Undo.
+      if ("kept" in result) {
+        show({ message: KEPT_NOTE });
         return;
       }
       // The action wrote to Postgres, not to this device's store (spec §4.3):

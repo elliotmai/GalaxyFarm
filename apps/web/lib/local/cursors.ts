@@ -91,6 +91,33 @@ export function saveCursors(
 }
 
 const CAUGHT_UP_KEY = "galaxy-farm:caught-up";
+const LAST_SYNCED_KEY = "galaxy-farm:last-synced";
+
+/**
+ * When this device last finished a sync, kept across a restart so a screen
+ * opened with no signal can say how old its records are (X-R12, PETS-R24).
+ */
+export function loadLastSynced(
+  storage: Storage | undefined = globalThis.localStorage,
+): Date | undefined {
+  try {
+    const at = Number(storage?.getItem(LAST_SYNCED_KEY) ?? Number.NaN);
+    return Number.isFinite(at) && at > 0 ? new Date(at) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveLastSynced(
+  at: Date,
+  storage: Storage | undefined = globalThis.localStorage,
+): void {
+  try {
+    storage?.setItem(LAST_SYNCED_KEY, String(at.getTime()));
+  } catch {
+    // The cost is no "as of" time after a restart with no signal.
+  }
+}
 
 /**
  * Whether this device has ever finished a pull.

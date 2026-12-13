@@ -14,8 +14,10 @@ import type { ReactNode } from "react";
 import {
   loadCaughtUp,
   loadCursors,
+  loadLastSynced,
   saveCaughtUp,
   saveCursors,
+  saveLastSynced,
   verifyCursors,
 } from "@/lib/local/cursors";
 import { localStore, type LocalStore } from "@/lib/local/store";
@@ -199,7 +201,10 @@ export function SyncProvider({
   const [syncing, setSyncing] = useState(false);
   const [offline, setOffline] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
-  const [lastSyncedAt, setLastSyncedAt] = useState<Date | undefined>();
+  // Read back at once: with no signal it is the only word on how old the records are.
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | undefined>(() =>
+    store === undefined ? undefined : loadLastSynced(),
+  );
   const [pending, setPending] = useState(0);
   const [stuck, setStuck] = useState(0);
   // Read during the first render like the store: a returning device must not
@@ -299,7 +304,9 @@ export function SyncProvider({
         if (outcome.problem !== undefined) refusals.current += 1;
         else if (!outcome.offline) refusals.current = 0;
         if (!outcome.offline && outcome.problem === undefined) {
-          setLastSyncedAt(new Date());
+          const synced = new Date();
+          setLastSyncedAt(synced);
+          saveLastSynced(synced);
           saveCursors(store.engine.cursorState());
           if (outcome.more !== true) {
             setCaughtUp(true);
