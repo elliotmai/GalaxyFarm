@@ -1317,7 +1317,7 @@ function ShowBox({
   function change(next: PackingLine[]): Promise<boolean> {
     setLines(next);
     const done = queue.current.then(async () => {
-      const saved = await onChange(next);
+      const saved = await onChange(next).catch(() => false);
       if (saved) confirmed.current = next;
       // Only undo when nothing newer was ticked since; a later change carries its own save.
       else setLines((current) => (current === next ? confirmed.current : current));
@@ -1325,6 +1325,11 @@ function ShowBox({
     });
     queue.current = done;
     return done;
+  }
+
+  // Closing waits for the last save, so a box reopened at once starts from it.
+  function close() {
+    void queue.current.finally(onClose);
   }
 
   function add() {
@@ -1342,8 +1347,8 @@ function ShowBox({
       title={`Show box · ${entry.showName}`}
       description={`${packed} of ${of} packed`}
       placement="side"
-      onClose={onClose}
-      footer={<Button onClick={onClose}>Done</Button>}
+      onClose={close}
+      footer={<Button onClick={close}>Done</Button>}
     >
       <ul className="flex flex-col divide-y divide-rule">
         {lines.map((line, index) => (
