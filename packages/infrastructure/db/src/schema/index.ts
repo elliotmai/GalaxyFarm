@@ -696,6 +696,16 @@ export const showEntries = pgTable(
     approved: boolean("approved"),
     notes: text("notes"),
     result: text("result"),
+    /** Entry details and results, typed in by hand (0078). */
+    entriesCloseOn: timestamp("entries_close_on", { withTimezone: true, mode: "date" }),
+    entryFee: jsonb("entry_fee").$type<{ cents: number }>(),
+    showClass: text("show_class"),
+    enteredBy: text("entered_by"),
+    placing: integer("placing"),
+    entrants: integer("entrants"),
+    premium: jsonb("premium").$type<{ cents: number }>(),
+    judgeRemarks: text("judge_remarks"),
+    packing: jsonb("packing").$type<{ item: string; packed: boolean }[]>(),
   },
   baseIndexes("show_entries"),
 );

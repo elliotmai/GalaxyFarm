@@ -186,8 +186,16 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
               >
                 <span className="flex flex-col">
                   <span className="font-semibold text-ink">{entry.name}</span>
-                  {entry.result === undefined ? null : (
-                    <span className="text-density text-ink">{entry.result}</span>
+                  {entry.showClass === undefined ? null : (
+                    <span className="text-sm text-muted">{entry.showClass}</span>
+                  )}
+                  {entry.result === undefined && entry.placing === undefined ? null : (
+                    <span className="text-density text-ink">
+                      {[entry.result, entry.placing].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
+                  {entry.judgeRemarks === undefined ? null : (
+                    <span className="text-density text-ink">The judge: {entry.judgeRemarks}</span>
                   )}
                   {entry.location === undefined ? null : (
                     <span className="text-sm text-muted">{entry.location}</span>

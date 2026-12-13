@@ -45,11 +45,16 @@ import {
 import {
   BARN_PARTS,
   BARN_PART_LABELS,
+  packedCount,
+  placingWords,
   programEnrollmentSchema,
+  SHOW_BOX_START,
   showEntrySchema,
   trainingLogSchema,
   type Milestone,
   type ProgramEnrollment,
+  type PackingLine,
+  type ShowEnteredBy,
   type ShowEntry,
   type TrainingLog,
 } from "@galaxy-farm/module-business";
@@ -153,6 +158,8 @@ export function CalfScreen({
   const [noting, setNoting] = useState(false);
   const [addingShow, setAddingShow] = useState(false);
   const [resultFor, setResultFor] = useState<ShowEntry | undefined>();
+  // The show whose box is open, by id, so a tick shows the saved list.
+  const [packingFor, setPackingFor] = useState<Ulid | undefined>();
 
   const today = useMemo(() => new Date(), []);
   const calf = useMemo(
@@ -693,14 +700,46 @@ export function CalfScreen({
                           entry.state === undefined ? undefined : stateName(entry.state),
                         )}
                       </span>
-                      {entry.result === undefined ? null : (
-                        <span className="text-density text-ink">{entry.result}</span>
+                      {entry.showClass === undefined &&
+                      entry.entriesCloseOn === undefined &&
+                      entry.entryFee === undefined ? null : (
+                        <span className="text-sm text-muted">
+                          {facts(
+                            entry.showClass,
+                            entry.entriesCloseOn === undefined
+                              ? undefined
+                              : `entries close ${shortDay(entry.entriesCloseOn)}`,
+                            entry.entryFee === undefined
+                              ? undefined
+                              : `fee $${centsValue(entry.entryFee)}`,
+                            entry.enteredBy === "owner" ? "her owner enters her" : undefined,
+                          )}
+                        </span>
+                      )}
+                      {entry.result === undefined && entry.placing === undefined ? null : (
+                        <span className="text-density text-ink">
+                          {[entry.result, placingWords(entry)].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                      {entry.judgeRemarks === undefined ? null : (
+                        <span className="text-density text-ink">
+                          The judge: {entry.judgeRemarks}
+                        </span>
                       )}
                       <ShowPapers gaps={papersFor(entry)} animalId={enrollment.animalId} />
                     </span>
-                    <Button variant="ghost" onClick={() => setResultFor(entry)}>
-                      {entry.result === undefined ? "Add how she did" : "Change"}
-                    </Button>
+                    <span className="flex flex-wrap gap-2">
+                      <Button variant="ghost" onClick={() => setPackingFor(entry.id)}>
+                        {entry.packing === undefined || entry.packing.length === 0
+                          ? "Show box"
+                          : `Show box ${packedCount(entry).packed} of ${packedCount(entry).of}`}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setResultFor(entry)}>
+                        {entry.result === undefined && entry.placing === undefined
+                          ? "Add how she did"
+                          : "Change"}
+                      </Button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -777,9 +816,24 @@ export function CalfScreen({
         />
       ) : null}
 
+      {(() => {
+        const entry = shows.find((candidate) => candidate.id === packingFor);
+        return entry === undefined ? null : (
+          <ShowBox
+            entry={entry}
+            onClose={() => setPackingFor(undefined)}
+            onChange={async (packing) => {
+              const saved = await showMutations.update(entry.id, { packing });
+              if (!saved.ok) show({ message: "The show box could not be saved.", tone: "danger" });
+            }}
+          />
+        );
+      })()}
+
       {addingShow || resultFor !== undefined ? (
         <ShowForm
           initial={resultFor}
+          ours={calf.ours}
           homeState={farm?.state}
           onClose={() => {
             setAddingShow(false);
@@ -788,7 +842,12 @@ export function CalfScreen({
           onSave={async (values) => {
             const result =
               resultFor === undefined
-                ? await showMutations.create({ enrollmentId, requestUsToShow: false, ...values })
+                ? await showMutations.create({
+                    enrollmentId,
+                    requestUsToShow: false,
+                    packing: SHOW_BOX_START.map((item) => ({ item, packed: false })),
+                    ...values,
+                  })
                 : await showMutations.update(resultFor.id, values);
             if (!result.ok) return "That show could not be saved.";
             setAddingShow(false);
@@ -966,8 +1025,47 @@ function ShowPapers({
   );
 }
 
+type ShowValues = Pick<
+  ShowEntry,
+  | "showName"
+  | "showDate"
+  | "location"
+  | "state"
+  | "result"
+  | "showClass"
+  | "entriesCloseOn"
+  | "entryFee"
+  | "enteredBy"
+  | "placing"
+  | "entrants"
+  | "premium"
+  | "judgeRemarks"
+>;
+
+/** Money as dollars in a box: "35" for 3,500 cents, blank for none. */
+function centsValue(money: { readonly cents: number } | undefined): string {
+  return money === undefined ? "" : (money.cents / 100).toFixed(2).replace(/\.00$/, "");
+}
+
+/** "35" or "$35.50" as money; blank is none, anything else is a mistake. */
+function moneyOf(value: string): { cents: number } | undefined | "bad" {
+  const trimmed = value.trim().replace(/^\$/, "").replace(/,/g, "");
+  if (trimmed === "") return undefined;
+  const dollars = Number(trimmed);
+  if (!Number.isFinite(dollars) || dollars < 0) return "bad";
+  return { cents: Math.round(dollars * 100) };
+}
+
+/** A whole number above zero; blank is none. */
+function wholeOf(value: string): number | undefined | "bad" {
+  if (value.trim() === "") return undefined;
+  const n = Number(value.trim());
+  return Number.isInteger(n) && n >= 1 && n <= 999 ? n : "bad";
+}
+
 function ShowForm({
   initial,
+  ours,
   homeState,
   onSave,
   onClose,
@@ -975,11 +1073,19 @@ function ShowForm({
   readonly initial?: ShowEntry | undefined;
   /** The farm's own state: where a new show is assumed to be until told. */
   readonly homeState: UsState | undefined;
-  readonly onSave: (
-    values: Pick<ShowEntry, "showName" | "showDate" | "location" | "state" | "result">,
-  ) => Promise<string | undefined>;
+  /** One of ours: the farm entered her, so who entered her is not asked. */
+  readonly ours: boolean;
+  readonly onSave: (values: ShowValues) => Promise<string | undefined>;
   readonly onClose: () => void;
 }) {
+  const [showClass, setShowClass] = useState(initial?.showClass ?? "");
+  const [closes, setCloses] = useState(dateValue(initial?.entriesCloseOn));
+  const [fee, setFee] = useState(centsValue(initial?.entryFee));
+  const [enteredBy, setEnteredBy] = useState<string>(initial?.enteredBy ?? "farm");
+  const [placing, setPlacing] = useState(initial?.placing?.toString() ?? "");
+  const [entrants, setEntrants] = useState(initial?.entrants?.toString() ?? "");
+  const [premium, setPremium] = useState(centsValue(initial?.premium));
+  const [remarks, setRemarks] = useState(initial?.judgeRemarks ?? "");
   const [name, setName] = useState(initial?.showName ?? "");
   const [day, setDay] = useState(dateValue(initial?.showDate));
   const [location, setLocation] = useState(initial?.location ?? "");
@@ -994,6 +1100,17 @@ function ShowForm({
     const showDate = fromDateValue(day);
     if (name.trim() === "") return setError("Name the show.");
     if (showDate === undefined) return setError("Pick the day of the show.");
+    const entryFee = moneyOf(fee);
+    if (entryFee === "bad") return setError("Write the entry fee in dollars, like 35.");
+    const prize = moneyOf(premium);
+    if (prize === "bad") return setError("Write the premium in dollars, like 25.");
+    const place = wholeOf(placing);
+    const of = wholeOf(entrants);
+    if (place === "bad" || of === "bad")
+      return setError("A placing and a class size are whole numbers.");
+    if (place !== undefined && of !== undefined && place > of) {
+      return setError(`She cannot place ${place} in a class of ${of}.`);
+    }
     setBusy(true);
     const failure = await onSave({
       showName: name.trim(),
@@ -1001,6 +1118,14 @@ function ShowForm({
       location: location.trim() === "" ? undefined : location.trim(),
       state: state === "" ? undefined : (state as UsState),
       result: result.trim() === "" ? undefined : result.trim(),
+      showClass: showClass.trim() === "" ? undefined : showClass.trim(),
+      entriesCloseOn: fromDateValue(closes),
+      entryFee,
+      enteredBy: ours ? "farm" : (enteredBy as ShowEnteredBy),
+      placing: place,
+      entrants: of,
+      premium: prize,
+      judgeRemarks: remarks.trim() === "" ? undefined : remarks.trim(),
     });
     setBusy(false);
     if (failure !== undefined) setError(failure);
@@ -1057,19 +1182,153 @@ function ShowForm({
           options={STATE_OPTIONS}
         />
         <TextInput
-          label="How she did"
-          value={result}
-          onChange={(event) => setResult(event.target.value)}
-          placeholder="Reserve champion heifer, 3rd of 11"
-          hint="Leave blank until the show is over."
-          maxLength={200}
+          label="Class"
+          value={showClass}
+          onChange={(event) => setShowClass(event.target.value)}
+          placeholder="Junior heifer"
+          maxLength={120}
         />
+        <div className="grid grid-cols-2 gap-3">
+          <TextInput
+            label="Entries close"
+            type="date"
+            value={closes}
+            onChange={(event) => setCloses(event.target.value)}
+          />
+          <TextInput
+            label="Entry fee ($)"
+            inputMode="decimal"
+            value={fee}
+            onChange={(event) => setFee(event.target.value)}
+          />
+        </div>
+        {ours ? null : (
+          <Select
+            label="Who enters her"
+            value={enteredBy}
+            onChange={(event) => setEnteredBy(event.target.value)}
+            options={[
+              { value: "farm", label: "We do" },
+              { value: "owner", label: "Her owner does" },
+            ]}
+          />
+        )}
+        <fieldset className="flex flex-col gap-3 border-t border-rule pt-3">
+          <legend className="text-density font-semibold text-ink">How she did</legend>
+          <p className="text-sm text-muted">Leave blank until the show is over. Owners see it.</p>
+          <TextInput
+            label="Award"
+            value={result}
+            onChange={(event) => setResult(event.target.value)}
+            placeholder="Reserve champion heifer"
+            maxLength={200}
+          />
+          <div className="grid grid-cols-3 gap-3">
+            <TextInput
+              label="Placed"
+              inputMode="numeric"
+              value={placing}
+              onChange={(event) => setPlacing(event.target.value)}
+            />
+            <TextInput
+              label="Out of"
+              inputMode="numeric"
+              value={entrants}
+              onChange={(event) => setEntrants(event.target.value)}
+            />
+            <TextInput
+              label="Premium ($)"
+              inputMode="decimal"
+              value={premium}
+              onChange={(event) => setPremium(event.target.value)}
+            />
+          </div>
+          <TextArea
+            label="What the judge said"
+            value={remarks}
+            onChange={(event) => setRemarks(event.target.value)}
+            maxLength={2000}
+          />
+        </fieldset>
         {error === undefined ? null : (
           <p role="alert" className="text-density font-semibold text-danger">
             {error}
           </p>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/**
+ * The show box: what to pack for one show, a tick a line, saved as it is
+ * ticked. A line can be added; an empty box starts from the farm's list.
+ */
+function ShowBox({
+  entry,
+  onChange,
+  onClose,
+}: {
+  readonly entry: ShowEntry;
+  readonly onChange: (packing: PackingLine[]) => Promise<void>;
+  readonly onClose: () => void;
+}) {
+  const lines: PackingLine[] =
+    entry.packing === undefined || entry.packing.length === 0
+      ? SHOW_BOX_START.map((item) => ({ item, packed: false }))
+      : [...entry.packing];
+  const [adding, setAdding] = useState("");
+  const { packed, of } = packedCount({ packing: lines });
+
+  function add() {
+    const item = adding.trim();
+    if (item === "" || lines.some((line) => line.item.toLowerCase() === item.toLowerCase())) return;
+    setAdding("");
+    void onChange([...lines, { item, packed: false }]);
+  }
+
+  return (
+    <Modal
+      title={`Show box · ${entry.showName}`}
+      description={`${packed} of ${of} packed`}
+      placement="side"
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Done</Button>}
+    >
+      <ul className="flex flex-col divide-y divide-rule">
+        {lines.map((line, index) => (
+          <li key={line.item} className="py-1">
+            <Checkbox
+              label={line.item}
+              checked={line.packed}
+              onChange={(event) =>
+                void onChange(
+                  lines.map((other, at) =>
+                    at === index ? { ...other, packed: event.target.checked } : other,
+                  ),
+                )
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <TextInput
+          label="Add to the box"
+          value={adding}
+          onChange={(event) => setAdding(event.target.value)}
+          maxLength={80}
+        />
+        <Button type="submit" disabled={adding.trim() === ""} why="Write what to add first.">
+          Add
+        </Button>
+      </form>
     </Modal>
   );
 }

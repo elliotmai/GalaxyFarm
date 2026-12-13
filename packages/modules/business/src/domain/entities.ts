@@ -308,21 +308,111 @@ export interface ShowEntry extends BaseRecord {
   readonly requestUsToShow: boolean;
   readonly approved?: boolean | undefined;
   readonly notes?: string | undefined;
-  /** How it went: "Reserve champion heifer", "3rd of 11". Owners see it. */
+  /** How it went: "Reserve champion heifer". Owners see it. */
   readonly result?: string | undefined;
+  /** The day entries close (SHOW-R1). */
+  readonly entriesCloseOn?: Date | undefined;
+  readonly entryFee?: Money | undefined;
+  /** The class she shows in: "Maine-Anjou heifer, junior". */
+  readonly showClass?: string | undefined;
+  /** Who entered her: the farm or the calf's owner (Q23). */
+  readonly enteredBy?: ShowEnteredBy | undefined;
+  /** Where she placed in her class, and out of how many (SHOW-R11). */
+  readonly placing?: number | undefined;
+  readonly entrants?: number | undefined;
+  readonly premium?: Money | undefined;
+  readonly judgeRemarks?: string | undefined;
+  /** The show box: what to pack, ticked as it goes in. */
+  readonly packing?: readonly PackingLine[] | undefined;
 }
 
-export const showEntrySchema = baseRecordSchema.extend({
-  enrollmentId: ulidSchema,
-  showName: z.string().min(1).max(160),
-  showDate: z.coerce.date(),
-  location: z.string().max(200).optional(),
-  state: usStateSchema.optional(),
-  requestUsToShow: z.boolean(),
-  approved: z.boolean().optional(),
-  notes: z.string().max(2000).optional(),
-  result: z.string().max(200).optional(),
-}) as unknown as z.ZodType<ShowEntry>;
+export const SHOW_ENTERED_BY = ["farm", "owner"] as const;
+export type ShowEnteredBy = (typeof SHOW_ENTERED_BY)[number];
+
+export interface PackingLine {
+  readonly item: string;
+  readonly packed: boolean;
+}
+
+/**
+ * The show box a new list starts from: what goes to a cattle show from here.
+ * Lines can be taken off or added on the entry; this is only the start.
+ */
+export const SHOW_BOX_START: readonly string[] = [
+  "Show halter",
+  "Rope halter",
+  "Show stick",
+  "Combs and brushes",
+  "Blower and cord",
+  "Adhesive and spray",
+  "Clippers",
+  "Feed and pan",
+  "Water bucket",
+  "Hay",
+  "Bedding",
+  "Health paper",
+  "Registration papers",
+  "Show clothes",
+];
+
+/** "3rd of 11 · $25.00 premium", or undefined when no placing is in. */
+export function placingWords(
+  entry: Pick<ShowEntry, "placing" | "entrants" | "premium">,
+): string | undefined {
+  if (entry.placing === undefined) return undefined;
+  const place = `${entry.placing}${ordinalSuffix(entry.placing)}`;
+  const of = entry.entrants === undefined ? place : `${place} of ${entry.entrants}`;
+  return entry.premium === undefined || entry.premium.cents === 0
+    ? of
+    : `${of} · $${(entry.premium.cents / 100).toFixed(2)} premium`;
+}
+
+function ordinalSuffix(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return "th";
+  return n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+}
+
+/** How much of the show box is in: { packed, of }. */
+export function packedCount(entry: Pick<ShowEntry, "packing">): {
+  readonly packed: number;
+  readonly of: number;
+} {
+  const lines = entry.packing ?? [];
+  return { packed: lines.filter((line) => line.packed).length, of: lines.length };
+}
+
+export const showEntrySchema = baseRecordSchema
+  .extend({
+    enrollmentId: ulidSchema,
+    showName: z.string().min(1).max(160),
+    showDate: z.coerce.date(),
+    location: z.string().max(200).optional(),
+    state: usStateSchema.optional(),
+    requestUsToShow: z.boolean(),
+    approved: z.boolean().optional(),
+    notes: z.string().max(2000).optional(),
+    result: z.string().max(200).optional(),
+    entriesCloseOn: z.coerce.date().optional(),
+    entryFee: moneySchema.optional(),
+    showClass: z.string().max(120).optional(),
+    enteredBy: z.enum(["farm", "owner"]).optional(),
+    placing: z.number().int().min(1, "A placing is 1st or lower").max(999).optional(),
+    entrants: z.number().int().min(1).max(999).optional(),
+    premium: moneySchema.optional(),
+    judgeRemarks: z.string().max(2000).optional(),
+    packing: z
+      .array(z.object({ item: z.string().min(1).max(80), packed: z.boolean() }))
+      .max(60)
+      .optional(),
+  })
+  .refine(
+    (entry) =>
+      entry.placing === undefined ||
+      entry.entrants === undefined ||
+      entry.placing <= entry.entrants,
+    { message: "She cannot place below the number in her class", path: ["placing"] },
+  ) as unknown as z.ZodType<ShowEntry>;
 
 export interface LiabilityForm extends BaseRecord {
   readonly version: number;

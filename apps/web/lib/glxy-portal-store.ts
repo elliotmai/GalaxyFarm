@@ -12,6 +12,7 @@ import {
 import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   milestoneStateOf,
+  placingWords,
   runningBill,
   type Milestone,
   type ProgramEnrollment,
@@ -49,6 +50,10 @@ export interface OwnerShow {
   readonly on: Date;
   readonly location?: string | undefined;
   readonly result?: string | undefined;
+  /** Her class, where she placed and what the judge said (SHOW-R11). */
+  readonly showClass?: string | undefined;
+  readonly placing?: string | undefined;
+  readonly judgeRemarks?: string | undefined;
 }
 
 export interface OwnerShowCalf {
@@ -177,6 +182,9 @@ export async function ownerShowCalves(
             on: entry.showDate,
             location: entry.location,
             result: entry.result,
+            showClass: entry.showClass,
+            placing: placingWords(entry),
+            judgeRemarks: entry.judgeRemarks,
           })),
         photos: signed.filter((photo) => photo !== undefined),
         bill: runningBill(enrollment, now),
