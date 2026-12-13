@@ -170,7 +170,7 @@ describe("SectionStrip", () => {
       within(strips[0]!)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Today", "Beds", "Seeds", "Pantry", "Layout"]);
+    ).toEqual(["Today", "Plantings", "Seeds", "Harvest", "Layout"]);
   });
 
   it("lights the tab that is open, and only that one", () => {

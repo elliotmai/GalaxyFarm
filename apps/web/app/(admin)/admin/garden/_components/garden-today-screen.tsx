@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
@@ -25,13 +24,6 @@ import { useRecords } from "@/lib/local/use-records";
  * section that holds it: a planting or a sowing hands over by address, the
  * plan by its tab.
  */
-const ELSEWHERE = [
-  { href: "/admin/garden/plantings", label: "Beds" },
-  { href: "/admin/garden/seeds", label: "Seeds" },
-  { href: "/admin/garden/harvest", label: "Pantry" },
-  { href: "/admin/garden/layout", label: "Layout" },
-] as const;
-
 export function GardenTodayScreen({
   propertyId,
   actorId,
@@ -60,7 +52,7 @@ export function GardenTodayScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Places" title="Garden today" subtitle={`${inGround} in the ground`} />
+      <PageHeader eyebrow="Garden" title="Today" subtitle={`${inGround} in the ground`} />
 
       <UpNextPanel
         planned={planned}
@@ -89,18 +81,6 @@ export function GardenTodayScreen({
           </p>
         )}
       </Section>
-
-      <nav aria-label="Elsewhere in the garden" className="flex flex-wrap gap-2">
-        {ELSEWHERE.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="inline-flex min-h-target items-center rounded-full border border-rule bg-panel px-3 text-sm font-semibold text-ink hover:border-action"
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
     </PageBody>
   );
 }

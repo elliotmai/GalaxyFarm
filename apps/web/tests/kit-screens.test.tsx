@@ -86,8 +86,9 @@ describe("The fleet", () => {
     const user = userEvent.setup();
     wrap(<FleetScreen propertyId={PROPERTY} actorId={ACTOR} />);
 
-    // The header's button and the phone's floating one; either opens the panel.
-    await user.click(screen.getAllByRole("button", { name: /Add machine/ })[0] as HTMLElement);
+    // An empty fleet has one add button, in its empty state (audit C11).
+    expect(screen.queryByRole("button", { name: /^Add machine/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Add the first machine" }));
     const panel = screen.getByRole("dialog", { name: "Add machine" });
     await user.type(within(panel).getByLabelText(/^Name/), "Gooseneck trailer");
     await user.click(within(panel).getByRole("button", { name: "Add machine" }));
@@ -340,7 +341,7 @@ describe("The feed shed", () => {
     window.history.replaceState(null, "", "/admin/feed#view=shed");
     wrap(<FeedScreen propertyId={PROPERTY} actorId={ACTOR} />);
 
-    await user.click(screen.getAllByRole("button", { name: /Put feed in/ })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: /Feed came/ })[0] as HTMLElement);
     const panel = screen.getByRole("dialog", { name: "Record a purchase" });
     await user.selectOptions(within(panel).getByLabelText(/^Feed/), hay);
     await user.type(within(panel).getByLabelText(/^Quantity/), "12");

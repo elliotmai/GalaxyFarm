@@ -197,14 +197,17 @@ export function CattleCandidatesScreen({
             ...(passed === 0 ? [] : [`${passed} passed`]),
           ].join(" · ")}
           actions={
-            // A wrapper hides it on a phone: the button's own `inline-flex`
-            // would win over a `hidden` passed to it.
-            <span className="block">
-              <Button variant="primary" onClick={() => setAdding(true)}>
-                <PlusIcon />
-                Add candidate
-              </Button>
-            </span>
+            // An empty list's own empty state has the one add button.
+            candidates.length === 0 ? null : (
+              // A wrapper hides it on a phone: the button's own `inline-flex`
+              // would win over a `hidden` passed to it.
+              <span className="block">
+                <Button variant="primary" onClick={() => setAdding(true)}>
+                  <PlusIcon />
+                  Add candidate
+                </Button>
+              </span>
+            )
           }
         />
 

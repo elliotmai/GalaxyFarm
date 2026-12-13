@@ -99,9 +99,9 @@ export function MergeAncestors({
     const confirmed = await confirmDelete({
       tier: "typed",
       recordName: drop.name,
-      entity: "ancestor",
+      entity: "pedigree",
       dependents: plan.repoint.map((reference) => ({
-        entity: reference.kind === "profile" ? "animal" : "ancestor",
+        entity: reference.kind === "profile" ? "animal" : "pedigree",
         label: reference.label,
         // "detached" is the closest of the two the dialog knows: each of these
         // loses its reference to the record being dropped. It gains one to the
@@ -155,7 +155,7 @@ export function MergeAncestors({
         label="The other record for this animal"
         hint="Type a name or a registration number. The one you pick is the one that gets deleted."
         value={chosen}
-        placeholder="Search the ancestors"
+        placeholder="Search the pedigrees"
         options={others.map((entry) => {
           const papers = allRegistrations(entry)
             .map((registration) => `${registration.association} ${registration.regNumber}`)

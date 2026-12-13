@@ -199,7 +199,7 @@ export function UpNextPanel({
         detail={
           frost === undefined
             ? "Set your growing zone or frost dates in Settings → Farm, and add crops to the season plan — the dates come from them."
-            : "Jot down what you would like to grow under What to grow, then Plan my garden on the Plan tab works out when and where."
+            : "Jot down what you would like to grow under Garden → Seeds, then Plan my garden on the Plan tab works out when and where."
         }
       />
     );

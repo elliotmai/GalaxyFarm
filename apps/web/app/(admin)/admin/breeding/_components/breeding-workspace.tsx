@@ -64,11 +64,10 @@ import { breedingSire, parseSire, sireValue, type SireLookup } from "@/lib/sires
 
 const LINK = "text-sm font-medium text-action underline underline-offset-4";
 
+// The tank is the one place this page needs that is not a Cattle tab
+// already; the others are in the strip above (audit C10).
 const LINKS: readonly { href: string; label: string }[] = [
-  { href: "/admin/cattle/ancestors", label: "Pedigrees" },
   { href: "/admin/cattle/supplies", label: "Semen tank" },
-  { href: "/admin/cattle/catalog", label: "Breed registry" },
-  { href: "/admin/cattle/roadmap", label: "Genetic goals" },
 ];
 
 /** The picker value a plan's sire reads back as — the straw, if it named one. */

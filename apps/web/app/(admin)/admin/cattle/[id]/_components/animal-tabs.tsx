@@ -442,7 +442,7 @@ export function Pedigree({
         {!hasParents || tree === undefined ? (
           <EmptyState
             title="No pedigree recorded"
-            detail="Set the sire and dam, and everything above them follows from the ancestors on file."
+            detail="Set the sire and dam, and everything above them follows from the pedigrees on file."
             action={
               <Button variant="primary" aria-haspopup="dialog" onClick={() => setEditing(true)}>
                 Set sire and dam

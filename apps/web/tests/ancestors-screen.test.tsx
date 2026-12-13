@@ -147,13 +147,13 @@ describe("The ancestors list", () => {
     expect(screen.getByRole("dialog", { name: "ZNT Montego Bay" })).toBeTruthy();
   });
 
-  it("adds an ancestor in a side panel", async () => {
+  it("adds a pedigree in a side panel, one word on the tab, the button and the panel", async () => {
     const user = userEvent.setup();
     view();
 
-    await user.click(screen.getAllByRole("button", { name: "Add ancestor" })[0] as HTMLElement);
+    await user.click(screen.getAllByRole("button", { name: "Add pedigree" })[0] as HTMLElement);
 
-    const panel = screen.getByRole("dialog", { name: "New ancestor" });
-    expect(within(panel).getByRole("button", { name: "Add ancestor" })).toBeTruthy();
+    const panel = screen.getByRole("dialog", { name: "New pedigree" });
+    expect(within(panel).getByRole("button", { name: "Add pedigree" })).toBeTruthy();
   });
 });

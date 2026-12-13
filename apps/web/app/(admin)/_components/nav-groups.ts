@@ -268,9 +268,9 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/garden": [
     { href: "/admin/garden", label: "Today" },
     // `owns`: a bed's own page sits under Beds, so its way up reads "Beds".
-    { href: "/admin/garden/plantings", label: "Beds", owns: ["/admin/garden/bed/"] },
+    { href: "/admin/garden/plantings", label: "Plantings", owns: ["/admin/garden/bed/"] },
     { href: "/admin/garden/seeds", label: "Seeds" },
-    { href: "/admin/garden/harvest", label: "Pantry" },
+    { href: "/admin/garden/harvest", label: "Harvest" },
     { href: "/admin/garden/layout", label: "Layout" },
   ],
   // Behind the gear: the farm's set-up, the sitter, what Today shows.

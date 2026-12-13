@@ -581,14 +581,14 @@ export function RefreshAllAncestors({
     <div className="flex flex-col gap-density">
       {queue.length === 0 ? (
         <Callout tone="action" title="Nothing to check">
-          No ancestor has a number with one of the three associations.
+          No pedigree has a number with one of the three associations.
         </Callout>
       ) : (
         <>
           {/* One page at a time: thirty at once is how a farm's address gets
               blocked, and nobody is waiting on the difference. */}
           <p className="text-density text-ink">
-            {queue.length} of {animals.length} ancestors have a number to look up.
+            {queue.length} of {animals.length} pedigrees have a number to look up.
           </p>
 
           {unreachable.length === 0 ? null : (

@@ -15,6 +15,18 @@ import { KIOSK_BOARDS } from "@/lib/kiosk-boards";
  */
 export function KioskNav({ backToApp = false }: { readonly backToApp?: boolean } = {}) {
   const pathname = usePathname();
+  // Home is the boards as big doors: the same list in the masthead is a
+  // second copy of it (audit C10). Back to the app stays.
+  if (pathname === "/kiosk") {
+    return backToApp ? (
+      <nav aria-label="Boards" className="gf-kiosk-nav">
+        <Link href="/admin" prefetch className="gf-kiosk-nav__app">
+          <ArrowLeft aria-hidden size={18} weight="bold" />
+          Back to app
+        </Link>
+      </nav>
+    ) : null;
+  }
 
   return (
     <nav aria-label="Boards" className="gf-kiosk-nav">

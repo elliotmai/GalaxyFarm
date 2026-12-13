@@ -57,6 +57,19 @@ const ROSIE = animal("01ARZ3NDEKTSV4RRFFQ69G5A01", { name: "Rosie", tagNumber: "
 const BISCUIT = animal("01ARZ3NDEKTSV4RRFFQ69G5A02", { name: "Biscuit", species: "horse" });
 const SCOUT = animal("01ARZ3NDEKTSV4RRFFQ69G5A03", { name: "Scout", species: "dog", sex: "male" });
 const SOLD = animal("01ARZ3NDEKTSV4RRFFQ69G5A04", { name: "Gone", status: "sold" });
+/** Three more cows: a list shows its search, filters and Select from six rows (audit C19). */
+const MORE = [
+  animal("01ARZ3NDEKTSV4RRFFQ69G5A11", { name: "Hazel" }),
+  animal("01ARZ3NDEKTSV4RRFFQ69G5A12", { name: "Ivy" }),
+  animal("01ARZ3NDEKTSV4RRFFQ69G5A13", { name: "June" }),
+];
+const withMore = () => {
+  stored.current = {
+    ...stored.current,
+    animals: [...(stored.current["animals"] as readonly Animal[]), ...MORE],
+  };
+};
+
 const FLOCK = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5F01" as Ulid,
   propertyId: PROPERTY,
@@ -150,6 +163,10 @@ describe("the Animals list", () => {
     ).toEqual([expect.stringContaining("Scout")]);
     // The other species are one tap away from a species page.
     expect(screen.getByRole("link", { name: /Cattle/ }).getAttribute("href")).toBe("/admin/cattle");
+    // One dog is read at a glance: no search, filters or Select yet.
+    expect(screen.queryByLabelText("Find an animal")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Filter & group/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
 
     await user.click(screen.getAllByRole("button", { name: /Add dog/ })[0] as HTMLElement);
     expect(screen.getByText("The dog form")).toBeTruthy();
@@ -158,6 +175,7 @@ describe("the Animals list", () => {
 
   it("searches by name or tag", async () => {
     const user = userEvent.setup();
+    withMore();
     render(<AnimalsScreen propertyId={PROPERTY} />);
 
     await user.type(screen.getByLabelText("Find an animal"), "214");
@@ -170,6 +188,7 @@ describe("the Animals list", () => {
 
   it("selects several and hands them to the Log", async () => {
     const user = userEvent.setup();
+    withMore();
     render(<AnimalsScreen propertyId={PROPERTY} />);
 
     await user.click(screen.getByRole("button", { name: "Select" }));
@@ -256,6 +275,7 @@ describe("filtering and grouping", () => {
 
   it("names both places on a row, and finds her by either", async () => {
     const user = userEvent.setup();
+    withMore();
     window.history.replaceState(null, "", "/admin/animals#layout=list");
     render(<AnimalsScreen propertyId={PROPERTY} />);
 
@@ -272,6 +292,7 @@ describe("filtering and grouping", () => {
 
   it("narrows by sex, and groups by where with the unplaced last", async () => {
     const user = userEvent.setup();
+    withMore();
     window.history.replaceState(null, "", "/admin/animals#layout=list");
     render(<AnimalsScreen propertyId={PROPERTY} />);
 

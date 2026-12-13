@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { PlantingsScreen } from "@/app/(admin)/admin/garden/plantings/_components/plantings-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Plantings" };
+export const metadata = { title: "Garden: Plantings" };
 
 /**
  * What is in the ground (§5.5, §7 `/admin/garden/plantings`).

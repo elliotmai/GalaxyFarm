@@ -705,7 +705,7 @@ export function SeasonPlanPanel({
                             if (varieties.length > 0) startCreateEntry(plan);
                             else
                               show({
-                                message: "Add something to grow under Garden → What to grow first.",
+                                message: "Add something to grow under Garden → Seeds first.",
                                 tone: "warning",
                               });
                           }}

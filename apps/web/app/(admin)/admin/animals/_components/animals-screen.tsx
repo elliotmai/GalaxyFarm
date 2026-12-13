@@ -95,6 +95,8 @@ export interface AddAction {
 
 const ACTION_LINK = buttonClass("primary");
 const ADD_LINK = buttonClass("secondary");
+/** Rows a list needs before its search, filters and Select show. */
+const LIST_TOOLS_FROM = 6;
 
 type Layout = "tags" | "list";
 const LAYOUTS: readonly ViewChoice<Layout>[] = [
@@ -277,6 +279,10 @@ export function AnimalsScreen({
   if (loading || flocksLoading) return <p className="text-muted">Loading the animals…</p>;
 
   const narrowed = needle !== "" || facts.length > 0;
+  // A list of a few is read at a glance: search, Filter & group, Select and
+  // the class chips wait until there are six (audit C19, extends C3). A link
+  // that already narrows the list keeps them, so it can be cleared.
+  const tools = mine.length >= LIST_TOOLS_FROM || narrowed;
   const addButton = (className: string, children: ReactNode) =>
     add.href !== undefined ? (
       <Link href={add.href} className={className}>
@@ -300,15 +306,17 @@ export function AnimalsScreen({
       </header>
 
       <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <TextInput
-            label="Find an animal"
-            hideLabel
-            placeholder="Find by name or tag"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
+        {tools ? (
+          <div className="min-w-0 flex-1">
+            <TextInput
+              label="Find an animal"
+              hideLabel
+              placeholder="Find by name or tag"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+        ) : null}
         {addButton(
           `${ADD_LINK} shrink-0 whitespace-nowrap`,
           <>
@@ -318,35 +326,37 @@ export function AnimalsScreen({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
-          Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
-        </Button>
-        <Button
-          variant={selecting ? "primary" : "secondary"}
-          aria-pressed={selecting}
-          onClick={toggleSelecting}
-        >
-          {selecting ? "Done" : "Select"}
-        </Button>
-        {view.groupBy === "" ? null : (
-          <span className="text-sm text-muted">
-            Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
-          </span>
-        )}
-        {/* Picking several is done on the list, so the choice is put away until Done. */}
-        {selecting ? null : (
-          <ViewToggle
-            label="Show the animals as"
-            choices={LAYOUTS}
-            value={layout}
-            onPick={setLayout}
-            className="ml-auto hidden md:flex"
-          />
-        )}
-      </div>
+      {!tools ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button aria-haspopup="dialog" onClick={() => setFiltering(true)}>
+            Filter &amp; group{facts.length === 0 ? "" : ` (${facts.length})`}
+          </Button>
+          <Button
+            variant={selecting ? "primary" : "secondary"}
+            aria-pressed={selecting}
+            onClick={toggleSelecting}
+          >
+            {selecting ? "Done" : "Select"}
+          </Button>
+          {view.groupBy === "" ? null : (
+            <span className="text-sm text-muted">
+              Grouped by {GROUP_BY_LABELS[view.groupBy].toLowerCase()}
+            </span>
+          )}
+          {/* Picking several is done on the list, so the choice is put away until Done. */}
+          {selecting ? null : (
+            <ViewToggle
+              label="Show the animals as"
+              choices={LAYOUTS}
+              value={layout}
+              onPick={setLayout}
+              className="ml-auto hidden md:flex"
+            />
+          )}
+        </div>
+      )}
 
-      {group !== "" && classes.length >= 2 ? (
+      {tools && group !== "" && classes.length >= 2 ? (
         <ChipRow label={`Filter ${title.toLowerCase()} by class`}>
           <Chip on={view.kind === ""} onClick={() => setKind("")}>
             All{" "}

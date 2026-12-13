@@ -129,9 +129,12 @@ function ShowStringScreenBody({
             owed > 0 && `${formatMoney({ cents: owed })} running`,
           )}
           action={
-            <Button variant="primary" onClick={() => setEnrolling(true)}>
-              <PlusIcon /> Put a calf on
-            </Button>
+            // Nobody on the program: the empty state below has the one button.
+            current.length === 0 ? null : (
+              <Button variant="primary" onClick={() => setEnrolling(true)}>
+                <PlusIcon /> Put a calf on
+              </Button>
+            )
           }
         />
 

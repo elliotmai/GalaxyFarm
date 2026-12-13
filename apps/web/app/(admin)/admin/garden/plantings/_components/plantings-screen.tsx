@@ -167,7 +167,7 @@ export function PlantingsScreen({
 
   return (
     <PageBody>
-      <PageHeader eyebrow="Places" title="Plantings" subtitle={facts} />
+      <PageHeader eyebrow="Garden" title="Plantings" subtitle={facts} />
 
       {/*
         Status by exception: the one thing on this screen with a deadline. Not

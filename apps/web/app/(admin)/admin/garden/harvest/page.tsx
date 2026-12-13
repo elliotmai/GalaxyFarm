@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { HarvestScreen } from "@/app/(admin)/admin/garden/harvest/_components/harvest-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Harvest & Preservation" };
+export const metadata = { title: "Garden: Harvest" };
 
 /**
  * What came off, and what was put by (§5.5, §7 `/admin/garden/harvest`).

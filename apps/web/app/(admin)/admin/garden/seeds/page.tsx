@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SeedsScreen } from "@/app/(admin)/admin/garden/seeds/_components/seeds-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "What to grow" };
+export const metadata = { title: "Garden: Seeds" };
 
 /**
  * The seed box, and the catalog underneath it (§5.5, §7 `/admin/garden/seeds`).

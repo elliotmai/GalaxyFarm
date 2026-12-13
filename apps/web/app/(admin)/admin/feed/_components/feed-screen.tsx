@@ -405,7 +405,6 @@ export function FeedScreen({
                     onUse={(feedTypeId) =>
                       setPanel({ kind: "use", start: { kind: "extra", feedTypeId } })
                     }
-                    onAddFeed={() => setPanel({ kind: "type" })}
                   />
                   <ShedView
                     rows={shed}

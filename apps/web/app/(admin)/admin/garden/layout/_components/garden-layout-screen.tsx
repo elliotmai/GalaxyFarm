@@ -480,8 +480,8 @@ export function GardenLayoutScreen({
   return (
     <PageBody>
       <PageHeader
-        eyebrow="Places"
-        title="Garden layout"
+        eyebrow="Garden"
+        title="Layout"
         subtitle={`${drawn} of ${inZone.length} bed${inZone.length === 1 ? "" : "s"} drawn`}
       />
 
@@ -580,7 +580,7 @@ export function GardenLayoutScreen({
             {varietyOptions.length === 0 ? (
               <EmptyState
                 title="No plants yet"
-                detail="Jot down what you would like to grow under Garden → What to grow, and the plan colors itself by rotation."
+                detail="Jot down what you would like to grow under Garden → Seeds, and the plan colors itself by rotation."
               />
             ) : (
               <div className="flex flex-col gap-density">

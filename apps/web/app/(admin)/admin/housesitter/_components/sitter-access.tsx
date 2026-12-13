@@ -248,10 +248,14 @@ export function SitterAccess({
         title="Sitters"
         description="Outside their window they have no access at all."
         actions={
-          <Button variant="primary" onClick={startAdd}>
-            <PlusIcon />
-            Add sitter
-          </Button>
+          // Nobody yet: the empty state has the one button. Kept when the
+          // read failed, since then there is no empty state to hold it.
+          sitters.length === 0 && unavailable === undefined ? null : (
+            <Button variant="primary" onClick={startAdd}>
+              <PlusIcon />
+              Add sitter
+            </Button>
+          )
         }
       >
         {/* "Nobody has a sitter account" is only true of a read that worked. */}
@@ -265,7 +269,11 @@ export function SitterAccess({
             <EmptyState
               title="Nobody has a sitter account"
               detail="They get a link to set a password, and see the guide and today's chores."
-              action={<Button onClick={startAdd}>Add one</Button>}
+              action={
+                <Button variant="primary" onClick={startAdd}>
+                  Add sitter
+                </Button>
+              }
             />
           }
         >

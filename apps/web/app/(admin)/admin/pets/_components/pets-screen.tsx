@@ -17,7 +17,7 @@ import { outstandingPetCare, petsOnFarm, type PetSpecies } from "@galaxy-farm/mo
 
 import { PetFeedingPanel } from "@/app/(admin)/admin/pets/_components/pet-feeding-panel";
 import { PetHealthPanel } from "@/app/(admin)/admin/pets/_components/pet-health-panel";
-import { PET_SPECIES_LABELS, PetPanel } from "@/app/(admin)/admin/pets/_components/pet-panel";
+import { PET_SPECIES_LABELS } from "@/app/(admin)/admin/pets/_components/pet-panel";
 import { nameList } from "@/lib/feed-lines";
 import { careRecordsFor } from "@/lib/pet-care";
 import { useRecords } from "@/lib/local/use-records";
@@ -56,7 +56,7 @@ export function PetsScreen({
   // `?tab=health` or `?tab=feeding` opens on that tab — the Medicine and
   // Rations buttons on the Dogs and Cats pages land here. Read off `window`
   // once, so the page needs no Suspense boundary.
-  const [tab, setTab] = useState("pets");
+  const [tab, setTab] = useState("health");
   useEffect(() => {
     if (readHashValue(window.location.hash, undefined) !== undefined) return;
     const asked = new URLSearchParams(window.location.search).get("tab");
@@ -64,7 +64,7 @@ export function PetsScreen({
   }, []);
 
   const query = { propertyId };
-  const { records: animals, loading } = useRecords<Animal>("animals", query);
+  const { records: animals } = useRecords<Animal>("animals", query);
   const { records: health, loading: healthLoading } = useRecords<HealthRecord>(
     "healthRecords",
     query,
@@ -146,23 +146,12 @@ export function PetsScreen({
         activeTab={tab}
         onTabChange={setTab}
         tabs={[
-          { id: "pets", label: "Who lives here" },
           { id: "health", label: "Vet and medicine" },
           { id: "feeding", label: "Feeding" },
         ]}
       >
         {(active) =>
-          active === "pets" ? (
-            <PetPanel
-              pets={pets}
-              health={petHealth}
-              plans={petPlans}
-              feeds={feeds}
-              loading={loading}
-              propertyId={propertyId}
-              actorId={actorId}
-            />
-          ) : active === "health" ? (
+          active === "health" ? (
             <PetHealthPanel
               pets={pets}
               records={petHealth}

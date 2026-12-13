@@ -249,7 +249,8 @@ export function FleetScreen({
           eyebrow="Places"
           title="Equipment"
           facts={loading ? undefined : facts}
-          action={addButton}
+          // On an empty fleet the empty state below has the one add button.
+          action={fleet.length === 0 ? null : addButton}
         />
 
         {/*

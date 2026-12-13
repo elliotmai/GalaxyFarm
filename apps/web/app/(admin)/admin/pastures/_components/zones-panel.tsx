@@ -530,12 +530,16 @@ export function ZonesPanel({
                       quiet={zone.resting || !zone.active}
                       onOpen={() => startEdit(zone)}
                       action={
-                        <RowAction
-                          label={zone.resting ? `Graze ${zone.name}` : `Rest ${zone.name}`}
-                          onClick={() => void toggleResting(zone)}
-                        >
-                          {zone.resting ? "Graze" : "Rest"}
-                        </RowAction>
+                        // Ground rests; a stall or a coop does not (audit C19).
+                        // One already resting can still be put back to grazing.
+                        zone.type === "pasture" || zone.resting ? (
+                          <RowAction
+                            label={zone.resting ? `Graze ${zone.name}` : `Rest ${zone.name}`}
+                            onClick={() => void toggleResting(zone)}
+                          >
+                            {zone.resting ? "Graze" : "Rest"}
+                          </RowAction>
+                        ) : undefined
                       }
                     />
                   ))}

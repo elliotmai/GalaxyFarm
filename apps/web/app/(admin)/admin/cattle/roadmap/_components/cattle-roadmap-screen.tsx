@@ -265,14 +265,17 @@ export function CattleRoadmapScreen({
               : [`${committed} straw${committed === 1 ? "" : "s"} committed`]),
           ].join(" · ")}
           actions={
-            // A wrapper hides it on a phone: the button's own `inline-flex`
-            // would win over a `hidden` passed to it.
-            <span className="block">
-              <Button variant="primary" onClick={() => setPlanning(true)}>
-                <PlusIcon />
-                Plan a mating
-              </Button>
-            </span>
+            // With nothing planned, the empty state below has the one button.
+            plans.length === 0 ? null : (
+              // A wrapper hides it on a phone: the button's own `inline-flex`
+              // would win over a `hidden` passed to it.
+              <span className="block">
+                <Button variant="primary" onClick={() => setPlanning(true)}>
+                  <PlusIcon />
+                  Plan a mating
+                </Button>
+              </span>
+            )
           }
         />
 

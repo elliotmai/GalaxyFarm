@@ -38,11 +38,9 @@ import {
   Egg,
   Fire,
   FirstAidKit,
-  ListNumbers,
   NotePencil,
   Pill,
   Scales,
-  TrendUp,
 } from "@phosphor-icons/react/dist/ssr";
 
 import type { QuickAction } from "@/app/(admin)/admin/animals/_components/animals-screen";
@@ -240,15 +238,15 @@ export function HorsesGlance({ propertyId }: { readonly propertyId: Ulid }) {
 
 // ── Chickens ────────────────────────────────────────────────────────────────
 
+// What to log. The places (Eggs, Headcount) are the tabs above, not tiles
+// here as well (audit C10).
 export const CHICKEN_ACTIONS: readonly QuickAction[] = [
-  { label: "Eggs", icon: Egg, href: logHref({ kind: "eggs", from: "/admin/chickens/flock" }) },
-  { label: "Headcount", icon: ListNumbers, href: "/admin/chickens/headcount" },
+  { label: "Log eggs", icon: Egg, href: logHref({ kind: "eggs", from: "/admin/chickens/flock" }) },
   {
-    label: "Feeding",
+    label: "Log feeding",
     icon: BowlFood,
     href: logHref({ kind: "feeding", from: "/admin/chickens/flock" }),
   },
-  { label: "Trends", icon: TrendUp, href: "/admin/chickens/eggs#trends" },
 ];
 
 export function ChickensGlance({ propertyId }: { readonly propertyId: Ulid }) {
