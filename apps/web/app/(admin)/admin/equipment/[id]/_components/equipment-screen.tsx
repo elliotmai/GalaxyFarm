@@ -11,6 +11,8 @@ import {
   currentMeter,
   equipmentSchema,
   fuelEfficiency,
+  openRepairsOf,
+  statusAfterRepairs,
   fuelLogSchema,
   maintenanceDue,
   maintenanceLogSchema,
@@ -322,13 +324,14 @@ export function EquipmentScreen({
     if (machine === undefined) return;
     // An open repair is what keeps the machine down. Deleting the last one
     // (a breakdown written by mistake) puts it back in service, and Undo with it.
-    const openRepair = log.kind === "repair" && log.fixedOn === undefined;
-    const lastOpen =
-      openRepair &&
-      machine.status === "down" &&
-      !logs.some(
-        (other) => other.id !== log.id && other.kind === "repair" && other.fixedOn === undefined,
-      );
+    const openBefore = openRepairsOf(logs, machine.id);
+    const change = statusAfterRepairs(
+      machine,
+      openBefore,
+      openBefore.filter((other) => other.id !== log.id),
+      false,
+    );
+    const lastOpen = change?.status === "in_service";
     const confirmed = await confirmDelete({
       tier: "standard",
       recordName: `${log.task} on ${formatDate(log.performedOn)}`,
@@ -350,12 +353,7 @@ export function EquipmentScreen({
 
     const before = { status: machine.status, downReason: machine.downReason };
     await logsApi.remove(log.id, "Removed from the service log");
-    if (lastOpen) {
-      await machineApi.update(machine.id, {
-        status: "in_service",
-        downReason: undefined,
-      } as Partial<Equipment>);
-    }
+    if (change !== undefined) await machineApi.update(machine.id, change as Partial<Equipment>);
     show({
       message: lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
       tone: "danger",
@@ -363,7 +361,7 @@ export function EquipmentScreen({
         label: "Undo",
         onAct: () => {
           void logsApi.restoreRecord(log.id);
-          if (lastOpen) void machineApi.update(machine.id, before as Partial<Equipment>);
+          if (change !== undefined) void machineApi.update(machine.id, before as Partial<Equipment>);
         },
       },
     });
@@ -720,7 +718,7 @@ export function EquipmentScreen({
           onDelete={deleteFrom(panel.editing, removeLog)}
         />
       ) : panel?.kind === "check" ? (
-        <CheckForm {...common} />
+        <CheckForm {...common} logs={logs} />
       ) : panel?.kind === "machine" ? (
         <MachineForm
           machine={machine}

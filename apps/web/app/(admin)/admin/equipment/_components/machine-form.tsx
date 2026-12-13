@@ -9,7 +9,9 @@ import {
   EQUIPMENT_CATEGORIES,
   EQUIPMENT_STATUSES,
   equipmentSchema,
+  openRepairsOf,
   type Equipment,
+  type MaintenanceLog,
   type EquipmentCategory,
   type EquipmentStatus,
 } from "@galaxy-farm/module-equipment";
@@ -86,6 +88,8 @@ export function MachineForm({
   const [checklist, setChecklist] = useState((machine?.checklist ?? []).join("\n"));
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
+  const { records: logs } = useRecords<MaintenanceLog>("maintenanceLogs", { propertyId });
+  const stillOpen = machine === undefined ? 0 : openRepairsOf(logs, machine.id).length;
   // Contacts tagged for the job, plus whoever is already picked, so an
   // untagged pick still shows its name rather than a blank select.
   const tagged = (tag: "dealer" | "mechanic", picked: string) =>
@@ -200,6 +204,11 @@ export function MachineForm({
       <Select
         label="Status"
         value={status}
+        {...(status !== "down" && stillOpen > 0
+          ? {
+              hint: `${stillOpen} repair${stillOpen === 1 ? " is" : "s are"} still open. Mark each fixed on the machine's page.`,
+            }
+          : {})}
         onChange={(event) => setStatus(event.target.value as EquipmentStatus)}
         options={EQUIPMENT_STATUSES.map((value) => ({ value, label: optionLabel(value) }))}
       />

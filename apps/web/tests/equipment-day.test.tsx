@@ -208,7 +208,7 @@ describe("fixing one of two open repairs", () => {
     wrap(
       <RepairForm
         {...common}
-        machine={{ ...TRACTOR, status: "down", downReason: "Failed pre-use check: Tires, Lights" }}
+        machine={{ ...TRACTOR, status: "down", downReason: "Tires, Lights" }}
         logs={[tires, lights]}
         contacts={[MECHANIC]}
         editing={tires}
@@ -224,7 +224,7 @@ describe("fixing one of two open repairs", () => {
 describe("the pre-use check (EQUIP-R15)", () => {
   it("asks about an item left unanswered rather than passing it", async () => {
     const user = userEvent.setup();
-    wrap(<CheckForm {...common} />);
+    wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
     await user.click(within(list.getByRole("group", { name: "Oil level" })).getByRole("button", { name: "OK" }));
     await user.type(screen.getByRole("textbox", { name: /Checked by/ }), "Pat");
@@ -236,7 +236,7 @@ describe("the pre-use check (EQUIP-R15)", () => {
 
   it("a problem becomes a repair linked to the check, the machine goes down, and Undo takes it all back", async () => {
     const user = userEvent.setup();
-    wrap(<CheckForm {...common} />);
+    wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
     for (const item of ["Oil level", "Lights"]) {
       await user.click(within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }));
@@ -251,7 +251,7 @@ describe("the pre-use check (EQUIP-R15)", () => {
     expect(repair?.input["checkId"]).toBe("01ARZ3NDEKTSV4RRFFQ69G5X01");
     expect(calls.updates.at(-1)?.patch).toMatchObject({
       status: "down",
-      downReason: "Failed pre-use check: Tires",
+      downReason: "Tires",
     });
     expect(window.localStorage.getItem("gf.equipment.checkedBy")).toBe("Pat");
 
@@ -265,7 +265,7 @@ describe("the pre-use check (EQUIP-R15)", () => {
 
   it("all OK writes one check and leaves the machine alone", async () => {
     const user = userEvent.setup();
-    wrap(<CheckForm {...common} />);
+    wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
     for (const item of ["Oil level", "Tires", "Lights"]) {
       await user.click(within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }));

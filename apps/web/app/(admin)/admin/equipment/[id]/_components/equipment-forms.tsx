@@ -12,6 +12,8 @@ import {
   maintenanceRuleSchema,
   METER_KINDS,
   meterReadingSchema,
+  openRepairsOf,
+  statusAfterRepairs,
   type Equipment,
   type FuelLog,
   type MaintenanceLog,
@@ -868,31 +870,17 @@ export function RepairForm({
       // Down until fixed: a new breakdown takes it out of service, and the
       // last open one fixed puts it back.
       let message = editing === undefined ? "Breakdown recorded" : "Repair updated";
-      const others = logs.filter(
-        (log) =>
-          log.id !== result.value.id &&
-          log.kind === "repair" &&
-          log.fixedOn === undefined &&
-          log.deletedAt === undefined,
+      const before = openRepairsOf(logs, machine.id);
+      const after = openRepairsOf(
+        [...logs.filter((log) => log.id !== result.value.id), result.value],
+        machine.id,
       );
-      if (payload.fixedOn === undefined && machine.status === "in_service" && down) {
-        // A new breakdown, or a fixed one opened again by clearing its day.
-        const moved = await machineApi.update(machine.id, {
-          status: "down",
-          downReason: said,
-        } as Partial<Equipment>);
-        if (moved.ok) message = `${machine.name} is down`;
-      } else if (payload.fixedOn !== undefined && machine.status === "down") {
-        // The last open one fixed puts it back; otherwise the reason names what is left.
-        const moved = await machineApi.update(
-          machine.id,
-          (others.length === 0
-            ? { status: "in_service", downReason: undefined }
-            : {
-                downReason: others.map((log) => log.symptom ?? log.task).join(", "),
-              }) as Partial<Equipment>,
-        );
-        if (moved.ok && others.length === 0) message = `${machine.name} is back in service`;
+      const change = statusAfterRepairs(machine, before, after, down);
+      if (change !== undefined) {
+        const moved = await machineApi.update(machine.id, change as Partial<Equipment>);
+        if (moved.ok && change.status === "down") message = `${machine.name} is down`;
+        if (moved.ok && change.status === "in_service")
+          message = `${machine.name} is back in service`;
       }
 
       show({ message, tone: "success" });
@@ -1005,10 +993,14 @@ function rememberedName(): string {
  */
 export function CheckForm({
   machine,
+  logs,
   propertyId,
   actorId,
   onClose,
-}: Common) {
+}: Common & {
+  /** This machine's entries, for the repairs already open. */
+  readonly logs: readonly MaintenanceLog[];
+}) {
   const api = useMutations<MaintenanceLog>(
     "maintenanceLogs",
     "maintenanceLogs",
@@ -1074,6 +1066,7 @@ export function CheckForm({
       }
 
       const made: Ulid[] = [check.value.id];
+      const opened: MaintenanceLog[] = [];
       for (const item of problems) {
         const repair = await api.create({
           equipmentId: machine.id,
@@ -1084,19 +1077,23 @@ export function CheckForm({
           checkId: check.value.id,
           ...(machine.mechanicId === undefined ? {} : { contactId: machine.mechanicId }),
         } as never);
-        if (repair.ok) made.push(repair.value.id);
+        if (repair.ok) {
+          made.push(repair.value.id);
+          opened.push(repair.value);
+        }
       }
       const written = made.length - 1;
       const unwritten = problems.length - written;
 
       const before = { status: machine.status, downReason: machine.downReason };
       let wentDown = false;
-      if (problems.length > 0 && takeOut && machine.status === "in_service") {
-        const moved = await machineApi.update(machine.id, {
-          status: "down",
-          downReason: `Failed pre-use check: ${problems.join(", ")}`,
-        } as Partial<Equipment>);
-        wentDown = moved.ok;
+      let changed = false;
+      const openBefore = openRepairsOf(logs, machine.id);
+      const change = statusAfterRepairs(machine, openBefore, [...openBefore, ...opened], takeOut);
+      if (change !== undefined) {
+        const moved = await machineApi.update(machine.id, change as Partial<Equipment>);
+        changed = moved.ok;
+        wentDown = moved.ok && change.status === "down";
       }
 
       show({
@@ -1118,7 +1115,7 @@ export function CheckForm({
               // crud-guard: allow-unconfirmed — Undo of the check just written, from its own toast
               void api.remove(id, "Undone");
             }
-            if (wentDown) void machineApi.update(machine.id, before as Partial<Equipment>);
+            if (changed) void machineApi.update(machine.id, before as Partial<Equipment>);
           },
         },
       });

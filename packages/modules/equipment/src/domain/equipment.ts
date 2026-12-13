@@ -431,3 +431,56 @@ export function fuelEfficiency(fuel: readonly FuelLog[], equipmentId: Ulid): num
 
   return ((last.miles as number) - (first.miles as number)) / gallons;
 }
+
+/* ------------------------------------------------------- down until fixed */
+
+/** One machine's repairs not yet fixed, oldest first (EQUIP-R16). */
+export function openRepairsOf(
+  logs: readonly MaintenanceLog[],
+  equipmentId: Ulid,
+): MaintenanceLog[] {
+  return logs
+    .filter(
+      (log) =>
+        log.equipmentId === equipmentId &&
+        log.kind === "repair" &&
+        log.fixedOn === undefined &&
+        log.deletedAt === undefined,
+    )
+    .sort((left, right) => left.performedOn.getTime() - right.performedOn.getTime());
+}
+
+/** Why a machine is down because of its repairs: what is wrong, oldest first. */
+export function repairDownReason(open: readonly MaintenanceLog[]): string {
+  return open.map((log) => log.symptom ?? log.task).join(", ");
+}
+
+/**
+ * What a machine's status becomes when its open repairs change (EQUIP-R16):
+ * down while any is open, the reason naming them, and back in service when the
+ * last is fixed or deleted.
+ *
+ * A machine is down "because of its repairs" when its reason is exactly the
+ * list of them. One set down by hand for something else ("waiting on parts")
+ * is left alone either way, so a repair never overrides somebody's word.
+ * Undefined is "no change".
+ */
+export function statusAfterRepairs(
+  machine: Pick<Equipment, "status" | "downReason">,
+  before: readonly MaintenanceLog[],
+  after: readonly MaintenanceLog[],
+  takeDown: boolean,
+): Partial<Pick<Equipment, "status" | "downReason">> | undefined {
+  const byRepairs =
+    machine.status === "down" &&
+    before.length > 0 &&
+    machine.downReason === repairDownReason(before);
+  if (after.length === 0) {
+    return byRepairs ? { status: "in_service", downReason: undefined } : undefined;
+  }
+  const reason = repairDownReason(after);
+  if (machine.status === "in_service") {
+    return takeDown ? { status: "down", downReason: reason } : undefined;
+  }
+  return byRepairs && reason !== machine.downReason ? { downReason: reason } : undefined;
+}
