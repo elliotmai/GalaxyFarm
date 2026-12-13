@@ -40,7 +40,7 @@ import {
   type CalvingRecord,
   type CattleProfile,
 } from "@galaxy-farm/module-cattle";
-import { adjustedWeightOf } from "@/lib/adjusted-weight";
+import { adjustedWeightOf, weaningWords } from "@/lib/adjusted-weight";
 
 import {
   Chip,
@@ -273,9 +273,9 @@ export function WeightsScreen({
                   row.adg !== undefined && `${row.adg.toFixed(2)} lb/d lifetime`,
                   row.recent !== undefined && `${row.recent.toFixed(2)} since last`,
                   // Both, labeled (CATTLE-R10).
-                  row.w205 !== undefined && `205 d ${Math.round(row.w205)} lb unadj.`,
-                  row.adjusted?.kind === "adjusted" &&
-                    `${Math.round(row.adjusted.weightLb)} lb adj.`,
+                  row.w205 !== undefined &&
+                    row.adjusted !== undefined &&
+                    weaningWords(row.w205, row.adjusted),
                 );
                 const content = (
                   <AnimalRow
