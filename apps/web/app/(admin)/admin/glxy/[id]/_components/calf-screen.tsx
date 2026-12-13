@@ -827,14 +827,14 @@ export function CalfScreen({
             entry={entry}
             onClose={() => setPackingFor(undefined)}
             onChange={async (packing) => {
-              const saved = await showMutations.update(entry.id, { packing });
-              if (!saved.ok) {
-                show({
-                  message: "The show box could not be saved. Check the connection and try again.",
-                  tone: "danger",
-                });
+              const saved = await showMutations
+                .update(entry.id, { packing })
+                .then((result) => result.ok)
+                .catch(() => false);
+              if (!saved) {
+                show({ message: "The show box could not be saved. Try again.", tone: "danger" });
               }
-              return saved.ok;
+              return saved;
             }}
           />
         );
@@ -1309,19 +1309,22 @@ function ShowBox({
 
   const full = lines.length >= SHOW_BOX_MOST;
 
-  function change(next: PackingLine[]) {
+  async function change(next: PackingLine[]): Promise<boolean> {
     const before = lines;
     setLines(next);
-    void onChange(next).then((saved) => {
-      if (!saved) setLines(before);
-    });
+    const saved = await onChange(next);
+    // Only undo when nothing newer was ticked since; a later change carries its own save.
+    if (!saved) setLines((current) => (current === next ? before : current));
+    return saved;
   }
 
   function add() {
     const item = adding.trim();
     if (item === "" || already || full) return;
     setAdding("");
-    change([...lines, { item, packed: false }]);
+    void change([...lines, { item, packed: false }]).then((saved) => {
+      if (!saved) setAdding(item);
+    });
   }
 
   return (
@@ -1339,7 +1342,7 @@ function ShowBox({
               label={line.item}
               checked={line.packed}
               onChange={(event) =>
-                change(
+                void change(
                   lines.map((other, at) =>
                     at === index ? { ...other, packed: event.target.checked } : other,
                   ),
@@ -1349,7 +1352,7 @@ function ShowBox({
             <Button
               variant="ghost"
               aria-label={`Take ${line.item} off the list`}
-              onClick={() => change(lines.filter((_, at) => at !== index))}
+              onClick={() => void change(lines.filter((_, at) => at !== index))}
             >
               <X aria-hidden size={18} />
             </Button>

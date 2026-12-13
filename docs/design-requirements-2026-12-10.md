@@ -997,7 +997,7 @@ The barn view, phone (390 px):
 
 | ID | Requirement | For | Priority | In the app today |
 |---|---|---|---|---|
-| SHOW-R1 | Show entry records deadline, fee, class and who enters it; the farm or the calf's owner may enter one (the owner). | Both | Must | Partly. Name, date, location, result only (`business/src/domain/entities.ts` 250–275). |
+| SHOW-R1 | Show entry records deadline, fee, class and who enters it; the farm or the calf's owner may enter one (the owner). | Both | Must | Built 2026-12-12 (build step 11, spec decision 104): when entries close, the fee, her class and who enters her (asked only for a customer's calf). |
 | SHOW-R2 | Deadlines, papers and withdrawal ends on Today, reminded 14, 7 and 1 days out through ntfy. | Both | Must | Missing for shows. Withdrawal rows exist (`cattle/src/domain/calendar.ts` 255–277). |
 | SHOW-R3 | The calf's owner enters or requests a show in the portal, with fee and papers attached. | Both | Should | Missing. Portal store is read-only. |
 | SHOW-R4 | Weight history on the calf page, with ADG and a chart once two weights exist. | Both | Should (no scale, so weights are occasional) | Built 2026-12-12 (build step 10, spec decision 103): the calf page carries her weights, gain a day once two exist, a bar a weighing, and Add a weight opened on her |
@@ -1005,7 +1005,7 @@ The barn view, phone (390 px):
 | SHOW-R6 | Treatments record withdrawal days and end date; calf flagged for sale until it passes. | Both | Must | Partly. `withdrawalDays` exists (`health-record.ts` 77). |
 | SHOW-R7 | Health paper per calf (certificate number, issue date, vet), attachable to a show entry. | Both | Must | Missing for show travel. |
 | SHOW-R8 | Registration, association and DNA sample date on the calf page; exportable. | Both | Must | Partly. No DNA date field. |
-| SHOW-R11 | Structured results: class, placing, entrants, premium, judge's remarks. | Both | Must | Partly. One free-text `result` (`entities.ts` 268). |
+| SHOW-R11 | Structured results: class, placing, entrants, premium, judge's remarks. | Both | Must | Built 2026-12-12 (build step 11, spec decision 104): placing out of the class size, the premium and the judge's words beside the free-text result; her owner sees them. |
 | SHOW-R12 | Sale records buyer, price, final weight if one was taken, and withdrawal status; closes the bill; the calf's owner sees the price. | Both | Must | Have for a customer's calf (built 2026-12-11, spec decision 94; `leaving-form.tsx`, `program_enrollments.sale`). One of ours is sold on the cattle Sales screen. |
 | SHOW-R14 | Daily feed and service rates; bill counts days inclusive, stops on go-home day. | Both | Must | Have (`billing.ts` 20–60). |
 | SHOW-R15 | Owner sees marked notes, milestones, shows, results, photos and bill. | Both | Must | Have (`glxy-portal-store.ts` 36–110). |
@@ -1771,6 +1771,7 @@ Sizes follow the audit: S under half a day, M about a day, L several days. Audit
 | 8. Built 2026-12-12. Offline and words: every screen opens offline and says so; empty states; one name per page. As built (spec decisions 100 and 101): barn taps with no signal are kept on the screen and sent later, every barn board and the breeder's pages open with no signal, and each says "as of" when offline; one name per page and one copy of each link; the empty state owns the add button; the feed shed's three verbs, Goal and Step, Pedigree, Rest and Graze for pastures, list tools from six rows; waiting screens keep their space and say when the device cannot read; eleven empty states link to where the fix is; 62 buttons that are off say why, on hover, to a screen reader and after a tap. Not built: a button off only while saving gives no reason; the `/admin/cattle/ancestors` address stays; the hay panel's "Used" stays as a fourth verb; the six-row rule is browser-checked on short lists only. | PETS-R24; GARDEN-R14, R23, R24; POULTRY-R22; CATTLE-R21; EQUIP-R20, R21; AI-R25; audit J1, J2, C10, C11, C19 | Both | M | none |
 | 9. Built 2026-12-12. Heat and catch list from one source; tank screen with search; pregnancy window; one-tap cull. As built (spec decision 102): the tank lists two lines a sire with a search, on the admin tank and his tank sheet; the farm sets the vet's check method and each method's day, an early check is flagged; an open cow goes to the re-breed or cull list in one tap and the choice is kept; Business says the steps and pick-ups due beside the cows to breed. Not built: the catch list on his link (his view is the cows to breed only), and Q6's days stay the defaults until the vet's are known. | AI-R1, R2, R4 (audit B11), R10; CATTLE-R5, R14 | Both | M | Q6 (the day for each method) |
 | 10. Built 2026-12-12. Weights when there is one: no weigh-in day (the farm has no scale), gain per day once two weights exist, both adjusted weights labeled. As built (spec decision 103): the adjusted 205-day weight beside the unadjusted one from 160 to 250 days, its dam found from her profile or her calving; the calf page shows her weights with Add a weight. Not built: sex adjustments beyond the age-of-dam table, and a breed association's own factors. | SHOW-R4, R5; CATTLE-R10 | Both | S-M | none |
+| 11. Built 2026-12-12. Show entries, typed in by hand: deadline, fee, class, results, box checklist. As built (spec decision 104): each entry takes when entries close, the fee, her class and who enters her, then the placing out of how many, the premium and what the judge said; the show box is a packing list ticked as it goes in, starting from the farm's list, with lines added and taken off. Not built: a reminder before entries close, and the box counted against supplies on the shelf. | SHOW-R1, R10, R11 | Both | M | none (Q23, Q28 answered) |
 
 ### The look, beside the steps above
 
@@ -1790,7 +1791,6 @@ The look was settled on 2026-12-11 ("The look, settled 2026-12-11"). Its stages 
 
 | Step | Requirement IDs | Who | Size | Depends on |
 |---|---|---|---|---|
-| 11. Show entries, typed in by hand: deadline, fee, class, results, box checklist. | SHOW-R1, R10, R11 | Both | M | none (Q23, Q28 answered) |
 | 12. Flock basics: purpose, arrival, moved and processed reasons, feed switch, brooder log. | POULTRY-R1, R5, R9, R10, R11 | Both | M | Now 2 |
 | 13. Pet day: parasite and heartworm types, vaccine lot and certificate photo, pets in Log, dead-pet chores end. | PETS-R3, R8, R9, R10, R16 (PETS-R14 and R15, the printed cards, wait until asked for; see step 5) | Both | S-M | none (Q13, Q15 answered) |
 | 14. Garden day, all year: harvest units, one-tap picking, one seed count, sitter garden section. Her screens only; he does not keep the garden. | GARDEN-R1, R2, R17, R22 | A | M | none (Q32 answered) |
