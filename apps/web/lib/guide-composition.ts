@@ -86,7 +86,9 @@ export function guideZonesFrom(
         id: zone.id,
         name: zone.name,
         baselineSafetyLevel: zone.baselineSafetyLevel,
-        customInstructions: zone.customInstructions,
+        // The Garden section prints the garden's note; said once, there.
+        customInstructions:
+          withGarden && gardens.has(zone.id) ? undefined : zone.customInstructions,
         occupants,
         // The same three levels the Pen Board merges when somebody taps a cow
         // (§5.1). Read here by whoever is standing in the pen with nobody to
@@ -94,11 +96,7 @@ export function guideZonesFrom(
         groups: ancestorsOf(zones, zone.id),
       };
     })
-    .filter(
-      (zone) =>
-        zone.occupants.length > 0 ||
-        (zone.customInstructions !== undefined && !(withGarden && gardens.has(zone.id))),
-    );
+    .filter((zone) => zone.occupants.length > 0 || zone.customInstructions !== undefined);
 }
 
 export interface GuideFeedingPlan {

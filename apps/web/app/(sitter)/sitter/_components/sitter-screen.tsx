@@ -568,7 +568,7 @@ export function SitterScreen({
             {
               title: "Water",
               lines: view.garden.water,
-              fact: `${view.garden.water.length} bed${view.garden.water.length === 1 ? "" : "s"}`,
+              fact: `${view.garden.water.length}`,
             },
             { title: "Ready to pick", lines: view.garden.pick, fact: `${view.garden.pick.length}` },
             { title: "Before you leave it", lines: view.garden.notes, fact: undefined },

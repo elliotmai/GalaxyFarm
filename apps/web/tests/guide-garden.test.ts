@@ -160,3 +160,29 @@ describe("trays and repeated notes", () => {
     expect(garden?.notes).toEqual(["Shut the gate; the hose stays coiled."]);
   });
 });
+
+describe("the garden note with an animal in the garden", () => {
+  it("prints under the Garden section only", () => {
+    const hen = {
+      ...base,
+      id: id(70),
+      name: "Test Hen",
+      species: "chicken",
+      status: "active",
+      safetyLevel: 1,
+    } as unknown as Parameters<typeof guideZonesFrom>[2][number];
+    const placed = {
+      ...base,
+      id: id(71),
+      animalId: hen.id,
+      zoneId: GARDEN.id,
+      periodFrom: new Date("2026-01-01T00:00:00Z"),
+      slot: "primary",
+    } as unknown as Parameters<typeof guideZonesFrom>[1][number];
+    const garden = guideZonesFrom([GARDEN], [placed], [hen], NOW, true)[0];
+    expect(garden?.customInstructions).toBeUndefined();
+    expect(guideZonesFrom([GARDEN], [placed], [hen], NOW, false)[0]?.customInstructions).toBe(
+      GARDEN.customInstructions,
+    );
+  });
+});
