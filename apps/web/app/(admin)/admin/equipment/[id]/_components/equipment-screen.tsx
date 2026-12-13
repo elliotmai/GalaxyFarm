@@ -56,6 +56,7 @@ import {
 import { DetailsTab, FuelTab, MaintenanceTab, MetersTab, ServiceTab } from "./equipment-ledgers";
 import { RecordsWait } from "@/app/_components/records-wait";
 import { PhotoPanel } from "@/app/_components/photo-panel";
+import { useShelf } from "@/lib/shelf";
 
 /**
  * One machine (spec §5.6, §7's `/admin/equipment/[id]`).
@@ -202,6 +203,7 @@ export function EquipmentScreen({
     propertyId,
     actorId,
   );
+  const shelf = useShelf(propertyId, actorId);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
   const router = useRouter();
@@ -338,6 +340,9 @@ export function EquipmentScreen({
       entity: log.kind === "repair" ? "repair" : log.kind === "check" ? "check" : "service entry",
       dependents: [
         { entity: "Cost of ownership", label: "recomputed", effect: "deleted" as const },
+        ...(shelf.takenFor(log.id).length === 0
+          ? []
+          : [{ entity: "Parts from the shelf", label: "put back", effect: "deleted" as const }]),
         ...(log.ruleId === undefined
           ? []
           : [{ entity: "Next service due", label: "recomputed", effect: "deleted" as const }]),
@@ -353,6 +358,8 @@ export function EquipmentScreen({
 
     const before = { status: machine.status, downReason: machine.downReason };
     await logsApi.remove(log.id, "Removed from the service log");
+    // The parts it took go back on the shelf, and come off again on Undo.
+    const returned = await shelf.putBack(log.id, "Its service entry was deleted");
     if (change !== undefined) await machineApi.update(machine.id, change as Partial<Equipment>);
     show({
       message: lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
@@ -361,6 +368,7 @@ export function EquipmentScreen({
         label: "Undo",
         onAct: () => {
           void logsApi.restoreRecord(log.id);
+          void shelf.restore(returned);
           if (change !== undefined) void machineApi.update(machine.id, before as Partial<Equipment>);
         },
       },
@@ -694,6 +702,7 @@ export function EquipmentScreen({
           rules={rules}
           hours={hours}
           miles={miles}
+          shelf={shelf}
           editing={panel.editing}
           prefill={panel.prefill}
           onDelete={deleteFrom(panel.editing, removeLog)}

@@ -163,6 +163,10 @@ export function ShelfTab({
                   : item.reorderThreshold === undefined
                     ? "no reorder point"
                     : `reorder at ${qty(item.reorderThreshold)}`,
+                item.partNumber === undefined ? undefined : `part ${item.partNumber}`,
+                item.preHarvestDays === undefined
+                  ? undefined
+                  : `${item.preHarvestDays} day${item.preHarvestDays === 1 ? "" : "s"} before picking`,
                 item.storageLocation,
               )}
               chip={
@@ -224,6 +228,7 @@ export function ItemsTab({
                   item.reorderThreshold === undefined
                     ? undefined
                     : `reorder at ${qty(item.reorderThreshold)}`,
+                  item.partNumber === undefined ? undefined : `part ${item.partNumber}`,
                   item.storageLocation,
                 )}
                 onOpen={() => onEdit(item)}

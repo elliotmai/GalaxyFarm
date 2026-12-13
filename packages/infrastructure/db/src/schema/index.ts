@@ -1241,6 +1241,9 @@ export const supplyItems = pgTable(
     storageLocation: text("storage_location"),
     photoKey: text("photo_key"),
     notes: text("notes"),
+    /** Step 16 (0082): an engine part's number, a spray's pre-harvest days. */
+    partNumber: text("part_number"),
+    preHarvestDays: integer("pre_harvest_days"),
   },
   baseIndexes("supply_items"),
 );
@@ -1271,6 +1274,8 @@ export const supplyUsage = pgTable(
     animalId: text("animal_id"),
     zoneId: text("zone_id"),
     notes: text("notes"),
+    /** Step 16 (0082): the service or garden entry it went into. */
+    recordId: text("record_id"),
   },
   baseIndexes("supply_usage"),
 );

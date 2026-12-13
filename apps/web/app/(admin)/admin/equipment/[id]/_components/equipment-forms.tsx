@@ -23,6 +23,7 @@ import {
 } from "@galaxy-farm/module-equipment";
 
 import { useMutations } from "@/lib/local/mutations";
+import { takenLine, type Shelf, type ShelfTake } from "@/lib/shelf";
 
 import { KitFormPanel as FormPanel } from "../../_components/kit-controls";
 import { atNoon, errorMessage, num, today } from "./equipment-format";
@@ -404,6 +405,7 @@ export function ServiceForm({
   prefill,
   hours,
   miles,
+  shelf,
   propertyId,
   actorId,
   onClose,
@@ -415,6 +417,8 @@ export function ServiceForm({
   readonly prefill?: MaintenanceRule | undefined;
   readonly hours: number | undefined;
   readonly miles: number | undefined;
+  /** The supplies shelf, for the parts the job took (EQUIP-R9). */
+  readonly shelf: Shelf;
 }) {
   const api = useMutations<MaintenanceLog>(
     "maintenanceLogs",
@@ -424,6 +428,9 @@ export function ServiceForm({
     actorId,
   );
   const { show } = useToast();
+  const [takes, setTakes] = useState<ShelfTake[]>([]);
+  const taken = shelf.takenFor(editing?.id);
+  const partOptions = shelf.options(["engine_parts"]);
 
   const [ruleId, setRuleId] = useState<string>(editing?.ruleId ?? prefill?.id ?? "");
   const [task, setTask] = useState(editing?.task ?? prefill?.task ?? "");
@@ -463,6 +470,12 @@ export function ServiceForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
+    // Checked before anything is written: a part the shelf does not hold.
+    const short = shelf.refusal(takes);
+    if (short !== undefined) {
+      setError(short);
+      return;
+    }
     setBusy(true);
 
     try {
@@ -488,14 +501,31 @@ export function ServiceForm({
         return;
       }
 
+      const took =
+        takes.length === 0
+          ? { written: [], failed: 0 }
+          : await shelf.take(
+              takes,
+              result.value.id,
+              payload.performedOn,
+              `${machine.name}: ${payload.task}`,
+            );
+
       show({
-        message:
+        message: [
           editing !== undefined
             ? "Entry updated"
             : ruleId === ""
               ? "Service recorded"
               : "Service recorded — the rule counts from here now",
-        tone: "success",
+          took.written.length === 0
+            ? undefined
+            : `${took.written.length} part${took.written.length === 1 ? "" : "s"} off the shelf`,
+          took.failed === 0 ? undefined : `${took.failed} part${took.failed === 1 ? "" : "s"} did not come off the shelf, record ${took.failed === 1 ? "it" : "them"} on Supplies`,
+        ]
+          .filter(Boolean)
+          .join(", "),
+        tone: took.failed === 0 ? "success" : "danger",
       });
       onClose();
     } finally {
@@ -575,8 +605,77 @@ export function ServiceForm({
         value={cost}
         onChange={(event) => setCost(event.target.value)}
       />
-      <TextInput label="Parts" value={parts} onChange={(event) => setParts(event.target.value)} />
+      <TextInput
+        label="Parts, in words"
+        hint="Anything not on the shelf."
+        value={parts}
+        onChange={(event) => setParts(event.target.value)}
+      />
       <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+      <fieldset className="flex flex-col gap-2 sm:col-span-2">
+        <legend className="gf-label">Parts from the shelf</legend>
+        {taken.length === 0 ? null : (
+          <p className="m-0 text-sm text-muted">Already taken: {takenLine(shelf, taken)}.</p>
+        )}
+        {partOptions.length === 0 ? (
+          <p className="m-0 text-sm text-muted">
+            Nothing on the shelf to take. Add engine parts on{" "}
+            <a href="/admin/supplies" className="text-action underline underline-offset-2">
+              Supplies
+            </a>
+            , with a reorder point, and they come off here.
+          </p>
+        ) : (
+          <>
+            {takes.map((line, index) => (
+              <div key={index} className="flex flex-wrap items-end gap-2">
+                <Select
+                  label={`Part ${index + 1}`}
+                  className="min-w-0 flex-1"
+                  value={line.itemId}
+                  placeholder="Pick a part"
+                  onChange={(event) =>
+                    setTakes(
+                      takes.map((held, at) =>
+                        at === index ? { ...held, itemId: event.target.value } : held,
+                      ),
+                    )
+                  }
+                  options={partOptions}
+                />
+                <TextInput
+                  label="How many"
+                  className="w-28"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  numeric
+                  value={line.quantity}
+                  onChange={(event) =>
+                    setTakes(
+                      takes.map((held, at) =>
+                        at === index ? { ...held, quantity: event.target.value } : held,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  variant="ghost"
+                  aria-label={`Remove part ${index + 1}`}
+                  onClick={() => setTakes(takes.filter((_, at) => at !== index))}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <div>
+              <Button onClick={() => setTakes([...takes, { itemId: "", quantity: "1" }])}>
+                Add a part from the shelf
+              </Button>
+            </div>
+          </>
+        )}
+      </fieldset>
     </FormPanel>
   );
 }
@@ -959,7 +1058,8 @@ export function RepairForm({
         onChange={(event) => setCost(event.target.value)}
       />
       <TextInput label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-      {fixedOn === "" && machine.status === "in_service" ? (
+      {/* Only a new breakdown takes a running machine down; an edit never does. */}
+      {editing === undefined && fixedOn === "" && machine.status === "in_service" ? (
         <Checkbox
           label="Down until it is fixed"
           hint="Shows on the fleet, with what went wrong, until the fixed day is filled in."

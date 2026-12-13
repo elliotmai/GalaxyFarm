@@ -10,6 +10,7 @@ import {
   EQUIPMENT_STATUSES,
   equipmentSchema,
   openRepairsOf,
+  repairDownReason,
   type Equipment,
   type MaintenanceLog,
   type EquipmentCategory,
@@ -89,7 +90,8 @@ export function MachineForm({
   const { records: contacts } = useRecords<Contact>("contacts", { propertyId });
   const { records: zones } = useRecords<Zone>("zones", { propertyId });
   const { records: logs } = useRecords<MaintenanceLog>("maintenanceLogs", { propertyId });
-  const stillOpen = machine === undefined ? 0 : openRepairsOf(logs, machine.id).length;
+  const openRepairs = machine === undefined ? [] : openRepairsOf(logs, machine.id);
+  const stillOpen = openRepairs.length;
   // Contacts tagged for the job, plus whoever is already picked, so an
   // untagged pick still shows its name rather than a blank select.
   const tagged = (tag: "dealer" | "mechanic", picked: string) =>
@@ -140,8 +142,16 @@ export function MachineForm({
           registration === "" ? undefined : new Date(`${registration}T12:00:00`),
         insuranceExpiresOn: insurance === "" ? undefined : new Date(`${insurance}T12:00:00`),
         notes: notes.trim() === "" ? undefined : notes.trim(),
-        // Said only while it is down; back in service clears it.
-        downReason: status === "down" && downReason.trim() !== "" ? downReason.trim() : undefined,
+        // Said only while it is down; back in service clears it. Left blank with
+        // repairs open, it is those repairs, so fixing them still brings it back.
+        downReason:
+          status !== "down"
+            ? undefined
+            : downReason.trim() !== ""
+              ? downReason.trim()
+              : stillOpen > 0
+                ? repairDownReason(openRepairs)
+                : undefined,
         dealerId: dealerId === "" ? undefined : (dealerId as Ulid),
         mechanicId: mechanicId === "" ? undefined : (mechanicId as Ulid),
         zoneId: zoneId === "" ? undefined : (zoneId as Ulid),

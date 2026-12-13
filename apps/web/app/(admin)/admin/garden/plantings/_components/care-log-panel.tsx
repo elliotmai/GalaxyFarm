@@ -49,6 +49,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { takenLine, useShelf } from "@/lib/shelf";
 import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
@@ -74,6 +75,9 @@ interface Draft {
   readonly rate: string;
   readonly preHarvestDays: string;
   readonly notes: string;
+  /** The shelf item it came from, and how much went on (GARDEN-R7, build step 16). */
+  readonly shelfItemId: string;
+  readonly used: string;
 }
 
 /** The picker holds both kinds, prefixed, because they are one question. */
@@ -137,8 +141,12 @@ export function CareLogPanel({
           rate: "",
           preHarvestDays: "",
           notes: "",
+          shelfItemId: "",
+          used: "",
         },
   );
+  const shelf = useShelf(propertyId, actorId);
+  const shelfOptions = shelf.options(["sprays", "pasture_seed_chem"]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const bedName = (id: Ulid | undefined) =>
@@ -197,6 +205,8 @@ export function CareLogPanel({
       rate: "",
       preHarvestDays: "",
       notes: "",
+      shelfItemId: "",
+      used: "",
     });
     setErrors({});
   }
@@ -216,6 +226,8 @@ export function CareLogPanel({
       rate: entry.rate ?? "",
       preHarvestDays: entry.preHarvestDays === undefined ? "" : String(entry.preHarvestDays),
       notes: entry.notes ?? "",
+      shelfItemId: "",
+      used: "",
     });
     setErrors({});
   }
@@ -248,6 +260,16 @@ export function CareLogPanel({
       setErrors({ performedOn: "Pick the day it was done." });
       return;
     }
+    // How much came off the shelf: optional, but if said it must be there.
+    const takes =
+      draft.shelfItemId === "" || draft.used.trim() === ""
+        ? []
+        : [{ itemId: draft.shelfItemId, quantity: draft.used }];
+    const short = shelf.refusal(takes);
+    if (short !== undefined) {
+      setErrors({ used: short });
+      return;
+    }
 
     const fields = {
       // A planting entry carries its bed too, so "what has this bed had done
@@ -276,7 +298,20 @@ export function CareLogPanel({
       return;
     }
 
-    show({ message: editing === undefined ? "Care recorded" : "Entry saved", tone: "success" });
+    const took =
+      takes.length === 0
+        ? { written: [], failed: 0 }
+        : await shelf.take(takes, result.value.id, performedOn, `Garden: ${optionalText(draft.product) ?? "care"}`);
+    show({
+      message: [
+        editing === undefined ? "Care recorded" : "Entry saved",
+        took.written.length === 0 ? undefined : "taken off the shelf",
+        took.failed === 0 ? undefined : "the amount did not come off the shelf, record it on Supplies",
+      ]
+        .filter(Boolean)
+        .join(", "),
+      tone: took.failed === 0 ? "success" : "danger",
+    });
     setDraft(undefined);
     setEditing(undefined);
   }
@@ -289,8 +324,14 @@ export function CareLogPanel({
       tier: "standard",
       recordName: label,
       entity: "care entry",
-      dependents: [],
-      consequence: "Nothing else points at it.",
+      dependents:
+        shelf.takenFor(entry.id).length === 0
+          ? []
+          : [{ entity: "What it took from the shelf", label: "put back", effect: "deleted" as const }],
+      consequence:
+        shelf.takenFor(entry.id).length === 0
+          ? "Nothing else points at it."
+          : "What it took goes back on the shelf.",
       action: "Delete",
     });
     if (!confirmed) return;
@@ -300,10 +341,17 @@ export function CareLogPanel({
       show({ message: "Could not delete that entry", tone: "danger" });
       return;
     }
+    const returned = await shelf.putBack(entry.id, "Its garden entry was deleted");
 
     show({
       message: "Care entry deleted",
-      action: { label: "Undo", onAct: () => void api.restoreRecord(entry.id) },
+      action: {
+        label: "Undo",
+        onAct: () => {
+          void api.restoreRecord(entry.id);
+          void shelf.restore(returned);
+        },
+      },
     });
   }
 
@@ -454,6 +502,44 @@ export function CareLogPanel({
                 error={errors["performedOn"]}
                 onChange={(event) => setDraft({ ...draft, performedOn: event.target.value })}
               />
+              {NO_INTERVAL.has(draft.action) || shelfOptions.length === 0 ? null : (
+                <Select
+                  label="From the shelf"
+                  hint="Fills the product and its days before harvest from Supplies."
+                  value={draft.shelfItemId}
+                  placeholder="Not from the shelf"
+                  placeholderChoosable
+                  onChange={(event) => {
+                    const item = shelf.items.find((entry) => entry.id === event.target.value);
+                    setDraft({
+                      ...draft,
+                      shelfItemId: event.target.value,
+                      ...(item === undefined
+                        ? {}
+                        : {
+                            product: item.name,
+                            ...(item.preHarvestDays === undefined
+                              ? {}
+                              : { preHarvestDays: String(item.preHarvestDays) }),
+                          }),
+                    });
+                  }}
+                  options={shelfOptions}
+                />
+              )}
+              {draft.shelfItemId === "" || NO_INTERVAL.has(draft.action) ? null : (
+                <TextInput
+                  label="How much came off the shelf"
+                  hint="In the shelf's own unit. Blank takes nothing off."
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  numeric
+                  value={draft.used}
+                  error={errors["used"]}
+                  onChange={(event) => setDraft({ ...draft, used: event.target.value })}
+                />
+              )}
               <TextInput
                 label="Product"
                 placeholder="Fish emulsion, spinosad"
@@ -492,6 +578,12 @@ export function CareLogPanel({
                 Harvest allowed from{" "}
                 <span className="font-semibold">{formatDate(allowedFrom(draft) as Date)}</span>. The
                 bed and the harvest form will say so until then.
+              </p>
+            )}
+
+            {editing === undefined || shelf.takenFor(editing.id).length === 0 ? null : (
+              <p className="m-0 text-sm text-muted">
+                Took from the shelf: {takenLine(shelf, shelf.takenFor(editing.id))}.
               </p>
             )}
 
