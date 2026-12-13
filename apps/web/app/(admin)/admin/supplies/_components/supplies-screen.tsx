@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { Button, PageBody, PlusIcon, Tabs, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, PageBody, PlusIcon, Tabs } from "@galaxy-farm/ui";
 import { formatMoney, type Animal, type Contact, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   currentlyAssigned,
@@ -21,6 +21,7 @@ import { KitHeader } from "../../equipment/_components/kit-controls";
 import { isEnding, itemHolds, line, qty, unitLabel } from "./supplies-format";
 import { DurableForm, ItemForm, PurchaseForm, UsageForm, useSupplyActions } from "./supplies-forms";
 import { DurablesTab, ItemsTab, PurchasesTab, ShelfTab, UsedTab } from "./supplies-views";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The shelf (spec §5.11, §7's `/admin/supplies`).
@@ -174,7 +175,7 @@ export function SuppliesScreen({
           {(active) =>
             active === "shelf" ? (
               loading ? (
-                <SkeletonRows />
+                <RecordsWait />
               ) : (
                 <ShelfTab
                   items={items}

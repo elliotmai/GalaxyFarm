@@ -18,7 +18,6 @@ import {
   toOptions,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   SAFETY_LEVEL_DEFAULTS,
@@ -51,6 +50,7 @@ import { petHref } from "@/lib/animal-slug";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Who lives here (spec §5.8).
@@ -172,7 +172,7 @@ export function PetPanel({
     })),
   );
 
-  if (loading) return <SkeletonRows label="Loading pets…" />;
+  if (loading) return <RecordsWait label="Loading pets…" />;
 
   return (
     <div className="flex flex-col gap-density">

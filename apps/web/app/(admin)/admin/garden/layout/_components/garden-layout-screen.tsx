@@ -19,7 +19,6 @@ import {
   useToast,
   type SpatialDraft,
   type SpatialReassignment,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
@@ -50,6 +49,7 @@ import {
 } from "@/lib/garden-plan";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The garden layout designer (spec §5.5, §7 `/admin/garden/layout`).
@@ -476,7 +476,7 @@ export function GardenLayoutScreen({
     </Section>
   );
 
-  if (bedsLoading) return <SkeletonRows label="Loading the garden…" />;
+  if (bedsLoading) return <RecordsWait label="Loading the garden…" />;
 
   return (
     <PageBody>

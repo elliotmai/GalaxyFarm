@@ -15,7 +15,6 @@ import {
   faceOf,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { encodeUlid, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -50,6 +49,7 @@ import {
   type SireLookup,
 } from "@/lib/sires";
 import { humanizeValidationMessage } from "@/lib/validation-message";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Flushes (build step 2a): the donor, the day, the sire, and each embryo.
@@ -137,7 +137,7 @@ export function FlushLog({
     <>
       <Section title="Every flush">
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : sorted.length === 0 ? (
           <EmptyState
             title="No flushes on file"

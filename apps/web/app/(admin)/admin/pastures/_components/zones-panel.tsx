@@ -14,7 +14,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -48,6 +47,7 @@ import {
   FILTER_BAR_CHIPS_CLASS,
   FILTER_BAR_CLASS,
 } from "./land-kit";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Zones — the full §4.5 surface (list, create, edit, delete, restore).
@@ -421,7 +421,7 @@ export function ZonesPanel({
     return undefined;
   }
 
-  if (loading) return <SkeletonRows label="Loading zones…" />;
+  if (loading) return <RecordsWait label="Loading zones…" />;
 
   /*
    * One list per group, rather than one list with a group column. The place

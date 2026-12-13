@@ -3,14 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 
-import {
-  AnimalFace,
-  HalterSwatch,
-  PageBody,
-  faceOf,
-  useToast,
-  SkeletonRows,
-} from "@galaxy-farm/ui";
+import { AnimalFace, HalterSwatch, PageBody, faceOf, useToast } from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
   BARN_PARTS,
@@ -26,6 +19,7 @@ import { unsettled } from "@/app/(kiosk)/kiosk/_components/tap-overrides";
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { halterName, showCalves, type ShowCalf } from "@/lib/glxy";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The barn day board (Eli, 2026-12-01).
@@ -200,7 +194,7 @@ export function BarnDayScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {loading ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : calves.length === 0 && caughtUp === false ? (
         <KioskFetching what="the show string" />
       ) : calves.length === 0 ? (

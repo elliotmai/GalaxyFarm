@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
+import { PageBody } from "@galaxy-farm/ui";
 import {
   choreProgress,
   type Animal,
@@ -32,6 +32,7 @@ import type { PeopleNames } from "@/lib/people-names";
 import { guideForSitter } from "@/lib/care-guide-selection";
 import { useRecords } from "@/lib/local/use-records";
 import { sitterDaySheet } from "@/lib/sitter-day";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Housesitter Mode (spec §4.4, §5.10).
@@ -93,7 +94,7 @@ export function HousesitterBoardScreen({
       />
 
       {loading ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : store.zones.length === 0 && caughtUp === false ? (
         // Every farm has zones: none here means nothing has arrived yet.
         <KioskFetching what="the farm's guide" />

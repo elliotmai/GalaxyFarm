@@ -3,7 +3,7 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import { Button, Checkbox, Section, TextInput, useToast, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, Checkbox, Section, TextInput, useToast } from "@galaxy-farm/ui";
 import {
   DEFAULT_WATCH_SETTINGS,
   propertySchema,
@@ -18,6 +18,7 @@ import {
 
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Settings (spec §6, §5.1).
@@ -111,7 +112,7 @@ export function WatchSettingsScreen({
     }
   }
 
-  if (loading) return <SkeletonRows />;
+  if (loading) return <RecordsWait />;
 
   if (property === undefined) {
     return <p className="text-muted">No property on this device yet.</p>;

@@ -24,7 +24,6 @@ import {
   useConfirmDelete,
   useToast,
   faceOf,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   startOfDay,
@@ -83,6 +82,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { todayInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Calving (spec §5.2, issue #13).
@@ -453,7 +453,7 @@ export function CalvingScreen({
 
         <Section title="Every calving">
           {loading ? (
-            <SkeletonRows />
+            <RecordsWait />
           ) : (
             <DataTable
               caption="Calving records"

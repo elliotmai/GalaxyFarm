@@ -10,7 +10,6 @@ import {
   PlusIcon,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   byPriority,
@@ -35,6 +34,7 @@ import { useRecords } from "@/lib/local/use-records";
 import { ChipRow, KitHeader, KitList, KitRow } from "../../_components/kit-controls";
 import { RoadmapForm } from "./roadmap-form";
 import { StatusPill } from "../../_components/kit-controls";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -314,7 +314,7 @@ export function EquipmentRoadmapScreen({
         )}
 
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : visible.length === 0 ? (
           <EmptyState
             title={

@@ -15,7 +15,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -47,6 +46,7 @@ import {
 import { AddAction, LandRow, RowList } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What came off, entry by entry (spec §5.5).
@@ -336,7 +336,7 @@ export function HarvestLogPanel({
     });
   }
 
-  if (loading) return <SkeletonRows label="Loading the harvest log…" />;
+  if (loading) return <RecordsWait label="Loading the harvest log…" />;
 
   /** What each planting has given in total, for the summary under the list. */
   // One pass over the log, grouped, rather than a scan of it per planting.

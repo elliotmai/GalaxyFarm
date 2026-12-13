@@ -12,7 +12,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   DEFAULT_RETENTION_DAYS,
@@ -38,6 +37,7 @@ import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { isBackupRow, trashDay, trashTitle } from "@/lib/trash-title";
 import { useLegacyBare } from "@/lib/use-hash-state";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Trash (spec §4.5 clause 4).
@@ -390,7 +390,7 @@ export function TrashScreen({
       >
         {() =>
           looking && rows.length === 0 ? (
-            <SkeletonRows />
+            <RecordsWait />
           ) : rows.length === 0 ? (
             <div className="pt-density">
               <EmptyState

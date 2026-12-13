@@ -14,7 +14,6 @@ import {
   buttonClass,
   useToast,
   faceOf,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { animalSchema, formatMoney, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import {
@@ -29,6 +28,7 @@ import { halterName, leftWord, showCalves, type ShowCalf } from "@/lib/glxy";
 import { AfterMount } from "@/lib/device-clock";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Business › Show string: GLXY's calves on the program (spec §5.7; Eli,
@@ -146,7 +146,7 @@ function ShowStringScreenBody({
         </p>
 
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : current.length === 0 ? (
           <EmptyState
             title="No calves on the program"

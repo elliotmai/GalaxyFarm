@@ -19,7 +19,6 @@ import {
   StatusChip,
   TextArea,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   dayKey,
@@ -83,6 +82,7 @@ import { birdsOfFlock, flockHref, resolveFlockSlug } from "@/lib/flock-slug";
 import { useMutations } from "@/lib/local/mutations";
 import type { LocalStoreName } from "@/lib/local/store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One flock (spec §7 `/admin/chickens/flock/[id]`, §5.4; the cow page's V2).
@@ -157,7 +157,7 @@ export function FlockRecordScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {
     return (

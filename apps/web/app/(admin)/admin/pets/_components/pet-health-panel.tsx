@@ -15,7 +15,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -44,6 +43,7 @@ import {
 import { careRecordsFor } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Vet and medicine (spec §5.8).
@@ -178,7 +178,7 @@ export function PetHealthPanel({
   const shown = filter === "all" ? records : records.filter((record) => record.animalId === filter);
   const history = [...shown].sort((left, right) => right.date.getTime() - left.date.getTime());
 
-  if (loading) return <SkeletonRows label="Loading health records…" />;
+  if (loading) return <RecordsWait label="Loading health records…" />;
 
   return (
     <div className="flex flex-col gap-density">

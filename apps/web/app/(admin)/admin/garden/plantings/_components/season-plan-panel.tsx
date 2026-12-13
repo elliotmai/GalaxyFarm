@@ -17,7 +17,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -59,6 +58,7 @@ import {
 import { GardenPlanner } from "@/app/(admin)/admin/garden/plantings/_components/garden-planner";
 import { byId, varietyFacts, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The season plan, and the one tap that makes it real (spec §5.5).
@@ -586,7 +586,7 @@ export function SeasonPlanPanel({
     setEditingEntry(undefined);
   }
 
-  if (loading) return <SkeletonRows label="Loading the season plan…" />;
+  if (loading) return <RecordsWait label="Loading the season plan…" />;
 
   const plantIt = (entry: PlannedPlanting) => (
     <RowAction

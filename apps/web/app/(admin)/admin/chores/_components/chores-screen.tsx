@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, Meter, PageBody, PageHeader, Tabs, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, Meter, PageBody, PageHeader, Tabs } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   choreDaySheet,
@@ -33,6 +33,7 @@ import { feedingChoreText, feedingChoresFor } from "@/lib/feeding-chores";
 import { cattleFeedingKeys, collapseFeedingRounds } from "@/lib/feeding-rounds";
 import { useRecords } from "@/lib/local/use-records";
 import { useWeatherChores } from "@/lib/use-weather-chores";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Chores — today, and the templates behind it (spec §6, §7).
@@ -222,7 +223,7 @@ function ChoresScreenBody({
           <div className="pt-density">
             {active === "today" ? (
               loading ? (
-                <SkeletonRows label="Loading the day…" />
+                <RecordsWait label="Loading the day…" />
               ) : (
                 <>
                   <DaySheet

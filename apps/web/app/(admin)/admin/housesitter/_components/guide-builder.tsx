@@ -17,7 +17,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -30,6 +29,7 @@ import {
 } from "@galaxy-farm/module-housesitting";
 
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Writing the guide (spec §5.10).
@@ -403,7 +403,7 @@ export function GuideBuilder({
     );
   }
 
-  if (loading) return <SkeletonRows label="Loading guides…" />;
+  if (loading) return <RecordsWait label="Loading guides…" />;
 
   if (chosen === undefined) {
     return (

@@ -10,7 +10,6 @@ import {
   Section,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Contact, CrudError, Ulid } from "@galaxy-farm/core";
 import { batchStage, meatBatchSchema, type MeatBatch } from "@galaxy-farm/module-poultry";
@@ -26,6 +25,7 @@ import { AddAction, LandRow, RowList } from "@/app/(admin)/admin/pastures/_compo
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { batchChip, batchFacts, batchLine } from "@/lib/meat-batch";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Meat birds (POULTRY-R15, R16, R17; `/admin/chickens/meat`).
@@ -172,7 +172,7 @@ export function MeatScreen({
       />
 
       {loading ? (
-        <SkeletonRows label="Loading the batches…" />
+        <RecordsWait label="Loading the batches…" />
       ) : batches.length === 0 ? (
         <EmptyState
           title="No batch of meat birds yet"

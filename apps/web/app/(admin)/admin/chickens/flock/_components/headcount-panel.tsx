@@ -13,7 +13,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { endOfDay, type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -39,6 +38,7 @@ import {
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The headcount log (spec §4.5, §5.4).
@@ -441,7 +441,7 @@ export function HeadcountPanel({
     });
   }
 
-  if (loading) return <SkeletonRows label="Loading the headcount log…" />;
+  if (loading) return <RecordsWait label="Loading the headcount log…" />;
 
   return (
     <div className="flex flex-col gap-density">

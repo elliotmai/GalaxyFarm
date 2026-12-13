@@ -14,7 +14,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   coversToFit,
@@ -43,6 +42,7 @@ import {
   FILTER_BAR_CHIPS_CLASS,
   FILTER_BAR_CLASS,
 } from "./land-kit";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The tanks (spec §5.1, §6).
@@ -386,7 +386,7 @@ export function WaterPanel({
           : true,
   );
 
-  if (loading) return <SkeletonRows label="Loading tanks…" />;
+  if (loading) return <RecordsWait label="Loading tanks…" />;
 
   return (
     <div className="flex flex-col gap-density">

@@ -3,15 +3,7 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import {
-  Button,
-  Card,
-  Section,
-  TextArea,
-  TextInput,
-  useToast,
-  SkeletonRows,
-} from "@galaxy-farm/ui";
+import { Button, Card, Section, TextArea, TextInput, useToast } from "@galaxy-farm/ui";
 import {
   brandingConfigSchema,
   FALLBACK_FARM_NAME,
@@ -24,6 +16,7 @@ import {
 
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What the farm is called (spec §5.1, §7 `/admin/settings`).
@@ -202,7 +195,7 @@ export function BrandingScreen({
     }
   }
 
-  if (loading) return <SkeletonRows />;
+  if (loading) return <RecordsWait />;
 
   return (
     <>

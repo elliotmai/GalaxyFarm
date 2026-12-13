@@ -18,7 +18,6 @@ import {
   type Column,
   useHashTab,
   useHashValue,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -58,6 +57,7 @@ import {
 } from "@/lib/reports";
 import { useRecords } from "@/lib/local/use-records";
 import { toDateInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The reports suite (spec §6, §7).
@@ -283,7 +283,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
     },
   ];
 
-  if (loading) return <SkeletonRows label="Loading records…" />;
+  if (loading) return <RecordsWait label="Loading records…" />;
 
   return (
     <PageBody>

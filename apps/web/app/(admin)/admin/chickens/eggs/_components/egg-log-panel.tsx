@@ -13,7 +13,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { type CrudError, type Ulid } from "@galaxy-farm/core";
 import {
@@ -42,6 +41,7 @@ import {
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Every collection, and the way to correct one (spec §4.5 clause 1).
@@ -210,7 +210,7 @@ export function EggLogPanel({
       : []),
   ];
 
-  if (loading) return <SkeletonRows label="Loading the egg log…" />;
+  if (loading) return <RecordsWait label="Loading the egg log…" />;
 
   return (
     <div className="flex flex-col gap-density">

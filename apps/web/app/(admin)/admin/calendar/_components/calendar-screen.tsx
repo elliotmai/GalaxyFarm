@@ -16,7 +16,6 @@ import {
   useConfirmDelete,
   useScrollFade,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CALENDAR_MODULES,
@@ -44,6 +43,7 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useHashList, useHashTab } from "@/lib/use-hash-state";
 import { useCalendarSources } from "@/lib/use-calendar-sources";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The unified calendar (spec §6, §7 `/admin/calendar`).
@@ -279,7 +279,7 @@ export function CalendarScreen({
         )}
 
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : (
           <div className="flex flex-col gap-density">
             <CalendarGrid

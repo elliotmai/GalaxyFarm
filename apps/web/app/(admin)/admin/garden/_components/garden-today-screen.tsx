@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { PageBody, PageHeader, Section, SkeletonRows } from "@galaxy-farm/ui";
+import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
 import type { Property, Ulid } from "@galaxy-farm/core";
 import {
   frostDatesFor,
@@ -15,6 +15,7 @@ import {
 import { formatDate } from "@/app/(admin)/admin/garden/_components/labels";
 import { UpNextPanel } from "@/app/(admin)/admin/garden/plantings/_components/up-next-panel";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Garden today (spec §5.5, §7 `/admin/garden`).
@@ -48,7 +49,7 @@ export function GardenTodayScreen({
     (planting) => planting.status === "growing" || planting.status === "harvesting",
   ).length;
 
-  if (loading) return <SkeletonRows label="Loading the garden…" />;
+  if (loading) return <RecordsWait label="Loading the garden…" />;
 
   return (
     <PageBody>

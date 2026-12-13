@@ -15,7 +15,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
@@ -40,6 +39,7 @@ import {
 import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Where the eggs went (spec §5.4).
@@ -456,7 +456,7 @@ export function DispositionsPanel({
     (left, right) => right.disposedOn.getTime() - left.disposedOn.getTime(),
   );
 
-  if (loading) return <SkeletonRows label="Loading dispositions…" />;
+  if (loading) return <RecordsWait label="Loading dispositions…" />;
 
   /**
    * The thirty days, as one line of facts. What is left in the basket is in

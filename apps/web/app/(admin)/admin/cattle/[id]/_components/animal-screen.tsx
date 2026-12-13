@@ -24,7 +24,6 @@ import {
   useConfirmDelete,
   useToast,
   faceOf,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -123,6 +122,7 @@ import type { LocalStoreName } from "@/lib/local/store";
 import { NotFoundTitle } from "@/lib/not-found-title";
 import { CalfBornButton } from "@/app/(admin)/admin/customers/[id]/_components/calves-here";
 import { labelerFor, ownerNamesById } from "@/lib/cattle-names";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One animal (spec §7, §5.2; V2 Animal).
@@ -199,7 +199,7 @@ export function AnimalScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {
     return (

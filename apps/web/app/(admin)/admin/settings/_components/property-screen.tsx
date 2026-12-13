@@ -14,7 +14,6 @@ import {
   Select,
   TextInput,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   PAPER_KINDS,
@@ -35,6 +34,7 @@ import { AddressLookup } from "@/app/(admin)/admin/settings/_components/address-
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { STATE_OPTIONS } from "@/lib/state-options";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The place itself (spec §5.1, §7 `/admin/settings`).
@@ -74,7 +74,7 @@ export function PropertyScreen({
     actorId,
   );
 
-  if (loading) return <SkeletonRows />;
+  if (loading) return <RecordsWait />;
   if (property === undefined) {
     return (
       <p className="text-sm text-danger">

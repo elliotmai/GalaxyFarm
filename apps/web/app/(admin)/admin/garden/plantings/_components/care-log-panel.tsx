@@ -14,7 +14,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -50,6 +49,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What was done, and to what (spec §5.5).
@@ -313,7 +313,7 @@ export function CareLogPanel({
     "",
   );
 
-  if (loading) return <SkeletonRows label="Loading the care log…" />;
+  if (loading) return <RecordsWait label="Loading the care log…" />;
 
   // Only the actions that have actually been recorded, so the row of chips is
   // this garden's habits rather than every verb the schema knows.

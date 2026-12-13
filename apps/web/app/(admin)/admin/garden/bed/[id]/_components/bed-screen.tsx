@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 
-import {
-  DetailList,
-  EmptyState,
-  PageBody,
-  PageHeader,
-  useToast,
-  SkeletonRows,
-} from "@galaxy-farm/ui";
+import { DetailList, EmptyState, PageBody, PageHeader, useToast } from "@galaxy-farm/ui";
 import type { Ulid, Zone } from "@galaxy-farm/core";
 import {
   bedAreaSqFt,
@@ -53,6 +46,7 @@ import { bedReport, fillLabel } from "@/lib/garden-plan";
 import { useMutations } from "@/lib/local/mutations";
 import type { LocalStoreName } from "@/lib/local/store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One garden bed (spec §5.5, look K5): the name and the news in one navy
@@ -117,7 +111,7 @@ export function BedScreen({
   );
   const { show } = useToast();
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   const bed = beds.find((entry) => entry.id === bedId);
   if (bed === undefined) {

@@ -17,7 +17,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -54,6 +53,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, pantryByMethod, pantryShelf, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The pantry (spec §5.5).
@@ -317,7 +317,7 @@ export function PantryPanel({
     });
   }
 
-  if (loading) return <SkeletonRows label="Loading the pantry…" />;
+  if (loading) return <RecordsWait label="Loading the pantry…" />;
 
   // The methods in use, as chips carrying what the old row of pills counted.
   const chips = [

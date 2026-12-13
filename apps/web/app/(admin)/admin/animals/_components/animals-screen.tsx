@@ -18,7 +18,6 @@ import {
   useHashSearch,
   useHashTab,
   useHashValue,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { useLegacyQuery } from "@/lib/use-hash-state";
 import type { Icon } from "@phosphor-icons/react";
@@ -58,6 +57,7 @@ import { Chip, ChipRow } from "@/app/(admin)/admin/cattle/[id]/_components/recor
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Animals — every one on the place, in one list (V2 Animals).
@@ -285,7 +285,7 @@ export function AnimalsScreen({
     setSelected([]);
   }
 
-  if (loading || flocksLoading) return <SkeletonRows label="Loading the animals…" />;
+  if (loading || flocksLoading) return <RecordsWait label="Loading the animals…" />;
 
   const addButton = (className: string, children: ReactNode) =>
     add.href !== undefined ? (

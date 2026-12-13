@@ -20,7 +20,6 @@ import {
   TextArea,
   TextInput,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   animalSchema,
@@ -78,6 +77,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { NotFoundTitle } from "@/lib/not-found-title";
 import { STATE_OPTIONS } from "@/lib/state-options";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One calf on the GLXY program (spec §5.7; Eli, 2026-12-01): today's barn
@@ -176,7 +176,7 @@ export function CalfScreen({
   if (loading) {
     return (
       <PageBody>
-        <SkeletonRows />
+        <RecordsWait />
       </PageBody>
     );
   }

@@ -14,7 +14,6 @@ import {
   Select,
   TextInput,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   isOnFarm,
@@ -57,6 +56,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import { amountWords } from "@/lib/feed-lines";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What the cattle get fed (spec §5.1, §5.3, issue #18).
@@ -222,7 +222,7 @@ export function CattleFeedScreen({
 
         {view === "plans" ? (
           loading ? (
-            <SkeletonRows />
+            <RecordsWait />
           ) : plans.length === 0 ? (
             <EmptyState
               title="Nothing planned"

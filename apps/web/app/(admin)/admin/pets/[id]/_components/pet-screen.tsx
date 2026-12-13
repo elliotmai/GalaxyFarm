@@ -17,7 +17,6 @@ import {
   PlusIcon,
   SafetyBadge,
   Section,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -93,6 +92,7 @@ import {
 import { formatPhone, phoneHref } from "@/lib/phone-format";
 import type { LocalStoreName } from "@/lib/local/store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One dog or one cat (spec §7, §5.8; V2 Animal).
@@ -233,7 +233,7 @@ export function PetScreen({
     return setUpOverride(pathname, up);
   }, [pathname, up]);
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {
     return (

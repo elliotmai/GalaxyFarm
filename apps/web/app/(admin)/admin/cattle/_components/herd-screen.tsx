@@ -20,7 +20,6 @@ import {
   useHashFlag,
   useHashSearch,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayNameOr,
@@ -95,6 +94,7 @@ import { jumpTo } from "@/lib/jump";
 
 import { ageLabel, flagFor, HerdRow, stripFor } from "./herd-row";
 import { PapersTable } from "./papers-table";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The herd (spec §5.1, §7).
@@ -971,7 +971,7 @@ export function HerdScreen({
     ...counts.map((entry) => ({ key: entry.cattleClass, label: entry.label, count: entry.count })),
   ];
 
-  if (loading) return <SkeletonRows label="Loading the herd…" />;
+  if (loading) return <RecordsWait label="Loading the herd…" />;
 
   return (
     <div className="flex flex-col gap-density">

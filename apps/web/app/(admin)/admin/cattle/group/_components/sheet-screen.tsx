@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { Button, EmptyState, PageBody, PageHeader, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PageHeader } from "@galaxy-farm/ui";
 import { isUlid, type Ulid } from "@galaxy-farm/core";
 
 import { PrintSheet, useMadeAt } from "@/app/_components/print-sheet";
@@ -11,6 +11,7 @@ import { useSyncStatus } from "@/app/_components/sync-provider";
 
 import { blankSheet, ourHerd, OURS, type BlankSheet } from "./sheet";
 import { useGroup } from "./use-group";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * His breeding sheet, blank, to print (AI-R17, spec decision 96).
@@ -107,7 +108,7 @@ export function SheetScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         </div>
 
         {api.loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : group === undefined ? (
           named ? (
             <EmptyState

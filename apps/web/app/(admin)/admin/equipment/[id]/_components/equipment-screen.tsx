@@ -4,14 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import {
-  EmptyState,
-  PageBody,
-  PageHeader,
-  useConfirmDelete,
-  useToast,
-  SkeletonRows,
-} from "@galaxy-farm/ui";
+import { EmptyState, PageBody, PageHeader, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Ulid } from "@galaxy-farm/core";
 import {
   costOfOwnership,
@@ -51,6 +44,7 @@ import { MachineForm } from "../../_components/machine-form";
 import { useMachineRemoval } from "../../_components/machine-removal";
 import { FuelForm, MeterForm, RuleForm, ServiceForm } from "./equipment-forms";
 import { DetailsTab, FuelTab, MaintenanceTab, MetersTab, ServiceTab } from "./equipment-ledgers";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One machine (spec §5.6, §7's `/admin/equipment/[id]`).
@@ -218,7 +212,7 @@ export function EquipmentScreen({
     onRemoved: () => router.push("/admin/equipment"),
   });
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   if (machine === undefined) {
     return (

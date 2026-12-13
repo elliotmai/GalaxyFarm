@@ -15,7 +15,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid } from "@galaxy-farm/core";
 import {
@@ -66,6 +65,7 @@ import {
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { byId, familyHistory, familyOf, varietyLabel } from "@/lib/garden";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * What is in the ground, and the rotation guard (spec §5.5).
@@ -484,7 +484,7 @@ export function PlantingsPanel({
     });
   }
 
-  if (loading) return <SkeletonRows label="Loading plantings…" />;
+  if (loading) return <RecordsWait label="Loading plantings…" />;
 
   const closedOf = (planting: Planting) => ["finished", "failed"].includes(planting.status);
   const inGroup = (planting: Planting, key: string) =>

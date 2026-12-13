@@ -1,6 +1,6 @@
 "use client";
 
-import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
+import { PageBody } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 
 import { KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
@@ -10,6 +10,7 @@ import { useTodayChores } from "@/app/(kiosk)/kiosk/_components/use-today-chores
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { PeopleNames } from "@/lib/people-names";
 import { useDueList } from "@/lib/use-due-list";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Today's Chores (spec §4.4, §5.1) — the same day sheet the admin app and
@@ -49,7 +50,7 @@ export function ChoresBoardScreen({
       ) : null}
 
       {!ready ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : (
         <ChoreBoard
           entries={entries}

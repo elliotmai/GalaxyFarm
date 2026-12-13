@@ -44,8 +44,17 @@ export type Unsubscribe = () => void;
  * stale until somebody refreshed it.
  */
 export interface ObservableRepository<T extends BaseRecord> extends Repository<T> {
-  observe(query: ListQuery, onChange: (records: T[]) => void): Unsubscribe;
-  observeById(id: Ulid, onChange: (record: T | undefined) => void): Unsubscribe;
+  /** `onError`: a read the device could not make. The watch stays open. */
+  observe(
+    query: ListQuery,
+    onChange: (records: T[]) => void,
+    onError?: (error: unknown) => void,
+  ): Unsubscribe;
+  observeById(
+    id: Ulid,
+    onChange: (record: T | undefined) => void,
+    onError?: (error: unknown) => void,
+  ): Unsubscribe;
 }
 
 /** Injected so the domain stays pure and tests are deterministic. */

@@ -19,7 +19,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   formatMoney,
@@ -43,6 +42,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 
 import { ListRow, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The horse roadmap (spec §5.9, §5.1's generic Roadmap with `domain: horses`).
@@ -350,7 +350,7 @@ export function HorseRoadmapScreen({
           }
         />
 
-        {loading ? <SkeletonRows /> : null}
+        {loading ? <RecordsWait /> : null}
 
         {/*
           The shopping list first: it is what this screen is opened for. Each

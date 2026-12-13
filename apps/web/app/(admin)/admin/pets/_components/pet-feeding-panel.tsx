@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 
-import { Button, EmptyState, PlusIcon, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, EmptyState, PlusIcon } from "@galaxy-farm/ui";
 import { displayName, type Animal, type FeedingPlan, type Ulid } from "@galaxy-farm/core";
 import { suits, type FeedType } from "@galaxy-farm/module-feed";
 
 import { FeedingPlanEditor, PlanRows } from "@/app/(admin)/_components/feeding-plan-editor";
 import { plansFeeding } from "@/lib/pet-care";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The household's feeding plans, pet by pet (spec §5.8, decision 49).
@@ -44,7 +45,7 @@ export function PetFeedingPanel({
       ? plans.find((plan) => plan.id === editor.planId)
       : undefined;
 
-  if (loading) return <SkeletonRows label="Loading feeding plans…" />;
+  if (loading) return <RecordsWait label="Loading feeding plans…" />;
 
   // Said once, above the pets, when the catalog has nothing any of them eat.
   const anyFood = feeds.some(

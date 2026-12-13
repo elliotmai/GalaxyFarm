@@ -18,7 +18,6 @@ import {
   useHashTab,
   useScrollFade,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   contactSchema,
@@ -60,6 +59,7 @@ import { phoneDigits, phoneHref } from "@/lib/phone-format";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { jumpTo } from "@/lib/jump";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Customers (Eli, 2026-12-05): one list of everyone who brings us cattle,
@@ -355,7 +355,7 @@ export function CustomersScreen({
       ) : null}
 
       {loading ? (
-        <SkeletonRows label="Loading customers…" />
+        <RecordsWait label="Loading customers…" />
       ) : shown.length === 0 ? (
         <EmptyState
           title={rows.length === 0 ? "No customers yet" : "Nobody matches"}

@@ -16,7 +16,6 @@ import {
   buttonClass,
   useToast,
   type StatusKind,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Animal, Contact, Ulid } from "@galaxy-farm/core";
 import {
@@ -40,6 +39,7 @@ import { setUpOverride } from "@/app/(admin)/_components/up-override";
 import { pickUpComplete, pickedUpWithoutDraft } from "@/lib/invoice-queue";
 import { useInvoicing } from "@/lib/invoicing";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Build invoice (Eli, 2026-12-07): services and charges for one customer, shown
@@ -118,7 +118,7 @@ export function InvoiceBuilder({
   if (loading && customer === undefined) {
     return (
       <PageBody>
-        <SkeletonRows label="Loading customer…" />
+        <RecordsWait label="Loading customer…" />
       </PageBody>
     );
   }

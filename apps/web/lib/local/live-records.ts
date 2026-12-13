@@ -129,6 +129,33 @@ export function recordKey(store: LocalStoreName, id: Ulid): string {
   return `${store} ${id}`;
 }
 
+/**
+ * Whether the device has failed a read that had nothing to show yet.
+ *
+ * One flag for the device, not one per query: IndexedDB that cannot answer
+ * one store cannot answer the next, and a screen waiting on any read should
+ * say so rather than wait forever (GARDEN-R24). A failure after rows arrived
+ * keeps those rows and is not counted.
+ */
+let readFailed = false;
+const failWatchers = new Set<() => void>();
+
+export function subscribeReadFailed(onChange: () => void): () => void {
+  failWatchers.add(onChange);
+  // crud-guard: allow-unconfirmed — unsubscribes a listener, nothing persisted
+  return () => failWatchers.delete(onChange);
+}
+
+export function readFailedSnapshot(): boolean {
+  return readFailed;
+}
+
+function noteReadFailed(loading: boolean): void {
+  if (!loading || readFailed) return;
+  readFailed = true;
+  for (const watcher of failWatchers) watcher();
+}
+
 export function snapshotFor(key: string): RecordsState<BaseRecord> {
   return lists.get(key)?.snapshot ?? NO_RECORDS;
 }
@@ -152,16 +179,20 @@ export function subscribeRecords(local: LocalStore, key: string, onChange: () =>
   entry.listeners.add(onChange);
 
   if (entry.stop === undefined) {
-    entry.stop = local.repository<BaseRecord>(store).observe(query, (records) => {
-      // A `liveQuery` re-runs whenever anything in its table changes, which
-      // during a sync pull means once per batch whether or not this query's
-      // rows are among the rows written. Telling React only when the answer
-      // moved is what keeps the pull off the render path.
-      if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
+    entry.stop = local.repository<BaseRecord>(store).observe(
+      query,
+      (records) => {
+        // A `liveQuery` re-runs whenever anything in its table changes, which
+        // during a sync pull means once per batch whether or not this query's
+        // rows are among the rows written. Telling React only when the answer
+        // moved is what keeps the pull off the render path.
+        if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
 
-      entry.snapshot = { records, loading: false };
-      announce(entry);
-    });
+        entry.snapshot = { records, loading: false };
+        announce(entry);
+      },
+      () => noteReadFailed(entry.snapshot.loading),
+    );
   }
 
   evict(lists);
@@ -179,12 +210,16 @@ export function subscribeRecord(
   entry.listeners.add(onChange);
 
   if (entry.stop === undefined) {
-    entry.stop = local.repository<BaseRecord>(store).observeById(id, (record) => {
-      if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
+    entry.stop = local.repository<BaseRecord>(store).observeById(
+      id,
+      (record) => {
+        if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
 
-      entry.snapshot = { record, loading: false };
-      announce(entry);
-    });
+        entry.snapshot = { record, loading: false };
+        announce(entry);
+      },
+      () => noteReadFailed(entry.snapshot.loading),
+    );
   }
 
   evict(singles);
@@ -199,6 +234,7 @@ export function subscribeRecord(
  * reloads are the only callers.
  */
 export function resetLiveRecords(): void {
+  readFailed = false;
   for (const map of [lists, singles]) {
     for (const entry of map.values()) {
       if (entry.idle !== undefined) clearTimeout(entry.idle);

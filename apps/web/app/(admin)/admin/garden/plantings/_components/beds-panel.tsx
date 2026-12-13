@@ -13,7 +13,6 @@ import {
   TextInput,
   useConfirmDelete,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { CrudError, Ulid, Zone } from "@galaxy-farm/core";
 import {
@@ -45,6 +44,7 @@ import { bedHref } from "@/lib/bed-story";
 import { byId } from "@/lib/garden";
 import { bedReport, fillLabel } from "@/lib/garden-plan";
 import { useMutations } from "@/lib/local/mutations";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The ground itself (spec §5.5).
@@ -293,7 +293,7 @@ export function BedsPanel({
     });
   }
 
-  if (loading) return <SkeletonRows label="Loading beds…" />;
+  if (loading) return <RecordsWait label="Loading beds…" />;
 
   /** The one line: what it is, where, how big, what is in it. */
   function lineFor(bed: Bed): string {

@@ -25,7 +25,6 @@ import {
   useConfirmDelete,
   useToast,
   useHashTab,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CANDIDATE_STATUSES,
@@ -70,6 +69,7 @@ import {
   ListRow,
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Horses under consideration (spec §5.9, extending §5.1's comparison view).
@@ -580,7 +580,7 @@ export function HorseCandidatesScreen({
         )}
 
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : shown.length === 0 ? (
           <EmptyState
             title={candidates.length === 0 ? "Nothing under consideration" : "None here"}

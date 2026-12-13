@@ -13,7 +13,6 @@ import {
   buttonClass,
   useScrollFade,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
@@ -64,6 +63,7 @@ import { CalvesHere } from "./calves-here";
  */
 
 import { formatPhone, phoneHref } from "@/lib/phone-format";
+import { RecordsWait } from "@/app/_components/records-wait";
 type Tab =
   "herd" | "visits" | "breeding" | "health" | "semen" | "invoices" | "forms" | "review" | "notes";
 
@@ -350,7 +350,7 @@ export function CustomerPage({
     return (
       <PageBody>
         {loading ? (
-          <SkeletonRows label="Loading customer…" />
+          <RecordsWait label="Loading customer…" />
         ) : (
           <EmptyState
             title="Customer not found"

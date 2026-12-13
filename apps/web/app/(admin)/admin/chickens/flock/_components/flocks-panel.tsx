@@ -3,7 +3,7 @@
 import { PlusMinus } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 
-import { Button, EmptyState, PlusIcon, StatusChip, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, EmptyState, PlusIcon, StatusChip } from "@galaxy-farm/ui";
 import { endOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   headCountOn,
@@ -18,6 +18,7 @@ import {
 } from "@/app/(admin)/admin/chickens/flock/_components/flock-editor";
 import { ListRow, RowIconButton, RowList } from "@/app/(admin)/admin/horses/_components/list-row";
 import { flockHref } from "@/lib/flock-slug";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The flocks themselves (spec §5.4).
@@ -67,7 +68,7 @@ export function FlocksPanel({
   // losses out of the count on the row.
   const now = endOfDay(new Date());
 
-  if (loading) return <SkeletonRows label="Loading flocks…" />;
+  if (loading) return <RecordsWait label="Loading flocks…" />;
 
   return (
     <div className="flex flex-col gap-density">

@@ -13,7 +13,6 @@ import {
   Tabs,
   TextInput,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import { catchList, phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
@@ -25,6 +24,7 @@ import { GroupPanel } from "./group-panel";
 import { HeatsPanel } from "./heats-panel";
 import { TodayPanel } from "./today-panel";
 import { useGroup } from "./use-group";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The breeding group: who is in it, what needs doing to them today, and who
@@ -95,7 +95,7 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         />
 
         {api.loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : group === undefined || facts === undefined ? (
           <EmptyState
             title="No breeding group yet"

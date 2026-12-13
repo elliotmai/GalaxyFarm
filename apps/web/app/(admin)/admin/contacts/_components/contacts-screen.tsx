@@ -21,7 +21,6 @@ import {
   useToast,
   useHashSearch,
   useScrollFade,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   CONTACT_TAGS,
@@ -67,6 +66,7 @@ import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
 import { jumpTo } from "@/lib/jump";
 import { formatPhone, phoneHref } from "@/lib/phone-format";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Contacts (spec §5.1, §7 `/admin/contacts`).
@@ -582,7 +582,7 @@ export function ContactsScreen({
         )}
 
         {loading ? (
-          <SkeletonRows label="Loading contacts…" />
+          <RecordsWait label="Loading contacts…" />
         ) : shown.length === 0 ? (
           <EmptyState
             title={contacts.length === 0 ? "Nobody yet" : "Nobody matches"}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { PageBody, SkeletonRows } from "@galaxy-farm/ui";
+import { PageBody } from "@galaxy-farm/ui";
 import {
   addCalendarDays,
   dayKey,
@@ -41,6 +41,7 @@ import { dayLabel } from "@/lib/chores";
 import { useGestationDays } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { useTankSources } from "@/lib/use-due-list";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * The Calendar board (spec §4.4, §5.1 "Unified calendar").
@@ -99,7 +100,7 @@ export function CalendarBoardScreen({ propertyId }: { readonly propertyId: Ulid 
       <KioskHeader back={false} title="Calendar" fact={`The next ${WINDOW_DAYS} days.`} />
 
       {loading ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : entries.length === 0 && caughtUp === false ? (
         <KioskFetching what="the calendar" />
       ) : (

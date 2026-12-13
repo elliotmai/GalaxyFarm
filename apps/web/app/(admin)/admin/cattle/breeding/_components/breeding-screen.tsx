@@ -33,7 +33,6 @@ import {
   useToast,
   faceOf,
   AnimalFace,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import { asDate, type Animal, type AnimalLabel, type Ulid } from "@galaxy-farm/core";
 import {
@@ -91,6 +90,7 @@ import {
   strawOptions,
   type SireLookup,
 } from "@/lib/sires";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Breeding, and the dates that fall out of it (spec §5.2, issue #12).
@@ -684,7 +684,7 @@ export function BreedingScreen({
 
                 <Section title="Every breeding">
                   {loading ? (
-                    <SkeletonRows />
+                    <RecordsWait />
                   ) : (
                     <DataTable
                       caption="Breeding records"

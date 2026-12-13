@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Button, EmptyState, PageBody, PlusIcon, useToast, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, EmptyState, PageBody, PlusIcon, useToast } from "@galaxy-farm/ui";
 import { formatMoney, type Money, type Ulid } from "@galaxy-farm/core";
 import {
   latestReadings,
@@ -24,6 +24,7 @@ import { ChipRow, FilteredLine, KitHeader, KitList, KitRow } from "./kit-control
 import { MachineForm } from "./machine-form";
 import { useMachineRemoval } from "./machine-removal";
 import { StatusPill } from "./kit-controls";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * One formatter, built once. `toLocaleDateString` with options builds a new
@@ -300,7 +301,7 @@ export function FleetScreen({
         />
 
         {loading ? (
-          <SkeletonRows />
+          <RecordsWait />
         ) : fleet.length === 0 ? (
           <EmptyState
             title="Nothing on the place yet"

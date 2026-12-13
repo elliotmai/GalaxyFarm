@@ -11,7 +11,6 @@ import {
   SafetyBadge,
   faceOf,
   useToast,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   effectiveSafetyLevel,
@@ -35,6 +34,7 @@ import { KEPT_NOTE, keptShows, useKeptTaps } from "@/app/(kiosk)/kiosk/_componen
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /** What the board calls a pen. Pastures and stalls count; areas, buildings and coops do not (Eli, 2026-12-10). */
 const PEN_TYPES: readonly ZoneType[] = ["pen", "pasture", "stall"];
@@ -203,7 +203,7 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       />
 
       {zonesLoading || store === undefined ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : pens.length === 0 && caughtUp === false ? (
         <KioskFetching what="the pens" />
       ) : pens.length === 0 ? (

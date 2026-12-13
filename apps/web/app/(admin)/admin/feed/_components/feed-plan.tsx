@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, EmptyState, Pill, PlusIcon, SkeletonRows } from "@galaxy-farm/ui";
+import { Button, EmptyState, Pill, PlusIcon } from "@galaxy-farm/ui";
 import {
   animalsOf,
   audienceOf,
@@ -24,6 +24,7 @@ import {
 import { amountWords, receptacleWords } from "@/lib/feed-lines";
 
 import { line } from "./feed-format";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Farm › Feed › Plan: every feeding plan on the place, by kind of animal
@@ -73,7 +74,7 @@ export function PlanView({
   /** Names customers' cattle the way the farm says them. */
   readonly labelOf?: (animal: Animal) => string;
 }) {
-  if (loading) return <SkeletonRows />;
+  if (loading) return <RecordsWait />;
 
   if (plans.length === 0) {
     return (

@@ -13,7 +13,6 @@ import {
   SafetyBadge,
   Section,
   optionLabel,
-  SkeletonRows,
 } from "@galaxy-farm/ui";
 import {
   displayName,
@@ -59,6 +58,7 @@ import { HORSE_SECTION_SEGMENTS, horseHref, resolveAnimalSlug } from "@/lib/anim
 import { animalNews, animalStory, pronounOf } from "@/lib/animal-story";
 import type { LocalStoreName } from "@/lib/local/store";
 import { useRecords, useStoresReady } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /** What the horse page has open: a health visit of one type, or a weight. */
 type HorsePanel =
@@ -132,7 +132,7 @@ export function HorseScreen({
     if (moveTo !== undefined) router.replace(horseHref(moveTo));
   }, [moveTo, router]);
 
-  if (loading || !ready) return <SkeletonRows />;
+  if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {
     return (

@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "@phosphor-icons/react/dist/ssr";
 
-import { PageBody, Select, useToast, SkeletonRows } from "@galaxy-farm/ui";
+import { PageBody, Select, useToast } from "@galaxy-farm/ui";
 import { dayKey, encodeUlid, type Ulid } from "@galaxy-farm/core";
 import type { EggLog, Flock } from "@galaxy-farm/module-poultry";
 
@@ -15,6 +15,7 @@ import { useSyncEngine } from "@/app/_components/sync-provider";
 import type { EggReturn } from "@/lib/chores";
 import { MAX_KIOSK_EGG_COUNT } from "@/lib/kiosk-limits";
 import { useRecords } from "@/lib/local/use-records";
+import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
  * Egg Quick-Entry (spec §4.4, §5.4).
@@ -230,7 +231,7 @@ export function EggsBoardScreen({
       />
 
       {flocksLoading || store === undefined ? (
-        <SkeletonRows />
+        <RecordsWait />
       ) : (
         <div className="flex flex-col gap-density">
           {/* No flock yet (Eli, 2026-12-07): the eggs are still saved, unassigned,
