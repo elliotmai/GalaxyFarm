@@ -73,7 +73,9 @@ export function Button({
           // A disabled submit must not submit: `aria-disabled` alone would.
           onClick={(event) => {
             event.preventDefault();
-            if (toast === undefined) setTold(true);
+            // A toast paints under an open dialog, so inside one the reason is said in place.
+            if (toast === undefined || event.currentTarget.closest("dialog") !== null)
+              setTold(true);
             else toast.show({ message: why ?? "", key: "why-off" });
           }}
         >

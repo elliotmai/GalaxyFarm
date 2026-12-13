@@ -62,6 +62,22 @@ describe("a disabled button with a reason", () => {
     expect(screen.getAllByText("Pick a flock first")).toHaveLength(2);
   });
 
+  it("says why in place inside a dialog, where a toast would sit underneath", () => {
+    render(
+      <ToastProvider>
+        <dialog open>
+          <Button disabled why="None left to draw">
+            Draw one
+          </Button>
+        </dialog>
+      </ToastProvider>,
+    );
+    const reason = screen.getByText("None left to draw");
+    fireEvent.click(screen.getByRole("button", { name: "Draw one" }));
+    expect(reason).not.toHaveClass("sr-only");
+    expect(screen.getAllByText("None left to draw")).toHaveLength(1);
+  });
+
   it("starts quiet again after it has been on in between", () => {
     const { rerender } = render(
       <Button disabled why="Type a reason">
