@@ -82,24 +82,29 @@ export function PickUpSheet({
       return;
     }
     setBusy(true);
-    const made = await api.pickUpCows(drop, on, ids);
-    setBusy(false);
-    if (!made.ok) {
-      show({ message: `Could not record the pick-up. ${made.error}`, tone: "danger" });
-      return;
+    try {
+      const made = await api.pickUpCows(drop, on, ids);
+      if (!made.ok) {
+        show({ message: `Could not record the pick-up. ${made.error}`, tone: "danger" });
+        return;
+      }
+      const partial = ids.length === still.length ? "" : ` (${ids.length} of ${still.length})`;
+      show({
+        message: `${owner?.name ?? "Owner"}'s cattle picked up${partial}`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void made.undo() },
+      });
+      setSaved({
+        dropId: made.dropId,
+        complete: made.complete,
+        remaining: still.length - ids.length,
+        on: on.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+      });
+    } catch {
+      setError("That did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
     }
-    const partial = ids.length === still.length ? "" : ` (${ids.length} of ${still.length})`;
-    show({
-      message: `${owner?.name ?? "Owner"}'s cattle picked up${partial}`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void made.undo() },
-    });
-    setSaved({
-      dropId: made.dropId,
-      complete: made.complete,
-      remaining: still.length - ids.length,
-      on: on.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
-    });
   }
 
   async function undoOne(id: Ulid) {

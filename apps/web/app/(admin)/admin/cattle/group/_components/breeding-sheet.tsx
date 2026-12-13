@@ -62,6 +62,7 @@ export function SheetBlock({
   const [naming, setNaming] = useState<Ulid | undefined>(undefined);
   const [sire, setSire] = useState("");
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   // Where focus goes when the photo being read closes: back to its thumbnail,
   // or to the block when the photo itself is gone.
   const block = useRef<HTMLElement>(null);
@@ -99,21 +100,32 @@ export function SheetBlock({
 
   async function saveBull(choice: { strawId?: string; sireName?: string }) {
     if (namingRow === undefined) return;
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
-    const result = await api.nameBull(namingRow.breeding.id, {
-      strawId: choice.strawId as Ulid | undefined,
-      sireName: choice.sireName,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not save the bull for ${label(namingRow.cow)}`, tone: "danger" });
-      return;
+    try {
+      const result = await api.nameBull(namingRow.breeding.id, {
+        strawId: choice.strawId as Ulid | undefined,
+        sireName: choice.sireName,
+      });
+      if (!result.ok) {
+        show({ message: `Could not save the bull for ${label(namingRow.cow)}`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${label(namingRow.cow)}: ${result.bull === undefined ? "no bull on her breeding" : `bred to ${result.bull}`}${result.tank === undefined ? "" : `, ${result.tank}`}`,
+        tone: result.tankFailed ? "warning" : "success",
+      });
+      setNaming(undefined);
+    } catch {
+      show({
+        message: `Could not save the bull for ${label(namingRow.cow)}. Check the signal and try again.`,
+        tone: "danger",
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    show({
-      message: `${label(namingRow.cow)}: ${result.bull === undefined ? "no bull on her breeding" : `bred to ${result.bull}`}${result.tank === undefined ? "" : `, ${result.tank}`}`,
-      tone: result.tankFailed ? "warning" : "success",
-    });
-    setNaming(undefined);
   }
 
   // Her owner's straws and ours with some left, and the one already on her

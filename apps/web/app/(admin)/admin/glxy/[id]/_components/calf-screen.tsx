@@ -919,15 +919,20 @@ function NoteForm({
     if (loggedOn === undefined) return setError("Pick the day.");
     if (activity.trim() === "") return setError("Say what was worked on.");
     setBusy(true);
-    const failure = await onSave({
-      loggedOn,
-      activity: activity.trim(),
-      notes: text.trim() === "" ? undefined : text.trim(),
-      milestonesAchieved: reached,
-      visibleToOwner: !ours && visible,
-    });
-    setBusy(false);
-    if (failure !== undefined) setError(failure);
+    try {
+      const failure = await onSave({
+        loggedOn,
+        activity: activity.trim(),
+        notes: text.trim() === "" ? undefined : text.trim(),
+        milestonesAchieved: reached,
+        visibleToOwner: !ours && visible,
+      });
+      if (failure !== undefined) setError(failure);
+    } catch {
+      setError("That note did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -1134,23 +1139,28 @@ function ShowForm({
       );
     }
     setBusy(true);
-    const failure = await onSave({
-      showName: name.trim(),
-      showDate,
-      location: location.trim() === "" ? undefined : location.trim(),
-      state: state === "" ? undefined : (state as UsState),
-      result: result.trim() === "" ? undefined : result.trim(),
-      showClass: showClass.trim() === "" ? undefined : showClass.trim(),
-      entriesCloseOn,
-      entryFee,
-      enteredBy: ours ? "farm" : enteredBy === "" ? undefined : (enteredBy as ShowEnteredBy),
-      placing: place,
-      entrants: of,
-      premium: prize,
-      judgeRemarks: remarks.trim() === "" ? undefined : remarks.trim(),
-    });
-    setBusy(false);
-    if (failure !== undefined) setError(failure);
+    try {
+      const failure = await onSave({
+        showName: name.trim(),
+        showDate,
+        location: location.trim() === "" ? undefined : location.trim(),
+        state: state === "" ? undefined : (state as UsState),
+        result: result.trim() === "" ? undefined : result.trim(),
+        showClass: showClass.trim() === "" ? undefined : showClass.trim(),
+        entriesCloseOn,
+        entryFee,
+        enteredBy: ours ? "farm" : enteredBy === "" ? undefined : (enteredBy as ShowEnteredBy),
+        placing: place,
+        entrants: of,
+        premium: prize,
+        judgeRemarks: remarks.trim() === "" ? undefined : remarks.trim(),
+      });
+      if (failure !== undefined) setError(failure);
+    } catch {
+      setError("That show did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

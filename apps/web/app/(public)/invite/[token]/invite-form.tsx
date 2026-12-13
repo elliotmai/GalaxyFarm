@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Card, TextInput } from "@galaxy-farm/ui";
 import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
@@ -18,6 +18,7 @@ import { acceptInvite } from "@/app/(public)/invite/[token]/accept";
  * receiving a second copy of the password to compare.
  */
 export function InviteForm({ token, name }: { readonly token: string; readonly name: string }) {
+  const saving = useRef(false);
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -26,6 +27,7 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
 
     if (password !== again) {
@@ -33,16 +35,23 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
       return;
     }
 
+    saving.current = true;
     setBusy(true);
-    const result = await acceptInvite(token, password);
-    setBusy(false);
+    try {
+      const result = await acceptInvite(token, password);
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setDone(true);
+    } catch {
+      setError("Your password was not saved. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-
-    setDone(true);
   }
 
   if (done) {

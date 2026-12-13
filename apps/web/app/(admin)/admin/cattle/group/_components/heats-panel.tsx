@@ -106,38 +106,48 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
   async function heat(kind: HeatKind) {
     if (cow === undefined) return;
     setBusy(true);
-    const result = await api.logHeat(cow.id, at(), kind);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`, tone: "danger" });
-      return;
+    try {
+      const result = await api.logHeat(cow.id, at(), kind);
+      if (!result.ok) {
+        show({ message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoHeat(result.value.id) },
+      });
+      setPicked(undefined);
+      setWhen("");
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)}: ${kind === "standing" ? "standing heat" : "heat patch"} logged`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoHeat(result.value.id) },
-    });
-    setPicked(undefined);
-    setWhen("");
   }
 
   async function bred(choice: BredChoice) {
     if (cow === undefined) return;
     setBusy(true);
-    const result = await api.markBred(cow.id, at(), choice);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
-      return;
+    try {
+      const result = await api.markBred(cow.id, at(), choice);
+      if (!result.ok) {
+        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+      });
+      setPicked(undefined);
+      setChoosing(false);
+      setWhen("");
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
-    });
-    setPicked(undefined);
-    setChoosing(false);
-    setWhen("");
   }
 
   if (herd.length === 0) {

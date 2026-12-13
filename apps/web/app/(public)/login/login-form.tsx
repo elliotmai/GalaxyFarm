@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 
 import { Button, Card, TextInput } from "@galaxy-farm/ui";
@@ -29,32 +29,46 @@ export function LoginForm({ next }: { readonly next: string }) {
   const [password, setPassword] = useState("");
   const [failed, setFailed] = useState<Failure | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
+    let leaving = false;
     setBusy(true);
-    setFailed(undefined);
-
-    let error: string | null | undefined;
     try {
-      const result = await signIn("credentials", { email, password, redirect: false });
-      error = result?.error;
+      setFailed(undefined);
+
+      let error: string | null | undefined;
+      try {
+        const result = await signIn("credentials", { email, password, redirect: false });
+        error = result?.error;
+      } catch {
+        // No answer at all: offline, or the request never reached the server.
+        error = "unreachable";
+      }
+
+      if (error !== undefined && error !== null) {
+        setFailed(error === "CredentialsSignin" ? "credentials" : "unavailable");
+        return;
+      }
+
+      releaseSignIn();
+      // A full navigation rather than a router push: the session cookie was just
+      // set, and every server component past this point needs to see it. Via
+      // `/login/continue`, which can read who signed in and picks the landing.
+      // Busy and guarded until the page is gone, so nothing is sent twice.
+      leaving = true;
+      window.location.assign(`/login/continue?next=${encodeURIComponent(next)}`);
     } catch {
-      // No answer at all: offline, or the request never reached the server.
-      error = "unreachable";
+      setFailed("unavailable");
+    } finally {
+      if (!leaving) {
+        saving.current = false;
+        setBusy(false);
+      }
     }
-
-    if (error !== undefined && error !== null) {
-      setFailed(error === "CredentialsSignin" ? "credentials" : "unavailable");
-      setBusy(false);
-      return;
-    }
-
-    releaseSignIn();
-    // A full navigation rather than a router push: the session cookie was just
-    // set, and every server component past this point needs to see it. Via
-    // `/login/continue`, which can read who signed in and picks the landing.
-    window.location.assign(`/login/continue?next=${encodeURIComponent(next)}`);
   }
 
   return (

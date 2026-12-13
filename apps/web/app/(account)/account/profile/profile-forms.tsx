@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, Card, TextInput, useToast } from "@galaxy-farm/ui";
 import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
@@ -15,6 +15,7 @@ export function ProfileForm(props: {
 }) {
   const router = useRouter();
   const { show } = useToast();
+  const saving = useRef(false);
   const [name, setName] = useState(props.name);
   const [phone, setPhone] = useState(props.phone);
   const [error, setError] = useState<string | undefined>();
@@ -23,16 +24,24 @@ export function ProfileForm(props: {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
+    saving.current = true;
     setBusy(true);
-    const result = await updateProfile({ name, phone });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await updateProfile({ name, phone });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      show({ message: "Details saved", tone: "success" });
+      router.refresh();
+    } catch {
+      setError("That did not save. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    show({ message: "Details saved", tone: "success" });
-    router.refresh();
   }
 
   return (
@@ -83,6 +92,7 @@ export function ProfileForm(props: {
 
 export function PasswordForm() {
   const { show } = useToast();
+  const saving = useRef(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -90,17 +100,25 @@ export function PasswordForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     setError(undefined);
+    saving.current = true;
     setBusy(true);
-    const result = await updatePassword({ current, next });
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await updatePassword({ current, next });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setCurrent("");
+      setNext("");
+      show({ message: "Password changed", tone: "success" });
+    } catch {
+      setError("Your password was not changed. Check the signal and try again.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    setCurrent("");
-    setNext("");
-    show({ message: "Password changed", tone: "success" });
   }
 
   return (

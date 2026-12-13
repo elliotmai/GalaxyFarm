@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Scales } from "@phosphor-icons/react/dist/ssr";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Button, Modal, StatusChip, TextInput, useToast } from "@galaxy-farm/ui";
 
@@ -109,14 +109,19 @@ function SetupSteps({
 
   async function run(body: Record<string, unknown>, done: string) {
     setBusy(true);
-    const result = await post({ id: scale.id, ...body });
-    setBusy(false);
-    show(
-      result.ok
-        ? { message: done }
-        : { message: result.error ?? "That did not work", tone: "danger" },
-    );
-    if (result.ok) onChange();
+    try {
+      const result = await post({ id: scale.id, ...body });
+      show(
+        result.ok
+          ? { message: done }
+          : { message: result.error ?? "That did not work", tone: "danger" },
+      );
+      if (result.ok) onChange();
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const copy: Record<string, { title: string; text: string }> = {
@@ -194,14 +199,19 @@ function ScaleCard({
 
   async function filled() {
     setBusy(true);
-    const result = await post({ action: "filled", id: scale.id });
-    setBusy(false);
-    show(
-      result.ok
-        ? { message: "Noted. The count of days starts again from now." }
-        : { message: result.error ?? "That did not work", tone: "danger" },
-    );
-    if (result.ok) onChange();
+    try {
+      const result = await post({ action: "filled", id: scale.id });
+      show(
+        result.ok
+          ? { message: "Noted. The count of days starts again from now." }
+          : { message: result.error ?? "That did not work", tone: "danger" },
+      );
+      if (result.ok) onChange();
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -276,6 +286,7 @@ function AddScale({
   readonly onClose: () => void;
   readonly onCreated: (key: string) => void;
 }) {
+  const saving = useRef(false);
   const formId = useId();
   const [tank, setTank] = useState("");
   const [liters, setLiters] = useState("");
@@ -284,23 +295,31 @@ function AddScale({
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const capacity = Number(liters);
     if (liters.trim() === "" || Number.isNaN(capacity) || capacity < 5 || capacity > 120) {
       setError("Enter the tank's liquid nitrogen capacity in liters, like 25");
       return;
     }
+    saving.current = true;
     setBusy(true);
-    const result = await post({
-      action: "create",
-      capacityLiters: capacity,
-      ...(tank.trim() === "" ? {} : { tank: tank.trim() }),
-    });
-    setBusy(false);
-    if (!result.ok || result.key === undefined) {
-      setError(result.error ?? "Could not add that");
-      return;
+    try {
+      const result = await post({
+        action: "create",
+        capacityLiters: capacity,
+        ...(tank.trim() === "" ? {} : { tank: tank.trim() }),
+      });
+      if (!result.ok || result.key === undefined) {
+        setError(result.error ?? "Could not add that");
+        return;
+      }
+      onCreated(result.key);
+    } catch {
+      setError("That did not save. Check the signal and try again.");
+    } finally {
+      setBusy(false);
+      saving.current = false;
     }
-    onCreated(result.key);
   }
 
   return (

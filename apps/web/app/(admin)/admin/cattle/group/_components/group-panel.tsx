@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import {
   AnimalFace,
@@ -264,13 +264,18 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
     const ids = expected.filter((animal) => !notComing.has(animal.id)).map((animal) => animal.id);
     if (ids.length === 0) return;
     setBusy(true);
-    const made = await api.arrive(drop, ids);
-    setBusy(false);
-    show({
-      message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoArrive(made) },
-    });
+    try {
+      const made = await api.arrive(drop, ids);
+      show({
+        message: `${made.length} of ${owner?.name ?? "their"} cattle here`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoArrive(made) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function finishVisit() {
@@ -308,15 +313,20 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   async function addBack() {
     if (backAgain.size === 0) return;
     setBusy(true);
-    const added = await api.addReturning(drop, [...backAgain]);
-    setBusy(false);
-    setBackAgain(new Set());
-    setAddingMore(false);
-    show({
-      message: `${added.made.length} came for ${owner?.name ?? "this owner"}`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoReturning(drop, added) },
-    });
+    try {
+      const added = await api.addReturning(drop, [...backAgain]);
+      setBackAgain(new Set());
+      setAddingMore(false);
+      show({
+        message: `${added.made.length} came for ${owner?.name ?? "this owner"}`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoReturning(drop, added) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const head = dropHead(drop);
@@ -337,18 +347,23 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const existingDraft = invoicing.draftFor(drop.id);
   async function buildInvoice() {
     setBusy(true);
-    const made = await invoicing.buildDraft({
-      drop,
-      animals: api.animals,
-      contacts: api.contacts,
-    });
-    setBusy(false);
-    if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
-    else {
-      show({
-        message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
-        tone: "danger",
+    try {
+      const made = await invoicing.buildDraft({
+        drop,
+        animals: api.animals,
+        contacts: api.contacts,
       });
+      if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
+      else {
+        show({
+          message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
+          tone: "danger",
+        });
+      }
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -903,6 +918,7 @@ function TagCow({
   const [second, setSecond] = useState(cow.secondTag ?? "");
   const [secondColor, setSecondColor] = useState<TagColor | undefined>(cow.secondTagColor);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   // Her own tag is not a clash with herself.
   const clash = tag.trim() !== cow.tagNumber && taken.has(tag.trim());
   const error =
@@ -914,16 +930,22 @@ function TagCow({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     if (tag.trim() === "" || clash) return;
+    saving.current = true;
     setBusy(true);
-    await onSave({
-      name: name.trim() === "" ? undefined : name.trim(),
-      tagNumber: tag.trim(),
-      tagColor: color,
-      secondTag: second.trim() === "" ? undefined : second.trim(),
-      secondTagColor: second.trim() === "" ? undefined : secondColor,
-    });
-    setBusy(false);
+    try {
+      await onSave({
+        name: name.trim() === "" ? undefined : name.trim(),
+        tagNumber: tag.trim(),
+        tagColor: color,
+        secondTag: second.trim() === "" ? undefined : second.trim(),
+        secondTagColor: second.trim() === "" ? undefined : secondColor,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -997,6 +1019,7 @@ function AddOwner({
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const customerLabels = contactPickerLabels(customers);
@@ -1039,6 +1062,7 @@ function AddOwner({
   }));
 
   async function submit(values: DropOffValues) {
+    if (saving.current) return;
     if (name === "") return;
     const dropped =
       values.service === "on_site"
@@ -1058,27 +1082,34 @@ function AddOwner({
         : {}),
       ...(cow.calfId === "" ? {} : { calfId: cow.calfId as Ulid }),
     }));
+    saving.current = true;
     setBusy(true);
-    const result = await api.addDropOff({
-      ownerId: existing?.id as Ulid | undefined,
-      ownerName: name,
-      phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
-      droppedOffOn: dropped,
-      pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
-      head: values.head,
-      service: values.service,
-      ownerPullsCidrs: values.ownerPullsCidrs,
-      breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
-      site: values.service === "on_site" ? values.site.trim() : undefined,
-      cows,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: "Could not add the owner", tone: "danger" });
-      return;
+    try {
+      const result = await api.addDropOff({
+        ownerId: existing?.id as Ulid | undefined,
+        ownerName: name,
+        phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
+        droppedOffOn: dropped,
+        pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
+        head: values.head,
+        service: values.service,
+        ownerPullsCidrs: values.ownerPullsCidrs,
+        breedingOn: values.service === "on_site" ? fromDateInput(values.breedingOn) : undefined,
+        site: values.service === "on_site" ? values.site.trim() : undefined,
+        cows,
+      });
+      if (!result.ok) {
+        show({ message: "Could not add the owner", tone: "danger" });
+        return;
+      }
+      show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
+      onDone();
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    show({ message: `${name} bringing ${values.head} head to ${group.name}`, tone: "success" });
-    onDone();
   }
 
   return (
@@ -1189,9 +1220,11 @@ function NewCow({
   const [identity, setIdentity] = useState<HerdIdentity>({ color: "", marks: "", breed: "" });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const fields = identityFields(identity);
     if (fields.color === undefined) {
       setErrors({ color: "Give her color." });
@@ -1214,17 +1247,22 @@ function NewCow({
       setErrors({ marks: message });
       return;
     }
+    saving.current = true;
     setBusy(true);
-    await onSave({
-      tagNumber,
-      tagColor,
-      color: fields.color,
-      marks: fields.marks,
-      breed: fields.breed,
-      name: name.trim() === "" ? undefined : name.trim(),
-      hasCalf,
-    });
-    setBusy(false);
+    try {
+      await onSave({
+        tagNumber,
+        tagColor,
+        color: fields.color,
+        marks: fields.marks,
+        breed: fields.breed,
+        name: name.trim() === "" ? undefined : name.trim(),
+        hasCalf,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -1377,10 +1415,12 @@ function CalfSheet({
   const [born, setBorn] = useState(calf?.dob === undefined ? "" : toDateInput(calf.dob));
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const mother = dams.find((cow) => cow.id === dam);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
     const problems: Record<string, string | undefined> = {};
     if (dam === "") problems.dam = "Pick the cow it is with.";
     if (color.trim() === "") problems.color = "Give its color.";
@@ -1390,16 +1430,21 @@ function CalfSheet({
       setErrors(problems);
       return;
     }
+    saving.current = true;
     setBusy(true);
-    await onSave(dam as Ulid, {
-      sex,
-      color: color.trim(),
-      tagNumber: tag.trim() === "" ? undefined : tag.trim(),
-      tagColor: tag.trim() === "" ? undefined : tagColor,
-      marks: marks.trim() === "" ? undefined : marks.trim(),
-      born: bornOn,
-    });
-    setBusy(false);
+    try {
+      await onSave(dam as Ulid, {
+        sex,
+        color: color.trim(),
+        tagNumber: tag.trim() === "" ? undefined : tag.trim(),
+        tagColor: tag.trim() === "" ? undefined : tagColor,
+        marks: marks.trim() === "" ? undefined : marks.trim(),
+        born: bornOn,
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   }
 
   async function remove() {
@@ -1412,8 +1457,11 @@ function CalfSheet({
     });
     if (!ok) return;
     setBusy(true);
-    await onRemove(dam as Ulid);
-    setBusy(false);
+    try {
+      await onRemove(dam as Ulid);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -1559,18 +1607,23 @@ function Feeding({ api }: { api: GroupApi }) {
   async function start() {
     if (zoneId === "" || feedTypeId === "") return;
     setBusy(true);
-    const result = await api.startFeeding({
-      zoneId: zoneId as Ulid,
-      feedTypeId: feedTypeId as Ulid,
-      timeOfDay,
-    });
-    setBusy(false);
-    if (result === undefined) return;
-    show(
-      result.ok
-        ? { message: "Feeding added to the chores", tone: "success" }
-        : { message: "Could not start the feeding", tone: "danger" },
-    );
+    try {
+      const result = await api.startFeeding({
+        zoneId: zoneId as Ulid,
+        feedTypeId: feedTypeId as Ulid,
+        timeOfDay,
+      });
+      if (result === undefined) return;
+      show(
+        result.ok
+          ? { message: "Feeding added to the chores", tone: "success" }
+          : { message: "Could not start the feeding", tone: "danger" },
+      );
+    } catch {
+      show({ message: "Could not start the feeding", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

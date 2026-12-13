@@ -107,14 +107,19 @@ function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now:
   async function allDone(list: readonly Animal[]) {
     if (job.kind !== "steps") return;
     setBusy(true);
-    const made: Ulid[] = [];
-    for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
-    setBusy(false);
-    show({
-      message: `${job.label}: ${list.length} head done`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
-    });
+    try {
+      const made: Ulid[] = [];
+      for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
+      show({
+        message: `${job.label}: ${list.length} head done`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -200,13 +205,18 @@ function StepRow({
 
   async function done() {
     setBusy(true);
-    const made: Ulid[] = await api.markStep([cow.id], left);
-    setBusy(false);
-    show({
-      message: `${job.label}: ${ownerCowLabel(cow, api.contacts)} done`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoSteps(made) },
-    });
+    try {
+      const made: Ulid[] = await api.markStep([cow.id], left);
+      show({
+        message: `${job.label}: ${ownerCowLabel(cow, api.contacts)} done`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoSteps(made) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -242,17 +252,22 @@ function BreedRow({
 
   async function bred() {
     setBusy(true);
-    const result = await api.markBred(cow.id, new Date());
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
-      return;
+    try {
+      const result = await api.markBred(cow.id, new Date());
+      if (!result.ok) {
+        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        return;
+      }
+      show({
+        message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
+        tone: "success",
+        action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
+      });
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    show({
-      message: `${ownerCowLabel(cow, api.contacts)} marked bred`,
-      tone: "success",
-      action: { label: "Undo", onAct: () => void api.undoBred(result.value.id) },
-    });
   }
 
   return (

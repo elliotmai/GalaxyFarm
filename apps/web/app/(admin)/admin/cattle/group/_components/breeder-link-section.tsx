@@ -40,14 +40,19 @@ export function BreederLinkSection({
 
   async function make() {
     setBusy(true);
-    const result = await makeBreederLink(name);
-    setBusy(false);
-    if (!result.ok) {
-      show({ message: result.error, tone: "danger" });
-      return;
+    try {
+      const result = await makeBreederLink(name);
+      if (!result.ok) {
+        show({ message: result.error, tone: "danger" });
+        return;
+      }
+      setUrl(office ? `${result.url}&to=office` : result.url);
+      setLinks(await breederLinks());
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBusy(false);
     }
-    setUrl(office ? `${result.url}&to=office` : result.url);
-    setLinks(await breederLinks());
   }
 
   async function copy() {
