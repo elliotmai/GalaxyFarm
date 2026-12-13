@@ -52,8 +52,8 @@ const PRESETS: readonly Preset[] = [
 ];
 
 const presetLabel = (preset: Preset) => quantityLabel(preset.quantity, preset.unit, "Not weighed");
-const sameAs = (left: Preset, right: Preset) =>
-  left.quantity === right.quantity && left.unit === right.unit;
+// By what the button says, so a stored 0.999 lb is not a second "1 lb" button.
+const sameAs = (left: Preset, right: Preset) => presetLabel(left) === presetLabel(right);
 
 export function PickPanel({
   plantings,
@@ -88,8 +88,7 @@ export function PickPanel({
 
   const bedName = (planting: Planting) =>
     planting.bedId === undefined ? undefined : byId(beds).get(planting.bedId)?.name;
-  const name = (planting: Planting) =>
-    varietyLabel(byId(varieties).get(planting.varietyId), crops);
+  const name = (planting: Planting) => varietyLabel(byId(varieties).get(planting.varietyId), crops);
 
   // The latest picking of each planting, for "last picked" and its preset.
   const last = new Map<Ulid, HarvestLog>();
@@ -122,21 +121,26 @@ export function PickPanel({
   async function record(planting: Planting, preset: Preset) {
     if (saving) return;
     setSaving(true);
-    const result = await api.create({
-      plantingId: planting.id,
-      harvestedOn: new Date(),
-      quantity: preset.quantity,
-      unit: preset.unit,
-    } as never);
-    setSaving(false);
-    if (!result.ok) {
+    const result = await api
+      .create({
+        plantingId: planting.id,
+        harvestedOn: new Date(),
+        quantity: preset.quantity,
+        unit: preset.unit,
+      } as never)
+      .catch(() => undefined)
+      .finally(() => setSaving(false));
+    if (result === undefined || !result.ok) {
       show({ message: "Could not record that picking. Try again.", tone: "danger" });
       return;
     }
     setPicking(undefined);
     const made = result.value;
     show({
-      message: `Picked ${presetLabel(preset)} of ${name(planting)}`,
+      message:
+        preset.quantity === undefined
+          ? `Picked ${name(planting)}, not weighed`
+          : `Picked ${presetLabel(preset)} of ${name(planting)}`,
       tone: "success",
       action: { label: "Undo", onAct: () => void api.remove(made.id, "Undone") },
     });

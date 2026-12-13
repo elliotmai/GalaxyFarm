@@ -236,7 +236,9 @@ export function SeedBoxPanel({
 
   // One row per plant, however many packets of it (GARDEN-R22). Named once
   // each, not twice per comparison.
-  const isStale = (lot: SeedLot) => lot.entries.some((entry) => isStaleSeed(entry, now));
+  // An empty packet has nothing left to test.
+  const isStale = (lot: SeedLot) =>
+    lot.entries.some((entry) => entry.quantity !== 0 && isStaleSeed(entry, now));
   const isEmpty = (lot: SeedLot) => lot.entries.every((entry) => entry.quantity === 0);
   const lots = seedByVariety(seed);
   const sorted = lots
@@ -290,7 +292,6 @@ export function SeedBoxPanel({
       .sort((left, right) => left - right);
     return [
       seedAmount(lot.entries),
-      `${lot.entries.length} packets`,
       years.length === 0 ? "no year on them" : `packed for ${years.join(", ")}`,
     ].join(" · ");
   }
@@ -410,7 +411,7 @@ export function SeedBoxPanel({
                     openLabel={
                       lot.entries.length === 1
                         ? `Edit ${nameOf(lot.varietyId)}`
-                        : `Open the ${lot.entries.length} packets of ${nameOf(lot.varietyId)}`
+                        : `Open the ${lot.entries.length} entries for ${nameOf(lot.varietyId)}`
                     }
                     line={lotLine(lot)}
                     chip={
@@ -434,27 +435,25 @@ export function SeedBoxPanel({
         <Modal
           placement="side"
           title={nameOf(openedLot.varietyId)}
-          description={`${seedAmount(openedLot.entries)} in ${openedLot.entries.length} packets. Open one to change it.`}
+          description={`${seedAmount(openedLot.entries)} in all, written down as ${openedLot.entries.length} entries. Open one to change it.`}
           onClose={() => setOpened(undefined)}
           footer={
             <>
               <Button variant="primary" onClick={() => startCreate(openedLot.varietyId)}>
-                Add another packet
+                Add more seed
               </Button>
               <Button onClick={() => setOpened(undefined)}>Close</Button>
             </>
           }
         >
-          <RowList label={`Packets of ${nameOf(openedLot.varietyId)}`}>
+          <RowList label={`Seed entries for ${nameOf(openedLot.varietyId)}`}>
             {openedLot.entries.map((entry) => (
               <LandRow
                 key={entry.id}
                 title={quantityLabel(entry.quantity, entry.unit, "Not counted")}
                 openLabel={`Edit ${quantityLabel(entry.quantity, entry.unit, "a packet")} of ${nameOf(entry.varietyId)}`}
                 line={lineFor(entry)}
-                chip={
-                  isStaleSeed(entry, now) ? { tone: "danger", label: "Test first" } : undefined
-                }
+                chip={isStaleSeed(entry, now) ? { tone: "danger", label: "Test first" } : undefined}
                 quiet={entry.quantity === 0}
                 onOpen={() => startEdit(entry)}
               />

@@ -109,7 +109,13 @@ export function HousesitterScreen({
           .sort((left, right) => left.order - right.order);
 
   const now = new Date();
-  const pens = guideZonesFrom(zones, assignments, animals, now);
+  const pens = guideZonesFrom(
+    zones,
+    assignments,
+    animals,
+    now,
+    guide?.includes.includes("garden") ?? false,
+  );
   const feeding = guideFeedingPlans(plans, feeds, animals, zones, assignments, now);
   const garden = guideGarden(beds, plantings, varieties, crops, zones);
   const emergency = emergencyContacts(contacts);

@@ -593,7 +593,11 @@ export function PlantsPanel({
       typeLabel(variety.name, cropById.get(variety.cropId)?.name),
       facts?.daysToMaturity === undefined ? undefined : `${facts.daysToMaturity} days`,
       facts?.spacingInches === undefined ? undefined : `${facts.spacingInches}" apart`,
-      packets.length === 0 ? "no seeds yet" : `seed: ${seedAmount(packets)}`,
+      packets.length === 0
+        ? "no seeds yet"
+        : packets.every((packet) => packet.quantity === 0)
+          ? "seed used up"
+          : `seed: ${seedAmount(packets)}`,
       ...new Set((found?.blocking ?? []).filter((what) => what !== "a season plan")),
     ]
       .filter((part) => part !== undefined)

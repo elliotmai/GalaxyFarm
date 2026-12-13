@@ -122,3 +122,26 @@ describe("harvest units and seed amounts", () => {
     expect(seedAmount(lots[1]?.entries ?? [])).toBe("amount not counted");
   });
 });
+
+describe("a garden zone with an animal in it", () => {
+  it("stays in the pens, so the animal is not lost from the guide", () => {
+    const goat = {
+      ...base,
+      id: id(60),
+      name: "Test Goat",
+      species: "goat",
+      status: "active",
+      safetyLevel: 1,
+    } as unknown as Parameters<typeof guideZonesFrom>[2][number];
+    const placed = {
+      ...base,
+      id: id(61),
+      animalId: goat.id,
+      zoneId: GARDEN.id,
+      periodFrom: new Date("2026-01-01T00:00:00Z"),
+      slot: "primary",
+    } as unknown as Parameters<typeof guideZonesFrom>[1][number];
+    const zones = guideZonesFrom([GARDEN, PEN], [placed], [goat], NOW, true);
+    expect(zones.map((zone) => zone.name)).toContain("Kitchen garden");
+  });
+});

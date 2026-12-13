@@ -406,9 +406,9 @@ describe("the seed box counts each plant once (GARDEN-R22)", () => {
     expect(screen.getByRole("button", { name: /^All 1$/ })).toBeInTheDocument();
     const list = within(screen.getByRole("list", { name: "Tomato seed" }));
     expect(list.getAllByRole("listitem")).toHaveLength(1);
-    expect(list.getByText(/3 packets · 2 packets · packed for 2022, 2026/)).toBeInTheDocument();
+    expect(list.getByText(/3 packets · packed for 2022, 2026/)).toBeInTheDocument();
 
-    await user.click(list.getByRole("button", { name: /^Open the 2 packets of Cherokee Purple/ }));
+    await user.click(list.getByRole("button", { name: /^Open the 2 entries for Cherokee Purple/ }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getAllByRole("listitem")).toHaveLength(2);
     await user.click(dialog.getByRole("button", { name: /^Edit 2 packets of Cherokee Purple/ }));

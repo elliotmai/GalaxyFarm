@@ -55,7 +55,9 @@ export function SeedsScreen({
   const now = new Date();
   // Counted by plant, as the box lists them (GARDEN-R22).
   const stale = new Set(
-    seed.filter((entry) => isStaleSeed(entry, now)).map((entry) => entry.varietyId),
+    seed
+      .filter((entry) => entry.quantity !== 0 && isStaleSeed(entry, now))
+      .map((entry) => entry.varietyId),
   );
   const withSeed = new Set(seed.map((entry) => entry.varietyId));
   // What four tiles used to say, as facts beside the title — kept short, so

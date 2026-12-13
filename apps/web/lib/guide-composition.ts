@@ -54,16 +54,22 @@ export function guideZonesFrom(
   assignments: readonly ZoneAssignment[],
   animals: readonly Animal[],
   now: Date,
-  /** The guide has a Garden section, which says what the garden's own note says. */
+  /**
+   * The guide has a Garden section, which says what the garden's own note
+   * says: an empty garden is left out here. One with an animal in it stays.
+   */
   withGarden = false,
 ): GuideZone[] {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
   // The pets have their own section (§5.8). A dog listed under a pasture as
   // well is the same double-naming the ration filter below exists to stop.
   const placements = penAssignments(assignments, animals);
+  const gardens = new Set(
+    zones.filter((zone) => zone.type === "garden_area").map((zone) => zone.id),
+  );
 
   return zones
-    .filter((zone) => zone.active && !(withGarden && zone.type === "garden_area"))
+    .filter((zone) => zone.active)
     .map((zone) => {
       const occupants = occupantsOf(placements, zone.id, now)
         .map((animalId) => byId.get(animalId))
@@ -88,7 +94,11 @@ export function guideZonesFrom(
         groups: ancestorsOf(zones, zone.id),
       };
     })
-    .filter((zone) => zone.occupants.length > 0 || zone.customInstructions !== undefined);
+    .filter(
+      (zone) =>
+        zone.occupants.length > 0 ||
+        (zone.customInstructions !== undefined && !(withGarden && gardens.has(zone.id))),
+    );
 }
 
 export interface GuideFeedingPlan {
