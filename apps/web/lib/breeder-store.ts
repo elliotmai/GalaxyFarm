@@ -25,6 +25,7 @@ import {
   groupCattle,
   heatRecordSchema,
   openHeat,
+  catchList,
   needsBred,
   breedingBatches,
   phaseOf,
@@ -263,6 +264,23 @@ export interface BreederView {
   readonly feedings: readonly BreederFeeding[];
   /** What is in the tank, to pick a bull from. */
   readonly tank: readonly BreederStraw[];
+  /**
+   * The rest of the catch list (AI-R1): protocol steps due and pick-ups due,
+   * each with its cows. The breeding is `needsBred`.
+   */
+  readonly catches: readonly BreederCatch[];
+}
+
+export interface BreederCatch {
+  readonly key: string;
+  readonly label: string;
+  /** A step whose day has passed. */
+  readonly late: boolean;
+  readonly cows: readonly {
+    readonly id: Ulid;
+    readonly label: string;
+    readonly tile: TaggedAnimal;
+  }[];
 }
 
 const tagOf = (cow: Pick<Animal, "tagNumber" | "name">) => cow.tagNumber ?? cow.name ?? "No tag";
@@ -358,6 +376,7 @@ export const EMPTY_BREEDER_VIEW: BreederView = {
   visits: [],
   feedings: [],
   tank: [],
+  catches: [],
 };
 
 /** Her plan for this group: on her drop-off, or on the group for ours. */
@@ -482,6 +501,22 @@ export async function breederView(
     visits,
     feedings: await groupFeedings(propertyId, group, wallNow, db),
     tank,
+    catches: catchList(facts, wallNow).flatMap((job): BreederCatch[] =>
+      job.kind === "breed"
+        ? []
+        : [
+            {
+              key: job.key,
+              label: job.label,
+              late: job.kind === "steps" && job.late,
+              cows: job.cows.map((cow) => ({
+                id: cow.id,
+                label: labelOf(cow, contacts),
+                tile: taggedOf(cow),
+              })),
+            },
+          ],
+    ),
   };
 }
 

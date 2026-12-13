@@ -1,6 +1,7 @@
 import { ownedName, type Animal, type Contact } from "@galaxy-farm/core";
 import {
   breedingBatches,
+  catchList,
   groupCattle,
   needsBred,
   phaseOf,
@@ -25,6 +26,24 @@ export interface RunningGroup {
   readonly theirs: number;
   /** Cows to breed now, each called the way the farm says her. */
   readonly breedNow: readonly string[];
+  /**
+   * The rest of the catch list (AI-R1): protocol steps due and pick-ups due,
+   * each with how many head. The breeding is `breedNow`.
+   */
+  readonly catches: readonly CatchCount[];
+}
+
+export interface CatchCount {
+  readonly key: string;
+  readonly label: string;
+  readonly count: number;
+  /** A step whose day has passed. */
+  readonly late: boolean;
+}
+
+/** "CIDR in and GnRH 4 (late), Pick up 2". */
+export function catchWords(catches: readonly CatchCount[]): string {
+  return catches.map((job) => `${job.label} ${job.count}${job.late ? " (late)" : ""}`).join(", ");
 }
 
 export function runningGroup(
@@ -55,6 +74,18 @@ export function runningGroup(
     theirs: cows.length - ours,
     breedNow: breedingBatches(needsBred(facts, now).inHeat, now).flatMap((batch) =>
       batch.cows.map(({ cow }) => called(cow)),
+    ),
+    catches: catchList(facts, now).flatMap((job) =>
+      job.kind === "breed"
+        ? []
+        : [
+            {
+              key: job.key,
+              label: job.label,
+              count: job.cows.length,
+              late: job.kind === "steps" && job.late,
+            },
+          ],
     ),
   };
 }
