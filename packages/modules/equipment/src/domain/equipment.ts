@@ -75,7 +75,8 @@ export const equipmentSchema = baseRecordSchema.extend({
   insuranceExpiresOn: z.coerce.date().optional(),
   photoKeys: z.array(z.string()),
   notes: z.string().max(5000).optional(),
-  downReason: z.string().max(300).optional(),
+  // A list of the open repairs' symptoms when they are the reason, so room for several.
+  downReason: z.string().max(4000).optional(),
   dealerId: ulidSchema.optional(),
   mechanicId: ulidSchema.optional(),
   zoneId: ulidSchema.optional(),

@@ -881,9 +881,10 @@ export function RepairForm({
         if (moved.ok && change.status === "down") message = `${machine.name} is down`;
         if (moved.ok && change.status === "in_service")
           message = `${machine.name} is back in service`;
+        if (!moved.ok) message = `Repair saved, but ${machine.name}'s status did not change. Set it on the machine.`;
       }
 
-      show({ message, tone: "success" });
+      show({ message, tone: message.startsWith("Repair saved, but") ? "danger" : "success" });
       onClose();
     } finally {
       setBusy(false);
@@ -1088,12 +1089,14 @@ export function CheckForm({
       const before = { status: machine.status, downReason: machine.downReason };
       let wentDown = false;
       let changed = false;
+      let statusFailed = false;
       const openBefore = openRepairsOf(logs, machine.id);
       const change = statusAfterRepairs(machine, openBefore, [...openBefore, ...opened], takeOut);
       if (change !== undefined) {
         const moved = await machineApi.update(machine.id, change as Partial<Equipment>);
         changed = moved.ok;
         wentDown = moved.ok && change.status === "down";
+        statusFailed = !moved.ok;
       }
 
       show({
@@ -1104,6 +1107,7 @@ export function CheckForm({
                 `${written} problem${written === 1 ? "" : "s"} written as repairs`,
                 unwritten > 0 ? `${unwritten} did not save, add it from Broke down` : undefined,
                 wentDown ? `${machine.name} is down` : undefined,
+                statusFailed ? `${machine.name}'s status did not change, set it on the machine` : undefined,
               ]
                 .filter(Boolean)
                 .join(", "),
