@@ -146,7 +146,7 @@ export function CareLogPanel({
         },
   );
   const shelf = useShelf(propertyId, actorId);
-  const shelfOptions = shelf.options(["sprays", "pasture_seed_chem"]);
+  const shelfOptions = shelf.options(["sprays", "pasture_seed_chem"], { only: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const bedName = (id: Ulid | undefined) =>
@@ -262,7 +262,8 @@ export function CareLogPanel({
     }
     // How much came off the shelf: optional, but if said it must be there.
     const takes =
-      draft.shelfItemId === "" || draft.used.trim() === ""
+      // Water and weeding take nothing; a pick made before the action changed is dropped.
+      NO_INTERVAL.has(draft.action) || draft.shelfItemId === "" || draft.used.trim() === ""
         ? []
         : [{ itemId: draft.shelfItemId, quantity: draft.used }];
     const short = shelf.refusal(takes);
@@ -300,17 +301,17 @@ export function CareLogPanel({
 
     const took =
       takes.length === 0
-        ? { written: [], failed: 0 }
+        ? { written: [], failed: [] }
         : await shelf.take(takes, result.value.id, performedOn, `Garden: ${optionalText(draft.product) ?? "care"}`);
     show({
       message: [
         editing === undefined ? "Care recorded" : "Entry saved",
         took.written.length === 0 ? undefined : "taken off the shelf",
-        took.failed === 0 ? undefined : "the amount did not come off the shelf, record it on Supplies",
+        took.failed.length === 0 ? undefined : "the amount did not come off the shelf, record it on Supplies",
       ]
         .filter(Boolean)
         .join(", "),
-      tone: took.failed === 0 ? "success" : "danger",
+      tone: took.failed.length === 0 ? "success" : "danger",
     });
     setDraft(undefined);
     setEditing(undefined);
@@ -518,9 +519,9 @@ export function CareLogPanel({
                         ? {}
                         : {
                             product: item.name,
-                            ...(item.preHarvestDays === undefined
-                              ? {}
-                              : { preHarvestDays: String(item.preHarvestDays) }),
+                            // The picked product's own wait, or none: never the last pick's.
+                            preHarvestDays:
+                              item.preHarvestDays === undefined ? "" : String(item.preHarvestDays),
                           }),
                     });
                   }}

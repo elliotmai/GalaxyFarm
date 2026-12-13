@@ -237,7 +237,7 @@ describe("One machine", () => {
       within(ledgers)
         .getAllByRole("button")
         .map((chip) => chip.textContent),
-    ).toEqual(["Meters", "Maintenance", "Service log", "Fuel", "Details"]);
+    ).toEqual(["Meters", "Maintenance", "Service log", "Fuel", "Papers", "Details"]);
 
     await user.click(screen.getByRole("button", { name: /Meter read/ }));
     const panel = screen.getByRole("dialog", { name: "Read the meter" });

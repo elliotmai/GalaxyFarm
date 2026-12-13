@@ -93,6 +93,11 @@ describe("the shelf as the work sees it", () => {
     ]);
   });
 
+  it("lists only the asked categories when told to, so the garden never offers engine oil", () => {
+    const { result } = renderHook(() => useShelf(PROPERTY, ACTOR));
+    expect(result.current.options(["sprays"], { only: true })).toEqual([]);
+  });
+
   it("refuses more than the shelf holds, and an empty line", () => {
     const { result } = renderHook(() => useShelf(PROPERTY, ACTOR));
     expect(result.current.refusal([{ itemId: FILTER.id, quantity: "3" }])).toMatch(

@@ -48,14 +48,14 @@ export function useShelf(propertyId: Ulid, actorId: Ulid) {
 
   const onHand = useMemo(() => stockByItem(items, purchases, usage), [items, purchases, usage]);
 
-  /** Consumables, the given categories first, each with what is on hand in its label. */
-  function options(first: readonly SupplyCategory[]) {
+  /** Consumables, the given categories first (or only them), each with what is on hand in its label. */
+  function options(first: readonly SupplyCategory[], { only = false }: { only?: boolean } = {}) {
     const rank = (item: SupplyItem) => {
       const at = first.indexOf(item.category);
       return at === -1 ? first.length : at;
     };
     return items
-      .filter((item) => item.kind === "consumable")
+      .filter((item) => item.kind === "consumable" && (!only || first.includes(item.category)))
       .sort((left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name))
       .map((item) => ({
         value: item.id,
@@ -92,15 +92,15 @@ export function useShelf(propertyId: Ulid, actorId: Ulid) {
     return undefined;
   }
 
-  /** Writes the takes against an entry. Returns the ids written and how many did not save. */
+  /** Writes the takes against an entry. Returns the ids written and, by name, what did not save. */
   async function take(
     takes: readonly ShelfTake[],
     recordId: Ulid,
     usedOn: Date,
     note: string,
-  ): Promise<{ readonly written: Ulid[]; readonly failed: number }> {
+  ): Promise<{ readonly written: Ulid[]; readonly failed: string[] }> {
     const written: Ulid[] = [];
-    let failed = 0;
+    const failed: string[] = [];
     for (const line of takes) {
       const result = await api.create({
         supplyItemId: line.itemId as Ulid,
@@ -110,34 +110,30 @@ export function useShelf(propertyId: Ulid, actorId: Ulid) {
         recordId,
       } as never);
       if (result.ok) written.push(result.value.id);
-      else failed += 1;
+      else {
+        const item = items.find((entry) => entry.id === line.itemId);
+        failed.push(`${item?.name ?? "an item"} ×${line.quantity}`);
+      }
     }
     return { written, failed };
   }
 
-  /** Puts back what an entry took, when the entry is deleted. Returns the ids, for Undo. */
+  /** Puts back what an entry took, when the entry is deleted. Returns the ids put back, for Undo. */
   async function putBack(recordId: Ulid, reason: string): Promise<Ulid[]> {
-    const taken = takenFor(recordId);
-    for (const entry of taken) {
+    const returned: Ulid[] = [];
+    for (const entry of takenFor(recordId)) {
       // crud-guard: allow-unconfirmed — follows the confirmed delete of the entry it went into
-      await api.remove(entry.id, reason);
+      const result = await api.remove(entry.id, reason);
+      if (result.ok) returned.push(entry.id);
     }
-    return taken.map((entry) => entry.id);
+    return returned;
   }
 
   async function restore(ids: readonly Ulid[]) {
     for (const id of ids) await api.restoreRecord(id);
   }
 
-  /** Takes it back off the shelf when the entry's own Undo of a create runs. */
-  function undo(ids: readonly Ulid[]) {
-    for (const id of ids) {
-      // crud-guard: allow-unconfirmed — Undo of a take just written, from its entry's toast
-      void api.remove(id, "Undone");
-    }
-  }
-
-  return { items, onHand, options, takenFor, refusal, take, putBack, restore, undo };
+  return { items, onHand, options, takenFor, refusal, take, putBack, restore };
 }
 
 export type Shelf = ReturnType<typeof useShelf>;

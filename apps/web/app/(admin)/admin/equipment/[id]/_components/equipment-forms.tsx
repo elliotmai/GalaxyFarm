@@ -503,7 +503,7 @@ export function ServiceForm({
 
       const took =
         takes.length === 0
-          ? { written: [], failed: 0 }
+          ? { written: [], failed: [] }
           : await shelf.take(
               takes,
               result.value.id,
@@ -521,11 +521,11 @@ export function ServiceForm({
           took.written.length === 0
             ? undefined
             : `${took.written.length} part${took.written.length === 1 ? "" : "s"} off the shelf`,
-          took.failed === 0 ? undefined : `${took.failed} part${took.failed === 1 ? "" : "s"} did not come off the shelf, record ${took.failed === 1 ? "it" : "them"} on Supplies`,
+          took.failed.length === 0 ? undefined : `${took.failed.join(", ")} did not come off the shelf, record it on Supplies`,
         ]
           .filter(Boolean)
           .join(", "),
-        tone: took.failed === 0 ? "success" : "danger",
+        tone: took.failed.length === 0 ? "success" : "danger",
       });
       onClose();
     } finally {

@@ -357,7 +357,11 @@ export function EquipmentScreen({
     if (!confirmed) return;
 
     const before = { status: machine.status, downReason: machine.downReason };
-    await logsApi.remove(log.id, "Removed from the service log");
+    const removed = await logsApi.remove(log.id, "Removed from the service log");
+    if (!removed.ok) {
+      show({ message: "Could not delete that entry. Nothing changed.", tone: "danger" });
+      return;
+    }
     // The parts it took go back on the shelf, and come off again on Undo.
     const returned = await shelf.putBack(log.id, "Its service entry was deleted");
     if (change !== undefined) await machineApi.update(machine.id, change as Partial<Equipment>);
