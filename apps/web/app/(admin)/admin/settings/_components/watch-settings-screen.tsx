@@ -3,12 +3,15 @@
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { useState } from "react";
 
-import { Button, Checkbox, Section, TextInput, useToast } from "@galaxy-farm/ui";
+import { Button, Checkbox, Section, Select, TextInput, useToast } from "@galaxy-farm/ui";
 import {
+  DEFAULT_PREG_CHECK_DAYS,
   DEFAULT_WATCH_SETTINGS,
+  PREG_CHECK_WAYS,
   propertySchema,
   resolveWatchSettings,
   WATCH_SIGNALS,
+  type PregCheckWay,
   type Property,
   type Ulid,
   type WatchSettings,
@@ -257,6 +260,36 @@ export function WatchSettingsScreen({
       </Section>
 
       <Section
+        title="Pregnancy checks"
+        description="When a bred cow is due her check, by the way the vet checks. The vet's or the lab's own days win over these."
+      >
+        <div className="grid grid-cols-1 gap-density sm:grid-cols-2 lg:grid-cols-4">
+          <Select
+            label="How the vet checks"
+            options={PREG_CHECK_WAYS.map((way) => ({ value: way, label: PREG_CHECK_LABEL[way] }))}
+            value={settings.pregCheckMethod}
+            onChange={(event) => change({ pregCheckMethod: event.target.value as PregCheckWay })}
+          />
+          {PREG_CHECK_WAYS.map((way) => (
+            <TextInput
+              key={way}
+              label={`${PREG_CHECK_LABEL[way]} from day`}
+              hint={`Default ${DEFAULT_PREG_CHECK_DAYS[way]} days after breeding.`}
+              type="number"
+              min="14"
+              max="120"
+              value={String(settings.pregCheckDays[way])}
+              onChange={(event) =>
+                change({
+                  pregCheckDays: { ...settings.pregCheckDays, [way]: Number(event.target.value) },
+                })
+              }
+            />
+          ))}
+        </div>
+      </Section>
+
+      <Section
         title="Semen tank"
         description="When the nitrogen is due to be read, and the depth below which the straws are at risk."
       >
@@ -332,3 +365,9 @@ export function WatchSettingsScreen({
     </div>
   );
 }
+
+const PREG_CHECK_LABEL: Record<PregCheckWay, string> = {
+  blood: "Blood test",
+  ultrasound: "Ultrasound",
+  palpation: "Palpation",
+};

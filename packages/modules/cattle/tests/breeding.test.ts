@@ -22,6 +22,7 @@ import {
   namesASire,
   sireUnknown,
   ourBreedings,
+  pregCheckDaysEarly,
   pregCheckDue,
   projectedDueDate,
   serviceFor,
@@ -156,6 +157,37 @@ describe("pregCheckDue", () => {
     });
 
     expect(pregCheckDue(recheck)).toBeDefined();
+  });
+
+  it("uses the farm's day for its method when it has set one", () => {
+    const days = { blood: 28, ultrasound: 40, palpation: 50 };
+    expect(pregCheckDue(breeding(), "blood", days)).toEqual(new Date("2026-03-14T00:00:00Z"));
+    expect(pregCheckDue(breeding(), "ultrasound", days)).toEqual(new Date("2026-03-26T00:00:00Z"));
+  });
+});
+
+describe("pregCheckDaysEarly", () => {
+  const bredOn = new Date("2026-02-14T00:00:00Z");
+
+  it("says how many days short of the method's day a check was", () => {
+    // Ultrasound reads from day 35, 2026-03-21.
+    expect(pregCheckDaysEarly(bredOn, new Date("2026-03-11T00:00:00Z"), "ultrasound")).toBe(10);
+  });
+
+  it("says nothing on or after the method's day", () => {
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-03-21T00:00:00Z"), "ultrasound"),
+    ).toBeUndefined();
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-04-01T00:00:00Z"), "palpation"),
+    ).toBeUndefined();
+  });
+
+  it("follows the farm's days", () => {
+    const days = { blood: 30, ultrasound: 30, palpation: 45 };
+    expect(
+      pregCheckDaysEarly(bredOn, new Date("2026-03-16T00:00:00Z"), "ultrasound", days),
+    ).toBeUndefined();
   });
 });
 

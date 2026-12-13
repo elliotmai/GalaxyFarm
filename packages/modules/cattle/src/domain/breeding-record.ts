@@ -24,7 +24,8 @@ import {
 export const BREEDING_METHODS = ["AI", "natural", "ET"] as const;
 export type BreedingMethod = (typeof BREEDING_METHODS)[number];
 
-export const PREG_CHECK_METHODS = ["palpation", "ultrasound", "blood", "visual"] as const;
+/** The farm's three (question 6): no "visual", which read a cow far too late to act on. */
+export const PREG_CHECK_METHODS = ["palpation", "ultrasound", "blood"] as const;
 export type PregCheckMethod = (typeof PREG_CHECK_METHODS)[number];
 
 export const PREG_CHECK_RESULTS = ["open", "bred", "recheck"] as const;
@@ -230,23 +231,51 @@ export function daysBred(record: Pick<BreedingRecord, "date">, now: Date): numbe
  * When to check her.
  *
  * Thirty days for blood, thirty-five for ultrasound, forty-five for palpation —
- * the earliest each method is reliable. Checking too early reads open on a
- * bred cow, which is the expensive direction of the mistake: she gets sold or
+ * the earliest each method is reliable, until the farm sets its vet's days in
+ * Settings, which then win (AI-R10). Checking too early reads open on a bred
+ * cow, which is the expensive direction of the mistake: she gets sold or
  * re-bred.
  */
 export const PREG_CHECK_EARLIEST_DAYS: Readonly<Record<PregCheckMethod, number>> = {
   blood: 30,
   ultrasound: 35,
   palpation: 45,
-  visual: 150,
+};
+
+/** How this farm checks, and the day each way can first be read (from Settings). */
+export interface PregCheckPlan {
+  readonly method: PregCheckMethod;
+  readonly days: Readonly<Record<PregCheckMethod, number>>;
+}
+
+export const DEFAULT_PREG_CHECK_PLAN: PregCheckPlan = {
+  method: "ultrasound",
+  days: PREG_CHECK_EARLIEST_DAYS,
 };
 
 export function pregCheckDue(
   record: Pick<BreedingRecord, "date" | "pregCheck">,
   method: PregCheckMethod = "ultrasound",
+  days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
 ): Date | undefined {
   if (record.pregCheck !== undefined && record.pregCheck.result !== "recheck") return undefined;
-  return addDays(record.date, PREG_CHECK_EARLIEST_DAYS[method]);
+  return addDays(record.date, days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound);
+}
+
+/**
+ * How many days too early a check on `checkedOn` was for its method, or
+ * undefined when it was on or after the method's day (CATTLE-R5). Flagged, not
+ * refused: the result still stands, and the vet may know better.
+ */
+export function pregCheckDaysEarly(
+  bredOn: Date,
+  checkedOn: Date,
+  method: PregCheckMethod,
+  days: Readonly<Record<PregCheckMethod, number>> = PREG_CHECK_EARLIEST_DAYS,
+): number | undefined {
+  const earliest = addDays(bredOn, days[method] ?? PREG_CHECK_EARLIEST_DAYS.ultrasound);
+  const short = Math.ceil((earliest.getTime() - checkedOn.getTime()) / MS_PER_DAY);
+  return short > 0 ? short : undefined;
 }
 
 /**

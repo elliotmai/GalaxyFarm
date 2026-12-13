@@ -32,6 +32,7 @@ import {
   type SyncProtocol,
   type TankReading,
   type TankRule,
+  type PregCheckPlan,
 } from "@galaxy-farm/module-cattle";
 import {
   equipmentCalendarEntries,
@@ -93,6 +94,8 @@ export interface CalendarSources {
   readonly calvings: readonly CalvingRecord[];
   /** The farm's gestation setting, so every projected due date uses it. */
   readonly defaultGestationDays?: number;
+  /** The farm's check method and its days, so a preg check is due on the farm's day. */
+  readonly pregCheck?: PregCheckPlan;
   readonly protocols: readonly SyncProtocol[];
   readonly health: readonly HealthRecord[];
   readonly meds: readonly MedInventory[];
@@ -161,6 +164,12 @@ export function projectedCalendarEntries(
         ...(sources.defaultGestationDays === undefined
           ? {}
           : { defaultGestationDays: sources.defaultGestationDays }),
+        ...(sources.pregCheck === undefined
+          ? {}
+          : {
+              pregCheckMethod: sources.pregCheck.method,
+              pregCheckDays: sources.pregCheck.days,
+            }),
       },
     ),
     ...feedCalendarEntries(

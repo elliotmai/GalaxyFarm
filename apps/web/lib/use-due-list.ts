@@ -31,7 +31,7 @@ import type { Flock } from "@galaxy-farm/module-poultry";
 import { animalPage } from "@/lib/animal-slug";
 import type { CalendarSources } from "@/lib/calendar";
 import { farmDueList, tankRule } from "@/lib/due-list";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useGestationDays, usePregCheckPlan } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 
 /**
@@ -87,6 +87,7 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
   const { records: flocks } = useRecords<Flock>("flocks", query);
   const tank = useTankSources(propertyId);
   const defaultGestationDays = useGestationDays(propertyId);
+  const pregCheck = usePregCheckPlan(propertyId);
 
   // The list only changes when a record does or the day turns over.
   const day = startOfDay(now).getTime();
@@ -97,6 +98,7 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
       {
         propertyId,
         defaultGestationDays,
+        pregCheck,
         animals,
         breedings,
         calvings,
@@ -165,6 +167,7 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
   }, [
     propertyId,
     defaultGestationDays,
+    pregCheck,
     animals,
     everyBreeding,
     calvings,

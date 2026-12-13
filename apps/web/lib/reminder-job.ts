@@ -7,6 +7,7 @@ import {
   type DueItem,
   type ReminderAudience,
   type Ulid,
+  resolveWatchSettings,
 } from "@galaxy-farm/core";
 import { reminderSends, repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
@@ -17,6 +18,7 @@ import {
   type MedInventory,
   type SemenInventory,
   type TankReading,
+  type PregCheckPlan,
 } from "@galaxy-farm/module-cattle";
 import type {
   Equipment,
@@ -178,7 +180,14 @@ export async function loadDueSources(
     semen,
     flocks,
     tankRule: tankRule(watchSettings),
+    pregCheck: pregCheckPlan(watchSettings),
   };
+}
+
+/** The farm's check method and days, as Settings holds them. */
+function pregCheckPlan(watchSettings: unknown): PregCheckPlan {
+  const settings = resolveWatchSettings(watchSettings);
+  return { method: settings.pregCheckMethod, days: settings.pregCheckDays };
 }
 
 export interface ReminderRun {

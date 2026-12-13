@@ -33,7 +33,7 @@ import type { Crop, PlannedPlanting, Planting, Variety } from "@galaxy-farm/modu
 import type { Flock, MeatBatch } from "@galaxy-farm/module-poultry";
 
 import type { CalendarSources } from "@/lib/calendar";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useGestationDays, usePregCheckPlan } from "@/lib/local/use-gestation-days";
 import { useRecords } from "@/lib/local/use-records";
 import { useTankSources } from "@/lib/use-due-list";
 
@@ -51,6 +51,7 @@ export function useCalendarSources(propertyId: Ulid): {
 } {
   const query = { propertyId };
   const gestationDays = useGestationDays(propertyId);
+  const pregCheck = usePregCheckPlan(propertyId);
 
   const { records: events, loading } = useRecords<CalendarEvent>("calendarEvents", query);
   const { records: animals } = useRecords<Animal>("animals", query);
@@ -88,6 +89,7 @@ export function useCalendarSources(propertyId: Ulid): {
     (): CalendarSources => ({
       propertyId,
       defaultGestationDays: gestationDays,
+      pregCheck,
       animals,
       breedings,
       calvings,
@@ -120,6 +122,7 @@ export function useCalendarSources(propertyId: Ulid): {
     [
       propertyId,
       gestationDays,
+      pregCheck,
       animals,
       breedings,
       calvings,

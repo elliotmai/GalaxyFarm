@@ -79,6 +79,8 @@ export interface CattleCalendarOptions {
   readonly windowDays?: number;
   /** Which check the preg-check row is dated from; §5.2's default is ultrasound. */
   readonly pregCheckMethod?: PregCheckMethod;
+  /** The farm's day for each method (Settings); the app's figures otherwise. */
+  readonly pregCheckDays?: Readonly<Record<PregCheckMethod, number>>;
 }
 
 /** Every cattle row, unordered — `projectEvents` sorts and windows them. */
@@ -149,7 +151,11 @@ function breedingEntries(
       source: { entity: BREEDING_RECORDS, id: record.id },
     });
 
-    const check = pregCheckDue(record, options.pregCheckMethod ?? "ultrasound");
+    const check = pregCheckDue(
+      record,
+      options.pregCheckMethod ?? "ultrasound",
+      ...(options.pregCheckDays === undefined ? [] : [options.pregCheckDays]),
+    );
     if (check !== undefined) {
       entries.push({
         id: projectedId("preg_check_due", BREEDING_RECORDS, record.id),

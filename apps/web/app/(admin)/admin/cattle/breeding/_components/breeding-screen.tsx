@@ -27,7 +27,7 @@ import {
   Tabs,
   TextInput,
   Tile,
-  optionLabel,
+  Callout,
   toOptions,
   useConfirmDelete,
   useToast,
@@ -53,6 +53,7 @@ import {
   serviceGroups,
   producedLiveCalf,
   PREG_CHECK_METHODS,
+  pregCheckDaysEarly,
   pregCheckDue,
   projectedDueDate,
   semenInventorySchema,
@@ -64,6 +65,7 @@ import {
   type ServiceGroup,
   type ExternalAnimal,
   type PregCheckMethod,
+  type PregCheckPlan,
   type PregCheckResult,
   type SemenInventory,
   type SexVerdict,
@@ -77,7 +79,7 @@ import { animalHref } from "@/lib/animal-slug";
 import { coatResolver } from "@/lib/coat";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { useMutations } from "@/lib/local/mutations";
-import { useGestationDays } from "@/lib/local/use-gestation-days";
+import { useGestationDays, usePregCheckPlan } from "@/lib/local/use-gestation-days";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
 import {
@@ -160,6 +162,8 @@ export function BreedingScreen({
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", { propertyId });
   // The farm's gestation setting: every due date, window and hint on this page.
   const gestationDays = useGestationDays(propertyId);
+  // How the vet checks here, and the farm's day for each way (AI-R10).
+  const plan = usePregCheckPlan(propertyId);
 
   const breedingsApi = useMutations<BreedingRecord>(
     "breedingRecords",
@@ -250,7 +254,7 @@ export function BreedingScreen({
     .filter((attempt) => attempt.calving === undefined)
     .map((attempt) => attempt.standing)
     .filter((record) => {
-      const due = pregCheckDue(record);
+      const due = pregCheckDue(record, plan.method, plan.days);
       // Only the service that still stands. A cow with a calf on the ground
       // needs no scan, and neither does a service her re-breeding answered.
       return due !== undefined && due <= now;
@@ -439,7 +443,7 @@ export function BreedingScreen({
         }
         if (record.pregCheck?.result === "bred")
           return <StatusChip kind="done" label="Confirmed bred" />;
-        const due = pregCheckDue(record);
+        const due = pregCheckDue(record, plan.method, plan.days);
         if (due !== undefined && due <= now)
           return <StatusChip kind="due" label="Preg check due" />;
         return <StatusChip kind="neutral" label="Waiting" />;
@@ -747,6 +751,7 @@ export function BreedingScreen({
       {checking === undefined ? null : (
         <PregCheckPanel
           record={checking}
+          plan={plan}
           damName={(() => {
             const dam = damOf(checking);
             return dam === undefined ? "this cow" : label(dam);
@@ -1202,8 +1207,15 @@ const RESULT_CHOICES: readonly {
   { value: "recheck", label: "Recheck", icon: ArrowClockwise },
 ];
 
+/** The three ways, named as the vet and the lab name them. */
+const METHOD_LABEL: Readonly<Record<PregCheckMethod, string>> = {
+  blood: "Blood test",
+  ultrasound: "Ultrasound",
+  palpation: "Palpation",
+};
+
 const METHOD_CHOICES: readonly { readonly value: string; readonly label: string }[] =
-  PREG_CHECK_METHODS.map((value) => ({ value, label: optionLabel(value) }));
+  PREG_CHECK_METHODS.map((value) => ({ value, label: METHOD_LABEL[value] }));
 
 /**
  * A row of native radio buttons drawn as tiles. The input is still a real radio
@@ -1273,11 +1285,13 @@ function ChoiceGroup({
  */
 function PregCheckPanel({
   record,
+  plan,
   damName,
   api,
   onDone,
 }: {
   readonly record: BreedingRecord;
+  readonly plan: PregCheckPlan;
   readonly damName: string;
   readonly api: Api;
   readonly onDone: () => void;
@@ -1287,10 +1301,18 @@ function PregCheckPanel({
   // Nothing preselected: the result is what the vet or scan said, so it is
   // chosen, not assumed. The date is the day of the check, which may not be today.
   const [result, setResult] = useState<PregCheckResult | "">("");
-  const [method, setMethod] = useState<PregCheckMethod>("ultrasound");
+  const [method, setMethod] = useState<PregCheckMethod>(plan.method);
   const [date, setDate] = useState(() => todayInput());
   const [error, setError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+
+  // Said, not refused (CATTLE-R5): the result stands, and an early "open" is
+  // the one worth a second look before she is sold or bred again.
+  const checkedOn = fromDateInput(date);
+  const early =
+    checkedOn === undefined
+      ? undefined
+      : pregCheckDaysEarly(record.date, checkedOn, method, plan.days);
 
   async function save() {
     setError(undefined);
@@ -1364,6 +1386,16 @@ function PregCheckPanel({
         options={METHOD_CHOICES}
         onChange={(value) => setMethod(value as PregCheckMethod)}
       />
+      {early === undefined ? null : (
+        <Callout
+          tone="danger"
+          title={`${early} day${early === 1 ? "" : "s"} earlier than a ${METHOD_LABEL[method].toLowerCase()} check reads`}
+        >
+          A {METHOD_LABEL[method].toLowerCase()} check reads from day {plan.days[method]} after
+          breeding. An open result this early may be wrong: check her again before she is sold or
+          bred.
+        </Callout>
+      )}
     </Modal>
   );
 }
