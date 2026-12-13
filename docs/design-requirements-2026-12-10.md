@@ -1489,8 +1489,8 @@ Persona A, first screen:
 
 | ID | Requirement | For | Priority | In the app today |
 |---|---|---|---|---|
-| GARDEN-R1 | Harvest units include bushel, pint, gallon, dozen. | Both | Must | Partly: planting.ts 129 |
-| GARDEN-R2 | One tap per bed plus a preset amount, with 10-second Undo. | B (a helper or the sitter here) | Must | Partly: Undo pattern (audit line 716) |
+| GARDEN-R1 | Harvest units include bushel, pint, gallon, dozen. | Both | Must | Built 2026-12-13 (build step 14, spec decision 107): a picking can be in dozen, pint, gallon or bushel as well as lb, oz, each, bunch and quart; units are never added across. |
+| GARDEN-R2 | One tap per bed plus a preset amount, with 10-second Undo. | B (a helper or the sitter here) | Must | Built 2026-12-13 (build step 14, spec decision 107): checked in the browser; Garden Today lists what is ready to pick by bed, and Picked then one amount records it for today, with last time's amount offered first and Undo for 10 seconds. A picking inside a spray's interval is warned about and still records. |
 | GARDEN-R3 | Today's jobs are the first row; no overview block above. | Both | Must | Have (checked): garden-today-screen.tsx 61-80 |
 | GARDEN-R4 | Zone frost dates apply unless the farm sets its own; farm dates win. | Both | Must | Have: season-plan.ts 181-228 |
 | GARDEN-R5 | A frost warning reaches someone who does not read email: a frost line on Today, This week and the kiosk, and an ntfy notice (section 12, Q4). No print. | Both | Must | Partly (checked): calendar and email (garden-watch.ts 153-217); no card and no ntfy notice |
@@ -1499,14 +1499,14 @@ Persona A, first screen:
 | GARDEN-R8 | Preserved jars carry method, date, lot, count; low-acid (needs pressure canning) entries link to altitude process time. | Both | Must | Built 2026-12-12 (spec decision 97): a batch carries a lot; a canned batch marked low-acid links to process times (University of Minnesota Extension) and to pressure and time at altitude (NCHFP). No time, pressure or altitude is stored. |
 | GARDEN-R14 | Garden viewable with no signal; entries kept and synced later. | Both | Must | Have by standing rule; garden screens not checked |
 | GARDEN-R20 | Bed names match the grower's words; renaming keeps history. | Both | Must | Have: beds have ids (spec 5.5 line 308); naming not checked |
-| GARDEN-R22 | Seed box shows each variety once, with one count, on every screen. | A | Must | Not checked in code; audit lines 1449, 2256 report the fault |
+| GARDEN-R22 | Seed box shows each variety once, with one count, on every screen. | A | Must | Built 2026-12-13 (build step 14, spec decision 107): checked in the browser; the seed box lists each plant once with one amount added within a unit, a plant with several entries opens to them, and the chips, the stale count and the plants list count plants the same way. |
 | GARDEN-R23 | Each tab name matches its page title; each section linked once. | Both | Must | Missing: plantings-screen.tsx 144, 178 |
 | GARDEN-R24 | Every garden screen has empty, loading and error states with one next step. | Both | Must | Partly: garden-today-screen.tsx 84 |
 | GARDEN-R9 | Refuse to record a sale of low-acid canned goods in Texas. | Both | Should | Missing: no sale record |
 | GARDEN-R12 | Season plan copies from last season, dates moved forward. | Both | Should | Missing (checked) |
 | GARDEN-R13 | Yield per bed and per year, and per square foot where bed size is known. | A | Should | Missing: planting.ts 248-260 sums by unit only |
 | GARDEN-R15 | Dropped: a printed weekly sheet. The owner does not want one. | B | Dropped | Not built |
-| GARDEN-R17 | Sitter guide has a garden section: water, pick, lock up. Wanted (the owner). | Both | Should | Partly (checked): spec 5.10 line 384 |
+| GARDEN-R17 | Sitter guide has a garden section: water, pick, lock up. Wanted (the owner). | Both | Should | Built 2026-12-13 (build step 14, spec decision 107): checked in the browser; the guide has a Garden section, in print, on the sitter's phone, on the kiosk and in the board API: the beds to water and what is in them, trays hardening off, what is ready to pick, and the note written on the garden itself. |
 | GARDEN-R18 | Soil test logged with date, pH, nutrients; next due in 3 years by default. | Both | Should | Missing in garden; pasture form exists (spec 5.1 line 199) |
 | GARDEN-R26 | Harvest, pantry and planting history export as CSV. | A | Should | Missing (checked): lib/csv.ts |
 
@@ -1793,7 +1793,7 @@ The look was settled on 2026-12-11 ("The look, settled 2026-12-11"). Its stages 
 
 | Step | Requirement IDs | Who | Size | Depends on |
 |---|---|---|---|---|
-| 14. Garden day, all year: harvest units, one-tap picking, one seed count, sitter garden section. Her screens only; he does not keep the garden. | GARDEN-R1, R2, R17, R22 | A | M | none (Q32 answered) |
+| 14. Built 2026-12-13. Garden day, all year: harvest units, one-tap picking, one seed count, sitter garden section. Her screens only; he does not keep the garden. As built (spec decision 107): dozen, pint, gallon and bushel join the harvest units; Garden Today has a Picking list, two taps and Undo; the seed box shows each plant once with one amount; the care guide has a Garden section everywhere it is read. No migration. | GARDEN-R1, R2, R17, R22 | A | M | none (Q32 answered) |
 | 15. Equipment day: two-tap meter entry, breakdown record, pre-use checklist, chute as machine, machine attachments. | EQUIP-R2, R4, R15, R16, R17, R26 | Both | L | none (Q30 answered: whoever fills a machine reads its meter) |
 | 16. One shelf for sprays and engine parts, with intervals and reorder. | EQUIP-R9, R10; GARDEN-R7 | Both | M | Now 6 (Q17, Q30 answered) |
 
