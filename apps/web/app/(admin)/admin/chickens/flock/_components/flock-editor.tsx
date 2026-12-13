@@ -18,7 +18,10 @@ import {
   eggLogSchema,
   flockAdjustmentSchema,
   flockSchema,
+  FLOCK_PURPOSES,
   FLOCK_SPECIES,
+  suggestedLayerFeedOn,
+  type FlockPurpose,
   type EggLog,
   type Flock,
   type FlockAdjustment,
@@ -27,6 +30,7 @@ import {
 
 import { REASON_LABEL } from "@/app/(admin)/admin/chickens/flock/_components/reasons";
 import { useMutations } from "@/lib/local/mutations";
+import { formatDay, fromDateInput, toDateInput } from "@/lib/date-input";
 
 /**
  * A flock's own fields, in a side panel (spec §5.4).
@@ -47,6 +51,16 @@ export const SPECIES_LABEL: Readonly<Record<FlockSpecies, string>> = {
   chicken: "Chickens",
   quail: "Quail",
 };
+
+export const PURPOSE_LABEL: Readonly<Record<FlockPurpose, string>> = {
+  laying: "Eggs",
+  meat: "Meat",
+};
+
+const PURPOSE_OPTIONS = [
+  { value: "", label: "Not set" },
+  ...FLOCK_PURPOSES.map((purpose) => ({ value: purpose, label: PURPOSE_LABEL[purpose] })),
+];
 
 const SPECIES_OPTIONS = FLOCK_SPECIES.map((species) => ({
   value: species,
@@ -78,6 +92,12 @@ interface Draft {
   readonly openingCount: string;
   readonly active: boolean;
   readonly notes: string;
+  readonly purpose: string;
+  readonly arrivedOn: string;
+  readonly source: string;
+  readonly received: string;
+  readonly deadOnArrival: string;
+  readonly layerFeedOn: string;
 }
 
 const BLANK: Draft = {
@@ -88,7 +108,18 @@ const BLANK: Draft = {
   openingCount: "0",
   active: true,
   notes: "",
+  purpose: "",
+  arrivedOn: "",
+  source: "",
+  received: "",
+  deadOnArrival: "",
+  layerFeedOn: "",
 };
+
+/** A whole count from a box: blank is none, anything else not whole is a mistake. */
+function countOf(value: string): number | undefined {
+  return value.trim() === "" ? undefined : Number(value.trim());
+}
 
 function draftOf(flock: Flock | undefined): Draft {
   if (flock === undefined) return BLANK;
@@ -100,7 +131,26 @@ function draftOf(flock: Flock | undefined): Draft {
     openingCount: String(flock.openingCount),
     active: flock.active,
     notes: flock.notes ?? "",
+    purpose: flock.purpose ?? "",
+    arrivedOn: toDateInput(flock.arrivedOn),
+    source: flock.source ?? "",
+    received: flock.received === undefined ? "" : String(flock.received),
+    deadOnArrival: flock.deadOnArrival === undefined ? "" : String(flock.deadOnArrival),
+    layerFeedOn: toDateInput(flock.layerFeedOn),
   };
+}
+
+/**
+ * The box count changed. On a new flock the count to start from follows it,
+ * the live chicks, so the dead on arrival are not counted twice.
+ */
+function withBoxCount(draft: Draft, change: Partial<Draft>, isNew: boolean): Draft {
+  const next = { ...draft, ...change };
+  const received = countOf(next.received);
+  const dead = countOf(next.deadOnArrival) ?? 0;
+  if (!isNew || received === undefined || !Number.isInteger(received) || !Number.isInteger(dead))
+    return next;
+  return { ...next, openingCount: String(Math.max(0, received - dead)) };
 }
 
 export function FlockEditor({
@@ -178,6 +228,13 @@ export function FlockEditor({
       openingCount: draft.openingCount.trim() === "" ? Number.NaN : Number(draft.openingCount),
       active: draft.active,
       notes: text(draft.notes),
+      purpose: draft.purpose === "" ? undefined : (draft.purpose as FlockPurpose),
+      arrivedOn: fromDateInput(draft.arrivedOn),
+      source: text(draft.source),
+      received: countOf(draft.received),
+      deadOnArrival: countOf(draft.deadOnArrival),
+      // Meat birds are not switched to layer feed.
+      layerFeedOn: draft.purpose === "meat" ? undefined : fromDateInput(draft.layerFeedOn),
     };
 
     const result =
@@ -319,6 +376,79 @@ export function FlockEditor({
           error={errors["breedMix"]}
           onChange={(event) => setDraft({ ...draft, breedMix: event.target.value })}
         />
+        <Select
+          label="Kept for"
+          options={PURPOSE_OPTIONS}
+          value={draft.purpose}
+          error={errors["purpose"]}
+          hint={
+            draft.purpose === "meat"
+              ? "A batch raised for one processing day goes under Meat birds."
+              : undefined
+          }
+          onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
+        />
+        <div className="grid grid-cols-2 gap-density">
+          <TextInput
+            label="Arrived"
+            type="date"
+            value={draft.arrivedOn}
+            error={errors["arrivedOn"]}
+            onChange={(event) => setDraft({ ...draft, arrivedOn: event.target.value })}
+          />
+          <TextInput
+            label="From"
+            hint="Hatchery, feed store, a neighbor."
+            maxLength={200}
+            value={draft.source}
+            error={errors["source"]}
+            onChange={(event) => setDraft({ ...draft, source: event.target.value })}
+          />
+          <TextInput
+            label="In the box"
+            hint="Dead ones included."
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            numeric
+            value={draft.received}
+            error={errors["received"]}
+            onChange={(event) =>
+              setDraft(withBoxCount(draft, { received: event.target.value }, flock === undefined))
+            }
+          />
+          <TextInput
+            label="Dead on arrival"
+            hint="A hatchery claim needs it."
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            numeric
+            value={draft.deadOnArrival}
+            error={errors["deadOnArrival"]}
+            onChange={(event) =>
+              setDraft(
+                withBoxCount(draft, { deadOnArrival: event.target.value }, flock === undefined),
+              )
+            }
+          />
+        </div>
+        {draft.purpose === "meat" ? null : (
+          <TextInput
+            label="Switch to layer feed on"
+            type="date"
+            value={draft.layerFeedOn}
+            error={errors["layerFeedOn"]}
+            hint={
+              fromDateInput(draft.arrivedOn) === undefined
+                ? "From starter or grower. A reminder comes a week before."
+                : `About 18 weeks from arrival as chicks: ${formatDay(toDateInput(suggestedLayerFeedOn(fromDateInput(draft.arrivedOn) as Date)))}. Sooner if they start to lay.`
+            }
+            onChange={(event) => setDraft({ ...draft, layerFeedOn: event.target.value })}
+          />
+        )}
         <TextInput
           label="Count to start from"
           type="number"

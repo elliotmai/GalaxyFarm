@@ -49,9 +49,8 @@ export interface DueRule {
  * Which calendar kinds are reminders, and how each one behaves.
  *
  * A kind that is not here is not on the due list: chores, protocol steps, the
- * calving watch and feed already have their own place on Today. Show deadlines
- * join with their 14, 7 and 1 day notices when show entries are built
- * (SHOW-R2, build step 11).
+ * calving watch and feed already have their own place on Today. A show's
+ * entries-close day is typed in (build step 11) but not yet a reminder.
  */
 export const DUE_RULES: Readonly<Partial<Record<CalendarEventKind, DueRule>>> = {
   // EQUIP-R8: to the owner and Dad, a week ahead.
@@ -73,6 +72,8 @@ export const DUE_RULES: Readonly<Partial<Record<CalendarEventKind, DueRule>>> = 
     audience: ["owner", "breeder"],
   },
   med_expiration: { showDays: 30, remindDays: [30], lateDays: Infinity, audience: ["owner"] },
+  // POULTRY-R9: starter or grower to layer feed. Hers only; he does not keep poultry.
+  feed_switch: { showDays: 7, remindDays: [7, 1], lateDays: Infinity, audience: ["owner"] },
   // AI-R5: the nitrogen check.
   tank_check: { showDays: 7, remindDays: [7], lateDays: Infinity, audience: ["owner", "breeder"] },
   // AI-R6, AI-R7: the straws are at risk.

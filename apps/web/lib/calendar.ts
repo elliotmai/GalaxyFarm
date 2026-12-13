@@ -58,6 +58,7 @@ import {
 
 import {
   eggClearEntries,
+  feedSwitchCalendarEntries,
   meatBatchCalendarEntries,
   type Flock,
   type MeatBatch,
@@ -202,6 +203,7 @@ export function projectedCalendarEntries(
       now: horizon.now,
     }),
     ...meatBatchCalendarEntries(sources.meatBatches ?? []),
+    ...feedSwitchCalendarEntries(sources.flocks ?? []),
     ...semenTankEntries({
       readings: sources.tankReadings ?? [],
       straws: sources.semen ?? [],

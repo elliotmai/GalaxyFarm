@@ -172,14 +172,18 @@ export function history(input: FlockInputs): FlockRow[] {
   const rows: FlockRow[] = [];
 
   for (const entry of input.adjustments) {
-    if (entry.flockId !== flock.id) continue;
+    // Birds moved in from another flock are this flock's too.
+    const movedIn = entry.reason === "moved" && entry.toFlockId === flock.id;
+    if (entry.flockId !== flock.id && !movedIn) continue;
     rows.push({
       key: `adjustment:${entry.id}`,
       date: entry.occurredOn,
-      title: `${signed(entry)} ${REASON_LABEL[entry.reason]}`,
+      title: movedIn
+        ? `+${entry.quantity} Moved in from another flock`
+        : `${signed(entry)} ${REASON_LABEL[entry.reason]}`,
       line: facts(formatDate(entry.occurredOn), "headcount"),
       notes: entry.notes,
-      direction: ADJUSTMENT_DIRECTION[entry.reason],
+      direction: movedIn ? 1 : ADJUSTMENT_DIRECTION[entry.reason],
       chip: entry.reason === "predator" ? { tone: "danger", label: "Predator" } : undefined,
     });
   }

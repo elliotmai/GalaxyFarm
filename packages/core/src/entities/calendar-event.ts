@@ -80,6 +80,7 @@ export const CALENDAR_EVENT_KINDS = [
   "tank_freeze",
   "candidate_sale_date",
   "batch_day",
+  "feed_switch",
   "chore",
   "manual",
 ] as const;
@@ -95,6 +96,7 @@ export const EVENT_KIND_MODULE: Readonly<Record<CalendarEventKind, CalendarModul
   med_expiration: "cattle",
   candidate_sale_date: "cattle",
   batch_day: "poultry",
+  feed_switch: "poultry",
   feed_run_out: "feed",
   feed_reorder: "feed",
   maintenance_due: "equipment",

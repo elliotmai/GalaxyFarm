@@ -72,9 +72,15 @@ import {
 import {
   coopOptions,
   FlockEditor,
+  PURPOSE_LABEL,
   SPECIES_LABEL,
 } from "@/app/(admin)/admin/chickens/flock/_components/flock-editor";
 import { RecordChange } from "@/app/(admin)/admin/chickens/flock/_components/headcount-panel";
+import {
+  BrooderSection,
+  LayerFeedSection,
+  showsBrooder,
+} from "@/app/(admin)/admin/chickens/flock/[id]/_components/flock-start";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { PhotoPanel } from "@/app/_components/photo-panel";
 import { THEY, type AnimalNews } from "@/lib/animal-story";
@@ -339,6 +345,11 @@ export function FlockRecordScreen({
         </div>
       </Section>
 
+      {showsBrooder(flock, asOf) ? (
+        <BrooderSection flock={flock} propertyId={propertyId} actorId={actorId} />
+      ) : null}
+      <LayerFeedSection flock={flock} propertyId={propertyId} actorId={actorId} />
+
       <FlockMedicineSection flock={flock} hold={hold} propertyId={propertyId} actorId={actorId} />
 
       {birds.length === 0 ? null : (
@@ -526,6 +537,24 @@ function Details({
   const items = [
     { label: "Species", value: SPECIES_LABEL[flock.species] },
     { label: "Breed mix", value: flock.breedMix },
+    {
+      label: "Kept for",
+      value: flock.purpose === undefined ? undefined : PURPOSE_LABEL[flock.purpose],
+    },
+    {
+      label: "Arrived",
+      value:
+        flock.arrivedOn === undefined
+          ? undefined
+          : [formatDate(flock.arrivedOn), flock.source].filter(Boolean).join(", from "),
+    },
+    {
+      label: "In the box",
+      value:
+        flock.received === undefined
+          ? undefined
+          : `${flock.received}${flock.deadOnArrival === undefined ? "" : `, ${flock.deadOnArrival} dead on arrival`}`,
+    },
     { label: "Coop", value: coop?.name ?? "Not set" },
     { label: "Count to start from", value: String(flock.openingCount) },
     { label: "On file since", value: formatDate(flock.createdAt) },

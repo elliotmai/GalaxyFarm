@@ -20,6 +20,8 @@ import {
   flockAdjustmentSchema,
   headCountOn,
   headCountRefusal,
+  headCountShortfall,
+  touchesFlock,
   type AdjustmentReason,
   type Flock,
   type FlockAdjustment,
@@ -71,6 +73,8 @@ function signed(entry: FlockAdjustment): string {
 interface Draft {
   readonly flockId: string;
   readonly reason: AdjustmentReason;
+  /** For "moved": where they went. */
+  readonly toFlockId: string;
   readonly quantity: string;
   readonly occurredOn: string;
   readonly notes: string;
@@ -80,6 +84,7 @@ function blank(flockId: string): Draft {
   return {
     flockId,
     reason: "died",
+    toFlockId: "",
     quantity: "1",
     occurredOn: todayInput(),
     notes: "",
@@ -95,7 +100,38 @@ function fields(source: Draft) {
     // farm's devices might be set to.
     occurredOn: new Date(`${source.occurredOn}T12:00:00`),
     notes: source.notes.trim() === "" ? undefined : source.notes.trim(),
+    // Explicitly undefined off a move, so an entry changed from "moved" lets its old flock go.
+    toFlockId:
+      source.reason === "moved" && source.toFlockId !== "" ? (source.toFlockId as Ulid) : undefined,
   };
+}
+
+/** "Moved to the big coop", "Moved in from the bantams", or the reason's own word. */
+function reasonWords(
+  entry: Pick<FlockAdjustment, "reason" | "flockId" | "toFlockId">,
+  viewing: string,
+  flockName: (id: Ulid) => string,
+): string {
+  if (entry.reason !== "moved") return REASON_LABEL[entry.reason];
+  if (entry.toFlockId !== undefined && entry.toFlockId === viewing) {
+    return `Moved in from ${flockName(entry.flockId)}`;
+  }
+  return entry.toFlockId === undefined ? "Moved out" : `Moved to ${flockName(entry.toFlockId)}`;
+}
+
+/** The sign as the viewed flock sees it: a move out is a gain to the flock it went to. */
+function signedFor(entry: FlockAdjustment, viewing: string): { text: string; up: boolean } {
+  if (entry.reason === "moved" && entry.toFlockId === viewing) {
+    return { text: `+${entry.quantity}`, up: true };
+  }
+  return { text: signed(entry), up: ADJUSTMENT_DIRECTION[entry.reason] > 0 };
+}
+
+/** The other flocks birds can be moved to: live ones, not the one they leave. */
+function moveTargets(flocks: readonly Flock[], from: string): { value: string; label: string }[] {
+  return flocks
+    .filter((flock) => flock.active && flock.id !== from)
+    .map((flock) => ({ value: flock.id as string, label: flock.name }));
 }
 
 function errorsFrom(error: CrudError): Record<string, string> {
@@ -116,15 +152,30 @@ function errorsFrom(error: CrudError): Record<string, string> {
  * and the edit form so both refuse the same things in the same words.
  */
 function refusalFor(
-  flock: Flock | undefined,
+  flocks: readonly Flock[],
   adjustments: readonly FlockAdjustment[],
-  entry: Pick<FlockAdjustment, "id" | "flockId" | "reason" | "quantity" | "occurredOn">,
+  entry: Pick<FlockAdjustment, "id" | "flockId" | "reason" | "quantity" | "occurredOn"> & {
+    readonly toFlockId?: Ulid | undefined;
+  },
 ): string | undefined {
-  if (flock === undefined || Number.isNaN(entry.quantity)) return undefined;
-  const refusal = headCountRefusal(flock, adjustments, entry);
-  if (refusal === undefined) return undefined;
-  const birds = `${refusal.available} bird${refusal.available === 1 ? "" : "s"}`;
-  return `${flock.name} had ${birds} on ${formatDate(entry.occurredOn)}, so ${entry.quantity} cannot leave it. Record fewer, or correct the count first.`;
+  if (Number.isNaN(entry.quantity)) return undefined;
+  const flock = flocks.find((one) => one.id === entry.flockId);
+  const refusal = flock === undefined ? undefined : headCountRefusal(flock, adjustments, entry);
+  if (flock !== undefined && refusal !== undefined) {
+    const birds = `${refusal.available} bird${refusal.available === 1 ? "" : "s"}`;
+    return `${flock.name} had ${birds} on ${formatDate(entry.occurredOn)}, so ${entry.quantity} cannot leave it. Record fewer, or correct the count first.`;
+  }
+  // A move changed or taken back can leave the flock it went to short later on.
+  const after = [...adjustments.filter((one) => one.id !== entry.id), entry];
+  const old = adjustments.find((one) => one.id === entry.id);
+  for (const id of [old?.toFlockId, entry.toFlockId]) {
+    const other = flocks.find((one) => one.id === id);
+    if (other === undefined || other.id === entry.flockId) continue;
+    const short = headCountShortfall(other, after);
+    if (short === undefined || headCountShortfall(other, adjustments) !== undefined) continue;
+    return `${other.name} would be ${-short.count} short on ${formatDate(short.on)}, after birds it lost. Correct those entries first.`;
+  }
+  return undefined;
 }
 
 /**
@@ -193,13 +244,11 @@ export function RecordChange({
     }
 
     const entry = fields({ ...draft, flockId: chosen });
-    const refused = refusalFor(chosenFlock, adjustments, {
-      id: "" as Ulid,
-      flockId: entry.flockId,
-      reason: entry.reason,
-      quantity: entry.quantity,
-      occurredOn: entry.occurredOn,
-    });
+    if (entry.reason === "moved" && entry.toFlockId === undefined) {
+      setErrors({ toFlockId: "Pick the flock they went to" });
+      return;
+    }
+    const refused = refusalFor(flocks, adjustments, { id: "" as Ulid, ...entry });
     if (refused !== undefined) {
       setErrors({ quantity: refused });
       return;
@@ -225,7 +274,7 @@ export function RecordChange({
         message:
           after === undefined
             ? "Change recorded"
-            : `${REASON_LABEL[draft.reason]} ${result.value.quantity} — ${chosenFlock?.name} is on ${after}`,
+            : `${reasonWords(result.value, chosen, (id) => flocks.find((one) => one.id === id)?.name ?? "another flock")} ${result.value.quantity} — ${chosenFlock?.name} is on ${after}`,
         tone: "success",
         // A count, a loss or a sale entered by mistake comes straight back off
         // (POULTRY-R20): a tombstone, which Trash still holds.
@@ -238,7 +287,12 @@ export function RecordChange({
       // The flock, the reason and the date stay: a bad night is several
       // entries in a row, and re-choosing the coop each time is where an entry
       // lands against the wrong one.
-      setDraft({ ...blank(chosen), reason: draft.reason, occurredOn: draft.occurredOn });
+      setDraft({
+        ...blank(chosen),
+        reason: draft.reason,
+        toFlockId: draft.toFlockId,
+        occurredOn: draft.occurredOn,
+      });
     } finally {
       setBusy(false);
     }
@@ -297,6 +351,20 @@ export function RecordChange({
               setDraft({ ...draft, reason: event.target.value as AdjustmentReason })
             }
           />
+          {draft.reason === "moved" ? (
+            <Select
+              label="To which flock"
+              value={draft.toFlockId}
+              error={
+                errors["toFlockId"] ??
+                (moveTargets(flocks, chosen).length === 0
+                  ? "There is no other flock to move them to. Add it first."
+                  : undefined)
+              }
+              options={[{ value: "", label: "Pick a flock" }, ...moveTargets(flocks, chosen)]}
+              onChange={(event) => setDraft({ ...draft, toFlockId: event.target.value })}
+            />
+          ) : null}
           <div className="grid grid-cols-2 gap-density">
             <TextInput
               label="How many"
@@ -370,7 +438,9 @@ export function HeadcountPanel({
 
   const flockName = (id: Ulid) => flocks.find((flock) => flock.id === id)?.name ?? "Unknown flock";
 
-  const shown = filter === "all" ? adjustments : adjustments.filter((e) => e.flockId === filter);
+  // A flock's own entries and the birds moved into it.
+  const shown =
+    filter === "all" ? adjustments : adjustments.filter((e) => touchesFlock(filter as Ulid, e));
   const history = [...shown].sort(
     (left, right) => right.occurredOn.getTime() - left.occurredOn.getTime(),
   );
@@ -380,6 +450,7 @@ export function HeadcountPanel({
     setEditDraft({
       flockId: entry.flockId,
       reason: entry.reason,
+      toFlockId: entry.toFlockId ?? "",
       quantity: String(entry.quantity),
       occurredOn: entry.occurredOn.toISOString().slice(0, 10),
       notes: entry.notes ?? "",
@@ -397,11 +468,11 @@ export function HeadcountPanel({
     if (editing === undefined || editDraft === undefined) return;
 
     const entry = fields(editDraft);
-    const refused = refusalFor(
-      flocks.find((flock) => flock.id === entry.flockId),
-      adjustments,
-      { id: editing.id, ...entry },
-    );
+    if (entry.reason === "moved" && entry.toFlockId === undefined) {
+      setErrors({ toFlockId: "Pick the flock they went to" });
+      return;
+    }
+    const refused = refusalFor(flocks, adjustments, { id: editing.id, ...entry });
     if (refused !== undefined) {
       setErrors({ quantity: refused });
       return;
@@ -421,10 +492,13 @@ export function HeadcountPanel({
     const confirmed = await confirmDelete({
       // Standard tier: one line in a history, with nothing hanging off it.
       tier: "standard",
-      recordName: `${REASON_LABEL[entry.reason]} ${entry.quantity} — ${flockName(entry.flockId)}, ${formatDate(entry.occurredOn)}`,
+      recordName: `${reasonWords(entry, "all", flockName)} ${entry.quantity} — ${flockName(entry.flockId)}, ${formatDate(entry.occurredOn)}`,
       entity: "headcount entry",
       dependents: [],
-      consequence: `The flock's count moves by ${signed(entry)} and stays that way.`,
+      consequence:
+        entry.reason === "moved" && entry.toFlockId !== undefined
+          ? `${flockName(entry.flockId)} gets ${entry.quantity} back and ${flockName(entry.toFlockId)} loses them.`
+          : `The flock's count moves by ${signed(entry)} and stays that way.`,
       action: "Delete",
     });
     if (!confirmed) return;
@@ -485,12 +559,10 @@ export function HeadcountPanel({
               // that says which way the count went.
               title={
                 <>
-                  <span
-                    className={ADJUSTMENT_DIRECTION[entry.reason] > 0 ? "text-calm" : "text-danger"}
-                  >
-                    {signed(entry)}
+                  <span className={signedFor(entry, filter).up ? "text-calm" : "text-danger"}>
+                    {signedFor(entry, filter).text}
                   </span>{" "}
-                  {REASON_LABEL[entry.reason]}
+                  {reasonWords(entry, filter, flockName)}
                 </>
               }
               line={[flockName(entry.flockId), formatDate(entry.occurredOn), entry.notes]}
@@ -504,7 +576,7 @@ export function HeadcountPanel({
         <Modal
           key={editing.id}
           placement="side"
-          title={`Edit ${REASON_LABEL[editing.reason]} ${editing.quantity}`}
+          title={`Edit ${reasonWords(editing, "all", flockName)} ${editing.quantity}`}
           description="Correct what happened, to which flock, and when."
           onClose={closeEdit}
           footer={
@@ -546,6 +618,18 @@ export function HeadcountPanel({
                 setEditDraft({ ...editDraft, reason: event.target.value as AdjustmentReason })
               }
             />
+            {editDraft.reason === "moved" ? (
+              <Select
+                label="To which flock"
+                value={editDraft.toFlockId}
+                error={errors["toFlockId"]}
+                options={[
+                  { value: "", label: "Pick a flock" },
+                  ...moveTargets(flocks, editDraft.flockId),
+                ]}
+                onChange={(event) => setEditDraft({ ...editDraft, toFlockId: event.target.value })}
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-density">
               <TextInput
                 label="How many"

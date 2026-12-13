@@ -132,6 +132,8 @@ export function useDueList(propertyId: Ulid, now: Date): DueView {
           const rule = maintenanceRules.find((one) => one.id === id);
           return rule === undefined ? "/admin/equipment" : `/admin/equipment/${rule.equipmentId}`;
         }
+        case "feed_switch":
+          return id === undefined ? "/admin/chickens/flock" : `/admin/chickens/flock/${id}`;
         case "withdrawal_end":
         case "booster_due": {
           // A flock's eggs clearing opens the flock, where its medicine is.

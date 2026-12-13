@@ -1327,6 +1327,16 @@ export const flocks = pgTable(
     notes: text("notes"),
     /** Medicine given to the flock, newest first. Migration 0072. */
     medicines: jsonb("medicines").$type<Record<string, unknown>[]>(),
+    /** Purpose, arrival, the chick count and the feed switch (POULTRY-R1, R9, R11). Migration 0079. */
+    purpose: text("purpose"),
+    arrivedOn: timestamp("arrived_on", { withTimezone: true, mode: "date" }),
+    source: text("source"),
+    received: integer("received"),
+    deadOnArrival: integer("dead_on_arrival"),
+    layerFeedOn: timestamp("layer_feed_on", { withTimezone: true, mode: "date" }),
+    layerFeedStartedOn: timestamp("layer_feed_started_on", { withTimezone: true, mode: "date" }),
+    /** Chick-level brooder temperatures, newest first (POULTRY-R10). Migration 0079. */
+    brooderReadings: jsonb("brooder_readings").$type<Record<string, unknown>[]>(),
   },
   baseIndexes("flocks"),
 );
@@ -1340,6 +1350,8 @@ export const flockAdjustments = pgTable(
     quantity: integer("quantity").notNull(),
     occurredOn: timestamp("occurred_on", { withTimezone: true, mode: "date" }).notNull(),
     notes: text("notes"),
+    /** For "moved": the flock the birds went to (POULTRY-R5). Migration 0079. */
+    toFlockId: text("to_flock_id"),
   },
   baseIndexes("flock_adjustments"),
 );
