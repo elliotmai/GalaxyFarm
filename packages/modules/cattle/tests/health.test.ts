@@ -28,6 +28,8 @@ import {
   averageDailyGain,
   lifetimeGain,
   unadjusted205DayWeight,
+  adjusted205DayWeight,
+  damAgeAtCalving,
   weightIn,
   weightRecordSchema,
   weightsFor,
@@ -457,6 +459,55 @@ const weight = (over: Partial<WeightRecord> = {}): WeightRecord => ({
   weightLb: 78,
   context: "birth",
   ...over,
+});
+
+describe("adjusted205DayWeight", () => {
+  const birth = weight();
+  // 205 days: the unadjusted weight is the weaning weight, 578 lb.
+  const weaning = weight({
+    id: id(41),
+    date: new Date("2027-06-15"),
+    weightLb: 578,
+    context: "weaning",
+  });
+
+  it("adds the federation's pounds for a young or old dam, by the calf's sex", () => {
+    expect(adjusted205DayWeight(birth, weaning, "male", 2)).toEqual({
+      kind: "adjusted",
+      weightLb: 638,
+      damAgeYears: 2,
+    });
+    expect(adjusted205DayWeight(birth, weaning, "female", 3)).toMatchObject({ weightLb: 614 });
+    expect(adjusted205DayWeight(birth, weaning, "steer", 7)).toMatchObject({ weightLb: 578 });
+    expect(adjusted205DayWeight(birth, weaning, "female", 12)).toMatchObject({ weightLb: 596 });
+  });
+
+  it("is worked only from 160 to 250 days, and says so", () => {
+    const early = weight({
+      id: id(43),
+      date: new Date("2027-04-01"),
+      weightLb: 400,
+      context: "weaning",
+    });
+    const result = adjusted205DayWeight(birth, early, "male", 5);
+    expect(result.kind).toBe("none");
+    expect(result.kind === "none" ? result.reason : "").toMatch(/^Weaned at 130 days/);
+  });
+
+  it("says what it needs when the dam's age or the calf's sex is missing", () => {
+    expect(adjusted205DayWeight(birth, weaning, "male", undefined)).toEqual({
+      kind: "none",
+      reason: "Adjusted needs the dam's birth date",
+    });
+    expect(adjusted205DayWeight(birth, weaning, "unknown", 5)).toMatchObject({ kind: "none" });
+  });
+});
+
+describe("damAgeAtCalving", () => {
+  it("counts whole years to the calf's birthday", () => {
+    expect(damAgeAtCalving(new Date(2023, 2, 10), new Date(2026, 2, 9))).toBe(2);
+    expect(damAgeAtCalving(new Date(2023, 2, 10), new Date(2026, 2, 10))).toBe(3);
+  });
 });
 
 describe("averageDailyGain", () => {

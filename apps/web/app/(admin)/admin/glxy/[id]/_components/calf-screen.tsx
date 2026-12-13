@@ -55,6 +55,7 @@ import {
 } from "@galaxy-farm/module-business";
 
 import { facts, ScreenHeader } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
+import { WeightsTab } from "@/app/(admin)/admin/cattle/[id]/_components/animal-tabs";
 import {
   EnrollForm,
   dateValue,
@@ -581,6 +582,12 @@ export function CalfScreen({
                 </div>
               </dl>
             </Section>
+          )}
+
+          {/* Her weights, gain a day and the chart once two exist (SHOW-R4).
+              No scale here, so a weight is added when there is one. */}
+          {calf.animal === undefined ? null : (
+            <WeightsTab animal={calf.animal} propertyId={propertyId} actorId={actorId} />
           )}
 
           <Section

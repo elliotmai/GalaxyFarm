@@ -776,7 +776,8 @@ function Deeper({
         />
       );
     }
-    if (active === "weights") return <WeightsTab animal={animal} propertyId={propertyId} />;
+    if (active === "weights")
+      return <WeightsTab animal={animal} propertyId={propertyId} actorId={actorId} />;
     if (active === "breeding") {
       return (
         <div className="flex flex-col gap-density">
