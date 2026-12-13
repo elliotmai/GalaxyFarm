@@ -47,7 +47,8 @@ export function BreederLinkSection({
         return;
       }
       setUrl(office ? `${result.url}&to=office` : result.url);
-      setLinks(await breederLinks());
+      // The link is made; a list that will not refresh is said as just that.
+      setLinks(await breederLinks().catch(() => links));
     } catch {
       show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
     } finally {

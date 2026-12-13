@@ -107,8 +107,8 @@ function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now:
   async function allDone(list: readonly Animal[]) {
     if (job.kind !== "steps") return;
     setBusy(true);
+    const made: Ulid[] = [];
     try {
-      const made: Ulid[] = [];
       for (const cow of list) made.push(...(await api.markStep([cow.id], job.left(cow))));
       show({
         message: `${job.label}: ${list.length} head done`,
@@ -116,7 +116,12 @@ function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now:
         action: { label: "Undo", onAct: () => void api.undoSteps(made) },
       });
     } catch {
-      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+      // Some may have saved before the signal went: say how many, and offer Undo for those.
+      show({
+        message: `${made.length === 0 ? "That did not save" : "Only some saved"}. Check the signal and try the rest again.`,
+        tone: "danger",
+        ...(made.length === 0 ? {} : { action: { label: "Undo", onAct: () => void api.undoSteps(made) } }),
+      });
     } finally {
       setBusy(false);
     }
