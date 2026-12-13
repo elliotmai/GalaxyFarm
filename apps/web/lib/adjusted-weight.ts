@@ -39,10 +39,10 @@ export function adjustedWeightOf(
   );
 }
 
-/** "205-day 578 lb unadjusted · 638 lb adjusted for a 2-year-old dam". */
+/** "205-d 578 lb unadj. · 638 lb adj., dam 2": short enough for a phone tile. */
 export function weaningWords(unadjusted: number, adjusted: Adjusted205): string {
   const lb = (value: number) => `${Math.round(value).toLocaleString()} lb`;
   return adjusted.kind === "adjusted"
-    ? `205-day ${lb(unadjusted)} unadjusted · ${lb(adjusted.weightLb)} adjusted for a ${adjusted.damAgeYears}-year-old dam`
-    : `205-day ${lb(unadjusted)} unadjusted · ${adjusted.reason}`;
+    ? `205-d ${lb(unadjusted)} unadj. · ${lb(adjusted.weightLb)} adj., dam ${adjusted.damAgeYears}`
+    : `205-d ${lb(unadjusted)} unadj. · ${adjusted.reason}`;
 }

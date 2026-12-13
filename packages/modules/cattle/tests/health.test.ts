@@ -500,6 +500,11 @@ describe("adjusted205DayWeight", () => {
       reason: "Adjusted needs the dam's birth date",
     });
     expect(adjusted205DayWeight(birth, weaning, "unknown", 5)).toMatchObject({ kind: "none" });
+    // Born after her calf: a mistyped date, not a young cow.
+    expect(adjusted205DayWeight(birth, weaning, "female", -1)).toEqual({
+      kind: "none",
+      reason: "Check the dam's birth date",
+    });
   });
 });
 

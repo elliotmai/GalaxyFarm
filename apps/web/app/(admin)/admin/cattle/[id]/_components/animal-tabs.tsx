@@ -1016,9 +1016,7 @@ export function WeightsTab({
         />
       ) : null}
       {series.length === 0 ? (
-        <p className="text-sm text-muted">
-          Never weighed. There is no scale here: add one when she is.
-        </p>
+        <p className="text-sm text-muted">Never weighed. Add a weight when she is weighed.</p>
       ) : (
         <div className="flex flex-col gap-density">
           <StatRow>

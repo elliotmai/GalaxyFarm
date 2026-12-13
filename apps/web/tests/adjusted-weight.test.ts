@@ -24,9 +24,7 @@ describe("adjustedWeightOf", () => {
       calvings: [calving],
     });
     expect(result).toEqual({ kind: "adjusted", weightLb: 634, damAgeYears: 2 });
-    expect(weaningWords(580, result)).toBe(
-      "205-day 580 lb unadjusted · 634 lb adjusted for a 2-year-old dam",
-    );
+    expect(weaningWords(580, result)).toBe("205-d 580 lb unadj. · 634 lb adj., dam 2");
   });
 
   it("prefers the dam on her profile", () => {
@@ -44,7 +42,7 @@ describe("adjustedWeightOf", () => {
       calvings: [],
     });
     expect(weaningWords(580, result)).toBe(
-      "205-day 580 lb unadjusted · Adjusted needs the dam's birth date",
+      "205-d 580 lb unadj. · Adjusted needs the dam's birth date",
     );
   });
 });

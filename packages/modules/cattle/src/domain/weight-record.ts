@@ -150,6 +150,8 @@ export function adjusted205DayWeight(
   if (damAgeYears === undefined) {
     return { kind: "none", reason: "Adjusted needs the dam's birth date" };
   }
+  // A dam born after her calf is a mistyped date, not a young cow.
+  if (damAgeYears < 0) return { kind: "none", reason: "Check the dam's birth date" };
   const row = AGE_OF_DAM_LB.find((entry) => damAgeYears <= entry.upToYears);
   const add = row === undefined ? 0 : calfSex === "female" ? row.female : row.male;
   return { kind: "adjusted", weightLb: unadjusted + add, damAgeYears };

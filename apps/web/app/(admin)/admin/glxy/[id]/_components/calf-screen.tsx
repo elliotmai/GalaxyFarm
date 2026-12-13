@@ -404,11 +404,14 @@ export function CalfScreen({
             <StatusChip kind="withheld" label={`Under withdrawal until ${heldUntil}`} />
           )}
           <HalterSwatch color={color} name={halterName(color) ?? "Halter"} showName />
-          <span className="text-muted">
-            {lastWeigh === undefined
-              ? "Not weighed yet"
-              : `Last weighed ${lastWeigh.weightLb.toLocaleString()} lb · ${shortDay(lastWeigh.date)}`}
-          </span>
+          {/* Her Weights section says it when she has a herd record. */}
+          {calf.animal !== undefined ? null : (
+            <span className="text-muted">
+              {lastWeigh === undefined
+                ? "Not weighed yet"
+                : `Last weighed ${lastWeigh.weightLb.toLocaleString()} lb · ${shortDay(lastWeigh.date)}`}
+            </span>
+          )}
           <span className="text-muted">
             Came {shortDay(enrollment.startDate)}
             {enrollment.estPickupDate === undefined
