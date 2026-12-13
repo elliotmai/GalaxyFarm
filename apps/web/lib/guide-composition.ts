@@ -231,7 +231,14 @@ export function guideGarden(
 
   const growing = new Map<string, Set<string>>();
   const pick: string[] = [];
+  // Trays hardening off sit outside in pots and dry out fastest of anything.
+  const hardening = new Set<string>();
   for (const planting of plantings) {
+    if (planting.status === "hardening") {
+      const what = cropName(planting);
+      if (what !== "") hardening.add(what.toLowerCase());
+      continue;
+    }
     if (planting.status !== "growing" && planting.status !== "harvesting") continue;
     const bed = planting.bedId === undefined ? undefined : bedById.get(planting.bedId);
     const what = cropName(planting);
@@ -242,14 +249,23 @@ export function guideGarden(
     if (planting.status === "harvesting") pick.push(`${what}, ${bed.name}`);
   }
 
-  const water = [...growing]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([bed, what]) => `${bed}: ${nameList([...what].sort())}`);
-  const gardenZones = new Set([...bedById.values()].map((bed) => bed.zoneId));
-  const notes = zones
-    .filter((zone) => zone.active && (zone.type === "garden_area" || gardenZones.has(zone.id)))
-    .map((zone) => zone.customInstructions?.trim() ?? "")
-    .filter((note) => note !== "");
+  const water = [
+    ...[...growing]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([bed, what]) => `${bed}: ${nameList([...what].sort())}`),
+    ...(hardening.size === 0
+      ? []
+      : [`Trays hardening off outside: ${nameList([...hardening].sort())}`]),
+  ];
+  // The garden's own places only: the same ones the Pens section leaves to us.
+  const notes = [
+    ...new Set(
+      zones
+        .filter((zone) => zone.active && zone.type === "garden_area")
+        .map((zone) => zone.customInstructions?.trim() ?? "")
+        .filter((note) => note !== ""),
+    ),
+  ];
 
   if (water.length === 0 && pick.length === 0 && notes.length === 0) return undefined;
   return { water, pick: [...new Set(pick)].sort(), notes };

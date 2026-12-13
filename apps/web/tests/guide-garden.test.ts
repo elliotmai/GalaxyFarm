@@ -145,3 +145,18 @@ describe("a garden zone with an animal in it", () => {
     expect(zones.map((zone) => zone.name)).toContain("Kitchen garden");
   });
 });
+
+describe("trays and repeated notes", () => {
+  it("waters trays hardening off and says a repeated note once", () => {
+    const tray = { ...planting(9, NORTH, RED, "hardening"), bedId: undefined } as Planting;
+    const garden = guideGarden(
+      [NORTH],
+      [tray],
+      [RED],
+      [TOMATO],
+      [GARDEN, { ...GARDEN, id: id(5), name: "Back garden" } as Zone],
+    );
+    expect(garden?.water).toEqual(["Trays hardening off outside: tomato"]);
+    expect(garden?.notes).toEqual(["Shut the gate; the hose stays coiled."]);
+  });
+});
