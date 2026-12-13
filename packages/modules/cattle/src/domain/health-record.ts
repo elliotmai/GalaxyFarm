@@ -72,6 +72,18 @@ export const ROUTES = [
 ] as const;
 export type AdministrationRoute = (typeof ROUTES)[number];
 
+/**
+ * What a worming dose is against (PETS-R9). A flea and tick chew and a
+ * heartworm chew run on separate clocks, so a dose of one must not answer the
+ * reminder for the other.
+ */
+export const PARASITES = ["heartworm", "flea_tick", "intestinal"] as const;
+export type Parasite = (typeof PARASITES)[number];
+
+/** The heartworm test an exam can carry (PETS-R10). */
+export const HEARTWORM_RESULTS = ["negative", "positive"] as const;
+export type HeartwormResult = (typeof HEARTWORM_RESULTS)[number];
+
 export interface HealthRecord extends BaseRecord {
   readonly animalId: Ulid;
   readonly type: HealthRecordType;
@@ -99,6 +111,10 @@ export interface HealthRecord extends BaseRecord {
   readonly withdrawalDays?: number | undefined;
   /** Scheduled second shot, for a vaccination that needs one. */
   readonly boosterDueOn?: Date | undefined;
+  /** On a worming dose: what it is against. */
+  readonly parasite?: Parasite | undefined;
+  /** On an exam: the heartworm test, when one was run. */
+  readonly heartwormTest?: HeartwormResult | undefined;
   readonly notes?: string | undefined;
 }
 
@@ -117,7 +133,17 @@ export const healthRecordSchema = baseRecordSchema
     cost: moneySchema.optional(),
     withdrawalDays: z.number().int().min(0).max(365).optional(),
     boosterDueOn: z.coerce.date().optional(),
+    parasite: z.enum(PARASITES).optional(),
+    heartwormTest: z.enum(HEARTWORM_RESULTS).optional(),
     notes: z.string().max(5000).optional(),
+  })
+  .refine((record) => record.parasite === undefined || record.type === "deworming", {
+    message: "Only a worming dose says what it is against",
+    path: ["parasite"],
+  })
+  .refine((record) => record.heartwormTest === undefined || record.type === "exam", {
+    message: "A heartworm test is written on an exam",
+    path: ["heartwormTest"],
   })
   .refine((record) => record.boosterDueOn === undefined || record.boosterDueOn > record.date, {
     message: "A booster is due after the shot, not before it",
@@ -214,6 +240,9 @@ export function isClearForSale(
  * day of the dose that asked for it. So one given a few days early answers
  * the reminder, and the same product logged for something else the week
  * after the first does not make the reminder leave without a word.
+ *
+ * A worming dose that says what it is against is only answered by one against
+ * the same thing: a flea chew does not give the heartworm dose.
  */
 export function boosterGiven(record: HealthRecord, records: readonly HealthRecord[]): boolean {
   const product = record.product?.trim().toLowerCase();
@@ -226,6 +255,7 @@ export function boosterGiven(record: HealthRecord, records: readonly HealthRecor
       other.deletedAt === undefined &&
       other.animalId === record.animalId &&
       new Date(other.date).getTime() > halfway &&
+      (record.parasite === undefined || other.parasite === record.parasite) &&
       (product === undefined || product === ""
         ? other.type === record.type
         : other.product?.trim().toLowerCase() === product),
@@ -244,7 +274,15 @@ export function nextDose(
   at: Date,
 ): Pick<
   HealthRecord,
-  "animalId" | "type" | "date" | "product" | "dose" | "route" | "withdrawalDays" | "boosterDueOn"
+  | "animalId"
+  | "type"
+  | "date"
+  | "product"
+  | "dose"
+  | "route"
+  | "withdrawalDays"
+  | "boosterDueOn"
+  | "parasite"
 > {
   const gap =
     last.boosterDueOn === undefined
@@ -260,6 +298,7 @@ export function nextDose(
     ...(last.dose === undefined ? {} : { dose: last.dose }),
     ...(last.route === undefined ? {} : { route: last.route }),
     ...(last.withdrawalDays === undefined ? {} : { withdrawalDays: last.withdrawalDays }),
+    ...(last.parasite === undefined ? {} : { parasite: last.parasite }),
     ...(gap > 0 ? { boosterDueOn: addDays(at, gap) } : {}),
   };
 }

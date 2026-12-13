@@ -317,3 +317,47 @@ export function petBriefings(
       (left, right) => right.safetyLevel - left.safetyLevel || left.name.localeCompare(right.name),
     );
 }
+
+/** A heartworm test is good for a year (PETS-R10). */
+export const HEARTWORM_TEST_MONTHS = 12;
+
+export type HeartwormWarning =
+  | { readonly kind: "test_old"; readonly lastTestOn: Date }
+  | { readonly kind: "prevention_lapsed"; readonly dueOn: Date };
+
+/**
+ * What the page warns about heartworm (PETS-R10), from the family's own
+ * records only: a dog whose last test is over a year old, and a dog or cat
+ * whose heartworm dose is past the next-due day the last one set. With no
+ * test on file, or no date set, it says nothing (X-R1: no date appears unless
+ * the family entered its anchor).
+ *
+ * `tests` are the days of this pet's heartworm tests; `prevention` its
+ * heartworm doses. A dose counts as lapsed once the day after it was due has
+ * begun, so one given on the day is never flagged.
+ */
+export function heartwormWarnings(
+  pet: Pick<Animal, "species">,
+  tests: readonly Date[],
+  prevention: readonly PetCareRecord[],
+  now: Date,
+): HeartwormWarning[] {
+  if (pet.species !== "dog" && pet.species !== "cat") return [];
+  const warnings: HeartwormWarning[] = [];
+
+  const lastTestOn = [...tests].sort((left, right) => right.getTime() - left.getTime())[0];
+  if (pet.species === "dog" && lastTestOn !== undefined) {
+    const stale = new Date(lastTestOn);
+    stale.setMonth(stale.getMonth() + HEARTWORM_TEST_MONTHS);
+    if (now > stale) warnings.push({ kind: "test_old", lastTestOn });
+  }
+
+  const last = [...prevention].sort(
+    (left, right) => right.performedOn.getTime() - left.performedOn.getTime(),
+  )[0];
+  if (last?.nextDueOn !== undefined && dayHasBegun(addDays(last.nextDueOn, 1), now)) {
+    warnings.push({ kind: "prevention_lapsed", dueOn: last.nextDueOn });
+  }
+
+  return warnings;
+}

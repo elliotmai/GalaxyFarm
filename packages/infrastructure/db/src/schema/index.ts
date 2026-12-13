@@ -548,6 +548,8 @@ export const healthRecords = pgTable(
     cost: jsonb("cost").$type<{ cents: number }>(),
     withdrawalDays: integer("withdrawal_days"),
     boosterDueOn: timestamp("booster_due_on", { withTimezone: true, mode: "date" }),
+    parasite: text("parasite"),
+    heartwormTest: text("heartworm_test"),
     notes: text("notes"),
   },
   baseIndexes("health_records"),

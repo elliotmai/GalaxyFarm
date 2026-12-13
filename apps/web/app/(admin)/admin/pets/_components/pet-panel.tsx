@@ -50,6 +50,7 @@ import { petHref } from "@/lib/animal-slug";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
+import { careWords, useEndCare } from "@/lib/end-care";
 import { RecordsWait } from "@/app/_components/records-wait";
 
 /**
@@ -296,6 +297,8 @@ export function PetEditor({
   readonly onDeleted?: () => void;
 }) {
   const mutations = useMutations<Animal>("animals", "animals", animalSchema, propertyId, actorId);
+  const endCare = useEndCare(propertyId, actorId);
+  const [endingCare, setEndingCare] = useState(true);
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
 
@@ -361,6 +364,9 @@ export function PetEditor({
   const deathKey = `${draft.status}:${draft.diedOn}`;
   const newDeath = draft.status === "deceased" && editing?.status !== "deceased";
   const askingDeath = newDeath && askedDeath === deathKey;
+  // Q15: her chores and feedings end with her, offered here and on by default.
+  const care = editing === undefined ? undefined : endCare.find([editing.id]);
+  const careToEnd = care === undefined ? undefined : careWords(care);
   const diedOnWords = fromDateInput(draft.diedOn)?.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -387,6 +393,25 @@ export function PetEditor({
 
       if (!result.ok) {
         reportErrors(result.error);
+        return;
+      }
+
+      if (
+        askingDeath &&
+        editing !== undefined &&
+        care !== undefined &&
+        careToEnd !== undefined &&
+        endingCare
+      ) {
+        const ended = await endCare.end([editing.id], care);
+        show({
+          message: ended.ok
+            ? `Saved. ${careToEnd} ended`
+            : "Saved, but some of the chores and feedings could not be ended",
+          tone: ended.ok ? "success" : "danger",
+          action: { label: "Undo", onAct: () => void ended.undo() },
+        });
+        onClose();
         return;
       }
 
@@ -462,6 +487,15 @@ export function PetEditor({
               {diedOnWords === undefined ? "" : ` on ${diedOnWords}`}? Every record stays on the
               pet&apos;s page, and changing the status puts them back.
             </p>
+          ) : null}
+          {askingDeath && careToEnd !== undefined ? (
+            <Checkbox
+              className="w-full"
+              label={`End ${draft.name.trim() || "this pet"}'s ${careToEnd}`}
+              hint="Undo puts them back."
+              checked={endingCare}
+              onChange={(event) => setEndingCare(event.target.checked)}
+            />
           ) : null}
           <Button variant="primary" busy={busy} onClick={() => void save()}>
             {askingDeath ? "Record death" : editing === undefined ? "Add them" : "Save changes"}

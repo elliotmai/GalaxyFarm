@@ -8,6 +8,7 @@ import { NotFoundTitle } from "@/lib/not-found-title";
 
 import {
   Button,
+  Callout,
   Card,
   DetailList,
   EmptyState,
@@ -84,6 +85,7 @@ import { PET_SECTION_SEGMENTS, petHref, resolveAnimalSlug } from "@/lib/animal-s
 import { animalNews, animalStory, pronounOf, type AnimalNews } from "@/lib/animal-story";
 import {
   careRecordsFor,
+  heartwormLinesFor,
   currentMedicinesFor,
   feedingLinesFor,
   plansFeeding,
@@ -280,6 +282,7 @@ export function PetScreen({
   // for a sitter to do, nothing coming up.
   const died = pet.status === "deceased";
   const care = died ? [] : outstandingPetCare(careRecordsFor(mine), asOf, LOOK_AHEAD_DAYS);
+  const heartworm = died || !isOnFarm(pet) ? [] : heartwormLinesFor(pet, health, asOf);
 
   // The chip is how he handles; the news is the one thing to know first, with
   // overdue care ahead of the ration: an overdue shot is the one thing on this
@@ -427,6 +430,16 @@ export function PetScreen({
           now={asOf}
           moveHref={died || !isOnFarm(pet) ? undefined : moveHref}
         />
+      )}
+
+      {heartworm.length === 0 ? null : (
+        <Callout tone="danger" title="Heartworm">
+          {heartworm.map((line) => (
+            <p key={line} className="m-0">
+              {line}
+            </p>
+          ))}
+        </Callout>
       )}
 
       {died ? null : (

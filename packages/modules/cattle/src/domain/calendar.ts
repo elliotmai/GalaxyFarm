@@ -1,5 +1,6 @@
 import {
   displayName,
+  isOnFarm,
   MS_PER_DAY,
   projectedId,
   type Animal,
@@ -51,7 +52,10 @@ const SETTLED_CANDIDATE_STATUSES = ["purchased", "passed", "gone"];
 
 export interface CattleCalendarInput {
   /** Only for the names on the rows — an unnamed animal still gets its dates. */
-  readonly animals?: ReadonlyArray<Pick<Animal, "id" | "name" | "tagNumber">>;
+  /** With status where known, so a dead or sold animal's next dose stays off Today. */
+  readonly animals?: ReadonlyArray<
+    Pick<Animal, "id" | "name" | "tagNumber"> & Partial<Pick<Animal, "status">>
+  >;
   readonly breedings?: readonly BreedingRecord[];
   /**
    * What has already been answered.
@@ -95,10 +99,21 @@ export function cattleCalendarEntries(
     ...breedingEntries(input.breedings ?? [], input.calvings ?? [], name, options),
     ...protocolEntries(input.breedings ?? [], input.protocols ?? [], name),
     ...watchEntries(input.watch ?? [], name),
-    ...healthEntries(input.health ?? [], name),
+    ...healthEntries(input.health ?? [], name, gone(input.animals ?? [])),
     ...medEntries(input.meds ?? []),
     ...candidateEntries(input.candidates ?? []),
   ];
+}
+
+/** Animals no longer here: their next doses are not anyone's job (PETS-R16). */
+function gone(
+  animals: ReadonlyArray<Pick<Animal, "id"> & Partial<Pick<Animal, "status">>>,
+): Set<Ulid> {
+  return new Set(
+    animals
+      .filter((animal) => animal.status !== undefined && !isOnFarm({ status: animal.status }))
+      .map((animal) => animal.id),
+  );
 }
 
 function animalNames(
@@ -269,6 +284,7 @@ function watchEntries(
 function healthEntries(
   health: readonly HealthRecord[],
   name: (id: Ulid) => string,
+  goneIds: ReadonlySet<Ulid> = new Set(),
 ): CalendarEntry[] {
   const entries: CalendarEntry[] = [];
 
@@ -289,7 +305,11 @@ function healthEntries(
 
     // A dose already given answers its own reminder: the row leaves the day
     // the next dose is logged, and that record carries the date after it.
-    if (record.boosterDueOn !== undefined && !boosterGiven(record, health)) {
+    if (
+      record.boosterDueOn !== undefined &&
+      !goneIds.has(record.animalId) &&
+      !boosterGiven(record, health)
+    ) {
       entries.push({
         id: projectedId("booster_due", HEALTH_RECORDS, record.id),
         kind: "booster_due",

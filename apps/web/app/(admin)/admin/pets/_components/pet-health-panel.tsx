@@ -34,6 +34,8 @@ import {
   needsProduct,
   type HealthRecord,
   type HealthRecordType,
+  type HeartwormResult,
+  type Parasite,
 } from "@galaxy-farm/module-cattle";
 import { outstandingPetCare } from "@galaxy-farm/module-pets";
 
@@ -47,6 +49,7 @@ import { careRecordsFor } from "@/lib/pet-care";
 import { useMutations } from "@/lib/local/mutations";
 import { todayInput } from "@/lib/date-input";
 import { RecordsWait } from "@/app/_components/records-wait";
+import { PhotoPanel } from "@/app/_components/photo-panel";
 
 /**
  * Vet and medicine (spec §5.8).
@@ -74,6 +77,38 @@ export const PET_HEALTH_LABELS: Readonly<Record<HealthRecordType, string>> = {
   dental: "Dental",
 };
 
+/** What a worming dose is against (PETS-R9), in the words on the box. */
+export const PARASITE_LABELS: Readonly<Record<Parasite, string>> = {
+  heartworm: "Heartworm",
+  flea_tick: "Flea and tick",
+  intestinal: "Intestinal worms",
+};
+
+const PARASITE_OPTIONS = [
+  { value: "", label: "Not said" },
+  ...(Object.entries(PARASITE_LABELS) as [Parasite, string][]).map(([value, label]) => ({
+    value,
+    label,
+  })),
+];
+
+const HEARTWORM_OPTIONS = [
+  { value: "", label: "Not run" },
+  { value: "negative", label: "Negative" },
+  { value: "positive", label: "Positive" },
+];
+
+/** "Heartworm", or "heartworm test negative" on a check-up; undefined otherwise. */
+export function parasiteWords(entry: HealthRecord): string | undefined {
+  if (entry.type === "deworming" && entry.parasite !== undefined) {
+    return PARASITE_LABELS[entry.parasite];
+  }
+  if (entry.type === "exam" && entry.heartwormTest !== undefined) {
+    return `heartworm test ${entry.heartwormTest}`;
+  }
+  return undefined;
+}
+
 interface Draft {
   readonly animalId: string;
   readonly type: HealthRecordType;
@@ -84,6 +119,8 @@ interface Draft {
   readonly administeredBy: string;
   readonly cost: string;
   readonly boosterDueOn: string;
+  readonly parasite: Parasite | "";
+  readonly heartwormTest: HeartwormResult | "";
   readonly notes: string;
 }
 
@@ -98,6 +135,8 @@ function blank(animalId: string, type: HealthRecordType = "vaccination"): Draft 
     administeredBy: "",
     cost: "",
     boosterDueOn: "",
+    parasite: "",
+    heartwormTest: "",
     notes: "",
   };
 }
@@ -123,6 +162,10 @@ function fields(source: Draft) {
     cost: source.cost.trim() === "" ? undefined : fromDollars(Number(source.cost)),
     boosterDueOn:
       source.boosterDueOn === "" ? undefined : new Date(`${source.boosterDueOn}T12:00:00`),
+    // Each belongs to one kind of entry; switching the kind leaves it behind.
+    parasite: source.type === "deworming" && source.parasite !== "" ? source.parasite : undefined,
+    heartwormTest:
+      source.type === "exam" && source.heartwormTest !== "" ? source.heartwormTest : undefined,
     notes: text(source.notes),
   };
 }
@@ -265,6 +308,7 @@ export function PetHealthPanel({
                 line={[
                   formatDate(entry.date),
                   entry.product,
+                  parasiteWords(entry),
                   contactName(entry.vetContactId) ?? entry.administeredBy,
                   entry.boosterDueOn === undefined
                     ? undefined
@@ -386,7 +430,11 @@ export function RecordVisit({
       });
       // The pet and the date stay: a vet visit is usually two or three entries
       // for the same animal on the same day.
-      setDraft({ ...blank(chosen), date: draft.date, vetContactId: draft.vetContactId });
+      setDraft({
+        ...blank(chosen, draft.type),
+        date: draft.date,
+        vetContactId: draft.vetContactId,
+      });
     } finally {
       setBusy(false);
     }
@@ -484,6 +532,34 @@ export function RecordVisit({
               onChange={(event) => setDraft({ ...draft, lotNumber: event.target.value })}
             />
           ) : null}
+          {draft.type === "deworming" ? (
+            <Select
+              label="Against"
+              hint="A flea chew does not count as the heartworm dose."
+              value={draft.parasite}
+              error={errors["parasite"]}
+              options={PARASITE_OPTIONS}
+              onChange={(event) =>
+                setDraft({ ...draft, parasite: event.target.value as Draft["parasite"] })
+              }
+            />
+          ) : null}
+          {draft.type === "exam" ? (
+            <Select
+              label="Heartworm test"
+              value={draft.heartwormTest}
+              error={errors["heartwormTest"]}
+              options={HEARTWORM_OPTIONS}
+              onChange={(event) =>
+                setDraft({ ...draft, heartwormTest: event.target.value as Draft["heartwormTest"] })
+              }
+            />
+          ) : null}
+          {draft.type === "vaccination" ? (
+            <p className="text-sm text-muted">
+              The certificate photo goes on once it is recorded: open it from the history.
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-density">
             <Select
               label="Vet"
@@ -567,6 +643,8 @@ export function EditVisit({
     administeredBy: entry.administeredBy ?? "",
     cost: entry.cost === undefined ? "" : String(entry.cost.cents / 100),
     boosterDueOn: entry.boosterDueOn?.toISOString().slice(0, 10) ?? "",
+    parasite: entry.parasite ?? "",
+    heartwormTest: entry.heartwormTest ?? "",
     notes: entry.notes ?? "",
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -686,6 +764,32 @@ export function EditVisit({
             onChange={(event) => setEditDraft({ ...editDraft, lotNumber: event.target.value })}
           />
         ) : null}
+        {editDraft.type === "deworming" ? (
+          <Select
+            label="Against"
+            hint="A flea chew does not count as the heartworm dose."
+            value={editDraft.parasite}
+            error={errors["parasite"]}
+            options={PARASITE_OPTIONS}
+            onChange={(event) =>
+              setEditDraft({ ...editDraft, parasite: event.target.value as Draft["parasite"] })
+            }
+          />
+        ) : null}
+        {editDraft.type === "exam" ? (
+          <Select
+            label="Heartworm test"
+            value={editDraft.heartwormTest}
+            error={errors["heartwormTest"]}
+            options={HEARTWORM_OPTIONS}
+            onChange={(event) =>
+              setEditDraft({
+                ...editDraft,
+                heartwormTest: event.target.value as Draft["heartwormTest"],
+              })
+            }
+          />
+        ) : null}
         <Select
           label="Vet"
           value={editDraft.vetContactId}
@@ -727,6 +831,17 @@ export function EditVisit({
           onChange={(event) => setEditDraft({ ...editDraft, notes: event.target.value })}
         />
       </div>
+      {/* PETS-R3: the paper the vet hands over, kept with the shot it proves. */}
+      {entry.type === "vaccination" ? (
+        <PhotoPanel
+          propertyId={propertyId}
+          actorId={actorId}
+          ownerEntity="HealthRecord"
+          ownerId={entry.id}
+          recordName={`${entry.product ?? "Vaccination"} for ${petName(entry.animalId)}`}
+          title="Certificate"
+        />
+      ) : null}
     </Modal>
   );
 }

@@ -10,7 +10,12 @@ import {
 } from "@galaxy-farm/core";
 import type { HealthRecord } from "@galaxy-farm/module-cattle";
 import type { FeedType } from "@galaxy-farm/module-feed";
-import { dayHasBegun, rabiesStatus, type PetCareRecord } from "@galaxy-farm/module-pets";
+import {
+  dayHasBegun,
+  heartwormWarnings,
+  rabiesStatus,
+  type PetCareRecord,
+} from "@galaxy-farm/module-pets";
 
 import { describePlanLine } from "@/lib/feed-lines";
 
@@ -153,4 +158,30 @@ export function currentMedicinesFor(
       const dose = record.dose === undefined ? "" : `, ${record.dose.amount} ${record.dose.unit}`;
       return record.notes === undefined ? `${what}${dose}` : `${what}${dose} — ${record.notes}`;
     });
+}
+
+/**
+ * The heartworm warnings for one pet, in words (PETS-R10): a dog's test over a
+ * year old, or a heartworm dose past the day the last one set. Empty when the
+ * records say nothing either way.
+ */
+export function heartwormLinesFor(
+  pet: Pick<Animal, "id" | "species">,
+  health: readonly HealthRecord[],
+  now: Date,
+): string[] {
+  const mine = health.filter(
+    (record) => record.animalId === pet.id && record.deletedAt === undefined,
+  );
+  const tests = mine
+    .filter((record) => record.type === "exam" && record.heartwormTest !== undefined)
+    .map((record) => record.date);
+  const prevention = careRecordsFor(
+    mine.filter((record) => record.type === "deworming" && record.parasite === "heartworm"),
+  );
+  return heartwormWarnings(pet, tests, prevention, now).map((warning) =>
+    warning.kind === "test_old"
+      ? `Heartworm test is over a year old: the last was ${rabiesDay(warning.lastTestOn)}.`
+      : `Heartworm prevention lapsed: the next dose was due ${rabiesDay(warning.dueOn)}.`,
+  );
 }

@@ -531,9 +531,15 @@ describe("recording a pet's death (decision 99)", () => {
 
     expect(within(dialog).getByText(/^Record that Biscuit died on December 10\?/)).toBeTruthy();
     expect(stored.writes).toHaveLength(before);
+    // Q15: his feeding ends with him, offered on the same sheet and on by default.
+    const ending = within(dialog).getByRole("checkbox", { name: /^End Biscuit's 1 feeding/ });
+    expect((ending as HTMLInputElement).checked).toBe(true);
 
     await user.click(within(dialog).getByRole("button", { name: "Record death" }));
-    expect(stored.writes.at(-1)).toMatchObject({ status: "deceased" });
+    const after = stored.writes.slice(before);
+    expect(after[0]).toMatchObject({ status: "deceased" });
+    // Off the plan he was alone on, which then feeds nobody and switches off.
+    expect(after[1]).toMatchObject({ animalIds: [], active: false });
   });
 
   it("goes back without saving, and asks again when the day is changed", async () => {
