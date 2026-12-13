@@ -118,15 +118,20 @@ export function useShelf(propertyId: Ulid, actorId: Ulid) {
     return { written, failed };
   }
 
-  /** Puts back what an entry took, when the entry is deleted. Returns the ids put back, for Undo. */
-  async function putBack(recordId: Ulid, reason: string): Promise<Ulid[]> {
+  /** Puts back what an entry took, when the entry is deleted: the ids put back (for Undo) and how many would not go. */
+  async function putBack(
+    recordId: Ulid,
+    reason: string,
+  ): Promise<{ readonly returned: Ulid[]; readonly failed: number }> {
     const returned: Ulid[] = [];
+    let failed = 0;
     for (const entry of takenFor(recordId)) {
       // crud-guard: allow-unconfirmed — follows the confirmed delete of the entry it went into
       const result = await api.remove(entry.id, reason);
       if (result.ok) returned.push(entry.id);
+      else failed += 1;
     }
-    return returned;
+    return { returned, failed };
   }
 
   async function restore(ids: readonly Ulid[]) {

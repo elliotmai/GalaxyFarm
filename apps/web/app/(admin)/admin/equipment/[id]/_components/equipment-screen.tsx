@@ -362,11 +362,16 @@ export function EquipmentScreen({
       show({ message: "Could not delete that entry. Nothing changed.", tone: "danger" });
       return;
     }
-    // The parts it took go back on the shelf, and come off again on Undo.
-    const returned = await shelf.putBack(log.id, "Its service entry was deleted");
     if (change !== undefined) await machineApi.update(machine.id, change as Partial<Equipment>);
+    // The parts it took go back on the shelf, and come off again on Undo.
+    const { returned, failed } = await shelf.putBack(log.id, "Its service entry was deleted");
     show({
-      message: lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
+      message: [
+        lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
+        failed === 0 ? undefined : "but its parts did not go back on the shelf, correct the count on Supplies",
+      ]
+        .filter(Boolean)
+        .join(", "),
       tone: "danger",
       action: {
         label: "Undo",

@@ -115,8 +115,8 @@ describe("the shelf as the work sees it", () => {
       ],
     };
     const { result } = renderHook(() => useShelf(PROPERTY, ACTOR));
-    const ids = await result.current.putBack("01ARZ3NDEKTSV4RRFFQ69G5L01" as Ulid, "deleted");
-    expect(ids).toEqual(["01ARZ3NDEKTSV4RRFFQ69G5U01"]);
+    const back = await result.current.putBack("01ARZ3NDEKTSV4RRFFQ69G5L01" as Ulid, "deleted");
+    expect(back).toEqual({ returned: ["01ARZ3NDEKTSV4RRFFQ69G5U01"], failed: 0 });
     expect(calls.removes).toEqual([{ store: "supplyUsage", id: "01ARZ3NDEKTSV4RRFFQ69G5U01" }]);
   });
 });

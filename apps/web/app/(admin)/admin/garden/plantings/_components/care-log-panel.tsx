@@ -2,7 +2,7 @@
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import { todayInput } from "@/lib/date-input";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   Button,
@@ -148,6 +148,9 @@ export function CareLogPanel({
   const shelf = useShelf(propertyId, actorId);
   const shelfOptions = shelf.options(["sprays", "pasture_seed_chem"], { only: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // One save at a time: a second tap mid-write would take from the shelf twice.
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const bedName = (id: Ulid | undefined) =>
     id === undefined ? undefined : byId(beds).get(id)?.name;
@@ -246,6 +249,18 @@ export function CareLogPanel({
   }
 
   async function save() {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      await write();
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function write() {
     if (draft === undefined) return;
     setErrors({});
 
@@ -342,10 +357,14 @@ export function CareLogPanel({
       show({ message: "Could not delete that entry", tone: "danger" });
       return;
     }
-    const returned = await shelf.putBack(entry.id, "Its garden entry was deleted");
+    const { returned, failed } = await shelf.putBack(entry.id, "Its garden entry was deleted");
 
     show({
-      message: "Care entry deleted",
+      message:
+        failed === 0
+          ? "Care entry deleted"
+          : "Care entry deleted, but what it took did not go back on the shelf, correct the count on Supplies",
+      ...(failed === 0 ? {} : { tone: "danger" as const }),
       action: {
         label: "Undo",
         onAct: () => {
@@ -454,7 +473,7 @@ export function CareLogPanel({
           onClose={() => setDraft(undefined)}
           footer={
             <>
-              <Button variant="primary" onClick={() => void save()}>
+              <Button variant="primary" busy={busy} onClick={() => void save()}>
                 {editing === undefined ? "Record it" : "Save changes"}
               </Button>
               <Button onClick={() => setDraft(undefined)}>Cancel</Button>
