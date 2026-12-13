@@ -74,7 +74,7 @@ function revivePatch(raw: unknown): Patch {
   };
 }
 
-const OPERATIONS = new Set(["create", "update", "delete"]);
+const OPERATIONS = new Set(["create", "update", "delete", "purge"]);
 
 export function reviveOutboxEntries(raw: unknown): OutboxEntry[] {
   const body = asObject(raw, "body");

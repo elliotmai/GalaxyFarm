@@ -26,10 +26,20 @@ import type { RecordTable } from "../repositories/postgres-repository.js";
  *   administered through the server, not replicated to it. `breederLinks`
  *   carries a link token hash, the same thing again.
  */
-const NOT_SYNCED = new Set(["syncAudit", "syncFieldMeta", "users", "kioskDevices", "breederLinks"]);
+const NOT_SYNCED = new Set([
+  "syncAudit",
+  "syncFieldMeta",
+  "syncPurges",
+  "users",
+  "kioskDevices",
+  "breederLinks",
+]);
 
-/** Tables that are not entities at all — no CRUD, no repository, no search. */
-export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta"];
+/**
+ * Tables that are not entities at all — no CRUD, no repository, no search.
+ * `syncPurges` is pulled, but by `pullSince` as `PURGES_ENTITY`, never as a store.
+ */
+export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMeta", "syncPurges"];
 
 /**
  * Tables a migration creates that `allTables` never names — the SQL name, not

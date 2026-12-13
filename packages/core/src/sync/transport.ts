@@ -27,6 +27,23 @@ export interface PushResult {
   readonly audit: readonly AuditEntry[];
 }
 
+/**
+ * The pull page that says which records were deleted for good.
+ *
+ * Not a store on the device: its records are `{ id, entity, recordId }` notes,
+ * one per purge, paged and cursored like any entity so a device that was off
+ * for a month still hears of every one. The engine purges each named record
+ * from its own store. A tombstone cannot do this job, because a purged row is
+ * gone from the server and would simply stop appearing.
+ */
+export const PURGES_ENTITY = "syncPurges";
+
+/** One "deleted for good" note, as a pull page carries it. */
+export interface PurgeNote extends BaseRecord {
+  readonly entity: string;
+  readonly recordId: Ulid;
+}
+
 export interface PullPage<T extends BaseRecord = BaseRecord> {
   readonly entity: string;
   /** Live records and tombstones alike — a deletion travels as a record. */

@@ -32,7 +32,7 @@ import {
 
 import { useSyncEngine } from "@/app/_components/sync-provider";
 import { planSaleRedo } from "@/lib/cattle-sale";
-import { commitRecord } from "@/lib/local/commit";
+import { commitRecord, purgeRecord } from "@/lib/local/commit";
 import { LOCAL_STORES, type LocalStoreName } from "@/lib/local/store";
 import { isBackupRow, trashDay, trashTitle } from "@/lib/trash-title";
 import { useLegacyBare } from "@/lib/use-hash-state";
@@ -362,7 +362,8 @@ export function TrashScreen({
 
     if (!confirmed || local === undefined) return;
 
-    await local.repository(row.store).purge(row.record.id);
+    // Gone here now, and from the farm and every other device once it syncs.
+    await purgeRecord(local, row.store, row.record.id);
     show({ message: `${nameOf(row.record, row.store)} deleted for good`, tone: "danger" });
   }
 

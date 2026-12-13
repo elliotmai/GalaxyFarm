@@ -29,6 +29,7 @@ const HOW: Readonly<Record<OutboxEntry["operation"], string>> = {
   create: "new",
   update: "edited",
   delete: "deleted",
+  purge: "deleted for good",
 };
 
 /** Store names that do not singularize by dropping an "s". */

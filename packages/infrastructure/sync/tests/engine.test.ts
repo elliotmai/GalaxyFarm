@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fixedClock, SyncServerError, type BaseRecord, type Ulid } from "@galaxy-farm/core";
+import { fixedClock, PURGES_ENTITY, SyncServerError, type BaseRecord, type Ulid } from "@galaxy-farm/core";
 import { InMemoryRepository } from "@galaxy-farm/core/testing";
 
 import { InMemoryOutbox } from "../src/outbox.js";
@@ -485,7 +485,7 @@ describe("pull", () => {
 
     const result = await engine.pull();
 
-    expect(asked).toEqual([["Animal", "Pen"], ["Animal"]]);
+    expect(asked).toEqual([["Animal", "Pen", PURGES_ENTITY], ["Animal"]]);
     expect(result.pulled).toBe(3);
     expect(result.more).toBeUndefined();
   });
@@ -710,5 +710,41 @@ describe("push batch size (audit J9)", () => {
     await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT3"));
     await engine.push();
     expect(engine.nextBatchSize()).toBe(25);
+  });
+});
+
+describe("deleted for good on another device", () => {
+  it("drops the record here when the pull carries its purge note, and asks for the notes", async () => {
+    const asked: string[][] = [];
+    const { engine, repository } = harness({
+      pull: async (_cursors, entities) => {
+        asked.push([...entities]);
+        return asked.length > 1
+          ? []
+          : [
+              {
+                entity: PURGES_ENTITY,
+                records: [
+                  { id: "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid, propertyId, createdAt: at, updatedAt: at, entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid },
+                ] as unknown as Cow[],
+                hasMore: false,
+              },
+            ];
+      },
+    });
+    await repository.save(cow("01ARZ3NDEKTSV4RRFFQ69G5FU2"));
+
+    await engine.pull();
+
+    expect(asked[0]).toContain(PURGES_ENTITY);
+    expect(await repository.findById("01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid)).toBeUndefined();
+    expect(engine.cursorState()[PURGES_ENTITY]).toBeDefined();
+  });
+
+  it("queues a purge with the record and no changes", async () => {
+    const { engine, outbox } = harness();
+    await engine.enqueue("purge", { entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3" as Ulid, changes: [] });
+    const [queued] = await outbox.pending();
+    expect(queued).toMatchObject({ operation: "purge", patch: { recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3", changes: [] } });
   });
 });

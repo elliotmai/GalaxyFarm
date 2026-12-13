@@ -6,7 +6,9 @@ import {
   drainableNow,
   isServerError,
   isStuck,
+  PURGES_ENTITY,
   type FieldValue,
+  type PurgeNote,
 } from "@galaxy-farm/core";
 import type {
   AuditEntry,
@@ -254,8 +256,10 @@ export class SyncEngine<T extends BaseRecord> {
     /** Set when the rounds ran out with the server still holding more for this device. */
     readonly more?: true;
   }> {
-    const entities = [...this.options.repositories.keys()];
-    if (entities.length === 0) return { pulled: 0, offline: false };
+    if (this.options.repositories.size === 0) return { pulled: 0, offline: false };
+    // The purge notes ride along with the stores: each names a record deleted
+    // for good on another device, to drop here too.
+    const entities = [...this.options.repositories.keys(), PURGES_ENTITY];
 
     let pulled = 0;
     let more = false;
@@ -283,6 +287,17 @@ export class SyncEngine<T extends BaseRecord> {
       let written = 0;
       const unfinished: string[] = [];
       for (const page of pages) {
+        if (page.entity === PURGES_ENTITY) {
+          for (const note of page.records as unknown as readonly PurgeNote[]) {
+            await this.options.repositories.get(note.entity)?.purge(note.recordId);
+          }
+          if (page.records.length > 0) {
+            this.cursors = advance(this.cursors, page.entity, page.records);
+            written += page.records.length;
+          }
+          if (page.hasMore) unfinished.push(page.entity);
+          continue;
+        }
         const repository = this.options.repositories.get(page.entity);
         if (repository === undefined || page.records.length === 0) continue;
 

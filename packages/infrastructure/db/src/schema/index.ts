@@ -2339,6 +2339,30 @@ export const syncAudit = pgTable(
   ],
 );
 
+/**
+ * Records deleted for good from Trash (§4.5): the row is gone, and this is how
+ * every other device learns to drop its copy. Pulled as `PURGES_ENTITY`, by
+ * `(updated_at, id)` like any entity. Also what stops an edit queued on a
+ * phone before the purge from bringing the record back when it is pushed.
+ * Append-only bookkeeping, not an entity: never synced as a store, never edited.
+ */
+export const syncPurges = pgTable(
+  "sync_purges",
+  {
+    id: text("id").primaryKey(),
+    propertyId: text("property_id").notNull(),
+    entity: text("entity").notNull(),
+    recordId: text("record_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+    /** The pull cursor: when the purge arrived. Equal to createdAt. */
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (table) => [
+    index("sync_purges_property_updated_idx").on(table.propertyId, table.updatedAt, table.id),
+    uniqueIndex("sync_purges_record_idx").on(table.entity, table.recordId),
+  ],
+);
+
 export const allTables = {
   properties,
   brandingConfigs,
@@ -2422,6 +2446,7 @@ export const allTables = {
   breederLinks,
   syncAudit,
   syncFieldMeta,
+  syncPurges,
 };
 
 /**

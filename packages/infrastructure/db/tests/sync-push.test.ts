@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   fixedClock,
+  PURGES_ENTITY,
   type BaseRecord,
   type FieldChange,
   type OutboxEntry,
@@ -103,7 +104,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await client.exec("truncate table animals, sync_field_meta, sync_audit");
+  await client.exec("truncate table animals, sync_field_meta, sync_audit, sync_purges");
 });
 
 /** Just enough of the animal shape for these tests to be typed. */
@@ -509,5 +510,79 @@ describe("applyPush — refusing", () => {
     expect(await repository().count({ propertyId: PROPERTY })).toBe(1);
     // Replaying an identical patch is not a conflict with itself.
     expect(await db.select().from(syncAudit)).toHaveLength(0);
+  });
+});
+
+describe("applyPush — deleting for good", () => {
+  const PURGE = "01ARZ3NDEKTSV4RRFFQ69G5FP9";
+
+  async function inTrash() {
+    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    await applyPush(
+      db,
+      [
+        {
+          ...entry("01ARZ3NDEKTSV4RRFFQ69G5FE2", {
+            entity: "animals",
+            recordId: ANIMAL,
+            changes: [change("deletedAt", TUESDAY, TUESDAY, "house")],
+          }),
+          operation: "delete",
+        },
+      ],
+      context(TUESDAY),
+    );
+  }
+
+  const purge = (id = PURGE): OutboxEntry => ({
+    ...entry(id, { entity: "animals", recordId: ANIMAL, changes: [] }),
+    queuedAt: WEDNESDAY,
+    operation: "purge",
+  });
+
+  it("removes the row and its field history, and leaves a note every device pulls", async () => {
+    await inTrash();
+    const result = await applyPush(db, [purge()], context(WEDNESDAY));
+
+    expect(result.accepted).toEqual([PURGE]);
+    expect(await repository().count({ propertyId: PROPERTY, includeDeleted: true })).toBe(0);
+    expect(await db.select().from(syncFieldMeta)).toHaveLength(0);
+
+    const pages = await pullSince(db, { propertyId: PROPERTY, cursors: {}, entities: ["animals", PURGES_ENTITY] });
+    expect(pages.find((page) => page.entity === "animals")).toBeUndefined();
+    expect(pages.find((page) => page.entity === PURGES_ENTITY)?.records).toMatchObject([
+      { entity: "animals", recordId: ANIMAL, propertyId: PROPERTY },
+    ]);
+    // Another property hears nothing of it.
+    expect(await pullSince(db, { propertyId: OTHER_PROPERTY, cursors: {}, entities: [PURGES_ENTITY] })).toEqual([]);
+  });
+
+  it("refuses a record that is not in Trash, so a restore elsewhere wins", async () => {
+    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    const result = await applyPush(db, [purge()], context(WEDNESDAY));
+
+    expect(result.rejected[0]?.reason).toMatch(/Only a record in Trash/);
+    expect(await repository().count({ propertyId: PROPERTY })).toBe(1);
+  });
+
+  it("drops an edit queued before the purge rather than bringing the record back", async () => {
+    await inTrash();
+    await applyPush(db, [purge()], context(WEDNESDAY));
+    const late = await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE3", { entity: "animals", recordId: ANIMAL, changes: [change("name", "Late", TUESDAY, "phone")] })],
+      context(WEDNESDAY),
+    );
+
+    expect(late.accepted).toEqual(["01ARZ3NDEKTSV4RRFFQ69G5FE3"]);
+    expect(await repository().count({ propertyId: PROPERTY, includeDeleted: true })).toBe(0);
+  });
+
+  it("accepts the same purge twice", async () => {
+    await inTrash();
+    await applyPush(db, [purge()], context(WEDNESDAY));
+    const again = await applyPush(db, [purge()], context(WEDNESDAY));
+    expect(again.accepted).toEqual([PURGE]);
+    expect(again.rejected).toEqual([]);
   });
 });

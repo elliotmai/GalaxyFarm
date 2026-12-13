@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
+  can,
   canWriteEntity,
   capabilityToWrite,
   encodeUlid,
@@ -67,7 +68,13 @@ export async function POST(request: Request) {
   const refused: PushRejection[] = [];
 
   for (const entry of entries) {
-    if (canWriteEntity(actor, entry.patch.entity, now)) {
+    // "Delete for good" is owner-only (§4.5 clause 4), whoever may write the record.
+    if (entry.operation === "purge" && !can(actor, "records.purge", now)) {
+      refused.push({
+        id: entry.id,
+        reason: "Deleting for good needs records.purge, which only the owner has.",
+      });
+    } else if (canWriteEntity(actor, entry.patch.entity, now)) {
       permitted.push(entry);
     } else {
       refused.push({
