@@ -492,6 +492,9 @@ const ALERT_CHIP = {
   falling: { kind: "due", label: "Falling" },
 } as const;
 
+/** The same line the bull pickers draw: a search once the list is too long to scan. */
+const STRAW_SEARCH_FROM = 8;
+
 function TankSheet({
   tanks,
   straws,
@@ -510,6 +513,12 @@ function TankSheet({
   const [inches, setInches] = useState("");
   const [frost, setFrost] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [find, setFind] = useState("");
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = straws.filter((straw) => {
+    const text = `${straw.sireName} ${straw.where ?? ""}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 
   function save(event: FormEvent) {
     event.preventDefault();
@@ -605,18 +614,42 @@ function TankSheet({
           <summary className="flex min-h-target cursor-pointer items-center text-density font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action">
             What is in it
           </summary>
-          <ul className="flex flex-col gap-1 pt-1">
-            {straws.map((straw) => (
-              <li key={straw.id} className="text-density tabular-nums text-ink">
-                {straw.sireName}
-                <span className="text-muted">
-                  {" "}
-                  · {straw.strawsOnHand} straw{straw.strawsOnHand === 1 ? "" : "s"}
-                  {straw.where === undefined ? "" : ` · ${straw.where}`}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {straws.length < STRAW_SEARCH_FROM ? null : (
+            <input
+              type="search"
+              aria-label="Find a bull"
+              placeholder="Find a bull"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+              className="mt-2 min-h-target w-full rounded-density border border-rule bg-panel px-3 text-density text-ink"
+            />
+          )}
+          {shown.length === 0 ? (
+            <p className="pt-2 text-density text-muted">No bull matches that.</p>
+          ) : (
+            // Two lines a sire at 390 px: the name and the count, then where it sits (AI-R4).
+            <ul className="flex flex-col divide-y divide-rule pt-1">
+              {shown.map((straw) => (
+                <li key={straw.id} className="flex flex-col py-2">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate text-density font-semibold text-ink">
+                      {straw.sireName}
+                    </span>
+                    <span
+                      className={`shrink-0 text-density tabular-nums ${straw.strawsOnHand === 0 ? "text-danger" : "text-ink"}`}
+                    >
+                      {straw.strawsOnHand === 0
+                        ? "None left"
+                        : `${straw.strawsOnHand} straw${straw.strawsOnHand === 1 ? "" : "s"}`}
+                    </span>
+                  </span>
+                  {straw.where === undefined ? null : (
+                    <span className="truncate text-sm text-muted">{straw.where}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </details>
       )}
     </Modal>
