@@ -1311,14 +1311,20 @@ function ShowBox({
 
   // The list as last saved, so a failed save goes back to what the store holds.
   const confirmed = useRef(lines);
+  // Saves go one at a time in the order they were made, so the last tick is the one kept.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  async function change(next: PackingLine[]): Promise<boolean> {
+  function change(next: PackingLine[]): Promise<boolean> {
     setLines(next);
-    const saved = await onChange(next);
-    if (saved) confirmed.current = next;
-    // Only undo when nothing newer was ticked since; a later change carries its own save.
-    else setLines((current) => (current === next ? confirmed.current : current));
-    return saved;
+    const done = queue.current.then(async () => {
+      const saved = await onChange(next);
+      if (saved) confirmed.current = next;
+      // Only undo when nothing newer was ticked since; a later change carries its own save.
+      else setLines((current) => (current === next ? confirmed.current : current));
+      return saved;
+    });
+    queue.current = done;
+    return done;
   }
 
   function add() {
@@ -1326,7 +1332,8 @@ function ShowBox({
     if (item === "" || already || full) return;
     setAdding("");
     void change([...lines, { item, packed: false }]).then((saved) => {
-      if (!saved) setAdding(item);
+      // Put the text back only if nothing new was typed meanwhile.
+      if (!saved) setAdding((current) => (current === "" ? item : current));
     });
   }
 
