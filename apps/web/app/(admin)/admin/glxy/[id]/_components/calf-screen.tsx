@@ -702,7 +702,8 @@ export function CalfScreen({
                       </span>
                       {entry.showClass === undefined &&
                       entry.entriesCloseOn === undefined &&
-                      entry.entryFee === undefined ? null : (
+                      entry.entryFee === undefined &&
+                      entry.enteredBy !== "owner" ? null : (
                         <span className="text-sm text-muted">
                           {facts(
                             entry.showClass,
@@ -716,7 +717,7 @@ export function CalfScreen({
                           )}
                         </span>
                       )}
-                      {entry.result === undefined && entry.placing === undefined ? null : (
+                      {entry.result === undefined && placingWords(entry) === undefined ? null : (
                         <span className="text-density text-ink">
                           {[entry.result, placingWords(entry)].filter(Boolean).join(" · ")}
                         </span>
@@ -735,7 +736,9 @@ export function CalfScreen({
                           : `Show box ${packedCount(entry).packed} of ${packedCount(entry).of}`}
                       </Button>
                       <Button variant="ghost" onClick={() => setResultFor(entry)}>
-                        {entry.result === undefined && entry.placing === undefined
+                        {entry.result === undefined &&
+                        placingWords(entry) === undefined &&
+                        entry.judgeRemarks === undefined
                           ? "Add how she did"
                           : "Change"}
                       </Button>
@@ -1049,8 +1052,9 @@ function centsValue(money: { readonly cents: number } | undefined): string {
 
 /** "35" or "$35.50" as money; blank is none, anything else is a mistake. */
 function moneyOf(value: string): { cents: number } | undefined | "bad" {
+  if (value.trim() === "") return undefined;
   const trimmed = value.trim().replace(/^\$/, "").replace(/,/g, "");
-  if (trimmed === "") return undefined;
+  if (trimmed === "") return "bad";
   const dollars = Number(trimmed);
   if (!Number.isFinite(dollars) || dollars < 0) return "bad";
   return { cents: Math.round(dollars * 100) };
@@ -1081,7 +1085,9 @@ function ShowForm({
   const [showClass, setShowClass] = useState(initial?.showClass ?? "");
   const [closes, setCloses] = useState(dateValue(initial?.entriesCloseOn));
   const [fee, setFee] = useState(centsValue(initial?.entryFee));
-  const [enteredBy, setEnteredBy] = useState<string>(initial?.enteredBy ?? "farm");
+  const [enteredBy, setEnteredBy] = useState<string>(
+    initial === undefined ? "farm" : (initial.enteredBy ?? ""),
+  );
   const [placing, setPlacing] = useState(initial?.placing?.toString() ?? "");
   const [entrants, setEntrants] = useState(initial?.entrants?.toString() ?? "");
   const [premium, setPremium] = useState(centsValue(initial?.premium));
@@ -1107,9 +1113,15 @@ function ShowForm({
     const place = wholeOf(placing);
     const of = wholeOf(entrants);
     if (place === "bad" || of === "bad")
-      return setError("A placing and a class size are whole numbers.");
+      return setError("Write the placing and the class size as whole numbers, like 3 and 11.");
+    const entriesCloseOn = fromDateValue(closes);
+    if (entriesCloseOn !== undefined && entriesCloseOn > showDate) {
+      return setError("Entries close on or before the day of the show.");
+    }
     if (place !== undefined && of !== undefined && place > of) {
-      return setError(`She cannot place ${place} in a class of ${of}.`);
+      return setError(
+        `She cannot place ${place} in a class of ${of}. Check the placing or the class size.`,
+      );
     }
     setBusy(true);
     const failure = await onSave({
@@ -1119,9 +1131,9 @@ function ShowForm({
       state: state === "" ? undefined : (state as UsState),
       result: result.trim() === "" ? undefined : result.trim(),
       showClass: showClass.trim() === "" ? undefined : showClass.trim(),
-      entriesCloseOn: fromDateValue(closes),
+      entriesCloseOn,
       entryFee,
-      enteredBy: ours ? "farm" : (enteredBy as ShowEnteredBy),
+      enteredBy: ours ? "farm" : enteredBy === "" ? undefined : (enteredBy as ShowEnteredBy),
       placing: place,
       entrants: of,
       premium: prize,
@@ -1208,6 +1220,7 @@ function ShowForm({
             value={enteredBy}
             onChange={(event) => setEnteredBy(event.target.value)}
             options={[
+              ...(enteredBy === "" ? [{ value: "", label: "Not written down" }] : []),
               { value: "farm", label: "We do" },
               { value: "owner", label: "Her owner does" },
             ]}
@@ -1273,18 +1286,25 @@ function ShowBox({
   readonly onChange: (packing: PackingLine[]) => Promise<void>;
   readonly onClose: () => void;
 }) {
-  const lines: PackingLine[] =
+  const [lines, setLines] = useState<PackingLine[]>(() =>
     entry.packing === undefined || entry.packing.length === 0
       ? SHOW_BOX_START.map((item) => ({ item, packed: false }))
-      : [...entry.packing];
+      : [...entry.packing],
+  );
   const [adding, setAdding] = useState("");
   const { packed, of } = packedCount({ packing: lines });
+  const already = lines.some((line) => line.item.toLowerCase() === adding.trim().toLowerCase());
+
+  function change(next: PackingLine[]) {
+    setLines(next);
+    void onChange(next);
+  }
 
   function add() {
     const item = adding.trim();
-    if (item === "" || lines.some((line) => line.item.toLowerCase() === item.toLowerCase())) return;
+    if (item === "" || already) return;
     setAdding("");
-    void onChange([...lines, { item, packed: false }]);
+    change([...lines, { item, packed: false }]);
   }
 
   return (
@@ -1302,7 +1322,7 @@ function ShowBox({
               label={line.item}
               checked={line.packed}
               onChange={(event) =>
-                void onChange(
+                change(
                   lines.map((other, at) =>
                     at === index ? { ...other, packed: event.target.checked } : other,
                   ),
@@ -1324,8 +1344,13 @@ function ShowBox({
           value={adding}
           onChange={(event) => setAdding(event.target.value)}
           maxLength={80}
+          error={already ? `${adding.trim()} is already in the box.` : undefined}
         />
-        <Button type="submit" disabled={adding.trim() === ""} why="Write what to add first.">
+        <Button
+          type="submit"
+          disabled={adding.trim() === "" || already}
+          why={already ? "That is already in the box." : "Write what to add first."}
+        >
           Add
         </Button>
       </form>

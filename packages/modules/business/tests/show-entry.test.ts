@@ -25,8 +25,12 @@ const entry = {
 };
 
 describe("placingWords", () => {
-  it("says nothing until she has a placing", () => {
+  it("says nothing until she has a placing or a premium", () => {
     expect(placingWords({ entrants: 11 })).toBeUndefined();
+  });
+
+  it("gives a premium on its own", () => {
+    expect(placingWords({ premium: { cents: 2500 } })).toBe("$25.00 premium");
   });
 
   it("gives the place, the class size and the premium", () => {

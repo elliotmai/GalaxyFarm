@@ -355,16 +355,18 @@ export const SHOW_BOX_START: readonly string[] = [
   "Show clothes",
 ];
 
-/** "3rd of 11 · $25.00 premium", or undefined when no placing is in. */
+/** "3rd of 11 · $25.00 premium", "$25.00 premium" alone, or undefined when neither is in. */
 export function placingWords(
   entry: Pick<ShowEntry, "placing" | "entrants" | "premium">,
 ): string | undefined {
-  if (entry.placing === undefined) return undefined;
+  const prize =
+    entry.premium === undefined || entry.premium.cents === 0
+      ? undefined
+      : `$${(entry.premium.cents / 100).toFixed(2)} premium`;
+  if (entry.placing === undefined) return prize;
   const place = `${entry.placing}${ordinalSuffix(entry.placing)}`;
   const of = entry.entrants === undefined ? place : `${place} of ${entry.entrants}`;
-  return entry.premium === undefined || entry.premium.cents === 0
-    ? of
-    : `${of} · $${(entry.premium.cents / 100).toFixed(2)} premium`;
+  return prize === undefined ? of : `${of} · ${prize}`;
 }
 
 function ordinalSuffix(n: number): string {
