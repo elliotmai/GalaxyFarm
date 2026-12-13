@@ -1309,12 +1309,15 @@ function ShowBox({
 
   const full = lines.length >= SHOW_BOX_MOST;
 
+  // The list as last saved, so a failed save goes back to what the store holds.
+  const confirmed = useRef(lines);
+
   async function change(next: PackingLine[]): Promise<boolean> {
-    const before = lines;
     setLines(next);
     const saved = await onChange(next);
+    if (saved) confirmed.current = next;
     // Only undo when nothing newer was ticked since; a later change carries its own save.
-    if (!saved) setLines((current) => (current === next ? before : current));
+    else setLines((current) => (current === next ? confirmed.current : current));
     return saved;
   }
 
