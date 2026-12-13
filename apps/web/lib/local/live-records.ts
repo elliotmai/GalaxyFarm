@@ -156,6 +156,13 @@ function noteReadFailed(loading: boolean): void {
   for (const watcher of failWatchers) watcher();
 }
 
+/** A first answer that arrived is proof the device can read again. */
+function noteReadAnswered(loading: boolean): void {
+  if (!loading || !readFailed) return;
+  readFailed = false;
+  for (const watcher of failWatchers) watcher();
+}
+
 export function snapshotFor(key: string): RecordsState<BaseRecord> {
   return lists.get(key)?.snapshot ?? NO_RECORDS;
 }
@@ -188,6 +195,7 @@ export function subscribeRecords(local: LocalStore, key: string, onChange: () =>
         // moved is what keeps the pull off the render path.
         if (!entry.snapshot.loading && same(entry.snapshot.records, records)) return;
 
+        noteReadAnswered(entry.snapshot.loading);
         entry.snapshot = { records, loading: false };
         announce(entry);
       },
@@ -215,6 +223,7 @@ export function subscribeRecord(
       (record) => {
         if (!entry.snapshot.loading && sameRecord(entry.snapshot.record, record)) return;
 
+        noteReadAnswered(entry.snapshot.loading);
         entry.snapshot = { record, loading: false };
         announce(entry);
       },

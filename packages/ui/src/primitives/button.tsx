@@ -2,7 +2,7 @@
 
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { buttonClass, type ButtonVariant } from "./button-styles.js";
 
@@ -47,8 +47,11 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const reasonId = useId();
+  // A phone has no hover: a tap on a button that is off says why, in words.
+  const [told, setTold] = useState(false);
   const blocked = (disabled ?? false) && why !== undefined && why !== "";
   if (blocked) {
+    const describedBy = rest["aria-describedby"];
     return (
       <>
         <button
@@ -58,16 +61,19 @@ export function Button({
             block,
             className: `cursor-not-allowed opacity-50 ${className ?? ""}`.trim(),
           })}
-          aria-disabled
-          aria-describedby={reasonId}
           title={why}
           {...rest}
+          aria-disabled
+          aria-describedby={describedBy === undefined ? reasonId : `${describedBy} ${reasonId}`}
           // A disabled submit must not submit: `aria-disabled` alone would.
-          onClick={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.preventDefault();
+            setTold(true);
+          }}
         >
           {children}
         </button>
-        <span id={reasonId} className="sr-only">
+        <span id={reasonId} className={told ? "self-center text-sm text-muted" : "sr-only"}>
           {why}
         </span>
       </>

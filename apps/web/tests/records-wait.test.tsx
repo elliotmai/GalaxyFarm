@@ -47,6 +47,23 @@ describe("waiting on the device", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
   });
 
+  it("drops the notice once a read answers again", () => {
+    let answer: ((records: unknown[]) => void) | undefined;
+    const recovers = {
+      repository: () => ({
+        observe: (_query: unknown, next: (records: unknown[]) => void, failed?: () => void) => {
+          answer = next;
+          failed?.();
+          return () => undefined;
+        },
+      }),
+    } as unknown as LocalStore;
+    subscribeRecords(recovers, queryKey("beds", { propertyId: PROPERTY }), () => undefined);
+    expect(readFailedSnapshot()).toBe(true);
+    answer?.([]);
+    expect(readFailedSnapshot()).toBe(false);
+  });
+
   it("keeps rows it already has when a later read fails", () => {
     subscribeRecords(device([]), queryKey("crops", { propertyId: PROPERTY }), () => undefined);
     expect(readFailedSnapshot()).toBe(false);

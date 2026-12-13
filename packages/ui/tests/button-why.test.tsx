@@ -33,6 +33,20 @@ describe("a disabled button with a reason", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("shows the reason in words once tapped, for a phone with no hover", () => {
+    render(
+      <Button disabled why="Pick a flock first" aria-describedby="hint">
+        Save
+      </Button>,
+    );
+    const reason = screen.getByText("Pick a flock first");
+    expect(reason).toHaveClass("sr-only");
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button.getAttribute("aria-describedby")).toBe(`hint ${reason.id}`);
+    fireEvent.click(button);
+    expect(reason).not.toHaveClass("sr-only");
+  });
+
   it("is a plain disabled button with no reason given, and an enabled one ignores the reason", () => {
     const { rerender } = render(<Button disabled>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();

@@ -69,7 +69,7 @@ export function PetFeedingPanel({
           detail="Add a pet before writing what it eats."
           action={
             <Link href="/admin/pets/dogs" className={buttonClass("secondary")}>
-              Open the pets
+              Open the dogs
             </Link>
           }
         />

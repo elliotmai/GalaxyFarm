@@ -419,7 +419,7 @@ export function RecordVisit({
           detail="Add a pet before recording anything for one."
           action={
             <Link href="/admin/pets/dogs" className={buttonClass("secondary")}>
-              Open the pets
+              Open the dogs
             </Link>
           }
         />

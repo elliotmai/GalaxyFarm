@@ -525,7 +525,11 @@ function SalesTab({
               formId={formId}
               busy={form.busy}
               disabled={form.blocked}
-              why="Still under withdrawal. Tick Sell it anyway and give a reason."
+              why={
+                form.override
+                  ? "Give the reason for selling under withdrawal"
+                  : "Still under withdrawal. Tick Sell it anyway and give a reason."
+              }
               label={
                 form.transfer
                   ? "Record transfer"
