@@ -20,6 +20,7 @@ import {
   flockSchema,
   FLOCK_PURPOSES,
   FLOCK_SPECIES,
+  headCountShortfall,
   suggestedLayerFeedOn,
   type FlockPurpose,
   type EggLog,
@@ -270,6 +271,23 @@ export function FlockEditor({
     );
     const otherName = (id: Ulid | undefined) =>
       flocks.find((one) => one.id === id)?.name ?? "the other flock";
+
+    // Taking a move away from the other flock must not leave it short later on.
+    const remaining = adjustments.filter((entry) => !owned.includes(entry));
+    const shortOther = flocks.find(
+      (other) =>
+        other.id !== target.id &&
+        owned.some((entry) => entry.flockId === other.id || entry.toFlockId === other.id) &&
+        headCountShortfall(other, remaining) !== undefined &&
+        headCountShortfall(other, adjustments) === undefined,
+    );
+    if (shortOther !== undefined) {
+      show({
+        message: `Deleting ${target.name} would leave ${shortOther.name} short of birds it lost or sold later. Switch ${target.name} off instead.`,
+        tone: "danger",
+      });
+      return;
+    }
     const eggs = eggLogs.filter((log) => log.flockId === target.id);
 
     const confirmed = await confirmDelete({

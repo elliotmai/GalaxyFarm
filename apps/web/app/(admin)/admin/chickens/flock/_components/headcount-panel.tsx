@@ -128,9 +128,14 @@ function signedFor(entry: FlockAdjustment, viewing: string): { text: string; up:
 }
 
 /** The other flocks birds can be moved to: live ones, not the one they leave. */
-function moveTargets(flocks: readonly Flock[], from: string): { value: string; label: string }[] {
+function moveTargets(
+  flocks: readonly Flock[],
+  from: string,
+  /** The flock an entry already names, kept even if it has been switched off since. */
+  keep?: string,
+): { value: string; label: string }[] {
   return flocks
-    .filter((flock) => flock.active && flock.id !== from)
+    .filter((flock) => (flock.active || flock.id === keep) && flock.id !== from)
     .map((flock) => ({ value: flock.id as string, label: flock.name }));
 }
 
@@ -625,7 +630,7 @@ export function HeadcountPanel({
                 error={errors["toFlockId"]}
                 options={[
                   { value: "", label: "Pick a flock" },
-                  ...moveTargets(flocks, editDraft.flockId),
+                  ...moveTargets(flocks, editDraft.flockId, editing.toFlockId),
                 ]}
                 onChange={(event) => setEditDraft({ ...editDraft, toFlockId: event.target.value })}
               />
