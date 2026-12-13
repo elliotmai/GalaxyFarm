@@ -1328,8 +1328,14 @@ function ShowBox({
   }
 
   // Closing waits for the last save, so a box reopened at once starts from it.
-  function close() {
-    void queue.current.finally(onClose);
+  // A tick made while closing joins the queue, so wait until nothing new was added.
+  async function close() {
+    let tail: Promise<unknown>;
+    do {
+      tail = queue.current;
+      await tail.catch(() => undefined);
+    } while (tail !== queue.current);
+    onClose();
   }
 
   function add() {
@@ -1347,8 +1353,8 @@ function ShowBox({
       title={`Show box · ${entry.showName}`}
       description={`${packed} of ${of} packed`}
       placement="side"
-      onClose={close}
-      footer={<Button onClick={close}>Done</Button>}
+      onClose={() => void close()}
+      footer={<Button onClick={() => void close()}>Done</Button>}
     >
       <ul className="flex flex-col divide-y divide-rule">
         {lines.map((line, index) => (
