@@ -12,7 +12,7 @@ import type { EggLog } from "@galaxy-farm/module-poultry";
 
 import type { FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
 
-import { KEPT_TAP_MAX_AGE_MS, tapTime } from "../lib/kiosk-limits.js";
+import { KEPT_TAP_MAX_AGE_MS, tapTime, tooOldToSend } from "../lib/kiosk-limits.js";
 import { logEggsForKiosk, moveAnimalForKiosk, removeEggLogForKiosk } from "../lib/kiosk-store.js";
 import { logHay, takeBackHay } from "../lib/office-store.js";
 
@@ -361,6 +361,13 @@ describe("when a tap says it was made", () => {
     expect(tapTime("yesterday-ish", NOW)).toBe(NOW);
     expect(tapTime(ago(-5 * 60_000), NOW)).toBe(NOW);
     expect(tapTime(ago(KEPT_TAP_MAX_AGE_MS + 1000), NOW)).toBe(NOW);
+  });
+
+  it("marks a kept tap over a week old as too old to send, and nothing else", () => {
+    expect(tooOldToSend(ago(KEPT_TAP_MAX_AGE_MS + 1000), NOW)).toBe(true);
+    expect(tooOldToSend(ago(KEPT_TAP_MAX_AGE_MS - 1000), NOW)).toBe(false);
+    expect(tooOldToSend(undefined, NOW)).toBe(false);
+    expect(tooOldToSend("yesterday-ish", NOW)).toBe(false);
   });
 });
 

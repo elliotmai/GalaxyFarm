@@ -11,6 +11,7 @@ import {
   OWNER_SHELL_ROUTES,
   REFUSED_FOR_MS,
   SERVER_DRAWN_ROUTES,
+  SHELLS_FORGOTTEN_MARK,
   SERVER_RECORD_PAGES,
   SHELLS_KEPT_MARK,
   SHELL_ID,
@@ -52,6 +53,7 @@ function fakeCache(start: Record<string, string> = {}) {
     put: async (url, response) => {
       held.set(url, await response.text());
     },
+    delete: async (url) => held.delete(url),
   };
   return { cache, held };
 }
@@ -289,13 +291,48 @@ describe("keeping the screens", () => {
       "https://farm.test/breeder/groups",
       `https://farm.test${SHELLS_KEPT_MARK}`,
       "https://farm.test/account",
+      "https://farm.test/sitter",
       "https://farm.test/administrator",
+      "https://farm.test/_next/static/app.js",
     ]);
     await forgetShells({
       keys: async () => [...held].map((url) => ({ url })),
       delete: async (url) => held.delete(url),
+      put: async (url) => {
+        held.add(`https://farm.test${url}`);
+      },
     });
-    expect([...held]).toEqual(["https://farm.test/account", "https://farm.test/administrator"]);
+    expect([...held]).toEqual([
+      "https://farm.test/administrator",
+      "https://farm.test/_next/static/app.js",
+      `https://farm.test${SHELLS_FORGOTTEN_MARK}`,
+    ]);
+  });
+
+  it("stops a run still under way when the screens are forgotten, and takes back what it put", async () => {
+    const { cache, held } = fakeCache();
+    let forget: () => void = () => undefined;
+    const second = new Promise<void>((resolve) => {
+      forget = resolve;
+    });
+    const result = keep(cache, {
+      urls: ["/admin", "/admin/cattle", "/admin/garden"],
+      atOnce: 1,
+      fetchPage: async (url) => {
+        // The person signs out while the second page is on its way.
+        if (url === "/admin/cattle") {
+          held.set(SHELLS_FORGOTTEN_MARK, "signed out");
+          for (const key of [...held.keys()]) {
+            if (key.startsWith("/admin")) held.delete(key);
+          }
+          forget();
+        }
+        return page(url);
+      },
+    });
+    await second;
+    await result;
+    expect([...held.keys()].filter((key) => key.startsWith("/admin"))).toEqual([]);
   });
 });
 

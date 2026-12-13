@@ -9,6 +9,8 @@
  * without an offline copy by forgetting this file.
  */
 
+import { DEVICE_FIRST_SURFACES } from "./sw-contract";
+
 /** Every owner screen with a fixed address. Each one's page is put on the device. */
 export const OWNER_SHELL_ROUTES = [
   "/admin",
@@ -208,6 +210,22 @@ export const KEEP_SHELLS = "KEEP_SHELLS";
 export interface ShellCache {
   match(url: string, options?: { readonly ignoreVary?: boolean }): Promise<Response | undefined>;
   put(url: string, response: Response): Promise<void>;
+  delete(url: string): Promise<boolean>;
+}
+
+/**
+ * Stamped afresh each time the kept screens are forgotten. A keep run that
+ * started before the stamp changed was for whoever left: it stops, and takes
+ * back the page it had just put.
+ */
+export const SHELLS_FORGOTTEN_MARK = "/__shells-forgotten";
+
+async function forgottenStamp(cache: Pick<ShellCache, "match">): Promise<string> {
+  try {
+    return (await (await cache.match(SHELLS_FORGOTTEN_MARK))?.text()) ?? "";
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -283,6 +301,7 @@ export async function keepShells({
   /** A few at a time, so this never crowds out what the person is doing. */
   readonly atOnce?: number;
 }): Promise<{ readonly kept: number; readonly missed: number }> {
+  const stamp = await forgottenStamp(cache);
   const note = await noteFor(cache, build, who);
   const done = new Set(note.kept);
   const wanted: string[] = [];
@@ -302,7 +321,8 @@ export async function keepShells({
       SHELLS_KEPT_MARK,
       new Response(JSON.stringify({ build, who, kept: [...done], refused: note.refused })),
     );
-  const next = () => wanted.shift();
+  let forgotten = false;
+  const next = () => (forgotten ? undefined : wanted.shift());
   await Promise.all(
     Array.from({ length: atOnce }, async () => {
       for (let url = next(); url !== undefined; url = next()) {
@@ -310,6 +330,14 @@ export async function keepShells({
           const response = await fetchPage(url);
           if (mayKeep(response)) {
             await cache.put(url, response);
+            // Checked after the put: one made before the stamp is in the
+            // forget's own sweep, one made after is taken back here.
+            if (forgotten || (await forgottenStamp(cache)) !== stamp) {
+              forgotten = true;
+              // crud-guard: allow-unconfirmed — a cached copy of a page; every record stays where it is
+              await cache.delete(url);
+              return;
+            }
             done.add(url);
             delete note.refused[url];
             kept += 1;
@@ -330,19 +358,24 @@ export async function keepShells({
 
 /**
  * Take the kept screens off this device, at sign-out and when a barn screen
- * is unpaired: they were drawn for whoever is leaving. Every kept surface
- * goes, since one mark covers them all. `keys` and `delete` are a real
- * `Cache`'s own.
+ * is unpaired: they were drawn for whoever is leaving. Every page the device
+ * opens from its own copy goes (the sitter's and the account page too), since
+ * one mark covers them all. The stamp goes first, so a keep run still under
+ * way stops rather than putting pages back. A real `Cache` fits.
  */
-export async function forgetShells(cache: {
-  keys(): Promise<readonly { readonly url: string }[]>;
-  delete(url: string): Promise<boolean>;
-}): Promise<void> {
+export async function forgetShells(
+  cache: Pick<ShellCache, "put" | "delete"> & {
+    keys(): Promise<readonly { readonly url: string }[]>;
+  },
+): Promise<void> {
+  await cache.put(SHELLS_FORGOTTEN_MARK, new Response(`${Date.now()}-${Math.random()}`));
   for (const request of await cache.keys()) {
     const { pathname } = new URL(request.url);
     if (
       pathname === SHELLS_KEPT_MARK ||
-      KEPT_SURFACES.some((name) => pathname === `/${name}` || pathname.startsWith(`/${name}/`))
+      DEVICE_FIRST_SURFACES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+      )
     ) {
       // crud-guard: allow-unconfirmed — a cached copy of a page; every record stays where it is
       await cache.delete(request.url);

@@ -23,5 +23,11 @@ export function tapTime(said: string | undefined, now: Date): Date {
   return Number.isNaN(age) || age <= 0 || age > KEPT_TAP_MAX_AGE_MS ? now : at;
 }
 
-/** A tap that arrives this long after it was made was kept, not sent live. */
-export const LATE_TAP_MS = 2 * 60_000;
+/**
+ * A kept tap older than the bound: one that changes where something is now
+ * (a move) is refused, since it can no longer be placed in time.
+ */
+export function tooOldToSend(said: string | undefined, now: Date): boolean {
+  if (typeof said !== "string") return false;
+  return now.getTime() - new Date(said).getTime() > KEPT_TAP_MAX_AGE_MS;
+}

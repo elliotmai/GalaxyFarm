@@ -174,6 +174,14 @@ export function PenBoardScreen({ propertyId }: { readonly propertyId: Ulid }) {
       }
       // Kept with no signal: said under the move's own toast, which keeps its Undo.
       if ("kept" in result) {
+        // The kept tap draws her from here, so a refusal later puts her back.
+        setMoved((current) => {
+          if (current.get(animal.id) !== to.id) return current;
+          const next = new Map(current);
+          // crud-guard: allow-unconfirmed — hands the drawing to the kept tap
+          next.delete(animal.id);
+          return next;
+        });
         show({ message: KEPT_NOTE });
         return;
       }

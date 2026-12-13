@@ -14,7 +14,7 @@ import {
   setBarnStepForKiosk,
   type LogEggsInput,
 } from "@/lib/kiosk-store";
-import { LATE_TAP_MS, tapTime } from "@/lib/kiosk-limits";
+import { tapTime, tooOldToSend } from "@/lib/kiosk-limits";
 import { requestTimeZone } from "@/lib/request-time-zone";
 import { tickChore } from "@/lib/sitter-store";
 
@@ -216,13 +216,20 @@ export async function moveKioskAnimal(input: {
 
   return orUnreachable(async () => {
     const now = new Date();
+    if (tooOldToSend(input.at, now)) {
+      return {
+        ok: false,
+        error: "It was tapped more than a week ago. Move her again if it still stands.",
+      };
+    }
     const at = tapTime(input.at, now);
     const outcome = await moveAnimalForKiosk(
       actor,
       {
         animalId: input.animalId as Ulid,
         zoneId: input.zoneId as Ulid,
-        ...(now.getTime() - at.getTime() > LATE_TAP_MS ? { late: true } : {}),
+        // Only a kept tap says when it was made: any move since then stands.
+        ...(input.at === undefined ? {} : { late: true }),
       },
       at,
     );
