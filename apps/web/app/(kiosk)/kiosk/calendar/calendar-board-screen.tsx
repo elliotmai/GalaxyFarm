@@ -33,6 +33,7 @@ import type {
   MeterReading,
 } from "@galaxy-farm/module-equipment";
 import type { FeedConsumption, FeedPurchase, FeedType } from "@galaxy-farm/module-feed";
+import type { Flock, MeatBatch } from "@galaxy-farm/module-poultry";
 
 import { KioskFetching, KioskHeader } from "@/app/(kiosk)/kiosk/_components/kiosk-header";
 import { useSyncEngine } from "@/app/_components/sync-provider";
@@ -196,6 +197,9 @@ function useCalendarStore(propertyId: Ulid) {
   const { records: meterReadings } = useRecords<MeterReading>("meterReadings", query);
   const { records: tasks } = useRecords<Task>("tasks", query);
   const { records: choreTemplates } = useRecords<ChoreTemplate>("choreTemplates", query);
+  // The flocks and meat batches, so the feed switch and a batch's days are on the wall too.
+  const { records: flocks } = useRecords<Flock>("flocks", query);
+  const { records: meatBatches } = useRecords<MeatBatch>("meatBatches", query);
   const tank = useTankSources(propertyId);
 
   const store = useMemo(
@@ -223,6 +227,8 @@ function useCalendarStore(propertyId: Ulid) {
         meterReadings,
         tasks,
         choreTemplates,
+        flocks,
+        meatBatches,
         ...tank,
       },
     }),
@@ -247,6 +253,8 @@ function useCalendarStore(propertyId: Ulid) {
       meterReadings,
       tasks,
       choreTemplates,
+      flocks,
+      meatBatches,
       gestationDays,
       pregCheck,
       tank,

@@ -156,6 +156,7 @@ function withBoxCount(draft: Draft, change: Partial<Draft>, isNew: boolean): Dra
 export function FlockEditor({
   flock,
   adjustments,
+  flocks = [],
   zones,
   eggLogs,
   propertyId,
@@ -166,6 +167,8 @@ export function FlockEditor({
   /** The flock being edited; absent to add a new one. */
   readonly flock?: Flock | undefined;
   readonly adjustments: readonly FlockAdjustment[];
+  /** Every flock, to name the other side of a move. */
+  readonly flocks?: readonly Flock[] | undefined;
   readonly zones: readonly Zone[];
   /** Only to say what a deletion would take with it (§4.5 clause 3). */
   readonly eggLogs: readonly EggLog[];
@@ -261,7 +264,12 @@ export function FlockEditor({
    * collected in June whatever became of the birds.
    */
   async function removeFlock(target: Flock) {
-    const owned = adjustments.filter((entry) => entry.flockId === target.id);
+    // A move in or out goes with it on both sides, so neither flock keeps half of it.
+    const owned = adjustments.filter(
+      (entry) => entry.flockId === target.id || entry.toFlockId === target.id,
+    );
+    const otherName = (id: Ulid | undefined) =>
+      flocks.find((one) => one.id === id)?.name ?? "the other flock";
     const eggs = eggLogs.filter((log) => log.flockId === target.id);
 
     const confirmed = await confirmDelete({
@@ -271,7 +279,12 @@ export function FlockEditor({
       dependents: [
         ...owned.map((entry) => ({
           entity: "Headcount entry",
-          label: `${REASON_LABEL[entry.reason]} ${entry.quantity}, ${formatDate(entry.occurredOn)}`,
+          label:
+            entry.reason !== "moved"
+              ? `${REASON_LABEL[entry.reason]} ${entry.quantity}, ${formatDate(entry.occurredOn)}`
+              : entry.flockId === target.id
+                ? `Moved ${entry.quantity} to ${otherName(entry.toFlockId)}, ${formatDate(entry.occurredOn)}; ${otherName(entry.toFlockId)} loses them`
+                : `Moved ${entry.quantity} in from ${otherName(entry.flockId)}, ${formatDate(entry.occurredOn)}; ${otherName(entry.flockId)} gets them back`,
           effect: "deleted" as const,
         })),
         ...eggs.map((log) => ({

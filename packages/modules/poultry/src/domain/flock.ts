@@ -76,7 +76,10 @@ export const brooderReadingSchema = z.object({
 
 export const brooderReadingsSchema = z
   .array(brooderReadingSchema)
-  .max(MAX_BROODER_READINGS)
+  .max(
+    MAX_BROODER_READINGS,
+    `The brooder log is full at ${MAX_BROODER_READINGS} readings. Take off old ones first.`,
+  )
   .refine((list) => new Set(list.map((entry) => entry.id)).size === list.length, {
     message: "The same reading is listed twice",
   });

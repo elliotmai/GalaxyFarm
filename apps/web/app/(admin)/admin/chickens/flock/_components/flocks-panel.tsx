@@ -7,6 +7,7 @@ import { Button, EmptyState, PlusIcon, StatusChip } from "@galaxy-farm/ui";
 import { endOfDay, type Ulid, type Zone } from "@galaxy-farm/core";
 import {
   headCountOn,
+  touchesFlock,
   type EggLog,
   type Flock,
   type FlockAdjustment,
@@ -89,7 +90,7 @@ export function FlocksPanel({
               .sort((left, right) => Number(right.active) - Number(left.active))
               .map((flock) => {
                 const count = headCountOn(flock, adjustments, now);
-                const entries = adjustments.filter((entry) => entry.flockId === flock.id).length;
+                const entries = adjustments.filter((entry) => touchesFlock(flock.id, entry)).length;
                 const coop = zoneName(flock.zoneId);
 
                 return (

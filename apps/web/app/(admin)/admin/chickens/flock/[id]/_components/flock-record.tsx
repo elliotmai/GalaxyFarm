@@ -417,6 +417,7 @@ export function FlockRecordScreen({
         <FlockEditor
           flock={flock}
           adjustments={adjustments}
+          flocks={flocks}
           zones={zones}
           eggLogs={eggLogs}
           propertyId={propertyId}

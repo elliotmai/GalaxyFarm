@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button, Modal, PlusIcon, Section, TextArea, TextInput, useToast } from "@galaxy-farm/ui";
 import { daysBetween, encodeUlid, startOfDay, type Ulid } from "@galaxy-farm/core";
@@ -52,6 +52,9 @@ export function BrooderSection({
   const flocks = useMutations<Flock>("flocks", "flocks", flockSchema, propertyId, actorId);
   const { show } = useToast();
   const [adding, setAdding] = useState(false);
+  // The flock as it is now, so an Undo puts a reading back into today's list.
+  const latest = useRef(flock);
+  latest.current = flock;
   const today = new Date();
   const readings = flock.brooderReadings ?? [];
   const guide = brooderGuide(flock.arrivedOn, today);
@@ -71,7 +74,7 @@ export function BrooderSection({
         label: "Undo",
         onAct: () =>
           void flocks.update(flock.id, {
-            brooderReadings: withBrooderReading(withoutBrooderReading(before, target.id), target),
+            brooderReadings: withBrooderReading(latest.current.brooderReadings, target),
           } as Partial<Flock>),
       },
     });
@@ -209,6 +212,10 @@ function ReadingPanel({
   }
 
   const errorOn = (field: string) => (refusal?.field === field ? refusal.message : undefined);
+  const general =
+    refusal !== undefined && !["degreesF", "takenOn", "notes"].includes(refusal.field)
+      ? refusal.message
+      : undefined;
 
   return (
     <Modal
@@ -262,6 +269,11 @@ function ReadingPanel({
           onChange={(event) => setNotes(event.target.value)}
           error={errorOn("notes")}
         />
+        {general === undefined ? null : (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            {general}
+          </p>
+        )}
       </form>
     </Modal>
   );
