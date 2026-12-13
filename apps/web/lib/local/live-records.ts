@@ -161,10 +161,14 @@ function setFailing(entry: object, failed: boolean): void {
   if (was !== failing.size > 0) for (const watcher of failWatchers) watcher();
 }
 
-function noteReadFailed(entry: { snapshot: { loading: boolean } }): void {
+function noteReadFailed(entry: {
+  snapshot: { loading: boolean };
+  listeners: ReadonlySet<unknown>;
+}): void {
   if (!entry.snapshot.loading) return;
   failedReads.add(entry);
-  setFailing(entry, true);
+  // A failure landing after its screen has gone waits for one to come back.
+  if (entry.listeners.size > 0) setFailing(entry, true);
 }
 
 /** The query that failed answered after all: its own failure is over. */
@@ -261,8 +265,10 @@ export function subscribeRecord(
  * reloads are the only callers.
  */
 export function resetLiveRecords(): void {
+  const wasFailing = failing.size > 0;
   // crud-guard: allow-unconfirmed — forgetting failed reads, nothing persisted
   failing.clear();
+  if (wasFailing) for (const watcher of failWatchers) watcher();
   for (const map of [lists, singles]) {
     for (const entry of map.values()) {
       if (entry.idle !== undefined) clearTimeout(entry.idle);

@@ -80,6 +80,25 @@ describe("waiting on the device", () => {
     expect(readFailedSnapshot()).toBe(true);
   });
 
+  it("does not raise the notice for a read that fails after its screen has gone", () => {
+    let fail: (() => void) | undefined;
+    const slow = {
+      repository: () => ({
+        observe: (_query: unknown, _next: unknown, failed?: () => void) => {
+          fail = failed;
+          return () => undefined;
+        },
+      }),
+    } as unknown as LocalStore;
+    const key = queryKey("beds", { propertyId: PROPERTY });
+    const leave = subscribeRecords(slow, key, () => undefined);
+    leave();
+    fail?.();
+    expect(readFailedSnapshot()).toBe(false);
+    subscribeRecords(slow, key, () => undefined);
+    expect(readFailedSnapshot()).toBe(true);
+  });
+
   it("keeps rows it already has when a later read fails", () => {
     subscribeRecords(device([]), queryKey("crops", { propertyId: PROPERTY }), () => undefined);
     expect(readFailedSnapshot()).toBe(false);
