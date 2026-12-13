@@ -664,3 +664,51 @@ describe("a server that answers and refuses", () => {
     expect(outcome.problem).toBeUndefined();
   });
 });
+
+describe("push batch size (audit J9)", () => {
+  function sizing(slow: () => boolean, fail: () => boolean = () => false) {
+    let now = at.getTime();
+    const engine = new SyncEngine<Cow>({
+      outbox: new InMemoryOutbox(),
+      transport: {
+        push: async (entries) => {
+          if (fail()) throw new Error("no signal");
+          if (slow()) now += 15_000;
+          return { accepted: entries.map((entry) => entry.id), rejected: [], audit: [] };
+        },
+        pull: async () => [],
+      },
+      repositories: new Map(),
+      clock: { now: () => new Date(now) },
+      ids,
+      deviceId: "barn",
+    });
+    return { engine, later: () => (now += 60 * 60_000) };
+  }
+
+  it("halves after a slow push, down to five, and doubles back after quick ones", async () => {
+    let slow = true;
+    const { engine, later } = sizing(() => slow);
+    expect(engine.nextBatchSize()).toBe(50);
+    for (const expected of [25, 12, 6, 5, 5]) {
+      await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT1"));
+      await engine.push();
+      later();
+      expect(engine.nextBatchSize()).toBe(expected);
+    }
+    slow = false;
+    for (const expected of [10, 20, 40, 50]) {
+      await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT2"));
+      await engine.push();
+      later();
+      expect(engine.nextBatchSize()).toBe(expected);
+    }
+  });
+
+  it("halves after a push that never arrived", async () => {
+    const { engine } = sizing(() => false, () => true);
+    await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT3"));
+    await engine.push();
+    expect(engine.nextBatchSize()).toBe(25);
+  });
+});

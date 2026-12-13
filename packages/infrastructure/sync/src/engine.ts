@@ -39,6 +39,11 @@ import { type OutboxEntry, type OutboxOperation, type OutboxStore } from "./outb
  */
 const MAX_PULL_ROUNDS = 20;
 
+/** The fewest entries a push sends once it has backed off. */
+const MIN_BATCH = 5;
+/** A push that took longer than this sends half as many next time (audit J9). */
+const SLOW_PUSH_MS = 10_000;
+
 export interface SyncEngineOptions<T extends BaseRecord> {
   readonly outbox: OutboxStore;
   readonly transport: SyncTransport<T>;
@@ -84,7 +89,30 @@ export class SyncEngine<T extends BaseRecord> {
   private transportFailures = 0;
   private lastFailureAt: Date | undefined;
 
-  constructor(private readonly options: SyncEngineOptions<T>) {}
+  /**
+   * How many entries the next push sends (audit J9). A long backlog in one
+   * request can outlast the host's time limit: the server applies it, the
+   * device never hears, and sends the same batch again. So a slow or failed
+   * push halves the next one, down to MIN_BATCH, and a quick one doubles it
+   * back up to the configured size.
+   */
+  private batch: number;
+
+  constructor(private readonly options: SyncEngineOptions<T>) {
+    this.batch = options.batchSize ?? 50;
+  }
+
+  /** The size the next push will send, for tests and the sync status. */
+  nextBatchSize(): number {
+    return this.batch;
+  }
+
+  private resize(slowOrFailed: boolean): void {
+    const most = this.options.batchSize ?? 50;
+    this.batch = slowOrFailed
+      ? Math.max(Math.min(MIN_BATCH, most), Math.floor(this.batch / 2))
+      : Math.min(most, this.batch * 2);
+  }
 
   /**
    * Record a local mutation.
@@ -161,10 +189,7 @@ export class SyncEngine<T extends BaseRecord> {
     // edit behind them invisible to this method, and the count on screen goes
     // up forever while nothing is ever sent. That is exactly what happened.
     const queued = await this.options.outbox.pending();
-    const ready = drainableNow(queued, now, this.lastAttemptAt).slice(
-      0,
-      this.options.batchSize ?? 50,
-    );
+    const ready = drainableNow(queued, now, this.lastAttemptAt).slice(0, this.batch);
 
     if (ready.length === 0) {
       return { pushed: 0, rejected: 0, audit: [], offline: false };
@@ -186,6 +211,7 @@ export class SyncEngine<T extends BaseRecord> {
       // whole outbox eight minutes into a server being down.
       for (const entry of ready) await this.options.outbox.defer(entry.id, reason);
 
+      this.resize(true);
       this.transportFailures += 1;
       this.lastFailureAt = now;
 
@@ -196,6 +222,7 @@ export class SyncEngine<T extends BaseRecord> {
 
     // Reached the server: the connection backoff resets whatever the server
     // then had to say about individual entries.
+    this.resize(this.options.clock.now().getTime() - now.getTime() > SLOW_PUSH_MS);
     this.transportFailures = 0;
     this.lastFailureAt = undefined;
 
