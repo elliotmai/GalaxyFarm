@@ -168,20 +168,49 @@ export async function currentActor(): Promise<Actor | undefined> {
  */
 async function recheckPerson(actor: Actor): Promise<Actor | undefined> {
   if (actor.deviceId !== undefined || actor.breederLinkId !== undefined) return actor;
+  const now = Date.now();
+  const held = RECHECKED.get(actor.id);
+  const user = held !== undefined && held.until > now ? held.user : await readPerson(actor.id);
+  if (held === undefined || held.until <= now) {
+    RECHECKED.set(actor.id, { until: now + RECHECK_TTL_MS, user });
+  }
+  if (user === "unknown") return actor;
+  if (user === undefined) return undefined;
+  const { accessWindow: _old, ...rest } = actor;
+  return {
+    ...rest,
+    role: user.role,
+    ...(user.accessFrom !== undefined && user.accessTo !== undefined
+      ? { accessWindow: { from: user.accessFrom, to: user.accessTo } }
+      : {}),
+  };
+}
+
+/** How long one server instance trusts a look-up: a switch-off lands within this. */
+const RECHECK_TTL_MS = 20_000;
+/** A look-up must not slow every page when the database is slow or away. */
+const RECHECK_TIMEOUT_MS = 1_500;
+const RECHECKED = new Map<
+  string,
+  { until: number; user: ReturnType<typeof userFromRow> | undefined | "unknown" }
+>();
+
+/** The person's row; undefined when they are off or deleted; "unknown" when it cannot be read in time. */
+async function readPerson(
+  id: string,
+): Promise<ReturnType<typeof userFromRow> | undefined | "unknown"> {
   try {
-    const [row] = await database().select().from(users).where(eq(users.id, actor.id)).limit(1);
-    if (row === undefined) return actor;
+    const read = database().select().from(users).where(eq(users.id, id)).limit(1);
+    const [row] = await Promise.race([
+      read,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("recheck timed out")), RECHECK_TIMEOUT_MS),
+      ),
+    ]);
+    if (row === undefined) return "unknown";
     const user = userFromRow(row);
-    if (!user.active || user.deletedAt !== undefined) return undefined;
-    const { accessWindow: _old, ...rest } = actor;
-    return {
-      ...rest,
-      role: user.role,
-      ...(user.accessFrom !== undefined && user.accessTo !== undefined
-        ? { accessWindow: { from: user.accessFrom, to: user.accessTo } }
-        : {}),
-    };
+    return !user.active || user.deletedAt !== undefined ? undefined : user;
   } catch {
-    return actor;
+    return "unknown";
   }
 }

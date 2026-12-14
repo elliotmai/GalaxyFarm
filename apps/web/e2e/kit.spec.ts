@@ -40,7 +40,7 @@ test.describe("kit", () => {
 
     // Every Kit form is a side panel behind its button, so adding a machine
     // never pushes the fleet down the page.
-    await page.getByRole("button", { name: "Add machine" }).click();
+    await page.getByRole("button", { name: /^Add (the first )?machine$/ }).click();
     const machine = page.getByRole("dialog");
     await machine.getByLabel("Name").fill("Gooseneck trailer");
     await machine.getByLabel("Make").fill("Titan");
