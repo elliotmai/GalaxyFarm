@@ -2049,6 +2049,8 @@ export const users = pgTable(
      */
     phone: text("phone"),
     lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true, mode: "date" }),
+    /** Their saved Simple or Full view, on every device they sign in on (0086). */
+    view: text("view"),
     active: boolean("active").notNull().default(true),
   },
   baseIndexes("users"),

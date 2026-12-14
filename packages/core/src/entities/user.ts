@@ -40,6 +40,11 @@ export interface User extends BaseRecord {
    * stays on the row beside the password hash.
    */
   readonly inviteExpiresAt?: Date | undefined;
+  /**
+   * Their saved Simple or Full view (design requirements 2026-12-10, section
+   * 1). Unset is Full. On the row so it follows them to every device.
+   */
+  readonly view?: "full" | "simple" | undefined;
 }
 
 export const userSchema = baseRecordSchema.extend({
@@ -55,6 +60,7 @@ export const userSchema = baseRecordSchema.extend({
   lastSignedInAt: z.coerce.date().optional(),
   active: z.boolean(),
   inviteExpiresAt: z.coerce.date().optional(),
+  view: z.enum(["full", "simple"]).optional(),
 });
 
 /**
