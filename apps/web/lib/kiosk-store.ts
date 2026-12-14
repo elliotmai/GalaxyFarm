@@ -26,6 +26,15 @@ import {
   type TrainingLog,
 } from "@galaxy-farm/module-business";
 import type { EggBreakdown, EggLog } from "@galaxy-farm/module-poultry";
+import {
+  fuelLogSchema,
+  latestReading,
+  meterKindFor,
+  meterReadingSchema,
+  type Equipment,
+  type FuelLog,
+  type MeterReading,
+} from "@galaxy-farm/module-equipment";
 
 import { database } from "@/lib/credential-store";
 import { MAX_KIOSK_EGG_COUNT } from "@/lib/kiosk-limits";
@@ -35,15 +44,14 @@ import { applyPushAndMark } from "@/lib/change-stamp";
 /**
  * What a kiosk's browser is allowed to write (spec §4.4, §4.3).
  *
- * The same reasoning as `sitter-store.ts`: `/kiosk` runs the full local store
- * (unlike `/sitter`, a kiosk holds everything `records.read` can see) but its
- * writes cannot go through the ordinary outbox — `/api/sync/push` refuses
- * anything that is not `owner` or `member` outright (spec §4.3's whitelist is
- * enforced there, not by hiding the button). So the three whitelisted actions
- * — `chores.complete`, `eggs.log`, `animals.move` — each get a narrow
- * server-side function that checks its own capability and writes through
- * `applyPush` directly, the same door `tickChore` already uses for a
- * housesitter. Chores reuse `tickChore` itself; this file holds the other two.
+ * The boards' own taps — `chores.complete`, `eggs.log`, `animals.move`,
+ * `equipment.log` — each get a narrow server-side function that checks its own
+ * capability and writes through `applyPush` directly, the same door
+ * `tickChore` already uses for a housesitter. They work on a screen locked to
+ * one board, which `/api/sync/push` refuses, and a tap made with no signal is
+ * kept and sent as one call (`kept-taps.tsx`). Everything else an unlocked
+ * screen records goes through the farm app and the ordinary outbox (the
+ * owner, 2026-12-14). Chores reuse `tickChore` itself; this file holds the rest.
  *
  * Every write is attributed to the *device*, not to whoever is standing there.
  * Nobody signs a name at a barn screen, and the audit log would be guessing if
@@ -464,6 +472,143 @@ export async function setBarnStepForKiosk(
 }
 
 /** One change, through the same door `tickChore` and `applyPush` share. */
+export interface LogMachineInput {
+  readonly equipmentId: Ulid;
+  /** Gallons that went in, for a fill-up. */
+  readonly gallons?: number | undefined;
+  /** What the hour meter or odometer read. */
+  readonly meter?: number | undefined;
+  /** Made on the screen, so the same tap sent twice is one record each. */
+  readonly fuelId?: Ulid | undefined;
+  readonly meterId?: Ulid | undefined;
+  /** Kept with no signal and sent later: a newer reading may already be in. */
+  readonly late?: boolean | undefined;
+}
+
+/** Bigger than any farm fill-up or meter, so a slip of the thumb is caught. */
+export const MAX_KIOSK_GALLONS = 500;
+export const MAX_KIOSK_METER = 2_000_000;
+
+/**
+ * A fill-up or a meter reading from the barn tablet (the owner, 2026-12-10:
+ * "a meter reading by whoever fills up"; EQUIP-R4, R5).
+ *
+ * A fill-up carries the meter too when it was read, so miles per gallon and
+ * the next service both have it. The meter is read on the machine's own kind,
+ * hours or miles, the way its page reads it.
+ */
+export async function logMachineForKiosk(
+  actor: Actor,
+  input: LogMachineInput,
+  at: Date,
+  db: Database = database(),
+): Promise<KioskActionOutcome> {
+  if (!can(actor, "equipment.log", at)) return refused("This screen cannot log machines.");
+  if (!(await assertLiveDevice(actor, db))) return refused("This screen has been unpaired.");
+  const deviceId = actor.deviceId ?? `kiosk-surface:${actor.id}`;
+
+  const { gallons, meter } = input;
+  if (gallons === undefined && meter === undefined) {
+    return refused("Enter the gallons, the meter, or both.");
+  }
+  if (
+    gallons !== undefined &&
+    !(Number.isFinite(gallons) && gallons > 0 && gallons <= MAX_KIOSK_GALLONS)
+  ) {
+    return refused(`Enter the gallons as a number from 0.1 to ${MAX_KIOSK_GALLONS}.`);
+  }
+  if (meter !== undefined && !(Number.isFinite(meter) && meter >= 0 && meter <= MAX_KIOSK_METER)) {
+    return refused("Enter the meter as it reads, like 412.7.");
+  }
+
+  const machine = await repositoryFor<Equipment>(db, "equipment").findById(input.equipmentId);
+  if (
+    machine === undefined ||
+    machine.propertyId !== actor.propertyId ||
+    machine.deletedAt !== undefined
+  ) {
+    return refused("That machine is not on this farm.");
+  }
+
+  const readings = (
+    await repositoryFor<MeterReading>(db, "meterReadings").list({ propertyId: actor.propertyId })
+  ).filter((reading) => reading.equipmentId === machine.id && reading.deletedAt === undefined);
+  const kind = meterKindFor(machine, readings);
+  const last = latestReading(readings, machine.id, kind);
+  if (meter !== undefined && input.late !== true && last !== undefined && meter < last.value) {
+    return refused(
+      `That is below the last reading, ${last.value.toLocaleString("en-US")} ${kind}. Check the number.`,
+    );
+  }
+
+  if (gallons !== undefined) {
+    const id = input.fuelId ?? (encodeUlid(at.getTime()) as Ulid);
+    const held = await repositoryFor<FuelLog>(db, "fuelLogs").findById(id);
+    if (held === undefined) {
+      const fill: FuelLog = {
+        id,
+        propertyId: actor.propertyId,
+        createdAt: at,
+        updatedAt: at,
+        equipmentId: machine.id,
+        gallons: Math.round(gallons * 10) / 10,
+        filledOn: at,
+        ...(meter === undefined ? {} : { [kind]: meter }),
+      };
+      if (!fuelLogSchema.safeParse(fill).success)
+        return refused("That fill-up could not be saved.");
+      const saved = await push(
+        db,
+        actor.propertyId,
+        deviceId,
+        "fuelLogs",
+        id,
+        "create",
+        {},
+        fill as unknown as Record<string, FieldValue>,
+      );
+      if (!saved.ok) return saved;
+    } else if (held.propertyId !== actor.propertyId) {
+      return refused("That fill-up could not be read.");
+    }
+  }
+
+  if (meter !== undefined) {
+    const id = input.meterId ?? (encodeUlid(at.getTime() + 1) as Ulid);
+    const held = await repositoryFor<MeterReading>(db, "meterReadings").findById(id);
+    if (held === undefined) {
+      const reading: MeterReading = {
+        id,
+        propertyId: actor.propertyId,
+        createdAt: at,
+        updatedAt: at,
+        equipmentId: machine.id,
+        kind,
+        value: meter,
+        readOn: at,
+      };
+      if (!meterReadingSchema.safeParse(reading).success) {
+        return refused("That meter reading could not be saved.");
+      }
+      const saved = await push(
+        db,
+        actor.propertyId,
+        deviceId,
+        "meterReadings",
+        id,
+        "create",
+        {},
+        reading as unknown as Record<string, FieldValue>,
+      );
+      if (!saved.ok) return saved;
+    } else if (held.propertyId !== actor.propertyId) {
+      return refused("That meter reading could not be read.");
+    }
+  }
+
+  return { ok: true };
+}
+
 async function push(
   db: Database,
   propertyId: Ulid,

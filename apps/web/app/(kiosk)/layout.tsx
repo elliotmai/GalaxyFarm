@@ -87,6 +87,10 @@ export default async function KioskLayout({ children }: { children: React.ReactN
           .then((device) => kioskBoardFor(device?.lockedToBoard) !== undefined)
           .catch(() => false)
       : false;
+  // Someone signed in came from the farm app; an unlocked paired screen may
+  // open it (the owner, 2026-12-14: the barn tablet records everything).
+  const mayOpenApp =
+    actor.role === "owner" || actor.role === "member" || (actor.role === "kiosk" && !locked);
 
   return (
     <div
@@ -105,12 +109,13 @@ export default async function KioskLayout({ children }: { children: React.ReactN
         surface="kiosk"
         scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)}
       />
-      {/* Off for a kiosk device (spec §4.3): its outbox is always empty —
-          writes go through the server actions in `kiosk/_actions.ts` rather
-          than `useMutations` — and `/api/sync/push` refuses anything that is
-          not `owner` or `member` outright. Pulling stays on regardless of
-          role: reads are the entire reason a barn screen keeps a local store. */}
-      <SyncProvider pushEnabled={actor.role === "owner" || actor.role === "member"} quietOvernight>
+      {/* The boards' own writes go through the server actions in
+          `kiosk/_actions.ts`. An unlocked paired screen also records in the
+          farm app (the owner, 2026-12-14), so its outbox can hold work to
+          send from here too; a locked one never has any, and `/api/sync/push`
+          refuses it. Pulling stays on regardless of role: reads are the
+          entire reason a barn screen keeps a local store. */}
+      <SyncProvider pushEnabled={mayOpenApp} quietOvernight>
         <ToastProvider>
           {/* A tap made with no signal is kept on the screen and sent when it
               is back (decision 100). The masthead sits inside so it can say
@@ -118,7 +123,13 @@ export default async function KioskLayout({ children }: { children: React.ReactN
           <KeptTapsProvider who={actor.deviceId ?? actor.id}>
             <KioskMasthead
               locked={locked}
-              backToApp={actor.role === "owner" || actor.role === "member"}
+              app={
+                actor.role === "owner" || actor.role === "member"
+                  ? "back"
+                  : mayOpenApp
+                    ? "open"
+                    : undefined
+              }
             />
             <ConfirmProvider>
               <main className="gf-kiosk-main p-density">
@@ -140,10 +151,11 @@ export default async function KioskLayout({ children }: { children: React.ReactN
 
 function KioskMasthead({
   locked,
-  backToApp,
+  app,
 }: {
   readonly locked: boolean;
-  readonly backToApp: boolean;
+  /** "back" for someone who came from the farm app, "open" for a paired screen that may. */
+  readonly app: "back" | "open" | undefined;
 }) {
   return (
     // On the brand-iron band: the board below is the paper, the masthead is
@@ -156,7 +168,7 @@ function KioskMasthead({
           </Link>
           <KioskSignal />
         </div>
-        {locked ? null : <KioskNav backToApp={backToApp} />}
+        {locked ? null : <KioskNav app={app} />}
       </div>
     </header>
   );

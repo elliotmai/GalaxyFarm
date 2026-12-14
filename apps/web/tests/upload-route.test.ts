@@ -96,7 +96,7 @@ describe("relaying a photo", () => {
   });
 
   it("refuses anyone who cannot write", async () => {
-    session.actor = actor("kiosk");
+    session.actor = actor("housesitter");
     expect((await put(KEY)).status).toBe(403);
     session.actor = undefined;
     expect((await put(KEY)).status).toBe(401);

@@ -16,6 +16,7 @@ import { useToast } from "@galaxy-farm/ui";
 
 import {
   logKioskEggs,
+  logKioskMachine,
   moveKioskAnimal,
   removeKioskEggs,
   setKioskBarnStep,
@@ -52,6 +53,7 @@ type Inputs = {
   readonly eggs: Omit<Parameters<typeof logKioskEggs>[0], "at" | "id"> & { readonly id: string };
   readonly "eggs-off": Parameters<typeof removeKioskEggs>[0];
   readonly move: Omit<Parameters<typeof moveKioskAnimal>[0], "at">;
+  readonly machine: Omit<Parameters<typeof logKioskMachine>[0], "at">;
 };
 
 export type KeptKind = keyof Inputs;
@@ -73,8 +75,6 @@ export type KeptTap = {
 /** What `send` answers: the server's own answer, or that the tap is kept. */
 export type SendResult = KioskResult | { readonly ok: true; readonly kept: string };
 
-const KINDS: readonly KeptKind[] = ["chore", "barn", "eggs", "eggs-off", "move"];
-
 /** How a refused tap is named when it is dropped. */
 const WHAT: Readonly<Record<KeptKind, string>> = {
   chore: "A tick",
@@ -82,7 +82,11 @@ const WHAT: Readonly<Record<KeptKind, string>> = {
   eggs: "An egg count",
   "eggs-off": "A removed egg count",
   move: "A move",
+  machine: "A fuel or meter entry",
 };
+
+/** Every kind of tap that can wait: the ones named above. */
+const KINDS = Object.keys(WHAT) as readonly KeptKind[];
 
 /** How often a waiting list is tried again, on top of the browser's own "online". */
 export const KEPT_RETRY_MS = 30_000;
@@ -157,6 +161,8 @@ function run(tap: KeptTap, live: boolean): Promise<KioskResult> {
       return removeKioskEggs(tap.input);
     case "move":
       return moveKioskAnimal({ ...tap.input, ...at });
+    case "machine":
+      return logKioskMachine({ ...tap.input, ...at });
   }
 }
 

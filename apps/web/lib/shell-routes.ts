@@ -149,6 +149,7 @@ export const KIOSK_SHELL_ROUTES = [
   "/kiosk/eggs",
   "/kiosk/feed-room",
   "/kiosk/housesitter",
+  "/kiosk/machines",
   "/kiosk/office",
   "/kiosk/pen-board",
   "/kiosk/program-day",

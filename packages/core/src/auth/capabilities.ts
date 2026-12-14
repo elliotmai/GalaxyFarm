@@ -40,6 +40,11 @@ export const CAPABILITIES = [
   "eggs.log",
   "animals.move",
   /**
+   * A fill-up or a meter reading on a machine, from the barn tablet (the
+   * owner, 2026-12-10: the tablet takes "a meter reading by whoever fills up").
+   */
+  "equipment.log",
+  /**
    * The breeding group's breeder (§5.2): log a heat, mark a cow bred, and tick
    * the group's feeding. Nothing else on the farm.
    */
@@ -94,6 +99,7 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
     "chores.complete",
     "eggs.log",
     "animals.move",
+    "equipment.log",
     "breeding.log",
     "settings.manage",
     // Deliberately not `records.purge`, `users.manage`, `devices.manage`,
@@ -109,17 +115,23 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
   // the chores they were asked to do.
   housesitter: ["care.read", "chores.complete"],
 
-  // §4.4: read plus a whitelist. A barn screen is unattended and unlocked, so
-  // it can log what it is for and nothing else. There is no PIN to go further
-  // (the owner, 2026-12-10): anything else is done signed in. Breeding is on
-  // the list for the ZNT office tablet: heats, breedings and the whiteboard,
-  // the same narrow writes the breeder's link has.
+  // A paired barn screen records everything a person can, deletes included
+  // (the owner, 2026-12-14: "all kiosk without login, no pin entry", and
+  // "everything, deletes too"). Every delete asks first and can be undone,
+  // as it does for a person. What it is not given decides who gets in or what
+  // the farm is, not what happened today: purge, people, devices, money,
+  // branding, linked apps and settings stay with someone signed in. A screen
+  // locked to one board is held to that board in `/api/sync/push` and the
+  // farm app's layout, since a lock is a device setting the role cannot see.
   kiosk: [
     "records.read",
     "care.read",
+    "records.write",
+    "records.delete",
     "chores.complete",
     "eggs.log",
     "animals.move",
+    "equipment.log",
     "breeding.log",
   ],
 
