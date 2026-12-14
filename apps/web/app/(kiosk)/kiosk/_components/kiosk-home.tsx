@@ -2,6 +2,7 @@
 
 import { useMemo, useTransition } from "react";
 import {
+  AppWindow,
   CalendarDots,
   Chalkboard,
   Barn,
@@ -10,6 +11,7 @@ import {
   HouseLine,
   ListChecks,
   SquaresFour,
+  Tractor,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -49,10 +51,17 @@ import { APP_SHELL_CACHE } from "@/lib/sw-contract";
 export function KioskHome({
   deviceName,
   propertyId,
+  openApp = false,
 }: {
   /** Set only for a paired barn screen — absent for an owner or member browsing `/kiosk` as themselves. */
   readonly deviceName?: string;
   readonly propertyId: Ulid;
+  /**
+   * A paired screen gets the farm app as one more door (the owner,
+   * 2026-12-14: the barn tablet records everything, deletes too). Someone
+   * signed in has "Back to app" in the masthead instead.
+   */
+  readonly openApp?: boolean;
 }) {
   const status = useBoardStatus(propertyId);
   const today = useMemo(() => new Date(), []);
@@ -97,6 +106,21 @@ export function KioskHome({
             </Link>
           );
         })}
+        {openApp ? (
+          <Link href="/admin" prefetch className="gf-kiosk-board-link block" data-board="app">
+            <Card className="gf-kiosk-board-tile">
+              <span className="gf-kiosk-board-glyph" aria-hidden="true">
+                <AppWindow aria-hidden size="100%" weight="duotone" />
+              </span>
+              <span className="flex min-w-0 flex-col gap-1">
+                <h2>Farm app</h2>
+                <span className="text-base text-muted">
+                  Every record: herd, health, sales, more
+                </span>
+              </span>
+            </Card>
+          </Link>
+        ) : null}
       </div>
 
       {deviceName === undefined ? null : (
@@ -186,6 +210,7 @@ const BOARD_GLYPHS: Readonly<Record<KioskBoardSlug, Icon>> = {
   calendar: CalendarDots,
   chores: ListChecks,
   eggs: Egg,
+  machines: Tractor,
   "program-day": Barn,
   housesitter: HouseLine,
   office: Chalkboard,

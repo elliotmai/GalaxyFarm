@@ -76,15 +76,46 @@ describe("the grant table", () => {
     expect(can(actor("housesitter"), "records.read", NOW)).toBe(false);
   });
 
-  it("holds a kiosk to the §4.4 whitelist", () => {
-    // A barn screen is unattended and unlocked. It can log what it is for.
+  it("lets a kiosk record everything, and decide nothing about who gets in", () => {
+    // The owner, 2026-12-14: the unlocked barn screen records everything a
+    // person can, deletes included. Not purge, people, devices, money,
+    // branding, linked apps or settings.
     const kiosk = actor("kiosk", { deviceId: "barn-01" });
 
     expect(can(kiosk, "eggs.log", NOW)).toBe(true);
     expect(can(kiosk, "animals.move", NOW)).toBe(true);
     expect(can(kiosk, "breeding.log", NOW)).toBe(true);
-    expect(can(kiosk, "records.write", NOW)).toBe(false);
-    expect(can(kiosk, "records.delete", NOW)).toBe(false);
+    expect(can(kiosk, "equipment.log", NOW)).toBe(true);
+    expect(can(kiosk, "records.write", NOW)).toBe(true);
+    expect(can(kiosk, "records.delete", NOW)).toBe(true);
+    for (const kept of [
+      "records.purge",
+      "users.manage",
+      "devices.manage",
+      "billing.manage",
+      "branding.manage",
+      "integrations.manage",
+      "settings.manage",
+    ] as const) {
+      expect(can(kiosk, kept, NOW)).toBe(false);
+    }
+  });
+
+  it("keeps a locked screen to its board's own taps", () => {
+    const locked = actor("kiosk", { deviceId: "office-01", boardLocked: true });
+
+    expect(can(locked, "breeding.log", NOW)).toBe(true);
+    expect(can(locked, "eggs.log", NOW)).toBe(true);
+    expect(can(locked, "records.read", NOW)).toBe(true);
+    expect(can(locked, "records.write", NOW)).toBe(false);
+    expect(can(locked, "records.delete", NOW)).toBe(false);
+  });
+
+  it("leaves the farm's own settings row to settings.manage", () => {
+    const kiosk = actor("kiosk", { deviceId: "barn-01" });
+    expect(canWriteEntity(kiosk, "properties", NOW)).toBe(false);
+    expect(canWriteEntity(kiosk, "animals", NOW)).toBe(true);
+    expect(canWriteEntity(actor("member"), "properties", NOW)).toBe(true);
   });
 
   it("grants no capability nobody declared", () => {

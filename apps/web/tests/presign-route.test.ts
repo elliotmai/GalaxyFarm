@@ -98,10 +98,11 @@ describe("who may ask for somewhere to put a photo", () => {
     expect((await post(body)).status).toBe(401);
   });
 
-  it("refuses a kiosk, whose writes are three whitelisted actions", async () => {
+  it("allows a paired barn screen, which records everything a person can", async () => {
+    // The owner, 2026-12-14: photos included.
     session.actor = actor("kiosk");
 
-    expect((await post(body)).status).toBe(403);
+    expect((await post(body)).status).toBe(200);
   });
 
   it("refuses a housesitter", async () => {

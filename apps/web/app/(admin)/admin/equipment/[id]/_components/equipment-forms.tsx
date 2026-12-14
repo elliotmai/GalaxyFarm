@@ -11,6 +11,7 @@ import {
   maintenanceLogSchema,
   maintenanceRuleSchema,
   METER_KINDS,
+  meterKindFor,
   meterReadingSchema,
   openRepairsOf,
   statusAfterRepairs,
@@ -49,17 +50,8 @@ export interface Common {
 
 /* ----------------------------------------------------------------- meters */
 
-/**
- * The meter a machine is read by: the one it has been read on, else miles for
- * something with wheels on the road and hours for the rest (EQUIP-R4).
- */
-export function meterKindFor(machine: Equipment, readings: readonly MeterReading[]): MeterKind {
-  const own = readings
-    .filter((reading) => reading.equipmentId === machine.id)
-    .sort((left, right) => right.readOn.getTime() - left.readOn.getTime())[0];
-  if (own !== undefined) return own.kind;
-  return machine.category === "vehicle" ? "miles" : "hours";
-}
+/** Kept here for the screens that import it from this file; it lives in the module now. */
+export { meterKindFor };
 
 export function MeterForm({
   machine,

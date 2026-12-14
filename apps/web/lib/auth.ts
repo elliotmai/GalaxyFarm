@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
-import { systemClock, type Actor } from "@galaxy-farm/core";
+import { systemClock, type Actor, type Ulid } from "@galaxy-farm/core";
 import { signIn as verifyCredentials } from "@galaxy-farm/infra-auth";
 import { users } from "@galaxy-farm/infra-db";
 
@@ -17,7 +17,8 @@ import {
 import { authConfig } from "@/lib/auth.config";
 import { authenticateBreeder } from "@/lib/breeder-store";
 import { credentialStore, database, userFromRow } from "@/lib/credential-store";
-import { authenticateDevice } from "@/lib/device-store";
+import { authenticateDevice, findDevice, isDeleted, isRevoked } from "@/lib/device-store";
+import { kioskBoardFor } from "@/lib/kiosk-boards";
 import { hiveSignIn } from "@/lib/hive-sign-in";
 
 /**
@@ -177,14 +178,16 @@ export async function currentActor(): Promise<Actor | undefined> {
  * A person's sign-in lasts as long as the cookie, so who they are is looked up
  * again here: a person switched off or deleted since they signed in is refused,
  * and a changed role or sitter window takes effect on the next request instead
- * of in ten years. Kiosks and breeder links already re-check their own row.
+ * of in ten years. A paired screen is checked the same way (`recheckDevice`);
+ * breeder links re-check their own row.
  *
  * Fails open: a row that cannot be read keeps the signed-in actor, since a
  * database hiccup should not sign the whole farm out mid-chore. A person with
  * no row at all (a household pass) is left as signed in.
  */
 async function recheckPerson(actor: Actor): Promise<Actor | undefined> {
-  if (actor.deviceId !== undefined || actor.breederLinkId !== undefined) return actor;
+  if (actor.breederLinkId !== undefined) return actor;
+  if (actor.deviceId !== undefined) return recheckDevice(actor, actor.deviceId);
   const now = Date.now();
   const held = RECHECKED.get(actor.id);
   const user = held !== undefined && held.until > now ? held.user : await readPerson(actor.id);
@@ -211,6 +214,55 @@ const RECHECKED = new Map<
   string,
   { until: number; user: ReturnType<typeof userFromRow> | undefined | "unknown" }
 >();
+
+/**
+ * A paired screen records everything a member can (the owner, 2026-12-14), so
+ * a screen unpaired or deleted in Settings is refused here, on every page,
+ * server action and route, and not only on the kiosk's own writes and the
+ * pull. A screen locked to one board comes back `boardLocked`, which keeps
+ * its board's taps and takes away the general writes, wherever they are asked
+ * for. Held briefly like a person's look-up. A device that cannot be read in
+ * time stays signed in, so a slow database does not unpair the barn, but
+ * `boardLocked` until it can be read: the wider writes wait for the answer.
+ */
+async function recheckDevice(actor: Actor, deviceId: string): Promise<Actor | undefined> {
+  const now = Date.now();
+  const held = DEVICES_RECHECKED.get(deviceId);
+  const standing =
+    held !== undefined && held.until > now ? held.standing : await readDevice(actor, deviceId);
+  if (held === undefined || held.until <= now) {
+    DEVICES_RECHECKED.set(deviceId, { until: now + RECHECK_TTL_MS, standing });
+  }
+  if (standing === "gone") return undefined;
+  return standing === "open" ? actor : { ...actor, boardLocked: true };
+}
+
+/** "open" for a live unlocked screen, "locked" for a locked or unreadable one, "gone" when unpaired. */
+type DeviceStanding = "open" | "locked" | "gone";
+
+const DEVICES_RECHECKED = new Map<string, { until: number; standing: DeviceStanding }>();
+
+async function readDevice(actor: Actor, deviceId: string): Promise<DeviceStanding> {
+  try {
+    const device = await Promise.race([
+      findDevice(deviceId as Ulid),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("recheck timed out")), RECHECK_TIMEOUT_MS),
+      ),
+    ]);
+    if (
+      device === undefined ||
+      device.propertyId !== actor.propertyId ||
+      isRevoked(device) ||
+      isDeleted(device)
+    ) {
+      return "gone";
+    }
+    return kioskBoardFor(device.lockedToBoard) === undefined ? "open" : "locked";
+  } catch {
+    return "locked";
+  }
+}
 
 /** The person's row; undefined when they are off or deleted; "unknown" when it cannot be read in time. */
 async function readPerson(

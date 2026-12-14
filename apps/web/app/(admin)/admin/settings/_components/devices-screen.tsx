@@ -501,6 +501,7 @@ export function DevicesScreen({
               />
               <Select
                 label="Locked to"
+                hint="Unlocked, the screen can also open the farm app and record anything, deletes too. Locked, it shows that one board."
                 value={managing.lockedToBoard ?? ""}
                 disabled={pending}
                 options={[

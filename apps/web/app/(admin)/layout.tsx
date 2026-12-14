@@ -47,6 +47,12 @@ export const viewport: Viewport = {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
+  // A paired barn screen opens the farm app (the owner, 2026-12-14), unless it
+  // is locked to one board, or could not be looked up just now: then it goes
+  // back to its boards (`boardLocked`, from `currentActor`).
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
+    redirect("/kiosk");
+  }
 
   // Farm name is a BrandingConfig value (§5.1), edited in Settings and stored
   // on the device. This is only the first paint: `AdminNav` reads the stored

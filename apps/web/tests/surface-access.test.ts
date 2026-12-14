@@ -30,12 +30,14 @@ describe("mayReachSurface", () => {
     }
   });
 
-  it("keeps a kiosk device off the admin app", () => {
-    // A barn screen is unattended. Whoever walks past it must not find the
-    // cull list and the invoices behind it.
+  it("lets a kiosk device open the farm app, and nothing that is a person's", () => {
+    // The owner, 2026-12-14: the unlocked barn screen records everything,
+    // with no login and no PIN, so it opens the farm app too. A screen locked
+    // to one board is held to it by the farm app's own layout.
     expect(mayReachSurface("kiosk", "kiosk")).toBe(true);
-    expect(mayReachSurface("kiosk", "admin")).toBe(false);
+    expect(mayReachSurface("kiosk", "admin")).toBe(true);
     expect(mayReachSurface("kiosk", "account")).toBe(false);
+    expect(mayReachSurface("kiosk", "sitter")).toBe(false);
   });
 
   it("lets the owner see every surface", () => {

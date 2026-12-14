@@ -43,11 +43,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
-  // §4.3: kiosks and housesitters do not push. Their whitelisted actions go
-  // through use cases that check their own capability, not through a general
-  // write channel.
-  if (actor.role !== "owner" && actor.role !== "member") {
+  // §4.3: housesitters, customers and breeders do not push. Their few writes
+  // go through use cases that check their own capability. A paired barn
+  // screen does (the owner, 2026-12-14: it records everything a member can),
+  // unless it is locked to one board, or could not be looked up just now
+  // (`boardLocked`, from `currentActor`): that board's taps have their own
+  // server actions, and the outbox keeps the work for the next try.
+  if (actor.role !== "owner" && actor.role !== "member" && actor.role !== "kiosk") {
     return NextResponse.json({ error: "Not permitted to sync" }, { status: 403 });
+  }
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
+    return NextResponse.json(
+      { error: "This screen is locked to one board, so it records only that board" },
+      { status: 403 },
+    );
   }
 
   let entries: readonly OutboxEntry[];

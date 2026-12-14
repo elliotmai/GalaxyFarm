@@ -238,9 +238,36 @@ describe("latestReadings", () => {
     reading({ id: id(61), value: 96_000, readOn: new Date("2026-08-01") }),
     reading({ id: id(62), kind: "hours", value: 410, readOn: new Date("2026-07-01") }),
     reading({ id: id(63), equipmentId: id(2), value: 12, readOn: new Date("2026-08-02") }),
-    // A tie on the date: the earlier entry wins, as latestReading's stable sort.
+    // The same day: a meter only climbs, so the higher one is the latest.
     reading({ id: id(64), value: 1, readOn: new Date("2026-08-01") }),
   ];
+
+  it("takes the higher of two readings on one day, whatever their times", () => {
+    // Typed in the farm app with only a date (noon), after the barn tablet
+    // took a reading at seven that evening.
+    const tablet = reading({
+      id: id(65),
+      kind: "hours",
+      value: 515.5,
+      readOn: new Date("2026-12-14T19:14:00"),
+    });
+    const typed = reading({
+      id: id(66),
+      kind: "hours",
+      value: 530,
+      readOn: new Date("2026-12-14T12:00:00"),
+    });
+    expect(latestReading([tablet, typed], TRUCK, "hours")).toBe(typed);
+    expect(latestReadings([tablet, typed]).get(meterKey(TRUCK, "hours"))).toBe(typed);
+    // Days apart, the clock decides, as before.
+    const older = reading({
+      id: id(67),
+      kind: "hours",
+      value: 600,
+      readOn: new Date("2026-11-01T12:00:00"),
+    });
+    expect(latestReading([older, typed], TRUCK, "hours")).toBe(typed);
+  });
 
   it("indexes the same answer latestReading gives, for every meter", () => {
     const latest = latestReadings(history);

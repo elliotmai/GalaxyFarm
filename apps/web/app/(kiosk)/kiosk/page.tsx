@@ -59,6 +59,7 @@ export default async function KioskPage() {
       <KioskHome
         {...(deviceName === undefined ? {} : { deviceName })}
         propertyId={actor.propertyId}
+        openApp={actor.role === "kiosk"}
       />
     </AfterMount>
   );
