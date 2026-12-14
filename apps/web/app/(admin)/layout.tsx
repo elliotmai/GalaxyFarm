@@ -15,6 +15,7 @@ import { ThemeSync } from "@/app/(admin)/_components/theme-sync";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance-boot";
 import { Refreshable } from "@/app/(admin)/_components/refreshable";
 import { SectionStrip } from "@/app/(admin)/_components/section-strip";
+import { SpeciesStrip } from "@/app/(admin)/_components/species-switcher";
 import { OpenInAppHint } from "@/app/_components/open-in-app-hint";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
@@ -145,6 +146,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     — above the strip, where a thumb looks for it.
                   */}
                         <BackLink />
+                        {/* On an animal page the species switch is the room's
+                          row, above the section's own tabs; its All cell is
+                          the way up there, so BackLink steps aside. */}
+                        <SpeciesStrip propertyId={actor.propertyId} />
                         <SectionStrip />
                         {/* When this page was drawn, for the screens that show the
                           server's copy with no signal (audit J2). */}

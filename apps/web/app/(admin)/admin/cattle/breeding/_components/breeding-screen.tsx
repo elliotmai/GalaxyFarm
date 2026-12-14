@@ -581,7 +581,7 @@ export function BreedingScreen({
         />
 
         <Tabs
-          label="Breeding views"
+          label="Breeding log views"
           activeTab={tab}
           onTabChange={setTab}
           tabs={[

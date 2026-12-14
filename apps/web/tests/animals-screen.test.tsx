@@ -113,18 +113,9 @@ describe("the Animals list", () => {
       `/admin/chickens/flock/${FLOCK.id}`,
     );
 
-    // Each species' cell opens that species' own page.
-    const herds = screen.getByRole("navigation", { name: "Species" });
-    expect(within(herds).getByRole("link", { name: /Pets/ }).getAttribute("href")).toBe(
-      "/admin/pets/dogs",
-    );
-    expect(
-      within(herds)
-        .getByRole("link", { name: /Chickens/ })
-        .getAttribute("href"),
-    ).toBe("/admin/chickens/flock");
-    // The pets share one cell; each kind is spelled out on a pet page.
-    expect(within(herds).queryByRole("link", { name: /Dogs/ })).toBeNull();
+    // The species switch is the layout's now (species-switcher.test.tsx), so
+    // the list does not draw a second one.
+    expect(screen.queryByRole("navigation", { name: "Species" })).toBeNull();
 
     // The sold cow is folded away, not lost.
     await user.click(screen.getByRole("button", { name: "Show 1 no longer here" }));
@@ -161,8 +152,6 @@ describe("the Animals list", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([expect.stringContaining("Scout")]);
-    // The other species are one tap away from a species page.
-    expect(screen.getByRole("link", { name: /Cattle/ }).getAttribute("href")).toBe("/admin/cattle");
     // One dog is read at a glance: no search, filters or Select yet.
     expect(screen.queryByLabelText("Find an animal")).toBeNull();
     expect(screen.queryByRole("button", { name: /Filter & group/ })).toBeNull();

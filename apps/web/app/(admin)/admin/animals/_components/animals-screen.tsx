@@ -49,7 +49,7 @@ import {
 import { AnimalTile } from "@/app/(admin)/admin/animals/_components/animal-tile";
 import { ViewToggle, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
 import { ownerBands } from "@/lib/owner-color";
-import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
+import { SpeciesTitle } from "@/app/(admin)/_components/species-switcher";
 import { DEFAULT_ANIMAL_HOME, isAnimalHome } from "@/lib/last-species";
 import { logHref } from "@/app/(admin)/admin/log/_components/log-kinds";
 import { AnimalListRow } from "@/app/(admin)/admin/animals/_components/animal-list-row";
@@ -300,14 +300,11 @@ export function AnimalsScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      {/* The top is three short rows (look K3): the species, the search, the filters. The animals start under them. */}
-      <header className="flex">
-        <SpeciesSwitcher
-          propertyId={propertyId}
-          current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
-          detail={`${here.length} here`}
-        />
-      </header>
+      {/* The species switch is the layout's (look K3); this names the page. The search and the filters come next. */}
+      <SpeciesTitle
+        current={isAnimalHome(basePath) ? basePath : DEFAULT_ANIMAL_HOME}
+        detail={`${here.length} here`}
+      />
 
       <div className="flex items-end gap-2">
         {tools ? (

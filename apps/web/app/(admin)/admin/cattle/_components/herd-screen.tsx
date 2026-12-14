@@ -11,6 +11,8 @@ import {
   EmptyState,
   Modal,
   PlusIcon,
+  SEGMENT_TRACK_CLASS,
+  segmentClass,
   Select,
   TextArea,
   TextInput,
@@ -67,8 +69,8 @@ import {
   carrierSummary,
 } from "@galaxy-farm/module-cattle";
 
-import { SpeciesSwitcher } from "@/app/(admin)/_components/species-switcher";
-import { ViewToggle, segmentClass, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
+import { SpeciesTitle } from "@/app/(admin)/_components/species-switcher";
+import { ViewToggle, type ViewChoice } from "@/app/(admin)/_components/view-toggle";
 import {
   HerdIdentityFields,
   identityFields,
@@ -975,72 +977,83 @@ export function HerdScreen({
 
   return (
     <div className="flex flex-col gap-density">
-      {/* The top is three short rows (look K3): the species, the search, whose. The tags start under them. */}
-      <header className="flex">
-        <SpeciesSwitcher propertyId={propertyId} current="/admin/cattle" detail={`${head} head`} />
-      </header>
+      {/* The species switch and the tabs are the layout's (look K3); this names the page. */}
+      <SpeciesTitle current="/admin/cattle" detail={`${head} head`} />
 
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <TextInput
-            label="Search"
-            hideLabel
-            placeholder="Find by name or tag"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <Button aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-          Filters{panelFilters === 0 ? "" : ` (${panelFilters})`}
-        </Button>
-        <Button onClick={() => startCreate()}>
-          <PlusIcon />
-          {/* One span, so the button's gap does not open a second space before "animal". */}
-          <span>
-            Add<span className="sr-only md:not-sr-only"> animal</span>
-          </span>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {penView ? (
-          <p className="text-sm text-muted">Everybody in this pen, ours and customers' together.</p>
-        ) : (
-          <div
-            role="group"
-            aria-label="Whose cattle"
-            className="grid min-w-0 flex-1 grid-cols-3 gap-1 rounded-density border border-rule bg-panel p-1 md:max-w-md"
-          >
-            {WHOSE_TABS.map((tab) => {
-              const on = whose === tab.key;
-              const count =
-                tab.key === "ours" ? oursOnFarm : tab.key === "customers" ? theirsOnFarm : head;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setWhose(tab.key);
-                    // A class picked on one side may not exist on the other.
-                    setFilters({ ...filters, cattleClass: "" });
-                  }}
-                  className={segmentClass(on)}
-                >
-                  {tab.label}
-                  <span className="gf-numeric text-xs">{count}</span>
-                </button>
-              );
-            })}
+      {/*
+        One toolbar, not two rows (audit, 2026-12-14: five rows stood above
+        the first tag). Finding and adding on the left; whose, and how they
+        are drawn, on the right. It is one line where the page is wide enough
+        for both halves (a container query, so the rail's width is counted),
+        and two lines on a tablet or a phone.
+      */}
+      <div className="@container">
+        <div className="flex flex-col gap-2 @min-[66rem]:flex-row @min-[66rem]:items-end">
+          <div className="flex min-w-0 flex-1 items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <TextInput
+                label="Search"
+                hideLabel
+                placeholder="Find by name or tag"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <Button aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+              Filters{panelFilters === 0 ? "" : ` (${panelFilters})`}
+            </Button>
+            <Button onClick={() => startCreate()}>
+              <PlusIcon />
+              {/* One span, so the button's gap does not open a second space before "animal". */}
+              <span>
+                Add<span className="sr-only md:not-sr-only"> animal</span>
+              </span>
+            </Button>
           </div>
-        )}
-        <ViewToggle
-          label="Show the herd as"
-          choices={LAYOUTS}
-          value={layout}
-          onPick={setLayout}
-          className="hidden md:flex"
-        />
+
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            {penView ? (
+              <p className="text-sm text-muted">
+                Everybody in this pen, ours and customers' together.
+              </p>
+            ) : (
+              <div
+                role="group"
+                aria-label="Whose cattle"
+                className={`${SEGMENT_TRACK_CLASS} min-w-0 flex-1 sm:flex-none`}
+              >
+                {WHOSE_TABS.map((tab) => {
+                  const on = whose === tab.key;
+                  const count =
+                    tab.key === "ours" ? oursOnFarm : tab.key === "customers" ? theirsOnFarm : head;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setWhose(tab.key);
+                        // A class picked on one side may not exist on the other.
+                        setFilters({ ...filters, cattleClass: "" });
+                      }}
+                      className={segmentClass(on)}
+                    >
+                      {tab.label}
+                      <span className="gf-numeric text-xs">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <ViewToggle
+              label="Show the herd as"
+              choices={LAYOUTS}
+              value={layout}
+              onPick={setLayout}
+              className="hidden md:flex"
+            />
+          </div>
+        </div>
       </div>
 
       {unsexed === 0 ? null : <p className="text-sm text-muted">{unsexed} with no sex recorded</p>}

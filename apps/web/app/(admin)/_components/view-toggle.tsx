@@ -1,16 +1,14 @@
+import { SEGMENT_TRACK_CLASS, segmentClass } from "@galaxy-farm/ui";
+
 /**
  * A short row of choices where one is on: whose cattle, or tags against a
- * list (look K3). The one that is on is tinted, not filled, so a page keeps
- * one navy thing, which is where it is.
+ * list (look K3).
+ *
+ * Drawn with the app's one segmented control (`SEGMENT_TRACK_CLASS`), the same
+ * as the in-page tabs and the settings choices: a switch inside a page looks
+ * one way everywhere, and never like the section strip, which goes to another
+ * page (audit, 2026-12-14: four sub-navigation looks became one per level).
  */
-
-export const segmentClass = (on: boolean, display = "inline-flex") =>
-  [
-    display,
-    "min-h-target items-center justify-center gap-2 rounded-density px-3 text-sm",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
-    on ? "bg-action/15 font-semibold text-action" : "font-medium text-muted hover:text-ink",
-  ].join(" ");
 
 export interface ViewChoice<Key extends string> {
   readonly key: Key;
@@ -35,28 +33,24 @@ export function ViewToggle<Key extends string>({
   readonly className: string;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={`shrink-0 gap-1 rounded-density border border-rule bg-panel p-1 ${className}`}
-    >
-      {choices.map((choice) => (
-        <button
-          key={choice.key}
-          type="button"
-          aria-pressed={value === choice.key}
-          onClick={() => onPick(choice.key)}
-          // Its own display class, not `hidden` beside `inline-flex`: of those two the later one in the stylesheet wins.
-          className={segmentClass(
-            value === choice.key,
-            choice.wideOnly === true && value !== choice.key
-              ? "hidden md:inline-flex"
-              : "inline-flex",
-          )}
-        >
-          {choice.label}
-        </button>
-      ))}
+    // The wrapper takes the show/hide classes, so they never meet the track's
+    // own `flex` on one element, where the later rule in the stylesheet wins.
+    <div className={`shrink-0 ${className}`}>
+      <div role="group" aria-label={label} className={SEGMENT_TRACK_CLASS}>
+        {choices.map((choice) => (
+          <button
+            key={choice.key}
+            type="button"
+            aria-pressed={value === choice.key}
+            onClick={() => onPick(choice.key)}
+            className={`${segmentClass(value === choice.key)} ${
+              choice.wideOnly === true && value !== choice.key ? "max-md:hidden" : ""
+            }`}
+          >
+            {choice.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
