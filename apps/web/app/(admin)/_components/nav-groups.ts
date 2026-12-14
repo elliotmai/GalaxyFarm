@@ -205,7 +205,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/cattle/catalog", label: "Breed registry" },
     // Cattle we might buy, kept beside Selling so it never reads as a mating
     // candidate (Eli, 2026-12-03).
-    { href: "/admin/cattle/candidates", label: "Buying" },
+    { href: "/admin/cattle/candidates", label: "To buy" },
     { href: "/admin/cattle/health", label: "Health" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
@@ -227,7 +227,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/horses/feeding", label: "Feeding" },
     { href: "/admin/horses/breeding", label: "Breeding" },
     { href: "/admin/horses/roadmap", label: "Goals" },
-    { href: "/admin/horses/candidates", label: "Buying" },
+    { href: "/admin/horses/candidates", label: "To buy" },
   ],
   "/admin/chickens/flock": [
     { href: "/admin/chickens/flock", label: "Chickens" },
@@ -261,7 +261,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/equipment": [
     { href: "/admin/equipment", label: "Fleet", owns: ["/admin/equipment/"] },
     { href: "/admin/equipment/roadmap", label: "Goals" },
-    { href: "/admin/equipment/candidates", label: "Buying" },
+    { href: "/admin/equipment/candidates", label: "To buy" },
   ],
   // The garden's sections, in the order a Saturday uses them: today's jobs,
   // the beds and what is in them, the seed box, the pantry, then the drawing.
@@ -284,7 +284,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/settings/notifications", label: "Notifications" },
     { href: "/admin/settings/watch", label: "Watch list" },
     { href: "/admin/settings/display", label: "Display" },
-    { href: "/admin/housesitter", label: "Sitter" },
+    { href: "/admin/housesitter", label: "Sitter guide" },
     { href: "/admin/settings/trash", label: "Trash" },
   ],
 };

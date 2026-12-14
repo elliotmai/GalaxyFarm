@@ -1344,7 +1344,7 @@ export function HerdScreen({
           key={editing?.id ?? "new"}
           placement="side"
           title={editing === undefined ? "Add animal" : `Edit ${label(editing)}`}
-          description="Tag or name is enough to start. Everything else can be filled in later."
+          description="A tag or name, a color and a pen are enough to start. Everything else can wait."
           onClose={() => setDraft(undefined)}
           footer={
             <>
