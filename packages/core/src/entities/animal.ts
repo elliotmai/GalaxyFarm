@@ -354,7 +354,7 @@ export function ageInDays(animal: Pick<Animal, "dob">, now: Date): number | unde
  * so a value at exactly UTC midnight is read as the UTC day and anything else
  * as the local day: right in every zone for both.
  */
-function birthDay(value: Date): number {
+export function birthDay(value: Date): number {
   const dob = new Date(value);
   const dateOnly =
     dob.getUTCHours() === 0 &&
