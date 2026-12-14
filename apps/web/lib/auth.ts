@@ -1,13 +1,15 @@
+import { eq } from "drizzle-orm";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
 import { systemClock, type Actor } from "@galaxy-farm/core";
 import { signIn as verifyCredentials } from "@galaxy-farm/infra-auth";
+import { users } from "@galaxy-farm/infra-db";
 
 import { reviveActor } from "@/lib/actor";
 import { authConfig } from "@/lib/auth.config";
 import { authenticateBreeder } from "@/lib/breeder-store";
-import { credentialStore } from "@/lib/credential-store";
+import { credentialStore, database, userFromRow } from "@/lib/credential-store";
 import { authenticateDevice } from "@/lib/device-store";
 import { hiveSignIn } from "@/lib/hive-sign-in";
 
@@ -150,5 +152,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
  */
 export async function currentActor(): Promise<Actor | undefined> {
   const session = await auth();
-  return session?.actor === undefined ? undefined : reviveActor(session.actor);
+  if (session?.actor === undefined) return undefined;
+  return recheckPerson(reviveActor(session.actor));
+}
+
+/**
+ * A person's sign-in lasts as long as the cookie, so who they are is looked up
+ * again here: a person switched off or deleted since they signed in is refused,
+ * and a changed role or sitter window takes effect on the next request instead
+ * of in ten years. Kiosks and breeder links already re-check their own row.
+ *
+ * Fails open: a row that cannot be read keeps the signed-in actor, since a
+ * database hiccup should not sign the whole farm out mid-chore. A person with
+ * no row at all (a household pass) is left as signed in.
+ */
+async function recheckPerson(actor: Actor): Promise<Actor | undefined> {
+  if (actor.deviceId !== undefined || actor.breederLinkId !== undefined) return actor;
+  try {
+    const [row] = await database().select().from(users).where(eq(users.id, actor.id)).limit(1);
+    if (row === undefined) return actor;
+    const user = userFromRow(row);
+    if (!user.active || user.deletedAt !== undefined) return undefined;
+    const { accessWindow: _old, ...rest } = actor;
+    return {
+      ...rest,
+      role: user.role,
+      ...(user.accessFrom !== undefined && user.accessTo !== undefined
+        ? { accessWindow: { from: user.accessFrom, to: user.accessTo } }
+        : {}),
+    };
+  } catch {
+    return actor;
+  }
 }

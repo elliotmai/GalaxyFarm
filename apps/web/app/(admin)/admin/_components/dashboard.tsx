@@ -955,7 +955,7 @@ function hayNeed(projection: HayProjection): Need | undefined {
     kind: status.level === "out" ? "overdue" : "due",
     icon: Package,
     title: status.title,
-    line: status.line,
+    line: status.note === undefined ? status.line : `${status.note} · ${status.line}`,
     action: "Feed",
     href: "/admin/feed",
   };

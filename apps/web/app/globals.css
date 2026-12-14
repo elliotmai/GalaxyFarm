@@ -75,7 +75,6 @@
   --color-ok-tint: var(--gf-ok-tint);
   --color-info: var(--gf-info);
   --color-info-tint: var(--gf-info-tint);
-  --color-brass: #c9a24b;
 
   /*
    * The families resolve per density, so a heading is a text serif on a

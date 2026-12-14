@@ -24,11 +24,6 @@ export const palette = {
   navy: "#1B3A5C",
   /** Its counterpart after dark — lifted until it reads on a near-black ground. */
   navyNight: "#8FB3D9",
-  /**
-   * Held in reserve for wins — show results, milestones. Still unused, and it
-   * cannot carry text: #C9A24B is 2.0:1 on white. It is a fill or a rule.
-   */
-  brass: "#C9A24B",
 } as const;
 
 /**
@@ -254,7 +249,6 @@ const semanticColors = {
   "ok-tint": "var(--gf-ok-tint)",
   info: "var(--gf-info)",
   "info-tint": "var(--gf-info-tint)",
-  brass: palette.brass,
 };
 
 const preset = {

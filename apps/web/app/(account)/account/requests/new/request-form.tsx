@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button, Callout, TextArea, TextInput } from "@galaxy-farm/ui";
 
@@ -55,6 +55,12 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // The form opens with a kind, a service and one head filled in, so a first
+  // tap on Send used to send a breeding request nobody had decided on. The
+  // first tap now shows what would be sent; the second sends it.
+  const [checking, setChecking] = useState(false);
+  // Any change after the summary was shown puts the form back to its first step.
+  useEffect(() => setChecking(false), [kind, service, head, when, notes]);
   // Set once the farm has the request: the form gives way to a confirmation here,
   // so a send is never left looking as if it did nothing.
   const [sent, setSent] = useState<{ readonly kind: ServiceKind } | undefined>();
@@ -70,6 +76,10 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
     }
     if (kind === "other" && notes.trim() === "") {
       setError("Say what you need in the note.");
+      return;
+    }
+    if (!checking) {
+      setChecking(true);
       return;
     }
     saving.current = true;
@@ -222,10 +232,25 @@ export function RequestForm({ initialKind }: { readonly initialKind: ServiceKind
           {error}
         </p>
       )}
-      <div>
+      {checking ? (
+        <p
+          role="status"
+          className="rounded-lg border border-rule bg-raised p-3 text-density text-ink"
+        >
+          You are asking for {SERVICE_LABELS[kind].toLowerCase()}, {head} head
+          {kind === "breeding" ? `, ${REQUEST_SERVICE_LABELS[service].toLowerCase()}` : ""}. Send
+          it?
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" variant="primary" busy={busy}>
-          {busy ? "Sending…" : "Send request"}
+          {busy ? "Sending…" : checking ? "Yes, send it" : "Review request"}
         </Button>
+        {checking && !busy ? (
+          <Button type="button" variant="secondary" onClick={() => setChecking(false)}>
+            Change something
+          </Button>
+        ) : null}
       </div>
     </form>
   );

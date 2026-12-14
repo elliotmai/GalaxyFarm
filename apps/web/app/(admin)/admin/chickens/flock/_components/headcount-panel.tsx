@@ -218,6 +218,9 @@ export function RecordChange({
   const [draft, setDraft] = useState<Draft>(() => blank(focusedFlockId ?? live[0]?.id ?? ""));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // "died" is only the blank form's placeholder value: until someone picks a
+  // reason, Save refuses, so one stray tap cannot record a death.
+  const [reasonChosen, setReasonChosen] = useState(false);
   const formId = useId();
 
   /**
@@ -248,6 +251,10 @@ export function RecordChange({
       return;
     }
 
+    if (!reasonChosen) {
+      setErrors({ reason: "Pick what happened" });
+      return;
+    }
     const entry = fields({ ...draft, flockId: chosen });
     if (entry.reason === "moved" && entry.toFlockId === undefined) {
       setErrors({ toFlockId: "Pick the flock they went to" });
@@ -348,13 +355,15 @@ export function RecordChange({
           />
           <Select
             label="What happened"
-            value={draft.reason}
-            hint={REASON_HINT[draft.reason]}
-            options={REASON_OPTIONS}
+            value={reasonChosen ? draft.reason : ""}
+            hint={reasonChosen ? REASON_HINT[draft.reason] : undefined}
+            options={[{ value: "", label: "Pick one" }, ...REASON_OPTIONS]}
             error={errors["reason"]}
-            onChange={(event) =>
-              setDraft({ ...draft, reason: event.target.value as AdjustmentReason })
-            }
+            onChange={(event) => {
+              if (event.target.value === "") return;
+              setReasonChosen(true);
+              setDraft({ ...draft, reason: event.target.value as AdjustmentReason });
+            }}
           />
           {draft.reason === "moved" ? (
             <Select

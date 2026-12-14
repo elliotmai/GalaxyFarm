@@ -54,6 +54,7 @@ export async function removePurgedPhotos(
     const key = keys.get(entry.patch.recordId);
     if (key === undefined || !done.has(entry.id) || entry.operation !== "purge") continue;
     try {
+      // crud-guard: allow-unconfirmed — removes the file of a photo whose delete-for-good was already confirmed
       await storage.delete(key);
     } catch (error) {
       console.error("[photos:purge] could not delete a photo file", error);
