@@ -41,4 +41,13 @@ describe("signUp", () => {
     expect(sent.ask.kind).toBe("boarding");
     expect(sent.ask.service).toBeUndefined();
   });
+
+  it("keeps the state their cattle are in, and drops one that is not a state", async () => {
+    await signUp({ ...FORM, kind: "breeding", state: "OK" });
+    await signUp({ ...FORM, kind: "breeding", state: "Narnia" });
+    await signUp({ ...FORM, kind: "breeding" });
+    expect(signUpCustomer.mock.calls.map((call) => (call[0] as { state?: string }).state)).toEqual(
+      ["OK", undefined, undefined],
+    );
+  });
 });

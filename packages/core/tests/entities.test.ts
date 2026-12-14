@@ -424,6 +424,11 @@ describe("Contact", () => {
     ).toBe(false);
   });
 
+  it("keeps the state their cattle come from by postal code, and refuses anything else", () => {
+    expect(contactSchema.safeParse({ ...valid, state: "OK" }).success).toBe(true);
+    expect(contactSchema.safeParse({ ...valid, state: "Oklahoma" }).success).toBe(false);
+  });
+
   it("filters the emergency subset that populates the housesitter guide", () => {
     const other = { ...valid, id: nextId(), tags: ["feed_vendor" as const] };
 

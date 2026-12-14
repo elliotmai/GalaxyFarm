@@ -1774,6 +1774,8 @@ export const contacts = pgTable(
     phones: jsonb("phones").$type<{ label: string; number: string }[]>().notNull().default([]),
     emails: jsonb("emails").$type<{ label: string; address: string }[]>().notNull().default([]),
     address: text("address"),
+    /** The state their cattle come from, by postal code (0084). */
+    state: text("state"),
     notes: text("notes"),
   },
   baseIndexes("contacts"),

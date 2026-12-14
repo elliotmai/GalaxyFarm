@@ -2,8 +2,16 @@
 
 import { X } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, Checkbox, TextArea, TextInput } from "@galaxy-farm/ui";
-import { CONTACT_TAGS, fullName, type Contact, type ContactTag } from "@galaxy-farm/core";
+import { Button, Checkbox, Select, TextArea, TextInput } from "@galaxy-farm/ui";
+import {
+  CONTACT_TAGS,
+  fullName,
+  stateFrom,
+  type Contact,
+  type ContactTag,
+} from "@galaxy-farm/core";
+
+import { STATE_OPTIONS } from "@/lib/state-options";
 
 /**
  * The one form, used to add and to correct (spec §4.5 clause 1).
@@ -48,6 +56,8 @@ export interface ContactDraft {
   readonly phones: readonly LabeledValue[];
   readonly emails: readonly LabeledValue[];
   readonly address: string;
+  /** Postal code, or "" for not said. */
+  readonly state: string;
   readonly notes: string;
   readonly doNotBook: boolean;
 }
@@ -60,6 +70,7 @@ export const BLANK_CONTACT: ContactDraft = {
   phones: [{ label: "Cell", value: "" }],
   emails: [],
   address: "",
+  state: "",
   notes: "",
   doNotBook: false,
 };
@@ -90,6 +101,7 @@ export function draftFrom(contact: Contact): ContactDraft {
     phones: contact.phones.map((phone) => ({ label: phone.label, value: phone.number })),
     emails: contact.emails.map((email) => ({ label: email.label, value: email.address })),
     address: contact.address ?? "",
+    state: contact.state ?? "",
     notes: contact.notes ?? "",
     doNotBook: contact.doNotBook === true,
   };
@@ -124,6 +136,7 @@ export function contactFields(draft: ContactDraft) {
       .filter((email) => email.value.trim() !== "")
       .map((email) => ({ label: email.label.trim(), address: email.value.trim() })),
     address: text(draft.address),
+    state: stateFrom(draft.state),
     notes: text(draft.notes),
     doNotBook: draft.doNotBook ? true : undefined,
   };
@@ -194,6 +207,17 @@ export function ContactForm({
         value={draft.address}
         error={errors["address"]}
         onChange={(event) => onChange({ ...draft, address: event.target.value })}
+      />
+
+      <Select
+        label="State their cattle come from"
+        hint="A customer from another state is told what the trip here needs when they drop off."
+        value={draft.state}
+        error={errors["state"]}
+        onChange={(event) => onChange({ ...draft, state: event.target.value })}
+        placeholder="Not set"
+        placeholderChoosable
+        options={STATE_OPTIONS}
       />
 
       <TextArea
