@@ -51,16 +51,17 @@ test.describe("kit", () => {
     await page.getByRole("link", { name: "Gooseneck trailer" }).click();
     await expect(page.getByRole("heading", { name: "Gooseneck trailer" })).toBeVisible();
 
+    await page.getByRole("button", { name: "Meters", exact: true }).click();
     await page.getByRole("button", { name: "Read meter" }).click();
     const reading = page.getByRole("dialog");
     await reading.getByLabel("Meter", { exact: true }).selectOption("miles");
     await reading.getByLabel("Reading").fill("40000");
     await reading.getByRole("button", { name: "Record reading" }).click();
-    await expect(page.getByText("40,000 miles")).toBeVisible();
+    await expect(page.getByText("40,000 miles").first()).toBeVisible();
 
     // A rule the meter has already blown past: 40,000 miles against a 10,000
     // mile interval that has never been done.
-    await page.getByRole("tab", { name: "Maintenance" }).click();
+    await page.getByRole("button", { name: "Maintenance", exact: true }).click();
     await page.getByRole("button", { name: "Add rule" }).click();
     const rule = page.getByRole("dialog");
     await rule.getByLabel("Job").fill("Repack wheel bearings");
@@ -68,12 +69,12 @@ test.describe("kit", () => {
     await rule.getByRole("button", { name: "Add rule" }).click();
 
     // The trigger that fired is named, not just the fact that one did.
-    const overdue = page.getByText("Overdue: Repack wheel bearings (on miles)");
+    const overdue = page.getByText("Overdue by 30,000 miles");
     await expect(overdue).toBeVisible();
 
     // Recording it carries the meter across, and the next interval counts from
     // there — so the rule stops asking.
-    await page.getByRole("button", { name: "Record it" }).click();
+    await page.getByRole("button", { name: /^Record Repack wheel bearings/ }).click();
     const service = page.getByRole("dialog");
     await expect(service.getByLabel("Job")).toHaveValue("Repack wheel bearings");
     await service.getByLabel("Cost ($)").fill("180");
