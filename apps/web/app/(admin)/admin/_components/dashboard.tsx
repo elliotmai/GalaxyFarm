@@ -1118,6 +1118,13 @@ function WeekStrip({ week, left }: { readonly week: readonly WeekDay[]; readonly
           );
         })}
       </ol>
+      {/* The dots read as decoration without this (audit 2026-12-14). */}
+      <p className="m-0 mt-1 flex items-center gap-1.5 text-xs text-muted">
+        <span aria-hidden className="flex items-center gap-0.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+        </span>
+        A dot for each thing that day, three for three or more. Tap a day to go to it.
+      </p>
     </nav>
   );
 }

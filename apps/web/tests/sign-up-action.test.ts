@@ -46,8 +46,10 @@ describe("signUp", () => {
     await signUp({ ...FORM, kind: "breeding", state: "OK" });
     await signUp({ ...FORM, kind: "breeding", state: "Narnia" });
     await signUp({ ...FORM, kind: "breeding" });
-    expect(signUpCustomer.mock.calls.map((call) => (call[0] as { state?: string }).state)).toEqual(
-      ["OK", undefined, undefined],
-    );
+    expect(signUpCustomer.mock.calls.map((call) => (call[0] as { state?: string }).state)).toEqual([
+      "OK",
+      undefined,
+      undefined,
+    ]);
   });
 });

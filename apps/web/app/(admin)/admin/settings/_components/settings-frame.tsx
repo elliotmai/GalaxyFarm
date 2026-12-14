@@ -25,7 +25,9 @@ export function SettingsFrame({
     <AfterMount>
       <PageBody>
         <PageHeader title={title} />
-        <div className="flex flex-col gap-density pt-density">{children}</div>
+        {/* A reading width: a farm name or an address box stretched across a
+            laptop (1,060px) is hard to scan and looks unfinished (audit). */}
+        <div className="flex max-w-3xl flex-col gap-density pt-density">{children}</div>
       </PageBody>
     </AfterMount>
   );
