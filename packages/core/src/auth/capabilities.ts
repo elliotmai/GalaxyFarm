@@ -115,14 +115,14 @@ const GRANTS: Readonly<Record<Role, readonly Capability[]>> = {
   // the chores they were asked to do.
   housesitter: ["care.read", "chores.complete"],
 
-  // A paired barn screen records everything a person can, deletes included
+  // A paired barn screen records everything a member can, deletes included
   // (the owner, 2026-12-14: "all kiosk without login, no pin entry", and
   // "everything, deletes too"). Every delete asks first and can be undone,
   // as it does for a person. What it is not given decides who gets in or what
-  // the farm is, not what happened today: purge, people, devices, money,
-  // branding, linked apps and settings stay with someone signed in. A screen
-  // locked to one board is held to that board in `/api/sync/push` and the
-  // farm app's layout, since a lock is a device setting the role cannot see.
+  // the farm is, not what happened today: purge, people, devices, branding,
+  // linked apps and the farm's own settings (`properties`, below) stay with
+  // someone signed in. A screen locked to one board keeps only that board's
+  // taps: see `boardLocked` on the actor.
   kiosk: [
     "records.read",
     "care.read",
@@ -151,9 +151,20 @@ export interface Actor {
   readonly accessWindow?: { readonly from: Date; readonly to: Date };
   /** Set for `kiosk`: which device, so a lost screen can be revoked by id. */
   readonly deviceId?: string;
+  /**
+   * Set for a `kiosk` whose device is locked to one board, or whose device
+   * could not be looked up: it keeps the boards' own taps (chores, eggs,
+   * moves, meters, breeding) and loses the general `records.write` and
+   * `records.delete`. Read from the device row on each request, never from
+   * the session, since the lock is changed in Settings after pairing.
+   */
+  readonly boardLocked?: boolean;
   /** Set for `breeder`: which link, so it can be revoked by id. */
   readonly breederLinkId?: string;
 }
+
+/** What a screen locked to one board cannot do, whatever its role grants. */
+const LOCKED_SCREEN_LOSES: readonly Capability[] = ["records.write", "records.delete"];
 
 export function capabilitiesOf(role: Role): readonly Capability[] {
   return GRANTS[role];
@@ -174,6 +185,10 @@ export function capabilitiesOf(role: Role): readonly Capability[] {
  */
 export const ENTITY_WRITE_CAPABILITY: Readonly<Record<string, Capability>> = {
   brandingConfigs: "branding.manage",
+  // The farm's own row: its name, place, time zone, calving-watch alerts,
+  // safety labels and frost dates. A member tunes these; a barn screen that
+  // records everything does not (security review, 2026-12-14).
+  properties: "settings.manage",
 };
 
 /** What it takes to write this entity. */
@@ -202,6 +217,7 @@ export function canWriteEntity(actor: Actor, entity: string, now: Date): boolean
  */
 export function can(actor: Actor, capability: Capability, now: Date): boolean {
   if (!isWithinAccessWindow(actor, now)) return false;
+  if (actor.boardLocked === true && LOCKED_SCREEN_LOSES.includes(capability)) return false;
   return GRANTS[actor.role].includes(capability);
 }
 

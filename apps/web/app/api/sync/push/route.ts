@@ -8,14 +8,11 @@ import {
   systemClock,
   type OutboxEntry,
   type PushRejection,
-  type Ulid,
 } from "@galaxy-farm/core";
 
 import { syncErrorResponse } from "@/lib/api-errors";
 import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
-import { findDevice } from "@/lib/device-store";
-import { kioskBoardFor } from "@/lib/kiosk-boards";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { refuseWithdrawnDeliveries } from "@/lib/delivery-guard";
@@ -48,14 +45,14 @@ export async function POST(request: Request) {
 
   // §4.3: housesitters, customers and breeders do not push. Their few writes
   // go through use cases that check their own capability. A paired barn
-  // screen does (the owner, 2026-12-14: it records everything a person can),
-  // unless it is locked to one board: a lock is a device setting the role
-  // cannot see, and that board's writes have their own server actions. A
-  // screen that cannot be looked up is refused rather than let through.
+  // screen does (the owner, 2026-12-14: it records everything a member can),
+  // unless it is locked to one board, or could not be looked up just now
+  // (`boardLocked`, from `currentActor`): that board's taps have their own
+  // server actions, and the outbox keeps the work for the next try.
   if (actor.role !== "owner" && actor.role !== "member" && actor.role !== "kiosk") {
     return NextResponse.json({ error: "Not permitted to sync" }, { status: 403 });
   }
-  if (actor.role === "kiosk" && !(await unlockedScreen(actor.deviceId))) {
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
     return NextResponse.json(
       { error: "This screen is locked to one board, so it records only that board" },
       { status: 403 },
@@ -124,16 +121,5 @@ export async function POST(request: Request) {
     // A push that fails silently is the expensive one: the outbox keeps the
     // work, but nobody is told it is not leaving the device.
     return syncErrorResponse(error, "push");
-  }
-}
-
-/** A paired screen that is still there and not locked to one board. */
-async function unlockedScreen(deviceId: string | undefined): Promise<boolean> {
-  if (deviceId === undefined) return false;
-  try {
-    const device = await findDevice(deviceId as Ulid);
-    return device !== undefined && kioskBoardFor(device.lockedToBoard) === undefined;
-  } catch {
-    return false;
   }
 }

@@ -101,6 +101,23 @@ describe("the grant table", () => {
     }
   });
 
+  it("keeps a locked screen to its board's own taps", () => {
+    const locked = actor("kiosk", { deviceId: "office-01", boardLocked: true });
+
+    expect(can(locked, "breeding.log", NOW)).toBe(true);
+    expect(can(locked, "eggs.log", NOW)).toBe(true);
+    expect(can(locked, "records.read", NOW)).toBe(true);
+    expect(can(locked, "records.write", NOW)).toBe(false);
+    expect(can(locked, "records.delete", NOW)).toBe(false);
+  });
+
+  it("leaves the farm's own settings row to settings.manage", () => {
+    const kiosk = actor("kiosk", { deviceId: "barn-01" });
+    expect(canWriteEntity(kiosk, "properties", NOW)).toBe(false);
+    expect(canWriteEntity(kiosk, "animals", NOW)).toBe(true);
+    expect(canWriteEntity(actor("member"), "properties", NOW)).toBe(true);
+  });
+
   it("grants no capability nobody declared", () => {
     // A typo in a grant would otherwise be a silently-missing permission.
     for (const role of ROLES) {

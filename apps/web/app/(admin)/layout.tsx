@@ -19,10 +19,7 @@ import { OpenInAppHint } from "@/app/_components/open-in-app-hint";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
 import { currentActor } from "@/lib/auth";
-import { withDeadline } from "@/lib/deadline";
-import { findDevice } from "@/lib/device-store";
-import { kioskBoardFor } from "@/lib/kiosk-boards";
-import { FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
+import { FALLBACK_FARM_NAME } from "@galaxy-farm/core";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { RoutePendingBar } from "@/app/(admin)/_components/route-pending-bar";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
@@ -51,15 +48,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
   // A paired barn screen opens the farm app (the owner, 2026-12-14), unless it
-  // is locked to one board: then it goes back to that board. A screen that
-  // cannot be looked up goes back too, since an unlocked one loses only a tap.
-  if (actor.role === "kiosk") {
-    const unlocked =
-      actor.deviceId !== undefined &&
-      (await withDeadline(findDevice(actor.deviceId as Ulid), "the kiosk device")
-        .then((device) => device !== undefined && kioskBoardFor(device.lockedToBoard) === undefined)
-        .catch(() => false));
-    if (!unlocked) redirect("/kiosk");
+  // is locked to one board, or could not be looked up just now: then it goes
+  // back to its boards (`boardLocked`, from `currentActor`).
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
+    redirect("/kiosk");
   }
 
   // Farm name is a BrandingConfig value (§5.1), edited in Settings and stored

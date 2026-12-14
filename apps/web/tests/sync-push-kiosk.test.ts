@@ -2,16 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * A paired barn screen pushes what it records in the farm app (the owner,
- * 2026-12-14: it records everything a person can, deletes too). A screen
- * locked to one board does not, and neither does a sitter. Made-up ids.
+ * 2026-12-14: it records everything a member can, deletes too). A screen
+ * locked to one board does not, nor one that could not be looked up, nor a
+ * sitter; and the farm's own settings row stays with someone signed in.
+ * `currentActor` reads the lock from the device row (`boardLocked`). Made-up ids.
  */
 
 const DEVICE = "01ARZ3NDEKTSV4RRFFQ69G5DV1";
 
 const state = vi.hoisted(() => ({
   role: "kiosk" as string,
-  locked: undefined as string | undefined,
-  missing: false,
+  boardLocked: false,
   applied: [] as unknown[],
 }));
 
@@ -21,18 +22,8 @@ vi.mock("@/lib/auth", () => ({
     role: state.role,
     propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1",
     ...(state.role === "kiosk" ? { deviceId: "01ARZ3NDEKTSV4RRFFQ69G5DV1" } : {}),
+    ...(state.boardLocked ? { boardLocked: true } : {}),
   }),
-}));
-vi.mock("@/lib/device-store", () => ({
-  findDevice: async () =>
-    state.missing
-      ? undefined
-      : {
-          id: "01ARZ3NDEKTSV4RRFFQ69G5DV1",
-          propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1",
-          name: "Barn tablet",
-          ...(state.locked === undefined ? {} : { lockedToBoard: state.locked }),
-        },
 }));
 vi.mock("@/lib/credential-store", () => ({ database: () => ({}) }));
 vi.mock("@/lib/change-stamp", () => ({
@@ -44,12 +35,12 @@ vi.mock("@/lib/change-stamp", () => ({
 
 const { POST } = await import("../app/api/sync/push/route.js");
 
-function entry(id: string, operation: "update" | "purge") {
+function entry(id: string, operation: "update" | "purge", entity = "animals") {
   return {
     id,
     operation,
     patch: {
-      entity: "animals",
+      entity,
       recordId: "01ARZ3NDEKTSV4RRFFQ69G5FA1",
       changes:
         operation === "update"
@@ -80,8 +71,7 @@ async function push(entries: readonly unknown[]) {
 
 beforeEach(() => {
   state.role = "kiosk";
-  state.locked = undefined;
-  state.missing = false;
+  state.boardLocked = false;
   state.applied = [];
 });
 
@@ -99,16 +89,20 @@ describe("a barn screen's push", () => {
     expect(state.applied).toHaveLength(0);
   });
 
-  it("refuses a screen locked to one board", async () => {
-    state.locked = "eggs";
-    const response = await push([entry("01ARZ3NDEKTSV4RRFFQ69G5PE3", "update")]);
-    expect(response.status).toBe(403);
+  it("leaves the farm's own settings to someone signed in", async () => {
+    const response = await push([entry("01ARZ3NDEKTSV4RRFFQ69G5PE6", "update", "properties")]);
+    const body = (await response.json()) as { rejected: { reason: string }[] };
+    expect(body.rejected[0]?.reason).toMatch(/settings\.manage/);
     expect(state.applied).toHaveLength(0);
+
+    state.role = "member";
+    await push([entry("01ARZ3NDEKTSV4RRFFQ69G5PE7", "update", "properties")]);
+    expect(state.applied).toHaveLength(1);
   });
 
-  it("refuses a screen it cannot find", async () => {
-    state.missing = true;
-    const response = await push([entry("01ARZ3NDEKTSV4RRFFQ69G5PE4", "update")]);
+  it("refuses a screen locked to one board, or not looked up just now", async () => {
+    state.boardLocked = true;
+    const response = await push([entry("01ARZ3NDEKTSV4RRFFQ69G5PE3", "update")]);
     expect(response.status).toBe(403);
     expect(state.applied).toHaveLength(0);
   });

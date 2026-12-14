@@ -17,7 +17,8 @@ import {
 import { authConfig } from "@/lib/auth.config";
 import { authenticateBreeder } from "@/lib/breeder-store";
 import { credentialStore, database, userFromRow } from "@/lib/credential-store";
-import { authenticateDevice, isDeviceLive } from "@/lib/device-store";
+import { authenticateDevice, findDevice, isDeleted, isRevoked } from "@/lib/device-store";
+import { kioskBoardFor } from "@/lib/kiosk-boards";
 import { hiveSignIn } from "@/lib/hive-sign-in";
 
 /**
@@ -215,36 +216,51 @@ const RECHECKED = new Map<
 >();
 
 /**
- * A paired screen records everything a person can (the owner, 2026-12-14), so
+ * A paired screen records everything a member can (the owner, 2026-12-14), so
  * a screen unpaired or deleted in Settings is refused here, on every page,
  * server action and route, and not only on the kiosk's own writes and the
- * pull. The same short hold and the same failing open as a person's: a slow
- * database must not unpair the barn mid-chore.
+ * pull. A screen locked to one board comes back `boardLocked`, which keeps
+ * its board's taps and takes away the general writes, wherever they are asked
+ * for. Held briefly like a person's look-up. A device that cannot be read in
+ * time stays signed in, so a slow database does not unpair the barn, but
+ * `boardLocked` until it can be read: the wider writes wait for the answer.
  */
 async function recheckDevice(actor: Actor, deviceId: string): Promise<Actor | undefined> {
   const now = Date.now();
   const held = DEVICES_RECHECKED.get(deviceId);
-  const live =
-    held !== undefined && held.until > now ? held.live : await readDeviceLive(actor, deviceId);
+  const standing =
+    held !== undefined && held.until > now ? held.standing : await readDevice(actor, deviceId);
   if (held === undefined || held.until <= now) {
-    DEVICES_RECHECKED.set(deviceId, { until: now + RECHECK_TTL_MS, live });
+    DEVICES_RECHECKED.set(deviceId, { until: now + RECHECK_TTL_MS, standing });
   }
-  return live === false ? undefined : actor;
+  if (standing === "gone") return undefined;
+  return standing === "open" ? actor : { ...actor, boardLocked: true };
 }
 
-const DEVICES_RECHECKED = new Map<string, { until: number; live: boolean | "unknown" }>();
+/** "open" for a live unlocked screen, "locked" for a locked or unreadable one, "gone" when unpaired. */
+type DeviceStanding = "open" | "locked" | "gone";
 
-/** Whether the screen is still paired; "unknown" when it cannot be read in time. */
-async function readDeviceLive(actor: Actor, deviceId: string): Promise<boolean | "unknown"> {
+const DEVICES_RECHECKED = new Map<string, { until: number; standing: DeviceStanding }>();
+
+async function readDevice(actor: Actor, deviceId: string): Promise<DeviceStanding> {
   try {
-    return await Promise.race([
-      isDeviceLive(deviceId as Ulid, actor.propertyId),
+    const device = await Promise.race([
+      findDevice(deviceId as Ulid),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("recheck timed out")), RECHECK_TIMEOUT_MS),
       ),
     ]);
+    if (
+      device === undefined ||
+      device.propertyId !== actor.propertyId ||
+      isRevoked(device) ||
+      isDeleted(device)
+    ) {
+      return "gone";
+    }
+    return kioskBoardFor(device.lockedToBoard) === undefined ? "open" : "locked";
   } catch {
-    return "unknown";
+    return "locked";
   }
 }
 

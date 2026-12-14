@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import type { Actor } from "@galaxy-farm/core";
+import { can, type Actor } from "@galaxy-farm/core";
 
 import { currentActor } from "@/lib/auth";
 
@@ -17,7 +17,9 @@ export async function storageWriter(): Promise<Actor | NextResponse> {
   const actor = await currentActor();
   if (actor === undefined) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  if (actor.role !== "owner" && actor.role !== "member" && actor.role !== "kiosk") {
+  // Whoever may write records: owner, member, and an unlocked paired screen
+  // (a locked one comes back without it, see `boardLocked`).
+  if (!can(actor, "records.write", new Date())) {
     return NextResponse.json({ error: "Not permitted to upload" }, { status: 403 });
   }
 
