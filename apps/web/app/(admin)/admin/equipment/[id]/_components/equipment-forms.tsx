@@ -525,7 +525,9 @@ export function ServiceForm({
           took.written.length === 0
             ? undefined
             : `${took.written.length} part${took.written.length === 1 ? "" : "s"} off the shelf`,
-          took.failed.length === 0 ? undefined : `${took.failed.join(", ")} did not come off the shelf, record it on Supplies`,
+          took.failed.length === 0
+            ? undefined
+            : `${took.failed.join(", ")} did not come off the shelf, record it on Supplies`,
         ]
           .filter(Boolean)
           .join(", "),
@@ -864,7 +866,9 @@ function fixerOptions(contacts: readonly Contact[], picked: string) {
   return contacts
     .filter(
       (contact) =>
-        contact.tags.includes("mechanic") || contact.tags.includes("dealer") || contact.id === picked,
+        contact.tags.includes("mechanic") ||
+        contact.tags.includes("dealer") ||
+        contact.id === picked,
     )
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((contact) => ({ value: contact.id, label: contact.name }));
@@ -985,7 +989,8 @@ export function RepairForm({
         if (moved.ok && change.status === "down") message = `${machine.name} is down`;
         if (moved.ok && change.status === "in_service")
           message = `${machine.name} is back in service`;
-        if (!moved.ok) message = `Repair saved, but ${machine.name}'s status did not change. Set it on the machine.`;
+        if (!moved.ok)
+          message = `Repair saved, but ${machine.name}'s status did not change. Set it on the machine.`;
       }
 
       show({ message, tone: message.startsWith("Repair saved, but") ? "danger" : "success" });
@@ -1011,7 +1016,9 @@ export function RepairForm({
       {...(editing === undefined && !fixing
         ? { description: "Leave the fixed day blank while it is still broken." }
         : {})}
-      submitLabel={editing === undefined ? (fixing ? "Back in service" : "Record breakdown") : "Save repair"}
+      submitLabel={
+        editing === undefined ? (fixing ? "Back in service" : "Record breakdown") : "Save repair"
+      }
       busy={busy}
       error={error}
       onSubmit={(event) => void submit(event)}
@@ -1162,9 +1169,7 @@ export function CheckForm({
         performedOn: on,
         doneBy: name,
         notes:
-          problems.length === 0
-            ? `All ${items.length} OK`
-            : `Problem with ${problems.join(", ")}`,
+          problems.length === 0 ? `All ${items.length} OK` : `Problem with ${problems.join(", ")}`,
       } as never);
       if (!check.ok) {
         setError(errorMessage(check.error));
@@ -1212,7 +1217,9 @@ export function CheckForm({
                 `${written} problem${written === 1 ? "" : "s"} written as repairs`,
                 unwritten > 0 ? `${unwritten} did not save, add it from Broke down` : undefined,
                 wentDown ? `${machine.name} is down` : undefined,
-                statusFailed ? `${machine.name}'s status did not change, set it on the machine` : undefined,
+                statusFailed
+                  ? `${machine.name}'s status did not change, set it on the machine`
+                  : undefined,
               ]
                 .filter(Boolean)
                 .join(", "),

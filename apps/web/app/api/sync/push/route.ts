@@ -15,6 +15,7 @@ import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
+import { refuseWithdrawnDeliveries } from "@/lib/delivery-guard";
 import { photoKeysToPurge, removePurgedPhotos } from "@/lib/photos/purge-objects";
 import { fileStorage } from "@/lib/storage";
 
@@ -87,12 +88,18 @@ export async function POST(request: Request) {
   }
 
   try {
+    // The packer-delivery rule has no override, so it is judged here too and
+    // not only on the screens that normally write the row.
+    const judged = await refuseWithdrawnDeliveries(database(), actor.propertyId, permitted);
+    permitted.splice(0, permitted.length, ...judged.allowed);
+    refused.push(...judged.refused);
     const photoKeys = await photoKeysToPurge(database(), actor.propertyId, permitted);
     const result = await applyPushAndMark(database(), permitted, {
       propertyId: actor.propertyId,
       clock: systemClock(),
       ids: { next: () => encodeUlid(Date.now()) },
     });
+    // crud-guard: allow-unconfirmed — server side of a delete-for-good the owner already confirmed on the device
     await removePurgedPhotos(fileStorage(), photoKeys, permitted, result.accepted);
 
     return NextResponse.json({ ...result, rejected: [...refused, ...result.rejected] });

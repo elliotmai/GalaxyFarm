@@ -96,7 +96,9 @@ export function ItemForm({
   // Shown where they mean something, and kept when already written.
   const showsPart = draft.category === "engine_parts" || draft.partNumber !== "";
   const showsInterval =
-    draft.category === "sprays" || draft.category === "pasture_seed_chem" || draft.preHarvestDays !== "";
+    draft.category === "sprays" ||
+    draft.category === "pasture_seed_chem" ||
+    draft.preHarvestDays !== "";
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

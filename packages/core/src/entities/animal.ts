@@ -357,7 +357,10 @@ export function ageInDays(animal: Pick<Animal, "dob">, now: Date): number | unde
 function birthDay(value: Date): number {
   const dob = new Date(value);
   const dateOnly =
-    dob.getUTCHours() === 0 && dob.getUTCMinutes() === 0 && dob.getUTCSeconds() === 0 && dob.getUTCMilliseconds() === 0;
+    dob.getUTCHours() === 0 &&
+    dob.getUTCMinutes() === 0 &&
+    dob.getUTCSeconds() === 0 &&
+    dob.getUTCMilliseconds() === 0;
   return dateOnly
     ? Date.UTC(dob.getUTCFullYear(), dob.getUTCMonth(), dob.getUTCDate())
     : Date.UTC(dob.getFullYear(), dob.getMonth(), dob.getDate());

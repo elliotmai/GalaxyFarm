@@ -58,9 +58,10 @@ describe("photoKeysToPurge", () => {
 });
 
 describe("removePurgedPhotos", () => {
-  const storage = () => ({ delete: vi.fn(async () => undefined) }) as unknown as FileStorage & {
-    delete: ReturnType<typeof vi.fn>;
-  };
+  const storage = () =>
+    ({ delete: vi.fn(async () => undefined) }) as unknown as FileStorage & {
+      delete: ReturnType<typeof vi.fn>;
+    };
 
   it("deletes the file only for a purge the server accepted", async () => {
     const files = storage();
@@ -68,9 +69,12 @@ describe("removePurgedPhotos", () => {
       [PHOTO, "k1"],
       [SECOND, "k2"],
     ]);
-    await removePurgedPhotos(files, keys, [entry("e1", PHOTO), entry("e2", SECOND)], [
-      "e1" as Ulid,
-    ]);
+    await removePurgedPhotos(
+      files,
+      keys,
+      [entry("e1", PHOTO), entry("e2", SECOND)],
+      ["e1" as Ulid],
+    );
     expect(files.delete).toHaveBeenCalledTimes(1);
     expect(files.delete).toHaveBeenCalledWith("k1");
   });

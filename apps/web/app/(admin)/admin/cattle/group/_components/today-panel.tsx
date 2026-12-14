@@ -120,7 +120,9 @@ function JobRows({ job, api, now }: { job: CatchJob<Animal>; api: GroupApi; now:
       show({
         message: `${made.length === 0 ? "That did not save" : "Only some saved"}. Check the signal and try the rest again.`,
         tone: "danger",
-        ...(made.length === 0 ? {} : { action: { label: "Undo", onAct: () => void api.undoSteps(made) } }),
+        ...(made.length === 0
+          ? {}
+          : { action: { label: "Undo", onAct: () => void api.undoSteps(made) } }),
       });
     } finally {
       setBusy(false);
@@ -260,7 +262,10 @@ function BreedRow({
     try {
       const result = await api.markBred(cow.id, new Date());
       if (!result.ok) {
-        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        show({
+          message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`,
+          tone: "danger",
+        });
         return;
       }
       show({

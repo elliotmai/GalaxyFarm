@@ -254,7 +254,10 @@ export function AncestorDetail({
                     ].join(" · "),
               wide: true,
             },
-            { label: "DOB", value: animal.dob === undefined ? undefined : birthDateLabel(animal.dob) },
+            {
+              label: "DOB",
+              value: animal.dob === undefined ? undefined : birthDateLabel(animal.dob),
+            },
             { label: "Horns", value: animal.hornStatus },
             { label: "Class on the papers", value: animal.classification },
             {

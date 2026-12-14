@@ -517,7 +517,11 @@ describe("applyPush — deleting for good", () => {
   const PURGE = "01ARZ3NDEKTSV4RRFFQ69G5FP9";
 
   async function inTrash() {
-    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
     await applyPush(
       db,
       [
@@ -548,17 +552,27 @@ describe("applyPush — deleting for good", () => {
     expect(await repository().count({ propertyId: PROPERTY, includeDeleted: true })).toBe(0);
     expect(await db.select().from(syncFieldMeta)).toHaveLength(0);
 
-    const pages = await pullSince(db, { propertyId: PROPERTY, cursors: {}, entities: ["animals", PURGES_ENTITY] });
+    const pages = await pullSince(db, {
+      propertyId: PROPERTY,
+      cursors: {},
+      entities: ["animals", PURGES_ENTITY],
+    });
     expect(pages.find((page) => page.entity === "animals")).toBeUndefined();
     expect(pages.find((page) => page.entity === PURGES_ENTITY)?.records).toMatchObject([
       { entity: "animals", recordId: ANIMAL, propertyId: PROPERTY },
     ]);
     // Another property hears nothing of it.
-    expect(await pullSince(db, { propertyId: OTHER_PROPERTY, cursors: {}, entities: [PURGES_ENTITY] })).toEqual([]);
+    expect(
+      await pullSince(db, { propertyId: OTHER_PROPERTY, cursors: {}, entities: [PURGES_ENTITY] }),
+    ).toEqual([]);
   });
 
   it("refuses a record that is not in Trash, so a restore elsewhere wins", async () => {
-    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
     const result = await applyPush(db, [purge()], context(WEDNESDAY));
 
     expect(result.rejected[0]?.reason).toMatch(/Only a record in Trash/);
@@ -570,7 +584,13 @@ describe("applyPush — deleting for good", () => {
     await applyPush(db, [purge()], context(WEDNESDAY));
     const late = await applyPush(
       db,
-      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE3", { entity: "animals", recordId: ANIMAL, changes: [change("name", "Late", TUESDAY, "phone")] })],
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FE3", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "Late", TUESDAY, "phone")],
+        }),
+      ],
       context(WEDNESDAY),
     );
 

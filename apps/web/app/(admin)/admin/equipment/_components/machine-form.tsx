@@ -113,14 +113,19 @@ export function MachineForm({
     event.preventDefault();
     setError(undefined);
     // Said here, by line, rather than as the schema's count of items.
-    const items = checklist.split("\n").map((item) => item.trim()).filter((item) => item !== "");
+    const items = checklist
+      .split("\n")
+      .map((item) => item.trim())
+      .filter((item) => item !== "");
     const long = items.find((item) => item.length > 160);
     if (items.length > 40) {
       setError(`The pre-use check has ${items.length} lines. Keep it to 40 or fewer.`);
       return;
     }
     if (long !== undefined) {
-      setError(`Shorten this pre-use check line to 160 characters or fewer: "${long.slice(0, 40)}…"`);
+      setError(
+        `Shorten this pre-use check line to 160 characters or fewer: "${long.slice(0, 40)}…"`,
+      );
       return;
     }
     setBusy(true);

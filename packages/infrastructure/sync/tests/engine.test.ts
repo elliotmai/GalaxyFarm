@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { fixedClock, PURGES_ENTITY, SyncServerError, type BaseRecord, type Ulid } from "@galaxy-farm/core";
+import {
+  fixedClock,
+  PURGES_ENTITY,
+  SyncServerError,
+  type BaseRecord,
+  type Ulid,
+} from "@galaxy-farm/core";
 import { InMemoryRepository } from "@galaxy-farm/core/testing";
 
 import { InMemoryOutbox } from "../src/outbox.js";
@@ -706,7 +712,10 @@ describe("push batch size (audit J9)", () => {
   });
 
   it("halves after a push that never arrived", async () => {
-    const { engine } = sizing(() => false, () => true);
+    const { engine } = sizing(
+      () => false,
+      () => true,
+    );
     await engine.enqueue("update", patch("01ARZ3NDEKTSV4RRFFQ69G5FT3"));
     await engine.push();
     expect(engine.nextBatchSize()).toBe(25);
@@ -725,7 +734,14 @@ describe("deleted for good on another device", () => {
               {
                 entity: PURGES_ENTITY,
                 records: [
-                  { id: "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid, propertyId, createdAt: at, updatedAt: at, entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid },
+                  {
+                    id: "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid,
+                    propertyId,
+                    createdAt: at,
+                    updatedAt: at,
+                    entity: "Animal",
+                    recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU2" as Ulid,
+                  },
                 ] as unknown as Cow[],
                 hasMore: false,
               },
@@ -743,8 +759,15 @@ describe("deleted for good on another device", () => {
 
   it("queues a purge with the record and no changes", async () => {
     const { engine, outbox } = harness();
-    await engine.enqueue("purge", { entity: "Animal", recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3" as Ulid, changes: [] });
+    await engine.enqueue("purge", {
+      entity: "Animal",
+      recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3" as Ulid,
+      changes: [],
+    });
     const [queued] = await outbox.pending();
-    expect(queued).toMatchObject({ operation: "purge", patch: { recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3", changes: [] } });
+    expect(queued).toMatchObject({
+      operation: "purge",
+      patch: { recordId: "01ARZ3NDEKTSV4RRFFQ69G5FU3", changes: [] },
+    });
   });
 });
