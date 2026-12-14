@@ -12,7 +12,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  currentActor: async () => ({ id: "01ARZ3NDEKTSV4RRFFQ69G5FU1", role: state.role, propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1" }),
+  currentActor: async () => ({
+    id: "01ARZ3NDEKTSV4RRFFQ69G5FU1",
+    role: state.role,
+    propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FP1",
+  }),
 }));
 vi.mock("@/lib/credential-store", () => ({ database: () => ({}) }));
 vi.mock("@/lib/change-stamp", () => ({
@@ -35,7 +39,10 @@ const purge = {
 
 async function push(): Promise<{ rejected: { id: string; reason: string }[] }> {
   const response = await POST(
-    new Request("http://farm.test/api/sync/push", { method: "POST", body: JSON.stringify({ entries: [purge] }) }),
+    new Request("http://farm.test/api/sync/push", {
+      method: "POST",
+      body: JSON.stringify({ entries: [purge] }),
+    }),
   );
   return (await response.json()) as { rejected: { id: string; reason: string }[] };
 }
@@ -48,7 +55,9 @@ describe("a purge pushed over sync", () => {
   it("is refused for a member, with nothing applied", async () => {
     state.role = "member";
     const result = await push();
-    expect(result.rejected).toEqual([{ id: purge.id, reason: expect.stringMatching(/only the owner/) }]);
+    expect(result.rejected).toEqual([
+      { id: purge.id, reason: expect.stringMatching(/only the owner/) },
+    ]);
     expect(state.applied).toEqual([]);
   });
 

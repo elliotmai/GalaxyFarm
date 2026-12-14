@@ -24,7 +24,13 @@ import {
  * catch (EQUIP-R26): gear with no engine that still wants a service and a
  * safety check, kept where it stands (`zoneId`, the tub and chute).
  */
-export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool", "handling"] as const;
+export const EQUIPMENT_CATEGORIES = [
+  "vehicle",
+  "trailer",
+  "implement",
+  "tool",
+  "handling",
+] as const;
 export type EquipmentCategory = (typeof EQUIPMENT_CATEGORIES)[number];
 
 export const EQUIPMENT_STATUSES = ["in_service", "down", "sold", "retired"] as const;

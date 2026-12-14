@@ -369,7 +369,10 @@ function Caller({ contact }: { readonly contact: Contact | undefined }) {
   const phone = contact.phones.find((entry) => phoneDigits(entry.number) !== "");
   return (
     <span className="flex flex-col">
-      <Link href={`/admin/contacts/${contact.id}`} className="text-action underline-offset-2 hover:underline">
+      <Link
+        href={`/admin/contacts/${contact.id}`}
+        className="text-action underline-offset-2 hover:underline"
+      >
         {contact.name}
       </Link>
       {phone === undefined ? null : (
@@ -440,7 +443,10 @@ export function DetailsTab({
                   {
                     label: "Kept at",
                     value: (
-                      <Link href={placeHref(stands.id)} className="text-action underline-offset-2 hover:underline">
+                      <Link
+                        href={placeHref(stands.id)}
+                        className="text-action underline-offset-2 hover:underline"
+                      >
                         {stands.name}
                       </Link>
                     ),
@@ -448,7 +454,8 @@ export function DetailsTab({
                 ]),
             {
               label: "Pre-use check",
-              value: (machine.checklist ?? []).length === 0 ? "" : (machine.checklist ?? []).join(", "),
+              value:
+                (machine.checklist ?? []).length === 0 ? "" : (machine.checklist ?? []).join(", "),
               wide: true,
             },
             { label: "Notes", value: machine.notes ?? "", wide: true },

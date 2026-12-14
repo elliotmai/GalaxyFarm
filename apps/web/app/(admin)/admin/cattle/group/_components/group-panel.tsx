@@ -356,7 +356,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
       else {
         show({
-          message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
+          message:
+            made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
           tone: "danger",
         });
       }
