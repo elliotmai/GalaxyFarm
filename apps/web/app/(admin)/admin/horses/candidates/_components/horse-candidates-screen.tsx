@@ -372,17 +372,13 @@ export function HorseCandidatesScreen({
       title: draft.title.trim(),
       ...(draft.roadmapItemId === "" ? {} : { roadmapItemId: draft.roadmapItemId as Ulid }),
       status: draft.status,
-      askingPrice: fromDollars(Number(draft.asking || "0")),
+      askingPrice: fromDollars(draft.asking || "0"),
       // Itemized rather than folded into the price, so the comparison can show
       // why one horse is dearer than his sticker suggests (§5.1).
       additionalCosts: [
         ...others,
-        ...(draft.haul === ""
-          ? []
-          : [{ label: COST_HAUL, amount: fromDollars(Number(draft.haul)) }]),
-        ...(draft.exam === ""
-          ? []
-          : [{ label: COST_EXAM, amount: fromDollars(Number(draft.exam)) }]),
+        ...(draft.haul === "" ? [] : [{ label: COST_HAUL, amount: fromDollars(draft.haul) }]),
+        ...(draft.exam === "" ? [] : [{ label: COST_EXAM, amount: fromDollars(draft.exam) }]),
       ],
       ...(draft.location.trim() === "" ? {} : { location: draft.location.trim() }),
       ...(draft.distance === "" ? {} : { distanceMiles: Number(draft.distance) }),

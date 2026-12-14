@@ -248,6 +248,22 @@ export function frostDatesFor(
   };
 }
 
+/**
+ * The season still ahead of `now`: this year's frost dates until this year's
+ * first fall frost has passed, then next year's. In December the garden is
+ * planning next spring, so "last frost Mar 25" of a spring already gone, and
+ * sowing windows counted back from it, would point at the past.
+ */
+export function frostDatesAhead(
+  growingZone: string | undefined,
+  now: Date,
+  own: { readonly lastFrost?: string | undefined; readonly firstFrost?: string | undefined } = {},
+): FrostDates | undefined {
+  const thisYear = frostDatesFor(growingZone, now.getFullYear(), own);
+  if (thisYear === undefined || now <= thisYear.firstFallFrost) return thisYear;
+  return frostDatesFor(growingZone, now.getFullYear() + 1, own);
+}
+
 /** Is the garden inside its growing season? Frost warnings fire only then (§6). */
 export function isInGrowingSeason(dates: FrostDates | undefined, at: Date): boolean {
   if (dates === undefined) return true;

@@ -760,7 +760,7 @@ function AddStraw({
         ...(tank.trim() === "" ? {} : { tank: tank.trim() }),
         ...(canister.trim() === "" ? {} : { canister: canister.trim() }),
         ...(threshold === "" ? {} : { reorderThreshold: Number(threshold) }),
-        ...(price === "" ? {} : { pricePerStraw: fromDollars(Number(price)) }),
+        ...(price === "" ? {} : { pricePerStraw: fromDollars(price) }),
         ...(owner === "" ? {} : { ownerContactId: owner }),
       } as never);
 

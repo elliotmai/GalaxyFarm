@@ -1,5 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
+
+import {
+  PAIRING_LIMIT,
+  callerKey,
+  clearFailures,
+  countFailure,
+  isLimited,
+} from "@/lib/attempt-limit";
 import { signIn } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
 import { authenticateDevice, redeemPairing } from "@/lib/device-store";
@@ -38,10 +47,23 @@ export async function redeemPairingCode(code: string): Promise<RedeemResult> {
     return { ok: false, error: "Enter the code shown in Settings." };
   }
 
+  // A six-character code can be guessed by a script, so a screen that keeps
+  // getting it wrong is made to wait before it may try again.
+  const key = `pair:${callerKey(await headers())}`;
+  if (isLimited(key, PAIRING_LIMIT)) {
+    return {
+      ok: false,
+      error: "Too many wrong codes from this screen. Wait 15 minutes, then try again.",
+    };
+  }
+
   const result = await redeemPairing(code, new Date());
   if (result === undefined) {
+    countFailure(key, PAIRING_LIMIT);
     return { ok: false, error: "That code is wrong or has expired. Ask for a new one." };
   }
+  // crud-guard: allow-unconfirmed — forgets an in-memory failure count, not a record
+  clearFailures(key);
 
   // Held from here on, so this is the last time anybody has to type a code at
   // this screen. Written before the browser trades the token for a session:

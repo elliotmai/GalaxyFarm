@@ -168,7 +168,7 @@ function fields(source: Draft) {
     lotNumber: needsProduct(source.type) ? text(source.lotNumber) : undefined,
     vetContactId: source.vetContactId === "" ? undefined : (source.vetContactId as Ulid),
     administeredBy: text(source.administeredBy),
-    cost: source.cost.trim() === "" ? undefined : fromDollars(Number(source.cost)),
+    cost: source.cost.trim() === "" ? undefined : fromDollars(source.cost),
     boosterDueOn:
       source.boosterDueOn === "" ? undefined : new Date(`${source.boosterDueOn}T12:00:00`),
     // Each belongs to one kind of entry; switching the kind leaves it behind.

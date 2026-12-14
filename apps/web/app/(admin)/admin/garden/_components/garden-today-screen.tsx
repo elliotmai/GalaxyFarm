@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { PageBody, PageHeader, Section } from "@galaxy-farm/ui";
 import type { Property, Ulid } from "@galaxy-farm/core";
 import {
-  frostDatesFor,
+  frostDatesAhead,
   type Bed,
   type Crop,
   type GardenCareLog,
@@ -50,7 +50,7 @@ export function GardenTodayScreen({
   const frost =
     property === undefined
       ? undefined
-      : frostDatesFor(property.growingZone, new Date().getFullYear(), property);
+      : frostDatesAhead(property.growingZone, new Date(), property);
 
   const inGround = plantings.filter(
     (planting) => planting.status === "growing" || planting.status === "harvesting",

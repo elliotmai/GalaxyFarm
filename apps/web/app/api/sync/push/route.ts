@@ -16,6 +16,7 @@ import { database } from "@/lib/credential-store";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
 import { refuseWithdrawnDeliveries } from "@/lib/delivery-guard";
+import { refuseHeldEggSales } from "@/lib/egg-sale-guard";
 import { photoKeysToPurge, removePurgedPhotos } from "@/lib/photos/purge-objects";
 import { fileStorage } from "@/lib/storage";
 
@@ -93,6 +94,10 @@ export async function POST(request: Request) {
     const judged = await refuseWithdrawnDeliveries(database(), actor.propertyId, permitted);
     permitted.splice(0, permitted.length, ...judged.allowed);
     refused.push(...judged.refused);
+    // An egg sale in a medicine hold needs its reason, wherever the row came from.
+    const eggs = await refuseHeldEggSales(database(), actor.propertyId, permitted);
+    permitted.splice(0, permitted.length, ...eggs.allowed);
+    refused.push(...eggs.refused);
     const photoKeys = await photoKeysToPurge(database(), actor.propertyId, permitted);
     const result = await applyPushAndMark(database(), permitted, {
       propertyId: actor.propertyId,

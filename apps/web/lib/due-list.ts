@@ -1,6 +1,7 @@
 import {
   dueList,
   dueWhen,
+  DEFAULT_TANK_MINIMUM_INCHES,
   resolveWatchSettings,
   startOfDay,
   type DueItem,
@@ -21,7 +22,14 @@ import { projectedCalendarEntries, type CalendarSources } from "@/lib/calendar";
 /** How often the semen tank is read and how low is too low, from the farm's settings. */
 export function tankRule(watchSettings: unknown): TankRule {
   const settings = resolveWatchSettings(watchSettings);
-  return { checkEveryDays: settings.tankCheckDays, minimumInches: settings.tankMinimumInches };
+  const maker = settings.tankMinimumInches;
+  return {
+    checkEveryDays: settings.tankCheckDays,
+    // The higher of 6 inches and the maker's minimum (question 11, AI-R6).
+    minimumInches: Math.max(DEFAULT_TANK_MINIMUM_INCHES, maker ?? 0),
+    minimumIsDefault: maker === undefined || maker < DEFAULT_TANK_MINIMUM_INCHES,
+    ...(settings.tankHoldingDays === undefined ? {} : { holdingDays: settings.tankHoldingDays }),
+  };
 }
 
 /**

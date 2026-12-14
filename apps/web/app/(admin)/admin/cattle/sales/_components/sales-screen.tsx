@@ -533,7 +533,7 @@ function SalesTab({
               label={
                 form.transfer
                   ? "Record transfer"
-                  : form.clear
+                  : form.clear || !form.override
                     ? "Record sale"
                     : "Record sale under override"
               }
@@ -612,7 +612,7 @@ function AcquisitionsTab({
       const result = await api.create({
         animalId: animalId as Ulid,
         date: new Date(`${date}T12:00:00`),
-        price: fromDollars(Number(price)),
+        price: fromDollars(price),
         type,
       } as never);
 
@@ -819,7 +819,7 @@ function ProcessingTab({
         deliveredOn: deliveredOn ?? new Date(`${delivered}T12:00:00`),
         ...(live === "" ? {} : { liveScaleWeightLb: Number(live) }),
         ...(hanging === "" ? {} : { hangingWeightLb: Number(hanging) }),
-        ...(cost === "" ? {} : { processingCost: fromDollars(Number(cost)) }),
+        ...(cost === "" ? {} : { processingCost: fromDollars(cost) }),
         cutLines: [],
       } as never);
 

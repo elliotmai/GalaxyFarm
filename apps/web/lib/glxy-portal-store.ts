@@ -1,5 +1,6 @@
 import {
   displayNameOr,
+  encodeUlid,
   isImage,
   taggedForOwner,
   type Actor,
@@ -14,6 +15,7 @@ import {
   milestoneStateOf,
   placingWords,
   runningBill,
+  showEntrySchema,
   type Milestone,
   type ProgramEnrollment,
   type RunningBill,
@@ -23,6 +25,7 @@ import {
 
 import { database } from "@/lib/credential-store";
 import { daysWorked, MILESTONES, PACKAGE_LABELS, progressNotes, showCalves } from "@/lib/glxy";
+import { writeRecords } from "@/lib/server-write";
 import { fileStorage } from "@/lib/storage";
 import { findUser } from "@/lib/user-store";
 
@@ -242,4 +245,75 @@ export async function showStringSummary(
       0,
     ),
   };
+}
+
+export type OwnerShowInput = {
+  readonly enrollmentId: string;
+  readonly showName: string;
+  /** "YYYY-MM-DD", as a date box gives it. */
+  readonly showDate: string;
+  readonly location?: string | undefined;
+  readonly showClass?: string | undefined;
+  /** The owner would like the farm to show her, rather than showing her themselves. */
+  readonly askFarmToShow: boolean;
+};
+
+/**
+ * A show the calf's owner enters from the portal (the owner, 2026-12-10, Q23:
+ * "either we do or owners do"). Only for a calf of theirs still on the
+ * program, and marked as entered by the owner so the farm's calf page says so.
+ */
+export async function addOwnerShowEntry(
+  actor: Actor,
+  contactId: Ulid,
+  input: OwnerShowInput,
+  now: Date = new Date(),
+  db: Database = database(),
+): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }> {
+  const { propertyId } = actor;
+  const enrollment = (
+    await repositoryFor<ProgramEnrollment>(db, "programEnrollments").list({ propertyId })
+  ).find(
+    (held) =>
+      held.id === input.enrollmentId &&
+      held.customerId === contactId &&
+      held.deletedAt === undefined,
+  );
+  if (enrollment === undefined) return { ok: false, error: "That calf is not one of yours." };
+  if (enrollment.endedOn !== undefined) {
+    return { ok: false, error: "She has gone home, so shows are entered by whoever has her now." };
+  }
+
+  const showName = input.showName.trim().slice(0, 160);
+  if (showName === "") return { ok: false, error: "Give the show's name." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.showDate)) {
+    return { ok: false, error: "Pick the day of the show." };
+  }
+  const location = input.location?.trim().slice(0, 200) ?? "";
+  const showClass = input.showClass?.trim().slice(0, 120) ?? "";
+
+  const entry = {
+    id: encodeUlid(now.getTime()),
+    propertyId,
+    createdAt: now,
+    updatedAt: now,
+    enrollmentId: enrollment.id,
+    showName,
+    showDate: new Date(`${input.showDate}T12:00:00Z`),
+    ...(location === "" ? {} : { location }),
+    ...(showClass === "" ? {} : { showClass }),
+    requestUsToShow: input.askFarmToShow,
+    enteredBy: "owner" as const,
+  };
+  if (!showEntrySchema.safeParse(entry).success) {
+    return { ok: false, error: "That show could not be saved. Check the name and the day." };
+  }
+  const saved = await writeRecords(
+    db,
+    propertyId,
+    `person:${actor.id}`,
+    [{ entity: "showEntries", operation: "create", recordId: entry.id as Ulid, after: entry }],
+    now,
+  );
+  return saved.ok ? { ok: true } : { ok: false, error: saved.error };
 }

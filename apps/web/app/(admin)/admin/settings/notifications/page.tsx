@@ -4,12 +4,14 @@ import type { NotificationSetting } from "@galaxy-farm/core";
 import { ReadState } from "@galaxy-farm/ui";
 
 import { NotificationsScreen } from "@/app/(admin)/admin/settings/_components/notifications-screen";
+import { NtfyPanel } from "@/app/(admin)/admin/settings/_components/ntfy-panel";
 import { SettingsFrame } from "@/app/(admin)/admin/settings/_components/settings-frame";
 import { TryAgain } from "@/app/_components/keep-last-good";
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
 import { settingsFor } from "@/lib/notification-prefs";
 import { pushConfig } from "@/lib/notifier";
+import { ntfyTopic } from "@/lib/ntfy";
 import { listDevices as listPushDevices, type PushDevice } from "@/lib/push-store";
 
 export const metadata = { title: "Settings: Notifications" };
@@ -45,6 +47,15 @@ export default async function SettingsNotificationsPage() {
 
   return (
     <SettingsFrame title="Notifications">
+      {/* The ntfy phones are the farm's, not this person's, so only the owner sees them. */}
+      {actor.role !== "owner" ? null : (
+        <NtfyPanel
+          topics={{
+            owner: ntfyTopic("owner") !== undefined,
+            breeder: ntfyTopic("breeder") !== undefined,
+          }}
+        />
+      )}
       {!unavailable ? (
         <NotificationsScreen
           actorId={actor.id}

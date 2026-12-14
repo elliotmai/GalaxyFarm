@@ -71,9 +71,20 @@ export function HarvestScreen({
   const since = startOfDay(addCalendarDays(new Date(), -RECENT_DAYS));
   const recent = harvests.filter((log) => log.harvestedOn >= since);
   const shelf = pantryShelf(pantry);
-  const jars = pantry
-    .filter((log) => log.unit === "jar" || log.unit === "quart" || log.unit === "pint")
-    .reduce((total, log) => total + (log.quantity ?? 0), 0);
+  // Canned goods counted in the unit they were put by in, so the header says
+  // "7 pints" when the shelf says "7 pints", not "7 jars".
+  const jarCounts = (["quart", "pint", "jar"] as const)
+    .map((unit) => ({
+      unit,
+      count: pantry
+        .filter((log) => log.unit === unit)
+        .reduce((total, log) => total + (log.quantity ?? 0), 0),
+    }))
+    .filter(({ count }) => count > 0)
+    .map(({ unit, count }) => {
+      const shown = Number.isInteger(count) ? String(count) : count.toFixed(1);
+      return `${shown} ${count === 1 ? unit : `${unit}s`}`;
+    });
 
   // What the tiles used to count, as facts beside the title: what is on the
   // shelf first, because that is what gets read.
@@ -82,7 +93,7 @@ export function HarvestScreen({
       ? "Nothing put by yet"
       : [
           `${shelf.length} on the shelf`,
-          jars === 0 ? undefined : `${Number.isInteger(jars) ? jars : jars.toFixed(1)} jars`,
+          jarCounts.length === 0 ? undefined : jarCounts.join(", "),
           `${recent.length} picked in ${RECENT_DAYS} days`,
         ]
           .filter((part) => part !== undefined)

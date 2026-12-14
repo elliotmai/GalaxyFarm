@@ -24,8 +24,18 @@ export function money(cents: number): Money {
   return { cents };
 }
 
-export function fromDollars(dollars: number): Money {
-  return money(Math.round(dollars * 100));
+/**
+ * Dollars to money. Takes a number, or the text of a form field as typed: a
+ * dollar sign, commas and spaces are ignored, so "$1,200.50" is 120050 cents.
+ * Text that is not an amount throws a message a screen can show, where it used
+ * to become NaN and fail with "Money must be whole cents, got NaN".
+ */
+export function fromDollars(dollars: number | string): Money {
+  const value = typeof dollars === "number" ? dollars : Number(dollars.replace(/[\s$,]/g, ""));
+  if (!Number.isFinite(value)) {
+    throw new TypeError("Enter the amount as a number, like 1200.50");
+  }
+  return money(Math.round(value * 100));
 }
 
 export function toDollars(value: Money): number {

@@ -99,7 +99,12 @@ export interface HerdPnl {
  * cover would be inventing figures. The screen states the window it used.
  */
 export function herdProfitAndLoss(sources: PnlSources, range: ReportRange): HerdPnl {
-  const cattle = sources.animals.filter((animal) => animal.species === "cattle");
+  // The farm's own cattle only. Customers' cows are boarded for a fee, so their
+  // purchase price and sale are not the farm's money, and counting them made
+  // "Herd net" and "Cost per head" read as figures nobody could explain.
+  const cattle = sources.animals.filter(
+    (animal) => animal.species === "cattle" && animal.ownership !== "client",
+  );
 
   const allocations = allocateFeedCost({
     plans: sources.plans,
@@ -135,9 +140,20 @@ export function herdProfitAndLoss(sources: PnlSources, range: ReportRange): Herd
     };
   });
 
+  // Per head means per animal that was here or moved money in the window. A
+  // steer sold three years ago with nothing in the window would otherwise
+  // divide the cost over a head that ate nothing.
+  const counted = rows.filter(
+    (row) =>
+      row.status === "active" ||
+      row.status === "retired" ||
+      row.totalCost.cents !== 0 ||
+      row.totalRevenue.cents !== 0,
+  );
+
   return {
-    rows: [...rows].sort((left, right) => left.net.cents - right.net.cents),
-    rollup: herdRollup(rows),
+    rows: [...counted].sort((left, right) => left.net.cents - right.net.cents),
+    rollup: herdRollup(counted),
     feedIncomplete: allocations.filter((allocation) => !allocation.costComplete).length,
   };
 }

@@ -488,7 +488,7 @@ export function ServiceForm({
         ruleId: ruleId === "" ? undefined : (ruleId as Ulid),
         task: task.trim(),
         performedOn: atNoon(performedOn),
-        cost: cost.trim() === "" ? undefined : fromDollars(Number(cost)),
+        cost: cost.trim() === "" ? undefined : fromDollars(cost),
         parts: parts.trim() === "" ? undefined : parts.trim(),
         hours: atHours === "" ? undefined : Number(atHours),
         miles: atMiles === "" ? undefined : Number(atMiles),
@@ -738,7 +738,7 @@ export function FuelForm({
         equipmentId: machine.id,
         gallons: Number(gallons),
         // Blank is "no receipt" — bulk-tank diesel — not a free tank.
-        cost: cost.trim() === "" ? undefined : fromDollars(Number(cost)),
+        cost: cost.trim() === "" ? undefined : fromDollars(cost),
         filledOn: atNoon(filledOn),
         hours: atHours === "" ? undefined : Number(atHours),
         miles: atMiles === "" ? undefined : Number(atMiles),
@@ -961,7 +961,7 @@ export function RepairForm({
         performedOn: atNoon(noticed),
         fixedOn: fixedOn === "" ? undefined : atNoon(fixedOn),
         contactId: contactId === "" ? undefined : (contactId as Ulid),
-        cost: cost.trim() === "" ? undefined : fromDollars(Number(cost)),
+        cost: cost.trim() === "" ? undefined : fromDollars(cost),
         notes: notes.trim() === "" ? undefined : notes.trim(),
       };
 

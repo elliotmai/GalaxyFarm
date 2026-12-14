@@ -278,6 +278,39 @@ describe("applyPush — merging", () => {
     expect((await repository().findById(ANIMAL))?.name).toBe("Andy");
   });
 
+  it("reads a stamp from a device clock that runs ahead as the moment it arrived", async () => {
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FF1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
+    // The phone's clock says 2030. Without the clamp it would win every later edit.
+    await applyPush(
+      db,
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FF2", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "From the future", new Date("2030-01-01T00:00:00Z"), "phone")],
+        }),
+      ],
+      context(MONDAY),
+    );
+    await applyPush(
+      db,
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FF3", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "Andy", TUESDAY, "house")],
+        }),
+      ],
+      context(TUESDAY),
+    );
+
+    expect((await repository().findById(ANIMAL))?.name).toBe("Andy");
+  });
+
   it("writes the superseded value down rather than losing it", async () => {
     await applyPush(
       db,

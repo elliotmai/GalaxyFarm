@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PageBody, PageHeader, Section, Tabs, readHashValue } from "@galaxy-farm/ui";
 import type { Property, Ulid, Zone } from "@galaxy-farm/core";
 import {
+  frostDatesAhead,
   frostDatesFor,
   plantingWindows,
   type Bed,
@@ -72,7 +73,7 @@ export function PlantingsScreen({
   const frost =
     property === undefined
       ? undefined
-      : frostDatesFor(property.growingZone, new Date().getFullYear(), property);
+      : frostDatesAhead(property.growingZone, new Date(), property);
   // Only to say what a planting's deletion would take with it (§4.5 clause 3).
   const { records: harvests } = useRecords<HarvestLog>("harvestLogs", query);
 

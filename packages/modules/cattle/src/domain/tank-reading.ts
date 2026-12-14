@@ -71,6 +71,10 @@ export interface TankRule {
    * tank cannot be called low, and the tank screen says so.
    */
   readonly minimumInches?: number | undefined;
+  /** True while `minimumInches` is the 6-inch default, before the maker's number is in. */
+  readonly minimumIsDefault?: boolean | undefined;
+  /** The maker's holding time for a full tank, in days, when it is on record. */
+  readonly holdingDays?: number | undefined;
 }
 
 /**
