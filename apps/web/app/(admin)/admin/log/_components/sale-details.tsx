@@ -42,7 +42,7 @@ export function SaleDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
       submitLabel={
         form.transfer
           ? "Record transfer"
-          : form.clear
+          : form.clear || !form.override
             ? "Record sale"
             : "Record sale under override"
       }

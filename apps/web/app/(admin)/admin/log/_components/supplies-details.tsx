@@ -88,14 +88,14 @@ export function SuppliesDetails({ propertyId, actorId, onSaved }: DetailsProps) 
           ? await feedApi.create({
               feedTypeId: itemId as Ulid,
               quantity: Number(quantity),
-              unitCost: unitCost.trim() === "" ? undefined : fromDollars(Number(unitCost)),
+              unitCost: unitCost.trim() === "" ? undefined : fromDollars(unitCost),
               purchasedOn: atNoon(purchasedOn),
             } as never)
           : await suppliesApi.create({
               supplyItemId: itemId as Ulid,
               quantity: Number(quantity),
               // Blank is "not priced", never $0 (§5.11, migration 0038).
-              unitCost: unitCost.trim() === "" ? undefined : fromDollars(Number(unitCost)),
+              unitCost: unitCost.trim() === "" ? undefined : fromDollars(unitCost),
               vendorContactId: vendorContactId === "" ? undefined : (vendorContactId as Ulid),
               purchasedOn: atNoon(purchasedOn),
               notes: notes.trim() === "" ? undefined : notes.trim(),

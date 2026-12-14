@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
+import { speciesHomeFor } from "@/app/(admin)/_components/nav-groups";
 import { parentOf, type Parent } from "@/app/(admin)/_components/nav-up";
 import { useUpOverride } from "@/app/(admin)/_components/up-override";
 
@@ -74,10 +75,17 @@ export function markWentUp(href: string): void {
   }
 }
 
-/** The way up, on the laptop. The phone shows it in its top bar instead. */
+/**
+ * The way up, on the laptop. The phone shows it in its top bar instead.
+ *
+ * Not over an animal page's species switch: its All cell goes where this
+ * would, one row lower, so the link would only be a sixth row above the herd
+ * (audit, 2026-12-14).
+ */
 export function BackLink() {
   const parent = useUpParent();
-  if (parent === undefined) return null;
+  const pathname = usePathname();
+  if (parent === undefined || speciesHomeFor(pathname) !== undefined) return null;
 
   return (
     <Link

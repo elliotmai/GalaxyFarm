@@ -485,8 +485,8 @@ export function GuideBuilder({
                         ? "Nothing growing and no note on the garden yet"
                         : "Read from the beds and plantings"
                       : count === 0
-                      ? "Nothing to show — prints empty"
-                      : `${count} to show`
+                        ? "Nothing to show — prints empty"
+                        : `${count} to show`
                 }
                 checked={chosen.includes.includes(kind)}
                 disabled={kind === "equipment_quirks"}

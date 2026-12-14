@@ -347,12 +347,13 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
           label="Herd net"
           value={formatMoney(pnl.rollup.net)}
           tone={pnl.rollup.net.cents < 0 ? "danger" : "calm"}
+          hint="Sales minus costs, cattle bought included"
           emphasis
         />
         <Tile
           label="Cost per head"
           value={formatMoney(pnl.rollup.costPerHead)}
-          hint={`${pnl.rollup.animals} head`}
+          hint={`All costs ÷ ${pnl.rollup.animals} of our head`}
         />
         <Tile
           label="Fully costed"

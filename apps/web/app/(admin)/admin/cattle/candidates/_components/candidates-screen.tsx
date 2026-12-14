@@ -477,11 +477,10 @@ function AddCandidate({
         domain: "cattle",
         title: title.trim(),
         status: "watching",
-        askingPrice: fromDollars(Number(asking || "0")),
+        askingPrice: fromDollars(asking || "0"),
         // Itemized rather than folded into the price, so the comparison can
         // show why one animal is dearer than her sticker suggests.
-        additionalCosts:
-          haul === "" ? [] : [{ label: "Hauling", amount: fromDollars(Number(haul)) }],
+        additionalCosts: haul === "" ? [] : [{ label: "Hauling", amount: fromDollars(haul) }],
         ...(location.trim() === "" ? {} : { location: location.trim() }),
         firstSeen: new Date(),
         photoKeys: [],

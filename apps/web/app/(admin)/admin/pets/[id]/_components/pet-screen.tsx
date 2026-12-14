@@ -20,6 +20,7 @@ import {
   Section,
 } from "@galaxy-farm/ui";
 import {
+  headCountOf,
   displayName,
   formatMoney,
   isDialable,
@@ -668,6 +669,15 @@ export function PetScreen({
                     : `${birthDateLabel(pet.dob)}${pet.dobIsEstimate ? " (a guess)" : ""}`,
               },
               { label: "Status", value: optionLabel(pet.status) },
+              {
+                label: "Colony",
+                value: headCountOf(pet) > 1 ? `${headCountOf(pet)} cats` : undefined,
+              },
+              { label: "Working dog", value: pet.working === true ? "Yes" : undefined },
+              {
+                label: pet.sex === "female" ? "Spayed" : pet.sex === "male" ? "Neutered" : "Fixed",
+                value: pet.fixed === undefined ? undefined : pet.fixed ? "Yes" : "No",
+              },
               { label: "Tag", value: pet.tagNumber },
               {
                 label: "Vet",

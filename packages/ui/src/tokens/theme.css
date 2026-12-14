@@ -410,8 +410,9 @@
   /* A ledger column head: small capitals with air between them. */
   .gf-label {
     font-family: var(--gf-font-ui);
-    /* 12px: nothing in the app is smaller (audit C5). */
-    font-size: 0.75rem;
+    /* 13px: nothing in the app is smaller (audit C5; raised from 12px by
+       the 2026-12-14 audit, for table headers read at arm's length). */
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.08em;

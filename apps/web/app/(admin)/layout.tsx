@@ -15,6 +15,7 @@ import { ThemeSync } from "@/app/(admin)/_components/theme-sync";
 import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance-boot";
 import { Refreshable } from "@/app/(admin)/_components/refreshable";
 import { SectionStrip } from "@/app/(admin)/_components/section-strip";
+import { SpeciesStrip } from "@/app/(admin)/_components/species-switcher";
 import { OpenInAppHint } from "@/app/_components/open-in-app-hint";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
@@ -47,6 +48,12 @@ export const viewport: Viewport = {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
+  // A paired barn screen opens the farm app (the owner, 2026-12-14), unless it
+  // is locked to one board, or could not be looked up just now: then it goes
+  // back to its boards (`boardLocked`, from `currentActor`).
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
+    redirect("/kiosk");
+  }
 
   // Farm name is a BrandingConfig value (§5.1), edited in Settings and stored
   // on the device. This is only the first paint: `AdminNav` reads the stored
@@ -99,6 +106,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 on screen forty rows into the herd, rather than back at the top
                 where you would have to scroll to reach it.
               */}
+                    {/* First thing a keyboard reaches: past the nav, straight to the page. */}
+                    <a
+                      href="#main"
+                      className="sr-only z-50 rounded-density bg-panel px-4 py-3 font-semibold text-action focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+                    >
+                      Skip to the page
+                    </a>
                     <aside
                       data-theme="flying-iron"
                       className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r"
@@ -114,7 +128,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     {/* Capped on a wide monitor: past ~80rem a row of text or a list
                   stretches so far that the eye loses the line, and the
                   controls at the right edge drift away from what they act on. */}
-                    <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
+                    <main
+                      id="main"
+                      tabIndex={-1}
+                      className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density"
+                    >
                       <OpenInAppHint />
                       <Refreshable>
                         {/*
@@ -128,6 +146,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     — above the strip, where a thumb looks for it.
                   */}
                         <BackLink />
+                        {/* On an animal page the species switch is the room's
+                          row, above the section's own tabs; its All cell is
+                          the way up there, so BackLink steps aside. */}
+                        <SpeciesStrip propertyId={actor.propertyId} />
                         <SectionStrip />
                         {/* When this page was drawn, for the screens that show the
                           server's copy with no signal (audit J2). */}

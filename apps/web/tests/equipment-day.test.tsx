@@ -24,7 +24,10 @@ vi.mock("@/lib/local/mutations", () => ({
     create: async (input: Record<string, unknown>) => {
       calls.creates.push({ store, input });
       calls.next += 1;
-      return { ok: true, value: { id: `01ARZ3NDEKTSV4RRFFQ69G5X${String(calls.next).padStart(2, "0")}`, ...input } };
+      return {
+        ok: true,
+        value: { id: `01ARZ3NDEKTSV4RRFFQ69G5X${String(calls.next).padStart(2, "0")}`, ...input },
+      };
     },
     update: async (id: string, patch: Record<string, unknown>) => {
       calls.updates.push({ store, id, patch });
@@ -180,9 +183,9 @@ describe("a breakdown (EQUIP-R16, R17)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Save repair" }));
 
-    expect(calls.updates.find((call) => call.store === "maintenanceLogs")?.patch["fixedOn"]).toBeInstanceOf(
-      Date,
-    );
+    expect(
+      calls.updates.find((call) => call.store === "maintenanceLogs")?.patch["fixedOn"],
+    ).toBeInstanceOf(Date);
     expect(calls.updates.at(-1)).toMatchObject({
       store: "equipment",
       patch: { status: "in_service", downReason: undefined },
@@ -216,7 +219,10 @@ describe("fixing one of two open repairs", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "Save repair" }));
-    expect(calls.updates.at(-1)).toMatchObject({ store: "equipment", patch: { downReason: "Lights" } });
+    expect(calls.updates.at(-1)).toMatchObject({
+      store: "equipment",
+      patch: { downReason: "Lights" },
+    });
     expect(calls.updates.at(-1)?.patch["status"]).toBeUndefined();
   });
 });
@@ -226,7 +232,9 @@ describe("the pre-use check (EQUIP-R15)", () => {
     const user = userEvent.setup();
     wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
-    await user.click(within(list.getByRole("group", { name: "Oil level" })).getByRole("button", { name: "OK" }));
+    await user.click(
+      within(list.getByRole("group", { name: "Oil level" })).getByRole("button", { name: "OK" }),
+    );
     await user.type(screen.getByRole("textbox", { name: /Checked by/ }), "Pat");
     await user.click(screen.getByRole("button", { name: "Record check" }));
 
@@ -239,15 +247,27 @@ describe("the pre-use check (EQUIP-R15)", () => {
     wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
     for (const item of ["Oil level", "Lights"]) {
-      await user.click(within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }));
+      await user.click(
+        within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }),
+      );
     }
-    await user.click(within(list.getByRole("group", { name: "Tires" })).getByRole("button", { name: "Problem" }));
+    await user.click(
+      within(list.getByRole("group", { name: "Tires" })).getByRole("button", { name: "Problem" }),
+    );
     await user.type(screen.getByRole("textbox", { name: /Checked by/ }), "Pat");
     await user.click(screen.getByRole("button", { name: "Record check and repairs" }));
 
     const [check, repair] = calls.creates;
-    expect(check?.input).toMatchObject({ kind: "check", doneBy: "Pat", notes: "Problem with Tires" });
-    expect(repair?.input).toMatchObject({ kind: "repair", symptom: "Tires", contactId: MECHANIC.id });
+    expect(check?.input).toMatchObject({
+      kind: "check",
+      doneBy: "Pat",
+      notes: "Problem with Tires",
+    });
+    expect(repair?.input).toMatchObject({
+      kind: "repair",
+      symptom: "Tires",
+      contactId: MECHANIC.id,
+    });
     expect(repair?.input["checkId"]).toBe("01ARZ3NDEKTSV4RRFFQ69G5X01");
     expect(calls.updates.at(-1)?.patch).toMatchObject({
       status: "down",
@@ -268,7 +288,9 @@ describe("the pre-use check (EQUIP-R15)", () => {
     wrap(<CheckForm {...common} logs={[]} />);
     const list = within(screen.getByRole("list", { name: "Pre-use check" }));
     for (const item of ["Oil level", "Tires", "Lights"]) {
-      await user.click(within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }));
+      await user.click(
+        within(list.getByRole("group", { name: item })).getByRole("button", { name: "OK" }),
+      );
     }
     await user.type(screen.getByRole("textbox", { name: /Checked by/ }), "Pat");
     await user.click(screen.getByRole("button", { name: "Record check" }));

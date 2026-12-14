@@ -22,6 +22,7 @@ import {
 } from "@galaxy-farm/module-cattle";
 import type { Crop, PlannedPlanting, Variety } from "@galaxy-farm/module-garden";
 
+import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { markChanged } from "@/lib/change-stamp";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { database } from "@/lib/credential-store";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/garden-watch";
 import { alertNotifier, noChannelReason } from "@/lib/notifier";
 import { ntfySend, ntfyTopic } from "@/lib/ntfy";
+import { farmTimeZone } from "@/lib/sitter-store";
 import { listUsers } from "@/lib/user-store";
 import { weatherSnapshot } from "@/lib/weather-service";
 
@@ -249,7 +251,6 @@ export async function POST(request: Request) {
 
   const db = database();
   const now = new Date();
-  const day = now.toISOString().slice(0, 10);
 
   const properties = await db
     .select()
@@ -266,6 +267,11 @@ export async function POST(request: Request) {
 
   for (const property of properties) {
     const propertyId = property.id as Ulid;
+    // The farm's own calendar day, not UTC's. An evening run in Texas is
+    // already tomorrow in UTC, so keying on the UTC day wrote a second
+    // calving-watch event for the same cow on the same local day.
+    const timeZone = (await farmTimeZone(db, propertyId)) ?? DEFAULT_TIMEZONE;
+    const day = now.toLocaleDateString("en-CA", { timeZone });
     const snapshot = await weatherSnapshot(propertyId);
     const settings = snapshot.settings;
 

@@ -159,13 +159,13 @@ function RecordOrder({
       const made = await invoicing.recordOrder({
         orderedOn,
         vendor: vendor.trim() === "" ? "Genesource" : vendor.trim(),
-        shippingCents: fromDollars(Number(shipping || "0")).cents,
+        shippingCents: fromDollars(shipping || "0").cents,
         notes,
         lines: lines.map((row) => ({
           ...(row.owner === "" ? {} : { ownerContactId: row.owner as Ulid }),
           sireName: row.sire.trim(),
           straws: Math.floor(Number(row.straws)),
-          pricePerStrawCents: fromDollars(Number(row.price)).cents,
+          pricePerStrawCents: fromDollars(row.price).cents,
         })),
       });
       if (!made.ok) return setError("Could not save that order");

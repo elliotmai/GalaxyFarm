@@ -368,7 +368,9 @@ export function EquipmentScreen({
     show({
       message: [
         lastOpen ? `Entry deleted, ${machine.name} is back in service` : "Entry deleted",
-        failed === 0 ? undefined : "but its parts did not go back on the shelf, correct the count on Supplies",
+        failed === 0
+          ? undefined
+          : "but its parts did not go back on the shelf, correct the count on Supplies",
       ]
         .filter(Boolean)
         .join(", "),
@@ -378,7 +380,8 @@ export function EquipmentScreen({
         onAct: () => {
           void logsApi.restoreRecord(log.id);
           void shelf.restore(returned);
-          if (change !== undefined) void machineApi.update(machine.id, before as Partial<Equipment>);
+          if (change !== undefined)
+            void machineApi.update(machine.id, before as Partial<Equipment>);
         },
       },
     });
@@ -430,7 +433,9 @@ export function EquipmentScreen({
   /** An entry opens the form it was written with. */
   const openLog = (entry: MaintenanceLog) =>
     setPanel(
-      entry.kind === "repair" ? { kind: "repair", editing: entry } : { kind: "service", editing: entry },
+      entry.kind === "repair"
+        ? { kind: "repair", editing: entry }
+        : { kind: "service", editing: entry },
     );
   // Down with no breakdown written (set from the machine's form): fixed is
   // only the status, not a repair nobody recorded.
@@ -507,7 +512,9 @@ export function EquipmentScreen({
     mpg === undefined ? undefined : `${num(mpg, 1)} miles to the gallon.`,
     stands === undefined ? undefined : `Kept at ${stands.name}.`,
     mechanic === undefined ? undefined : `${mechanic.name} fixes it.`,
-    dealer === undefined || dealer.id === mechanic?.id ? undefined : `Bought through ${dealer.name}.`,
+    dealer === undefined || dealer.id === mechanic?.id
+      ? undefined
+      : `Bought through ${dealer.name}.`,
   ].filter((sentence): sentence is string => sentence !== undefined);
 
   // Service with a date or a meter behind it, what is late first, each with
@@ -550,7 +557,9 @@ export function EquipmentScreen({
           : entry.kind === "check"
             ? line("Checked", entry.doneBy === undefined ? undefined : `by ${entry.doneBy}`)
             : "Serviced",
-        entry.kind === "repair" && entry.fixedOn !== undefined ? undefined : formatDate(entry.performedOn),
+        entry.kind === "repair" && entry.fixedOn !== undefined
+          ? undefined
+          : formatDate(entry.performedOn),
         entry.cost === undefined ? undefined : formatMoney(entry.cost),
       ),
       notes: entry.notes,
@@ -657,7 +666,11 @@ export function EquipmentScreen({
         ) : null}
         {late === undefined || machine.status === "down" ? (
           <>
-            <ActionButton lead={machine.status !== "down"} icon="meter" onClick={() => setPanel({ kind: "meter" })}>
+            <ActionButton
+              lead={machine.status !== "down"}
+              icon="meter"
+              onClick={() => setPanel({ kind: "meter" })}
+            >
               Meter read
             </ActionButton>
             <ActionButton icon="service" onClick={() => setPanel({ kind: "service" })}>

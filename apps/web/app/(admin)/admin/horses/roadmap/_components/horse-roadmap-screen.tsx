@@ -198,7 +198,7 @@ export function HorseRoadmapScreen({
       priority: draft.priority,
       ...(draft.targetDate === "" ? {} : { targetDate: new Date(`${draft.targetDate}T12:00:00`) }),
       ...(draft.targetSeason.trim() === "" ? {} : { targetSeason: draft.targetSeason.trim() }),
-      ...(draft.budget.trim() === "" ? {} : { budgetEstimate: fromDollars(Number(draft.budget)) }),
+      ...(draft.budget.trim() === "" ? {} : { budgetEstimate: fromDollars(draft.budget) }),
       status: draft.status,
     };
 

@@ -27,6 +27,7 @@ vi.mock("@/app/(account)/account/_components/portal", () => ({
     date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone }),
 }));
 
+vi.mock("@/app/(account)/account/shows/add-show-form", () => ({ AddShowForm: () => null }));
 vi.mock("@/lib/glxy-portal-store", () => ({
   ownerShowCalves: async () => ({ linked: true, calves: view.calves }),
 }));

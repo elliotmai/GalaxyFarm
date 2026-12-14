@@ -21,8 +21,11 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  crossesStateLine,
   herdClash,
   primaryPhone,
+  stateFrom,
+  stateName,
   TIMES_OF_DAY,
   type Animal,
   type TagColor,
@@ -68,6 +71,7 @@ import { SecondTag } from "@/app/_components/second-tag";
 import { TagColorPicker } from "@/app/_components/tag-color-picker";
 import { SEARCH_FROM, TagSearch } from "@/app/_components/tag-search";
 import { fromDateInput, toDateInput } from "@/lib/date-input";
+import { STATE_OPTIONS } from "@/lib/state-options";
 
 import { useInvoicing } from "@/lib/invoicing";
 import { BreederLinkSection } from "./breeder-link-section";
@@ -356,7 +360,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       if (made.ok) window.location.assign(`/admin/cattle/invoices?draft=${made.value.id}`);
       else {
         show({
-          message: made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
+          message:
+            made.error.kind === "blocked" ? made.error.message : "Could not build the invoice",
           tone: "danger",
         });
       }
@@ -1018,12 +1023,16 @@ function AddOwner({
   const { show } = useToast();
   const [owner, setOwner] = useState("");
   const [phone, setPhone] = useState("");
+  // The state picked here, for the owner it was picked for; otherwise their card's.
+  const [picked, setPicked] = useState<{ readonly owner: string; readonly state: string }>();
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
 
   const customers = api.contacts.filter((contact) => contact.tags.includes("customer"));
   const customerLabels = contactPickerLabels(customers);
   const existing = api.contacts.find((contact) => contact.id === owner);
+  const fromState = picked?.owner === owner ? picked.state : (existing?.state ?? "");
+  const crossing = crossesStateLine(stateFrom(fromState), api.homeState);
   const name = existing?.name ?? owner.trim();
   // A new name, or a phone already on someone's card, may be somebody on file.
   const duplicates =
@@ -1089,6 +1098,7 @@ function AddOwner({
         ownerId: existing?.id as Ulid | undefined,
         ownerName: name,
         phone: existing === undefined && phone.trim() !== "" ? phone : undefined,
+        state: stateFrom(fromState),
         droppedOffOn: dropped,
         pickUpOn: values.service === "on_site" ? undefined : fromDateInput(values.pickUpOn),
         head: values.head,
@@ -1176,6 +1186,30 @@ function AddOwner({
               <p className="rounded-density border-2 border-danger p-3 text-sm font-semibold text-danger">
                 {existing.name} is marked &quot;Don&apos;t take their cattle&quot;.
               </p>
+            ) : null}
+            <Select
+              label="State their cattle come from"
+              hint={
+                api.homeState === undefined
+                  ? "Kept on their card. Set the farm's own state in Settings to be told what a trip from another state needs."
+                  : "Kept on their card for next time."
+              }
+              value={fromState}
+              onChange={(event) => setPicked({ owner, state: event.target.value })}
+              placeholder="Not set"
+              placeholderChoosable
+              options={STATE_OPTIONS}
+            />
+            {crossing && api.homeState !== undefined ? (
+              <Callout
+                tone="action"
+                title={`Coming from ${stateName(fromState)}: papers for the trip`}
+              >
+                Crossing into {stateName(api.homeState)}, each cow needs a health paper (CVI) their
+                vet writes in the 30 days before the trip, and an official eartag if she is 18
+                months or older. {stateName(api.homeState)} can ask for more, like a test or an
+                entry permit, so have their vet check.
+              </Callout>
             ) : null}
           </>
         }

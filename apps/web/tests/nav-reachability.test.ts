@@ -96,9 +96,13 @@ describe("admin nav reachability", () => {
     expect(destinationFor("/admin/cattle/calving")?.label).toBe("Animals");
     expect(sectionFor("/admin/cattle/calving")?.label).toBe("Cattle");
     expect(SUB_SECTIONS["/admin/cattle"]?.map((s) => s.href)).toContain("/admin/cattle/calving");
-    // Breeding is one Business page for every cow (Eli, 2026-12-01).
-    expect(destinationFor("/admin/cattle/breeding")?.label).toBe("Business");
-    expect(sectionFor("/admin/cattle/breeding")?.label).toBe("Breeding");
+    // The breeding log reads our own cows only (customers' are bred from their
+    // group, Eli 2026-12-03), so it sits with the planner under Cattle: one
+    // home for our herd's breeding (audit, 2026-12-14).
+    expect(destinationFor("/admin/cattle/breeding")?.label).toBe("Animals");
+    expect(sectionFor("/admin/cattle/breeding")?.label).toBe("Cattle");
+    // The service, customers' cows in a group, stays under Business.
+    expect(destinationFor("/admin/cattle/group")?.label).toBe("Business");
   });
 
   it("keeps an animal's detail page inside the herd", () => {

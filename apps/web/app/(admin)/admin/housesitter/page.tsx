@@ -9,7 +9,7 @@ import { withDeadline } from "@/lib/deadline";
 import { listUsers } from "@/lib/user-store";
 import { connectionFor, type WanderConnection } from "@/lib/wander-store";
 
-export const metadata = { title: "Housesitter Guide" };
+export const metadata = { title: "Sitter guide" };
 
 /**
  * The care guide, and who may read it (spec §5.10, §7 `/admin/housesitter`).

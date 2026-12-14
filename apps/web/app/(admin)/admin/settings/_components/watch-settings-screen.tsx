@@ -304,7 +304,7 @@ export function WatchSettingsScreen({
           />
           <TextInput
             label="Minimum depth (inches)"
-            hint="The tank maker's number. Left blank, a low tank is not flagged."
+            hint="The tank maker's number. Left blank, the tank is flagged below 6 inches."
             type="number"
             step="0.5"
             min="0.5"
@@ -315,6 +315,19 @@ export function WatchSettingsScreen({
               change({
                 tankMinimumInches:
                   event.target.value === "" ? undefined : Number(event.target.value),
+              })
+            }
+          />
+          <TextInput
+            label="Holding time (days)"
+            hint="The maker's figure for a full tank. Checks further apart than this are flagged."
+            type="number"
+            step="1"
+            min="1"
+            value={settings.tankHoldingDays === undefined ? "" : String(settings.tankHoldingDays)}
+            onChange={(event) =>
+              change({
+                tankHoldingDays: event.target.value === "" ? undefined : Number(event.target.value),
               })
             }
           />

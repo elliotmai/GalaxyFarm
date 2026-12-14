@@ -157,12 +157,15 @@ describe("the cattle logs", () => {
     const panel = screen.getByRole("dialog");
     await user.selectOptions(within(panel).getByLabelText(/Animal/), COW);
 
-    const save = within(panel).getByRole("button", { name: "Record sale under override" });
+    // Until the override is ticked the button does not claim one.
+    const save = within(panel).getByRole("button", { name: "Record sale" });
     expect(save).toHaveAttribute("aria-disabled", "true");
 
     await user.click(within(panel).getByLabelText("Sell it anyway"));
     await user.type(within(panel).getByLabelText(/Why this is not a slaughter sale/), "Breeding");
     await user.type(within(panel).getByLabelText(/Price/), "1800");
-    expect(save).not.toHaveAttribute("aria-disabled", "true");
+    expect(
+      within(panel).getByRole("button", { name: "Record sale under override" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
   });
 });

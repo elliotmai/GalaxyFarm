@@ -274,7 +274,7 @@ function CoopDrawing({
               className={[
                 "flex min-h-[5.5rem] flex-col justify-between gap-1 rounded-md border-t-2 bg-raised px-3 py-2",
                 sitting.length > 0
-                  ? "border-brass"
+                  ? "border-info"
                   : status.health === "ok"
                     ? "border-edge"
                     : "border-danger",

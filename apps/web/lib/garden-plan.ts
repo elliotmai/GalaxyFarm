@@ -207,7 +207,7 @@ const FAMILY_ACCENTS: readonly string[] = [
   "#2E7D32",
   "#8E44AD",
   "#00838F",
-  "#C9A24B",
+  "#1565C0",
   "#AD1457",
   "#4E342E",
   "#37474F",

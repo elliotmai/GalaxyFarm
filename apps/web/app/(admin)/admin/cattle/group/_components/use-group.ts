@@ -11,11 +11,13 @@ import {
   type Contact,
   type CrudError,
   type FeedingPlan,
+  type Property,
   type Result,
   type SafetyLevel,
   type TagColor,
   type TimeOfDay,
   type Ulid,
+  type UsState,
   type Zone,
 } from "@galaxy-farm/core";
 import {
@@ -116,6 +118,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
   const plans = useRecords<FeedingPlan>("feedingPlans", query);
   const zones = useRecords<Zone>("zones", query);
   const feeds = useRecords<FeedType>("feedTypes", query);
+  const farms = useRecords<Property>("properties", query);
 
   const groupApi = useMutations<BreedingGroup>(
     "breedingGroups",
@@ -417,6 +420,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     facts,
     animals: animals.records,
     contacts: contacts.records,
+    /** The farm's own state, which a customer's drop-off from another state crosses into. */
+    homeState: farms.records.find((farm) => farm.id === propertyId)?.state,
     zones: zones.records,
     feeds: feeds.records,
     plan,
@@ -453,6 +458,8 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       ownerId?: Ulid | undefined;
       ownerName: string;
       phone?: string | undefined;
+      /** The state their cattle come from, kept on their card (AI-R23). */
+      state?: UsState | undefined;
       droppedOffOn: Date;
       pickUpOn?: Date | undefined;
       /** How many head they are bringing. */
@@ -478,9 +485,16 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
           tags: ["customer"],
           phones: input.phone ? [{ label: "Mobile", number: input.phone.trim() }] : [],
           emails: [],
+          ...(input.state === undefined ? {} : { state: input.state }),
         });
         if (!made.ok) return made;
         ownerId = made.value.id;
+      } else if (input.state !== undefined) {
+        const card = contacts.records.find((contact) => contact.id === ownerId);
+        if (card !== undefined && card.state !== input.state) {
+          const kept = await contactApi.update(ownerId, { state: input.state });
+          if (!kept.ok) return kept;
+        }
       }
       const cows = input.cows ?? [];
       const onSite = input.service === "on_site";

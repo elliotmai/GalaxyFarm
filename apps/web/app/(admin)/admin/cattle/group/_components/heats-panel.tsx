@@ -109,7 +109,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     try {
       const result = await api.logHeat(cow.id, at(), kind);
       if (!result.ok) {
-        show({ message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`, tone: "danger" });
+        show({
+          message: `Could not log ${ownerCowLabel(cow, api.contacts)}'s heat`,
+          tone: "danger",
+        });
         return;
       }
       show({
@@ -132,7 +135,10 @@ export function HeatsPanel({ api, facts }: { api: GroupApi; facts: GroupFacts<An
     try {
       const result = await api.markBred(cow.id, at(), choice);
       if (!result.ok) {
-        show({ message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`, tone: "danger" });
+        show({
+          message: `Could not mark ${ownerCowLabel(cow, api.contacts)} bred`,
+          tone: "danger",
+        });
         return;
       }
       show({

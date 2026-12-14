@@ -1,6 +1,6 @@
 "use server";
 
-import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
+import { MINIMUM_PASSWORD_LENGTH, stateFrom } from "@galaxy-farm/core";
 import { hashPassword } from "@galaxy-farm/infra-auth";
 
 import { signUpCustomer } from "@/lib/portal-store";
@@ -27,6 +27,8 @@ export async function signUp(input: {
   readonly name: string;
   readonly email: string;
   readonly phone: string;
+  /** Postal code of the state their cattle are in, or empty. */
+  readonly state?: string | undefined;
   readonly password: string;
   /** A field people never see. Anything in it is a bot filling every box. */
   readonly website: string;
@@ -73,7 +75,14 @@ export async function signUp(input: {
 
   try {
     const result = await signUpCustomer(
-      { name, email, phone, passwordHash: await hashPassword(password), ask },
+      {
+        name,
+        email,
+        phone,
+        state: stateFrom(text(input.state)),
+        passwordHash: await hashPassword(password),
+        ask,
+      },
       new Date(),
     );
     if (result.ok) return { ok: true };

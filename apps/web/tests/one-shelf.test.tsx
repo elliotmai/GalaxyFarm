@@ -29,9 +29,15 @@ vi.mock("@/lib/local/mutations", () => ({
     create: async (input: Record<string, unknown>) => {
       calls.creates.push({ store, input });
       calls.next += 1;
-      return { ok: true, value: { id: `01ARZ3NDEKTSV4RRFFQ69G5X${String(calls.next).padStart(2, "0")}`, ...input } };
+      return {
+        ok: true,
+        value: { id: `01ARZ3NDEKTSV4RRFFQ69G5X${String(calls.next).padStart(2, "0")}`, ...input },
+      };
     },
-    update: async (id: string, patch: Record<string, unknown>) => ({ ok: true, value: { id, ...patch } }),
+    update: async (id: string, patch: Record<string, unknown>) => ({
+      ok: true,
+      value: { id, ...patch },
+    }),
     remove: async (id: string) => {
       calls.removes.push({ store, id });
       return { ok: true, value: {} };
@@ -44,11 +50,16 @@ vi.mock("@/lib/local/mutations", () => ({
 }));
 
 const { useShelf } = await import("../lib/shelf.js");
-const { ServiceForm } = await import("../app/(admin)/admin/equipment/[id]/_components/equipment-forms.js");
+const { ServiceForm } =
+  await import("../app/(admin)/admin/equipment/[id]/_components/equipment-forms.js");
 
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
 const ACTOR = "01ARZ3NDEKTSV4RRFFQ69G5FU1" as Ulid;
-const base = { propertyId: PROPERTY, createdAt: new Date("2026-01-01"), updatedAt: new Date("2026-01-01") };
+const base = {
+  propertyId: PROPERTY,
+  createdAt: new Date("2026-01-01"),
+  updatedAt: new Date("2026-01-01"),
+};
 
 const FILTER: SupplyItem = {
   ...base,
@@ -111,7 +122,14 @@ describe("the shelf as the work sees it", () => {
     stored.current = {
       ...stored.current,
       supplyUsage: [
-        { ...base, id: "01ARZ3NDEKTSV4RRFFQ69G5U01", supplyItemId: FILTER.id, quantity: 1, usedOn: new Date(), recordId: "01ARZ3NDEKTSV4RRFFQ69G5L01" },
+        {
+          ...base,
+          id: "01ARZ3NDEKTSV4RRFFQ69G5U01",
+          supplyItemId: FILTER.id,
+          quantity: 1,
+          usedOn: new Date(),
+          recordId: "01ARZ3NDEKTSV4RRFFQ69G5L01",
+        },
       ],
     };
     const { result } = renderHook(() => useShelf(PROPERTY, ACTOR));
@@ -154,7 +172,12 @@ describe("a service takes its parts off the shelf (EQUIP-R9)", () => {
     expect(service?.store).toBe("maintenanceLogs");
     expect(use).toMatchObject({
       store: "supplyUsage",
-      input: { supplyItemId: FILTER.id, quantity: 1, recordId: "01ARZ3NDEKTSV4RRFFQ69G5X01", notes: "Blue tractor: Oil change" },
+      input: {
+        supplyItemId: FILTER.id,
+        quantity: 1,
+        recordId: "01ARZ3NDEKTSV4RRFFQ69G5X01",
+        notes: "Blue tractor: Oil change",
+      },
     });
     expect(await screen.findByText("Service recorded, 1 part off the shelf")).toBeInTheDocument();
   });

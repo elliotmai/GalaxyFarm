@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ContactsScreen } from "@/app/(admin)/admin/contacts/_components/contacts-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Contacts" };
+export const metadata = { title: "People" };
 
 /**
  * The CRM (spec §5.1, §7 `/admin/contacts`).

@@ -1,6 +1,7 @@
 import {
   displayNameOr,
   feedingOccurrences,
+  frequencyWords,
   isTotal,
   type Animal,
   type ChoreEntry,
@@ -31,15 +32,6 @@ import { amountWords, nameList, receptacleWords } from "@/lib/feed-lines";
  * zone and an animal plan feeds whoever shares the ration — the flock and the
  * barn cats are fed by the same walk out of the house.
  */
-
-const FREQUENCY_SUFFIX: Readonly<Record<string, string>> = {
-  once_daily: "",
-  twice_daily: " (twice a day)",
-  three_times_daily: " (three times a day)",
-  every_other_day: " (every other day)",
-  twice_weekly: " (twice a week)",
-  weekly: " (weekly)",
-};
 
 /**
  * How the amount is said.
@@ -94,9 +86,9 @@ export function feedingChoreText<A extends Pick<Animal, "id" | "name" | "tagNumb
           : ids.length > 1 || (plan.flockIds ?? []).length > 0
             ? " each"
             : "";
-      return `${amount} ${feed}${who}${together}${receptacleWords(line.receptacle)}${
-        FREQUENCY_SUFFIX[line.frequency] ?? ""
-      }`;
+      return `${amount} ${feed}${who}${together}${receptacleWords(line.receptacle)}${frequencySuffix(
+        line,
+      )}`;
     },
   };
 }
@@ -108,4 +100,11 @@ export function feedingChoresFor(
   now: Date,
 ): ChoreEntry[] {
   return feedingOccurrences(plans, text, date, now);
+}
+
+/** Nothing for once a day, which is the plain case; " (every 3 days)" otherwise. */
+function frequencySuffix(line: Pick<FeedingPlanLine, "frequency" | "everyDays">): string {
+  return line.frequency === "once_daily"
+    ? ""
+    : ` (${frequencyWords(line.frequency, line.everyDays).replace(/^once a week$/, "weekly")})`;
 }

@@ -317,12 +317,19 @@ export function CareLogPanel({
     const took =
       takes.length === 0
         ? { written: [], failed: [] }
-        : await shelf.take(takes, result.value.id, performedOn, `Garden: ${optionalText(draft.product) ?? "care"}`);
+        : await shelf.take(
+            takes,
+            result.value.id,
+            performedOn,
+            `Garden: ${optionalText(draft.product) ?? "care"}`,
+          );
     show({
       message: [
         editing === undefined ? "Care recorded" : "Entry saved",
         took.written.length === 0 ? undefined : "taken off the shelf",
-        took.failed.length === 0 ? undefined : "the amount did not come off the shelf, record it on Supplies",
+        took.failed.length === 0
+          ? undefined
+          : "the amount did not come off the shelf, record it on Supplies",
       ]
         .filter(Boolean)
         .join(", "),
@@ -343,7 +350,13 @@ export function CareLogPanel({
       dependents:
         shelf.takenFor(entry.id).length === 0
           ? []
-          : [{ entity: "What it took from the shelf", label: "put back", effect: "deleted" as const }],
+          : [
+              {
+                entity: "What it took from the shelf",
+                label: "put back",
+                effect: "deleted" as const,
+              },
+            ],
       consequence:
         shelf.takenFor(entry.id).length === 0
           ? "Nothing else points at it."

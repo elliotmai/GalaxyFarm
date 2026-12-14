@@ -172,7 +172,9 @@ export function FleetScreen({
     const next = entries.find((entry) => entry.overdue) ?? entries[0];
     return [
       // Down says why first (EQUIP-R16): the reason is what decides the day.
-      machine.status === "down" && machine.downReason !== undefined ? machine.downReason : undefined,
+      machine.status === "down" && machine.downReason !== undefined
+        ? machine.downReason
+        : undefined,
       describe(machine) === "" ? machine.category : describe(machine),
       hours === undefined ? undefined : `${num(hours, 1)} hrs`,
       miles === undefined ? undefined : `${num(miles)} mi`,

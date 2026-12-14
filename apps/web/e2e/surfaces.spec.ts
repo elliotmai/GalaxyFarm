@@ -60,6 +60,7 @@ const KIOSK_BOARDS = [
   "/kiosk/feed-room",
   "/kiosk/chores",
   "/kiosk/eggs",
+  "/kiosk/machines",
   "/kiosk/calendar",
   "/kiosk/housesitter",
   "/kiosk/program-day",
@@ -121,7 +122,8 @@ test.describe("kiosk surface", () => {
       "flying-auto",
     );
     await expect(page.locator(".gf-kiosk-masthead")).toBeVisible();
-    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(8);
+    // Nine boards, Machines the newest (fuel and meters, 2026-12-14).
+    await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(9);
 
     const penBoard = page.getByRole("link", { name: "Pen Board" });
     await expect(penBoard).toBeVisible();

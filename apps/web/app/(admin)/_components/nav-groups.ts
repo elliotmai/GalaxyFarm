@@ -19,6 +19,8 @@
  * assert every route is still reachable from one place or another.
  */
 
+import { isAnimalHome, type AnimalHome } from "@/lib/last-species";
+
 export interface NavItem {
   readonly href: string;
   readonly label: string;
@@ -113,7 +115,9 @@ export const BUSINESS_TABS: readonly BusinessTab[] = [
     href: "/admin/cattle/group",
     label: "ZNT",
     hint: "Breeding groups, requests, invoices",
-    also: ["/admin/cattle/breeding", "/admin/requests", "/admin/cattle/invoices"],
+    // His blank sheets carry the four tabs like every Business page; a print
+    // keeps only the sheet (`globals.css`).
+    also: ["/admin/cattle/group/sheet", "/admin/requests", "/admin/cattle/invoices"],
   },
   {
     href: "/admin/glxy",
@@ -194,43 +198,50 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/calendar", label: "Calendar" },
   ],
   "/admin/cattle": [
-    { href: "/admin/cattle", label: "Herd", owns: ["/admin/cattle/"] },
+    // "All cattle", not "Herd": the tab above it is Herd, and the species row
+    // above that says Cattle (audit, 2026-12-14: no word twice in a stack).
+    { href: "/admin/cattle", label: "All cattle", owns: ["/admin/cattle/"] },
     { href: "/admin/cattle/pens", label: "Pens" },
     { href: "/admin/cattle/weights", label: "Weights" },
     { href: "/admin/cattle/calving", label: "Calving" },
     // Our own herd's matings: which bull for which cow, and over the years.
     { href: "/admin/breeding", label: "Plan matings", owns: ["/admin/breeding/"] },
+    // Our herd's services, pregnancy checks and flushes. It reads our cows
+    // only (customers' are bred from their group), so it lives with the
+    // planner, not under Business (audit, 2026-12-14: one home for breeding).
+    { href: "/admin/cattle/breeding", label: "Breeding log" },
     { href: "/admin/cattle/roadmap", label: "Genetic goals" },
     { href: "/admin/cattle/ancestors", label: "Pedigrees" },
     { href: "/admin/cattle/catalog", label: "Breed registry" },
     // Cattle we might buy, kept beside Selling so it never reads as a mating
     // candidate (Eli, 2026-12-03).
-    { href: "/admin/cattle/candidates", label: "Buying" },
-    { href: "/admin/cattle/health", label: "Health" },
+    { href: "/admin/cattle/candidates", label: "To buy" },
+    { href: "/admin/cattle/health", label: "Treatments" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
     { href: "/admin/cattle/sales", label: "Selling" },
   ],
   // Business › Breeding is a service: customers' cows come in a group and are
   // bred to the bull the customer names. Nobody here picks the bull, so the
-  // planner and the genetic goals live with our own herd under Cattle (Eli,
+  // planner, the genetic goals and our own herd's log live under Cattle (Eli,
   // 2026-12-03).
   "/admin/cattle/group": [
     { href: "/admin/cattle/group", label: "Breeding groups" },
-    { href: "/admin/cattle/breeding", label: "Breeding log" },
     // His sheet, blank, a page per owner in the running group (decision 96).
     { href: "/admin/cattle/group/sheet", label: "Blank sheets" },
   ],
   "/admin/horses": [
-    { href: "/admin/horses", label: "Horses" },
+    // Each species' first tab is "All …": the species row above it already
+    // says which species this is.
+    { href: "/admin/horses", label: "All horses" },
     { href: "/admin/horses/pens", label: "Pens" },
     { href: "/admin/horses/feeding", label: "Feeding" },
     { href: "/admin/horses/breeding", label: "Breeding" },
     { href: "/admin/horses/roadmap", label: "Goals" },
-    { href: "/admin/horses/candidates", label: "Buying" },
+    { href: "/admin/horses/candidates", label: "To buy" },
   ],
   "/admin/chickens/flock": [
-    { href: "/admin/chickens/flock", label: "Chickens" },
+    { href: "/admin/chickens/flock", label: "All flocks" },
     { href: "/admin/chickens/eggs", label: "Eggs" },
     { href: "/admin/chickens/headcount", label: "Headcount" },
     { href: "/admin/chickens/coop", label: "Coop" },
@@ -239,15 +250,15 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   // Each species' own care, so the Cats strip never shows the dogs beside it
   // (decision 46).
   "/admin/pets/dogs": [
-    { href: "/admin/pets/dogs", label: "Dogs" },
+    { href: "/admin/pets/dogs", label: "All dogs" },
     { href: "/admin/pets/dogs/care", label: "Dog care" },
   ],
   "/admin/pets/cats": [
-    { href: "/admin/pets/cats", label: "Cats" },
+    { href: "/admin/pets/cats", label: "All cats" },
     { href: "/admin/pets/cats/care", label: "Cat care" },
   ],
   "/admin/pets/reptiles": [
-    { href: "/admin/pets/reptiles", label: "Reptiles" },
+    { href: "/admin/pets/reptiles", label: "All reptiles" },
     { href: "/admin/pets/reptiles/care", label: "Reptile care" },
   ],
   "/admin/pastures": [
@@ -261,7 +272,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/equipment": [
     { href: "/admin/equipment", label: "Fleet", owns: ["/admin/equipment/"] },
     { href: "/admin/equipment/roadmap", label: "Goals" },
-    { href: "/admin/equipment/candidates", label: "Buying" },
+    { href: "/admin/equipment/candidates", label: "To buy" },
   ],
   // The garden's sections, in the order a Saturday uses them: today's jobs,
   // the beds and what is in them, the seed box, the pantry, then the drawing.
@@ -284,7 +295,7 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     { href: "/admin/settings/notifications", label: "Notifications" },
     { href: "/admin/settings/watch", label: "Watch list" },
     { href: "/admin/settings/display", label: "Display" },
-    { href: "/admin/housesitter", label: "Sitter" },
+    { href: "/admin/housesitter", label: "Sitter guide" },
     { href: "/admin/settings/trash", label: "Trash" },
   ],
 };
@@ -362,6 +373,28 @@ export function sectionFor(pathname: string): NavItem | undefined {
   return UTILITY.find((item) => holds(item, pathname));
 }
 
+/** The Animals room's own page: every animal, and the way up from a species. */
+export const ANIMALS_HREF = "/admin/animals";
+
+/**
+ * Which species cell to light on this page, or none (decision 83, look K3:
+ * the species switch shows on every animal page).
+ *
+ * The Animals room's own page, and every view of a species' section: the
+ * herd, its pens, its breeding log, a dog's care. Not a record's own page (a
+ * cow, a flock): that has its Up link back to the list instead. The layout
+ * draws the switch from this, so a sub-page cannot forget it, which is how
+ * horses' Pens used to lose it (audit, 2026-12-14).
+ */
+export function speciesHomeFor(pathname: string): AnimalHome | undefined {
+  if (pathname === ANIMALS_HREF) return ANIMALS_HREF;
+  if (destinationFor(pathname)?.href !== ANIMALS_HREF) return undefined;
+  const section = sectionFor(pathname);
+  if (section === undefined || !isAnimalHome(section.href)) return undefined;
+  const views = SUB_SECTIONS[section.href] ?? [];
+  return views.some((view) => view.href === pathname) ? section.href : undefined;
+}
+
 /** A handful of a section's views that belong together, under one name. */
 export interface ViewGroup {
   readonly label: string;
@@ -392,6 +425,7 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
       label: "Breeding",
       views: [
         "/admin/breeding",
+        "/admin/cattle/breeding",
         "/admin/cattle/calving",
         "/admin/cattle/roadmap",
         "/admin/cattle/ancestors",

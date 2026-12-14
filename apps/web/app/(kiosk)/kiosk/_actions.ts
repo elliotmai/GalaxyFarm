@@ -9,6 +9,7 @@ import { isDeviceLive, revokeDevice } from "@/lib/device-store";
 import { forgetDeviceToken } from "@/lib/kiosk-session";
 import {
   logEggsForKiosk,
+  logMachineForKiosk,
   moveAnimalForKiosk,
   removeEggLogForKiosk,
   setBarnStepForKiosk,
@@ -25,7 +26,7 @@ import { tickChore } from "@/lib/sitter-store";
  * action file in this app repeats: a server action is a POST endpoint with a
  * generated name, and a barn screen is an unattended machine anybody can send
  * a request from. Nothing here trusts that `/kiosk`'s UI only shows what the
- * whitelist allows.
+ * screen's role allows.
  */
 
 export type KioskResult =
@@ -184,6 +185,53 @@ export async function logKioskEggs(input: {
     revalidatePath("/kiosk/eggs");
     return { ok: true, id: outcome.id };
   }, "eggs");
+}
+
+/**
+ * A fill-up or a meter reading from the Machines board (`equipment.log`).
+ * Both ids are made on the screen, so a tap kept with no signal and sent
+ * again is still one fill-up and one reading.
+ */
+export async function logKioskMachine(input: {
+  readonly equipmentId: string;
+  readonly gallons?: number | undefined;
+  readonly meter?: number | undefined;
+  readonly fuelId?: string | undefined;
+  readonly meterId?: string | undefined;
+  /** When it was tapped, for one kept with no signal (`tapTime`). */
+  readonly at?: string | undefined;
+}): Promise<KioskResult> {
+  const actor = await kioskActor();
+  if (actor === undefined) return { ok: false, error: "Not signed in to this screen." };
+  const equipmentId = asUlid(input.equipmentId);
+  if (equipmentId === undefined) return { ok: false, error: "That machine is not on this farm." };
+  if (
+    (input.fuelId !== undefined && !isUlid(input.fuelId)) ||
+    (input.meterId !== undefined && !isUlid(input.meterId))
+  ) {
+    return { ok: false, error: "That entry could not be read." };
+  }
+  const number = (value: unknown) => (typeof value === "number" ? value : undefined);
+
+  return orUnreachable(async () => {
+    const now = new Date();
+    const at = tapTime(input.at, now);
+    const outcome = await logMachineForKiosk(
+      actor,
+      {
+        equipmentId,
+        gallons: number(input.gallons),
+        meter: number(input.meter),
+        fuelId: asUlid(input.fuelId),
+        meterId: asUlid(input.meterId),
+        late: at.getTime() !== now.getTime(),
+      },
+      at,
+    );
+    if (!outcome.ok) return { ok: false, error: outcome.reason };
+    revalidatePath("/kiosk/machines");
+    return { ok: true };
+  }, "machines");
 }
 
 /** A collection taken back: Undo after logging, or Remove on today's list. */

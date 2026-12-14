@@ -232,7 +232,7 @@ export function useSaleForm({
       date: new Date(`${date}T12:00:00`),
       price: fromDollars(dollars),
       type,
-      ...(commission === "" ? {} : { commission: fromDollars(Number(commission)) }),
+      ...(commission === "" ? {} : { commission: fromDollars(commission) }),
       ...(destination === "" ? {} : { destinationState: destination as UsState }),
       ...(clear ? {} : { withdrawalReason: overrideReason }),
     });

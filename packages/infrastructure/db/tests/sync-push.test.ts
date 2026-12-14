@@ -278,6 +278,39 @@ describe("applyPush — merging", () => {
     expect((await repository().findById(ANIMAL))?.name).toBe("Andy");
   });
 
+  it("reads a stamp from a device clock that runs ahead as the moment it arrived", async () => {
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FF1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
+    // The phone's clock says 2030. Without the clamp it would win every later edit.
+    await applyPush(
+      db,
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FF2", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "From the future", new Date("2030-01-01T00:00:00Z"), "phone")],
+        }),
+      ],
+      context(MONDAY),
+    );
+    await applyPush(
+      db,
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FF3", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "Andy", TUESDAY, "house")],
+        }),
+      ],
+      context(TUESDAY),
+    );
+
+    expect((await repository().findById(ANIMAL))?.name).toBe("Andy");
+  });
+
   it("writes the superseded value down rather than losing it", async () => {
     await applyPush(
       db,
@@ -517,7 +550,11 @@ describe("applyPush — deleting for good", () => {
   const PURGE = "01ARZ3NDEKTSV4RRFFQ69G5FP9";
 
   async function inTrash() {
-    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
     await applyPush(
       db,
       [
@@ -548,17 +585,27 @@ describe("applyPush — deleting for good", () => {
     expect(await repository().count({ propertyId: PROPERTY, includeDeleted: true })).toBe(0);
     expect(await db.select().from(syncFieldMeta)).toHaveLength(0);
 
-    const pages = await pullSince(db, { propertyId: PROPERTY, cursors: {}, entities: ["animals", PURGES_ENTITY] });
+    const pages = await pullSince(db, {
+      propertyId: PROPERTY,
+      cursors: {},
+      entities: ["animals", PURGES_ENTITY],
+    });
     expect(pages.find((page) => page.entity === "animals")).toBeUndefined();
     expect(pages.find((page) => page.entity === PURGES_ENTITY)?.records).toMatchObject([
       { entity: "animals", recordId: ANIMAL, propertyId: PROPERTY },
     ]);
     // Another property hears nothing of it.
-    expect(await pullSince(db, { propertyId: OTHER_PROPERTY, cursors: {}, entities: [PURGES_ENTITY] })).toEqual([]);
+    expect(
+      await pullSince(db, { propertyId: OTHER_PROPERTY, cursors: {}, entities: [PURGES_ENTITY] }),
+    ).toEqual([]);
   });
 
   it("refuses a record that is not in Trash, so a restore elsewhere wins", async () => {
-    await applyPush(db, [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))], context(MONDAY));
+    await applyPush(
+      db,
+      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE1", createAnimal(MONDAY, "phone"))],
+      context(MONDAY),
+    );
     const result = await applyPush(db, [purge()], context(WEDNESDAY));
 
     expect(result.rejected[0]?.reason).toMatch(/Only a record in Trash/);
@@ -570,7 +617,13 @@ describe("applyPush — deleting for good", () => {
     await applyPush(db, [purge()], context(WEDNESDAY));
     const late = await applyPush(
       db,
-      [entry("01ARZ3NDEKTSV4RRFFQ69G5FE3", { entity: "animals", recordId: ANIMAL, changes: [change("name", "Late", TUESDAY, "phone")] })],
+      [
+        entry("01ARZ3NDEKTSV4RRFFQ69G5FE3", {
+          entity: "animals",
+          recordId: ANIMAL,
+          changes: [change("name", "Late", TUESDAY, "phone")],
+        }),
+      ],
       context(WEDNESDAY),
     );
 

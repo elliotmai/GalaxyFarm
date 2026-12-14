@@ -125,7 +125,13 @@ async function applyEntry(
     if (existing === undefined && (await wasPurged(tx as Database, entity, recordId))) return [];
 
     const current = await currentState(tx as Database, entity, recordId, existing, columns);
-    const merged = mergePatch(current, { entity, recordId, changes }, now);
+    // A device whose clock runs ahead would otherwise win every field it ever
+    // touches until the real calendar caught up. No write is from the future
+    // as far as the server is concerned, so a later stamp is read as now.
+    const honest = changes.map((change) =>
+      change.at.getTime() > now.getTime() ? { ...change, at: now } : change,
+    );
+    const merged = mergePatch(current, { entity, recordId, changes: honest }, now);
 
     const record = {
       ...materialize(merged.state),

@@ -338,7 +338,7 @@ function DraftEditor({
       item: line.item,
       description: line.description,
       quantity: Number(line.quantity || "0"),
-      unitCents: fromDollars(Number(line.price || "0")).cents,
+      unitCents: fromDollars(line.price || "0").cents,
     }));
   const total = draftTotalCents({ lines: asLines() });
   const checks = lines.flatMap((line) =>
@@ -521,7 +521,7 @@ function DraftEditor({
                 {dollars(
                   lineCents({
                     quantity: Number(line.quantity || "0"),
-                    unitCents: fromDollars(Number(line.price || "0")).cents,
+                    unitCents: fromDollars(line.price || "0").cents,
                   }),
                 )}
               </span>

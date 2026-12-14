@@ -75,17 +75,18 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
             <span className="flex items-center gap-1">
               {/* The log was a tab row of its own above this page (audit B2). On a
                   phone it is in the menu, so the one button fits beside the title
-                  and the tags start a row higher. */}
+                  and the tags start a row higher. It is our herd's, and lives
+                  under Animals › Cattle › Breeding, so it says whose it is. */}
               <Link
                 href="/admin/cattle/breeding"
                 className="hidden min-h-target items-center px-2 text-sm font-semibold text-action underline-offset-4 hover:underline sm:inline-flex"
               >
-                Breeding log
+                Our herd's breeding log
               </Link>
               <Button
                 variant="ghost"
                 aria-haspopup="dialog"
-                aria-label="Other groups, a new group, and the breeding log"
+                aria-label="Other groups, a new group, and our herd's breeding log"
                 onClick={() => setMenu(true)}
               >
                 <DotsThree aria-hidden size={24} weight="bold" />
@@ -173,7 +174,7 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
             href="/admin/cattle/breeding"
             className="inline-flex min-h-target items-center justify-center font-semibold text-action underline-offset-4 hover:underline sm:hidden"
           >
-            Breeding log
+            Our herd's breeding log
           </Link>
         </Modal>
       ) : null}

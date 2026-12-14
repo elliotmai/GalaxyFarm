@@ -151,6 +151,7 @@ describe("SectionStrip", () => {
     const views = screen.getByRole("navigation", { name: "Breeding views" });
     for (const label of [
       "Plan matings",
+      "Breeding log",
       "Calving",
       "Genetic goals",
       "Pedigrees",
@@ -229,25 +230,79 @@ describe("SectionStrip", () => {
     expect(views).not.toBe(feed);
   });
 
-  it("gives Business › Breeding only its service tabs: groups, the log and his blank sheets", () => {
-    at("/admin/cattle/breeding");
+  it("draws a business section's own tabs as pills, under the room's underlined four", () => {
+    at("/admin/cattle/calving");
+    const cattle = render(<SectionStrip />);
+    const pills = screen.getByRole("navigation", { name: "Breeding views" }).className;
+    const underline = screen.getByRole("navigation", { name: "Cattle tabs" }).className;
+    cattle.unmount();
+
+    at("/admin/cattle/group/sheet");
+    render(<SectionStrip />);
+    expect(screen.getByRole("navigation", { name: "Business tabs" }).className).toBe(underline);
+    expect(screen.getByRole("navigation", { name: "Breeding tabs" }).className).toBe(pills);
+  });
+
+  it("gives Business › Breeding only its service tabs: the groups and his blank sheets", () => {
+    at("/admin/cattle/group/sheet");
     render(<SectionStrip />);
     const tabs = screen.getByRole("navigation", { name: "Breeding tabs" });
     expect(
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Breeding groups", "Breeding log", "Blank sheets"]);
-    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding log"]);
+    ).toEqual(["Breeding groups", "Blank sheets"]);
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Blank sheets"]);
+  });
+
+  it("files our herd's breeding log under Cattle › Breeding, its one home (audit, 2026-12-14)", () => {
+    at("/admin/cattle/breeding");
+    render(<SectionStrip />);
+    expect(screen.queryByRole("navigation", { name: "Business tabs" })).toBeNull();
+    const tabs = screen.getByRole("navigation", { name: "Cattle tabs" });
+    expect(lit(tabs).map((link) => link.textContent)).toEqual(["Breeding"]);
+    const views = screen.getByRole("navigation", { name: "Breeding views" });
+    expect(lit(views).map((link) => link.textContent)).toEqual(["Breeding log"]);
+    expect(barDestinationFor("/admin/cattle/breeding")?.label).toBe("Animals");
+  });
+
+  it("never says a word twice down the stack: the first view is All …, not the tab's name", () => {
+    for (const [route, strip, first] of [
+      ["/admin/cattle/pens", "Herd views", "All cattle"],
+      ["/admin/cattle/risks", "Health views", "Treatments"],
+      ["/admin/horses/pens", "Horses tabs", "All horses"],
+      ["/admin/chickens/eggs", "Chickens tabs", "All flocks"],
+      ["/admin/pets/dogs/care", "Dogs tabs", "All dogs"],
+    ] as const) {
+      at(route);
+      const { unmount } = render(<SectionStrip />);
+      const names = within(screen.getByRole("navigation", { name: strip }))
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+      expect(names[0], route).toBe(first);
+      unmount();
+    }
   });
 });
 
 describe("BackLink", () => {
   it("names the page above, however you got here", () => {
-    at("/admin/cattle/health");
+    at("/admin/garden/seeds");
     render(<BackLink />);
-    const up = screen.getByRole("link", { name: /Animals/ });
-    expect(up).toHaveAttribute("href", "/admin/animals");
+    const up = screen.getByRole("link", { name: /Places/ });
+    expect(up).toHaveAttribute("href", "/admin/farm");
+  });
+
+  it("steps aside over an animal page's species row, whose All cell is the way up", () => {
+    at("/admin/cattle/health");
+    const { container, unmount } = render(<BackLink />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+
+    // A cow's own page has no species row, so it keeps its way up.
+    at("/admin/cattle/01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    render(<BackLink />);
+    expect(screen.getByRole("link", { name: /Cattle/ })).toHaveAttribute("href", "/admin/cattle");
   });
 
   it("is absent on a room's own page", () => {

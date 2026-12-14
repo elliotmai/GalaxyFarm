@@ -16,6 +16,7 @@ import {
   formatMoney,
   isDialable,
   ownedName,
+  stateName,
   type Animal,
   type Contact,
   type PurchaseCandidate,
@@ -203,6 +204,9 @@ export function ContactDetail({
         columns={1}
         items={[
           { label: "Address", value: contact.address ?? "—" },
+          ...(contact.state === undefined
+            ? []
+            : [{ label: "Cattle come from", value: stateName(contact.state) }]),
           {
             label: "Phones",
             value:

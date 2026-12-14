@@ -128,7 +128,8 @@ describe("migrations", () => {
       // Sync bookkeeping, not entities: append-only change log and per-field
       // write times, and the notes of what was deleted for good. None is a
       // Repository and none carries a tombstone.
-      if (table === "sync_audit" || table === "sync_field_meta" || table === "sync_purges") continue;
+      if (table === "sync_audit" || table === "sync_field_meta" || table === "sync_purges")
+        continue;
       // Nor is `UNTRACKED_TABLES` — a single hash per property is not a
       // record anything on the farm did, so it carries none of §5's base
       // columns on purpose (see the doc comment where it is declared).

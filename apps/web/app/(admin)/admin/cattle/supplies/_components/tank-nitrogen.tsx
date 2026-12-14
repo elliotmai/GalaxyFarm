@@ -180,15 +180,24 @@ export function TankNitrogen({
         })}
       </ul>
 
-      {rule.minimumInches !== undefined ? null : (
+      {rule.holdingDays === undefined || rule.checkEveryDays <= rule.holdingDays ? null : (
+        <p className="text-sm text-danger">
+          The tank is read every {rule.checkEveryDays} days, but its maker says a full tank holds
+          about {rule.holdingDays}. Read it more often, or the straws can thaw between checks.
+        </p>
+      )}
+
+      {rule.minimumIsDefault !== true && rule.holdingDays !== undefined ? null : (
         <p className="text-sm text-muted">
-          No minimum depth is set, so a low tank cannot be flagged. The number is on the tank or in
-          its manual.{" "}
+          {rule.minimumIsDefault === true
+            ? `Flagged below ${rule.minimumInches ?? 6} inches until the maker's minimum is entered.`
+            : "The maker's holding time is not on record, so nobody can say a quarter between checks is safe."}{" "}
+          Both numbers are on the tank or in its manual.{" "}
           <Link
             href="/admin/settings/watch"
             className="inline-flex min-h-target items-center font-semibold text-action underline underline-offset-2"
           >
-            Set the minimum
+            Enter the tank&rsquo;s numbers
           </Link>
         </p>
       )}

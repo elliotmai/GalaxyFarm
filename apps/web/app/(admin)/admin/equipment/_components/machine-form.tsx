@@ -113,14 +113,19 @@ export function MachineForm({
     event.preventDefault();
     setError(undefined);
     // Said here, by line, rather than as the schema's count of items.
-    const items = checklist.split("\n").map((item) => item.trim()).filter((item) => item !== "");
+    const items = checklist
+      .split("\n")
+      .map((item) => item.trim())
+      .filter((item) => item !== "");
     const long = items.find((item) => item.length > 160);
     if (items.length > 40) {
       setError(`The pre-use check has ${items.length} lines. Keep it to 40 or fewer.`);
       return;
     }
     if (long !== undefined) {
-      setError(`Shorten this pre-use check line to 160 characters or fewer: "${long.slice(0, 40)}…"`);
+      setError(
+        `Shorten this pre-use check line to 160 characters or fewer: "${long.slice(0, 40)}…"`,
+      );
       return;
     }
     setBusy(true);
@@ -136,7 +141,7 @@ export function MachineForm({
         vin: vin.trim() === "" ? undefined : vin.trim(),
         purchasedOn: purchasedOn === "" ? undefined : new Date(`${purchasedOn}T12:00:00`),
         // Blank is "not recorded", not a machine that cost nothing.
-        purchasePrice: price.trim() === "" ? undefined : fromDollars(Number(price)),
+        purchasePrice: price.trim() === "" ? undefined : fromDollars(price),
         // Blank is "no date on record", which is also how one is taken off.
         registrationExpiresOn:
           registration === "" ? undefined : new Date(`${registration}T12:00:00`),

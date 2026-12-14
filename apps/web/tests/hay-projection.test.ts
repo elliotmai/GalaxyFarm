@@ -153,6 +153,20 @@ describe("hayStatus", () => {
     });
   });
 
+  it("asks for a count, not 'out', when one line is negative but hay is on hand", () => {
+    const status = hayStatus({
+      ...base,
+      lines: [{ bales: -2 } as never, { bales: 58 } as never],
+      poundsOnHand: 46_956,
+      low: false,
+    });
+    expect(status).toMatchObject({
+      level: "low",
+      title: "Count the hay",
+      note: "Count it: more used than bought",
+    });
+  });
+
   it("shows a negative pound count as none, with the same note", () => {
     const status = hayStatus({
       ...base,

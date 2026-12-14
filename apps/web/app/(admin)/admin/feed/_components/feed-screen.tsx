@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { PageBody, Tabs, useHashTab, useToast } from "@galaxy-farm/ui";
 import { useLegacyBare, useLegacyQuery } from "@/lib/use-hash-state";
 import {
+  headCountOf,
   choreDaySheet,
   startOfDay,
   taskSchema,
@@ -146,7 +147,7 @@ export function FeedScreen({
 
   /** The animals on the place — the only ones a plan's feed is drawn for. */
   const animalScopes = useMemo(
-    () => liveAnimals.map((animal) => ({ id: animal.id })),
+    () => liveAnimals.map((animal) => ({ id: animal.id, heads: headCountOf(animal) })),
     [liveAnimals],
   );
   /** Flocks and today's headcounts, for the hens' and quail's plans. */

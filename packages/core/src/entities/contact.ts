@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { usStateSchema, type UsState } from "../value-objects/us-state.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
 
 /**
@@ -52,6 +53,11 @@ export interface Contact extends BaseRecord {
   readonly phones: readonly PhoneNumber[];
   readonly emails: readonly EmailAddress[];
   readonly address?: string | undefined;
+  /**
+   * The state their cattle come from (AI-R23, Q7: customers' cows do cross
+   * state lines). A drop-off from another state is told what the trip needs.
+   */
+  readonly state?: UsState | undefined;
   /** The farm's own notes on them. Never shown to them. */
   readonly notes?: string | undefined;
   /**
@@ -70,6 +76,7 @@ export const contactSchema = baseRecordSchema.extend({
   phones: z.array(z.object({ label: z.string().max(40), number: z.string().min(3).max(40) })),
   emails: z.array(z.object({ label: z.string().max(40), address: z.string().email() })),
   address: z.string().max(300).optional(),
+  state: usStateSchema.optional(),
   notes: z.string().max(5000).optional(),
   doNotBook: z.boolean().optional(),
 }) as unknown as z.ZodType<Contact>;

@@ -15,19 +15,6 @@ import {
 
 import type { OwnerCow } from "@/lib/owner-cattle-store";
 
-/** The three house-rule conditions, in the order the form shows them. */
-const CARRIER_FIELDS = [
-  { defect: "TH", name: "Tibial hemimelia" },
-  { defect: "PHA", name: "Pulmonary hypoplasia with anasarca" },
-  { defect: "DS", name: "Developmental duplication" },
-] as const;
-
-const CONDITION_OPTIONS = [
-  { value: "unknown", label: "Unknown" },
-  { value: "free", label: "Free" },
-  { value: "carrier", label: "Carrier" },
-];
-
 type Outcome =
   | { readonly ok: true; readonly id?: string | undefined }
   | { readonly ok: false; readonly error: string };
@@ -126,20 +113,6 @@ function CattleFields({
         value={value.breed}
         onChange={(event) => set({ breed: event.target.value })}
       />
-      {who === "cow"
-        ? CARRIER_FIELDS.map(({ defect, name }) => (
-            <Select
-              key={defect}
-              label={`${defect} (${name})`}
-              hint="A hair test says it. Unknown until one is on file."
-              value={value.carriers?.[defect] ?? "unknown"}
-              options={CONDITION_OPTIONS}
-              onChange={(event) =>
-                set({ carriers: { ...value.carriers, [defect]: event.target.value } })
-              }
-            />
-          ))
-        : null}
       {who === "calf" ? (
         <TextArea
           label="Notes (optional)"

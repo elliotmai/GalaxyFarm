@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 
 import {
   diff,
@@ -16,7 +16,7 @@ import {
   type Ulid,
 } from "@galaxy-farm/core";
 import { hashDeviceToken, mintDeviceToken } from "@galaxy-farm/infra-auth";
-import { breederLinks, repositoryFor, type Database } from "@galaxy-farm/infra-db";
+import { breederLinks, breedingRecords, repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   cowsStillHere,
   bredInGroup,
@@ -643,6 +643,9 @@ export async function breederUndoHeat(
   return saved.ok ? { ok: true, id: heat.id } : { ok: false, reason: saved.error };
 }
 
+/** How long a second "Bred" on the same cow counts as the same tap. */
+const REPEAT_BRED_MS = 5 * 60_000;
+
 export async function breederMarkBred(
   input: {
     propertyId: Ulid;
@@ -668,6 +671,27 @@ export async function breederMarkBred(
   if (input.strawId !== undefined && picked === undefined) {
     return { ok: false, reason: "That bull is not in the tank for her." };
   }
+  // A second tap, or a retry after the answer got lost on a weak barn signal,
+  // must not record her twice or take a second straw off the count. A breeding
+  // on her in this group in the last few minutes is the same breeding.
+  const [recent] = await db
+    .select({ id: breedingRecords.id, semenInventoryId: breedingRecords.semenInventoryId })
+    .from(breedingRecords)
+    .where(
+      and(
+        eq(breedingRecords.propertyId, input.propertyId),
+        eq(breedingRecords.damId, input.animalId),
+        eq(breedingRecords.groupId, group.id),
+        isNull(breedingRecords.deletedAt),
+        gt(breedingRecords.createdAt, new Date(now.getTime() - REPEAT_BRED_MS)),
+      ),
+    )
+    .orderBy(desc(breedingRecords.createdAt))
+    .limit(1);
+  if (recent !== undefined) {
+    return { ok: true, id: recent.id as Ulid, drew: recent.semenInventoryId !== null };
+  }
+
   const strawId = picked?.id ?? plan?.semenInventoryId;
   const sireName = picked?.sireName ?? plan?.sireName;
   const note = input.note?.trim().slice(0, 500);

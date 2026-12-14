@@ -65,6 +65,7 @@ export async function purgeRecord(
   store: LocalStoreName,
   recordId: BaseRecord["id"],
 ): Promise<void> {
+  // crud-guard: allow-unconfirmed — callers confirm first; this is the shared commit for a confirmed delete-for-good
   await local.repository(store).purge(recordId);
   await local.engine.enqueue("purge", { entity: store, recordId, changes: [] });
 }

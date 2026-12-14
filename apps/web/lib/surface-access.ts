@@ -17,7 +17,9 @@ export const SURFACES = ["admin", "kiosk", "account", "sitter", "breeder"] as co
 export type Surface = (typeof SURFACES)[number];
 
 const ACCESS: Readonly<Record<Surface, readonly Role[]>> = {
-  admin: ["owner", "member"],
+  // A paired barn screen too (the owner, 2026-12-14: it records everything,
+  // with no login). Locked screens are turned back in the admin layout.
+  admin: ["owner", "member", "kiosk"],
   kiosk: ["owner", "member", "kiosk"],
   account: ["owner", "customer"],
   sitter: ["owner", "member", "housesitter"],

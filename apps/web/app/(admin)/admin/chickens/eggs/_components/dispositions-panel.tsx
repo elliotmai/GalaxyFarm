@@ -144,6 +144,26 @@ function leavingLine(entry: EggDisposition): string | undefined {
 }
 
 /**
+ * The first sale's reminder to check the market's permit (POULTRY-R14, Q21).
+ *
+ * Shown on the form while no eggs have been sold yet, so it is read once, at
+ * the moment it matters, and is not a box on every sale after. It names what
+ * the Texas egg program says (texasagriculture.gov, Egg Quality Program) and
+ * leaves the market's own rule to the market.
+ */
+function PermitNote({ draft, sold }: { readonly draft: Draft; readonly sold: number }) {
+  if (draft.kind !== "sold" || sold > 0) return null;
+  return (
+    <Callout tone="neutral" title="First eggs sold: check the market's permit">
+      <p>
+        Ungraded eggs from your own flock need no Texas egg license. Graded eggs do, and a market
+        may ask its sellers for a health department permit. Ask the market before the first table.
+      </p>
+    </Callout>
+  );
+}
+
+/**
  * The hold, said on the form, and the one way past it.
  *
  * Judged on the day the eggs leave: the app does not know which day each egg
@@ -327,7 +347,7 @@ export function DispositionsPanel({
       price:
         source.kind !== "sold" || source.price.trim() === ""
           ? undefined
-          : fromDollars(Number(source.price)),
+          : fromDollars(source.price),
       notes: source.notes.trim() === "" ? undefined : source.notes.trim(),
       // Only eggs that leave carry them; kept eggs are nobody's business.
       // Sent as undefined when unticked, which takes a mark off on an edit.
@@ -613,6 +633,10 @@ export function DispositionsPanel({
               onChange={(event) => setDraft({ ...draft, price: event.target.value })}
             />
             <LeavingChecks draft={draft} onChange={setDraft} />
+            <PermitNote
+              draft={draft}
+              sold={dispositions.filter((entry) => entry.kind === "sold").length}
+            />
             <TextArea
               label="Note"
               rows={2}

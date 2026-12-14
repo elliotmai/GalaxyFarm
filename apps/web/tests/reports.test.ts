@@ -180,6 +180,31 @@ describe("herdProfitAndLoss", () => {
     expect(report.rows.map((row) => row.name)).toEqual(["Dolly"]);
   });
 
+  it("leaves customers' cattle and long-gone animals out of the per-head figures", () => {
+    const report = herdProfitAndLoss(
+      {
+        ...NO_PNL_SOURCES,
+        animals: [
+          animal({ id: DOLLY, name: "Dolly" }),
+          animal({ id: id(4), name: "Boarder", ownership: "client", ownerId: id(9) }),
+          animal({ id: id(5), name: "Gone", status: "sold" }),
+        ],
+        acquisitions: [
+          {
+            id: id(23),
+            animalId: id(4),
+            date: on(2),
+            price: { cents: 900_000 },
+          } as AcquisitionRecord,
+        ],
+      },
+      RANGE,
+    );
+
+    expect(report.rows.map((row) => row.name)).toEqual(["Dolly"]);
+    expect(report.rollup.totalCost).toEqual({ cents: 0 });
+  });
+
   it("puts the worst animal first, which is what the report is opened for", () => {
     const report = herdProfitAndLoss(
       {

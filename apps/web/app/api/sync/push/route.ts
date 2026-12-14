@@ -15,6 +15,8 @@ import { currentActor } from "@/lib/auth";
 import { database } from "@/lib/credential-store";
 import { reviveOutboxEntries } from "@/lib/sync-payload";
 import { applyPushAndMark } from "@/lib/change-stamp";
+import { refuseWithdrawnDeliveries } from "@/lib/delivery-guard";
+import { refuseHeldEggSales } from "@/lib/egg-sale-guard";
 import { photoKeysToPurge, removePurgedPhotos } from "@/lib/photos/purge-objects";
 import { fileStorage } from "@/lib/storage";
 
@@ -41,11 +43,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
-  // §4.3: kiosks and housesitters do not push. Their whitelisted actions go
-  // through use cases that check their own capability, not through a general
-  // write channel.
-  if (actor.role !== "owner" && actor.role !== "member") {
+  // §4.3: housesitters, customers and breeders do not push. Their few writes
+  // go through use cases that check their own capability. A paired barn
+  // screen does (the owner, 2026-12-14: it records everything a member can),
+  // unless it is locked to one board, or could not be looked up just now
+  // (`boardLocked`, from `currentActor`): that board's taps have their own
+  // server actions, and the outbox keeps the work for the next try.
+  if (actor.role !== "owner" && actor.role !== "member" && actor.role !== "kiosk") {
     return NextResponse.json({ error: "Not permitted to sync" }, { status: 403 });
+  }
+  if (actor.role === "kiosk" && (actor.deviceId === undefined || actor.boardLocked === true)) {
+    return NextResponse.json(
+      { error: "This screen is locked to one board, so it records only that board" },
+      { status: 403 },
+    );
   }
 
   let entries: readonly OutboxEntry[];
@@ -87,12 +98,22 @@ export async function POST(request: Request) {
   }
 
   try {
+    // The packer-delivery rule has no override, so it is judged here too and
+    // not only on the screens that normally write the row.
+    const judged = await refuseWithdrawnDeliveries(database(), actor.propertyId, permitted);
+    permitted.splice(0, permitted.length, ...judged.allowed);
+    refused.push(...judged.refused);
+    // An egg sale in a medicine hold needs its reason, wherever the row came from.
+    const eggs = await refuseHeldEggSales(database(), actor.propertyId, permitted);
+    permitted.splice(0, permitted.length, ...eggs.allowed);
+    refused.push(...eggs.refused);
     const photoKeys = await photoKeysToPurge(database(), actor.propertyId, permitted);
     const result = await applyPushAndMark(database(), permitted, {
       propertyId: actor.propertyId,
       clock: systemClock(),
       ids: { next: () => encodeUlid(Date.now()) },
     });
+    // crud-guard: allow-unconfirmed — server side of a delete-for-good the owner already confirmed on the device
     await removePurgedPhotos(fileStorage(), photoKeys, permitted, result.accepted);
 
     return NextResponse.json({ ...result, rejected: [...refused, ...result.rejected] });

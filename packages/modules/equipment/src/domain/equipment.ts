@@ -24,7 +24,13 @@ import {
  * catch (EQUIP-R26): gear with no engine that still wants a service and a
  * safety check, kept where it stands (`zoneId`, the tub and chute).
  */
-export const EQUIPMENT_CATEGORIES = ["vehicle", "trailer", "implement", "tool", "handling"] as const;
+export const EQUIPMENT_CATEGORIES = [
+  "vehicle",
+  "trailer",
+  "implement",
+  "tool",
+  "handling",
+] as const;
 export type EquipmentCategory = (typeof EQUIPMENT_CATEGORIES)[number];
 
 export const EQUIPMENT_STATUSES = ["in_service", "down", "sold", "retired"] as const;
@@ -222,7 +228,26 @@ export function latestReading(
 ): MeterReading | undefined {
   return readings
     .filter((reading) => reading.equipmentId === equipmentId && reading.kind === kind)
-    .sort((left, right) => right.readOn.getTime() - left.readOn.getTime())[0];
+    .sort((left, right) => (isLater(right, left) ? 1 : isLater(left, right) ? -1 : 0))[0];
+}
+
+/** Two readings this close are told apart by the meter, not the clock. */
+const SAME_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether `reading` came after `other` on the same meter.
+ *
+ * By when it was read, except within a day of each other: a meter only
+ * climbs, so the higher one is the later. A reading typed with only its date
+ * is stamped at noon, and one tapped on the barn tablet at seven that evening
+ * otherwise sorted after it, though it showed fewer hours (seen 2026-12-14).
+ */
+function isLater(reading: MeterReading, other: MeterReading): boolean {
+  const apart = reading.readOn.getTime() - other.readOn.getTime();
+  if (Math.abs(apart) < SAME_DAY_MS && reading.value !== other.value) {
+    return reading.value > other.value;
+  }
+  return apart > 0;
 }
 
 /**
@@ -240,11 +265,26 @@ export function latestReadings(readings: readonly MeterReading[]): Map<string, M
   for (const reading of readings) {
     const key = meterKey(reading.equipmentId, reading.kind);
     const held = latest.get(key);
-    if (held === undefined || reading.readOn.getTime() > held.readOn.getTime()) {
+    if (held === undefined || isLater(reading, held)) {
       latest.set(key, reading);
     }
   }
   return latest;
+}
+
+/**
+ * The meter a machine is read by: the one it has been read on, else miles for
+ * something with wheels on the road and hours for the rest (EQUIP-R4).
+ */
+export function meterKindFor(
+  machine: Pick<Equipment, "id" | "category">,
+  readings: readonly MeterReading[],
+): MeterKind {
+  const own = readings
+    .filter((reading) => reading.equipmentId === machine.id)
+    .sort((left, right) => right.readOn.getTime() - left.readOn.getTime())[0];
+  if (own !== undefined) return own.kind;
+  return machine.category === "vehicle" ? "miles" : "hours";
 }
 
 /** The key `latestReadings` files a meter under. */

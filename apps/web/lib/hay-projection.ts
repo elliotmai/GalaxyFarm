@@ -131,9 +131,13 @@ export function hayStatus(projection: HayProjection): HayStatus {
   const overUsed =
     projection.lines.some((line) => line.bales < 0) || (lbs !== undefined && lbs < 0);
   const note = overUsed ? COUNT_IT_NOTE : undefined;
-  const out = none || projection.lines.some((line) => line.bales < 0);
-  if (out) {
+  // The farm is out only when the total is gone. One over-used line (say a
+  // feed that was fed more than was counted in) is a count to fix, not no hay.
+  if (none) {
     return { level: "out", title: "Hay is out", line: detail, note };
+  }
+  if (overUsed) {
+    return { level: "low", title: "Count the hay", line: detail, note };
   }
   if (!projection.low) {
     return { level: "fine", title: "Hay is fine", line: detail, note };

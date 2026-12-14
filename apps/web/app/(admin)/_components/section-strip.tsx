@@ -90,7 +90,7 @@ function Strip({
 /** Pages that are a list of their section's doors. */
 const DOOR_PAGES: ReadonlySet<string> = new Set(["/admin/settings"]);
 
-function SectionTabs() {
+function SectionTabs({ under = false }: { readonly under?: boolean }) {
   const pathname = usePathname();
   const section = sectionFor(pathname);
   if (section === undefined) return null;
@@ -113,7 +113,7 @@ function SectionTabs() {
   if (groups === undefined) {
     return (
       <div data-section-strip className="mb-density">
-        <Strip items={subs} current={view.href} label={`${section.label} tabs`} />
+        <Strip items={subs} current={view.href} label={`${section.label} tabs`} quiet={under} />
       </div>
     );
   }
@@ -137,7 +137,11 @@ function SectionTabs() {
   );
 }
 
-/** Business pages carry the room's four tabs above their own (Eli, 2026-12-05). */
+/**
+ * Business pages carry the room's four tabs above their own (Eli, 2026-12-05).
+ * Under them a section's own tabs are pills, so the two rows never look alike:
+ * one way of drawing each level, across the app (audit, 2026-12-14).
+ */
 export function SectionStrip() {
   const pathname = usePathname();
   const tab = businessTabFor(pathname);
@@ -148,7 +152,7 @@ export function SectionStrip() {
           <Strip items={BUSINESS_TABS} current={tab.href} label="Business tabs" />
         </div>
       )}
-      <SectionTabs />
+      <SectionTabs under={tab !== undefined} />
     </>
   );
 }
