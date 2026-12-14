@@ -14,7 +14,7 @@ const CHOICES: readonly { readonly value: View; readonly label: string }[] = [
 ];
 
 /**
- * Simple or Full, for whoever is signed in on this device (design
+ * Simple or Full, for whoever is signed in, on every device they use (design
  * requirements 2026-12-10, question 1). Simple opens the breeding, the feed on
  * the shelf and the house list in place of Today; the rest of the app is
  * still one tap behind it.
@@ -49,8 +49,8 @@ export function ViewSetting({ initial }: { readonly initial: View }) {
         </span>
         <span className="text-sm text-muted">
           {view === "simple"
-            ? "Today opens on breeding, feed on hand and the house list. On this device."
-            : "Today opens on the whole farm. On this device."}
+            ? "Today opens on breeding, feed on hand and the house list. On every device you sign in on."
+            : "Today opens on the whole farm. On every device you sign in on."}
         </span>
         {failed ? (
           <span role="alert" className="text-sm text-danger">

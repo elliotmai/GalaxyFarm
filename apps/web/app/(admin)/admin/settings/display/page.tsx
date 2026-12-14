@@ -6,7 +6,8 @@ import { SettingsFrame } from "@/app/(admin)/admin/settings/_components/settings
 import { TodayFocusSetting } from "@/app/(admin)/admin/settings/_components/today-focus-setting";
 import { ViewSetting } from "@/app/(admin)/admin/settings/_components/view-setting";
 import { currentActor } from "@/lib/auth";
-import { savedView, VIEW_COOKIE } from "@/lib/view-setting";
+import { VIEW_COOKIE } from "@/lib/view-setting";
+import { readSavedView } from "@/lib/view-store";
 
 export const metadata = { title: "Settings: Display on this device" };
 
@@ -21,7 +22,9 @@ export default async function SettingsDisplayPage() {
 
   return (
     <SettingsFrame title="Display on this device">
-      <ViewSetting initial={savedView((await cookies()).get(VIEW_COOKIE)?.value, actor.id)} />
+      <ViewSetting
+        initial={await readSavedView(actor.id, (await cookies()).get(VIEW_COOKIE)?.value)}
+      />
       <AppearanceSetting />
       <TodayFocusSetting />
     </SettingsFrame>

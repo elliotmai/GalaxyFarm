@@ -22,6 +22,9 @@ import {
   animalsOf,
   audienceOf,
   displayName,
+  EVERY_DAYS_DEFAULT,
+  EVERY_DAYS_MAX,
+  EVERY_DAYS_MIN,
   FEEDING_FREQUENCIES,
   feedingPlanSchema,
   flocksOf,
@@ -268,12 +271,30 @@ interface LineDraft {
   readonly amount: string;
   readonly unit: Unit;
   readonly frequency: FeedingFrequency;
+  /** Days between feedings, as typed; read only for "every few days". */
+  readonly everyDaysText: string;
   readonly timeOfDay: TimeOfDay;
   readonly receptacle: Receptacle | "";
   readonly notes: string;
 }
 
 let lineSequence = 0;
+
+/** The gap typed, when it is a whole number of days in range. */
+function everyDaysTyped(line: LineDraft): number | undefined {
+  const days = Number(line.everyDaysText);
+  return Number.isInteger(days) && days >= EVERY_DAYS_MIN && days <= EVERY_DAYS_MAX
+    ? days
+    : undefined;
+}
+
+/** The line as the shared readers want it: the gap as a number. */
+function planLine(line: LineDraft) {
+  return {
+    ...line,
+    everyDays: line.frequency === "every_few_days" ? everyDaysTyped(line) : undefined,
+  };
+}
 
 function blankLine(species: Species): LineDraft {
   const pet = audienceOf(species) === "pet";
@@ -283,6 +304,7 @@ function blankLine(species: Species): LineDraft {
     amount: "",
     unit: pet ? (species === "reptile" ? "each" : "cup") : "lb",
     frequency: species === "reptile" ? "every_other_day" : "twice_daily",
+    everyDaysText: String(EVERY_DAYS_DEFAULT),
     timeOfDay: species === "reptile" ? "evening" : "morning",
     receptacle: receptaclesFor(species)[0] ?? "",
     notes: "",
@@ -296,6 +318,7 @@ function linesFrom(plan: FeedingPlan): LineDraft[] {
     amount: String(line.amount.amount),
     unit: line.amount.unit,
     frequency: line.frequency,
+    everyDaysText: String(line.everyDays ?? EVERY_DAYS_DEFAULT),
     timeOfDay: line.timeOfDay,
     receptacle: line.receptacle ?? "",
     // Carried, not dropped: the old herd editor wrote every line without its
@@ -452,9 +475,19 @@ export function FeedingPlanEditor({
       setError("Each line needs an amount");
       return;
     }
+    if (
+      lines.some(
+        (line) => line.frequency === "every_few_days" && everyDaysTyped(line) === undefined,
+      )
+    ) {
+      setError(
+        `Say every how many days, a whole number from ${EVERY_DAYS_MIN} to ${EVERY_DAYS_MAX}.`,
+      );
+      return;
+    }
     // `dailyDemandOf` refuses a plan that feeds one feed in two units, which
     // has no meaningful total; said here as a sentence instead.
-    const mixed = mixedUnitFeed(lines);
+    const mixed = mixedUnitFeed(lines.map(planLine));
     if (mixed !== undefined) {
       setError(
         `Two lines feed ${feedById.get(mixed)?.name ?? "the same feed"} in different units. Put both in the same one.`,
@@ -472,6 +505,9 @@ export function FeedingPlanEditor({
         feedTypeId: line.feedId as Ulid,
         amount: { amount: Number(line.amount), unit: line.unit },
         frequency: line.frequency,
+        // Only an "every few days" line has a gap; any other drops it, so a
+        // line switched back to daily does not carry a stale one.
+        ...(line.frequency === "every_few_days" ? { everyDays: everyDaysTyped(line) } : {}),
         timeOfDay: line.timeOfDay,
         ...(line.receptacle === "" ? {} : { receptacle: line.receptacle }),
         ...(line.notes.trim() === "" ? {} : { notes: line.notes.trim() }),
@@ -762,8 +798,25 @@ export function FeedingPlanEditor({
               onChange={(event) =>
                 editLine(line.key, { frequency: event.target.value as FeedingFrequency })
               }
-              options={FEEDING_FREQUENCIES.map((value) => ({ value, label: optionLabel(value) }))}
+              options={FEEDING_FREQUENCIES.map((value) => ({
+                value,
+                label: value === "every_few_days" ? "Every few days" : optionLabel(value),
+              }))}
             />
+            {line.frequency === "every_few_days" ? (
+              <TextInput
+                label="Days apart"
+                type="number"
+                inputMode="numeric"
+                step="1"
+                min={EVERY_DAYS_MIN}
+                max={EVERY_DAYS_MAX}
+                value={line.everyDaysText}
+                onChange={(event) => editLine(line.key, { everyDaysText: event.target.value })}
+                hint="3 is every third day, counted from the day the plan was made."
+                required
+              />
+            ) : null}
             <Select
               label="When"
               value={line.timeOfDay}
@@ -795,7 +848,9 @@ export function FeedingPlanEditor({
             </div>
 
             <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-muted">{describeLine(line, feedById.get(line.feedId))}</p>
+              <p className="text-sm text-muted">
+                {describeLine(planLine(line), feedById.get(line.feedId))}
+              </p>
               {lines.length === 1 ? null : (
                 <Button variant="ghost" onClick={() => dropLine(line.key)}>
                   Remove

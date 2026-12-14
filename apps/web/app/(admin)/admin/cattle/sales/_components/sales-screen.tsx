@@ -43,6 +43,8 @@ import {
   deliveryRefusal,
   dressingPercentage,
   herdRollup,
+  holdingLabel,
+  holdingPeriod,
   netSaleProceeds,
   processingRecordSchema,
   saleRecordSchema,
@@ -286,6 +288,7 @@ export function SalesScreen({
               <SalesTab
                 {...shared}
                 sales={sales}
+                acquisitions={acquisitions}
                 health={health}
                 animals={animals}
                 contacts={contacts}
@@ -373,6 +376,7 @@ function PanelFooter({
 
 function SalesTab({
   sales,
+  acquisitions,
   health,
   byId,
   animals,
@@ -383,6 +387,8 @@ function SalesTab({
   onClose,
 }: Omit<PanelProps, "cattle"> & {
   readonly sales: readonly SaleRecord[];
+  /** When each was bought, for how long she was held (Q10). */
+  readonly acquisitions: readonly AcquisitionRecord[];
   readonly health: readonly HealthRecord[];
   /** Every animal on the place: a buyer's herd is checked against all of them. */
   readonly animals: readonly Animal[];
@@ -477,6 +483,16 @@ function SalesTab({
               const animal = byId.get(record.animalId);
               const name = animal === undefined ? "Unknown animal" : label(animal);
               const buyer = contacts.find((contact) => contact.id === record.counterpartyId);
+              // How long she was held, from purchase or birth (Q10): the
+              // dates the tax preparer asks for, shown as a span.
+              const held =
+                animal === undefined
+                  ? undefined
+                  : holdingPeriod({
+                      animal,
+                      acquiredOn: acquisitions.find((entry) => entry.animalId === animal.id)?.date,
+                      soldOn: record.date,
+                    });
               return (
                 <li
                   key={record.id}
@@ -493,6 +509,7 @@ function SalesTab({
                             formatDate(record.date),
                             record.type.replace(/_/g, " "),
                             `price ${money(record.price)}`,
+                            held === undefined ? undefined : holdingLabel(held),
                           )}
                         </span>
                         {record.notes === undefined ? null : (

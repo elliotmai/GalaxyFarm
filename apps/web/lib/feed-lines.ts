@@ -1,5 +1,6 @@
 import {
   feedingsPerDay,
+  frequencyWords,
   type FeedingFrequency,
   RECEPTACLE_INFO,
   type FeedingPlanLine,
@@ -28,6 +29,8 @@ export interface PlanLineDraft {
   readonly amount: string;
   readonly unit: Unit;
   readonly frequency: FeedingFrequency;
+  /** Days between feedings, when `frequency` is every few days. */
+  readonly everyDays?: number | undefined;
 }
 
 /**
@@ -73,7 +76,7 @@ export function describeLine(
   const pounds = measureToPounds(amount, line.unit, perUnit);
   if (pounds === undefined) return "";
 
-  const daily = pounds * feedingsPerDay(line.frequency);
+  const daily = pounds * feedingsPerDay(line.frequency, line.everyDays);
   const round = (value: number): number => Number(value.toFixed(1));
 
   if (!isGrainMeasure(line.unit)) {
@@ -82,15 +85,6 @@ export function describeLine(
 
   return `${describeGrain(pounds)} each time — ${describeGrain(daily)} a day, about ${round(daily)} lb.`;
 }
-
-const FREQUENCY_WORDS: Readonly<Record<FeedingPlanLine["frequency"], string>> = {
-  once_daily: "once a day",
-  twice_daily: "twice a day",
-  three_times_daily: "three times a day",
-  every_other_day: "every other day",
-  twice_weekly: "twice a week",
-  weekly: "once a week",
-};
 
 /**
  * "6 crickets", "2 cups", "1 round bale" — the amount as it is said.
@@ -145,7 +139,7 @@ export function describePlanLine(
   const of = line.amount.unit === "each" ? " " : " of ";
   const between = sharedBetween.length > 1 ? ` between ${nameList(sharedBetween)}` : "";
 
-  return `${amount}${of}${feed}${between}${receptacleWords(line.receptacle)}, ${FREQUENCY_WORDS[line.frequency]}, ${line.timeOfDay}${
+  return `${amount}${of}${feed}${between}${receptacleWords(line.receptacle)}, ${frequencyWords(line.frequency, line.everyDays)}, ${line.timeOfDay}${
     line.notes === undefined ? "" : ` — ${line.notes}`
   }`;
 }

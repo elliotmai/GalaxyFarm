@@ -20,6 +20,7 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import {
+  headCountOf,
   SAFETY_LEVEL_DEFAULTS,
   SEXES,
   ageInMonths,
@@ -111,6 +112,11 @@ interface Draft {
   readonly status: AnimalStatus;
   readonly diedOn: string;
   readonly cause: string;
+  /** Barn cats kept as one record: how many, as typed. */
+  readonly colony: string;
+  readonly working: boolean;
+  /** Spayed or neutered: "yes", "no", or "" for not known. */
+  readonly fixed: "" | "yes" | "no";
 }
 
 const BLANK: Draft = {
@@ -127,6 +133,9 @@ const BLANK: Draft = {
   status: "active",
   diedOn: "",
   cause: "",
+  colony: "1",
+  working: false,
+  fixed: "",
 };
 
 export function petAgeLabel(pet: Animal, now: Date): string {
@@ -204,7 +213,15 @@ export function PetPanel({
               <ListRow
                 key={pet.id}
                 title={briefing.name}
-                line={[petSpeciesLabel(pet), optionLabel(pet.sex), petAgeLabel(pet, now)]}
+                line={[
+                  headCountOf(pet) > 1
+                    ? `${petSpeciesLabel(pet)}, a colony of ${headCountOf(pet)}`
+                    : pet.working === true
+                      ? `Working ${petSpeciesLabel(pet).toLowerCase()}`
+                      : petSpeciesLabel(pet),
+                  optionLabel(pet.sex),
+                  petAgeLabel(pet, now),
+                ]}
                 // One chip, in the order a helper needs it: how to handle
                 // them, then a gap in the guide, then a medicine to give.
                 chip={
@@ -263,6 +280,9 @@ function draftOf(pet: Animal | undefined, species?: PetSpecies): Draft {
     status: pet.status,
     diedOn: toDateInput(pet.diedOn),
     cause: pet.causeOfDeath ?? "",
+    colony: String(headCountOf(pet)),
+    working: pet.working === true,
+    fixed: pet.fixed === undefined ? "" : pet.fixed ? "yes" : "no",
   };
 }
 
@@ -355,6 +375,13 @@ export function PetEditor({
       photoKeys: editing?.photoKeys ?? [],
       customInstructions: text(source.customInstructions),
       notes: text(source.notes),
+      // Each only where it means something, and cleared when the species
+      // changes, so a cat switched to a dog does not keep a colony.
+      colonyCount:
+        source.species === "cat" && Number(source.colony) > 1 ? Number(source.colony) : undefined,
+      working: source.species === "dog" && source.working ? true : undefined,
+      fixed:
+        source.species === "reptile" || source.fixed === "" ? undefined : source.fixed === "yes",
     };
   }
 
@@ -598,6 +625,43 @@ export function PetEditor({
             checked={draft.dobIsEstimate}
             onChange={(event) => setDraft({ ...draft, dobIsEstimate: event.target.checked })}
           />
+          {draft.species === "cat" ? (
+            <TextInput
+              label="How many cats"
+              type="number"
+              inputMode="numeric"
+              step="1"
+              min={1}
+              max={200}
+              hint="Barn cats kept as one colony go on one record. Feeding counts every cat."
+              value={draft.colony}
+              error={errors["colonyCount"]}
+              onChange={(event) => setDraft({ ...draft, colony: event.target.value })}
+            />
+          ) : null}
+          {draft.species === "dog" ? (
+            <Checkbox
+              label="Working dog"
+              hint="Works stock or guards."
+              checked={draft.working}
+              onChange={(event) => setDraft({ ...draft, working: event.target.checked })}
+            />
+          ) : null}
+          {draft.species === "reptile" ? null : (
+            <Select
+              label="Spayed or neutered"
+              value={draft.fixed}
+              error={errors["fixed"]}
+              options={[
+                { value: "", label: "Not known" },
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ]}
+              onChange={(event) =>
+                setDraft({ ...draft, fixed: event.target.value as Draft["fixed"] })
+              }
+            />
+          )}
           <Select
             label="Handling level"
             value={String(draft.safetyLevel)}

@@ -1,4 +1,4 @@
-import { isOnFarm, type Animal, type FeedingPlan, type Ulid } from "@galaxy-farm/core";
+import { headCountOf, isOnFarm, type Animal, type FeedingPlan, type Ulid } from "@galaxy-farm/core";
 import {
   feedProjectionWithPastUse,
   herdDemand,
@@ -42,7 +42,7 @@ export interface FeedShelfInput {
   readonly purchases: readonly FeedPurchase[];
   readonly consumption: readonly FeedConsumption[];
   readonly plans: readonly FeedingPlan[];
-  readonly animals: readonly Pick<Animal, "id" | "status">[];
+  readonly animals: readonly Pick<Animal, "id" | "status" | "colonyCount">[];
   readonly flocks: readonly Flock[];
   readonly flockAdjustments: readonly FlockAdjustment[];
   readonly now: Date;
@@ -59,7 +59,9 @@ export function feedShelf(input: FeedShelfInput): FeedShelfLine[] {
     plans: activePlans,
     feeds: input.feeds,
     // Only the animals on the place are eating.
-    animals: input.animals.filter((animal) => isOnFarm(animal)).map(({ id }) => ({ id })),
+    animals: input.animals
+      .filter((animal) => isOnFarm(animal))
+      .map((animal) => ({ id: animal.id, heads: headCountOf(animal) })),
     flocks: live(input.flocks)
       .filter((flock) => flock.active)
       .map((flock) => ({

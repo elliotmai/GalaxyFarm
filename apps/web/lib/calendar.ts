@@ -1,4 +1,5 @@
 import {
+  headCountOf,
   choreCalendarEntries,
   DEFAULT_TANK_CHECK_DAYS,
   EVENT_KIND_MODULE,
@@ -301,6 +302,7 @@ function dailyDemand(sources: CalendarSources): ReadonlyMap<Ulid, number> {
     .filter((animal) => animal.status === "active")
     .map((animal) => ({
       id: animal.id,
+      heads: headCountOf(animal),
       zoneIds: openAssignments(sources.assignments, animal.id).map((entry) => entry.zoneId),
     }));
 

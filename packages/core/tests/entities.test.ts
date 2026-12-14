@@ -23,6 +23,7 @@ import {
   ageInDays,
   ageInMonths,
   animalSchema,
+  headCountOf,
   displayName,
   isOnFarm,
   kindsOf,
@@ -288,6 +289,19 @@ describe("Animal", () => {
     expect(animalSchema.safeParse({ ...noIdentity, name: "Dolly" }).success).toBe(true);
   });
 
+  it("keeps a colony count on a cat only, and a working flag on a dog only", () => {
+    const cats = { ...valid, species: "cat" as const, name: "Barn cats" };
+    const dog = { ...valid, species: "dog" as const, name: "Blue" };
+
+    expect(animalSchema.safeParse({ ...cats, colonyCount: 6, fixed: true }).success).toBe(true);
+    expect(animalSchema.safeParse({ ...cats, colonyCount: 0 }).success).toBe(false);
+    expect(animalSchema.safeParse({ ...dog, colonyCount: 2 }).success).toBe(false);
+    expect(animalSchema.safeParse({ ...dog, working: true, fixed: false }).success).toBe(true);
+    expect(animalSchema.safeParse({ ...cats, working: true }).success).toBe(false);
+    expect(headCountOf({ colonyCount: 6 })).toBe(6);
+    expect(headCountOf({})).toBe(1);
+  });
+
   it("makes a reptile say which kind it is, and nothing else carry a kind", () => {
     const gecko = { ...valid, species: "reptile" as const, name: "Mango" };
 
@@ -422,6 +436,11 @@ describe("Contact", () => {
     expect(
       contactSchema.safeParse({ ...valid, emails: [{ label: "work", address: "nope" }] }).success,
     ).toBe(false);
+  });
+
+  it("keeps the state their cattle come from by postal code, and refuses anything else", () => {
+    expect(contactSchema.safeParse({ ...valid, state: "OK" }).success).toBe(true);
+    expect(contactSchema.safeParse({ ...valid, state: "Oklahoma" }).success).toBe(false);
   });
 
   it("filters the emergency subset that populates the housesitter guide", () => {

@@ -220,6 +220,12 @@ export const animals = pgTable(
     diedOn: timestamp("died_on", { withTimezone: true, mode: "date" }),
     causeOfDeath: text("cause_of_death"),
     notes: text("notes"),
+    /** Barn cats kept as one record: how many (0085). */
+    colonyCount: integer("colony_count"),
+    /** A farm dog that works stock or guards (0085). */
+    working: boolean("working"),
+    /** Spayed or neutered; null is not known (0085). */
+    fixed: boolean("fixed"),
   },
   (table) => [
     ...baseIndexes("animals")(table),
@@ -1774,6 +1780,8 @@ export const contacts = pgTable(
     phones: jsonb("phones").$type<{ label: string; number: string }[]>().notNull().default([]),
     emails: jsonb("emails").$type<{ label: string; address: string }[]>().notNull().default([]),
     address: text("address"),
+    /** The state their cattle come from, by postal code (0084). */
+    state: text("state"),
     notes: text("notes"),
   },
   baseIndexes("contacts"),
@@ -2041,6 +2049,8 @@ export const users = pgTable(
      */
     phone: text("phone"),
     lastSignedInAt: timestamp("last_signed_in_at", { withTimezone: true, mode: "date" }),
+    /** Their saved Simple or Full view, on every device they sign in on (0086). */
+    view: text("view"),
     active: boolean("active").notNull().default(true),
   },
   baseIndexes("users"),

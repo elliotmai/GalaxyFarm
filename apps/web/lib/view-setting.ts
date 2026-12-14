@@ -7,11 +7,10 @@
  * setting is only ever asked of somebody who signs in, and it decides one
  * thing: where Today sends them.
  *
- * shortcut: kept in a cookie on the device, as Appearance is, and carrying
- * whose choice it is, so it does not follow a person to a second device; move
- * it to the users table when somebody asks for that.
- *
- * No imports: the middleware reads this on the Edge runtime.
+ * Kept on the person's row (users.view, `view-store.ts`), so it follows them
+ * to every device. The cookie is what this device saved before that, and the
+ * fallback when the row cannot be read; it carries whose choice it is, so a
+ * shared tablet never hands one person's view to another.
  */
 
 export const VIEW_COOKIE = "gf-view";

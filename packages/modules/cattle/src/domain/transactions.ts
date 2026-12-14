@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import {
   baseRecordSchema,
+  birthDay,
   moneySchema,
   ulidSchema,
   usStateSchema,
+  type Animal,
   type BaseRecord,
   type Money,
   type Ulid,
@@ -94,4 +96,79 @@ export function acquisitionCost(
 ): Money | undefined {
   const record = records.find((entry) => entry.animalId === animalId);
   return record?.price;
+}
+
+/**
+ * How long the farm held an animal before it was sold (Q10, the owner,
+ * 2026-12-10: "yes").
+ *
+ * From the day she was bought, or from her birth when she was raised here, to
+ * the day of the sale. The app keeps the dates and shows the span; which tax
+ * rule applies is the tax preparer's to name (Q25), so nothing here says
+ * "long-term" or "short-term".
+ */
+export interface HoldingPeriod {
+  /** What the span is counted from. */
+  readonly since: "bought" | "born";
+  /** Whole calendar days from the start to the sale. */
+  readonly days: number;
+  /** Whole calendar months from the start to the sale. */
+  readonly months: number;
+  /** Counted from a birth date that is a best guess. */
+  readonly estimated: boolean;
+}
+
+/** A calendar day as a UTC timestamp at midnight, read in local time like the rest of the kernel. */
+function calendarDay(value: Date): number {
+  return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
+export function holdingPeriod(input: {
+  readonly animal: Pick<Animal, "dob" | "dobIsEstimate">;
+  /** The day she was bought, when she was. A purchase wins over a birth date. */
+  readonly acquiredOn?: Date | undefined;
+  readonly soldOn: Date;
+}): HoldingPeriod | undefined {
+  const { animal, acquiredOn, soldOn } = input;
+  const start =
+    acquiredOn !== undefined
+      ? calendarDay(acquiredOn)
+      : animal.dob !== undefined
+        ? birthDay(animal.dob)
+        : undefined;
+  if (start === undefined) return undefined;
+  const end = calendarDay(soldOn);
+  if (end < start) return undefined;
+  const from = new Date(start);
+  const to = new Date(end);
+  const months =
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+    (to.getUTCMonth() - from.getUTCMonth()) -
+    (to.getUTCDate() < from.getUTCDate() ? 1 : 0);
+  return {
+    since: acquiredOn !== undefined ? "bought" : "born",
+    days: Math.round((end - start) / 86_400_000),
+    months,
+    estimated: acquiredOn === undefined && animal.dobIsEstimate,
+  };
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** "held 2 years 3 months from purchase", "held about 14 months from birth", "held 12 days from purchase". */
+export function holdingLabel(period: HoldingPeriod): string {
+  const years = Math.floor(period.months / 12);
+  const months = period.months % 12;
+  const span =
+    period.months === 0
+      ? plural(period.days, "day")
+      : [
+          years > 0 ? plural(years, "year") : undefined,
+          months > 0 ? plural(months, "month") : undefined,
+        ]
+          .filter((part) => part !== undefined)
+          .join(" ");
+  return `held ${period.estimated ? "about " : ""}${span} from ${
+    period.since === "bought" ? "purchase" : "birth"
+  }`;
 }

@@ -55,6 +55,8 @@ export interface AnimalAllocation {
 export interface DemandScope {
   readonly id: Ulid;
   readonly zoneIds?: readonly Ulid[] | undefined;
+  /** How many head the record stands for (a barn-cat colony); one when unset. */
+  readonly heads?: number | undefined;
 }
 
 /** A flock and how many birds are in it today. */
@@ -78,6 +80,11 @@ function context(animals: readonly DemandScope[], flocks: readonly FlockScope[] 
   return {
     onFarm: new Set(animals.map((animal) => animal.id)),
     flockHeads: new Map(flocks.map((flock) => [flock.id, flock.heads])),
+    animalHeads: new Map(
+      animals.flatMap((animal) =>
+        animal.heads !== undefined && animal.heads > 1 ? [[animal.id, animal.heads] as const] : [],
+      ),
+    ),
   };
 }
 
@@ -98,12 +105,12 @@ export function herdDemand(input: {
   readonly propertyId?: Ulid | undefined;
 }): HerdDemand {
   const feedById = new Map(input.feeds.map((feed) => [feed.id, feed]));
-  const { onFarm, flockHeads } = context(input.animals, input.flocks);
+  const { onFarm, flockHeads, animalHeads } = context(input.animals, input.flocks);
   const perDay = new Map<Ulid, number>();
   const unconvertible = new Set<Ulid>();
 
   for (const plan of input.plans) {
-    const heads = headsOf(plan, onFarm, flockHeads);
+    const heads = headsOf(plan, onFarm, flockHeads, animalHeads);
     for (const [feedTypeId, quantity] of dailyDemandOf(plan, heads)) {
       const feed = feedById.get(feedTypeId);
       const counted =
@@ -138,15 +145,17 @@ export function allocateFeedCost(input: AllocationInput): AnimalAllocation[] {
   };
 
   const feedById = new Map((input.feeds ?? []).map((feed) => [feed.id, feed]));
-  const { onFarm, flockHeads } = context(input.animals, input.flocks);
+  const { onFarm, flockHeads, animalHeads } = context(input.animals, input.flocks);
 
   return input.animals.map((animal) => {
+    // A colony's record carries the whole colony's share.
+    const own = animalHeads.get(animal.id) ?? 1;
     const quantityByFeedType = new Map<Ulid, number>();
     let cents = 0;
     let complete = true;
 
     for (const plan of plansForAnimal(input.plans, animal.id)) {
-      const heads = headsOf(plan, onFarm, flockHeads);
+      const heads = headsOf(plan, onFarm, flockHeads, animalHeads);
       if (heads === 0) continue;
       // One head's worth: the plan's demand for one animal, or the total
       // divided by everybody sharing it.
@@ -159,7 +168,7 @@ export function allocateFeedCost(input: AllocationInput): AnimalAllocation[] {
           continue;
         }
 
-        const daily = isTotal(plan) ? whole / heads : whole;
+        const daily = (isTotal(plan) ? whole / heads : whole) * own;
         const quantity = daily * input.days;
         quantityByFeedType.set(feedTypeId, (quantityByFeedType.get(feedTypeId) ?? 0) + quantity);
 

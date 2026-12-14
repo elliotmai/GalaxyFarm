@@ -6,6 +6,7 @@ import {
   type BaseRecord,
   type Contact,
   type Ulid,
+  type UsState,
   splitFullName,
 } from "@galaxy-farm/core";
 import {
@@ -72,6 +73,8 @@ export async function signUpCustomer(
     readonly name: string;
     readonly email: string;
     readonly phone?: string | undefined;
+    /** The state their cattle are in (AI-R23), when they said. */
+    readonly state?: UsState | undefined;
     readonly passwordHash: string;
     /** The first ask, which comes with the sign-up. */
     readonly ask: RequestInput;
@@ -120,6 +123,7 @@ export async function signUpCustomer(
     tags: ["customer"],
     phones: phone === undefined ? [] : [{ label: "Mobile", number: phone }],
     emails: [{ label: "Email", address: email }],
+    ...(input.state === undefined ? {} : { state: input.state }),
     notes: SIGNED_UP_NOTE,
   };
   if (!contactSchema.safeParse(owner).success) return { ok: false, reason: "invalid" };

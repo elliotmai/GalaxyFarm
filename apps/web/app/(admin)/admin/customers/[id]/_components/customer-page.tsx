@@ -14,7 +14,7 @@ import {
   useScrollFade,
   useToast,
 } from "@galaxy-farm/ui";
-import { primaryPhone, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
+import { primaryPhone, stateName, type Animal, type Contact, type Ulid } from "@galaxy-farm/core";
 import type {
   BreedingGroup,
   BreedingRecord,
@@ -402,6 +402,7 @@ export function CustomerPage({
     phone === undefined ? undefined : formatPhone(phone),
     contact.company,
     contact.address,
+    contact.state === undefined ? undefined : `Cattle from ${stateName(contact.state)}`,
   ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");

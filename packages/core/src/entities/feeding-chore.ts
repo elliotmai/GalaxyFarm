@@ -1,6 +1,7 @@
 import { dayKey, daysBetween, startOfDay } from "../value-objects/date-range.js";
 import type { Ulid } from "../types/ids.js";
 import {
+  everyDaysOf,
   type FeedingFrequency,
   type FeedingPlan,
   type FeedingPlanLine,
@@ -56,7 +57,12 @@ export const FEEDING_TIME_ORDER: Readonly<Record<TimeOfDay, number>> = {
  * Tuesdays. Arbitrary, but deterministic and explainable, which is what
  * matters when two devices have to reach the same sheet without talking.
  */
-export function lineOccursOn(frequency: FeedingFrequency, anchor: Date, date: Date): boolean {
+export function lineOccursOn(
+  frequency: FeedingFrequency,
+  anchor: Date,
+  date: Date,
+  everyDays?: number,
+): boolean {
   switch (frequency) {
     case "once_daily":
     case "twice_daily":
@@ -64,6 +70,12 @@ export function lineOccursOn(frequency: FeedingFrequency, anchor: Date, date: Da
       return true;
     case "every_other_day":
       return daysBetween(startOfDay(anchor), startOfDay(date)) % 2 === 0;
+    case "every_few_days": {
+      // Counted from the plan's day, like every other day, both ways.
+      const step = everyDaysOf(everyDays);
+      const gap = daysBetween(startOfDay(anchor), startOfDay(date));
+      return ((gap % step) + step) % step === 0;
+    }
     case "twice_weekly": {
       // The anchor's weekday and the one half a week on from it.
       const day = startOfDay(date).getDay();
@@ -127,7 +139,7 @@ export function feedingTripsForDay(plans: readonly FeedingPlan[], date: Date): F
     const place = placeOf(plan);
 
     for (const line of plan.lines) {
-      if (!lineOccursOn(line.frequency, plan.createdAt, date)) continue;
+      if (!lineOccursOn(line.frequency, plan.createdAt, date, line.everyDays)) continue;
 
       const key = `${placeKey(place)}:${line.timeOfDay}`;
       const existing = trips.get(key);

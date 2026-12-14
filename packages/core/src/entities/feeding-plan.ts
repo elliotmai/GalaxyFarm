@@ -34,10 +34,52 @@ export const FEEDING_FREQUENCIES = [
   "twice_daily",
   "three_times_daily",
   "every_other_day",
+  "every_few_days",
   "twice_weekly",
   "weekly",
 ] as const;
 export type FeedingFrequency = (typeof FEEDING_FREQUENCIES)[number];
+
+/**
+ * How far apart an `every_few_days` line can be. A gecko eats every two or
+ * three days and a grown snake every week or two (the owner, 2026-12-10: the
+ * owner sets it and the app makes no rule), so the range is wide; past two
+ * months it is not a feeding plan any more.
+ */
+export const EVERY_DAYS_MIN = 2;
+export const EVERY_DAYS_MAX = 60;
+/** What a new "every few days" line starts at. */
+export const EVERY_DAYS_DEFAULT = 3;
+
+/** The gap of an `every_few_days` line, read defensively. */
+export function everyDaysOf(everyDays: number | undefined): number {
+  return everyDays !== undefined &&
+    Number.isInteger(everyDays) &&
+    everyDays >= EVERY_DAYS_MIN &&
+    everyDays <= EVERY_DAYS_MAX
+    ? everyDays
+    : EVERY_DAYS_DEFAULT;
+}
+
+/** "twice a day", "every 4 days": how often, as somebody says it. */
+export function frequencyWords(frequency: FeedingFrequency, everyDays?: number): string {
+  switch (frequency) {
+    case "once_daily":
+      return "once a day";
+    case "twice_daily":
+      return "twice a day";
+    case "three_times_daily":
+      return "three times a day";
+    case "every_other_day":
+      return "every other day";
+    case "every_few_days":
+      return `every ${everyDaysOf(everyDays)} days`;
+    case "twice_weekly":
+      return "twice a week";
+    case "weekly":
+      return "once a week";
+  }
+}
 
 export const TIMES_OF_DAY = ["morning", "midday", "evening", "night"] as const;
 export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
@@ -132,6 +174,8 @@ export interface FeedingPlanLine {
   readonly feedTypeId: Ulid;
   readonly amount: Quantity;
   readonly frequency: FeedingFrequency;
+  /** Days between feedings, for an `every_few_days` line only. */
+  readonly everyDays?: number | undefined;
   readonly timeOfDay: TimeOfDay;
   readonly receptacle?: Receptacle | undefined;
   readonly notes?: string | undefined;
@@ -157,16 +201,27 @@ export interface FeedingPlan extends BaseRecord {
   readonly specialNotes?: string | undefined;
 }
 
-export const planLineSchema = z.object({
-  feedTypeId: ulidSchema,
-  amount: quantitySchema.refine((amount) => amount.amount > 0, {
-    message: "How much?",
-  }),
-  frequency: z.enum(FEEDING_FREQUENCIES),
-  timeOfDay: z.enum(TIMES_OF_DAY),
-  receptacle: z.enum(RECEPTACLES).optional(),
-  notes: z.string().max(500).optional(),
-});
+export const planLineSchema = z
+  .object({
+    feedTypeId: ulidSchema,
+    amount: quantitySchema.refine((amount) => amount.amount > 0, {
+      message: "How much?",
+    }),
+    frequency: z.enum(FEEDING_FREQUENCIES),
+    everyDays: z
+      .number()
+      .int("Whole days")
+      .min(EVERY_DAYS_MIN, `At least every ${EVERY_DAYS_MIN} days`)
+      .max(EVERY_DAYS_MAX, `At most every ${EVERY_DAYS_MAX} days`)
+      .optional(),
+    timeOfDay: z.enum(TIMES_OF_DAY),
+    receptacle: z.enum(RECEPTACLES).optional(),
+    notes: z.string().max(500).optional(),
+  })
+  .refine((line) => line.frequency !== "every_few_days" || line.everyDays !== undefined, {
+    message: "Every how many days?",
+    path: ["everyDays"],
+  });
 
 export const feedingPlanSchema = baseRecordSchema
   .extend({
@@ -242,8 +297,11 @@ export function isTotal(plan: Pick<FeedingPlan, "portion">): boolean {
   return plan.portion === "total";
 }
 
-/** Feedings per day, averaged — `every_other_day` is 0.5, weekly is 1/7. */
-export function feedingsPerDay(frequency: FeedingFrequency): number {
+/**
+ * Feedings per day, averaged — `every_other_day` is 0.5, weekly is 1/7, and
+ * every four days is 1/4.
+ */
+export function feedingsPerDay(frequency: FeedingFrequency, everyDays?: number): number {
   switch (frequency) {
     case "once_daily":
       return 1;
@@ -253,6 +311,8 @@ export function feedingsPerDay(frequency: FeedingFrequency): number {
       return 3;
     case "every_other_day":
       return 0.5;
+    case "every_few_days":
+      return 1 / everyDaysOf(everyDays);
     case "twice_weekly":
       return 2 / 7;
     case "weekly":
@@ -272,8 +332,12 @@ export function headsOf(
   plan: Pick<FeedingPlan, "animalIds" | "flockIds">,
   onFarm: ReadonlySet<Ulid>,
   flockHeads: ReadonlyMap<Ulid, number> = new Map(),
+  /** A record that stands for more than one head: a barn-cat colony's count. */
+  animalHeads: ReadonlyMap<Ulid, number> = new Map(),
 ): number {
-  const animals = animalsOf(plan).filter((id) => onFarm.has(id)).length;
+  const animals = animalsOf(plan)
+    .filter((id) => onFarm.has(id))
+    .reduce((sum, id) => sum + (animalHeads.get(id) ?? 1), 0);
   const birds = flocksOf(plan).reduce((sum, id) => sum + (flockHeads.get(id) ?? 0), 0);
   return animals + birds;
 }
@@ -295,7 +359,7 @@ export function dailyDemandOf(
   const multiplier = isTotal(plan) ? 1 : heads;
 
   for (const line of plan.lines) {
-    const perDay = line.amount.amount * feedingsPerDay(line.frequency) * multiplier;
+    const perDay = line.amount.amount * feedingsPerDay(line.frequency, line.everyDays) * multiplier;
     const existing = demand.get(line.feedTypeId);
 
     if (existing === undefined) {

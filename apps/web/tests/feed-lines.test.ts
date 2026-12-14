@@ -62,6 +62,15 @@ describe("saying a line back while it is typed", () => {
     );
   });
 
+  it("averages an every-few-days line over the days between", () => {
+    expect(
+      describeLine(
+        line({ unit: "lb", amount: "2", frequency: "every_few_days", everyDays: 4 }),
+        undefined,
+      ),
+    ).toBe("2 lb each time — 0.5 lb a day.");
+  });
+
   it("stays in pounds for a feed that is not measured in vessels", () => {
     expect(describeLine(line({ unit: "lb", amount: "12" }), undefined)).toBe(
       "12 lb each time — 24 lb a day.",
@@ -142,6 +151,20 @@ describe("describePlanLine", () => {
     expect(describePlanLine(planLine({ amount: { amount: 2, unit: "scoop" } }), feeds)).toContain(
       "2 scoops",
     );
+  });
+
+  it("says a reptile's every-few-days line as somebody says it", () => {
+    expect(
+      describePlanLine(
+        planLine({
+          amount: { amount: 6, unit: "each" },
+          frequency: "every_few_days",
+          everyDays: 3,
+          timeOfDay: "evening",
+        }),
+        feeds,
+      ),
+    ).toBe("6 Purina Pro Plan, every 3 days, evening");
   });
 
   it("keeps the line's own note, which is usually the important half", () => {

@@ -7,6 +7,7 @@ import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 import { Button, Card, Select, TextInput } from "@galaxy-farm/ui";
 
 import { signUp } from "@/app/(public)/signup/sign-up";
+import { STATE_OPTIONS } from "@/lib/state-options";
 import {
   GROUP_SERVICES,
   MAX_HEAD,
@@ -32,6 +33,7 @@ export function SignUpForm() {
   const name = `${firstName.trim()} ${lastName.trim()}`.trim();
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [state, setState] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [kind, setKind] = useState<ServiceKind>("breeding");
@@ -58,6 +60,7 @@ export function SignUpForm() {
         name,
         email,
         phone,
+        state,
         password,
         website,
         kind,
@@ -134,6 +137,15 @@ export function SignUpForm() {
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           hint="The farm calls or texts you here before your cows go into a group."
+        />
+        <Select
+          label="Which state are your cattle in?"
+          value={state}
+          onChange={(event) => setState(event.target.value)}
+          placeholder="Not set"
+          placeholderChoosable
+          options={STATE_OPTIONS}
+          hint="Cattle from another state need papers for the trip. The farm tells you which."
         />
         <Select
           label="What do you need?"

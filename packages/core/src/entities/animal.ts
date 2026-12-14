@@ -255,6 +255,22 @@ export interface Animal extends BaseRecord {
   readonly diedOn?: Date | undefined;
   readonly causeOfDeath?: string | undefined;
   readonly notes?: string | undefined;
+  /**
+   * Barn cats kept as one record: how many in the colony (PETS-R19; the
+   * owner, 2026-12-10: "all default", cats by colony count). Unset is one cat.
+   * Feeding counts the colony as that many head.
+   */
+  readonly colonyCount?: number | undefined;
+  /** A farm dog that works stock or guards (PETS-R19: dogs by a working flag). */
+  readonly working?: boolean | undefined;
+  /** Spayed or neutered (PETS-R19). Unset is not known, not "intact". */
+  readonly fixed?: boolean | undefined;
+}
+
+/** How many head one record stands for: a barn-cat colony's count, else one. */
+export function headCountOf(animal: Pick<Animal, "colonyCount">): number {
+  const count = animal.colonyCount;
+  return count !== undefined && Number.isInteger(count) && count > 1 ? count : 1;
 }
 
 export const animalSchema = baseRecordSchema
@@ -288,6 +304,22 @@ export const animalSchema = baseRecordSchema
     diedOn: z.coerce.date().optional(),
     causeOfDeath: z.string().max(500).optional(),
     notes: z.string().max(5000).optional(),
+    colonyCount: z
+      .number()
+      .int("A whole number of cats")
+      .min(1, "At least one")
+      .max(200, "That is more cats than one record should hold")
+      .optional(),
+    working: z.boolean().optional(),
+    fixed: z.boolean().optional(),
+  })
+  .refine((animal) => animal.colonyCount === undefined || animal.species === "cat", {
+    message: "Only barn cats are kept as a colony",
+    path: ["colonyCount"],
+  })
+  .refine((animal) => animal.working === undefined || animal.species === "dog", {
+    message: "Only a dog is marked as working",
+    path: ["working"],
   })
   .refine(
     (animal) => {
@@ -354,7 +386,7 @@ export function ageInDays(animal: Pick<Animal, "dob">, now: Date): number | unde
  * so a value at exactly UTC midnight is read as the UTC day and anything else
  * as the local day: right in every zone for both.
  */
-function birthDay(value: Date): number {
+export function birthDay(value: Date): number {
   const dob = new Date(value);
   const dateOnly =
     dob.getUTCHours() === 0 &&

@@ -30,6 +30,8 @@ import { displayName, formatMoney, type Animal, type Ulid } from "@galaxy-farm/c
 import {
   allRegistrations,
   animalProfitAndLoss,
+  holdingLabel,
+  holdingPeriod,
   breedingsFor,
   canBe,
   buildPedigree,
@@ -1115,6 +1117,17 @@ export function FinanceTab({
     health,
     processing,
   });
+  // How long she was held before the sale, from purchase or birth (Q10). The
+  // span only: the tax preparer names the rule (Q25).
+  const sale = sales.find((record) => record.animalId === animal.id);
+  const held =
+    sale === undefined
+      ? undefined
+      : holdingPeriod({
+          animal,
+          acquiredOn: acquisitions.find((record) => record.animalId === animal.id)?.date,
+          soldOn: sale.date,
+        });
 
   return (
     <Section
@@ -1134,6 +1147,12 @@ export function FinanceTab({
         <Tile label="Revenue" value={formatMoney(pl.totalRevenue)} />
         <Tile label="Total cost" value={formatMoney(pl.totalCost)} />
       </StatRow>
+
+      {sale === undefined || held === undefined ? null : (
+        <p className="text-sm text-muted">
+          {capitalize(holdingLabel(held))}, to the sale on {formatDate(sale.date)}.
+        </p>
+      )}
 
       <Rows label="Costs">
         <Row title="Acquisition" chip={<Money value={formatMoney(pl.acquisitionCost)} />} />

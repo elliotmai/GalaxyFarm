@@ -54,6 +54,7 @@ export function userFromRow(row: typeof users.$inferSelect): User {
     ...(row.phone === null ? {} : { phone: row.phone }),
     ...(row.lastSignedInAt === null ? {} : { lastSignedInAt: row.lastSignedInAt }),
     ...(row.inviteExpiresAt === null ? {} : { inviteExpiresAt: row.inviteExpiresAt }),
+    ...(row.view === "simple" || row.view === "full" ? { view: row.view } : {}),
   };
 }
 

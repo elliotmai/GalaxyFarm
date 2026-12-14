@@ -92,6 +92,11 @@
   --radius-density: var(--gf-radius);
   --text-density: var(--gf-text-size);
 
+  /* 13px, not 12: the smallest text (ear-tag numbers, calendar events,
+     count badges) is read outdoors and at arm's length (audit 2026-12-14). */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+
   /* Three heights; see the elevation note in theme.css. */
   --shadow-card: var(--gf-shadow-card);
   --shadow-float: var(--gf-shadow-float);

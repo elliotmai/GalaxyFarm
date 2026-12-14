@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { can, type Ulid } from "@galaxy-farm/core";
@@ -13,6 +14,8 @@ import { listNotes } from "@/lib/office-store";
 import { DEFAULT_TIMEZONE } from "@/lib/board-api";
 import { database } from "@/lib/credential-store";
 import { farmTimeZone } from "@/lib/sitter-store";
+import { VIEW_COOKIE } from "@/lib/view-setting";
+import { readSavedView } from "@/lib/view-store";
 import type { OfficeNotes } from "@/app/(admin)/admin/_components/today-office";
 
 export const metadata = { title: "Today" };
@@ -97,6 +100,18 @@ async function openAsks(propertyId: Ulid, mayAnswer: boolean): Promise<OpenAskSu
 export default async function AdminHomePage() {
   const actor = await currentActor();
   if (actor === undefined) redirect("/login?next=/admin");
+
+  // Somebody who saved Simple gets the Simple view where Today would be
+  // (design requirements 2026-12-10, question 1), on every device they sign
+  // in on. Only Today: every other address still opens, so the full app is
+  // never locked away from them.
+  if (
+    actor.deviceId === undefined &&
+    (actor.role === "owner" || actor.role === "member") &&
+    (await readSavedView(actor.id, (await cookies()).get(VIEW_COOKIE)?.value)) === "simple"
+  ) {
+    redirect("/breeder");
+  }
 
   return (
     <Dashboard

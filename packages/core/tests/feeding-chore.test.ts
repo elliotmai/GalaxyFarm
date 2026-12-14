@@ -141,6 +141,17 @@ describe("which days a line lands on", () => {
     expect(lineOccursOn("every_other_day", anchor, new Date("2026-09-04T00:00:00"))).toBe(true);
   });
 
+  it("counts every few days from the day the plan was written (a gecko, a snake)", () => {
+    const on = (day: string, every: number) =>
+      lineOccursOn("every_few_days", anchor, new Date(`${day}T00:00:00`), every);
+    expect(on("2026-09-02", 3)).toBe(true);
+    expect(on("2026-09-03", 3)).toBe(false);
+    expect(on("2026-09-04", 3)).toBe(false);
+    expect(on("2026-09-05", 3)).toBe(true);
+    expect(on("2026-09-12", 10)).toBe(true);
+    expect(on("2026-09-11", 10)).toBe(false);
+  });
+
   it("puts a twice-weekly line out on the plan's weekday and half a week on", () => {
     // Wednesday and Saturday.
     expect(lineOccursOn("twice_weekly", anchor, new Date("2026-09-05T00:00:00"))).toBe(true);
