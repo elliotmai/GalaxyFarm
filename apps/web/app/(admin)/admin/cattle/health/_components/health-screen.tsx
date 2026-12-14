@@ -205,7 +205,7 @@ export function HealthScreen({
     <PageBody>
       <div className="flex flex-col gap-density">
         <ScreenHeader
-          title="Health"
+          title="Treatments"
           facts={facts(
             `${records.length} treatment${records.length === 1 ? "" : "s"}`,
             held.length > 0 && `${held.length} under withdrawal`,

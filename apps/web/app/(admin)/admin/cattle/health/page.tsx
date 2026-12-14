@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { HealthScreen } from "@/app/(admin)/admin/cattle/health/_components/health-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Health" };
+export const metadata = { title: "Treatments" };
 
 export default async function AdminCattleHealthPage() {
   const actor = await currentActor();
