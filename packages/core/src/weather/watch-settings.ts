@@ -63,6 +63,12 @@ export const DEFAULT_WEANING_BATCH_WINDOW_DAYS = 21;
 /** Once a quarter, which is how often the owner reads the semen tank (question 11). */
 export const DEFAULT_TANK_CHECK_DAYS = 91;
 
+/**
+ * The depth a tank is flagged below until the maker's own number is entered
+ * (question 11 and AI-R6: "the higher of 6 inches and the maker's minimum").
+ */
+export const DEFAULT_TANK_MINIMUM_INCHES = 6;
+
 /** The three ways this farm checks a cow (question 6). "Visual" is not one of them. */
 export const PREG_CHECK_WAYS = ["blood", "ultrasound", "palpation"] as const;
 export type PregCheckWay = (typeof PREG_CHECK_WAYS)[number];
@@ -117,11 +123,17 @@ export interface WatchSettings {
   /**
    * The tank maker's minimum nitrogen depth, in inches (AI-R6).
    *
-   * Unset until the owner enters it. No figure is guessed, because the right
-   * one is printed on the tank and a wrong one either cries wolf or stays
-   * quiet while the straws thaw.
+   * Unset until the owner enters it. Until then the tank is flagged below
+   * `DEFAULT_TANK_MINIMUM_INCHES`, and once it is set the higher of the two
+   * wins, as the 12-10 answers say.
    */
   readonly tankMinimumInches?: number | undefined;
+  /**
+   * The maker's holding time for a full tank, in days (question 11). The owner
+   * reads the tank quarterly; with this on record the screens can say whether
+   * a gap that long is safe for this tank.
+   */
+  readonly tankHoldingDays?: number | undefined;
   /** How the vet usually checks here: what the due list dates a check from. */
   readonly pregCheckMethod: PregCheckWay;
   /** The day after breeding each way can first be read, as the farm was told. */
@@ -185,6 +197,7 @@ export const watchSettingsSchema = z
     // `resolveWatchSettings` fills the interval from the default on read.
     tankCheckDays: z.number().int().min(1).max(366).optional(),
     tankMinimumInches: z.number().min(0.5).max(60).optional(),
+    tankHoldingDays: z.number().int().min(1).max(1000).optional(),
     // Optional for the same reason as the tank interval.
     pregCheckMethod: z.enum(PREG_CHECK_WAYS).optional(),
     pregCheckDays: z

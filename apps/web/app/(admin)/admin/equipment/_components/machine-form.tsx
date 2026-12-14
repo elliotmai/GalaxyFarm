@@ -141,7 +141,7 @@ export function MachineForm({
         vin: vin.trim() === "" ? undefined : vin.trim(),
         purchasedOn: purchasedOn === "" ? undefined : new Date(`${purchasedOn}T12:00:00`),
         // Blank is "not recorded", not a machine that cost nothing.
-        purchasePrice: price.trim() === "" ? undefined : fromDollars(Number(price)),
+        purchasePrice: price.trim() === "" ? undefined : fromDollars(price),
         // Blank is "no date on record", which is also how one is taken off.
         registrationExpiresOn:
           registration === "" ? undefined : new Date(`${registration}T12:00:00`),

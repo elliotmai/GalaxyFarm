@@ -44,6 +44,10 @@ let client: PGlite;
 let db: Database;
 
 beforeAll(async () => {
+  // The server reads a stamp from the future as now (sync push), so the
+  // server's clock is set after this file's dates, as it would be in use.
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2027-03-12T00:00:00Z"));
   client = new PGlite();
   for (const file of readdirSync(MIGRATIONS_DIR)
     .filter((f) => f.endsWith(".sql"))
@@ -59,6 +63,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  vi.useRealTimers();
   await client.close();
 });
 

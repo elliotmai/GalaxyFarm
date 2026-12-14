@@ -99,6 +99,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 on screen forty rows into the herd, rather than back at the top
                 where you would have to scroll to reach it.
               */}
+                    {/* First thing a keyboard reaches: past the nav, straight to the page. */}
+                    <a
+                      href="#main"
+                      className="sr-only z-50 rounded-density bg-panel px-4 py-3 font-semibold text-action focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+                    >
+                      Skip to the page
+                    </a>
                     <aside
                       data-theme="flying-iron"
                       className="sticky top-0 z-20 border-b border-rule bg-panel md:h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r"
@@ -114,7 +121,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     {/* Capped on a wide monitor: past ~80rem a row of text or a list
                   stretches so far that the eye loses the line, and the
                   controls at the right edge drift away from what they act on. */}
-                    <main className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density">
+                    <main
+                      id="main"
+                      tabIndex={-1}
+                      className="mx-auto w-full min-w-0 max-w-[80rem] flex-1 px-3 pb-[calc(5.5rem+var(--safe-bottom))] pt-density md:p-density md:pb-density"
+                    >
                       <OpenInAppHint />
                       <Refreshable>
                         {/*

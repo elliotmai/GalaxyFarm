@@ -206,7 +206,7 @@ export function CandidateForm({
         .filter(
           (cost) => cost.label.trim() !== "" && cost.amount !== "" && Number(cost.amount) !== 0,
         )
-        .map((cost) => ({ label: cost.label.trim(), amount: fromDollars(Number(cost.amount)) }));
+        .map((cost) => ({ label: cost.label.trim(), amount: fromDollars(cost.amount) }));
 
       const payload = {
         domain: "equipment" as const,
@@ -215,7 +215,7 @@ export function CandidateForm({
         roadmapItemId: draft.roadmapItemId === "" ? undefined : (draft.roadmapItemId as Ulid),
         // Blank is "no price yet", which every screen says as such — not $0,
         // which would sort it to the top as the cheapest thing on the list.
-        askingPrice: draft.asking.trim() === "" ? undefined : fromDollars(Number(draft.asking)),
+        askingPrice: draft.asking.trim() === "" ? undefined : fromDollars(draft.asking),
         additionalCosts: costs,
         listingUrl: draft.listingUrl.trim() === "" ? undefined : draft.listingUrl.trim(),
         sellerId: draft.sellerId === "" ? undefined : (draft.sellerId as Ulid),

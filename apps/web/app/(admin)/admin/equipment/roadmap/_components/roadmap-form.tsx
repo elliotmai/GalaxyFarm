@@ -92,7 +92,7 @@ export function RoadmapForm({
         detail: detail.trim() === "" ? undefined : detail.trim(),
         priority,
         // Blank is "no budget yet", not a budget of nothing.
-        budgetEstimate: budget.trim() === "" ? undefined : fromDollars(Number(budget)),
+        budgetEstimate: budget.trim() === "" ? undefined : fromDollars(budget),
         targetDate: targetDate === "" ? undefined : new Date(`${targetDate}T12:00:00`),
         targetSeason: targetSeason.trim() === "" ? undefined : targetSeason.trim(),
         status,

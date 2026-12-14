@@ -215,7 +215,7 @@ export function CarePanel({
           ? undefined
           : { amount: Number(source.rateAmount), unit: source.rateUnit },
       acres: source.acres.trim() === "" ? undefined : Number(source.acres),
-      cost: source.cost.trim() === "" ? undefined : fromDollars(Number(source.cost)),
+      cost: source.cost.trim() === "" ? undefined : fromDollars(source.cost),
       notes: text(source.notes),
     };
   }

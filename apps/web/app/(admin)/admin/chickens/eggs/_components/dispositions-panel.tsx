@@ -327,7 +327,7 @@ export function DispositionsPanel({
       price:
         source.kind !== "sold" || source.price.trim() === ""
           ? undefined
-          : fromDollars(Number(source.price)),
+          : fromDollars(source.price),
       notes: source.notes.trim() === "" ? undefined : source.notes.trim(),
       // Only eggs that leave carry them; kept eggs are nobody's business.
       // Sent as undefined when unticked, which takes a mark off on an edit.

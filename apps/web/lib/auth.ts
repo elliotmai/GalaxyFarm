@@ -7,6 +7,13 @@ import { signIn as verifyCredentials } from "@galaxy-farm/infra-auth";
 import { users } from "@galaxy-farm/infra-db";
 
 import { reviveActor } from "@/lib/actor";
+import {
+  SIGN_IN_LIMIT,
+  callerKey,
+  clearFailures,
+  countFailure,
+  isLimited,
+} from "@/lib/attempt-limit";
 import { authConfig } from "@/lib/auth.config";
 import { authenticateBreeder } from "@/lib/breeder-store";
 import { credentialStore, database, userFromRow } from "@/lib/credential-store";
@@ -39,10 +46,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(raw) {
+      async authorize(raw, request) {
         const email = typeof raw?.["email"] === "string" ? raw["email"] : "";
         const password = typeof raw?.["password"] === "string" ? raw["password"] : "";
         if (email === "" || password === "") return null;
+
+        // Keyed on the address and the email together, so guessing is slowed
+        // without letting a stranger lock the owner out by mistyping on purpose.
+        const limitKey = `login:${callerKey(request.headers)}:${email.trim().toLowerCase()}`;
+        if (isLimited(limitKey, SIGN_IN_LIMIT)) return null;
 
         const result = await verifyCredentials(
           credentialStore(),
@@ -53,7 +65,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // Null for every failure, so the responses stay indistinguishable all
         // the way out to the browser — the property `signIn` went to some
         // trouble to establish.
-        if (!result.ok) return null;
+        if (!result.ok) {
+          countFailure(limitKey, SIGN_IN_LIMIT);
+          return null;
+        }
+        // crud-guard: allow-unconfirmed — forgets an in-memory failure count, not a record
+        clearFailures(limitKey);
 
         return {
           id: result.actor.id,

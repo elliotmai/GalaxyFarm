@@ -48,11 +48,15 @@ export function useTankSources(
   const { records: semen } = useRecords<SemenInventory>("semenInventory", { propertyId });
   const { records: properties } = useRecords<Property>("properties", { propertyId });
   const settings = properties.find((row) => row.id === propertyId)?.watchSettings;
-  const { checkEveryDays, minimumInches } = tankRule(settings);
+  const { checkEveryDays, minimumInches, minimumIsDefault, holdingDays } = tankRule(settings);
 
   return useMemo(
-    () => ({ tankReadings, semen, tankRule: { checkEveryDays, minimumInches } }),
-    [tankReadings, semen, checkEveryDays, minimumInches],
+    () => ({
+      tankReadings,
+      semen,
+      tankRule: { checkEveryDays, minimumInches, minimumIsDefault, holdingDays },
+    }),
+    [tankReadings, semen, checkEveryDays, minimumInches, minimumIsDefault, holdingDays],
   );
 }
 

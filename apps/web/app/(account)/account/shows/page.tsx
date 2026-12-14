@@ -14,6 +14,8 @@ import { withDeadline } from "@/lib/deadline";
 import { halterName, MILESTONE_LABELS } from "@/lib/glxy";
 import { ownerShowCalves, type OwnerShowCalf, type OwnerShowView } from "@/lib/glxy-portal-store";
 
+import { AddShowForm } from "./add-show-form";
+
 export const metadata = { title: "Show calves" };
 export const dynamic = "force-dynamic";
 
@@ -175,8 +177,11 @@ function Calf({ calf, timeZone }: { readonly calf: OwnerShowCalf; readonly timeZ
       )}
 
       <Section title="Shows">
+        {gone ? null : <AddShowForm enrollmentId={calf.id} calfName={calf.label} />}
         {calf.shows.length === 0 ? (
-          <p className="text-density text-muted">No shows yet.</p>
+          <p className="text-density text-muted">
+            {gone ? "No shows." : "No shows yet. Add one you have entered her in."}
+          </p>
         ) : (
           <ul className="flex flex-col divide-y divide-rule">
             {calf.shows.map((entry) => (

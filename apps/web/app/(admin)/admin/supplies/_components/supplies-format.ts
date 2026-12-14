@@ -56,7 +56,7 @@ export function line(...parts: readonly (string | undefined | false)[]): string 
  * the spend rather than counted as free.
  */
 export function moneyFrom(text: string): Money | undefined {
-  return text.trim() === "" ? undefined : fromDollars(Number(text));
+  return text.trim() === "" ? undefined : fromDollars(text);
 }
 
 /** Money as a price field shows it: dollars to the cent, or blank. */

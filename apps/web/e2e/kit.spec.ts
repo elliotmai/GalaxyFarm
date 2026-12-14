@@ -72,6 +72,18 @@ test.describe("kit", () => {
     const overdue = page.getByText("Overdue by 30,000 miles");
     await expect(overdue).toBeVisible();
 
+    // The three notices from the steps above stack over the "Coming up" row on
+    // a 800px-tall screen, and a pointer on them holds them there (so they can
+    // be read). Close them, as a person reaching for the row would.
+    const notices = page.getByRole("button", { name: /^Dismiss: / });
+    // One may time out on its own between the count and the tap; that is fine.
+    while ((await notices.count()) > 0) {
+      await notices
+        .first()
+        .click({ timeout: 2_000 })
+        .catch(() => undefined);
+    }
+
     // Recording it carries the meter across, and the next interval counts from
     // there — so the rule stops asking.
     await page.getByRole("button", { name: /^Record Repack wheel bearings/ }).click();
