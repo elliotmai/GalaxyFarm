@@ -220,6 +220,12 @@ export const animals = pgTable(
     diedOn: timestamp("died_on", { withTimezone: true, mode: "date" }),
     causeOfDeath: text("cause_of_death"),
     notes: text("notes"),
+    /** Barn cats kept as one record: how many (0085). */
+    colonyCount: integer("colony_count"),
+    /** A farm dog that works stock or guards (0085). */
+    working: boolean("working"),
+    /** Spayed or neutered; null is not known (0085). */
+    fixed: boolean("fixed"),
   },
   (table) => [
     ...baseIndexes("animals")(table),

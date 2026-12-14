@@ -4,6 +4,7 @@ import {
   animalsOf,
   dailyDemandOf,
   feedingsPerDay,
+  frequencyWords,
   feedingPlanSchema,
   feedsAnimal,
   headsOf,
@@ -65,6 +66,20 @@ describe("feedingsPerDay", () => {
     expect(feedingsPerDay("every_other_day")).toBe(0.5);
     expect(feedingsPerDay("twice_weekly")).toBeCloseTo(2 / 7);
     expect(feedingsPerDay("weekly")).toBeCloseTo(1 / 7);
+    expect(feedingsPerDay("every_few_days", 4)).toBe(0.25);
+  });
+
+  it("reads a missing or impossible gap as the default three days", () => {
+    expect(feedingsPerDay("every_few_days")).toBeCloseTo(1 / 3);
+    expect(feedingsPerDay("every_few_days", 0)).toBeCloseTo(1 / 3);
+  });
+});
+
+describe("frequencyWords", () => {
+  it("says how often as somebody says it", () => {
+    expect(frequencyWords("twice_daily")).toBe("twice a day");
+    expect(frequencyWords("every_few_days", 5)).toBe("every 5 days");
+    expect(frequencyWords("weekly")).toBe("once a week");
   });
 });
 
@@ -134,6 +149,10 @@ describe("headsOf", () => {
     expect(headsOf(plan(), new Set([id(10), id(11)]))).toBe(2);
   });
 
+  it("counts a barn-cat colony's record as every cat in it", () => {
+    expect(headsOf(plan(), new Set([id(10), id(11)]), new Map(), new Map([[id(10), 6]]))).toBe(7);
+  });
+
   it("counts a flock by its headcount", () => {
     const hens = plan({ species: "chicken", animalIds: [], flockIds: [id(20)] });
     expect(headsOf(hens, new Set(), new Map([[id(20), 14]]))).toBe(14);
@@ -178,6 +197,19 @@ describe("feedingPlanSchema", () => {
 
   it("refuses a plan that feeds nobody", () => {
     expect(feedingPlanSchema.safeParse({ ...valid, animalIds: [] }).success).toBe(false);
+  });
+
+  it("wants the gap on an every-few-days line, in whole days from 2 to 60", () => {
+    const every = (everyDays?: number) =>
+      feedingPlanSchema.safeParse({
+        ...valid,
+        lines: [{ ...valid.lines[0]!, frequency: "every_few_days", everyDays }],
+      }).success;
+    expect(every(4)).toBe(true);
+    expect(every(undefined)).toBe(false);
+    expect(every(1)).toBe(false);
+    expect(every(2.5)).toBe(false);
+    expect(every(61)).toBe(false);
   });
 
   it("refuses a flock on anything but poultry", () => {

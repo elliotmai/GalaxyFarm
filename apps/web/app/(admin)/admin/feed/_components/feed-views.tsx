@@ -269,7 +269,7 @@ export function CostPerHeadTab({
   readonly plans: readonly FeedingPlan[];
   readonly purchases: readonly FeedPurchase[];
   readonly animals: readonly Animal[];
-  readonly scopes: readonly { id: Ulid }[];
+  readonly scopes: readonly { id: Ulid; heads?: number }[];
   /** Accepted for callers that still pass it. */
   readonly propertyId?: Ulid;
   /** Names customers' cattle the way the farm says them. */

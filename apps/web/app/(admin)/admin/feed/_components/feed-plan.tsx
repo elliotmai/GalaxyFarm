@@ -5,6 +5,7 @@ import {
   animalsOf,
   audienceOf,
   flocksOf,
+  frequencyWords,
   isTotal,
   SPECIES,
   SPECIES_LABELS,
@@ -35,15 +36,6 @@ import { RecordsWait } from "@/app/_components/records-wait";
  * how often and when. Livestock first, then the household — the order the
  * morning round is walked in.
  */
-
-const FREQUENCY: Readonly<Record<string, string>> = {
-  once_daily: "once a day",
-  twice_daily: "twice a day",
-  three_times_daily: "three times a day",
-  every_other_day: "every other day",
-  twice_weekly: "twice a week",
-  weekly: "weekly",
-};
 
 const ORDER: readonly Species[] = [
   ...SPECIES.filter((species) => audienceOf(species) === "livestock"),
@@ -185,7 +177,7 @@ export function PlanView({
                         </span>
                         <span className="text-muted">
                           {" · "}
-                          {line(FREQUENCY[entry.frequency] ?? entry.frequency, entry.timeOfDay)}
+                          {line(frequencyWords(entry.frequency, entry.everyDays), entry.timeOfDay)}
                         </span>
                       </span>
                     </li>

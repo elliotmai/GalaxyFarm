@@ -427,6 +427,16 @@ describe("herdDemand", () => {
     expect(perDay.get(HAY)).toBeCloseTo(0.25, 6);
   });
 
+  it("counts a barn-cat colony on one record as every cat in it", () => {
+    // Four on the plan, one of them a record for a colony of five: eight head.
+    const { perDay } = herdDemand({
+      plans: [plan()],
+      feeds: [hay],
+      animals: [...onFarm(...COWS.slice(1)), { id: COWS[0]!, heads: 5 }],
+    });
+    expect(perDay.get(HAY)).toBeCloseTo(2, 6);
+  });
+
   it("sums an animal's plans rather than letting one replace another", () => {
     // A base ration and a supplement plan for one cow: both go out.
     const base = plan({ animalIds: [id(50)] });
@@ -538,6 +548,30 @@ describe("allocateFeedCost", () => {
     // One bale over four days, shared by two: half a bale each.
     expect(allocationFor(allocations, id(50))?.cost).toEqual(fromDollars(40));
     expect(allocationFor(allocations, id(51))?.cost).toEqual(fromDollars(40));
+  });
+
+  it("charges a colony's record for every cat in it, and splits a total by every cat", () => {
+    const each = allocateFeedCost({
+      plans: [plan({ animalIds: [id(50), id(51)] })],
+      purchases: [priced],
+      feeds: [hay],
+      animals: [{ id: id(50), heads: 3 }, ...onFarm(id(51))],
+      days: 4,
+    });
+    // A quarter bale a head a day: three heads over four days is three bales.
+    expect(allocationFor(each, id(50))?.cost).toEqual(fromDollars(240));
+    expect(allocationFor(each, id(51))?.cost).toEqual(fromDollars(80));
+
+    const shared = allocateFeedCost({
+      plans: [plan({ portion: "total", animalIds: [id(50), id(51)] })],
+      purchases: [priced],
+      feeds: [hay],
+      animals: [{ id: id(50), heads: 3 }, ...onFarm(id(51))],
+      days: 4,
+    });
+    // One bale over four days, shared by four cats: the colony's three quarters.
+    expect(allocationFor(shared, id(50))?.cost).toEqual(fromDollars(60));
+    expect(allocationFor(shared, id(51))?.cost).toEqual(fromDollars(20));
   });
 
   it("charges a cow on a second plan for both", () => {
