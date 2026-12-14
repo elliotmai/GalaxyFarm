@@ -805,7 +805,7 @@ export function FeedingPlanEditor({
             />
             {line.frequency === "every_few_days" ? (
               <TextInput
-                label="Every how many days"
+                label="Days apart"
                 type="number"
                 inputMode="numeric"
                 step="1"
@@ -813,7 +813,7 @@ export function FeedingPlanEditor({
                 max={EVERY_DAYS_MAX}
                 value={line.everyDaysText}
                 onChange={(event) => editLine(line.key, { everyDaysText: event.target.value })}
-                hint="Counted from the day the plan was made."
+                hint="3 is every third day, counted from the day the plan was made."
                 required
               />
             ) : null}
