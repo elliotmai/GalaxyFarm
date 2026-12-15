@@ -18,6 +18,7 @@ import {
   serviceGroups,
   ourBreedings,
   statusOf,
+  isFinished,
   type BreedingGroup,
   type BreedingRecord,
   type CalvingLike,
@@ -451,16 +452,18 @@ export function groupCows({
   groups,
   drops,
   animals,
+  now = new Date(),
 }: {
   readonly groups: readonly BreedingGroup[];
   readonly drops: readonly GroupDropOff[];
   readonly animals: readonly Animal[];
+  readonly now?: Date;
 }): GroupCow[] {
   const byId = new Map(animals.map((animal) => [animal.id, animal]));
   const rows: GroupCow[] = [];
   const seen = new Set<string>();
   const open = [...groups]
-    .filter((group) => group.closedOn === undefined)
+    .filter((group) => group.closedOn === undefined && !isFinished(group, drops, now))
     .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime());
 
   for (const group of open) {

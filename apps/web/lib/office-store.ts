@@ -5,6 +5,7 @@ import { breederLinks, officeNotes, repositoryFor, type Database } from "@galaxy
 import {
   dropHead,
   currentGroup,
+  isFinished,
   isLowSemenInventory,
   tankLocation,
   type BreedingGroup,
@@ -244,7 +245,7 @@ export async function officeView(
     // Running low first: that is the line somebody has to act on.
     .sort((a, b) => Number(b.low) - Number(a.low) || a.sireName.localeCompare(b.sireName));
 
-  const group = currentGroup(groups, now);
+  const group = currentGroup(groups, now, drops);
   const near = (date: Date | undefined): date is Date =>
     date !== undefined && Math.abs(new Date(date).getTime() - now.getTime()) <= WINDOW_MS;
   const movements = drops
@@ -275,6 +276,8 @@ export async function officeView(
   const seasonFrom = now.getTime() - 60 * 24 * 3600_000;
   const groupRows = groups
     .filter((one) => new Date(one.startsOn).getTime() >= seasonFrom)
+    // Finished groups (every cow home) leave the board.
+    .filter((one) => !isFinished(one, drops, now))
     .sort((a, b) => new Date(a.startsOn).getTime() - new Date(b.startsOn).getTime())
     .slice(0, 8)
     .map((one): GroupRow => ({ id: one.id, name: one.name, startsOn: new Date(one.startsOn) }));

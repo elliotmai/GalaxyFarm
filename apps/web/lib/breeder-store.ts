@@ -309,7 +309,10 @@ async function groupFacts(
   const groups = clock.on(
     await repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
   );
-  const group = currentGroup(groups, wallNow);
+  const allDrops = clock.on(
+    await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),
+  );
+  const group = currentGroup(groups, wallNow, allDrops);
   if (group === undefined) return undefined;
   const [dropOffs, animals, steps, heats, breedings, calvings] = await Promise.all([
     repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),

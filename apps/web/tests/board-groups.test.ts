@@ -305,29 +305,37 @@ describe("groups and our own cows", () => {
 
 describe("heats and breedings", () => {
   it("logs a heat once for a cow in the group being worked", async () => {
-    await addBoardOurCows(OWNER, GROUP, { tags: ["Y12"] }, NOW, db);
-    const during = new Date("2026-12-11T15:00:00Z");
-    const input = { kind: "heat" as const, tags: ["Y12", "Q1"], standing: true };
-    const logged = await logBoardBreeding(OWNER, input, during, db);
-    expect(logged).toMatchObject({ ok: true, saved: true, logged: ["Y12"], unknown: ["Q1"] });
-    const again = await logBoardBreeding(OWNER, input, during, db);
-    expect(again).toMatchObject({
-      ok: true,
-      saved: false,
-      logged: [],
-      skipped: [expect.stringContaining("Y12")],
-    });
-    const heats = await repositoryFor<HeatRecord>(db, "heatRecords").list({ propertyId: PROPERTY });
-    expect(heats).toHaveLength(1);
+    // The store reads the real clock; hold it inside the December group's breeding days.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-11T15:00:00Z") });
+    try {
+      await addBoardOurCows(OWNER, GROUP, { tags: ["Y12"] }, NOW, db);
+      const during = new Date("2026-12-11T15:00:00Z");
+      const input = { kind: "heat" as const, tags: ["Y12", "Q1"], standing: true };
+      const logged = await logBoardBreeding(OWNER, input, during, db);
+      expect(logged).toMatchObject({ ok: true, saved: true, logged: ["Y12"], unknown: ["Q1"] });
+      const again = await logBoardBreeding(OWNER, input, during, db);
+      expect(again).toMatchObject({
+        ok: true,
+        saved: false,
+        logged: [],
+        skipped: [expect.stringContaining("Y12")],
+      });
+      const heats = await repositoryFor<HeatRecord>(db, "heatRecords").list({
+        propertyId: PROPERTY,
+      });
+      expect(heats).toHaveLength(1);
 
-    const bred = await logBoardBreeding(OWNER, { kind: "bred", tags: ["Y12"] }, during, db);
-    expect(bred).toMatchObject({ ok: true, saved: true, logged: ["Y12"] });
-    expect(
-      await logBoardBreeding(OWNER, { kind: "bred", tags: ["Y12"] }, during, db),
-    ).toMatchObject({
-      saved: false,
-      skipped: [expect.stringContaining("already bred")],
-    });
+      const bred = await logBoardBreeding(OWNER, { kind: "bred", tags: ["Y12"] }, during, db);
+      expect(bred).toMatchObject({ ok: true, saved: true, logged: ["Y12"] });
+      expect(
+        await logBoardBreeding(OWNER, { kind: "bred", tags: ["Y12"] }, during, db),
+      ).toMatchObject({
+        saved: false,
+        skipped: [expect.stringContaining("already bred")],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

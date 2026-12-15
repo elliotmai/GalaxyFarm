@@ -18,6 +18,7 @@ import {
   type GroupService,
   type SemenInventory,
   withCalves,
+  isFinished,
 } from "@galaxy-farm/module-cattle";
 
 import { database } from "@/lib/credential-store";
@@ -153,6 +154,8 @@ export async function customersBoard(
   );
   const openGroups = groups
     .filter((group) => group.closedOn === undefined || group.closedOn > now)
+    // A finished group can take no new customers (day 12 on, every cow home).
+    .filter((group) => !isFinished(group, drops, now))
     .sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())
     .map((group) => ({
       id: group.id,

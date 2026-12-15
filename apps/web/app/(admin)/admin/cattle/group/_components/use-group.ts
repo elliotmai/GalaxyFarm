@@ -26,6 +26,8 @@ import {
   calvesAtSide,
   cattleProfileSchema,
   currentGroup,
+  isFinished,
+  liveGroups,
   drawStraw,
   groupDropOffSchema,
   heatRecordSchema,
@@ -189,7 +191,7 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
   const now = new Date();
   const group =
     groups.records.find((candidate) => candidate.id === chosenId) ??
-    currentGroup(groups.records, now);
+    currentGroup(groups.records, now, dropOffs.records);
   // A drop-off with no cow list reads as none, so one odd record cannot take the
   // whole group screen down.
   const groupDrops = dropOffs.records
@@ -415,6 +417,11 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
     propertyId,
     actorId,
     groups: groups.records,
+    /** Groups still worth quick access, and the finished ones for the history list. */
+    liveGroups: liveGroups(groups.records, now, dropOffs.records),
+    pastGroups: groups.records
+      .filter((candidate) => isFinished(candidate, dropOffs.records, now))
+      .sort((a, b) => b.startsOn.getTime() - a.startsOn.getTime()),
     group,
     drops: groupDrops,
     facts,

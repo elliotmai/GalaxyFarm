@@ -16,6 +16,7 @@ import { repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   breedingGroupSchema,
   currentGroup,
+  isFinished,
   cowsStillHere,
   dropHead,
   GROUP_SERVICE_LABELS,
@@ -192,12 +193,20 @@ export async function boardGroups(
     repositoryFor<Animal>(db, "animals").list({ propertyId }),
     repositoryFor<Contact>(db, "contacts").list({ propertyId }),
   ]);
-  const open = groups.filter((group) => live(group) && group.closedOn === undefined);
   const wallNow = wallClock(now, timeZone);
   const wallGroup = (group: BreedingGroup) => ({
     ...group,
     startsOn: wallClock(group.startsOn, timeZone),
   });
+  // A finished group (see isFinished) is no longer listed as open.
+  const finished = new Set(
+    groups
+      .filter((group) => isFinished(wallGroup(group), drops.filter(live), wallNow))
+      .map((group) => group.id),
+  );
+  const open = groups.filter(
+    (group) => live(group) && group.closedOn === undefined && !finished.has(group.id),
+  );
   const current = currentGroup(open.map(wallGroup), wallNow);
   const animalById = new Map(animals.filter(live).map((animal) => [animal.id, animal]));
   const cow = (id: Ulid): BoardGroupCow[] => {
