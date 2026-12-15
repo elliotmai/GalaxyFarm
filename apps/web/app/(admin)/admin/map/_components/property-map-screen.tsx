@@ -23,6 +23,7 @@ import {
   describeZoneExtent,
   encodeUlid,
   isOnProperty,
+  livesInHouse,
   moveToZone,
   labelerFor,
   standingDividers,
@@ -230,6 +231,8 @@ export function PropertyMapScreen({
             zoneId: zone.id,
             indoor: zone.indoor,
             at,
+            // A pet is in one place at a time (calves at foot are never pets).
+            onePlace: member.animalId === animal.id && livesInHouse(animal),
           },
           indoorZoneIds,
         );

@@ -9,6 +9,8 @@ import {
   assignmentInSlot,
   conflictingAssignments,
   encodeUlid,
+  livesInHouse,
+  moveToHouse,
   moveToZone,
   zoneAssignmentSchema,
   type Animal,
@@ -49,12 +51,19 @@ import { useAnimalLabel } from "@/lib/local/use-animal-label";
  * weaning), whether or not it was picked: `withCalvesAtFoot` adds it, and the
  * confirmation says so, because a calf that moved without being chosen should
  * not be a surprise on the pen board.
+ *
+ * Pets live in the house (Eli, 2026-12-15): for dogs, cats and reptiles the
+ * first row is "The house", which closes wherever they are, and "Not inside"
+ * goes, because the house is where they come back to. A pet is in one place
+ * at a time, so the barn closes its pasture (`onePlace`).
  */
 
 /** Nothing picked yet. */
 const KEEP = "";
 /** The "Not inside" row: out of the barn, into no pen. */
 const NONE = "none";
+/** The "The house" row, for pets: home, out of every place. */
+const HOUSE = "house";
 
 export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
   const label = useAnimalLabel(propertyId);
@@ -91,7 +100,11 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
 
   const outside = outdoors.find((candidate) => candidate.id === picked);
   const inside = indoors.find((candidate) => candidate.id === picked);
-  const notInside = picked === NONE;
+  // Every one picked is a pet, so the house is a place to go and "Not inside" is not.
+  const pets = animals.length > 0 && animals.every(livesInHouse);
+  const petIds = new Set(animals.filter(livesInHouse).map((animal) => animal.id));
+  const notInside = !pets && picked === NONE;
+  const toHouse = pets && picked === HOUSE;
 
   // Where a single animal is now, so its current place is marked in the list.
   // With a run of animals there is no one "now", so nothing is marked.
@@ -105,11 +118,14 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
       ? undefined
       : assignmentInSlot(assignments, only.id, "inside", indoorZoneIds)?.zoneId;
 
+  const nowHome = only !== undefined && nowOutsideId === undefined && nowInsideId === undefined;
+
   // A move is only worth saving if it lands somewhere new.
   function isNewPlace(): boolean {
     if (picked === KEEP) return false;
-    if (!notInside && outside === undefined && inside === undefined) return false;
+    if (!notInside && !toHouse && outside === undefined && inside === undefined) return false;
     if (only === undefined) return true;
+    if (toHouse) return !nowHome;
     if (notInside) return nowInsideId !== undefined;
     return picked !== nowOutsideId && picked !== nowInsideId;
   }
@@ -150,6 +166,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
               zoneId: zone.id,
               indoor: zone.indoor,
               at,
+              onePlace: petIds.has(animal.id),
             },
             indoorZoneIds,
           );
@@ -167,6 +184,15 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
             }
           }
           if (alreadyThere) stayed = true;
+          else changed = true;
+        }
+
+        if (toHouse) {
+          const home = moveToHouse(assignments, animal.id, new Date());
+          for (const entry of home.closed) {
+            await placements.update(entry.id, { periodTo: entry.periodTo });
+          }
+          if (home.alreadyThere) stayed = true;
           else changed = true;
         }
 
@@ -201,6 +227,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
         outside?.name,
         inside === undefined ? undefined : `inside ${inside.name}`,
         notInside ? "out of the barn" : undefined,
+        toHouse ? "the house" : undefined,
       ]
         .filter((part) => part !== undefined)
         .join(", ");
@@ -233,14 +260,25 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
       error={error}
     >
       <ul aria-label="Places" className="flex flex-col gap-2">
-        {/* Not inside is always a choice, so taking her out of the barn is one tap. */}
-        <PlaceRow
-          name="Not inside"
-          detail="Out of the barn or stall"
-          picked={picked === NONE}
-          current={only !== undefined && nowInsideId === undefined}
-          onPick={() => setPicked(NONE)}
-        />
+        {pets ? (
+          // A pet's home, first, and always a choice: bringing it in is one tap.
+          <PlaceRow
+            name="The house"
+            detail="Home"
+            picked={picked === HOUSE}
+            current={nowHome}
+            onPick={() => setPicked(HOUSE)}
+          />
+        ) : (
+          // Not inside is always a choice, so taking her out of the barn is one tap.
+          <PlaceRow
+            name="Not inside"
+            detail="Out of the barn or stall"
+            picked={picked === NONE}
+            current={only !== undefined && nowInsideId === undefined}
+            onPick={() => setPicked(NONE)}
+          />
+        )}
         {live.map((zone) => (
           <PlaceRow
             key={zone.id}
@@ -263,10 +301,10 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
         <p className="text-sm text-danger">{outside.name} is resting.</p>
       ) : null}
       {/* Said only once the places have loaded: before that, zero rows is not a fact. */}
-      {zonesLoading || outdoors.length > 0 ? null : (
+      {pets || zonesLoading || outdoors.length > 0 ? null : (
         <p className="text-sm text-muted">No pastures yet. Add them in Farm, then Pastures.</p>
       )}
-      {zonesLoading || indoors.length > 0 ? null : (
+      {pets || zonesLoading || indoors.length > 0 ? null : (
         <p className="text-sm text-muted">
           No inside pens yet — mark a barn or stall as Inside in Farm, then Pastures.
         </p>
