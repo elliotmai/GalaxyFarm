@@ -391,7 +391,15 @@ export function CustomerPage({
   );
   const here = sorted.filter((member) => member.where.kind === "here");
   const home = sorted.filter((member) => member.where.kind === "home");
-  const gone = sorted.filter((member) => member.where.kind === "gone");
+  const goneAll = sorted.filter((member) => member.where.kind === "gone");
+  // Cattle that went home in the last two weeks stay in sight; older ones fold away.
+  const recentCutoff = now.getTime() - 14 * 24 * 60 * 60 * 1000;
+  const wentRecently = (member: HerdMember) =>
+    member.where.kind === "gone" &&
+    member.where.wentHome !== undefined &&
+    member.where.wentHome.getTime() >= recentCutoff;
+  const goneRecent = goneAll.filter(wentRecently);
+  const gone = goneAll.filter((member) => !wentRecently(member));
   const mine = invoices
     .filter((draft) => draft.deletedAt === undefined && draft.ownerId === contact.id)
     .sort((a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime());
@@ -649,6 +657,7 @@ export function CustomerPage({
                 {herdSection("On the farm", here)}
                 {calvesHereView}
                 {herdSection("At home", home)}
+                {herdSection("Went home lately", goneRecent)}
                 {gone.length === 0 ? null : (
                   // Folded: the cattle that went home are history, and they are long.
                   <details className="group flex flex-col gap-2">
