@@ -121,7 +121,8 @@ test.describe("kiosk surface", () => {
       "data-theme",
       "flying-auto",
     );
-    await expect(page.locator(".gf-kiosk-masthead")).toBeVisible();
+    // Full screen: no bar over the boards.
+    await expect(page.locator(".gf-kiosk-masthead")).toHaveCount(0);
     // Nine boards, Machines the newest (fuel and meters, 2026-12-14).
     await expect(page.locator(".gf-kiosk-board-link")).toHaveCount(9);
 
