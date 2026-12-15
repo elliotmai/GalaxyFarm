@@ -431,7 +431,10 @@ function OfficeDashBody({
                         {/* Dad's whiteboard: the owner, then the tags under the
                             name. One tap on a tag is "Bred". */}
                         {byOwner(hots).map(([owner, cows]) => (
-                          <div key={owner} className="flex flex-col gap-1 border-t-2 border-ink pt-1">
+                          <div
+                            key={owner}
+                            className="flex flex-col gap-1 border-t-2 border-ink pt-1"
+                          >
                             <p className="font-heading text-2xl font-semibold text-ink">{owner}</p>
                             <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
                               {cows.map((hot) => (
