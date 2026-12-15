@@ -221,7 +221,8 @@ describe("cursors when the storage is full", () => {
     const storage = {
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => {
-        if (full && key === "galaxy-farm:cursors") throw new DOMException("full", "QuotaExceededError");
+        if (full && key === "galaxy-farm:cursors")
+          throw new DOMException("full", "QuotaExceededError");
         data.set(key, value);
       },
       removeItem: (key: string) => {

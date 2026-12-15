@@ -308,7 +308,14 @@ describe("pull", () => {
         pull: async () => {
           round += 1;
           if (round > 3) throw new Error("app put away");
-          return page([cow(`01ARZ3NDEKTSV4RRFFQ69G5FR${round}`, { updatedAt: new Date(at.getTime() + round) })], true);
+          return page(
+            [
+              cow(`01ARZ3NDEKTSV4RRFFQ69G5FR${round}`, {
+                updatedAt: new Date(at.getTime() + round),
+              }),
+            ],
+            true,
+          );
         },
       },
       repositories: new Map([["Animal", new InMemoryRepository<Cow>(["name"])]]),
