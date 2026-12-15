@@ -93,8 +93,12 @@ describe("the Animals list", () => {
     const user = userEvent.setup();
     render(<AnimalsScreen propertyId={PROPERTY} />);
 
-    const list = screen.getByRole("list", { name: "Animals on this property" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(4);
+    // The dog is in the house, where a pet with no place lives (Eli, 2026-12-15).
+    const house = screen.getByRole("list", { name: "The house" });
+    expect(within(house).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("list", { name: "Not placed" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
     // A flock has no face: its head count stands where one would.
     expect(screen.getByRole("link", { name: /Layers/ }).textContent).toBe("18birdsLayers");
 
@@ -120,10 +124,8 @@ describe("the Animals list", () => {
     // The sold cow is folded away, not lost.
     await user.click(screen.getByRole("button", { name: "Show 1 no longer here" }));
     expect(
-      within(screen.getByRole("list", { name: "Animals on this property" })).getAllByRole(
-        "listitem",
-      ),
-    ).toHaveLength(5);
+      within(screen.getByRole("list", { name: "Not placed" })).getAllByRole("listitem"),
+    ).toHaveLength(4);
     expect(screen.getByText("Gone")).toBeTruthy();
   });
 
@@ -252,7 +254,10 @@ describe("filtering and grouping", () => {
       within(unplaced)
         .getAllByRole("link")
         .map((tile) => tile.textContent),
-    ).toEqual([expect.stringContaining("Duke"), expect.stringContaining("Scout")]);
+    ).toEqual([expect.stringContaining("Duke")]);
+    // A pet with no place is not unplaced: it is in the house.
+    const house = screen.getByRole("list", { name: "The house" });
+    expect(within(house).getByRole("link", { name: /Scout/ })).toBeTruthy();
   });
 
   it("files one with no pen or pasture under the barn she is in", () => {
@@ -302,7 +307,12 @@ describe("filtering and grouping", () => {
       within(unplaced)
         .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toEqual([expect.stringContaining("Duke"), expect.stringContaining("Scout")]);
+    ).toEqual([expect.stringContaining("Duke")]);
+    expect(
+      within(screen.getByRole("list", { name: "The house" }))
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining("Scout")]);
     expect(screen.getByText(/Grouped by where/)).toBeTruthy();
   });
 

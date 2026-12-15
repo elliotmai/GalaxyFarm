@@ -40,6 +40,7 @@ import {
   GROUP_BYS,
   GROUP_LABELS,
   groupEntries,
+  PET_GROUPS,
   resolveClass,
   viewFacts,
   type AnimalGroup,
@@ -199,9 +200,12 @@ export function AnimalsScreen({
         Number(left.indoor) - Number(right.indoor) || left.name.localeCompare(right.name),
     );
 
+  // Pets live in the house and livestock needs a pen, so each list offers the one that applies.
+  const anyPets = mine.some((entry) => PET_GROUPS.has(entry.group));
+  const anyStock = mine.some((entry) => !PET_GROUPS.has(entry.group));
   const [where, setWhere] = useHashTab<string>(
     "where",
-    ["", "none", ...places.map((zone) => zone.id as string)],
+    ["", "none", "house", ...places.map((zone) => zone.id as string)],
     "",
   );
   const [sex, setSex] = useHashTab<string>("sex", ["", "female", "male"], "");
@@ -243,12 +247,13 @@ export function AnimalsScreen({
     asTiles && view.groupBy === ""
       ? groupEntries(shown, "where", { standing: true })
       : groupEntries(shown, view.groupBy);
-  // Nobody placed anywhere is one plain grid, not a grid headed "Not placed".
+  // Nobody placed anywhere is one plain grid, not a grid headed "Not placed",
+  // and so is every pet at home: a page of dogs headed "The house" says nothing.
   const headed = !(
     asTiles &&
     view.groupBy === "" &&
     sections.length === 1 &&
-    sections[0]?.label === "Not placed"
+    (sections[0]?.label === "Not placed" || sections[0]?.label === "The house")
   );
 
   // A cow is drawn as her ear tag, and a customer's wears her owner's band.
@@ -525,7 +530,8 @@ export function AnimalsScreen({
                   value: zone.id,
                   label: zone.indoor ? `${zone.name} · inside` : zone.name,
                 })),
-                { value: "none", label: "Not placed outside" },
+                ...(anyPets ? [{ value: "house", label: "The house" }] : []),
+                ...(anyStock ? [{ value: "none", label: "Not placed outside" }] : []),
               ]}
             />
             <Select

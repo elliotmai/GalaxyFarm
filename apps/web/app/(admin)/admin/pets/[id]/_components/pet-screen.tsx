@@ -319,8 +319,8 @@ export function PetScreen({
     now: asOf,
   });
 
-  // Where he is, when it is on the place: a guardian dog's pasture or a barn
-  // cat's barn. A pet with none is at home, which needs no saying.
+  // Where he is: a guardian dog's pasture, a barn cat's barn, or, with no
+  // place recorded, the house, which is where a pet lives (Eli, 2026-12-15).
   const placed = openAssignments(assignments, pet.id)
     .map((assignment) => ({
       zone: zones.find((zone) => zone.id === assignment.zoneId),
@@ -424,8 +424,9 @@ export function PetScreen({
 
       <AnimalStory sentences={story} />
 
-      {placed.length === 0 ? null : (
+      {placed.length === 0 && (died || !isOnFarm(pet)) ? null : (
         <WhereBlock
+          noneLabel="The house"
           they={they}
           zones={zones}
           zone={placed[0]?.zone}
