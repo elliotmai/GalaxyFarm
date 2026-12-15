@@ -15,6 +15,7 @@ import {
   type Repository,
 } from "@galaxy-farm/core";
 
+import { saveCursors } from "@/lib/local/cursors";
 import { DEVICE_ID_STORAGE_KEY, deviceId } from "@/lib/local/device-id";
 import { resetLiveRecords } from "@/lib/local/live-records";
 import { httpTransport } from "@/lib/local/transport";
@@ -328,6 +329,9 @@ export function localStore(): LocalStore {
     clock: systemClock(),
     ids: { next: () => encodeUlid(Date.now()) },
     deviceId: deviceId(),
+    // Kept as the pull goes, so an app put away mid catch-up resumes from
+    // where it got to instead of pulling the whole farm again.
+    onCursors: (cursors) => saveCursors(cursors),
   });
 
   store = {
