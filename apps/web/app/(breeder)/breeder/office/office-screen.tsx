@@ -3,7 +3,14 @@ import type { ReactNode } from "react";
 import { OfficeDash } from "@/app/(breeder)/breeder/office/office-dash";
 import { withDeadline } from "@/lib/deadline";
 import { breederView, EMPTY_BREEDER_VIEW } from "@/lib/breeder-store";
-import { EMPTY_OFFICE_VIEW, listNotes, officeView, type OfficeNote } from "@/lib/office-store";
+import {
+  EMPTY_OFFICE_VIEW,
+  listNotes,
+  officeView,
+  readInk,
+  type OfficeNote,
+} from "@/lib/office-store";
+import type { InkStroke } from "@/lib/office-ink";
 import type { Ulid } from "@galaxy-farm/core";
 
 /**
@@ -25,7 +32,7 @@ export async function OfficeScreen({
   readonly trailing?: ReactNode;
 }) {
   const now = new Date();
-  const [group, office, notes] = await Promise.all([
+  const [group, office, notes, ink] = await Promise.all([
     withDeadline(breederView(propertyId, now), "the breeding group").then(
       (view) => ({ view, unavailable: false }),
       (error: unknown) => {
@@ -47,10 +54,16 @@ export async function OfficeScreen({
         return { list: [] as OfficeNote[], unavailable: true };
       },
     ),
+    // A drawing that will not load is an empty board, not a broken one.
+    readInk(propertyId).catch((error: unknown) => {
+      console.error("[office:ink]", error);
+      return [] as InkStroke[];
+    }),
   ]);
 
   return (
     <OfficeDash
+      ink={ink}
       group={group.view}
       groupUnavailable={group.unavailable}
       office={office.view}

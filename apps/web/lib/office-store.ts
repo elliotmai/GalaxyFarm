@@ -1,7 +1,13 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { encodeUlid, type Contact, type Ulid } from "@galaxy-farm/core";
-import { breederLinks, officeNotes, repositoryFor, type Database } from "@galaxy-farm/infra-db";
+import {
+  breederLinks,
+  officeInk,
+  officeNotes,
+  repositoryFor,
+  type Database,
+} from "@galaxy-farm/infra-db";
 import {
   dropHead,
   currentGroup,
@@ -15,6 +21,7 @@ import {
 import { feedPurchaseSchema, type FeedPurchase, type FeedType } from "@galaxy-farm/module-feed";
 
 import { database } from "@/lib/credential-store";
+import { cleanInk, type InkStroke } from "@/lib/office-ink";
 import { tombstoned, writeRecords } from "@/lib/server-write";
 
 /**
@@ -424,4 +431,33 @@ export async function takeBackHay(
     now,
   );
   return outcome.ok ? { ok: true } : { ok: false, reason: outcome.error };
+}
+
+/* ------------------------------------------------------------------------
+ * The ink on the whiteboard
+ * ---------------------------------------------------------------------- */
+
+export async function readInk(propertyId: Ulid, db: Database = database()): Promise<InkStroke[]> {
+  const [row] = await db
+    .select()
+    .from(officeInk)
+    .where(and(eq(officeInk.propertyId, propertyId), isNull(officeInk.deletedAt)))
+    .limit(1);
+  return row === undefined ? [] : (cleanInk(row.strokes) ?? []);
+}
+
+/** The whole drawing, replaced: a stroke added, erased or the board cleared. */
+export async function saveInk(
+  propertyId: Ulid,
+  strokes: readonly InkStroke[],
+  now: Date,
+  db: Database = database(),
+): Promise<void> {
+  await db
+    .insert(officeInk)
+    .values({ id: propertyId, propertyId, createdAt: now, updatedAt: now, strokes: [...strokes] })
+    .onConflictDoUpdate({
+      target: officeInk.id,
+      set: { strokes: [...strokes], updatedAt: now },
+    });
 }

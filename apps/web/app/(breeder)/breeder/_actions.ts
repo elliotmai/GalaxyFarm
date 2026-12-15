@@ -20,10 +20,12 @@ import {
   breederLinkName,
   logHay,
   pinNote,
+  saveInk,
   takeBackHay,
   unwipeNote,
   wipeNote,
 } from "@/lib/office-store";
+import { cleanInk } from "@/lib/office-ink";
 import { isDeviceLive } from "@/lib/device-store";
 import {
   countFeed as countFeedOnShelf,
@@ -585,4 +587,14 @@ export async function tickHouseChore(input: {
   refreshSimple();
   revalidatePath("/sitter");
   return result.ok ? { ok: true } : { ok: false, error: result.reason };
+}
+
+/** The whole drawing on the whiteboard, replaced. Saved behind the pen, so it is quiet. */
+export async function saveOfficeInk(input: { strokes: unknown }): Promise<BreederActionResult> {
+  const who = await breeder();
+  if (who === undefined) return { ok: false, error: REFUSED };
+  const strokes = cleanInk(input.strokes);
+  if (strokes === undefined) return { ok: false, error: "That drawing is too big to keep." };
+  await saveInk(who.actor.propertyId, strokes, new Date());
+  return { ok: true };
 }
