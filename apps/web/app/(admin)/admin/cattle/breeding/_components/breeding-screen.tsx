@@ -45,6 +45,7 @@ import {
   daysBred,
   daysCarried,
   drawStraw,
+  returnStraw,
   awaitingCalving,
   ourBreedings,
   groupOf,
@@ -368,8 +369,22 @@ export function BreedingScreen({
     });
     if (!confirmed) return;
 
-    await breedingsApi.remove(record.id, "Removed from the breeding log");
-    show({ message: "Breeding record deleted", tone: "danger" });
+    const removed = await breedingsApi.remove(record.id, "Removed from the breeding log");
+    // A service that took a straw from the tank gives it back when it is
+    // reversed (Eli, 2026-12-15). Never blocks the delete.
+    const straw =
+      record.method === "AI" && record.semenInventoryId !== undefined
+        ? straws.find((candidate) => candidate.id === record.semenInventoryId)
+        : undefined;
+    let tankNote = "";
+    if (removed.ok && straw !== undefined) {
+      const back = returnStraw(straw, new Date());
+      const saved = await strawsApi.update(straw.id, { strawsOnHand: back.strawsOnHand });
+      tankNote = saved.ok
+        ? `, straw of ${straw.sireName} back in the tank`
+        : ", the tank count could not be updated";
+    }
+    show({ message: `Breeding record deleted${tankNote}`, tone: "danger" });
   }
 
   const columns: readonly Column<BreedingRecord>[] = [
