@@ -958,6 +958,42 @@ export function useGroup(propertyId: Ulid, actorId: Ulid, chosenId: Ulid | undef
       };
     },
 
+    /**
+     * The bull the owner names for a cow at check-in (Eli, 2026-12-15): a
+     * straw in the tank (hers or ours) or a name typed in. It is saved on her
+     * owner's open drop-off, and nothing leaves the tank until she is marked
+     * bred, which draws this straw (and she can still be bred to another).
+     */
+    async planBull(animalId: Ulid, choice: BullChoice): Promise<boolean> {
+      const drop = groupDrops.find(
+        (candidate) => candidate.pickedUpOn === undefined && candidate.animalIds.includes(animalId),
+      );
+      if (drop === undefined) return false;
+      const straw =
+        choice.strawId === undefined
+          ? undefined
+          : straws.records.find((candidate) => candidate.id === choice.strawId);
+      const typed = choice.sireName?.trim() ?? "";
+      const bull = straw?.sireName ?? (typed === "" ? undefined : typed);
+      const rest = (drop.cows ?? []).filter((plan) => plan.animalId !== animalId);
+      const before = (drop.cows ?? []).find((plan) => plan.animalId === animalId);
+      const next: GroupCowPlan = {
+        animalId,
+        ...(bull === undefined ? {} : { sireName: bull }),
+        ...(straw === undefined
+          ? {}
+          : {
+              semenInventoryId: straw.id,
+              // The owner's own straws are the owner's semen; the rest is ours.
+              semenSource: straw.ownerContactId === undefined ? "stock" : "owner",
+            }),
+        ...(before?.calfId === undefined ? {} : { calfId: before.calfId }),
+        ...(before?.pickedUpOn === undefined ? {} : { pickedUpOn: before.pickedUpOn }),
+      };
+      const saved = await dropApi.update(drop.id, { cows: [...rest, next] });
+      return saved.ok;
+    },
+
     async undoBred(id: Ulid) {
       // crud-guard: allow-unconfirmed — the Undo on the toast for a breeding just marked.
       const result = await breedingApi.remove(id, "Undone");
