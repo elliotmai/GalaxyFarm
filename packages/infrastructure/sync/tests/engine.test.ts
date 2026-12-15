@@ -297,6 +297,43 @@ describe("pull", () => {
     expect(await repository.count({ propertyId })).toBe(1);
   });
 
+  it("reports the cursors after every round, so a pull cut short resumes", async () => {
+    let round = 0;
+    const seen: string[] = [];
+    const outbox = new InMemoryOutbox();
+    const engine = new SyncEngine<Cow>({
+      outbox,
+      transport: {
+        push: async () => ({ accepted: [], rejected: [], audit: [] }),
+        pull: async () => {
+          round += 1;
+          if (round > 3) throw new Error("app put away");
+          return page(
+            [
+              cow(`01ARZ3NDEKTSV4RRFFQ69G5FR${round}`, {
+                updatedAt: new Date(at.getTime() + round),
+              }),
+            ],
+            true,
+          );
+        },
+      },
+      repositories: new Map([["Animal", new InMemoryRepository<Cow>(["name"])]]),
+      clock: fixedClock(at),
+      ids,
+      deviceId: "barn",
+      onCursors: (cursors) => seen.push(cursors["Animal"]?.lastId ?? ""),
+    });
+
+    await engine.pull();
+
+    expect(seen).toEqual([
+      "01ARZ3NDEKTSV4RRFFQ69G5FR1",
+      "01ARZ3NDEKTSV4RRFFQ69G5FR2",
+      "01ARZ3NDEKTSV4RRFFQ69G5FR3",
+    ]);
+  });
+
   it("keeps an edit made while the pull was in flight", async () => {
     // A field cleared here after the last push must not be put back by the
     // server's older copy arriving a moment later — it is still in the

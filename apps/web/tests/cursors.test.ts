@@ -210,3 +210,34 @@ describe("whether this device has the farm on it yet (audit A14)", () => {
     expect(loadCaughtUp(storage)).toBe(true);
   });
 });
+
+describe("cursors when the storage is full", () => {
+  it("drops the saved screen copies to keep the cursors", () => {
+    const data = new Map<string, string>([
+      ["gf:open-snapshot:admin:u1", "x"],
+      ["gf:open-snapshot:admin:u1:/admin", "y".repeat(10)],
+    ]);
+    let full = true;
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (full && key === "galaxy-farm:cursors")
+          throw new DOMException("full", "QuotaExceededError");
+        data.set(key, value);
+      },
+      removeItem: (key: string) => {
+        data.delete(key);
+        full = false;
+      },
+      key: (index: number) => [...data.keys()][index] ?? null,
+      get length() {
+        return data.size;
+      },
+    } as unknown as Storage;
+
+    saveCursors(CURSORS, storage);
+
+    expect(data.has("galaxy-farm:cursors")).toBe(true);
+    expect([...data.keys()].some((key) => key.startsWith("gf:open-snapshot:"))).toBe(false);
+  });
+});

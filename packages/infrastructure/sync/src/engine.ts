@@ -56,6 +56,15 @@ export interface SyncEngineOptions<T extends BaseRecord> {
   readonly deviceId: string;
   /** How many outbox entries to send per push. */
   readonly batchSize?: number;
+  /**
+   * Called with the cursors after every pull round that wrote records.
+   *
+   * A first pull is many rounds, and the records of each are already on the
+   * device when it ends. A caller that kept the cursors only once the whole
+   * run finished lost them whenever the app was put away part way, and the
+   * next open pulled the farm from the start again.
+   */
+  readonly onCursors?: (cursors: CursorSet) => void;
 }
 
 export interface SyncOutcome {
@@ -311,6 +320,7 @@ export class SyncEngine<T extends BaseRecord> {
       }
 
       pulled += written;
+      if (written > 0) this.options.onCursors?.(this.cursors);
 
       // Stop when the server says there is no more. A table that claims more
       // but sent nothing is not asked again, which is what stops a server
