@@ -6,6 +6,7 @@ import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 import { KeepShells } from "@/app/(admin)/_components/keep-shells";
 import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
 import { KeptTapsProvider, KioskSignal } from "@/app/(kiosk)/kiosk/_components/kept-taps";
+import { KioskBackFallback } from "@/app/(kiosk)/kiosk/_components/kiosk-back-fallback";
 import { KioskNav } from "@/app/(kiosk)/kiosk/_components/kiosk-nav";
 import { PwaShell } from "@/app/_components/pwa-shell";
 import { SyncProvider } from "@/app/_components/sync-provider";
@@ -135,6 +136,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
                 />
               )}
             </div>
+            {locked ? null : <KioskBackFallback />}
             <ConfirmProvider>
               <main className="gf-kiosk-main">
                 <NoSignalNote renderedAt={Date.now()} className="mb-3 text-base text-muted" />
