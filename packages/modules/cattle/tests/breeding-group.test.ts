@@ -24,6 +24,8 @@ import {
   pickUpTally,
   unmarkCowsPickedUp,
   type GroupFacts,
+  isFinished,
+  liveGroups,
 } from "../src/index.js";
 
 /**
@@ -103,6 +105,44 @@ describe("the protocol's days", () => {
     const older = { startsOn: group.startsOn, closedOn: undefined };
     const newer = { startsOn: at(9), closedOn: undefined };
     expect(currentGroup([newer, older], at(10))).toBe(older);
+  });
+});
+
+describe("a finished group", () => {
+  const id = "01G0000000000000000000GRP1" as Ulid;
+  const mine = { id, startsOn: group.startsOn, closedOn: undefined };
+  const drop = (patch: object) => ({
+    groupId: id,
+    animalIds: ["a" as Ulid],
+    cows: undefined,
+    pickedUpOn: undefined,
+    ...patch,
+  });
+
+  it("is not finished while the breeding days are not past", () => {
+    expect(isFinished(mine, [], at(11))).toBe(false);
+  });
+
+  it("is finished from day 12 when no customer cattle are still here", () => {
+    expect(isFinished(mine, [], at(12))).toBe(true);
+    expect(isFinished(mine, [drop({ pickedUpOn: at(12) })], at(13))).toBe(true);
+  });
+
+  it("stays live while a customer cow, or head not yet identified, is on the place", () => {
+    expect(isFinished(mine, [drop({})], at(20))).toBe(false);
+    expect(isFinished(mine, [drop({ animalIds: [], expectedHead: 2 })], at(20))).toBe(false);
+  });
+
+  it("ignores other groups' drop-offs and is finished when closed by hand", () => {
+    const other = drop({ groupId: "01G0000000000000000000GRP2" as Ulid });
+    expect(isFinished(mine, [other], at(12))).toBe(true);
+    expect(isFinished({ ...mine, closedOn: at(2) }, [drop({})], at(3))).toBe(true);
+  });
+
+  it("drops out of the live list and the current pick", () => {
+    expect(liveGroups([mine], at(12), [])).toEqual([]);
+    expect(currentGroup([mine], at(12), [])).toBeUndefined();
+    expect(currentGroup([mine], at(12), [drop({})])).toBe(mine);
   });
 });
 

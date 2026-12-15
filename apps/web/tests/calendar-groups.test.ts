@@ -8,20 +8,23 @@ const id = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G5F${String(n).padStart(2, "0")}
 
 describe("breeding groups on the calendar", () => {
   const group = { id: id(1), name: "December Group", startsOn: new Date(2026, 11, 2, 12) };
-  const entries = groupEntries({
-    groups: [group as never],
-    dropOffs: [
-      {
-        id: id(2),
-        groupId: id(1),
-        ownerId: id(3),
-        animalIds: [],
-        droppedOffOn: new Date(2026, 11, 1, 12),
-        pickUpOn: new Date(2026, 11, 20, 12),
-      } as never,
-    ],
-    contacts: [{ id: id(3), name: "Edwin Waller" } as never],
-  });
+  const entries = groupEntries(
+    {
+      groups: [group as never],
+      dropOffs: [
+        {
+          id: id(2),
+          groupId: id(1),
+          ownerId: id(3),
+          animalIds: [],
+          droppedOffOn: new Date(2026, 11, 1, 12),
+          pickUpOn: new Date(2026, 11, 20, 12),
+        } as never,
+      ],
+      contacts: [{ id: id(3), name: "Edwin Waller" } as never],
+    },
+    new Date(2026, 11, 5, 12),
+  );
 
   it("works out the protocol dates from the CIDR-in day", () => {
     const titles = entries.map((entry) => `${entry.title} ${entry.at.getDate()}`);
@@ -34,5 +37,13 @@ describe("breeding groups on the calendar", () => {
     expect(entries.map((entry) => entry.title)).toEqual(
       expect.arrayContaining(["Edwin Waller drops off", "Edwin Waller picks up"]),
     );
+  });
+
+  it("drops a finished group's dates (day 12 on, every cow home)", () => {
+    const done = groupEntries(
+      { groups: [group as never], dropOffs: [], contacts: [] },
+      new Date(2026, 11, 20, 12),
+    );
+    expect(done).toEqual([]);
   });
 });

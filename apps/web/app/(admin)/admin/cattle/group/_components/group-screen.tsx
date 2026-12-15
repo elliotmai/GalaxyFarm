@@ -62,7 +62,8 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         ? `Starts ${formatDay(group.startsOn)}`
         : `Day ${phase.day} · ${PHASE_WORDS[phase.phase]}`;
 
-  const others = api.groups.filter((candidate) => candidate.closedOn === undefined);
+  const others = api.liveGroups;
+  const past = api.pastGroups;
 
   return (
     <PageBody>
@@ -100,7 +101,11 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         ) : group === undefined || facts === undefined ? (
           <EmptyState
             title="No breeding group yet"
-            detail="Start one with the day the CIDRs go in. The catch list, heat checks and pick-ups follow from that day."
+            detail={
+              past.length > 0
+                ? "The last group is finished and every cow is home. Start the next one with the day the CIDRs go in, or open a past group from the menu."
+                : "Start one with the day the CIDRs go in. The catch list, heat checks and pick-ups follow from that day."
+            }
             action={
               <Button variant="primary" onClick={() => setCreating(true)}>
                 Start a group
@@ -160,6 +165,28 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
                 </li>
               ))}
             </ul>
+          )}
+          {past.length === 0 ? null : (
+            <section aria-label="Past groups" className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-muted">Past groups</h3>
+              <ul className="flex flex-col gap-2">
+                {past.map((candidate) => (
+                  <li key={candidate.id}>
+                    <Button
+                      block
+                      variant={candidate.id === group?.id ? "primary" : "secondary"}
+                      aria-pressed={candidate.id === group?.id}
+                      onClick={() => {
+                        setChosenId(candidate.id);
+                        setMenu(false);
+                      }}
+                    >
+                      {candidate.name} · {formatDay(candidate.startsOn)}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <Button
             block

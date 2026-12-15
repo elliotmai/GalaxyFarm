@@ -16,7 +16,9 @@ import {
 } from "@galaxy-farm/core";
 import {
   animalsUnderWithdrawal,
+  isFinished,
   type BreedingGroup,
+  type GroupDropOff,
   type HealthRecord,
 } from "@galaxy-farm/module-cattle";
 import type { FeedingPlan } from "@galaxy-farm/core";
@@ -137,6 +139,7 @@ export function CattleGlance({ propertyId }: { readonly propertyId: Ulid }) {
   const next = calving.cards[0];
   const group = currentGroup(
     useRecords<BreedingGroup>("breedingGroups", { propertyId }).records,
+    useRecords<GroupDropOff>("groupDropOffs", { propertyId }).records,
     new Date(),
   );
 
@@ -182,12 +185,13 @@ export function CattleGlance({ propertyId }: { readonly propertyId: Ulid }) {
  */
 function currentGroup(
   groups: readonly BreedingGroup[],
+  dropOffs: readonly GroupDropOff[],
   now: Date,
 ): { readonly name: string; readonly day: number } | undefined {
   const today = startOfDay(now).getTime();
   const days = (date: Date) => Math.round((today - startOfDay(date).getTime()) / 86_400_000);
   return groups
-    .filter((group) => group.closedOn === undefined || group.closedOn > now)
+    .filter((group) => !isFinished(group, dropOffs, now))
     .map((group) => ({ name: group.name, day: days(group.startsOn) }))
     .filter((group) => group.day >= -14 && group.day <= 30)
     .sort((a, b) => Math.abs(a.day) - Math.abs(b.day))[0];
