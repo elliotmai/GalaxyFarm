@@ -6,7 +6,6 @@ import {
   Eye,
   Flask,
   Hand,
-  Heart,
   MagnifyingGlass,
   Minus,
   NotePencil,
@@ -93,6 +92,13 @@ const dayShort = (date: Date) =>
     month: "short",
     day: "numeric",
   });
+
+/** A batch's cows grouped under their owners, in the order first seen. */
+function byOwner<T extends { readonly owner: string }>(cows: readonly T[]) {
+  const seen = new Map<string, T[]>();
+  for (const cow of cows) seen.set(cow.owner, [...(seen.get(cow.owner) ?? []), cow]);
+  return [...seen];
+}
 
 type Result = {
   readonly ok: boolean;
@@ -326,7 +332,7 @@ function OfficeDashBody({
   return (
     <div
       style={frame}
-      className="flex min-h-0 flex-col !gap-2 lg:h-[calc(100dvh-6.5rem)] lg:min-h-[34rem]"
+      className="flex min-h-0 flex-col !gap-2 lg:h-[calc(100dvh-var(--gf-office-offset,6.5rem))] lg:min-h-[34rem]"
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 !border-b-0 !pb-0">
         {leading}
@@ -408,6 +414,7 @@ function OfficeDashBody({
             <p className="text-density text-muted">No breeding group on right now.</p>
           ) : (
             <>
+              {office.groups.length === 0 ? null : <GroupsStrip groups={office.groups} />}
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
                 {batches.length === 0 ? null : (
                   // Pinned on top: the one thing that needs a tap right now.
@@ -419,43 +426,45 @@ function OfficeDashBody({
                       Needs bred <span className="tabular-nums">· {group.needsBred.length}</span>
                     </h3>
                     {batches.map(([heading, hots]) => (
-                      <div key={heading} className="flex flex-col gap-1.5">
+                      <div key={heading} className="flex flex-col gap-2">
                         <Sub>{heading}</Sub>
-                        <ul className="flex flex-col gap-1.5">
-                          {hots.map((hot) => (
-                            <li
-                              key={hot.id}
-                              className="flex items-center justify-between gap-3 border border-rule bg-panel pl-1"
-                            >
-                              <RowTag animal={hot.tile} />
-                              <span className="flex min-w-0 flex-1 items-baseline gap-3">
-                                <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-ink">
-                                  {hot.label}
-                                </span>
-                                <span className="truncate text-base text-muted">
-                                  {hot.standing ? "Standing" : "Patch"} {clock(hot.firstSeen)}
-                                  {sireFor(hot.id) === undefined ? "" : ` · ${sireFor(hot.id)}`}
-                                </span>
-                              </span>
-                              <Button
-                                variant="primary"
-                                className="!min-h-[3.75rem] shrink-0 !px-5 text-lg"
-                                aria-label={`Bred: ${hot.label}`}
-                                onClick={() =>
-                                  setSheet({
-                                    kind: "bull",
-                                    id: hot.id,
-                                    mode: "breed",
-                                    tag: hot.label,
-                                  })
-                                }
-                              >
-                                <Heart aria-hidden size={22} weight="bold" />
-                                Bred
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
+                        {/* Dad's whiteboard: the owner, then the tags under the
+                            name. One tap on a tag is "Bred". */}
+                        {byOwner(hots).map(([owner, cows]) => (
+                          <div
+                            key={owner}
+                            className="flex flex-col gap-1 border-t-2 border-ink pt-1"
+                          >
+                            <p className="font-heading text-2xl font-semibold text-ink">{owner}</p>
+                            <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2">
+                              {cows.map((hot) => (
+                                <li key={hot.id}>
+                                  <button
+                                    type="button"
+                                    aria-label={`Bred: ${hot.label}`}
+                                    className="flex min-h-[4.5rem] w-full flex-col items-start justify-center border border-edge bg-panel px-3 py-1 text-left hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                                    onClick={() =>
+                                      setSheet({
+                                        kind: "bull",
+                                        id: hot.id,
+                                        mode: "breed",
+                                        tag: hot.label,
+                                      })
+                                    }
+                                  >
+                                    <span className="font-heading text-3xl font-semibold leading-none tabular-nums text-ink">
+                                      {hot.tag}
+                                    </span>
+                                    <span className="truncate text-base text-muted">
+                                      {hot.standing ? "Standing" : "Patch"} {clock(hot.firstSeen)}
+                                      {sireFor(hot.id) === undefined ? "" : ` · ${sireFor(hot.id)}`}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
                       </div>
                     ))}
                   </section>
@@ -707,8 +716,6 @@ function OfficeDashBody({
             />
           ) : (
             <>
-              {office.groups.length === 0 ? null : <GroupsStrip groups={office.groups} />}
-
               <div className="flex shrink-0 flex-col gap-1.5">
                 {/* The tank's own button, beside its count: beside the heading it cut "STOCK ROOM". */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -930,34 +937,37 @@ function GroupsStrip({ groups }: { readonly groups: OfficeView["groups"] }) {
       to: groupDay(group, BREEDING_DAYS.to),
     }))
     .filter((row) => row.to.getTime() >= today.getTime())
-    .slice(0, 2);
+    .slice(0, 3);
   if (open.length === 0) return null;
+  // Dad's whiteboard: CIDR IN, Lut and AI across the top, one row a group.
+  const cell = "px-3 py-1";
   return (
-    <div className="flex shrink-0 flex-col gap-1">
-      <Sub>Groups ahead</Sub>
-      <ul className="flex flex-col divide-y divide-rule border border-rule">
-        {open.map(({ group, cidr, lut, from, to }, index) => (
-          <li
-            key={group.id}
-            aria-label={group.name}
-            className={`${index > 0 ? "max-xl:hidden " : ""}grid grid-cols-3 gap-1 whitespace-nowrap px-3 py-1 font-heading text-xl font-semibold tabular-nums text-ink`}
-          >
-            <span>
-              <span className="font-body text-base font-normal text-muted">CIDR </span>
-              {md(cidr)}
-            </span>
-            <span>
-              <span className="font-body text-base font-normal text-muted">Lut </span>
-              {md(lut)}
-            </span>
-            <span>
-              <span className="font-body text-base font-normal text-muted">AI </span>
+    <table aria-label="Groups ahead" className="w-full shrink-0 border border-rule text-left">
+      <thead className="bg-raised text-base font-semibold text-muted">
+        <tr>
+          <th scope="col" className={cell}>
+            CIDR in
+          </th>
+          <th scope="col" className={cell}>
+            Lut
+          </th>
+          <th scope="col" className={cell}>
+            AI
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-rule whitespace-nowrap font-heading text-xl font-semibold tabular-nums text-ink">
+        {open.map(({ group, cidr, lut, from, to }) => (
+          <tr key={group.id} aria-label={group.name}>
+            <td className={cell}>{md(cidr)}</td>
+            <td className={cell}>{md(lut)}</td>
+            <td className={cell}>
               {md(from)}–{from.getMonth() === to.getMonth() ? to.getDate() : md(to)}
-            </span>
-          </li>
+            </td>
+          </tr>
         ))}
-      </ul>
-    </div>
+      </tbody>
+    </table>
   );
 }
 
