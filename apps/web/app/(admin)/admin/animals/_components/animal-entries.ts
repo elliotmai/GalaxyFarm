@@ -310,11 +310,15 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       : group === "horses" && animal.safetyLevel >= 4
         ? "handle with care"
         : undefined;
+    // A pet with no place recorded is in the house (Eli, 2026-12-15).
+    const inHouse =
+      PET_GROUPS.has(group) && isOnFarm(animal) && outside === undefined && inside === undefined;
     const line = [
       what,
       ageLabel(animal, now),
       outside?.name,
       inside === undefined ? undefined : `inside ${inside.name}`,
+      inHouse ? "in the house" : undefined,
       extra,
     ]
       .filter((part) => part !== undefined && part !== "")
@@ -421,7 +425,10 @@ function capitalize(value: string): string {
  * coming Back.
  */
 export interface EntryView {
-  /** A zone id (outside or inside), `none` for nowhere recorded, or "". */
+  /**
+   * A zone id (outside or inside), `none` for nowhere recorded outside, `house`
+   * for pets with no place (they live in the house), or "".
+   */
   readonly where: string;
   readonly sex: string;
   /** A status, or "" for whatever is on the farm. */
@@ -468,7 +475,9 @@ export function viewFacts(
       ? undefined
       : view.where === "none"
         ? "Not placed"
-        : (zones.find((zone) => zone.id === view.where)?.name ?? "A pen"),
+        : view.where === "house"
+          ? "The house"
+          : (zones.find((zone) => zone.id === view.where)?.name ?? "A pen"),
     view.sex === "" ? undefined : capitalize(view.sex),
     view.status === "" ? undefined : capitalize(view.status),
     view.kind === ""
@@ -477,12 +486,26 @@ export function viewFacts(
   ].filter((part): part is string => part !== undefined);
 }
 
+/** A pet still here with no place recorded: it is in the house (Eli, 2026-12-15). */
+function inTheHouse(entry: AnimalEntry): boolean {
+  return (
+    PET_GROUPS.has(entry.group) &&
+    entry.onFarm &&
+    entry.outside === undefined &&
+    entry.inside === undefined
+  );
+}
+
 export function filterEntries(entries: readonly AnimalEntry[], view: EntryView): AnimalEntry[] {
   return entries.filter((entry) => {
-    if (view.where === "none" && entry.outside !== undefined) return false;
+    const pet = PET_GROUPS.has(entry.group);
+    // A pet is never "not placed": with no place it is in the house.
+    if (view.where === "none" && (entry.outside !== undefined || pet)) return false;
+    if (view.where === "house" && !inTheHouse(entry)) return false;
     if (
       view.where !== "" &&
       view.where !== "none" &&
+      view.where !== "house" &&
       entry.outside?.id !== view.where &&
       entry.inside?.id !== view.where
     ) {
@@ -520,6 +543,14 @@ export function groupEntries(
   const labelOf = (entry: AnimalEntry): string => {
     switch (by) {
       case "where":
+        // A pet is in one place, inside or out, and with none it is in the house.
+        if (PET_GROUPS.has(entry.group)) {
+          return (
+            entry.outside?.name ??
+            entry.inside?.name ??
+            (inTheHouse(entry) ? "The house" : `${LAST}Not placed`)
+          );
+        }
         return (
           entry.outside?.name ?? (standing ? entry.inside?.name : undefined) ?? `${LAST}Not placed`
         );

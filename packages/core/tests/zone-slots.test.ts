@@ -6,6 +6,8 @@ import {
   conflictingAssignments,
   doubleBookedAnimals,
   effectiveSlot,
+  livesInHouse,
+  moveToHouse,
   moveToZone,
   openAssignments,
   slotForZone,
@@ -488,5 +490,79 @@ describe("where an animal is standing in one slot", () => {
     const outsideOnly = [assignment({ zoneId: TRAP })];
 
     expect(assignmentInSlot(outsideOnly, COW, "inside", INDOOR)).toBeUndefined();
+  });
+});
+
+describe("pets live in the house (Eli, 2026-12-15)", () => {
+  const DOG = COW;
+  const move = (zoneId: Ulid, indoor: boolean, onePlace: boolean) => ({
+    id: id(60),
+    propertyId: id(0),
+    createdAt: later,
+    updatedAt: later,
+    animalId: DOG,
+    zoneId,
+    indoor,
+    at: later,
+    onePlace,
+  });
+
+  it("is said of dogs, cats and reptiles, never of livestock", () => {
+    expect(livesInHouse({ species: "dog" })).toBe(true);
+    expect(livesInHouse({ species: "cat" })).toBe(true);
+    expect(livesInHouse({ species: "reptile" })).toBe(true);
+    expect(livesInHouse({ species: "cattle" })).toBe(false);
+    expect(livesInHouse({ species: "horse" })).toBe(false);
+    expect(livesInHouse({ species: "chicken" })).toBe(false);
+  });
+
+  it("puts a pet in one place at a time: into the barn closes the pasture", () => {
+    const existing = [assignment({ id: id(70), animalId: DOG, zoneId: TRAP })];
+
+    const { closed, opened } = moveToZone(existing, move(BARN, true, true), INDOOR);
+
+    expect(closed.map((a) => a.id)).toEqual([id(70)]);
+    expect(opened).toMatchObject({ zoneId: BARN, slot: "inside" });
+  });
+
+  it("still leaves a cow's pasture open when she goes into the barn", () => {
+    const existing = [assignment({ id: id(70), zoneId: TRAP })];
+
+    const { closed, opened } = moveToZone(existing, move(BARN, true, false), INDOOR);
+
+    expect(closed).toEqual([]);
+    expect(opened).toMatchObject({ zoneId: BARN, slot: "inside" });
+  });
+
+  it("calls a pet already in that place already there, and closes the other one", () => {
+    const existing = [
+      assignment({ id: id(70), animalId: DOG, zoneId: TRAP }),
+      assignment({ id: id(71), animalId: DOG, zoneId: BARN, slot: "inside" }),
+    ];
+
+    const { closed, opened, alreadyThere } = moveToZone(existing, move(BARN, true, true), INDOOR);
+
+    expect(alreadyThere).toBe(true);
+    expect(opened).toBeUndefined();
+    expect(closed.map((a) => a.id)).toEqual([id(70)]);
+  });
+
+  it("brings a pet home by closing every place it is in and opening none", () => {
+    const existing = [
+      assignment({ id: id(70), animalId: DOG, zoneId: TRAP }),
+      assignment({ id: id(71), animalId: DOG, zoneId: BARN, slot: "inside" }),
+      assignment({ id: id(72), animalId: DOG, zoneId: NORTH, periodTo: at }),
+    ];
+
+    const { closed, opened, alreadyThere } = moveToHouse(existing, DOG, later);
+
+    expect(closed.map((a) => a.id).sort()).toEqual([id(70), id(71)]);
+    expect(closed.every((a) => a.periodTo === later)).toBe(true);
+    expect(opened).toBeUndefined();
+    expect(alreadyThere).toBe(false);
+  });
+
+  it("says a pet with no place is already home", () => {
+    expect(moveToHouse([], DOG, later)).toEqual({ closed: [], alreadyThere: true });
   });
 });

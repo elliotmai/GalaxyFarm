@@ -2,6 +2,7 @@ import {
   can,
   diff,
   encodeUlid,
+  livesInHouse,
   moveToZone,
   openAssignments,
   softDelete,
@@ -314,6 +315,8 @@ export async function moveAnimalForKiosk(
         zoneId: input.zoneId,
         indoor: zone.indoor,
         at,
+        // A pet is in one place at a time.
+        onePlace: animals.some((animal) => animal.id === member.animalId && livesInHouse(animal)),
       },
       indoorZoneIds,
     );

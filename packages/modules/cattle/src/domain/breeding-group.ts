@@ -477,16 +477,52 @@ export function phaseOf(
   return { phase: "after", day };
 }
 
+/** The slice of a drop-off that says whether the owner's cattle are still here. */
+export type FinishDrop = Pick<GroupDropOff, "groupId" | "animalIds" | "cows" | "pickedUpOn"> &
+  Partial<Pick<GroupDropOff, "expectedHead">>;
+
+/**
+ * A group is finished (Eli, 2026-12-15) when it was closed by hand, or when
+ * the breeding days are past (day 12 on) and no drop-off of it still has
+ * cattle on the place. Own cows do not hold a group open: they are ours and
+ * live in the herd. A finished group leaves every quick-access place (Today,
+ * Business, boards, pickers, the calendar) and stays in the past-groups list.
+ */
+export function isFinished(
+  group: Pick<BreedingGroup, "startsOn" | "closedOn"> & { readonly id?: Ulid },
+  dropOffs: readonly FinishDrop[],
+  now: Date,
+): boolean {
+  if (group.closedOn !== undefined && group.closedOn <= now) return true;
+  if (phaseOf(group, now).day <= BREEDING_DAYS.to) return false;
+  return !dropOffs.some(
+    (drop) =>
+      drop.groupId === group.id &&
+      drop.pickedUpOn === undefined &&
+      pickUpTally({ expectedHead: undefined, ...drop }).here > 0,
+  );
+}
+
+/** The groups still worth quick access: not finished. Order is kept. */
+export function liveGroups<
+  G extends Pick<BreedingGroup, "startsOn" | "closedOn"> & { readonly id?: Ulid },
+>(groups: readonly G[], now: Date, dropOffs: readonly FinishDrop[]): G[] {
+  return groups.filter(
+    (group) =>
+      // closedOn set later than now is unusual; it has always counted as closed here.
+      group.closedOn === undefined && !isFinished(group, dropOffs, now),
+  );
+}
+
 /**
  * The group being worked now. One underway beats one coming; of two underway,
  * the one further along, so a new group's CIDRs going in does not take the
  * screens away from an older group still being bred.
  */
-export function currentGroup<G extends Pick<BreedingGroup, "startsOn" | "closedOn">>(
-  groups: readonly G[],
-  now: Date,
-): G | undefined {
-  const open = groups.filter((group) => group.closedOn === undefined);
+export function currentGroup<
+  G extends Pick<BreedingGroup, "startsOn" | "closedOn"> & { readonly id?: Ulid },
+>(groups: readonly G[], now: Date, dropOffs: readonly FinishDrop[] = []): G | undefined {
+  const open = liveGroups(groups, now, dropOffs);
   const score = (group: G) => {
     const { day } = phaseOf(group, now);
     return day >= 0 && day <= 14 ? -1000 - day : Math.abs(day);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isOnFarm, type AnimalStatus } from "./animal.js";
+import { audienceOf, isOnFarm, type AnimalStatus, type Species } from "./animal.js";
 import { dateRange, isOpenRange, type DateRange } from "../value-objects/date-range.js";
 import { ulidSchema, type Ulid } from "../types/ids.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
@@ -295,13 +295,20 @@ export function moveToZone(
   next: Omit<ZoneAssignment, "periodFrom" | "periodTo" | "slot"> & {
     readonly at: Date;
     readonly indoor: boolean;
+    /**
+     * In one place at a time: close wherever it is, inside or out. For a pet
+     * (`livesInHouse`), which has no pasture to go back to from the barn.
+     */
+    readonly onePlace?: boolean | undefined;
   },
   indoorZoneIds: ReadonlySet<Ulid>,
 ): ZoneMove {
-  const { at, indoor, ...rest } = next;
+  const { at, indoor, onePlace = false, ...rest } = next;
   const slot = slotForZone({ indoor });
 
-  const open = conflictingAssignments(assignments, rest.animalId, slot, indoorZoneIds);
+  const open = onePlace
+    ? openAssignments(assignments, rest.animalId)
+    : conflictingAssignments(assignments, rest.animalId, slot, indoorZoneIds);
   const here = open.filter((a) => a.zoneId === rest.zoneId);
   const elsewhere = open.filter((a) => a.zoneId !== rest.zoneId);
 
@@ -324,6 +331,37 @@ export function moveToZone(
     closed: elsewhere.map((a) => ({ ...a, periodTo: at, updatedAt: at })),
     opened: { ...rest, slot, periodFrom: at },
     alreadyThere: false,
+  };
+}
+
+/**
+ * Pets live in the house (Eli, 2026-12-15).
+ *
+ * The house is not a zone. It is where a pet is when no place says otherwise,
+ * so a new dog is home without anybody placing him, and nothing asks a cat for
+ * a pasture. A pet is somewhere else only while an assignment says so (out
+ * with the cattle, shut in the barn), and it is in one place at a time: moving
+ * it passes `onePlace`, and bringing it home is `moveToHouse`.
+ */
+export function livesInHouse(animal: { readonly species: Species }): boolean {
+  return audienceOf(animal.species) === "pet";
+}
+
+/**
+ * Bring a pet home: close wherever it is, inside or out, and open nothing.
+ *
+ * `alreadyThere` when it had no open place, so "already in the house" can be
+ * said rather than a move that did nothing.
+ */
+export function moveToHouse(
+  assignments: readonly ZoneAssignment[],
+  animalId: Ulid,
+  at: Date,
+): ZoneMove {
+  const open = openAssignments(assignments, animalId);
+  return {
+    closed: open.map((a) => ({ ...a, periodTo: at, updatedAt: at })),
+    alreadyThere: open.length === 0,
   };
 }
 

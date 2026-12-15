@@ -1,8 +1,7 @@
 import type { Viewport } from "next";
-import Link from "next/link";
 
-import { FALLBACK_FARM_NAME, type Ulid } from "@galaxy-farm/core";
-import { ConfirmProvider, ToastProvider, Wordmark } from "@galaxy-farm/ui";
+import type { Ulid } from "@galaxy-farm/core";
+import { ConfirmProvider, ToastProvider } from "@galaxy-farm/ui";
 
 import { KeepShells } from "@/app/(admin)/_components/keep-shells";
 import { NoSignalNote } from "@/app/(admin)/_components/no-signal-note";
@@ -20,8 +19,6 @@ import { DayKeyed } from "@/app/_components/day-keyed";
 import { RefreshOnOpen } from "@/app/_components/refresh-on-open";
 import { OpenSnapshotBoot, OpenSnapshotKeeper } from "@/app/_components/open-snapshot";
 import { snapshotScope } from "@/lib/open-snapshot";
-
-const farmName = process.env.NEXT_PUBLIC_FARM_NAME ?? FALLBACK_FARM_NAME;
 
 /**
  * The browser chrome, matched to the surface (spec §8 v0.9).
@@ -68,7 +65,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
         data-theme="flying-auto"
         data-density="kiosk"
       >
-        <main className="gf-kiosk-main p-density">{children}</main>
+        <main className="gf-kiosk-main">{children}</main>
         <PwaShell unattended />
       </div>
     );
@@ -121,18 +118,25 @@ export default async function KioskLayout({ children }: { children: React.ReactN
               is back (decision 100). The masthead sits inside so it can say
               how many are waiting. */}
           <KeptTapsProvider who={actor.deviceId ?? actor.id}>
-            <KioskMasthead
-              locked={locked}
-              app={
-                actor.role === "owner" || actor.role === "member"
-                  ? "back"
-                  : mayOpenApp
-                    ? "open"
-                    : undefined
-              }
-            />
+            {/* No masthead: a barn screen is the board and nothing else. The
+                way back to the boards is on each board; the signal and the
+                way to the farm app are small and sit over the corner. */}
+            <div className="gf-kiosk-corner">
+              <KioskSignal />
+              {locked ? null : (
+                <KioskNav
+                  app={
+                    actor.role === "owner" || actor.role === "member"
+                      ? "back"
+                      : mayOpenApp
+                        ? "open"
+                        : undefined
+                  }
+                />
+              )}
+            </div>
             <ConfirmProvider>
-              <main className="gf-kiosk-main p-density">
+              <main className="gf-kiosk-main">
                 <NoSignalNote renderedAt={Date.now()} className="mb-3 text-base text-muted" />
                 <DayKeyed>{children}</DayKeyed>
               </main>
@@ -146,30 +150,5 @@ export default async function KioskLayout({ children }: { children: React.ReactN
           wall and needs the same treatment. */}
       <PwaShell unattended />
     </div>
-  );
-}
-
-function KioskMasthead({
-  locked,
-  app,
-}: {
-  readonly locked: boolean;
-  /** "back" for someone who came from the farm app, "open" for a paired screen that may. */
-  readonly app: "back" | "open" | undefined;
-}) {
-  return (
-    // On the brand-iron band: the board below is the paper, the masthead is
-    // the iron, the same split the household app uses.
-    <header className="gf-kiosk-masthead" data-theme="flying-iron" data-density="kiosk">
-      <div className="gf-kiosk-masthead__inner">
-        <div className="flex items-center gap-4">
-          <Link href="/kiosk" className="gf-kiosk-masthead__home" aria-label="Kiosk home">
-            <Wordmark farmName={farmName} size="small" />
-          </Link>
-          <KioskSignal />
-        </div>
-        {locked ? null : <KioskNav app={app} />}
-      </div>
-    </header>
   );
 }

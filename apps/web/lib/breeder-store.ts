@@ -245,6 +245,8 @@ export interface BreederView {
     readonly id: Ulid;
     readonly tag: string;
     readonly label: string;
+    /** Whose she is, for the board's "who needs bred" list: "Ours" or the owner's name. */
+    readonly owner: string;
     readonly tile: TaggedAnimal;
     readonly standing: boolean;
     readonly firstSeen: Date;
@@ -309,7 +311,10 @@ async function groupFacts(
   const groups = clock.on(
     await repositoryFor<BreedingGroup>(db, "breedingGroups").list({ propertyId }),
   );
-  const group = currentGroup(groups, wallNow);
+  const allDrops = clock.on(
+    await repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),
+  );
+  const group = currentGroup(groups, wallNow, allDrops);
   if (group === undefined) return undefined;
   const [dropOffs, animals, steps, heats, breedings, calvings] = await Promise.all([
     repositoryFor<GroupDropOff>(db, "groupDropOffs").list({ propertyId }),
@@ -469,6 +474,11 @@ export async function breederView(
         id: cow.id,
         tag: tagOf(cow),
         label: labelOf(cow, contacts),
+        owner:
+          cow.ownership !== "client"
+            ? "Ours"
+            : (contacts.find((contact) => contact.id === cow.ownerId)?.name ??
+              "Owner not recorded"),
         tile: taggedOf(cow),
         standing: heat.standing,
         firstSeen: clock.off(heat.first),

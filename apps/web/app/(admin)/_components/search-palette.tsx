@@ -15,7 +15,12 @@ import type { ReactNode } from "react";
 
 import { Modal, faceOf } from "@galaxy-farm/ui";
 import type { Animal, BaseRecord, Contact, Ulid, Zone } from "@galaxy-farm/core";
-import type { BreedingGroup, SemenInventory } from "@galaxy-farm/module-cattle";
+import {
+  isFinished,
+  type BreedingGroup,
+  type GroupDropOff,
+  type SemenInventory,
+} from "@galaxy-farm/module-cattle";
 import type { Flock } from "@galaxy-farm/module-poultry";
 
 import {
@@ -235,6 +240,7 @@ function SearchPalette({
   const label = useAnimalLabel(propertyId);
   const animalsRead = useRecords<Animal>("animals", { propertyId });
   const peopleRead = useRecords<Contact>("contacts", { propertyId });
+  const dropsRead = useRecords<GroupDropOff>("groupDropOffs", { propertyId });
   const groupsRead = useRecords<BreedingGroup>("breedingGroups", { propertyId });
   const zonesRead = useRecords<Zone>("zones", { propertyId });
   const strawsRead = useRecords<SemenInventory>("semenInventory", { propertyId });
@@ -267,6 +273,7 @@ function SearchPalette({
     zonesRead,
     strawsRead,
     flocksRead,
+    dropsRead,
     ancestorsRead,
     kitRead,
     suppliesRead,
@@ -360,7 +367,10 @@ function SearchPalette({
         key: group.id,
         href: "/admin/cattle/group",
         title: group.name,
-        line: "Breeding group",
+        // Search still finds a finished group; it just says so.
+        line: isFinished(group, dropsRead.records, new Date())
+          ? "Past breeding group"
+          : "Breeding group",
       },
       fields: [group.name, group.notes],
     })),

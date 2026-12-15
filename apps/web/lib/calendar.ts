@@ -23,6 +23,7 @@ import {
   ourBreedings,
   semenTankEntries,
   STEP_DAYS,
+  isFinished,
   type BreedingGroup,
   type BreedingRecord,
   type GroupDropOff,
@@ -196,7 +197,7 @@ export function projectedCalendarEntries(
       horizon.now,
     ),
     ...gardenEntries(sources),
-    ...groupEntries(sources),
+    ...groupEntries(sources, horizon.now),
     ...eggClearEntries({
       flocks: sources.flocks ?? [],
       feeds: sources.feeds,
@@ -221,10 +222,18 @@ export function projectedCalendarEntries(
  */
 export function groupEntries(
   sources: Pick<CalendarSources, "groups" | "dropOffs" | "contacts">,
+  now: Date = new Date(),
 ): CalendarEntry[] {
+  // A finished group (every cow home, breeding days past) is history, not a
+  // highlight: its dates leave the calendar with the rest of its quick access.
+  const finished = new Set(
+    (sources.groups ?? [])
+      .filter((group) => isFinished(group, sources.dropOffs ?? [], now))
+      .map((group) => group.id),
+  );
   const names = new Map((sources.contacts ?? []).map((contact) => [contact.id, contact.name]));
   const entries: CalendarEntry[] = [];
-  for (const group of sources.groups ?? []) {
+  for (const group of (sources.groups ?? []).filter((entry) => !finished.has(entry.id))) {
     const step = (key: string, title: string, at: Date, endAt?: Date): CalendarEntry => ({
       id: `${projectedId("breeding_protocol_step", "breedingGroups", group.id)}:${key}`,
       kind: "breeding_protocol_step",
@@ -246,7 +255,7 @@ export function groupEntries(
       ),
     );
   }
-  for (const drop of sources.dropOffs ?? []) {
+  for (const drop of (sources.dropOffs ?? []).filter((entry) => !finished.has(entry.groupId))) {
     const owner = names.get(drop.ownerId) ?? "A customer";
     if (drop.droppedOffOn !== undefined) {
       entries.push({
