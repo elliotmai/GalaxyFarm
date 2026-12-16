@@ -213,6 +213,8 @@ describe("coat and tag tones", () => {
     "sable",
     "seal point",
     "seal",
+    "blue point",
+    "chocolate point",
     "", // no coat on file, so a hashed fallback
     "something the farm invented",
   ];
@@ -224,10 +226,13 @@ describe("coat and tag tones", () => {
     });
   }
 
-  it("reads seal as a dark warm brown, not a fallback", () => {
+  it("draws a seal point as a cream body with dark points", () => {
     const tone = coatTone("seal point", "Miso");
-    expect(tone.bg).toBe("#4B3A32");
+    expect(tone.pattern).toBe("points");
+    expect(tone.bg).toBe("#EADFC8");
+    expect(tone.style.backgroundImage).toContain("#3B2C26");
     expect(tone.known).toBe(true);
+    expect(coatTone("blue point", "Miso").style.backgroundImage).toContain("#66727F");
   });
 
   it("reads at AA on every fallback tone", () => {
