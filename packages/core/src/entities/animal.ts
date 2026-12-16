@@ -453,7 +453,9 @@ export function isOnFarm(animal: Pick<Animal, "status">): boolean {
  * How an animal is named in a list: "Andromeda 6001A" — name, a space, then
  * tag (Eli, 2026-12-01). Either alone when that is all it has.
  */
-export function displayName(animal: Pick<Animal, "name" | "tagNumber">): string {
+export function displayName(
+  animal: Pick<Animal, "name" | "tagNumber"> & Partial<Pick<Animal, "registeredName">>,
+): string {
   return displayNameOr(animal, "Unnamed");
 }
 
