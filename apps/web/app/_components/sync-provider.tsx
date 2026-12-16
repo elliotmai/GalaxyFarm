@@ -18,7 +18,7 @@ import {
   saveCaughtUp,
   saveCursors,
   saveLastSynced,
-  verifyCursors,
+  verifyCursorsWithRetry,
 } from "@/lib/local/cursors";
 import { localStore, type LocalStore } from "@/lib/local/store";
 import { photoUploader } from "@/lib/photos/uploader";
@@ -235,14 +235,18 @@ export function SyncProvider({
   const [cursorsReady] = useState<Promise<void>>(() => {
     if (store === undefined) return Promise.resolve();
     const stored = loadCursors();
-    return verifyCursors(stored, {
+    return verifyCursorsWithRetry(stored, {
       has: async (entity, id) => {
+        let table;
         try {
-          return (await store.db.table(entity).get(id)) !== undefined;
+          table = store.db.table(entity);
         } catch {
           // A table this build does not have holds nothing for the cursor.
           return false;
         }
+        // A failed read throws, so the check is tried again instead of taking
+        // an IndexedDB that is slow to wake as an empty one.
+        return (await table.get(id)) !== undefined;
       },
     }).then((cursors) => {
       store.engine.restoreCursors(cursors);
