@@ -24,6 +24,7 @@ import {
   encodeUlid,
   isOnProperty,
   livesInHouse,
+  moveRefusal,
   moveToZone,
   labelerFor,
   standingDividers,
@@ -280,6 +281,13 @@ export function PropertyMapScreen({
       const zone = zones.find((candidate) => candidate.id === move.toShapeId);
       if (animal === undefined || zone === undefined) return;
 
+      // An area, the garden, the chute, or a coop for anything but poultry (Eli, 2026-12-16).
+      const refusal = moveRefusal(animal, zone);
+      if (refusal !== undefined) {
+        show({ message: refusal, tone: "danger" });
+        return;
+      }
+
       // Resting ground is being kept empty on purpose (§5.1), and the person
       // dragging is usually not the person who rested it. Challenged, not
       // refused — sometimes you do need to put a cow on it.
@@ -290,7 +298,7 @@ export function PropertyMapScreen({
 
       void performMove(animal, zone);
     },
-    [animals, performMove, zones],
+    [animals, performMove, show, zones],
   );
 
   const saveBoundary = useCallback(async () => {

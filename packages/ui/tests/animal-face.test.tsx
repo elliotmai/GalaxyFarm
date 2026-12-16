@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   AnimalFace,
   AnimalRow,
+  COLLAR_SWATCH,
   TAG_SWATCH,
   coatTone,
   faceOf,
@@ -201,6 +202,15 @@ describe("coat and tag tones", () => {
     "reddish brown",
     "white roan",
     "black brindle",
+    // Pets (Eli, 2026-12-16).
+    "orange tabby",
+    "gray tabby",
+    "calico",
+    "tortie",
+    "tuxedo",
+    "blue merle",
+    "ginger",
+    "sable",
     "", // no coat on file, so a hashed fallback
     "something the farm invented",
   ];
@@ -337,6 +347,14 @@ describe("coat and tag tones", () => {
     expect(coatTone("white spotted", "Juno").style.backgroundImage).toContain(BLACK);
   });
 
+  it("draws a pet's coat words as what they are", () => {
+    expect(coatTone("orange tabby", "Moth").pattern).toBe("brindle");
+    expect(coatTone("calico", "Moth")).toMatchObject({ pattern: "spots", bg: WHITE });
+    expect(coatTone("tortie", "Moth")).toMatchObject({ pattern: "spots", bg: BLACK });
+    expect(coatTone("tuxedo", "Moth")).toMatchObject({ pattern: "face", bg: BLACK });
+    expect(coatTone("blue merle", "Blue").pattern).toBe("roan");
+  });
+
   it("keeps the marks off the middle of the tile, where her letter is read", () => {
     // A second color starts two thirds of the way across the diagonal.
     expect(coatTone("red and white", "x").style.backgroundImage).toMatch(/transparent 0 66%/);
@@ -347,6 +365,29 @@ describe("coat and tag tones", () => {
   for (const [color, swatch] of Object.entries(TAG_SWATCH)) {
     it(`${color} tag reads at AA`, () => {
       expect(contrastRatio(swatch.ink, swatch.bg)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+describe("a dog's collar (Eli, 2026-12-16)", () => {
+  it("draws the collar as a band across the foot of his face", () => {
+    const { container } = render(<AnimalFace name="Blue" coat="black" collar="red" />);
+    const band = container.querySelector("[data-collar]") as HTMLElement;
+    expect(band.dataset.collar).toBe("red");
+    expect(band.style.backgroundColor).not.toBe("");
+  });
+
+  it("comes off his record through faceOf, and no collar draws none", () => {
+    expect(
+      faceOf({ species: "dog", name: "Blue", collarColor: "blue" } as never, "Blue").collar,
+    ).toBe("blue");
+    const { container } = render(<AnimalFace name="Moth" coat="black" />);
+    expect(container.querySelector("[data-collar]")).toBeNull();
+  });
+
+  for (const [color, swatch] of Object.entries(COLLAR_SWATCH)) {
+    it(`draws a ${color} collar in a real color`, () => {
+      expect(swatch.bg).toMatch(/^#[0-9A-Fa-f]{6}$/);
     });
   }
 });

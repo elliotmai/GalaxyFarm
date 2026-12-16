@@ -226,6 +226,7 @@ export const animals = pgTable(
     working: boolean("working"),
     /** Spayed or neutered; null is not known (0085). */
     fixed: boolean("fixed"),
+    collarColor: text("collar_color"),
   },
   (table) => [
     ...baseIndexes("animals")(table),

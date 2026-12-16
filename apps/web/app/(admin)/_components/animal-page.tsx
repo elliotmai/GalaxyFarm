@@ -50,11 +50,11 @@ import {
 } from "@galaxy-farm/ui";
 
 import { ChipRow, Row, Rows } from "@/app/(admin)/admin/cattle/[id]/_components/record-rows";
-import { PlacePlan } from "@/app/_components/place-plan";
+import { PlaceBento } from "@/app/_components/place-bento";
 import { storyDay, type AnimalNews, type Pronoun } from "@/lib/animal-story";
 import { placeHref } from "@/lib/places";
 import { useHashTab } from "@/lib/use-hash-state";
-import { drawnPlace } from "@/lib/today-jobs";
+import { placeBento } from "@/lib/place-bento";
 import { useAttachPhotos } from "@/lib/photos/use-photos";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 
@@ -712,9 +712,10 @@ export function AnimalStory({ sentences }: { readonly sentences: readonly string
 }
 
 /**
- * Where she is: the plan of the place with her pasture picked out, its name,
- * since when, and Move her beside it (look K5). With no place it says so, and
- * the button is the way to give her one.
+ * Where she is: her place's name, since when, and Move her beside it (look
+ * K5), over the farm map simplified into a bento with her place filled in
+ * (Eli, 2026-12-16). With no place it says so, and the button is the way to
+ * give her one.
  */
 export function WhereBlock({
   they,
@@ -746,57 +747,56 @@ export function WhereBlock({
   readonly note?: string | undefined;
 }) {
   const subject = `${they.subject.toLowerCase()} ${they.subject === "They" ? "are" : "is"}`;
-  const onPlan = drawnPlace(zone?.id, zones);
+  const bento = placeBento(zones, zone?.id);
   return (
     <section
       aria-label={`Where ${subject}`}
       data-animal-where
-      className="flex items-center gap-3 rounded-density border border-rule bg-panel p-3"
+      className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-3"
     >
-      {onPlan === undefined ? null : (
-        <Link
-          href={`/admin/farm#place=${onPlan}`}
-          aria-label="Show on the plan of the place"
-          className="shrink-0 overflow-hidden rounded-density border border-rule bg-canvas hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-        >
-          <PlacePlan
-            zones={zones}
-            picked={onPlan}
-            label={`Where ${subject} on the place`}
-            className="block h-14 w-24"
-          />
-        </Link>
-      )}
-      <p className="m-0 flex min-w-0 flex-1 flex-col">
-        {zone === undefined ? (
-          <b className="text-ink">{noneLabel}</b>
-        ) : (
-          <Link
-            href={placeHref(zone.id)}
-            className="inline-flex min-h-target items-center self-start font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline"
-          >
-            {label}
+      <div className="flex items-center gap-3">
+        <p className="m-0 flex min-w-0 flex-1 flex-col">
+          {zone === undefined ? (
+            <b className="text-ink">{noneLabel}</b>
+          ) : (
+            <Link
+              href={placeHref(zone.id)}
+              className="inline-flex min-h-target items-center self-start font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] hover:underline"
+            >
+              {label}
+            </Link>
+          )}
+          {zone === undefined || since === undefined ? null : (
+            <span className="text-sm text-muted">Since {storyDay(since, now)}</span>
+          )}
+          {note === undefined ? null : <span className="text-sm text-muted">{note}</span>}
+        </p>
+        {moveHref === undefined ? null : (
+          <Link href={moveHref} className={buttonClass("secondary", { className: "shrink-0" })}>
+            Move {they.object}
           </Link>
         )}
-        {zone === undefined || since === undefined ? null : (
-          <span className="text-sm text-muted">Since {storyDay(since, now)}</span>
+        {onMove === undefined ? null : (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onMove}
+            className={buttonClass("secondary", { className: "shrink-0" })}
+          >
+            Move {they.object}
+          </button>
         )}
-        {note === undefined ? null : <span className="text-sm text-muted">{note}</span>}
-      </p>
-      {moveHref === undefined ? null : (
-        <Link href={moveHref} className={buttonClass("secondary", { className: "shrink-0" })}>
-          Move {they.object}
-        </Link>
-      )}
-      {onMove === undefined ? null : (
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={onMove}
-          className={buttonClass("secondary", { className: "shrink-0" })}
+      </div>
+      {bento === undefined ? null : (
+        <Link
+          href={`/admin/farm#place=${bento.hereId}`}
+          aria-label={`Show where ${subject} on the farm map`}
+          className="block rounded-density focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         >
-          Move {they.object}
-        </button>
+          {/* Four to a row on a phone, where six leaves no room for a name. */}
+          <PlaceBento rows={bento.narrowRows} className="sm:hidden" />
+          <PlaceBento rows={bento.rows} className="max-sm:hidden" />
+        </Link>
       )}
     </section>
   );

@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { NotFoundTitle } from "@/lib/not-found-title";
 
 import {
+  AnimalFace,
   Button,
   Callout,
   Card,
@@ -414,6 +415,23 @@ export function PetScreen({
       <AnimalHeader
         // A pet seldom wears a tag, so the badge says what he is instead.
         badge={pet.tagNumber ?? petSpeciesLabel(pet)}
+        // His face once his color is known (Eli, 2026-12-16): his coat and his
+        // collar, ringed so a black dog still shows on the navy.
+        {...(pet.color === undefined
+          ? {}
+          : {
+              mark: (
+                <span className="shrink-0 rounded-density ring-2 ring-white/70">
+                  <AnimalFace
+                    name={name}
+                    coat={pet.color}
+                    collar={pet.collarColor}
+                    decorative
+                    size="md"
+                  />
+                </span>
+              ),
+            })}
         title={name}
         chip={chip}
         facts=""
