@@ -211,6 +211,8 @@ describe("coat and tag tones", () => {
     "blue merle",
     "ginger",
     "sable",
+    "seal point",
+    "seal",
     "", // no coat on file, so a hashed fallback
     "something the farm invented",
   ];
@@ -221,6 +223,12 @@ describe("coat and tag tones", () => {
       expect(contrastRatio(tone.ink, tone.bg)).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  it("reads seal as a dark warm brown, not a fallback", () => {
+    const tone = coatTone("seal point", "Miso");
+    expect(tone.bg).toBe("#4B3A32");
+    expect(tone.known).toBe(true);
+  });
 
   it("reads at AA on every fallback tone", () => {
     const seen = new Set<string>();

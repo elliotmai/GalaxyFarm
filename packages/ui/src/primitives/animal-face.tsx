@@ -89,6 +89,8 @@ const COAT_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["ginger", "#C27236"],
   ["apricot", "#D9A06B"],
   ["sable", "#6E5137"],
+  // A seal point cat: the deep, warm dark brown of a seal.
+  ["seal", "#4B3A32"],
   // A blue roan's blue: black hair through white, not a tag's blue.
   ["blue", "#66727F"],
 ];
