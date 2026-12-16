@@ -27,7 +27,7 @@ export type EarTagAnimal = TaggedAnimal;
 
 /** What the tags say, in words, for a label or a search: "55 / 1204". */
 export function tagWords(animal: EarTagAnimal): string {
-  const first = animal.tagNumber ?? animal.name ?? "No tag";
+  const first = animal.tagSays ?? animal.tagNumber ?? animal.name ?? "No tag";
   return animal.secondTag === undefined ? first : `${first} / ${animal.secondTag}`;
 }
 
@@ -35,7 +35,14 @@ export function tagWords(animal: EarTagAnimal): string {
 export function matchesTag(animal: EarTagAnimal, query: string, extra = ""): boolean {
   const q = query.trim().toLowerCase();
   if (q === "") return true;
-  return [animal.tagNumber, animal.secondTag, animal.name, animal.callName, extra].some(
+  return [
+    animal.tagSays,
+    animal.tagNumber,
+    animal.secondTag,
+    animal.name,
+    animal.callName,
+    extra,
+  ].some(
     (value) => value !== undefined && value.toLowerCase().includes(q),
   );
 }
@@ -75,7 +82,9 @@ export function coatOf(animal: Pick<EarTagAnimal, "color">) {
 
 /** A tag is in her ear when a number or a color is on file for it. */
 function hasTag(animal: EarTagAnimal): boolean {
-  return (animal.tagNumber ?? "").trim() !== "" || animal.tagColor !== undefined;
+  return (
+    (animal.tagSays ?? animal.tagNumber ?? "").trim() !== "" || animal.tagColor !== undefined
+  );
 }
 
 const swatchOf = (color: TagColor | undefined) =>
@@ -134,7 +143,7 @@ export function EarTag({
       // still shows that color.
       <TagShape
         size={size}
-        swatch={(animal.tagNumber ?? "").trim() === "" ? swatchOf(animal.tagColor) : undefined}
+        swatch={(animal.tagSays ?? animal.tagNumber ?? "").trim() === "" ? swatchOf(animal.tagColor) : undefined}
         className="w-full"
         panelClassName={words}
       >

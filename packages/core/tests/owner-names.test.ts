@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cardMark,
+  displayName,
   fullName,
   normalNameParts,
   ownedName,
@@ -187,7 +188,38 @@ describe("what marks her card (decision 80)", () => {
     });
   });
 
-  it("is her name when a name was picked over her tag", () => {
+  it("always shows what the tag says, whatever she is called (Eli, 2026-12-16)", () => {
+    // Tag says Paisley, we call her Philly.
+    expect(
+      cardMark({
+        name: undefined,
+        tagNumber: "Paisley",
+        tagColor: "green",
+        callName: "Philly",
+        nameParts: ["callName"],
+      }),
+    ).toEqual({ by: "tag", number: "Paisley", color: "green" });
+    // Tag says Cass, her name is Cassiopeia and her ID 601P.
+    expect(
+      cardMark({
+        name: "Cassiopeia",
+        registeredName: "GLXY Cassiopeia",
+        tagNumber: "601P",
+        tagSays: "Cass",
+        tagColor: "yellow",
+      }),
+    ).toEqual({ by: "tag", number: "Cass", color: "yellow" });
+  });
+
+  it("titles a registered animal by registered name and ID, a commercial one by name", () => {
+    expect(
+      displayName({ name: "Cassiopeia", registeredName: "GLXY Cassiopeia", tagNumber: "601P" }),
+    ).toBe("GLXY Cassiopeia 601P");
+    expect(displayName({ name: "Andromeda", tagNumber: undefined })).toBe("Andromeda");
+  });
+
+  it("is her name when a name was picked and she has no tag text", () => {
+    const cow = { name: undefined, tagNumber: undefined, tagColor: "green" as const };
     expect(
       cardMark({ ...cow, name: "Paisley", callName: "Philly", nameParts: ["callName"] }),
     ).toEqual({ by: "name", name: "Philly" });
@@ -256,7 +288,9 @@ describe("what marks her card (decision 80)", () => {
   });
 
   it("keeps a name of her own that ends like whose she is", () => {
-    expect(cardMark({ ...cow, callName: "Moe's", nameParts: ["callName"] })).toEqual({
+    expect(
+      cardMark({ ...cow, tagNumber: undefined, callName: "Moe's", nameParts: ["callName"] }),
+    ).toEqual({
       by: "name",
       name: "Moe's",
     });
