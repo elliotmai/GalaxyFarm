@@ -103,6 +103,22 @@ describe("customerProfile", () => {
     expect(calfMember).toBeUndefined();
   });
 
+  it("keeps a cow in the herd when a plan names her as another cow's calf", () => {
+    const records = {
+      ...empty,
+      animals: [cow("a1", { status: "departed" }), cow("a2", { status: "departed" })],
+      dropOffs: [
+        drop("d1", {
+          animalIds: ["a1", "a2"],
+          cows: [{ animalId: "a1", calfId: "a2" }, { animalId: "a2" }],
+          pickedUpOn: new Date("2026-12-05"),
+        }),
+      ],
+    };
+    const profile = customerProfile({ id: "c1" } as never, records, NOW);
+    expect(profile.herd.find((m) => m.animal.id === "a2")).toBeDefined();
+  });
+
   it("does not count an empty straw line in the semen", () => {
     const records = {
       ...empty,

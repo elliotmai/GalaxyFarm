@@ -170,9 +170,14 @@ export function customerProfile(
 
   // A calf at side is shown with her dam (its "Here now" follows hers), not as a
   // head of its own in the herd. Known from the drop-off plans and from calvings.
+  // A cow booked on a drop-off in her own right is never a calf at side, even
+  // if a plan names her as one by mistake (106J, 2026-12-16): she'd vanish.
+  const booked = new Set<Ulid>(drops.flatMap((drop) => drop.animalIds));
   const atSide = new Set<Ulid>();
   for (const drop of drops) {
-    for (const plan of drop.cows ?? []) if (plan.calfId !== undefined) atSide.add(plan.calfId);
+    for (const plan of drop.cows ?? []) {
+      if (plan.calfId !== undefined && !booked.has(plan.calfId)) atSide.add(plan.calfId);
+    }
   }
   for (const calving of records.calvings ?? []) {
     if (!mineIds.has(calving.damId)) continue;
