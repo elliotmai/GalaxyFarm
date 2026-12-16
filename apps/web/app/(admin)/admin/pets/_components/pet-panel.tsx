@@ -1,9 +1,10 @@
 "use client";
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
+  AnimalFace,
   Button,
   Checkbox,
   EmptyState,
@@ -30,6 +31,7 @@ import {
   kindsOf,
   type Animal,
   type AnimalStatus,
+  type CollarColor,
   type CrudError,
   type FeedingPlan,
   type SafetyLevel,
@@ -47,6 +49,7 @@ import {
   RowList,
 } from "@/app/(admin)/admin/horses/_components/list-row";
 import { PLACE_WORDS } from "@/app/_components/animal-editor";
+import { CollarColorPicker } from "@/app/_components/tag-color-picker";
 import { petHref } from "@/lib/animal-slug";
 import { fromDateInput, toDateInput, todayInput } from "@/lib/date-input";
 import { currentMedicinesFor, feedingLinesFor, plansFeeding } from "@/lib/pet-care";
@@ -101,6 +104,10 @@ interface Draft {
   readonly species: PetSpecies;
   /** Which kind, for a species that has kinds; "" until chosen. */
   readonly kind: string;
+  /** Their coat, in the farm's words: "black and white", "orange tabby". */
+  readonly color: string;
+  /** A dog's collar; undefined for none, and for anything that is not a dog. */
+  readonly collar: CollarColor | undefined;
   readonly sex: Sex;
   readonly dob: string;
   readonly dobIsEstimate: boolean;
@@ -123,6 +130,8 @@ const BLANK: Draft = {
   name: "",
   species: "dog",
   kind: "",
+  color: "",
+  collar: undefined,
   sex: "female",
   dob: "",
   dobIsEstimate: true,
@@ -270,6 +279,8 @@ function draftOf(pet: Animal | undefined, species?: PetSpecies): Draft {
     name: pet.name ?? "",
     species: petSpeciesOf(pet),
     kind: pet.kind ?? "",
+    color: pet.color ?? "",
+    collar: pet.collarColor,
     sex: pet.sex,
     dob: toDateInput(pet.dob),
     dobIsEstimate: pet.dobIsEstimate,
@@ -356,6 +367,9 @@ export function PetEditor({
       // back to Cat must not leave "gecko" behind on a cat.
       kind: kindsOf(source.species).length === 0 ? undefined : text(source.kind),
       name: text(source.name),
+      color: text(source.color),
+      // Only a dog wears one here; switching a draft to Cat drops it.
+      collarColor: source.species === "dog" ? source.collar : undefined,
       sex: source.sex,
       dob: source.dob === "" ? undefined : new Date(`${source.dob}T12:00:00`),
       dobIsEstimate: source.dobIsEstimate,
@@ -401,6 +415,12 @@ export function PetEditor({
 
   async function save() {
     setErrors({});
+    // Eli, 2026-12-16: every pet has a color. It is how a housesitter tells
+    // two black cats apart, and what their face in every list is drawn from.
+    if (draft.color.trim() === "") {
+      setErrors({ color: "Say their color, like black and white or orange tabby." });
+      return;
+    }
     if (draft.status === "deceased" && fromDateInput(draft.diedOn) === undefined) {
       setErrors({ diedOn: "Say the day it happened." });
       return;
@@ -520,8 +540,12 @@ export function PetEditor({
   return (
     <Modal
       placement="side"
-      title={editing === undefined ? "Add pet" : `Edit ${displayName(editing)}`}
-      description="The handling level and instructions are what a housesitter reads first."
+      // The Cats page adds a cat, and says so; switching the species retitles it.
+      title={
+        editing === undefined
+          ? `Add a ${PET_SPECIES_LABELS[draft.species].toLowerCase()}`
+          : `Edit ${displayName(editing)}`
+      }
       onClose={onClose}
       footer={
         <>
@@ -566,8 +590,8 @@ export function PetEditor({
         </>
       }
     >
-      <div className="flex flex-col gap-density">
-        <div className="grid grid-cols-1 gap-density sm:grid-cols-2">
+      <div className="flex flex-col gap-6">
+        <FormGroup title="Who they are">
           <TextInput
             label="Name"
             required
@@ -575,56 +599,38 @@ export function PetEditor({
             error={errors["name"] ?? errors["tagNumber"]}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
-          <Select
-            label="Species"
-            value={draft.species}
-            options={PET_SPECIES.map((species) => ({
-              value: species,
-              label: PET_SPECIES_LABELS[species],
-            }))}
-            onChange={(event) => {
-              const species = event.target.value as PetSpecies;
-              const kinds = kindsOf(species);
-              // One kind to choose from is no choice: fill it in.
-              setDraft({ ...draft, species, kind: kinds.length === 1 ? (kinds[0] ?? "") : "" });
-            }}
-          />
-          {kindsOf(draft.species).length === 0 ? null : (
+          <div className="grid grid-cols-1 items-start gap-density sm:grid-cols-2">
             <Select
-              label="Kind"
-              required
-              value={draft.kind}
-              error={errors["kind"]}
-              options={[
-                { value: "", label: "Choose…" },
-                ...kindsOf(draft.species).map((kind) => ({
-                  value: kind,
-                  label: KIND_LABELS[kind] ?? kind,
-                })),
-              ]}
-              onChange={(event) => setDraft({ ...draft, kind: event.target.value })}
+              label="Species"
+              value={draft.species}
+              options={PET_SPECIES.map((species) => ({
+                value: species,
+                label: PET_SPECIES_LABELS[species],
+              }))}
+              onChange={(event) => {
+                const species = event.target.value as PetSpecies;
+                const kinds = kindsOf(species);
+                // One kind to choose from is no choice: fill it in.
+                setDraft({ ...draft, species, kind: kinds.length === 1 ? (kinds[0] ?? "") : "" });
+              }}
             />
-          )}
-          <Select
-            label="Sex"
-            value={draft.sex}
-            error={errors["sex"]}
-            options={toOptions(SEXES.filter((sex) => sex !== "steer"))}
-            onChange={(event) => setDraft({ ...draft, sex: event.target.value as Sex })}
-          />
-          <TextInput
-            label="Date of birth"
-            type="date"
-            hint="A rescue rarely has one — put your best guess."
-            value={draft.dob}
-            error={errors["dob"]}
-            onChange={(event) => setDraft({ ...draft, dob: event.target.value })}
-          />
-          <Checkbox
-            label="That date is a guess"
-            checked={draft.dobIsEstimate}
-            onChange={(event) => setDraft({ ...draft, dobIsEstimate: event.target.checked })}
-          />
+            {kindsOf(draft.species).length === 0 ? null : (
+              <Select
+                label="Kind"
+                required
+                value={draft.kind}
+                error={errors["kind"]}
+                options={[
+                  { value: "", label: "Choose…" },
+                  ...kindsOf(draft.species).map((kind) => ({
+                    value: kind,
+                    label: KIND_LABELS[kind] ?? kind,
+                  })),
+                ]}
+                onChange={(event) => setDraft({ ...draft, kind: event.target.value })}
+              />
+            )}
+          </div>
           {draft.species === "cat" ? (
             <TextInput
               label="How many cats"
@@ -647,21 +653,85 @@ export function PetEditor({
               onChange={(event) => setDraft({ ...draft, working: event.target.checked })}
             />
           ) : null}
-          {draft.species === "reptile" ? null : (
-            <Select
-              label="Spayed or neutered"
-              value={draft.fixed}
-              error={errors["fixed"]}
-              options={[
-                { value: "", label: "Not known" },
-                { value: "yes", label: "Yes" },
-                { value: "no", label: "No" },
-              ]}
-              onChange={(event) =>
-                setDraft({ ...draft, fixed: event.target.value as Draft["fixed"] })
-              }
+        </FormGroup>
+
+        <FormGroup title="How they look">
+          {/* Their face as every list will draw it, redrawn as the color is typed. */}
+          <div className="flex items-start gap-density">
+            <AnimalFace
+              name={draft.name.trim() || PET_SPECIES_LABELS[draft.species]}
+              coat={draft.color}
+              collar={draft.species === "dog" ? draft.collar : undefined}
+              decorative
+              size="lg"
             />
-          )}
+            <TextInput
+              className="min-w-0 flex-1"
+              label="Color"
+              required
+              hint="Black and white, orange tabby, brindle, calico."
+              value={draft.color}
+              error={errors["color"]}
+              onChange={(event) => {
+                setDraft({ ...draft, color: event.target.value });
+                // The ask goes once it is answered, not at the next save.
+                if (errors["color"] !== undefined) {
+                  const { color: _answered, ...rest } = errors;
+                  setErrors(rest);
+                }
+              }}
+            />
+          </div>
+          {draft.species === "dog" ? (
+            <CollarColorPicker
+              label="Collar"
+              value={draft.collar}
+              onChange={(collar) => setDraft({ ...draft, collar })}
+            />
+          ) : null}
+        </FormGroup>
+
+        <FormGroup title="Age and sex">
+          <div className="grid grid-cols-1 items-start gap-density sm:grid-cols-2">
+            <Select
+              label="Sex"
+              value={draft.sex}
+              error={errors["sex"]}
+              options={toOptions(SEXES.filter((sex) => sex !== "steer"))}
+              onChange={(event) => setDraft({ ...draft, sex: event.target.value as Sex })}
+            />
+            {draft.species === "reptile" ? null : (
+              <Select
+                label="Spayed or neutered"
+                value={draft.fixed}
+                error={errors["fixed"]}
+                options={[
+                  { value: "", label: "Not known" },
+                  { value: "yes", label: "Yes" },
+                  { value: "no", label: "No" },
+                ]}
+                onChange={(event) =>
+                  setDraft({ ...draft, fixed: event.target.value as Draft["fixed"] })
+                }
+              />
+            )}
+          </div>
+          <TextInput
+            label="Date of birth"
+            type="date"
+            hint="A rescue rarely has one. Put your best guess."
+            value={draft.dob}
+            error={errors["dob"]}
+            onChange={(event) => setDraft({ ...draft, dob: event.target.value })}
+          />
+          <Checkbox
+            label="That date is a guess"
+            checked={draft.dobIsEstimate}
+            onChange={(event) => setDraft({ ...draft, dobIsEstimate: event.target.checked })}
+          />
+        </FormGroup>
+
+        <FormGroup title="Handling" detail="A housesitter reads this first.">
           <Select
             label="Handling level"
             value={String(draft.safetyLevel)}
@@ -671,11 +741,42 @@ export function PetEditor({
               setDraft({ ...draft, safetyLevel: Number(event.target.value) as SafetyLevel })
             }
           />
-          {editing === undefined ? null : (
-            // The way back from a death recorded by mistake, and the place to
-            // correct its date. A new pet is with us, so it is not asked.
+          <TextArea
+            label="Why that level"
+            rows={2}
+            hint='"Barks at the gate but is fine once you are in."'
+            value={draft.safetyNotes}
+            error={errors["safetyNotes"]}
+            onChange={(event) => setDraft({ ...draft, safetyNotes: event.target.value })}
+          />
+          <TextArea
+            label="Instructions"
+            rows={3}
+            hint="Goes on the guide word for word."
+            value={draft.customInstructions}
+            error={errors["customInstructions"]}
+            onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })}
+          />
+        </FormGroup>
+
+        <FormGroup title="Notes">
+          <TextArea
+            label="Notes"
+            hideLabel
+            rows={2}
+            value={draft.notes}
+            error={errors["notes"]}
+            onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+          />
+        </FormGroup>
+
+        {editing === undefined ? null : (
+          // The way back from a death recorded by mistake, and the place to
+          // correct its date. A new pet is with us, so it is not asked.
+          <FormGroup title="Status">
             <Select
               label="Status"
+              hideLabel
               value={draft.status}
               options={[...new Set<AnimalStatus>(["active", "deceased", editing.status])].map(
                 (status) => ({ value: status, label: PLACE_WORDS[status] }),
@@ -690,52 +791,55 @@ export function PetEditor({
                 });
               }}
             />
-          )}
-          {draft.status === "deceased" ? (
-            <>
-              <TextInput
-                label="Died on"
-                type="date"
-                required
-                value={draft.diedOn}
-                error={errors["diedOn"]}
-                onChange={(event) => setDraft({ ...draft, diedOn: event.target.value })}
-              />
-              <TextInput
-                label="Cause"
-                hint="What happened, if known."
-                value={draft.cause}
-                error={errors["causeOfDeath"]}
-                onChange={(event) => setDraft({ ...draft, cause: event.target.value })}
-              />
-            </>
-          ) : null}
-        </div>
-
-        <TextArea
-          label="Why that level"
-          rows={2}
-          hint='"Barks at the gate but is fine once you are in."'
-          value={draft.safetyNotes}
-          error={errors["safetyNotes"]}
-          onChange={(event) => setDraft({ ...draft, safetyNotes: event.target.value })}
-        />
-        <TextArea
-          label="Instructions"
-          rows={3}
-          hint="Goes on the guide word for word."
-          value={draft.customInstructions}
-          error={errors["customInstructions"]}
-          onChange={(event) => setDraft({ ...draft, customInstructions: event.target.value })}
-        />
-        <TextArea
-          label="Notes"
-          rows={2}
-          value={draft.notes}
-          error={errors["notes"]}
-          onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-        />
+            {draft.status === "deceased" ? (
+              <>
+                <TextInput
+                  label="Died on"
+                  type="date"
+                  required
+                  value={draft.diedOn}
+                  error={errors["diedOn"]}
+                  onChange={(event) => setDraft({ ...draft, diedOn: event.target.value })}
+                />
+                <TextInput
+                  label="Cause"
+                  hint="What happened, if known."
+                  value={draft.cause}
+                  error={errors["causeOfDeath"]}
+                  onChange={(event) => setDraft({ ...draft, cause: event.target.value })}
+                />
+              </>
+            ) : null}
+          </FormGroup>
+        )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * One part of the pet form, under its own heading.
+ *
+ * A fieldset with a floated legend: floated, the legend sits inside the
+ * group as its first row instead of on its border, so the hairline above
+ * each group after the first is the only line drawn.
+ */
+function FormGroup({
+  title,
+  detail,
+  children,
+}: {
+  readonly title: string;
+  readonly detail?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-density border-t border-rule pt-5 first:border-t-0 first:pt-0">
+      <legend className="float-left w-full">
+        <span className="block font-heading text-lg font-semibold text-ink">{title}</span>
+        {detail === undefined ? null : <span className="block text-sm text-muted">{detail}</span>}
+      </legend>
+      {children}
+    </fieldset>
   );
 }

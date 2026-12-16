@@ -49,9 +49,11 @@ function migrationFiles(): string[] {
     .sort();
 }
 
-async function freshServer(upTo?: number): Promise<Database> {
+async function freshServer(upTo?: number, skip?: string): Promise<Database> {
   const pg = new PGlite();
-  for (const file of migrationFiles().slice(0, upTo)) {
+  for (const file of migrationFiles()
+    .slice(0, upTo)
+    .filter((name) => name !== skip)) {
     for (const statement of readFileSync(join(MIGRATIONS, file), "utf8")
       .split("--> statement-breakpoint")
       .map((s) => s.trim())
@@ -401,8 +403,10 @@ describe("a server whose migrations have not been run", () => {
   }, 60_000);
 
   it("still pulls before 0083 makes the purge notes, which it simply has none of", async () => {
-    // Every migration but the last: the deploy window before 0083 is run.
-    const stack = localStack(await freshServer(migrationFiles().length - 1));
+    // Every migration but 0083 itself: the deploy window before it is run.
+    // Pinned to 0083, not to whichever migration is newest: a later one that
+    // adds a column is a different window, and fails for its own reason.
+    const stack = localStack(await freshServer(undefined, "0083_synced_purge.sql"));
     const outcome = await stack.engine.pull();
     expect(outcome.offline).toBe(false);
     expect(outcome.problem).toBeUndefined();

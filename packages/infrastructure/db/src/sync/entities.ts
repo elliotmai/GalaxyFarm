@@ -92,6 +92,9 @@ export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMet
  * `office_notes` is the ZNT office whiteboard (§5.2), read and written on the
  * server for the office screen and the ZNT page.
  *
+ * `office_ink` is what is drawn on that whiteboard with a stylus, one row a
+ * property, read and written on the server.
+ *
  * `reminder_sends` joined it with the reminder job: which notices have gone
  * out already. The job's own memory, read by nothing else.
  *
@@ -110,6 +113,7 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "form_submissions",
   "customer_contacts",
   "office_notes",
+  "office_ink",
   "reminder_sends",
   "tank_scales",
 ];

@@ -290,8 +290,11 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
           type="checkbox"
           aria-describedby={describedBy}
           aria-invalid={error !== undefined}
-          // The box is 24px; its padding and negative margin make the hit area 44px without moving it.
-          className="box-content size-6 shrink-0 p-2.5 -m-2.5 accent-[var(--gf-action)]"
+          // The box is 24px and sits inside the row's padding. The row is the
+          // 44px target: its label toggles the box, so the box needs no hit
+          // area of its own. (Padding and a negative margin on the box itself
+          // pulled it hard against the row's left edge.)
+          className="m-0 size-6 shrink-0 accent-[var(--gf-action)]"
           {...rest}
         />
         {label}

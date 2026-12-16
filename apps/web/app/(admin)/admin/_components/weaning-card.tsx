@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { Button, Checkbox, Select, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 import {
+  canMoveInto,
   encodeUlid,
   moveToZone,
   resolveWatchSettings,
@@ -28,6 +29,9 @@ import {
 import { useMutations } from "@/lib/local/mutations";
 import { useAnimalLabel } from "@/lib/local/use-animal-label";
 import { useRecords } from "@/lib/local/use-records";
+
+/** Weaned calves are cattle: their pens are the places `canMoveInto` allows cattle. */
+const CATTLE = { species: "cattle" } as const;
 
 /**
  * Calves coming up for weaning, and the button that weans them (spec §6).
@@ -168,7 +172,7 @@ export function WeaningPanel({
   const zoneOptions = useMemo(
     () =>
       zones
-        .filter((zone) => zone.active && zone.type !== "working_facility")
+        .filter((zone) => zone.active && canMoveInto(CATTLE, zone))
         .map((zone) => ({
           value: zone.id,
           label: zone.type === "off_site" ? `${zone.name} (off site)` : zone.name,

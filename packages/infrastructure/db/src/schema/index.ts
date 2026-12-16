@@ -226,6 +226,7 @@ export const animals = pgTable(
     working: boolean("working"),
     /** Spayed or neutered; null is not known (0085). */
     fixed: boolean("fixed"),
+    collarColor: text("collar_color"),
   },
   (table) => [
     ...baseIndexes("animals")(table),
@@ -2609,3 +2610,14 @@ export const officeNotes = pgTable(
   },
   (table) => [index("office_notes_property_idx").on(table.propertyId, table.createdAt)],
 );
+
+/**
+ * The ink on the office whiteboard: what is drawn with a stylus. One row a
+ * property (its id is the property's), holding every stroke in a unit square
+ * so it fits whatever screen opens it. Same rule as `officeNotes`: outside
+ * `allTables`, written only by `apps/web/lib/office-store.ts`.
+ */
+export const officeInk = pgTable("office_ink", {
+  ...baseColumns,
+  strokes: jsonb("strokes").notNull().default([]),
+});

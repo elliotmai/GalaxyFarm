@@ -110,6 +110,19 @@ export const TAG_COLOR_LABELS: Readonly<Record<TagColor, string>> = {
 };
 
 /**
+ * A dog's collar, picked by its color the way a tag is (Eli, 2026-12-16: "dogs
+ * have collars"). The tag makers' colors plus brown, which is what a leather
+ * collar is.
+ */
+export const COLLAR_COLORS = [...TAG_COLORS, "brown"] as const;
+export type CollarColor = (typeof COLLAR_COLORS)[number];
+
+export const COLLAR_COLOR_LABELS: Readonly<Record<CollarColor, string>> = {
+  ...TAG_COLOR_LABELS,
+  brown: "Brown",
+};
+
+/**
  * Her horns, as the crew says it: "Horned Brahman" (Eli, 2026-12-03). Left
  * blank when nobody has said.
  */
@@ -265,6 +278,8 @@ export interface Animal extends BaseRecord {
   readonly working?: boolean | undefined;
   /** Spayed or neutered (PETS-R19). Unset is not known, not "intact". */
   readonly fixed?: boolean | undefined;
+  /** A dog's collar color, drawn on his face. Dogs only. */
+  readonly collarColor?: CollarColor | undefined;
 }
 
 /** How many head one record stands for: a barn-cat colony's count, else one. */
@@ -291,6 +306,7 @@ export const animalSchema = baseRecordSchema
     marks: z.string().max(300).optional(),
     breed: z.string().max(80).optional(),
     halterColor: z.string().max(40).optional(),
+    collarColor: z.enum(COLLAR_COLORS).optional(),
     sex: z.enum(SEXES),
     dob: z.coerce.date().optional(),
     dobIsEstimate: z.boolean(),
@@ -316,6 +332,10 @@ export const animalSchema = baseRecordSchema
   .refine((animal) => animal.colonyCount === undefined || animal.species === "cat", {
     message: "Only barn cats are kept as a colony",
     path: ["colonyCount"],
+  })
+  .refine((animal) => animal.collarColor === undefined || animal.species === "dog", {
+    message: "Only a dog wears a collar here",
+    path: ["collarColor"],
   })
   .refine((animal) => animal.working === undefined || animal.species === "dog", {
     message: "Only a dog is marked as working",

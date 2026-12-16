@@ -1,5 +1,7 @@
 import type { Cursor, CursorSet } from "@galaxy-farm/core";
 
+import { snapshotKeysIn } from "@/lib/open-snapshot";
+
 /**
  * Pull cursors, kept across restarts.
  *
@@ -82,11 +84,21 @@ export function saveCursors(
   cursors: CursorSet,
   storage: Storage | undefined = globalThis.localStorage,
 ): void {
+  const value = JSON.stringify(cursors);
   try {
-    storage?.setItem(KEY, JSON.stringify(cursors));
+    storage?.setItem(KEY, value);
+    return;
   } catch {
-    // A full quota is not worth failing a sync over — the cost is re-pulling
-    // next time, and the pull already succeeded.
+    // Most likely a full quota. The screen copies saved for opening instantly
+    // are what fills it, and they are cheap to lose: a device that cannot keep
+    // its cursors pulls the whole farm on every open, which is far worse.
+  }
+  try {
+    if (storage === undefined) return;
+    for (const key of snapshotKeysIn(storage)) storage.removeItem(key);
+    storage.setItem(KEY, value);
+  } catch {
+    // Still refused (blocked site data): the cost is re-pulling next time.
   }
 }
 

@@ -9,6 +9,7 @@ import {
   MagnifyingGlass,
   Minus,
   NotePencil,
+  PencilSimple,
   PushPin,
   Plus,
   Truck,
@@ -50,7 +51,9 @@ import { BullPicker, planBefore } from "@/app/(breeder)/breeder/_components/bull
 import type { BreederCow, BreederView } from "@/lib/breeder-store";
 import { amountWords } from "@/lib/feed-lines";
 import { AfterMount } from "@/lib/device-clock";
+import type { InkStroke } from "@/lib/office-ink";
 import type { OfficeNote, OfficeView, TankLine } from "@/lib/office-store";
+import { OfficeInk } from "@/app/(breeder)/breeder/office/office-ink";
 
 /**
  * The ZNT office board, drawn to fit one tablet screen (Eli, 2026-12-03:
@@ -193,6 +196,7 @@ export function OfficeDash(props: ComponentProps<typeof OfficeDashBody>) {
 }
 
 function OfficeDashBody({
+  ink,
   group,
   groupUnavailable,
   office,
@@ -202,6 +206,8 @@ function OfficeDashBody({
   leading,
   trailing,
 }: {
+  /** What is drawn on the board with a stylus. */
+  readonly ink: readonly InkStroke[];
   readonly group: BreederView;
   readonly groupUnavailable: boolean;
   readonly office: OfficeView;
@@ -217,6 +223,7 @@ function OfficeDashBody({
   const [pending, start] = useTransition();
   const [said, setSaid] = useState<Said | undefined>();
   const [sheet, setSheet] = useState<Sheet | undefined>();
+  const [boardMode, setBoardMode] = useState<"notes" | "draw">("notes");
   const [today, setToday] = useState(() => new Date());
   /** Quick lines tapped but not yet on the board's own list. */
   const [putting, setPutting] = useState<
@@ -592,116 +599,143 @@ function OfficeDashBody({
           icon={<NotePencil size={26} weight="bold" />}
           meta={notes.length === 0 ? undefined : `${notes.length}`}
         >
-          {/* Under the heading, not beside it: beside it, the heading read "WHITEBOA…". */}
-          <Button className="!min-h-12 shrink-0" onClick={() => setSheet({ kind: "note" })}>
-            <NotePencil aria-hidden size={20} weight="bold" />
-            Write
-          </Button>
-          <div className="flex shrink-0 flex-col gap-1.5">
-            <Sub>Quick notes</Sub>
-            <ul className="flex flex-wrap gap-1.5">
-              {QUICK_LINES.map(({ short, line }) => (
-                <li key={line}>
-                  <button
-                    type="button"
-                    className={CHIP}
-                    aria-label={`Put up: ${line}`}
-                    onClick={() => putUp(line)}
-                  >
-                    <Plus aria-hidden size={18} weight="bold" />
-                    {short}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {/* Notes or the pen. The drawing stays mounted either way, so what is on
+              it is never lost by looking at the notes. */}
+          <div className="flex shrink-0 gap-1.5" role="group" aria-label="Whiteboard view">
+            {(["notes", "draw"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={boardMode === mode}
+                className={`${CHIP} flex-1 ${boardMode === mode ? "!border-action !bg-action/15" : ""}`}
+                onClick={() => setBoardMode(mode)}
+              >
+                {mode === "notes" ? (
+                  <NotePencil aria-hidden size={20} weight="bold" />
+                ) : (
+                  <PencilSimple aria-hidden size={20} weight="bold" />
+                )}
+                {mode === "notes" ? "Notes" : "Draw"}
+              </button>
+            ))}
           </div>
-          {notesUnavailable && putting.length === 0 ? (
-            <ReadState
-              state="failed"
-              what="the board"
-              isEmpty
-              compact
-              retry={<Button onClick={() => router.refresh()}>Try again</Button>}
-            />
-          ) : notes.length + putting.length === 0 ? (
-            <p className="text-density text-muted">Nothing on the board.</p>
-          ) : (
-            <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
-              {putting.map((line) => (
-                <li
-                  key={line.key}
-                  className="flex shrink-0 flex-col border border-rule bg-canvas px-4 py-1.5"
-                >
-                  <span className="text-lg leading-snug text-ink">{line.body}</span>
-                  <span className="text-base text-muted">
-                    {line.saved ? "Just now" : "Saving…"}
-                  </span>
-                </li>
-              ))}
-              {notes.map((note) => (
-                <li
-                  key={note.id}
-                  className="relative flex shrink-0 items-center gap-2 overflow-hidden border border-rule bg-canvas py-1.5 pl-4 pr-1"
-                >
-                  {note.pinned ? (
-                    <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-action" />
-                  ) : null}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="line-clamp-2 whitespace-pre-line text-lg leading-snug text-ink">
-                      {note.body}
+          <div className={`${boardMode === "draw" ? "flex" : "hidden"} min-h-0 flex-1 flex-col`}>
+            <OfficeInk initial={ink} />
+          </div>
+          <div
+            className={`${boardMode === "notes" ? "flex" : "hidden"} min-h-0 flex-1 flex-col gap-3 overflow-y-auto`}
+          >
+            {/* Under the heading, not beside it: beside it, the heading read "WHITEBOA…". */}
+            <Button className="!min-h-12 shrink-0" onClick={() => setSheet({ kind: "note" })}>
+              <NotePencil aria-hidden size={20} weight="bold" />
+              Write
+            </Button>
+            <div className="flex shrink-0 flex-col gap-1.5">
+              <Sub>Quick notes</Sub>
+              <ul className="flex flex-wrap gap-1.5">
+                {QUICK_LINES.map(({ short, line }) => (
+                  <li key={line}>
+                    <button
+                      type="button"
+                      className={CHIP}
+                      aria-label={`Put up: ${line}`}
+                      onClick={() => putUp(line)}
+                    >
+                      <Plus aria-hidden size={18} weight="bold" />
+                      {short}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {notesUnavailable && putting.length === 0 ? (
+              <ReadState
+                state="failed"
+                what="the board"
+                isEmpty
+                compact
+                retry={<Button onClick={() => router.refresh()}>Try again</Button>}
+              />
+            ) : notes.length + putting.length === 0 ? (
+              <p className="text-density text-muted">Nothing on the board.</p>
+            ) : (
+              <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+                {putting.map((line) => (
+                  <li
+                    key={line.key}
+                    className="flex shrink-0 flex-col border border-rule bg-canvas px-4 py-1.5"
+                  >
+                    <span className="text-lg leading-snug text-ink">{line.body}</span>
+                    <span className="text-base text-muted">
+                      {line.saved ? "Just now" : "Saving…"}
                     </span>
-                    <span className="text-base text-muted" suppressHydrationWarning>
-                      {note.byName === undefined ? "" : `${note.byName}, `}
-                      {dayShort(note.createdAt)}
+                  </li>
+                ))}
+                {notes.map((note) => (
+                  <li
+                    key={note.id}
+                    className="relative flex shrink-0 items-center gap-2 overflow-hidden border border-rule bg-canvas py-1.5 pl-4 pr-1"
+                  >
+                    {note.pinned ? (
+                      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-action" />
+                    ) : null}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="line-clamp-2 whitespace-pre-line text-lg leading-snug text-ink">
+                        {note.body}
+                      </span>
+                      <span className="text-base text-muted" suppressHydrationWarning>
+                        {note.byName === undefined ? "" : `${note.byName}, `}
+                        {dayShort(note.createdAt)}
+                      </span>
                     </span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    aria-pressed={note.pinned}
-                    aria-label={note.pinned ? "Unpin" : "Pin to the top"}
-                    onClick={() =>
-                      run(
-                        () => pinOfficeNote({ id: note.id, pinned: !note.pinned }),
-                        note.pinned ? "Unpinned" : "Pinned to the top",
-                        {
-                          close: false,
+                    <button
+                      type="button"
+                      disabled={pending}
+                      aria-pressed={note.pinned}
+                      aria-label={note.pinned ? "Unpin" : "Pin to the top"}
+                      onClick={() =>
+                        run(
+                          () => pinOfficeNote({ id: note.id, pinned: !note.pinned }),
+                          note.pinned ? "Unpinned" : "Pinned to the top",
+                          {
+                            close: false,
+                            undo: () => ({
+                              run: () => pinOfficeNote({ id: note.id, pinned: note.pinned }),
+                              said: "Taken back",
+                            }),
+                          },
+                        )
+                      }
+                      className={`inline-flex min-h-target min-w-target items-center justify-center ${
+                        note.pinned ? "text-action" : "text-muted"
+                      } hover:bg-raised focus-visible:outline-2 focus-visible:outline-action`}
+                    >
+                      <PushPin size={24} weight={note.pinned ? "fill" : "regular"} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      aria-label="Wipe"
+                      onClick={() =>
+                        // crud-guard: allow-unconfirmed — a wipe is a tombstone with Undo right after
+                        run(() => wipeOfficeNote({ id: note.id }), "Wiped", {
                           undo: () => ({
-                            run: () => pinOfficeNote({ id: note.id, pinned: note.pinned }),
-                            said: "Taken back",
+                            // crud-guard: allow-unconfirmed — writes the note back, destroys nothing
+                            run: () => wipeOfficeNote({ id: note.id, undo: true }),
+                            said: "Written back",
                           }),
-                        },
-                      )
-                    }
-                    className={`inline-flex min-h-target min-w-target items-center justify-center ${
-                      note.pinned ? "text-action" : "text-muted"
-                    } hover:bg-raised focus-visible:outline-2 focus-visible:outline-action`}
-                  >
-                    <PushPin size={24} weight={note.pinned ? "fill" : "regular"} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    aria-label="Wipe"
-                    onClick={() =>
-                      // crud-guard: allow-unconfirmed — a wipe is a tombstone with Undo right after
-                      run(() => wipeOfficeNote({ id: note.id }), "Wiped", {
-                        undo: () => ({
-                          // crud-guard: allow-unconfirmed — writes the note back, destroys nothing
-                          run: () => wipeOfficeNote({ id: note.id, undo: true }),
-                          said: "Written back",
-                        }),
-                        close: false,
-                      })
-                    }
-                    className="inline-flex min-h-target min-w-target items-center justify-center text-danger hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
-                  >
-                    <Trash size={24} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                          close: false,
+                        })
+                      }
+                      className="inline-flex min-h-target min-w-target items-center justify-center text-danger hover:bg-raised focus-visible:outline-2 focus-visible:outline-action"
+                    >
+                      <Trash size={24} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Zone>
 
         {/* ------------------------------------------------ Stock room */}

@@ -62,7 +62,7 @@ export function KioskBackLink({ href = "/kiosk" }: { readonly href?: string } = 
       href={href}
       prefetch
       aria-label={href === "/kiosk" ? "All boards" : "Back"}
-      className="inline-flex min-h-16 min-w-16 shrink-0 items-center justify-center self-start rounded-density border border-rule bg-panel text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+      className="gf-kiosk-back inline-flex min-h-16 min-w-16 shrink-0 items-center justify-center self-start rounded-density border border-rule bg-panel text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
     >
       <CaretLeft aria-hidden size={28} weight="bold" />
     </Link>

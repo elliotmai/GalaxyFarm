@@ -42,12 +42,14 @@ import {
   LBS_PER_HEAD,
   ownerDropDay,
   SEMEN_SOURCE_LABELS,
+  tankLocation,
   type BreedingGroup,
   type GroupCowPlan,
   type GroupDropOff,
   unidentifiedHead,
 } from "@galaxy-farm/module-cattle";
 
+import { BullPicker } from "@/app/(admin)/admin/cattle/_shared/bull-picker";
 import { CustomerDraftButtons } from "@/app/_components/customer-draft";
 import { EarTag, matchesTag } from "@/app/_components/ear-tag";
 import { AnimalEditor } from "@/app/_components/animal-editor";
@@ -237,6 +239,8 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   // the quick one for the chute; this is everything else about her.
   const [editing, setEditing] = useState<Ulid | undefined>(undefined);
   const [addingNew, setAddingNew] = useState(false);
+  // The cow whose bull is being picked at check-in (Eli, 2026-12-15).
+  const [bulling, setBulling] = useState<Ulid | undefined>(undefined);
   // The calf sheet: a new calf for a cow (undefined dam: pick her), or one
   // already recorded, to tag or fix.
   const [calfSheet, setCalfSheet] = useState<
@@ -260,6 +264,51 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const cows = all.filter((animal) => animal.status !== "expected");
   const onSite = drop.service === "on_site";
   const planOf = (id: Ulid) => drop.cows?.find((plan) => plan.animalId === id);
+  // Every cow of theirs on an open drop-off can name her bull; a finished one
+  // only lists the plans it kept.
+  const bullRows = all.filter(
+    (animal) => planOf(animal.id) !== undefined || drop.pickedUpOn === undefined,
+  );
+  const bullCow = bullRows.find((animal) => animal.id === bulling);
+  const bullPlan = bulling === undefined ? undefined : planOf(bulling);
+  // Their straws and ours with some left, and the planned one even if it was the last.
+  const bullTank = api.straws
+    .filter((straw) => straw.strawsOnHand > 0 || straw.id === bullPlan?.semenInventoryId)
+    .map((straw) => ({
+      id: straw.id,
+      sireName: straw.sireName,
+      strawsOnHand: straw.strawsOnHand,
+      where: tankLocation(straw),
+      ...(straw.ownerContactId === undefined ? {} : { ownerId: straw.ownerContactId }),
+    }));
+  const [bullBusy, setBullBusy] = useState(false);
+
+  async function saveBull(choice: { strawId?: string; sireName?: string }) {
+    if (bulling === undefined || bullBusy) return;
+    setBullBusy(true);
+    try {
+      const ok = await api.planBull(bulling, {
+        strawId: choice.strawId as Ulid | undefined,
+        sireName: choice.sireName,
+      });
+      if (!ok) {
+        show({ message: "Could not save the bull. Try again.", tone: "danger" });
+        return;
+      }
+      show({
+        message:
+          choice.strawId === undefined && (choice.sireName ?? "") === ""
+            ? "Bull taken off"
+            : "Bull saved. The straw comes off the tank when she is bred.",
+        tone: "success",
+      });
+      setBulling(undefined);
+    } catch {
+      show({ message: "That did not save. Check the signal and try again.", tone: "danger" });
+    } finally {
+      setBullBusy(false);
+    }
+  }
   // The ones unticked: every cow expected now, or later once records sync, is
   // coming unless somebody says otherwise.
   const [notComing, setNotComing] = useState<Set<Ulid>>(() => new Set());
@@ -546,48 +595,51 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         </div>
       )}
 
-      {(drop.cows ?? []).length === 0 ? null : (
-        <ul className="flex flex-col gap-1 text-sm">
-          {all
-            .filter((animal) => planOf(animal.id) !== undefined)
-            .map((animal) => {
-              const plan = planOf(animal.id)!;
-              return (
-                <li key={animal.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <AnimalFace
-                      {...faceOf(animal, cowLabelIn(animal, api.animals, api.contacts))}
-                      size="sm"
-                    />
-                    <span>
-                      {/* Usage showed taps on these names doing nothing: they open her page. */}
-                      <Link
-                        href={animalHref(animal)}
-                        className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                      >
-                        {cowLabelIn(animal, api.animals, api.contacts)}
-                      </Link>
-                      <span className="text-muted">
-                        {" "}
-                        · {plan.sireName ?? "sire not picked"}
-                        {plan.semenSource === undefined
-                          ? ""
-                          : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
-                      </span>
+      {bullRows.length === 0 ? null : (
+        <ul className="flex flex-col gap-1 text-sm" aria-label="Bulls">
+          {bullRows.map((animal) => {
+            const plan = planOf(animal.id);
+            return (
+              <li key={animal.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
+                  <AnimalFace
+                    {...faceOf(animal, cowLabelIn(animal, api.animals, api.contacts))}
+                    size="sm"
+                  />
+                  <span>
+                    {/* Usage showed taps on these names doing nothing: they open her page. */}
+                    <Link
+                      href={animalHref(animal)}
+                      className="inline-flex min-h-target items-center font-semibold tabular-nums text-ink underline decoration-rule underline-offset-2 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                    >
+                      {cowLabelIn(animal, api.animals, api.contacts)}
+                    </Link>
+                    <span className="text-muted">
+                      {" "}
+                      · {plan?.sireName ?? "bull not picked"}
+                      {plan?.semenSource === undefined
+                        ? ""
+                        : `, ${SEMEN_SOURCE_LABELS[plan.semenSource].toLowerCase()}`}
                     </span>
                   </span>
-                  {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
-                    bredInGroup(api.facts, animal.id, api.facts.breedings) === undefined ? (
-                      <Button variant="secondary" onClick={() => void bred(animal.id)}>
-                        Bred
-                      </Button>
-                    ) : (
-                      <span className="text-muted">bred</span>
-                    )
-                  ) : null}
-                </li>
-              );
-            })}
+                </span>
+                {drop.pickedUpOn === undefined ? (
+                  <Button variant="ghost" onClick={() => setBulling(animal.id)}>
+                    {plan?.sireName === undefined ? "Pick bull" : "Change bull"}
+                  </Button>
+                ) : null}
+                {onSite && drop.pickedUpOn === undefined && api.facts !== undefined ? (
+                  bredInGroup(api.facts, animal.id, api.facts.breedings) === undefined ? (
+                    <Button variant="secondary" onClick={() => void bred(animal.id)}>
+                      Bred
+                    </Button>
+                  ) : (
+                    <span className="text-muted">bred</span>
+                  )
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -687,6 +739,33 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           drop={drop}
           ownerName={owner?.name ?? "This owner"}
         />
+      )}
+
+      {bullCow === undefined ? null : (
+        <Modal
+          title={`Bull for ${ownerCowLabel(bullCow, api.contacts, { headed: true })}`}
+          description={`${owner?.name ?? "The owner"} says who she is bred to. Pick a straw, or type the bull.`}
+          placement="side"
+          onClose={() => setBulling(undefined)}
+        >
+          <BullPicker
+            key={bullCow.id}
+            mode="plan"
+            typed
+            cow={{
+              id: bullCow.id,
+              label: ownerCowLabel(bullCow, api.contacts, { headed: true }),
+              ownerId: drop.ownerId,
+              ownerName: owner?.name,
+              strawId: bullPlan?.semenInventoryId,
+              sire: bullPlan?.sireName,
+            }}
+            tank={bullTank}
+            pending={bullBusy}
+            onSubmit={(choice) => void saveBull(choice)}
+            onCancel={() => setBulling(undefined)}
+          />
+        </Modal>
       )}
 
       {addingNew ? (

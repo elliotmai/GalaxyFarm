@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   animalsWithoutOutside,
   assignmentInSlot,
+  canMoveInto,
   conflictingAssignments,
   doubleBookedAnimals,
   effectiveSlot,
   livesInHouse,
   moveToHouse,
   moveToZone,
+  moveRefusal,
   openAssignments,
   slotForZone,
   type ZoneAssignment,
@@ -564,5 +566,33 @@ describe("pets live in the house (Eli, 2026-12-15)", () => {
 
   it("says a pet with no place is already home", () => {
     expect(moveToHouse([], DOG, later)).toEqual({ closed: [], alreadyThere: true });
+  });
+});
+
+describe("where an animal may be moved (Eli, 2026-12-16)", () => {
+  const cow = { species: "cattle" as const };
+  const dog = { species: "dog" as const };
+  const hen = { species: "chicken" as const };
+
+  it("never into an area, a garden or the working facility", () => {
+    for (const type of ["area", "garden_area", "working_facility"] as const) {
+      expect(canMoveInto(cow, { type })).toBe(false);
+      expect(canMoveInto(dog, { type })).toBe(false);
+      expect(canMoveInto(hen, { type })).toBe(false);
+    }
+  });
+
+  it("into a coop only for poultry, and says why", () => {
+    expect(canMoveInto(hen, { type: "coop" })).toBe(true);
+    expect(canMoveInto({ species: "quail" }, { type: "coop" })).toBe(true);
+    expect(canMoveInto(cow, { type: "coop" })).toBe(false);
+    expect(moveRefusal(dog, { type: "coop" })).toBe("Only poultry go in a coop.");
+  });
+
+  it("anywhere an animal lives: pens, pastures, barns, stalls and off site", () => {
+    for (const type of ["pen", "pasture", "barn", "stall", "off_site"] as const) {
+      expect(canMoveInto(cow, { type })).toBe(true);
+      expect(canMoveInto(dog, { type })).toBe(true);
+    }
   });
 });
