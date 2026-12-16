@@ -293,12 +293,12 @@ describe("a calf under a drug withdrawal", () => {
     const user = userEvent.setup();
     viewTreated([treated()]);
 
-    await user.click(screen.getByRole("button", { name: "She went home" }));
+    await user.click(screen.getByRole("button", { name: "Take her off the string" }));
     expect(screen.getByText(/She is under withdrawal until/)).toBeTruthy();
     expect(screen.getByText(/must not be sold for slaughter/)).toBeTruthy();
 
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "She went home" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Take her off the string" }),
     );
     expect(saved.updated.at(-1)?.patch["active"]).toBe(false);
   });
@@ -310,7 +310,7 @@ describe("a calf under a drug withdrawal", () => {
     viewTreated([old, other]);
 
     expect(screen.queryByText(/Under withdrawal/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "She went home" }));
+    await user.click(screen.getByRole("button", { name: "Take her off the string" }));
     expect(screen.queryByText(/under withdrawal/)).toBeNull();
   });
 });
@@ -728,7 +728,7 @@ describe("a calf leaving the program", () => {
     const user = userEvent.setup();
     view(enrollment());
 
-    await user.click(screen.getByRole("button", { name: "She went home" }));
+    await user.click(screen.getByRole("button", { name: "Take her off the string" }));
     const form = screen.getByRole("dialog");
 
     expect(within(form).queryByLabelText(/^How she left/)).toBeNull();
@@ -753,19 +753,19 @@ describe("a calf leaving the program", () => {
     render(tree());
 
     expect(screen.getByText("Her herd record says she was sold")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Take her off the program" }));
+    await user.click(screen.getByRole("button", { name: "Take her off the string" }));
     const form = screen.getByRole("dialog");
 
     // She is sold already, so the form does not send anyone to the Sales
     // screen or call it going home.
     expect(within(form).queryByRole("link", { name: "Sales screen" })).toBeNull();
     expect(within(form).queryByRole("button", { name: "She went home" })).toBeNull();
-    await user.click(within(form).getByRole("button", { name: "Take her off the program" }));
+    await user.click(within(form).getByRole("button", { name: "Take her off the string" }));
 
     expect(saved.updated).toEqual([
       { id: ENROLLMENT, patch: { active: false, endedOn: noonToday() } },
     ]);
-    expect(screen.getByText("Off the program")).toBeTruthy();
+    expect(screen.getByText("Off the string")).toBeTruthy();
   });
 
   it("does not say one of ours went home once she is sold and off the program", () => {

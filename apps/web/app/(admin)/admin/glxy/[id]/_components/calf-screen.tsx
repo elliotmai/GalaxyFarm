@@ -337,8 +337,8 @@ export function CalfScreen({
       message:
         leaving.sale !== undefined
           ? `Sold. The bill stops ${stops}.`
-          : herdSold
-            ? "Off the program"
+          : calf.ours
+            ? "Off the string"
             : `Gone home. The bill stops ${stops}.`,
       tone: "success",
     });
@@ -767,7 +767,7 @@ export function CalfScreen({
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => setEnding(true)}>
-              {calf.ours ? "She went home" : "She went home or was sold"}
+              {calf.ours ? "Take her off the string" : "She went home or was sold"}
             </Button>
           )}
         </div>
