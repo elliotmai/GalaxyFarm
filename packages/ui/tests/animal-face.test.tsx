@@ -127,7 +127,7 @@ describe("her face off her own record", () => {
         name: "Paisley",
         callName: "Philly",
         nameParts: ["callName"],
-        tagNumber: "12",
+        tagNumber: undefined,
         tagColor: "pink",
         color: "Red and white",
       },

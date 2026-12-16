@@ -185,6 +185,10 @@ export const animals = pgTable(
     name: text("name"),
     /** What the farm calls her when her owner calls her something else (0057). */
     callName: text("call_name"),
+    /** What the ear tag literally says, when that is not her number (0089). */
+    tagSays: text("tag_says"),
+    /** Registered name with herd prefix, "GLXY Cassiopeia" (0089). */
+    registeredName: text("registered_name"),
     /** Which pieces make her name; null is tag color and number (0057). */
     nameParts: text("name_parts").array(),
     /** Horned, polled or dehorned (0057). */
