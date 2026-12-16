@@ -32,6 +32,7 @@ import {
   animalsWithoutOutside,
   herdClash,
   assignmentInSlot,
+  canMoveInto,
   encodeUlid,
   isOnFarm,
   moveToZone,
@@ -97,6 +98,9 @@ import { jumpTo } from "@/lib/jump";
 import { ageLabel, flagFor, HerdRow, stripFor } from "./herd-row";
 import { PapersTable } from "./papers-table";
 import { RecordsWait } from "@/app/_components/records-wait";
+
+/** What the herd's place pickers ask `canMoveInto` about: every animal here is cattle. */
+const CATTLE = { species: "cattle" } as const;
 
 /**
  * The herd (spec §5.1, §7).
@@ -571,7 +575,7 @@ export function HerdScreen({
 
   /** Pens and pastures — everywhere an animal can live outdoors. */
   const outsideZoneOptions = zones
-    .filter((zone) => zone.active && !zone.indoor && zone.type !== "working_facility")
+    .filter((zone) => zone.active && !zone.indoor && canMoveInto(CATTLE, zone))
     .map((zone) => ({
       value: zone.id,
       label: zone.type === "off_site" ? `${zone.name} (off site)` : zone.name,
@@ -579,7 +583,7 @@ export function HerdScreen({
 
   /** Barns and stalls. Never the only place an animal is. */
   const insideZoneOptions = zones
-    .filter((zone) => zone.active && zone.indoor)
+    .filter((zone) => zone.active && zone.indoor && canMoveInto(CATTLE, zone))
     .map((zone) => ({ value: zone.id, label: zone.name }));
 
   const zoneOptions = zones

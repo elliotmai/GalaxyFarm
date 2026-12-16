@@ -372,6 +372,36 @@ describe("when a tap says it was made", () => {
 });
 
 describe("moveAnimalForKiosk", () => {
+  it("refuses a cow into a coop or the chute, and says why (Eli, 2026-12-16)", async () => {
+    await saveZone(id(2), { name: "North Trap" });
+    await saveZone(id(3), { name: "Hen House", type: "coop", indoor: true });
+    await saveZone(id(5), { name: "Tub", type: "working_facility" });
+    await saveAnimal(id(1));
+    await saveAssignment(id(4), { animalId: id(1), zoneId: id(2), periodFrom: NOW });
+
+    const later = new Date(NOW.getTime() + 60_000);
+    const coop = await moveAnimalForKiosk(
+      kioskActor(),
+      { animalId: id(1), zoneId: id(3) },
+      later,
+      db,
+    );
+    const chute = await moveAnimalForKiosk(
+      kioskActor(),
+      { animalId: id(1), zoneId: id(5) },
+      later,
+      db,
+    );
+
+    expect(coop).toEqual({ ok: false, reason: "Only poultry go in a coop." });
+    expect(chute.ok).toBe(false);
+    // Nothing moved: she is still in the trap.
+    const open = (
+      await repositoryFor<ZoneAssignment>(db, "zoneAssignments").list({ propertyId: PROPERTY })
+    ).filter((assignment) => assignment.periodTo === undefined);
+    expect(open.map((assignment) => assignment.zoneId)).toEqual([id(2)]);
+  });
+
   it("closes the open assignment and opens a new one in the target zone", async () => {
     await saveZone(id(2), { name: "North Trap" });
     await saveZone(id(3), { name: "South Trap" });

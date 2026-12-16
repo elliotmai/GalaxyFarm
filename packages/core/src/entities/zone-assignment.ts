@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audienceOf, isOnFarm, type AnimalStatus, type Species } from "./animal.js";
 import { dateRange, isOpenRange, type DateRange } from "../value-objects/date-range.js";
 import { ulidSchema, type Ulid } from "../types/ids.js";
+import type { ZoneType } from "./zone.js";
 import { baseRecordSchema, type BaseRecord } from "./record.js";
 
 /**
@@ -345,6 +346,46 @@ export function moveToZone(
  */
 export function livesInHouse(animal: { readonly species: Species }): boolean {
   return audienceOf(animal.species) === "pet";
+}
+
+/**
+ * Why an animal cannot be moved into a place, or undefined when it can
+ * (Eli, 2026-12-16).
+ *
+ * - An area holds pens and a garden area holds beds: nothing lives in either.
+ * - The tub, chute and alley hold cattle while they are worked, never as
+ *   where they are.
+ * - A coop is for poultry.
+ *
+ * Every move on the place asks this: the Log, the map, the pen board, the herd
+ * form and the weaning card, so a place one of them refuses is refused by all.
+ */
+export function moveRefusal(
+  animal: { readonly species: Species },
+  zone: { readonly type: ZoneType },
+): string | undefined {
+  switch (zone.type) {
+    case "area":
+      return "An area holds pens and pastures. Pick one of those.";
+    case "garden_area":
+      return "Animals do not live in the garden.";
+    case "working_facility":
+      return "The tub, chute and alley are for working cattle, not where they live.";
+    case "coop":
+      return animal.species === "chicken" || animal.species === "quail"
+        ? undefined
+        : "Only poultry go in a coop.";
+    default:
+      return undefined;
+  }
+}
+
+/** The places an animal may be moved into: `moveRefusal` says nothing against them. */
+export function canMoveInto(
+  animal: { readonly species: Species },
+  zone: { readonly type: ZoneType },
+): boolean {
+  return moveRefusal(animal, zone) === undefined;
 }
 
 /**

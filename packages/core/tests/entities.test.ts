@@ -302,6 +302,17 @@ describe("Animal", () => {
     expect(headCountOf({})).toBe(1);
   });
 
+  it("puts a collar on a dog only (Eli, 2026-12-16)", () => {
+    const dog = { ...valid, species: "dog" as const, name: "Blue" };
+    const cat = { ...valid, species: "cat" as const, name: "Moth" };
+
+    expect(animalSchema.safeParse({ ...dog, collarColor: "red" }).success).toBe(true);
+    expect(animalSchema.safeParse({ ...dog, collarColor: "brown" }).success).toBe(true);
+    expect(animalSchema.safeParse({ ...dog, collarColor: "plaid" }).success).toBe(false);
+    expect(animalSchema.safeParse({ ...cat, collarColor: "red" }).success).toBe(false);
+    expect(animalSchema.safeParse({ ...valid, collarColor: "red" }).success).toBe(false);
+  });
+
   it("makes a reptile say which kind it is, and nothing else carry a kind", () => {
     const gecko = { ...valid, species: "reptile" as const, name: "Mango" };
 

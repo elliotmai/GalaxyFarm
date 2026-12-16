@@ -7,6 +7,7 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 
 import {
   assignmentInSlot,
+  canMoveInto,
   conflictingAssignments,
   encodeUlid,
   livesInHouse,
@@ -85,7 +86,11 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
     () => new Set(zones.filter((zone) => zone.indoor).map((zone) => zone.id)),
     [zones],
   );
-  const live = zones.filter((zone) => zone.active);
+  // Only where every one picked may go: no areas, gardens or chute, and a
+  // coop only for poultry (Eli, 2026-12-16).
+  const live = zones.filter(
+    (zone) => zone.active && animals.every((animal) => canMoveInto(animal, zone)),
+  );
   const outdoors = live.filter((zone) => !zone.indoor);
   const indoors = live.filter((zone) => zone.indoor);
 

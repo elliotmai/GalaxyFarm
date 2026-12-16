@@ -77,6 +77,7 @@ const DOG: Animal = {
   updatedAt: new Date("2025-01-01"),
   species: "dog",
   name: "Biscuit",
+  color: "black and tan",
   sex: "male",
   dob: new Date("2021-04-01"),
   dobIsEstimate: false,
@@ -558,5 +559,23 @@ describe("recording a pet's death (decision 99)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
     expect(within(dialog).getByText(/^Record that Biscuit died on December 9\?/)).toBeTruthy();
     expect(stored.writes).toHaveLength(before);
+  });
+});
+
+describe("his face at the top of his page (Eli, 2026-12-16)", () => {
+  it("draws his coat and his collar in place of the badge", () => {
+    stored.current = { ...stored.current, animals: [{ ...DOG, collarColor: "red" }] };
+    const { container } = view();
+    const hero = container.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(hero.querySelector("[data-face] [data-collar='red']")).not.toBeNull();
+  });
+
+  it("keeps the badge for a pet with no color on file", () => {
+    const { color: _none, ...plain } = DOG;
+    stored.current = { ...stored.current, animals: [plain] };
+    const { container } = view();
+    const hero = container.querySelector("[data-animal-hero]") as HTMLElement;
+    expect(hero.querySelector("[data-face]")).toBeNull();
+    expect(hero.textContent).toContain("Dog");
   });
 });

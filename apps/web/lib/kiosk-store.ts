@@ -3,6 +3,7 @@ import {
   diff,
   encodeUlid,
   livesInHouse,
+  moveRefusal,
   moveToZone,
   openAssignments,
   softDelete,
@@ -292,6 +293,11 @@ export async function moveAnimalForKiosk(
     repositoryFor<CattleProfile>(db, "cattleProfiles").list({ propertyId: actor.propertyId }),
     repositoryFor<CalvingRecord>(db, "calvingRecords").list({ propertyId: actor.propertyId }),
   ]);
+  // The same places every move refuses (Eli, 2026-12-16).
+  const moving = animals.find((animal) => animal.id === input.animalId);
+  const refusal = moving === undefined ? undefined : moveRefusal(moving, zone);
+  if (refusal !== undefined) return refused(refusal);
+
   const party = withCalvesAtFoot([input.animalId], {
     animals,
     profiles,

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { cardMark, type MarkedAnimal, type TagColor } from "@galaxy-farm/core";
+import { cardMark, type CollarColor, type MarkedAnimal, type TagColor } from "@galaxy-farm/core";
 
 import { readableInk, relativeLuminance } from "../tokens/contrast.js";
 import { TagShape } from "./tag-shape.js";
@@ -47,6 +47,11 @@ export const TAG_SWATCH: Readonly<Record<TagColor, { readonly bg: string; readon
  * A tag's edge on a coat: a dark line inside a light one, so a tag the color
  * of the coat under it, light or dark, still has an outline.
  */
+/** A dog's collar: the tag colors, and brown for leather. */
+export const COLLAR_SWATCH: Readonly<
+  Record<CollarColor, { readonly bg: string; readonly ink: string }>
+> = { ...TAG_SWATCH, brown: { bg: "#7A4E2D", ink: "#FFFFFF" } };
+
 export const TAG_EDGE = "border-black/20 shadow-[0_0_0_1px_rgb(255_255_255/0.35)]";
 
 /**
@@ -80,6 +85,10 @@ const COAT_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["dun", "#B8A27C"],
   ["chocolate", "#553726"],
   ["brown", "#6B4A33"],
+  // Pets' words (Eli, 2026-12-16: pets need colors).
+  ["ginger", "#C27236"],
+  ["apricot", "#D9A06B"],
+  ["sable", "#6E5137"],
   // A blue roan's blue: black hair through white, not a tag's blue.
   ["blue", "#66727F"],
 ];
@@ -214,7 +223,23 @@ export function coatTone(coat: string | undefined, name: string): CoatTone {
   let bg = colors[0] ?? fallback;
   let second = colors[1] ?? WHITE;
 
-  if (/spot|speck|paint|pie[bd]|pinto|patch/.test(words)) {
+  if (/calico|tortie|tortoise/.test(words)) {
+    // A calico is white with orange and black patches; a tortie is black with orange.
+    pattern = "spots";
+    const calico = /calico/.test(words);
+    bg = colors[0] ?? (calico ? WHITE : BLACK);
+    second = colors[1] ?? "#C27236";
+  } else if (/tuxedo/.test(words)) {
+    // Black with a white chest and face.
+    pattern = "face";
+    bg = colors.find((color) => color !== WHITE) ?? BLACK;
+    second = WHITE;
+  } else if (/merle/.test(words)) {
+    // Patches of dark over a lighter coat, drawn as flecks like a roan.
+    pattern = "roan";
+    bg = colors[0] ?? "#8B8E92";
+    second = DARK_HAIR;
+  } else if (/spot|speck|paint|pie[bd]|pinto|patch/.test(words)) {
     pattern = "spots";
     // White patches on a white coat would not show.
     if (colors[1] === undefined && bg === WHITE) second = BLACK;
@@ -224,7 +249,8 @@ export function coatTone(coat: string | undefined, name: string): CoatTone {
     bg = colors[0] ?? RED;
     // White hair would not show through a white or cream coat.
     second = relativeLuminance(bg) > 0.5 ? DARK_HAIR : LIGHT_HAIR;
-  } else if (/brindle/.test(words)) {
+  } else if (/brindle|tabby|tiger/.test(words)) {
+    // A tabby's stripes are drawn as a brindle's.
     pattern = "brindle";
     bg = colors[0] ?? BRINDLE_BROWN;
     // Dark stripes would not show on a black coat.
@@ -274,13 +300,17 @@ export interface AnimalFaceProps {
    * 2026-12-11).
    */
   readonly showColor?: string | undefined;
+  /** A dog's collar, drawn as a band across the foot of his face. */
+  readonly collar?: CollarColor | undefined;
   /** True where her name is written beside the face, so a screen reader does not read it twice. */
   readonly decorative?: boolean | undefined;
   readonly size?: AnimalFaceSize;
 }
 
 /** What a face needs of an animal: how she looks and how she is called. */
-export type FaceAnimal = MarkedAnimal;
+export type FaceAnimal = MarkedAnimal & {
+  readonly collarColor?: CollarColor | undefined;
+};
 
 /**
  * Her face off her own record: her coat, and her ear tag or her name by how
@@ -297,6 +327,7 @@ export function faceOf(animal: FaceAnimal | undefined, name: string): AnimalFace
     // Every list writes her name beside her face.
     decorative: true,
     ...(animal.halterColor === undefined ? {} : { showColor: animal.halterColor }),
+    ...(animal.collarColor === undefined ? {} : { collar: animal.collarColor }),
     ...(mark.by === "tag"
       ? { tag: { number: mark.number, color: mark.color } }
       : mark.name === ""
@@ -319,6 +350,7 @@ export function AnimalFace({
   tag,
   goesBy,
   showColor,
+  collar,
   decorative,
   size = "md",
 }: AnimalFaceProps) {
@@ -375,6 +407,15 @@ export function AnimalFace({
           loading="lazy"
           decoding="async"
           className="h-full w-full rounded-[inherit] object-cover"
+        />
+      )}
+      {collar === undefined ? null : (
+        // His collar: a band across the foot of the face, edged so a white one shows.
+        <span
+          aria-hidden
+          data-collar={collar}
+          className="absolute inset-x-0 bottom-[14%] h-[14%] border-y border-black/30"
+          style={{ backgroundColor: COLLAR_SWATCH[collar].bg }}
         />
       )}
       {tag === undefined ? null : (
