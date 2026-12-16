@@ -65,6 +65,8 @@ const KEEP = "";
 const NONE = "none";
 /** The "The house" row, for pets: home, out of every place. */
 const HOUSE = "house";
+/** A zone with this name stands for the house itself. */
+const HOUSE_NAME = /^(the\s+)?house$/i;
 
 export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsProps) {
   const label = useAnimalLabel(propertyId);
@@ -91,8 +93,14 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
   const live = zones.filter(
     (zone) => zone.active && animals.every((animal) => canMoveInto(animal, zone)),
   );
-  const outdoors = live.filter((zone) => !zone.indoor);
-  const indoors = live.filter((zone) => zone.indoor);
+  // Every one picked is a pet, so the house is a place to go and "Not inside" is not.
+  const pets = animals.length > 0 && animals.every(livesInHouse);
+  // A zone the household named "House" is the house: pets get it as their home
+  // row, not a second place beside it (Eli, 2026-12-16).
+  const houseZone = live.find((zone) => HOUSE_NAME.test(zone.name.trim()));
+  const places = live.filter((zone) => !(pets && zone === houseZone));
+  const outdoors = places.filter((zone) => !zone.indoor);
+  const indoors = places.filter((zone) => zone.indoor);
 
   // The one place picked: a zone id, or NONE. A move opened from a place's page
   // (`?to=`) starts on that place; one that is not a live place picks nothing.
@@ -105,8 +113,6 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
 
   const outside = outdoors.find((candidate) => candidate.id === picked);
   const inside = indoors.find((candidate) => candidate.id === picked);
-  // Every one picked is a pet, so the house is a place to go and "Not inside" is not.
-  const pets = animals.length > 0 && animals.every(livesInHouse);
   const petIds = new Set(animals.filter(livesInHouse).map((animal) => animal.id));
   const notInside = !pets && picked === NONE;
   const toHouse = pets && picked === HOUSE;
@@ -268,7 +274,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
         {pets ? (
           // A pet's home, first, and always a choice: bringing it in is one tap.
           <PlaceRow
-            name="The house"
+            name={houseZone?.name ?? "The house"}
             detail="Home"
             picked={picked === HOUSE}
             current={nowHome}
@@ -284,7 +290,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
             onPick={() => setPicked(NONE)}
           />
         )}
-        {live.map((zone) => (
+        {places.map((zone) => (
           <PlaceRow
             key={zone.id}
             name={zone.name}
