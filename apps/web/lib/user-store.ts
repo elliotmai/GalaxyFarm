@@ -3,6 +3,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import {
   accountState,
   encodeUlid,
+  INVITATION_DAYS,
   invitationExpiry,
   type AccountState,
   type Role,
@@ -259,6 +260,8 @@ export interface PendingInvitation {
   readonly id: Ulid;
   readonly name: string;
   readonly email: string;
+  /** True for a reset: the account already has a password, and keeps it until a new one is set. */
+  readonly hasPassword: boolean;
 }
 
 /**
@@ -282,7 +285,74 @@ export async function findPendingInvitation(
   if (row === undefined || !row.active) return undefined;
   if (row.inviteExpiresAt === null || row.inviteExpiresAt <= now) return undefined;
 
-  return { id: row.id as Ulid, name: row.name, email: row.email };
+  return {
+    id: row.id as Ulid,
+    name: row.name,
+    email: row.email,
+    hasPassword: row.passwordHash !== null,
+  };
+}
+
+/** How long a "forgot my password" link works. */
+export const RESET_MINUTES = 60;
+/** One link per account in this long, so the form cannot be used to flood an inbox. */
+const RESET_PAUSE_MS = 2 * 60_000;
+
+/**
+ * Start a "forgot my password" reset: a single-use link for the account's own
+ * inbox.
+ *
+ * Unlike `reinviteUser` this keeps the password. Anyone can type anyone's
+ * address into the form, so asking must not lock the real owner out: the old
+ * password works until the link is used. An account that never set one gets a
+ * fresh invitation, with an invitation's week, so asking never shortens it.
+ *
+ * Undefined for no such account, one that is deleted or switched off, and one
+ * sent a link moments ago. The caller says the same thing in every case.
+ */
+export async function startPasswordReset(
+  email: string,
+  now: Date,
+  db: Database = database(),
+): Promise<
+  | {
+      readonly token: string;
+      readonly name: string;
+      readonly email: string;
+      readonly propertyId: Ulid;
+      readonly minutes: number;
+    }
+  | undefined
+> {
+  const [row] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email.trim().toLowerCase()), isNull(users.deletedAt)))
+    .limit(1);
+  if (row === undefined || !row.active) return undefined;
+
+  const justSent =
+    row.inviteTokenHash !== null && now.getTime() - row.updatedAt.getTime() < RESET_PAUSE_MS;
+  if (justSent) return undefined;
+
+  const invitation = mintInvitation();
+  const minutes = row.passwordHash === null ? INVITATION_DAYS * 24 * 60 : RESET_MINUTES;
+  await db
+    .update(users)
+    .set({
+      inviteTokenHash: invitation.tokenHash,
+      inviteExpiresAt: new Date(now.getTime() + minutes * 60_000),
+      updatedAt: now,
+    })
+    .where(eq(users.id, row.id));
+
+  return {
+    token: invitation.token,
+    name: row.name,
+    email: row.email,
+    propertyId: row.propertyId as Ulid,
+    minutes,
+  };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { LANDING_DEFAULTS, type LandingText } from "@galaxy-farm/core";
 import { buttonClass } from "@galaxy-farm/ui";
+import { CheckCircle, Circle } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 
 import { SiteHeader } from "@/app/(public)/_components/public-shell";
@@ -13,52 +14,34 @@ import { SiteHeader } from "@/app/(public)/_components/public-shell";
  * a barn at night, and a stranger's first impression of the place should be
  * daylight.
  *
- * **The admin way in is deliberately quiet.** It is a small link in the footer,
- * not a button in the header. Nothing about it is hidden — hiding it would be
- * security theater, since `/admin` is gated by the middleware whether or not
- * anything links to it (§4.3) — but a customer reading about the farm should
- * not be offered a staff door as one of two equal choices at the top of the
- * page. The person who needs it knows it is there.
+ * **One call to action and one sign-in** (audit I4, I5). "Ask about breeding or
+ * boarding" goes straight to sign-up, and "Sign in" in the header is for the
+ * farm and for customers alike: sign-in sends each to their own side.
  *
  * Every claim here is deliberately about the operation rather than about
  * results. There are no client calves yet, and a landing page quoting a record
  * this farm has not set would be the one thing on it that a buyer could catch.
  */
 
-const OFFERINGS = [
+/** The two things a customer comes for, breeding first: it is what most ask about. */
+const SERVICES = [
+  {
+    title: "Breeding by A.I.",
+    detail:
+      "Bring your cows for a breeding group. The farm puts in the CIDRs, gives the Lutalyse, watches for heat and breeds each cow as she comes in. You can do the CIDRs and shots yourself, or have them bred at your place.",
+  },
   {
     title: "Show calf boarding",
     detail:
-      "Daily feeding to a plan you can see, weights on a schedule, and a photo record of how the calf is coming along.",
-  },
-  {
-    title: "Halter breaking and daily work",
-    detail:
-      "Rinsed, tied, worked, and handled every day, with the week's work written down rather than remembered.",
-  },
-  {
-    title: "Registered genetics",
-    detail:
-      "Maine-Anjou, Chianina and Shorthorn breeding, with papers and pedigrees kept alongside every animal.",
+      "Fed every day to a plan you can see, weighed on a schedule, and rinsed, tied and worked, with the week's work and photos written down.",
   },
 ];
 
-const HOW_IT_WORKS = [
-  {
-    step: "1",
-    title: "Tell us about the calf",
-    detail: "Age, sex, breed, and where it is in its program.",
-  },
-  {
-    step: "2",
-    title: "We agree the plan",
-    detail: "Feed, handling, and what you want the calf ready for.",
-  },
-  {
-    step: "3",
-    title: "You watch it happen",
-    detail: "Your own portal: weights, feed, photos, and what was done each day.",
-  },
+/** The portal's own request steps (decision 60), drawn as a customer sees them part way. */
+const TRACKER = [
+  { label: "Asked", done: true },
+  { label: "Farm got in touch", done: true },
+  { label: "Added to a group", done: false },
 ];
 
 export function Landing({
@@ -87,51 +70,60 @@ export function Landing({
               : `${businessName} is our show calf boarding and daily care program.`}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link href="/book" className={buttonClass("primary")}>
-              Ask about boarding
-            </Link>
-            {/* To sign-in rather than to /account: the farm's owner and a
-                calf's owner both press this, and sign-in sends each to their
-                own surface. Pointing at /account landed the farm's owner on a
-                customer page that does not exist yet. */}
-            <Link href="/login" className={buttonClass("secondary")}>
-              Owner sign in
+            <Link href="/signup" className={buttonClass("primary")}>
+              Ask about breeding or boarding
             </Link>
           </div>
         </section>
 
         <section className="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-6">
-          <ul className="grid gap-4 md:grid-cols-3">
-            {OFFERINGS.map((offering) => (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {SERVICES.map((service) => (
               <li
-                key={offering.title}
+                key={service.title}
                 className="flex flex-col gap-2 rounded-density border border-rule bg-panel p-5"
               >
-                <h2 className="text-xl text-ink">{offering.title}</h2>
-                <p className="text-muted">{offering.detail}</p>
+                <h2 className="text-xl text-ink">{service.title}</h2>
+                <p className="text-muted">{service.detail}</p>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-12 sm:px-6">
-          <h2 className="text-ink">How it works</h2>
-          <ol className="grid gap-5 md:grid-cols-3">
-            {HOW_IT_WORKS.map((entry) => (
-              <li key={entry.step} className="flex gap-3">
-                <span
-                  aria-hidden
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action font-heading text-lg font-semibold text-action-ink"
-                >
-                  {entry.step}
-                </span>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-ink">{entry.title}</h3>
-                  <p className="text-muted">{entry.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        <section className="mx-auto grid w-full max-w-5xl gap-5 px-4 pb-12 sm:px-6 md:grid-cols-2 md:items-center">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-ink">You see where things stand</h2>
+            <p className="max-w-prose text-muted">
+              Ask from your account and you see the farm&apos;s answer there. Once your cattle are
+              here, each CIDR, shot, breeding and preg check shows up on the day it is done.
+            </p>
+          </div>
+          {/* A picture of the portal's tracker, not a control: nothing here is pressed. */}
+          <div
+            role="img"
+            aria-label="What you see in your account: asked, the farm got in touch, and next, added to a group."
+            className="rounded-density border border-rule bg-panel p-5"
+          >
+            <p className="font-semibold text-ink">Breeding, 12 head</p>
+            <ul className="mt-3 flex flex-col gap-2" aria-hidden>
+              {TRACKER.map((step) => {
+                const Glyph = step.done ? CheckCircle : Circle;
+                return (
+                  <li
+                    key={step.label}
+                    className={`flex items-center gap-2 text-sm ${step.done ? "font-semibold text-ink" : "text-muted"}`}
+                  >
+                    <Glyph
+                      size={20}
+                      weight={step.done ? "fill" : "regular"}
+                      className={step.done ? "shrink-0 text-ok" : "shrink-0"}
+                    />
+                    {step.label}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </section>
 
         {/*
@@ -155,29 +147,8 @@ export function Landing({
       </main>
 
       <footer className="border-t border-rule bg-panel">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 text-sm text-muted sm:px-6">
-          <span>
-            {farmName} · {landing.location} ·{" "}
-            <Link
-              href="/book"
-              className="inline-flex min-h-target items-center underline underline-offset-2 hover:text-ink"
-            >
-              Get in touch
-            </Link>
-          </span>
-          {/*
-            The staff door. Small, in the footer, and last — where a site puts
-            the thing that is not for the person reading it. Not hidden: the
-            middleware gates `/admin` whether or not anything links to it
-            (§4.3), so concealing the link would buy nothing and cost the
-            person who actually needs it a typed URL every morning.
-          */}
-          <Link
-            href="/admin"
-            className="inline-flex min-h-target items-center underline underline-offset-2 hover:text-ink"
-          >
-            Farm login
-          </Link>
+        <div className="mx-auto w-full max-w-5xl px-4 py-4 text-sm text-muted sm:px-6">
+          {farmName}, {landing.location}
         </div>
       </footer>
     </div>

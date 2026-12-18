@@ -437,12 +437,14 @@ Route: `/admin/supplies`. Builds in Phase 2.
 
 ```
 /                               landing (public, later)
-/book                           asking about breeding or boarding: points at sign-up and sign-in
+/book                           an old address: sends to /signup
 /signup                         a customer makes their own account; it sees no cattle until the
                                 farm links it to an owner on /admin/requests
 /login
-/invite/[token]                 set a first password from a single-use invitation; public by
-                                necessity, since the account cannot be signed in to yet
+/login/forgot                   ask for a link to choose a new password; says the same thing
+                                whether or not the address has an account
+/invite/[token]                 set a password from a single-use link, an invitation or a reset;
+                                public by necessity, since the account cannot be signed in to yet
 /offline                        what the service worker serves for a document this device has
                                 never loaded and cannot fetch (§3); precached, so it needs no
                                 session and no data
@@ -919,3 +921,4 @@ The point of expressing §4.1 and §4.5 as *executable* checks rather than prose
 
 110. **Delete for good syncs** (§4.5; Trash defect in the 2026-12-05 test results; Eli, 2026-12-13). "Delete for good" in Trash removes the record on the device at once and queues a purge. The server removes the row and its per-field write times, keeps the append-only change log, and writes a note in `sync_purges`; every device pulls those notes, paged and cursored like any table, and drops the record from its own store. Only a record still in Trash can be purged, so a restore made on another device first wins and the purge is refused. An edit queued on a phone before the purge is accepted and dropped, so it cannot bring the record back. A purge sent twice is accepted. Migration 0083. A photo deleted for good also loses its file in storage; the server only deletes a file whose key belongs to this farm and to that photo, and a file that will not delete is logged, not reported.
 111. **A pull waits ten seconds for writes to settle** (§4.2; Eli, 2026-12-13). A write takes its `updatedAt` before it commits, so two writes close together can commit in the other order. A device that pulled the later one first would move its cursor past the earlier one and never receive it. The server pull leaves out rows less than ten seconds old, and does not hand a device the "nothing changed" stamp until the last write behind it is that old. Changes reach other devices up to ten seconds later than before.
+112. **Forgot your password, and straight in after choosing one** (§4.3; audit A12, I2, I5, I6, F5; 2026-12-18). The sign-in page links to `/login/forgot`. It emails the account a single-use link to `/invite/[token]`, the page an invitation already uses: the token is random, only its hash is stored, and it lasts an hour. Asking does not change the password, because anyone can type anyone's address: the old one works until a new one is set. An account that never chose a password gets a fresh invitation with its week instead. The form answers the same, and takes about as long, whether or not the address has an account; one link goes out per account in two minutes and five asks are taken from one place in fifteen. The link is built from the site's configured address, never from the request's Host. With no email set up the page says to ask the farm. Setting a password from a link, and making a customer account, now signs the person in and opens their own side. Sign-up and the link page have one password box with Show, and sign-up says each mistake in a sentence under its field. The front page names breeding beside boarding, has one call to action that goes to sign-up and one Sign in, and `/book` sends to sign-up. Not built: a reset does not end sessions already signed in on other devices (sessions are stateless, §4.3), and the front page has no photograph yet.
