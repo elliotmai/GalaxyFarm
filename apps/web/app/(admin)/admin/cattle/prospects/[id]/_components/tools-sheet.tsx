@@ -154,13 +154,11 @@ export function ToolsSheet({
       tier: "elevated",
       recordName: sale.name,
       entity: "sale",
-      dependents: lots
-        .slice(0, 5)
-        .map((lot) => ({
-          entity: "Lot",
-          label: `${lot.lotNumber} ${lot.name}`,
-          effect: "deleted" as const,
-        })),
+      dependents: lots.slice(0, 5).map((lot) => ({
+        entity: "Lot",
+        label: `${lot.lotNumber} ${lot.name}`,
+        effect: "deleted" as const,
+      })),
       consequence: `All ${lots.length} lots go with it, with your ratings, notes and prices. They stay in Trash for 30 days.`,
       action: "Delete sale",
     });

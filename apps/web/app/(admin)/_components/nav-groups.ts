@@ -217,7 +217,11 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     // candidate (Eli, 2026-12-03).
     { href: "/admin/cattle/candidates", label: "To buy" },
     // Catalogs from the sales we go to: lots, picks, notes, prices.
-    { href: "/admin/cattle/prospects", label: "Sale prospects", owns: ["/admin/cattle/prospects/"] },
+    {
+      href: "/admin/cattle/prospects",
+      label: "Sale prospects",
+      owns: ["/admin/cattle/prospects/"],
+    },
     { href: "/admin/cattle/health", label: "Treatments" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
@@ -438,7 +442,9 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     { label: "Feed", views: ["/admin/cattle/feed"].map(cattleView) },
     {
       label: "Buy & sell",
-      views: ["/admin/cattle/sales", "/admin/cattle/candidates", "/admin/cattle/prospects"].map(cattleView),
+      views: ["/admin/cattle/sales", "/admin/cattle/candidates", "/admin/cattle/prospects"].map(
+        cattleView,
+      ),
     },
   ],
 };
