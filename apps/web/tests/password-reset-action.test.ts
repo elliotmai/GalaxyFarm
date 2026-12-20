@@ -8,8 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   account: undefined as
-    | { token: string; name: string; email: string; propertyId: string; minutes: number }
-    | undefined,
+    { token: string; name: string; email: string; propertyId: string; minutes: number } | undefined,
   asked: [] as string[],
   sent: [] as { to: string; subject: string; body: string }[],
   email: true,
@@ -19,7 +18,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/headers", () => ({
   headers: async () =>
-    new Headers({ "x-forwarded-for": state.ip, host: "evil.example", "x-forwarded-host": "evil.example" }),
+    new Headers({
+      "x-forwarded-for": state.ip,
+      host: "evil.example",
+      "x-forwarded-host": "evil.example",
+    }),
 }));
 vi.mock("@/lib/user-store", () => ({
   startPasswordReset: async (email: string) => {
@@ -30,7 +33,8 @@ vi.mock("@/lib/user-store", () => ({
 }));
 vi.mock("@/lib/farm-name", () => ({ farmName: async () => "Test Farm" }));
 vi.mock("@/lib/notifier", () => ({
-  emailConfig: () => (state.email ? { ok: true } : { ok: false, reason: "RESEND_API_KEY is not set" }),
+  emailConfig: () =>
+    state.email ? { ok: true } : { ok: false, reason: "RESEND_API_KEY is not set" },
   emailNotifier: () =>
     state.email
       ? {
