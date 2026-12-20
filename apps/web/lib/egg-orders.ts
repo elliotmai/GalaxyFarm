@@ -43,9 +43,7 @@ export function eggCountLabel(halfDozens: number): string {
 }
 
 /** Trim and clean what a person typed, or say what is wrong with it. */
-export function checkEggOrder(
-  input: EggOrderInput,
-):
+export function checkEggOrder(input: EggOrderInput):
   | {
       readonly ok: true;
       readonly value: Required<Omit<EggOrderInput, "comments">> & { comments: string };
