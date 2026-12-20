@@ -796,11 +796,23 @@ export function BreedingTab({
     return null;
   }
 
+  const unchecked = hers.filter((record) => record.pregCheck?.result === undefined).length;
+
   return (
     <div className="flex flex-col gap-density">
       <Section
         title="Services"
-        description={hers.length === 0 ? undefined : `${hers.length} recorded`}
+        // Said once here, not as a pill on every row (audit C18).
+        description={
+          hers.length === 0
+            ? undefined
+            : facts(
+                `${hers.length} recorded`,
+                unchecked === hers.length
+                  ? "none preg-checked"
+                  : unchecked > 0 && `${unchecked} not preg-checked`,
+              )
+        }
         actions={<ActionLink href="/admin/cattle/breeding">Breeding screen</ActionLink>}
       >
         {hers.length === 0 ? (
@@ -829,9 +841,7 @@ export function BreedingTab({
                     ),
                   )}
                   chip={
-                    result === undefined ? (
-                      <Pill tone="neutral">Not checked</Pill>
-                    ) : (
+                    result === undefined ? undefined : (
                       <Pill tone={CHECK_TONE[result] ?? "neutral"}>{capitalize(result)}</Pill>
                     )
                   }

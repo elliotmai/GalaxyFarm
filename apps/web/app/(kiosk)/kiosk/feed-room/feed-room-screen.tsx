@@ -240,7 +240,7 @@ export function FeedRoomScreen({ propertyId }: { readonly propertyId: Ulid }) {
                                 <span key={group.name} className="flex flex-col gap-0.5">
                                   <span className="text-base font-semibold text-muted">
                                     {group.name}
-                                    {group.head > 1 ? ` · ${group.head} head` : ""}
+                                    {group.head > 1 ? ` · ${group.head} ${group.noun}` : ""}
                                   </span>
                                   {group.lines.map((line, index) => (
                                     <span key={index} className="text-lg text-ink">

@@ -189,6 +189,38 @@ describe("the animals list", () => {
     expect(notPlaced?.entries.map((entry) => entry.id)).toEqual([COW.id]);
   });
 
+  it("groups by whose, ours first, and leaves Boarding off a customer's row (audit B9)", () => {
+    const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C09" as Ulid;
+    const THEIRS = {
+      ...COW,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5D09",
+      tagNumber: "40",
+      ownerId: OWNER,
+      status: "boarding",
+    } as unknown as Animal;
+    const all = animalEntries({
+      animals: [COW, THEIRS],
+      flocks: [],
+      adjustments: [],
+      zones: ZONES as never,
+      assignments: [
+        inTrap,
+        { ...inTrap, id: "01ARZ3NDEKTSV4RRFFQ69G5M09", animalId: THEIRS.id },
+      ] as never,
+      health: [],
+      breedings: [],
+      calvings: [],
+      label: labelerFor([]),
+      owners: new Map([[OWNER, "Ada Example"]]),
+      now: new Date("2026-12-15"),
+    });
+
+    expect(all.find((entry) => entry.id === THEIRS.id)?.flag).toBeUndefined();
+    const sections = groupEntries(all, "owner");
+    expect(sections.map((section) => section.label)).toEqual(["Ours", "Ada Example"]);
+    expect(sections[1]?.entries.map((entry) => entry.id)).toEqual([THEIRS.id]);
+  });
+
   it("filters the house to pets at home, and Not placed outside to livestock", () => {
     const house = filterEntries(entries(), { ...NO_VIEW, where: "house" });
     expect(house.map((entry) => entry.id)).toEqual([CAT.id]);

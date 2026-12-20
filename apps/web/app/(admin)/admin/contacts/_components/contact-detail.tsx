@@ -218,7 +218,10 @@ export function ContactDetail({
                     <li key={`${phone.label}-${phone.number}`}>
                       {/* A box with no number in it ("n/a") is read, not dialed. */}
                       {isDialable(phone.number) ? (
-                        <a className="text-action underline" href={phoneHref("tel", phone.number)}>
+                        <a
+                          className="inline-flex min-h-target items-center text-action underline"
+                          href={phoneHref("tel", phone.number)}
+                        >
                           {formatPhone(phone.number)}
                         </a>
                       ) : (

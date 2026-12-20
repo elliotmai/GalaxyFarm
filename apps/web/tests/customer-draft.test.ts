@@ -66,7 +66,7 @@ describe("customer drafts", () => {
       waiting: false,
     });
     expect(breeding.body).toContain("Breeding, about 3 head.");
-    expect(breeding.body).toContain("Service: They do CIDRs.");
+    expect(breeding.body).toContain("Service: You put the CIDRs in yourself.");
     expect(breeding.body).toContain("Next, we will confirm the dates and the group with you");
     const boarding = askReplyDraft({
       ownerName: "Sam Lee",

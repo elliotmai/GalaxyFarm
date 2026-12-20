@@ -156,9 +156,14 @@ export function AnimalsScreen({
   // One clock for the render, so a class or a due date cannot flip mid-list.
   const now = useMemo(() => new Date(), []);
 
+  const owners = useMemo(
+    () => new Map(contacts.map((contact) => [contact.id, contact.name] as const)),
+    [contacts],
+  );
   const entries = useMemo(
     () =>
       animalEntries({
+        owners,
         animals,
         flocks,
         adjustments,
@@ -184,6 +189,7 @@ export function AnimalsScreen({
       eggLogs,
       gestationDays,
       label,
+      owners,
       now,
     ],
   );

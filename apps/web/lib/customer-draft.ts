@@ -5,11 +5,22 @@
  */
 
 import {
-  GROUP_SERVICE_LABELS,
   type GroupService,
   SERVICE_LABELS,
   type ServiceKind,
 } from "@/lib/service-requests";
+
+/**
+ * The service as the farm says it to the customer: "you" is them and "we" is
+ * the farm. The staff screens' own labels say "They do CIDRs", which in a
+ * note to the customer points at nobody (audit H3).
+ */
+const SERVICE_TO_CUSTOMER: Readonly<Record<GroupService, string>> = {
+  full: "We do everything here",
+  own_cidr: "You put the CIDRs in yourself",
+  own_cidr_lutalyse: "You do the CIDRs and Lutalyse yourself",
+  on_site: "We breed them at your place",
+};
 
 export interface CustomerDraftText {
   readonly subject: string;
@@ -118,7 +129,7 @@ export function askReplyDraft(input: {
     ownerName: input.ownerName,
     asked: `${SERVICE_LABELS[input.kind]}, about ${input.headCount} head`,
     startsOn: input.startsOn,
-    service: input.kind === "breeding" ? GROUP_SERVICE_LABELS[input.service ?? "full"] : undefined,
+    service: input.kind === "breeding" ? SERVICE_TO_CUSTOMER[input.service ?? "full"] : undefined,
     nextStep: input.waiting ? undefined : "Next, we will confirm the dates and the group with you",
   });
 }

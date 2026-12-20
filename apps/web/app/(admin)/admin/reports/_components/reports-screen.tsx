@@ -291,7 +291,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
   return (
     <PageBody>
       <PageHeader
-        title="Reports"
+        title="Money"
         subtitle={`${formatDate(range.from)} – ${formatDate(range.to)} · ${daysBetween(range)} days`}
       />
 
@@ -347,7 +347,7 @@ export function ReportsScreen({ propertyId }: { readonly propertyId: Ulid }) {
           label="Herd net"
           value={formatMoney(pnl.rollup.net)}
           tone={pnl.rollup.net.cents < 0 ? "danger" : "calm"}
-          hint="Sales minus costs, cattle bought included"
+          hint="Our herd only: sales minus costs, cattle bought included"
           emphasis
         />
         <Tile

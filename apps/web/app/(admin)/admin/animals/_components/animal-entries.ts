@@ -101,6 +101,8 @@ export interface AnimalEntry {
   readonly outside: Place | undefined;
   /** The barn or stall it is in tonight, if any. Optional, always. */
   readonly inside: Place | undefined;
+  /** Whose she is, when she is not ours: the owner's name, for "Group by whose". */
+  readonly owner?: string | undefined;
   /** For the Sex filter. A flock has none. */
   readonly sex: string | undefined;
   /** The record's status — active, sold, dead… — or a flock's active/retired. */
@@ -183,6 +185,8 @@ export interface EntryInputs {
   readonly defaultGestationDays?: number;
   /** Names an animal the way every cattle list does (decision 68). */
   readonly label: AnimalLabel;
+  /** Owners by contact id, for grouping the list under each. Optional. */
+  readonly owners?: ReadonlyMap<Ulid, string>;
   readonly now: Date;
 }
 
@@ -331,6 +335,11 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       due: dueByAnimal.get(animal.id),
       now,
     });
+    // A customer's cow already goes by her owner's name, so "Boarding" on
+    // every one of their rows says it a second time (audit B9).
+    if (flag?.kind === "pill" && flag.label === "Boarding" && animal.ownerId !== undefined) {
+      flag = undefined;
+    }
     if (flag === undefined && careOverdue.has(animal.id)) {
       flag = { kind: "pill", tone: "danger", label: "Care overdue" };
     }
@@ -355,6 +364,10 @@ export function animalEntries(input: EntryInputs): AnimalEntry[] {
       haystack: [animal.name, animal.tagNumber, line].filter(Boolean).join(" ").toLowerCase(),
       outside: outside === undefined ? undefined : { id: outside.id, name: outside.name },
       inside: inside === undefined ? undefined : { id: inside.id, name: inside.name },
+      owner:
+        animal.ownerId === undefined
+          ? undefined
+          : (input.owners?.get(animal.ownerId) ?? "A customer"),
       sex: animal.sex,
       status: animal.status,
       kind: what,
@@ -438,11 +451,12 @@ export interface EntryView {
   readonly groupBy: GroupBy;
 }
 
-export const GROUP_BYS = ["", "where", "kind", "sex", "status"] as const;
+export const GROUP_BYS = ["", "owner", "where", "kind", "sex", "status"] as const;
 export type GroupBy = (typeof GROUP_BYS)[number];
 
 export const GROUP_BY_LABELS: Readonly<Record<GroupBy, string>> = {
   "": "No grouping",
+  owner: "Whose",
   where: "Where",
   kind: "Class",
   sex: "Sex",
@@ -540,8 +554,13 @@ export function groupEntries(
   if (by === "") return [{ label: "", entries }];
 
   const LAST = "￿";
+  // Sorts ahead of any name, as LAST sorts after: what is ours leads, then each
+  // owner. A control character would not do it: the collation skips those.
+  const FIRST = "\uFFFE";
   const labelOf = (entry: AnimalEntry): string => {
     switch (by) {
+      case "owner":
+        return entry.owner ?? `${FIRST}Ours`;
       case "where":
         // A pet is in one place, inside or out, and with none it is in the house.
         if (PET_GROUPS.has(entry.group)) {
@@ -570,5 +589,8 @@ export function groupEntries(
   }
   return [...sections.entries()]
     .sort(([left], [right]) => left.localeCompare(right, undefined, { numeric: true }))
-    .map(([label, held]) => ({ label: label.replace(LAST, ""), entries: held }));
+    .map(([label, held]) => ({
+      label: label.replace(LAST, "").replace(FIRST, ""),
+      entries: held,
+    }));
 }

@@ -798,7 +798,7 @@ function AddHealth({
           onChange={(event) => setWithdrawal(event.target.value)}
         />
         <TextInput
-          label="Administered by"
+          label="Given by"
           value={by}
           onChange={(event) => setBy(event.target.value)}
         />

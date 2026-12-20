@@ -294,7 +294,32 @@ export function JobList({
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   /** Finished jobs are one line until somebody asks to see them. */
   const [shown, setShown] = useState(false);
+  /**
+   * The chore ticked last, and where it stood in the list. It keeps that place,
+   * struck through, until another is ticked or the focus leaves the list: the
+   * box under the finger or the cursor is still the one that was pressed, so a
+   * second press unticks it (audit J6). Without this the row jumped into the
+   * folded "done" line and the keyboard lost its place.
+   */
+  const [held, setHeld] = useState<{ readonly id: string; readonly at: number }>();
   if (open.length === 0 && done.length === 0) return null;
+
+  const kept = held === undefined ? undefined : done.find((entry) => entry.id === held.id);
+  const listed =
+    kept === undefined || held === undefined
+      ? open
+      : [...open.slice(0, held.at), kept, ...open.slice(held.at)];
+  const folded = kept === undefined ? done : done.filter((entry) => entry !== kept);
+
+  const press = (entry: ChoreEntry) => {
+    // Not `disabled` while it saves: a disabled box drops the focus it holds.
+    if (busy === entry.id) return;
+    if (entry.completedAt === undefined) {
+      // Her place among the open ones: that is where she is put back once she is done.
+      setHeld({ id: entry.id, at: Math.max(0, open.indexOf(entry)) });
+    }
+    void tick(entry);
+  };
 
   const toggleOpen = (id: string) =>
     setOpened((current) => {
@@ -359,8 +384,8 @@ export function JobList({
                   className="peer sr-only"
                   aria-label={entry.title}
                   checked={isDone}
-                  disabled={busy === entry.id}
-                  onChange={() => void tick(entry)}
+                  aria-busy={busy === entry.id}
+                  onChange={() => press(entry)}
                 />
                 <span aria-hidden className={tickBoxClass(isDone)}>
                   {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}
@@ -381,8 +406,8 @@ export function JobList({
                 type="checkbox"
                 className="peer sr-only"
                 checked={isDone}
-                disabled={busy === entry.id}
-                onChange={() => void tick(entry)}
+                aria-busy={busy === entry.id}
+                onChange={() => press(entry)}
               />
               <span aria-hidden className={tickBoxClass(isDone)}>
                 {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}
@@ -426,13 +451,21 @@ export function JobList({
       className="-my-2 inline-flex min-h-target items-center gap-1.5 py-2 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
     >
       <Check aria-hidden size={14} weight="bold" />
-      <span>{done.length} done</span>
+      <span>{folded.length} done</span>
       <span className="font-medium underline underline-offset-2">{shown ? "Hide" : "Show"}</span>
     </button>
   );
 
   return (
-    <section aria-labelledby={id} data-place={id} className="flex min-w-0 flex-col gap-2">
+    <section
+      aria-labelledby={id}
+      data-place={id}
+      className="flex min-w-0 flex-col gap-2"
+      // Once the focus is somewhere else, the ticked row goes to the done line.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHeld(undefined);
+      }}
+    >
       <div className="flex min-h-7 items-baseline justify-between gap-3">
         <Heading
           id={id}
@@ -443,7 +476,9 @@ export function JobList({
           {title}
         </Heading>
         {open.length === 0 ? (
-          fold
+          folded.length === 0 ? null : (
+            fold
+          )
         ) : (
           <span
             className={`shrink-0 text-sm [font-variant-numeric:tabular-nums] ${
@@ -455,15 +490,15 @@ export function JobList({
         )}
       </div>
 
-      {open.length === 0 ? null : (
+      {listed.length === 0 ? null : (
         <ul className={`${rows} ${tone === "late" ? "border-danger" : "border-rule"}`}>
-          {open.map(row)}
+          {listed.map(row)}
         </ul>
       )}
-      {open.length === 0 || done.length === 0 ? null : <div>{fold}</div>}
-      {done.length === 0 ? null : (
+      {open.length === 0 || folded.length === 0 ? null : <div>{fold}</div>}
+      {folded.length === 0 ? null : (
         <ul id={`${id}-done`} hidden={!shown} className={`${rows} border-rule`}>
-          {done.map(row)}
+          {folded.map(row)}
         </ul>
       )}
     </section>
