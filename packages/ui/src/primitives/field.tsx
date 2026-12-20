@@ -1,10 +1,11 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
+  SyntheticEvent,
   TextareaHTMLAttributes,
 } from "react";
 
@@ -46,10 +47,124 @@ export interface FieldIds {
   readonly invalid: boolean;
 }
 
+type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** A date as people say it, when the box holds one; otherwise as it was written. */
+function plain(control: Control, value: string): string {
+  if (control.type !== "date") return value;
+  const day = new Date(`${value}T00:00`);
+  return Number.isNaN(day.getTime())
+    ? value
+    : day.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+/**
+ * What to do about a control the browser has refused, in a sentence.
+ *
+ * It stands in for the browser's own bubble ("Please fill out this field"),
+ * which is worded by the browser, is gone in a few seconds and names no fix
+ * (audit C13).
+ */
+function fixFor(control: Control): string {
+  const { validity } = control;
+  const dated = control.type === "date" || control.type === "time";
+  if (validity.valueMissing) {
+    if (control.type === "checkbox") return "Tick this to go on.";
+    return control instanceof HTMLSelectElement ? "Choose one." : "Fill this in.";
+  }
+  if (validity.typeMismatch && control.type === "email") {
+    return "Enter an email address, like name@example.com.";
+  }
+  if (validity.typeMismatch && control.type === "url") {
+    return "Enter a web address, like https://example.com.";
+  }
+  if (validity.badInput) return dated ? "Enter a date." : "Enter a number.";
+  const min = control.getAttribute("min");
+  const max = control.getAttribute("max");
+  if (validity.rangeUnderflow && min !== null) {
+    return dated ? `Pick ${plain(control, min)} or later.` : `Enter ${min} or more.`;
+  }
+  if (validity.rangeOverflow && max !== null) {
+    return dated ? `Pick ${plain(control, max)} or earlier.` : `Enter ${max} or less.`;
+  }
+  if (validity.stepMismatch) {
+    const step = control.getAttribute("step") ?? "1";
+    return step === "1" ? "Enter a whole number." : `Enter a number in steps of ${step}.`;
+  }
+  if (validity.tooShort) {
+    return `Use at least ${control.getAttribute("minlength") ?? ""} characters.`;
+  }
+  if (validity.tooLong) {
+    return `Use ${control.getAttribute("maxlength") ?? ""} characters or fewer.`;
+  }
+  // A pattern's own `title` is the form's wording for it; a custom message is too.
+  return control.title || control.validationMessage || "Check this and try again.";
+}
+
+function isControl(target: EventTarget): target is Control {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLSelectElement ||
+    target instanceof HTMLTextAreaElement
+  );
+}
+
+/**
+ * The one way a form reports a mistake the browser caught (audit C13): the
+ * sentence goes under the field, and the first field that failed takes the
+ * focus. The browser's bubble is refused, which also takes away the focus move
+ * it made, so that is done here.
+ *
+ * The handlers go on the field's wrapper, in the capture phase: `invalid` does
+ * not bubble, and a control's own `onInvalid` and `onChange` stay the caller's.
+ */
+function useBrowserRefusal() {
+  const [refusal, setRefusal] = useState<string>();
+  const wrapper = useRef<HTMLDivElement>(null);
+  /** Take the sentence away once everything in the field would pass. */
+  const settle = () => {
+    if (refusal === undefined) return;
+    const controls = wrapper.current?.querySelectorAll<Control>("input, select, textarea");
+    if (Array.from(controls ?? []).every((control) => control.validity.valid)) {
+      setRefusal(undefined);
+    }
+  };
+  // After every draw, not only on a change: a value the form sets itself (a pick
+  // from a list) raises no change event on the box.
+  useEffect(settle);
+  return {
+    refusal,
+    handlers: {
+      ref: wrapper,
+      onInvalidCapture: (event: SyntheticEvent) => {
+        const control = event.target;
+        if (!isControl(control)) return;
+        event.preventDefault();
+        setRefusal(fixFor(control));
+        const first = Array.from(control.form?.elements ?? []).find(
+          (other) => isControl(other) && other.willValidate && !other.validity.valid,
+        );
+        if (first !== control) return;
+        // A field folded away ("More about her") cannot take the focus until it is shown.
+        for (
+          let fold = control.closest<HTMLDetailsElement>("details:not([open])");
+          fold !== null;
+          fold = fold.parentElement?.closest<HTMLDetailsElement>("details:not([open])") ?? null
+        ) {
+          fold.open = true;
+        }
+        control.focus();
+      },
+      // A box the form does not hold the value of draws nothing when it changes.
+      onChangeCapture: settle,
+    },
+  };
+}
+
 export function Field({
   label,
   hint,
-  error,
+  error: given,
   required = false,
   hideLabel = false,
   children,
@@ -58,13 +173,19 @@ export function Field({
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const { refusal, handlers } = useBrowserRefusal();
+  // The form's own word on the field comes first; the browser's refusal fills in.
+  const error = given ?? refusal;
 
   // The error supersedes the hint rather than stacking with it: a field
   // showing both makes the reader work out which one is current.
   const describedBy = error !== undefined ? errorId : hint !== undefined ? hintId : undefined;
 
   return (
-    <div className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}>
+    <div
+      className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}
+      {...handlers}
+    >
       <label htmlFor={id} className={hideLabel ? "sr-only" : "text-density font-medium text-ink"}>
         {label}
         {required ? (
@@ -122,6 +243,12 @@ export function TextInput({
   className,
   ...rest
 }: TextInputProps) {
+  // A box that asks for the decimal keypad takes decimals. Left to the browser a
+  // number box steps by 1, and refuses a 2.5 ml dose or a 72.5 lb calf.
+  const step =
+    rest.type === "number" && rest.inputMode === "decimal" && rest.step === undefined
+      ? { step: "any" }
+      : {};
   return (
     <Field
       label={label}
@@ -140,6 +267,7 @@ export function TextInput({
           className={[CONTROL_CLASS, borderFor(invalid), numeric ? "gf-numeric" : ""]
             .filter(Boolean)
             .join(" ")}
+          {...step}
           {...rest}
         />
       )}
@@ -263,14 +391,19 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
  * barn does not tolerate a 16px hit area, and the density tokens set the row's
  * height the same way they set every other control's.
  */
-export function Checkbox({ label, hint, error, className, ...rest }: CheckboxProps) {
+export function Checkbox({ label, hint, error: given, className, ...rest }: CheckboxProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const { refusal, handlers } = useBrowserRefusal();
+  const error = given ?? refusal;
   const describedBy = error !== undefined ? errorId : hint !== undefined ? hintId : undefined;
 
   return (
-    <div className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}>
+    <div
+      className={["flex flex-col gap-1", className ?? ""].filter(Boolean).join(" ")}
+      {...handlers}
+    >
       {/*
         The whole bordered row is the target, and it is 44px tall on its own:
         the box is drawn at 24px inside it, so the thing a thumb lands on is

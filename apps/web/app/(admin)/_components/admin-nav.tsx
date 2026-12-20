@@ -145,7 +145,11 @@ export function AdminNav({
             className={`${up === undefined ? "flex" : "hidden md:flex"} min-h-target min-w-0 items-center gap-2 font-heading text-lg font-bold text-ink`}
           >
             <Logomark size="small" decorative />
-            <span className="truncate">{name}</span>
+            {/* On a phone the name is spelled out on Today alone: on a room page it
+                was cut to "Flying D…", so the mark stands for it there (audit C1). */}
+            <span className={pathname === "/admin" ? "truncate" : "truncate max-md:sr-only"}>
+              {name}
+            </span>
           </Link>
         </div>
         {/* On a phone the sync state sits in the bar as a dot only: the bar has

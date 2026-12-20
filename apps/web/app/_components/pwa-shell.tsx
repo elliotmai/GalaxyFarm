@@ -1,10 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@galaxy-farm/ui";
 
 import {
+  installOfferBelongs,
   installOfferIsDue,
   isRunningInstalled,
   readDismissal,
@@ -248,6 +250,7 @@ function StaleSaveBar({ onReload }: { readonly onReload: () => void }) {
  */
 function InstallBar() {
   const [prompt, setPrompt] = useState<InstallPromptEvent | undefined>();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (isRunningInstalled(window)) return;
@@ -271,7 +274,9 @@ function InstallBar() {
     };
   }, []);
 
-  if (prompt === undefined) return null;
+  // The prompt is held from whichever page it arrived on, and offered on the
+  // surface's front page alone.
+  if (prompt === undefined || !installOfferBelongs(pathname)) return null;
 
   // In the page's flow, not floating over it: the offer sits after the page
   // content rather than on top of the rows and buttons people are using.

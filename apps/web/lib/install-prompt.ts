@@ -93,6 +93,17 @@ export function recordDismissal(store: DismissalStore | undefined, now: Date): v
   }
 }
 
+/**
+ * The pages that carry the offer: each surface's own front page, and no other.
+ * It used to end every page, 148 px that made a nearly empty one scroll (audit C2).
+ */
+const OFFERED_ON: ReadonlySet<string> = new Set(["/admin", "/account", "/sitter", "/breeder"]);
+
+/** Whether this is a page the install offer is shown on. */
+export function installOfferBelongs(pathname: string | null): boolean {
+  return pathname !== null && OFFERED_ON.has(pathname);
+}
+
 /** Whether enough time has passed since the last "not now" to ask again. */
 export function installOfferIsDue(dismissedAt: Date | undefined, now: Date): boolean {
   if (dismissedAt === undefined) return true;
