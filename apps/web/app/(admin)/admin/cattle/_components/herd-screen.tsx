@@ -2,6 +2,7 @@
 
 import { humanizeValidationMessage } from "@/lib/validation-message";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -568,6 +569,7 @@ export function HerdScreen({
 
   const confirmDelete = useConfirmDelete();
   const { show } = useToast();
+  const router = useRouter();
 
   const [editing, setEditing] = useState<Animal | undefined>();
   const [draft, setDraft] = useState<Draft | undefined>();
@@ -766,7 +768,16 @@ export function HerdScreen({
       if (draft.insideZoneId !== "") await placeIn(member.animalId, draft.insideZoneId as Ulid);
     }
 
-    show({ message: editing === undefined ? "Animal added" : "Animal saved", tone: "success" });
+    show(
+      editing === undefined
+        ? {
+            message: "Animal added",
+            tone: "success",
+            // The way to her page, while it is still known which one she is (audit B17).
+            action: { label: "Open", onAct: () => router.push(`/admin/cattle/${animalId}`) },
+          }
+        : { message: "Animal saved", tone: "success" },
+    );
     setDraft(undefined);
     setEditing(undefined);
   }
@@ -976,6 +987,18 @@ export function HerdScreen({
     { key: "", label: "All", count: undefined as number | undefined },
     ...counts.map((entry) => ({ key: entry.cattleClass, label: entry.label, count: entry.count })),
   ];
+
+  /** The name box of the add and edit sheet. Where it goes depends on whose she is. */
+  const nameField =
+    draft === undefined ? null : (
+      <TextInput
+        label="Name"
+        value={draft.name}
+        error={errors["name"]}
+        hint="What you call it. A tag number is enough on its own."
+        onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+      />
+    );
 
   if (loading) return <RecordsWait label="Loading the herd…" />;
 
@@ -1399,8 +1422,9 @@ export function HerdScreen({
             <fieldset className="flex flex-col gap-density">
               <legend className="gf-label mb-1">Who she is</legend>
               <div className="flex flex-col gap-density sm:grid sm:grid-cols-2">
-                {/* The tag first: it is what is written on the animal, and the
-                thing somebody standing at the chute is reading off her ear. */}
+                {/* Our own go by name, so the name leads; a customer's cow is
+                known by the tag on her ear, so there the tag leads (audit B17). */}
+                {draft.ownerId === "" ? nameField : null}
                 <TextInput
                   label="Tag number"
                   numeric
@@ -1428,13 +1452,7 @@ export function HerdScreen({
                   errors={errors}
                   onChange={(identity) => setDraft({ ...draft, identity })}
                 />
-                <TextInput
-                  label="Name"
-                  value={draft.name}
-                  error={errors["name"]}
-                  hint="What you call it. A tag number is enough on its own."
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
+                {draft.ownerId === "" ? null : nameField}
                 <Select
                   label="Sex"
                   options={SEX_OPTIONS}

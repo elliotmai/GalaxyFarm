@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Ulid } from "@galaxy-farm/core";
@@ -30,6 +30,7 @@ vi.mock("@/lib/local/mutations", () => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/cattle",
+  useRouter: () => ({ push: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -57,6 +58,16 @@ describe("the herd's add link", () => {
 
     expect(screen.getByRole("dialog", { name: "Add animal" })).toBeTruthy();
     expect(window.location.search).toBe("");
+  });
+
+  it("asks for our own animal's name before her tag (audit B17)", () => {
+    window.history.replaceState(null, "", "/admin/cattle?add=1");
+    view();
+
+    const form = within(screen.getByRole("dialog", { name: "Add animal" }));
+    const name = form.getByRole("textbox", { name: "Name" });
+    const tag = form.getByRole("textbox", { name: "Tag number" });
+    expect(name.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("stays closed without it", () => {
