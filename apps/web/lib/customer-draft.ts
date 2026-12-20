@@ -4,11 +4,7 @@
  * the mail app (or copied) for him to send. Pure: the screen gives the facts.
  */
 
-import {
-  type GroupService,
-  SERVICE_LABELS,
-  type ServiceKind,
-} from "@/lib/service-requests";
+import { type GroupService, SERVICE_LABELS, type ServiceKind } from "@/lib/service-requests";
 
 /**
  * The service as the farm says it to the customer: "you" is them and "we" is

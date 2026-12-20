@@ -20,7 +20,8 @@ export function ResultRows({
   readonly rows: readonly SearchRow[];
   readonly onPick: (row: SearchRow) => void;
   /** The element id of a row and whether the arrow keys are on it. */
-  readonly option?: ((row: SearchRow) => { readonly id: string; readonly selected: boolean }) | undefined;
+  readonly option?:
+    ((row: SearchRow) => { readonly id: string; readonly selected: boolean }) | undefined;
 }) {
   const frame =
     "flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule";

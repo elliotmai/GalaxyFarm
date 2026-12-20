@@ -108,11 +108,7 @@ export function SyncStatus({
 }
 
 /** What the panel says first: the state, in a sentence a person can act on. */
-function headline(
-  state: ReturnType<typeof useSync>,
-  waiting: number,
-  setAside: number,
-): string {
+function headline(state: ReturnType<typeof useSync>, waiting: number, setAside: number): string {
   if (setAside > 0) {
     return "Some changes were refused by the farm and set aside. They are still on this device.";
   }
@@ -235,46 +231,51 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
           ))}
         </dl>
 
-        {([["Not sent", setAside], ["Waiting to send", waiting]] as const).map(([heading, list]) =>
+        {(
+          [
+            ["Not sent", setAside],
+            ["Waiting to send", waiting],
+          ] as const
+        ).map(([heading, list]) =>
           list.length === 0 ? null : (
-          <section key={heading} aria-label={heading} className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-ink">{heading}</h3>
-            <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
-              {list.slice(0, 30).map((item) => (
-                <li key={item.id} className="flex flex-col gap-0.5 px-3 py-2">
-                  <span className="flex flex-wrap items-center gap-2 text-sm text-ink">
-                    <span className="font-medium">
-                      {item.what}
-                      {item.name === undefined ? "" : ` · ${item.name}`}
+            <section key={heading} aria-label={heading} className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold text-ink">{heading}</h3>
+              <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
+                {list.slice(0, 30).map((item) => (
+                  <li key={item.id} className="flex flex-col gap-0.5 px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-2 text-sm text-ink">
+                      <span className="font-medium">
+                        {item.what}
+                        {item.name === undefined ? "" : ` · ${item.name}`}
+                      </span>
+                      {item.stuck ? <StatusChip kind="danger" label="Set aside" /> : null}
                     </span>
-                    {item.stuck ? <StatusChip kind="danger" label="Set aside" /> : null}
-                  </span>
-                  <span className="text-xs text-muted">
-                    {item.how} · {ago(item.queuedAt, now)}
-                    {/* A reason only for what the farm refused: on an item merely
+                    <span className="text-xs text-muted">
+                      {item.how} · {ago(item.queuedAt, now)}
+                      {/* A reason only for what the farm refused: on an item merely
                         waiting for signal it is "Failed to fetch", which says
                         nothing the Connection line has not. */}
-                    {item.stuck && item.reason !== undefined ? ` · ${item.reason}` : ""}
-                  </span>
-                  {item.stuck || item.reason !== undefined ? (
-                    <div className="pt-1">
-                      <Button
-                        disabled={busy || syncing}
-                        onClick={() => void tryAgain(item)}
-                        aria-label={`Try again: ${item.what}${item.name === undefined ? "" : ` ${item.name}`}`}
-                      >
-                        Try again
-                      </Button>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            {list.length > 30 ? (
-              <p className="text-xs text-muted">and {list.length - 30} more</p>
-            ) : null}
-          </section>
-          )
+                      {item.stuck && item.reason !== undefined ? ` · ${item.reason}` : ""}
+                    </span>
+                    {item.stuck || item.reason !== undefined ? (
+                      <div className="pt-1">
+                        <Button
+                          disabled={busy || syncing}
+                          onClick={() => void tryAgain(item)}
+                          aria-label={`Try again: ${item.what}${item.name === undefined ? "" : ` ${item.name}`}`}
+                        >
+                          Try again
+                        </Button>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {list.length > 30 ? (
+                <p className="text-xs text-muted">and {list.length - 30} more</p>
+              ) : null}
+            </section>
+          ),
         )}
 
         <p className="text-xs text-muted">This device: {deviceId().slice(-8)}</p>
