@@ -89,12 +89,16 @@ const COAT_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["ginger", "#C27236"],
   ["apricot", "#D9A06B"],
   ["sable", "#6E5137"],
+  // A seal point cat: the near-black brown of a seal.
+  ["seal", "#3B2C26"],
   // A blue roan's blue: black hair through white, not a tag's blue.
   ["blue", "#66727F"],
 ];
 
 const WHITE = "#E8E2D4";
 const BLACK = "#2E2A27";
+const CREAM_POINT = "#EADFC8";
+const SEAL = "#3B2C26";
 const RED = "#8E4A32";
 const BRINDLE_BROWN = "#7A5A3C";
 // Hair of the other shade through a coat: light through a dark one, dark through a light one.
@@ -141,9 +145,9 @@ function coatColors(words: string): string[] {
  * How a coat is drawn. `solid` is one color. `two` is a second color across a
  * corner ("red and white"). `face` is a white face on a colored body ("black
  * baldie", "red, white face"). `roan` is white hair through the coat, `brindle`
- * dark stripes over it, `spots` patches of a second color.
+ * dark stripes over it, `spots` patches of a second color, `points` a cream body with dark ears and feet (a seal or blue point cat).
  */
-export type CoatPattern = "solid" | "two" | "face" | "roan" | "brindle" | "spots";
+export type CoatPattern = "solid" | "two" | "face" | "roan" | "brindle" | "spots" | "points";
 
 /** What to spread into a `style`: the ground color, and the marks over it when the coat is mixed. */
 export interface CoatStyle {
@@ -192,6 +196,16 @@ function coatMarks(pattern: CoatPattern, second: string): Omit<CoatStyle, "backg
           patch(second, "12% 86%", "28% 24%"),
         ].join(", "),
       };
+    case "points":
+      // Ears at the top, inside the round tile, feet at the bottom, the middle left cream for the letter.
+      return {
+        backgroundImage: [
+          patch(second, "20% 4%", "24% 26%"),
+          patch(second, "80% 4%", "24% 26%"),
+          patch(second, "24% 98%", "22% 22%"),
+          patch(second, "76% 98%", "22% 22%"),
+        ].join(", "),
+      };
     case "brindle":
       return {
         backgroundImage: `repeating-linear-gradient(105deg, ${second} 0 2px, transparent 2px 7px)`,
@@ -223,7 +237,14 @@ export function coatTone(coat: string | undefined, name: string): CoatTone {
   let bg = colors[0] ?? fallback;
   let second = colors[1] ?? WHITE;
 
-  if (/calico|tortie|tortoise/.test(words)) {
+  if (/\bpoint|\bseal/.test(words)) {
+    // A pointed cat: cream body, dark face, ears, feet and tail. "Seal point" is
+    // near-black brown, "blue point" gray, "chocolate point" brown; bare "seal" or
+    // "point" means seal.
+    pattern = "points";
+    bg = CREAM_POINT;
+    second = colors[0] ?? SEAL;
+  } else if (/calico|tortie|tortoise/.test(words)) {
     // A calico is white with orange and black patches; a tortie is black with orange.
     pattern = "spots";
     const calico = /calico/.test(words);

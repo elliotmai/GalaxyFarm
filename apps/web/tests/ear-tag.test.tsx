@@ -48,23 +48,32 @@ describe("an ear tag tile (decision 80)", () => {
     expect(coat.style.backgroundImage).toContain("linear-gradient");
   });
 
-  it("shows her name, not her tag, when she goes by a name", () => {
+  it("shows what the tag says, not the name we call her", () => {
     render(
       <EarTag
         animal={{
-          name: "Paisley",
+          name: undefined,
           callName: "Philly",
           nameParts: ["callName"],
-          tagNumber: "12",
-          tagColor: "pink",
-          color: "Red",
+          tagNumber: "Paisley",
+          tagColor: "green",
+          color: "Black",
         }}
       />,
     );
-    // A paper tag: a pink one would say her tag is how she is known.
-    expect(tagOf("Philly")).not.toBeNull();
-    expect(tagColor("Philly")).toBe("");
-    expect(screen.queryByText("12")).toBeNull();
+    expect(tagColor("Paisley")).toBe(TAG_SWATCH.green.bg);
+    expect(screen.queryByText("Philly")).toBeNull();
+  });
+
+  it("draws the tag-says text over her number and her name", () => {
+    render(
+      <EarTag
+        animal={{ name: "Cassiopeia", tagNumber: "601P", tagSays: "Cass", tagColor: "yellow" }}
+      />,
+    );
+    expect(tagColor("Cass")).toBe(TAG_SWATCH.yellow.bg);
+    expect(screen.queryByText("601P")).toBeNull();
+    expect(screen.queryByText("Cassiopeia")).toBeNull();
   });
 
   it("keeps our own named cow's tag on the tile", () => {
@@ -134,16 +143,15 @@ describe("a tag in a list row", () => {
     expect(container.querySelector("[data-coat]")?.getAttribute("data-coat")).toBe("face");
   });
 
-  it("is her letter when she goes by a name", () => {
+  it("is her letter when she goes by a name and has no tag text", () => {
     render(
       <RowTag
-        animal={{ name: "Paisley", nameParts: ["name"], tagNumber: "12", tagColor: "pink" }}
+        animal={{ name: "Paisley", nameParts: ["name"], tagNumber: undefined, tagColor: "pink" }}
       />,
     );
     // A tag is in her ear, so her letter is on a paper tag.
     expect(tagOf("P")).not.toBeNull();
     expect(tagColor("P")).toBe("");
-    expect(screen.queryByText("12")).toBeNull();
   });
 
   it("is a dash for one with no tag and no name", () => {

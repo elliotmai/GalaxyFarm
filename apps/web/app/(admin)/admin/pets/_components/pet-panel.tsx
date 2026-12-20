@@ -669,7 +669,7 @@ export function PetEditor({
               className="min-w-0 flex-1"
               label="Color"
               required
-              hint="Black and white, orange tabby, brindle, calico."
+              hint="Black and white, orange tabby, seal point, calico."
               value={draft.color}
               error={errors["color"]}
               onChange={(event) => {

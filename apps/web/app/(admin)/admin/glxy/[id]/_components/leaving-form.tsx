@@ -150,8 +150,12 @@ export function LeavingForm({
 
   return (
     <Modal
-      title={`${label} is leaving the program`}
-      description="Her bill stops on the day she left, that day included. You can put her back on if this was a mistake."
+      title={ours ? `Take ${label} off the string` : `${label} is leaving the program`}
+      description={
+        ours
+          ? "She stays on the farm. Her barn days stop on the day she came off. You can put her back on if this was a mistake."
+          : "Her bill stops on the day she left, that day included. You can put her back on if this was a mistake."
+      }
       onClose={onClose}
       footer={
         <div className="flex justify-end gap-2">
@@ -159,7 +163,7 @@ export function LeavingForm({
             Cancel
           </Button>
           <Button variant="primary" onClick={() => void save()} busy={busy}>
-            {sold ? "Save the sale" : herdSold ? "Take her off the program" : "She went home"}
+            {sold ? "Save the sale" : ours ? "Take her off the string" : "She went home"}
           </Button>
         </div>
       }
@@ -189,7 +193,7 @@ export function LeavingForm({
           />
         )}
         <TextInput
-          label={sold ? "Day she was sold" : "Day she left"}
+          label={sold ? "Day she was sold" : ours ? "Day she came off" : "Day she left"}
           type="date"
           value={day}
           onChange={(event) => setDay(event.target.value)}

@@ -127,7 +127,7 @@ describe("her face off her own record", () => {
         name: "Paisley",
         callName: "Philly",
         nameParts: ["callName"],
-        tagNumber: "12",
+        tagNumber: undefined,
         tagColor: "pink",
         color: "Red and white",
       },
@@ -211,6 +211,10 @@ describe("coat and tag tones", () => {
     "blue merle",
     "ginger",
     "sable",
+    "seal point",
+    "seal",
+    "blue point",
+    "chocolate point",
     "", // no coat on file, so a hashed fallback
     "something the farm invented",
   ];
@@ -221,6 +225,15 @@ describe("coat and tag tones", () => {
       expect(contrastRatio(tone.ink, tone.bg)).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  it("draws a seal point as a cream body with dark points", () => {
+    const tone = coatTone("seal point", "Miso");
+    expect(tone.pattern).toBe("points");
+    expect(tone.bg).toBe("#EADFC8");
+    expect(tone.style.backgroundImage).toContain("#3B2C26");
+    expect(tone.known).toBe(true);
+    expect(coatTone("blue point", "Miso").style.backgroundImage).toContain("#66727F");
+  });
 
   it("reads at AA on every fallback tone", () => {
     const seen = new Set<string>();

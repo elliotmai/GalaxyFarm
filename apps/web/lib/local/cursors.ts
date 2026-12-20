@@ -206,3 +206,50 @@ export async function verifyCursors(
   }
   return kept;
 }
+
+/**
+ * `verifyCursors`, but a read that fails is tried again before it counts.
+ *
+ * iOS opens a page's IndexedDB slowly after the app has been put away, and the
+ * first read can fail with a connection error that the second one does not.
+ * Taking that first failure as "this device holds nothing" threw every cursor
+ * away, and the open pulled the whole farm again: tens of requests and the
+ * full herd history on every open from the home screen.
+ *
+ * `read` must throw when the store cannot be read, and say `false` only when it
+ * could and the record was not there. After the last attempt the stored cursors
+ * are kept as they were: a store that stays unreadable cannot take a pull's
+ * records either, so nothing moves the cursors past what it holds.
+ */
+export async function verifyCursorsWithRetry(
+  cursors: CursorSet,
+  read: CursorCheckStore,
+  options: {
+    readonly delaysMs?: readonly number[];
+    readonly wait?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<CursorSet> {
+  const delays = options.delaysMs ?? [400, 1500, 4000];
+  const wait = options.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const kept: Record<string, Cursor> = {};
+  let unreadable = false;
+
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    unreadable = false;
+    for (const key of Object.keys(kept)) delete kept[key];
+    await Promise.all(
+      Object.entries(cursors).map(async ([entity, cursor]) => {
+        if (cursor === undefined) return;
+        try {
+          if (await read.has(entity, cursor.lastId)) kept[entity] = cursor;
+        } catch {
+          unreadable = true;
+        }
+      }),
+    );
+    if (!unreadable) return kept;
+    const delay = delays[attempt];
+    if (delay !== undefined) await wait(delay);
+  }
+  return cursors;
+}

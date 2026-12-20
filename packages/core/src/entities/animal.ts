@@ -209,6 +209,19 @@ export interface Animal extends BaseRecord {
    */
   readonly callName?: string | undefined;
   /**
+   * What is written on her ear tag, word for word, when that is not her
+   * number or what we call her: the tag says Cass, her name is Cassiopeia
+   * (Eli, 2026-12-16). The ear-tag drawing always shows this (else the tag
+   * number) and never a name; titles never use it.
+   */
+  readonly tagSays?: string | undefined;
+  /**
+   * Her registered name with its herd prefix, "GLXY Cassiopeia". With a tag
+   * number (her ID, "601P") it is her title: "GLXY Cassiopeia 601P". Commercial
+   * cattle have none and are titled by name alone.
+   */
+  readonly registeredName?: string | undefined;
+  /**
    * Which pieces make her name in lists and records, in `NAME_PARTS` order.
    * Blank is the default: tag color and number for a customer's animal.
    */
@@ -294,6 +307,8 @@ export const animalSchema = baseRecordSchema
     kind: z.string().max(40).optional(),
     name: z.string().max(80).optional(),
     callName: z.string().trim().min(1).max(80).optional(),
+    tagSays: z.string().trim().min(1).max(40).optional(),
+    registeredName: z.string().trim().min(1).max(120).optional(),
     nameParts: z.array(z.enum(NAME_PARTS)).max(NAME_PARTS.length).optional(),
     horns: z.enum(HORNS).optional(),
     tagNumber: z.string().max(40).optional(),
@@ -366,6 +381,7 @@ export const animalSchema = baseRecordSchema
       animal.name !== undefined ||
       animal.callName !== undefined ||
       animal.tagNumber !== undefined ||
+      animal.tagSays !== undefined ||
       animal.color !== undefined,
     {
       message: "An animal needs a name, a tag number or her color to be findable",
@@ -437,19 +453,23 @@ export function isOnFarm(animal: Pick<Animal, "status">): boolean {
  * How an animal is named in a list: "Andromeda 6001A" — name, a space, then
  * tag (Eli, 2026-12-01). Either alone when that is all it has.
  */
-export function displayName(animal: Pick<Animal, "name" | "tagNumber">): string {
+export function displayName(
+  animal: Pick<Animal, "name" | "tagNumber"> & Partial<Pick<Animal, "registeredName">>,
+): string {
   return displayNameOr(animal, "Unnamed");
 }
 
 /** `displayName`, with the words to use when it has neither name nor tag. */
 export function displayNameOr(
-  animal: Pick<Animal, "name" | "tagNumber">,
+  animal: Pick<Animal, "name" | "tagNumber"> & Partial<Pick<Animal, "registeredName">>,
   fallback: string,
 ): string {
-  if (animal.name !== undefined && animal.tagNumber !== undefined) {
-    return `${animal.name} ${animal.tagNumber}`;
+  // A registered animal's title is her registered name and ID: "GLXY Cassiopeia 601P".
+  const title = animal.registeredName?.trim() || animal.name;
+  if (title !== undefined && animal.tagNumber !== undefined) {
+    return `${title} ${animal.tagNumber}`;
   }
-  return animal.name ?? animal.tagNumber ?? fallback;
+  return title ?? animal.tagNumber ?? fallback;
 }
 
 /**
@@ -480,7 +500,18 @@ export interface OwnerNames {
 /** What an animal is called and marked by, whoever owns her. */
 export type MarkedAnimal = Pick<Animal, "name" | "tagNumber" | "tagColor"> &
   Partial<
-    Pick<Animal, "color" | "marks" | "callName" | "nameParts" | "horns" | "breed" | "halterColor">
+    Pick<
+      Animal,
+      | "color"
+      | "marks"
+      | "callName"
+      | "nameParts"
+      | "horns"
+      | "breed"
+      | "halterColor"
+      | "tagSays"
+      | "registeredName"
+    >
   >;
 
 export type NamedAnimal = MarkedAnimal & Pick<Animal, "ownership">;
@@ -595,26 +626,22 @@ const TAG_PARTS: readonly NamePart[] = ["tagColor", "tagNumber"];
 const OWNER_PARTS: readonly NamePart[] = ["ownerFirst", "ownerLast"];
 
 /**
- * What her card is marked with (decision 80): her ear tag, in its color with
- * its number, when she is called by her tag, and her name when she is called
- * by a name.
- *
- * She goes by her tag unless pieces were picked for her that leave the tag
- * out: "Philly", "Butch's Longhorn". So a customer's "Green 75" shows her tag,
- * and so does our own "Andromeda 6001A", whose name leads the line beside it
- * (decision 65). One with no tag number has only a name to go by. The name is
+ * What her card is marked with (decision 80, changed 2026-12-16): her ear tag,
+ * in its color, with exactly what is written on it (`tagSays`, else her tag
+ * number), whatever she is called. "Paisley" shows on the tag of the cow we
+ * call Philly. One with no tag text has only a name to go by, and that name is
  * hers alone, without her owner's or her tag's: it is what the card's letter
  * is taken from, so "Philly Green tag" with no number on file is "Philly".
  */
 export function cardMark(animal: MarkedAnimal): CardMark {
-  const number = clean(animal.tagNumber);
+  // The tag shows what is written on it, whatever she is called (Eli,
+  // 2026-12-16): "Paisley" on the tag of the cow we call Philly.
+  const number = clean(animal.tagSays) || clean(animal.tagNumber);
   // Whose she is says nothing of her: "Butch's" alone is no pick, as in `ownedName`.
   const hers = (normalNameParts(animal.nameParts) ?? []).filter(
     (part) => !OWNER_PARTS.includes(part),
   );
-  const picked = composeName(animal, hers, undefined);
-  const saysTag = picked === "" || hers.some((part) => TAG_PARTS.includes(part));
-  if (number !== "" && saysTag) return { by: "tag", number, color: animal.tagColor };
+  if (number !== "") return { by: "tag", number, color: animal.tagColor };
   const named = composeName(
     animal,
     hers.filter((part) => !TAG_PARTS.includes(part)),
@@ -634,6 +661,7 @@ export function taggedOf(animal: Animal): TaggedAnimal {
   return {
     name: animal.name,
     callName: animal.callName,
+    tagSays: animal.tagSays,
     nameParts: animal.nameParts,
     tagNumber: animal.tagNumber,
     tagColor: animal.tagColor,

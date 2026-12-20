@@ -7,6 +7,7 @@ import {
   saveCaughtUp,
   saveCursors,
   verifyCursors,
+  verifyCursorsWithRetry,
 } from "../lib/local/cursors.js";
 
 /**
@@ -239,5 +240,46 @@ describe("cursors when the storage is full", () => {
 
     expect(data.has("galaxy-farm:cursors")).toBe(true);
     expect([...data.keys()].some((key) => key.startsWith("gf:open-snapshot:"))).toBe(false);
+  });
+});
+
+describe("verifyCursorsWithRetry", () => {
+  const noWait = { wait: async () => undefined };
+
+  it("keeps every cursor when the first read fails and the second works", async () => {
+    let calls = 0;
+    const kept = await verifyCursorsWithRetry(
+      CURSORS,
+      {
+        has: async () => {
+          calls += 1;
+          if (calls === 1) throw new Error("Connection to Indexed Database server lost");
+          return true;
+        },
+      },
+      noWait,
+    );
+
+    expect(Object.keys(kept)).toEqual(["animals"]);
+  });
+
+  it("still drops a cursor whose record is not on the device", async () => {
+    const kept = await verifyCursorsWithRetry(CURSORS, { has: async () => false }, noWait);
+
+    expect(kept).toEqual({});
+  });
+
+  it("keeps the stored cursors when the store never becomes readable", async () => {
+    const kept = await verifyCursorsWithRetry(
+      CURSORS,
+      {
+        has: async () => {
+          throw new Error("unreadable");
+        },
+      },
+      noWait,
+    );
+
+    expect(kept).toBe(CURSORS);
   });
 });

@@ -84,6 +84,8 @@ export const PLACE_WORDS: Readonly<Record<AnimalStatus, string>> = {
 
 interface Draft {
   tagNumber: string;
+  tagSays: string;
+  registeredName: string;
   tagColor: TagColor | undefined;
   secondTag: string;
   secondTagColor: TagColor | undefined;
@@ -101,6 +103,8 @@ interface Draft {
 function draftOf(animal: Animal | undefined, client: boolean): Draft {
   return {
     tagNumber: animal?.tagNumber ?? "",
+    tagSays: animal?.tagSays ?? "",
+    registeredName: animal?.registeredName ?? "",
     tagColor: animal?.tagColor,
     secondTag: animal?.secondTag ?? "",
     secondTagColor: animal?.secondTagColor,
@@ -223,6 +227,10 @@ export function AnimalEditor({
     const fields = {
       ...identity,
       tagNumber,
+      // Said even when empty too, so clearing them clears them.
+      tagSays: draft.tagSays.trim() === "" ? undefined : draft.tagSays.trim(),
+      registeredName:
+        client || draft.registeredName.trim() === "" ? undefined : draft.registeredName.trim(),
       // Said even when empty, so taking a tag or its color off clears it. A
       // blank tag keeps its color: "the Haney blue tag cow" (Eli, 2026-12-03).
       tagColor: draft.tagColor,
@@ -339,6 +347,26 @@ export function AnimalEditor({
           onChange={(value) => set("tagColor", value)}
         />
       </div>
+      <div className="grid grid-cols-2 items-start gap-density max-sm:grid-cols-1">
+        <TextInput
+          label="Tag says"
+          autoComplete="off"
+          value={draft.tagSays}
+          error={errors["tagSays"]}
+          hint="Only when the tag is not just her number: Cass, Paisley. The tag is drawn exactly like this."
+          onChange={(event) => set("tagSays", event.target.value)}
+        />
+        {client ? null : (
+          <TextInput
+            label="Registered name"
+            autoComplete="off"
+            value={draft.registeredName}
+            error={errors["registeredName"]}
+            hint="With the herd prefix, if she is registered: GLXY Cassiopeia. Her tag number is her ID."
+            onChange={(event) => set("registeredName", event.target.value)}
+          />
+        )}
+      </div>
       <SecondTag
         value={draft.secondTag}
         color={draft.secondTagColor}
@@ -445,6 +473,7 @@ export function AnimalEditor({
             name: draft.name.trim() === "" ? undefined : draft.name,
             callName: draft.callName.trim() === "" ? undefined : draft.callName,
             tagNumber: draft.tagNumber.trim() === "" ? undefined : draft.tagNumber,
+            tagSays: draft.tagSays.trim() === "" ? undefined : draft.tagSays,
             tagColor: draft.tagColor,
             color: draft.identity.color.trim() === "" ? undefined : draft.identity.color,
             marks: draft.identity.marks.trim() === "" ? undefined : draft.identity.marks,
