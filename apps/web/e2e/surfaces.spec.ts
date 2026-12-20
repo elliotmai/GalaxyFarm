@@ -397,22 +397,21 @@ test.describe("the landing page", () => {
     // The heading is about the farm, not about the app.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The customer-facing calls to action are the prominent ones.
-    await expect(page.getByRole("link", { name: /ask about boarding/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /ask about breeding or boarding/i })).toBeVisible();
 
-    // The admin link exists and lives in the footer, not the header — visible
-    // to whoever needs it, and not one of two equal choices at the top of the
-    // page for somebody reading about the farm.
-    const staffDoor = page.locator("footer").getByRole("link", { name: /farm login/i });
+    // The way in for staff is the header's quiet "Sign in", beside the farm
+    // name, not a second big button in the page for somebody reading about
+    // the farm. It goes through /login/continue so a signed-in owner lands home.
+    const staffDoor = page.locator("header").getByRole("link", { name: /sign in/i });
     await expect(staffDoor).toBeVisible();
-    await expect(staffDoor).toHaveAttribute("href", "/admin");
-    await expect(page.locator("header").getByRole("link", { name: /farm login/i })).toHaveCount(0);
+    await expect(staffDoor).toHaveAttribute("href", "/login/continue");
   });
 
   test("the staff door leads to the admin surface, through the gate", async ({ page }) => {
     await page.goto("/");
     await page
-      .locator("footer")
-      .getByRole("link", { name: /farm login/i })
+      .locator("header")
+      .getByRole("link", { name: /sign in/i })
       .click();
 
     // Signed out, so §4.3 sends them to sign in first — and back to /admin
