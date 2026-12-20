@@ -1,0 +1,95 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { can } from "@galaxy-farm/core";
+
+import { currentActor } from "@/lib/auth";
+import {
+  EGG_ORDER_STATUSES,
+  editEggOrder,
+  placeEggOrder,
+  setEggOrderStatus,
+  type EggOrderStatus,
+} from "@/lib/egg-order-store";
+
+/** Typing in, changing and closing egg orders. Every input is checked here. */
+
+type Outcome = { readonly ok: true } | { readonly ok: false; readonly error: string };
+
+const NOT_ALLOWED: Outcome = { ok: false, error: "Only the farm's owner or members can do this." };
+
+async function allowed() {
+  const actor = await currentActor();
+  const now = new Date();
+  return actor !== undefined && can(actor, "records.write", now) ? actor : undefined;
+}
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+export async function addEggOrder(input: {
+  readonly name: string;
+  readonly city: string;
+  readonly halfDozens: number;
+  readonly comments?: string | undefined;
+}): Promise<Outcome> {
+  const actor = await allowed();
+  if (actor === undefined) return NOT_ALLOWED;
+  const result = await placeEggOrder(
+    {
+      name: text(input.name),
+      city: text(input.city),
+      halfDozens: Number(input.halfDozens),
+      comments: text(input.comments),
+    },
+    "manual",
+    new Date(),
+    actor.propertyId,
+  );
+  if (!result.ok) return { ok: false, error: result.error ?? "That order was not saved." };
+  revalidatePath("/admin/chickens/orders");
+  return { ok: true };
+}
+
+export async function changeEggOrder(
+  id: string,
+  input: {
+    readonly name: string;
+    readonly city: string;
+    readonly halfDozens: number;
+    readonly comments?: string | undefined;
+  },
+): Promise<Outcome> {
+  const actor = await allowed();
+  if (actor === undefined) return NOT_ALLOWED;
+  const result = await editEggOrder(
+    actor.propertyId,
+    text(id),
+    {
+      name: text(input.name),
+      city: text(input.city),
+      halfDozens: Number(input.halfDozens),
+      comments: text(input.comments),
+    },
+    new Date(),
+  );
+  if (result.ok) revalidatePath("/admin/chickens/orders");
+  return result;
+}
+
+export async function moveEggOrder(id: string, status: string): Promise<Outcome> {
+  const actor = await allowed();
+  if (actor === undefined) return NOT_ALLOWED;
+  if (!(EGG_ORDER_STATUSES as readonly string[]).includes(status)) {
+    return { ok: false, error: "That is not a status." };
+  }
+  const done = await setEggOrderStatus(
+    actor.propertyId,
+    text(id),
+    status as EggOrderStatus,
+    new Date(),
+  );
+  if (!done) return { ok: false, error: "That order is gone." };
+  revalidatePath("/admin/chickens/orders");
+  return { ok: true };
+}

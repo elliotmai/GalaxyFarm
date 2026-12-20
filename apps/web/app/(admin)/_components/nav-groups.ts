@@ -243,6 +243,8 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/chickens/flock": [
     { href: "/admin/chickens/flock", label: "All flocks" },
     { href: "/admin/chickens/eggs", label: "Eggs" },
+    // Who asked for eggs: the public /eggs page and orders typed in by hand.
+    { href: "/admin/chickens/orders", label: "Egg orders" },
     { href: "/admin/chickens/headcount", label: "Headcount" },
     { href: "/admin/chickens/coop", label: "Coop" },
     { href: "/admin/chickens/meat", label: "Meat birds" },

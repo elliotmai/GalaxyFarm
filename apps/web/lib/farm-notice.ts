@@ -18,6 +18,8 @@ export async function tellTheFarm(
   body: string,
   now: Date,
   db: Database = database(),
+  /** The breeder hears about customers; an egg order is none of his business. */
+  options: { readonly breeder?: boolean } = {},
 ): Promise<void> {
   try {
     const send = alertNotifier(process.env, db);
@@ -35,5 +37,5 @@ export async function tellTheFarm(
     console.error("[portal:notify]", error);
   }
   // The breeder has no account here, so his phone hears through ntfy.
-  await breederPush(subject, body);
+  if (options.breeder !== false) await breederPush(subject, body);
 }
