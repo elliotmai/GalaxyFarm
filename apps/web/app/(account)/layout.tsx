@@ -37,6 +37,13 @@ export default async function AccountLayout({ children }: { children: React.Reac
       data-theme="flying-day"
       className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col"
     >
+      {/* First thing a keyboard reaches: past the header, straight to the page. */}
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-density bg-panel px-4 py-3 font-semibold text-action focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to the page
+      </a>
       {snapshot === undefined ? null : <OpenSnapshotBoot scope={snapshot} />}
       <header data-theme="flying-iron" className="border-b border-rule bg-panel">
         <div className="mx-auto flex w-full max-w-5xl flex-col px-4 sm:px-6">
@@ -55,7 +62,11 @@ export default async function AccountLayout({ children }: { children: React.Reac
       {/* The portal's buttons confirm and toast like the farm's screens do. */}
       <ToastProvider>
         <ConfirmProvider>
-          <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6"
+          >
             <SurfaceUp />
             {children}
           </main>

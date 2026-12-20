@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -230,6 +231,9 @@ function SearchPalette({
   const input = useRef<HTMLInputElement>(null);
   const [recent] = useState<readonly RecentHit[]>(() => readRecent(deviceStorage()));
   const [departedOpen, setDepartedOpen] = useState(false);
+  // Which result the arrow keys have reached; Enter opens it.
+  const [active, setActive] = useState(0);
+  const listId = useId();
 
   // The dialog focuses itself on open so a screen reader hears its title.
   // That runs in the dialog's own effect, which React runs before this one —
@@ -458,8 +462,16 @@ function SearchPalette({
     onClose();
   };
 
-  // Somebody who has left the farm is still the answer when she is the only one found.
-  const first = sections[0]?.rows[0] ?? results.departed[0];
+  // The rows the arrow keys move through, in the order they are shown.
+  const pickable = sections.flatMap((section) => section.rows);
+  const index = Math.min(active, pickable.length - 1);
+  // The result Enter opens: the highlighted one. Somebody who has left the farm
+  // is still the answer when she is the only one found.
+  const first = pickable[index] ?? results.departed[0];
+  // The arrow keys can reach a row below the fold of the box; bring it into view.
+  useEffect(() => {
+    document.getElementById(`${listId}-${index}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [listId, index]);
 
   // "Daisy Hereford" names a cow and says nothing was done. If the search
   // finds her, that is what was meant; only when it finds nothing is the line
@@ -475,7 +487,7 @@ function SearchPalette({
   const answered = question !== undefined || draft !== undefined || asked.length > 0;
 
   return (
-    <Modal title="Ask" onClose={onClose}>
+    <Modal title="Ask" onClose={onClose} placement="top">
       <form
         role="search"
         onSubmit={(event) => {
@@ -500,8 +512,23 @@ function SearchPalette({
           type="search"
           ref={input}
           autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={pickable.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={pickable.length > 0 ? `${listId}-${index}` : undefined}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+            if (pickable.length === 0) return;
+            event.preventDefault();
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            setActive((index + step + pickable.length) % pickable.length);
+          }}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setActive(0);
+          }}
           placeholder="Ask, search, or say what happened"
           className="h-12 w-full rounded-density border-2 border-action bg-panel px-4 text-density text-ink outline-none"
         />
@@ -592,12 +619,29 @@ function SearchPalette({
         )
       ) : (
         <div className="flex flex-col gap-4">
-          {sections.map((section) => (
-            <section key={section.label} aria-label={section.label} className="flex flex-col gap-1">
-              <h3 className="gf-label">{section.label}</h3>
-              <ResultRows rows={section.rows} onPick={choose} />
-            </section>
-          ))}
+          {/* One list the arrow keys walk through; the field points at the highlighted row. */}
+          <div id={listId} role="listbox" aria-label="Results" className="flex flex-col gap-4">
+            {sections.map((section) => (
+              <div
+                key={section.label}
+                role="group"
+                aria-label={section.label}
+                className="flex flex-col gap-1"
+              >
+                <p aria-hidden="true" className="gf-label">
+                  {section.label}
+                </p>
+                <ResultRows
+                  rows={section.rows}
+                  onPick={choose}
+                  option={(row) => {
+                    const at = pickable.indexOf(row);
+                    return { id: `${listId}-${at}`, selected: at === index };
+                  }}
+                />
+              </div>
+            ))}
+          </div>
           {results.departed.length === 0 ? null : (
             <section aria-label="Departed" className="flex flex-col gap-1">
               <button

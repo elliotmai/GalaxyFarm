@@ -94,11 +94,10 @@ function weekTitle(from: Date): string {
 
   // Pinned locale: the week heading is server-rendered, and the browser's own
   // locale formats it differently from the server's (hydration error #418).
-  const start = from.toLocaleDateString(
-    "en-US",
-    sameMonth ? { day: "numeric" } : { day: "numeric", month: "short" },
-  );
-  const end = to.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+  const start = from.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  const end = sameMonth
+    ? `${to.getDate()}, ${to.getFullYear()}`
+    : to.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 
   return `${start} – ${end}`;
 }
@@ -133,8 +132,26 @@ export const MODULE_LABELS: Readonly<Record<CalendarModule, string>> = {
   business: "Business",
   chores: "Chores",
   weather: "Weather",
-  general: "Manual",
+  general: "Events",
 };
+
+/**
+ * The order a day's rows read in: business and cattle first, then the rest,
+ * then chores, and feedings last. Within one rank, the earlier row goes first.
+ */
+export function orderWithinDay(entries: readonly CalendarEntry[]): CalendarEntry[] {
+  return [...entries].sort(
+    (left, right) =>
+      dayRank(left.module) - dayRank(right.module) || left.at.getTime() - right.at.getTime(),
+  );
+}
+
+function dayRank(module: CalendarModule): number {
+  if (module === "business" || module === "cattle") return 0;
+  if (module === "chores") return 2;
+  if (module === "feed") return 3;
+  return 1;
+}
 
 /**
  * A color per module, so a month grid is readable without being read.

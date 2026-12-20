@@ -217,7 +217,7 @@ export function CattleCandidatesScreen({
           controls, so they lead, soonest first.
         */}
         {deadlines.length === 0 ? null : (
-          <Section title="Sale dates coming up" description="Within a fortnight">
+          <Section title="Sale dates coming up" description="Within two weeks">
             <ul aria-label="Sale dates coming up" className={LIST}>
               {deadlines.map(({ candidate }) => {
                 const detail = detailOf(candidate);

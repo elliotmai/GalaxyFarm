@@ -250,7 +250,7 @@ export function PetHealthPanel({
       */}
       {due.length === 0 ? (
         <p className="rounded-density bg-calm/15 px-4 py-3 text-sm text-calm">
-          Nothing due in the next fortnight.
+          Nothing due in the next two weeks.
         </p>
       ) : (
         <section aria-labelledby="pets-coming-up" className="flex flex-col gap-2.5">

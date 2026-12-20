@@ -227,8 +227,10 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
     <ToastContext.Provider value={api}>
       {children}
       <div
-        // Polite: a toast is a confirmation, not an interruption. The one
-        // exception is a failure, which is announced by role="alert" below.
+        // The one polite region, and it is always here, which is what makes a
+        // screen reader say what lands in it. A confirmation inside carries no
+        // role of its own, or it would be read out twice (audit C14). The one
+        // exception is a failure, which interrupts: role="alert" below.
         aria-live="polite"
         ref={stack}
         aria-label="Notifications"
@@ -250,7 +252,7 @@ export function ToastProvider({ children, setTimer, clearTimer }: ToastProviderP
           <div
             key={toast.id}
             data-toast={toast.id}
-            role={toast.tone === "danger" || toast.tone === "warning" ? "alert" : "status"}
+            {...(toast.tone === "danger" || toast.tone === "warning" ? { role: "alert" } : {})}
             className={[
               // The accent is a bar down the left rather than a colored
               // border all the way round. A fully outlined toast in five

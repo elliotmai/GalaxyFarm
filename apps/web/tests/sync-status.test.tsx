@@ -81,7 +81,20 @@ describe("the sync pill", () => {
 
     await user.click(screen.getByRole("button", { name: /Sync: Up to date/ }));
     expect(screen.getByText(/reached the farm/)).toBeTruthy();
-    expect(screen.queryByText("Changes not sent")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Waiting to send" })).toBeNull();
+  });
+
+  it("counts and lists the same queue, even when the provider count is behind", async () => {
+    const user = userEvent.setup();
+    // The provider's counter only moves after a sync run; the queue already holds a change.
+    signedIn([entry()], { pending: 0 });
+    render(<SyncStatus />);
+
+    await user.click(screen.getByRole("button", { name: /Sync: Up to date/ }));
+    await waitFor(() => expect(screen.getByText("Weight record")).toBeTruthy());
+    expect(screen.getByRole("heading", { name: "Waiting to send" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Not sent" })).toBeNull();
+    expect(screen.getByText("1", { selector: "dd" })).toBeTruthy();
   });
 
   it("is a dot on a phone bar in the failing state, named by its words, and still opens", async () => {

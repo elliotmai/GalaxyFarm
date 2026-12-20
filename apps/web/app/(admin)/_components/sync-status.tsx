@@ -108,8 +108,12 @@ export function SyncStatus({
 }
 
 /** What the panel says first: the state, in a sentence a person can act on. */
-function headline(state: ReturnType<typeof useSync>): string {
-  if (state.stuck > 0) {
+function headline(
+  state: ReturnType<typeof useSync>,
+  waiting: number,
+  setAside: number,
+): string {
+  if (setAside > 0) {
     return "Some changes were refused by the farm and set aside. They are still on this device.";
   }
   if (state.syncing) return "Talking to the farm now.";
@@ -119,7 +123,7 @@ function headline(state: ReturnType<typeof useSync>): string {
   if (state.offline) {
     return "No connection. Everything you do is kept on this device and sent when it is back.";
   }
-  if (state.pending > 0) return "Changes are waiting to go. They will send on their own.";
+  if (waiting > 0) return "Changes are waiting to go. They will send on their own.";
   return "Everything on this device has reached the farm.";
 }
 
@@ -129,6 +133,10 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
   const [now, setNow] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
   const { store, pending, stuck, syncing } = sync;
+  // The count and the lists come from the same read of the queue (`items`), so
+  // they cannot disagree. The provider's counters only move after a sync run.
+  const waiting = items?.filter((item) => !item.stuck) ?? [];
+  const setAside = items?.filter((item) => item.stuck) ?? [];
 
   // Re-read the queue whenever the counts move, so the list empties in front
   // of the person watching it send.
@@ -181,19 +189,22 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
           })}`,
     ],
     ["Connection", sync.offline ? "Offline" : "Online"],
-    ["Waiting to send", pending === 0 ? "Nothing" : String(pending)],
-    ...(stuck > 0 ? [["Set aside", String(stuck)]] : []),
+    [
+      "Waiting to send",
+      items === undefined ? "Checking…" : waiting.length === 0 ? "Nothing" : String(waiting.length),
+    ],
+    ...(setAside.length > 0 ? [["Set aside", String(setAside.length)]] : []),
   ] as const;
 
   return (
     <Modal
       title="Sync"
-      description={headline(sync)}
+      description={headline(sync, waiting.length, setAside.length)}
       onClose={onClose}
       placement="side"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          {stuck > 0 ? (
+          {setAside.length > 0 ? (
             <Button disabled={busy} onClick={() => void run(sync.retryStuck)}>
               Try the set-aside ones again
             </Button>
@@ -224,11 +235,12 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
           ))}
         </dl>
 
-        {items === undefined || items.length === 0 ? null : (
-          <section aria-label="Changes not sent" className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-ink">Changes not sent</h3>
+        {([["Not sent", setAside], ["Waiting to send", waiting]] as const).map(([heading, list]) =>
+          list.length === 0 ? null : (
+          <section key={heading} aria-label={heading} className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-ink">{heading}</h3>
             <ul className="flex flex-col divide-y divide-rule rounded-density border border-rule bg-panel">
-              {items.slice(0, 30).map((item) => (
+              {list.slice(0, 30).map((item) => (
                 <li key={item.id} className="flex flex-col gap-0.5 px-3 py-2">
                   <span className="flex flex-wrap items-center gap-2 text-sm text-ink">
                     <span className="font-medium">
@@ -258,10 +270,11 @@ function SyncDetails({ onClose }: { readonly onClose: () => void }) {
                 </li>
               ))}
             </ul>
-            {items.length > 30 ? (
-              <p className="text-xs text-muted">and {items.length - 30} more</p>
+            {list.length > 30 ? (
+              <p className="text-xs text-muted">and {list.length - 30} more</p>
             ) : null}
           </section>
+          )
         )}
 
         <p className="text-xs text-muted">This device: {deviceId().slice(-8)}</p>

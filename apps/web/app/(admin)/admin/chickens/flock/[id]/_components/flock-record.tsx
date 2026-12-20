@@ -164,6 +164,12 @@ export function FlockRecordScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
+  // The browser tab shows the flock's name, not the kind of page (audit C7).
+  const tabName = found?.flock.name;
+  useEffect(() => {
+    if (tabName) document.title = tabName;
+  }, [tabName]);
+
   if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {

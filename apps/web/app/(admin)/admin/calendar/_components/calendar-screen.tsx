@@ -37,6 +37,7 @@ import {
   VIEW_LABELS,
   calendarPeriod,
   groupOverSpan,
+  orderWithinDay,
   stepPeriod,
   type CalendarView,
 } from "@/lib/calendar-view";
@@ -177,20 +178,22 @@ export function CalendarScreen({
   );
   const available = useMemo(() => modulesPresent(everything), [everything]);
 
-  const dayEntries = selectedDay === undefined ? [] : (byGridDay.get(selectedDay) ?? []);
+  const dayEntries =
+    selectedDay === undefined ? [] : orderWithinDay(byGridDay.get(selectedDay) ?? []);
 
   // Today and this week are read from the clock, not from the period on
   // screen, so they say what is true now. They show only while the period
   // on screen includes today; stepping away from it leaves the grid alone.
   const todayKey = dayKey(now);
   const todayInView = todayKey >= dayKey(period.from) && todayKey <= dayKey(period.to);
-  const todayEntries = todayInView ? (byGridDay.get(todayKey) ?? []) : [];
+  const todayEntries = todayInView ? orderWithinDay(byGridDay.get(todayKey) ?? []) : [];
+  // Day by day, each day in its own order, so the week reads down the page.
   const weekEntries = useMemo(() => {
     const seen = new Map<string, CalendarEntry>();
     for (const list of groupOverSpan(entries, startOfDay(now), 7).values()) {
-      for (const entry of list) seen.set(entry.id, entry);
+      for (const entry of orderWithinDay(list)) seen.set(entry.id, entry);
     }
-    return [...seen.values()].sort((left, right) => left.at.getTime() - right.at.getTime());
+    return [...seen.values()];
   }, [entries, now]);
 
   return (
@@ -198,7 +201,6 @@ export function CalendarScreen({
       <PageBody>
         <PageHeader
           title="Calendar"
-          subtitle={`${entries.length} ${entries.length === 1 ? "entry" : "entries"}${modules.length === 0 ? "" : " shown"}`}
           actions={
             // Hidden on a phone by a wrapper, not a class on the button: the
             // button's own `inline-flex` wins over a `hidden` passed in.
@@ -224,7 +226,6 @@ export function CalendarScreen({
           </div>
           <h2 className="min-w-0 text-ink">{period.title}</h2>
           <Button
-            variant="ghost"
             onClick={() => {
               setAnchor(startOfDay(new Date()));
               setSelectedDay(undefined);

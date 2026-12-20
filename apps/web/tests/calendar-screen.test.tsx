@@ -192,7 +192,7 @@ describe("the unified calendar screen", () => {
     // §4.5: the projected half is a read model. One edit button, for the one
     // row on the day that is a record.
     expect(day.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
-    expect(day.getAllByText("Derived")).toHaveLength(2);
+    expect(day.queryByText("Derived")).toBeNull();
   });
 
   it("moves to another month and comes back", async () => {

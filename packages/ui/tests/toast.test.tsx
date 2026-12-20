@@ -300,15 +300,21 @@ describe("ToastProvider", () => {
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
   });
 
-  it("announces a failure as an alert and a confirmation as a status", async () => {
+  it("announces a failure as an alert, and a confirmation once, in the one polite region", async () => {
     // A confirmation that interrupts is worse than one that waits; a failure
     // that waits may never be heard at all.
     const failure = await raise({ message: "Sync failed", tone: "danger" });
     expect(screen.getByRole("alert")).toHaveTextContent("Sync failed");
     failure.unmount();
 
+    // The stack is the polite region. A confirmation inside it adds no role of
+    // its own, so a screen reader does not say the same sentence twice (C14).
     await raise({ message: "Saved" });
-    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    const region = screen.getByLabelText("Notifications");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveTextContent("Saved");
+    expect(region.querySelectorAll("[role]")).toHaveLength(0);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("stacks rather than replacing, so a fast logger loses nothing", async () => {

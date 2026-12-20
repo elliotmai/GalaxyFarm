@@ -1,6 +1,6 @@
-import Link from "next/link";
+import { Logomark } from "@galaxy-farm/ui";
 
-import { buttonClass, Logomark } from "@galaxy-farm/ui";
+import { WayHomeButton } from "./way-home";
 
 /**
  * The offline fallback (spec §3, §7).
@@ -37,26 +37,8 @@ export default function OfflinePage() {
           is saved and sent once there is signal.
         </p>
       </div>
-      {/* Both entry points, because the two screens most likely to land here
-          are a phone in a pasture and a barn kiosk, and each has a home the
-          other does not. `prefetch={false}`: there is nothing to prefetch
-          with — the network is down, which is why this page is on screen. */}
-      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row">
-        <Link
-          className={buttonClass("primary", { className: "flex-1" })}
-          href="/admin"
-          prefetch={false}
-        >
-          Open Today
-        </Link>
-        <Link
-          className={buttonClass("secondary", { className: "flex-1" })}
-          href="/kiosk"
-          prefetch={false}
-        >
-          Kiosk boards
-        </Link>
-      </div>
+      {/* One button: the home that fits the address that was asked for. */}
+      <WayHomeButton />
     </main>
   );
 }

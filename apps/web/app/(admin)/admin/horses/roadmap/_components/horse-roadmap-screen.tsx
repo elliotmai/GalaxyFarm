@@ -621,7 +621,7 @@ export function HorseRoadmapScreen({
             />
             <Select
               label="How badly"
-              hint="Needs, then wants, then somedays."
+              hint="Needs sort first, somedays last."
               value={draft.priority}
               onChange={(event) => setDraft({ ...draft, priority: event.target.value as Priority })}
               options={PRIORITIES.map((value) => ({ value, label: value }))}

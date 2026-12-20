@@ -36,13 +36,13 @@ describe("Search, given a shared link", () => {
       </SearchPaletteProvider>,
     );
     await user.click(screen.getByRole("button", { name: "Open search" }));
-    const box = screen.getByRole("searchbox");
+    const box = screen.getByRole("combobox");
     await user.click(box);
     await user.paste(
       "Feeding today\n☐ Morning feed\nhttps://farm.test/admin/feed?tab=today&shared=1",
     );
 
-    expect(screen.getByRole("link", { name: /Open the shared screen/ })).toHaveAttribute(
+    expect(screen.getByRole("option", { name: /Open the shared screen/ })).toHaveAttribute(
       "href",
       "/admin/feed?tab=today",
     );

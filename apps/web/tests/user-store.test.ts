@@ -358,7 +358,8 @@ describe("forgetting a password", () => {
     expect(
       await acceptInvitation(started!.token, await hashPassword("a-third-long-phrase"), later, db),
     ).toBe(false);
-  });
+    // Seven password hashes, each slow on purpose: over five seconds on a busy machine.
+  }, 30_000);
 
   it("lasts an hour", async () => {
     await withPassword();

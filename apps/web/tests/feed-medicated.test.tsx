@@ -89,7 +89,7 @@ describe("a medicated feed", () => {
     await user.click(screen.getByLabelText(/Medicated/));
     await user.type(screen.getByLabelText(/Egg withdrawal/), "5");
     await user.click(screen.getByLabelText(/Not for laying hens/));
-    await user.click(screen.getByRole("button", { name: "Add feed" }));
+    await user.click(screen.getByRole("button", { name: "New feed" }));
 
     expect(stored.writes).toHaveLength(1);
     expect(stored.writes[0]?.value).toMatchObject({

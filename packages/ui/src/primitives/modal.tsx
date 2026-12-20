@@ -42,9 +42,11 @@ export interface ModalProps {
    * Centered over the page, or arriving from the right beside it.
    *
    * Side for anything editing a row of a list still worth seeing; centered for
-   * everything else. On a phone both are a bottom sheet.
+   * everything else. Top is centered across but hung from near the top, for a
+   * box whose height changes as it is typed in (search): it grows downward
+   * instead of jumping. On a phone all three are a bottom sheet.
    */
-  readonly placement?: "center" | "side";
+  readonly placement?: "center" | "side" | "top";
   readonly footer?: ReactNode;
 }
 
@@ -136,7 +138,11 @@ export function Modal({
       }}
       className={[
         "gf-modal m-0 max-h-none max-w-none border-0 bg-transparent p-0 text-ink",
-        placement === "side" ? "gf-modal--side" : "gf-modal--center",
+        placement === "side"
+          ? "gf-modal--side"
+          : placement === "top"
+            ? "gf-modal--center gf-modal--top"
+            : "gf-modal--center",
         "backdrop:bg-ink/50",
       ].join(" ")}
     >

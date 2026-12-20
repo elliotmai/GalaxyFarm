@@ -346,6 +346,12 @@ export function CustomerPage({
   // open tab into view on load and on each change (audit A10).
   const tabStrip = useScrollFade<HTMLDivElement>();
 
+  // The browser tab shows the customer's name, not the kind of page (audit C7).
+  const tabName = contact?.name;
+  useEffect(() => {
+    if (tabName) document.title = tabName;
+  }, [tabName]);
+
   if (contact === undefined || profile === undefined) {
     return (
       <PageBody>

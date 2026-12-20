@@ -81,6 +81,12 @@
   color-scheme: dark;
 }
 
+/* A segmented switch sinks its track on a dark ground, so the chosen part (the
+   panel tone) reads as lifted out, as it does in light. Dark only. */
+[data-theme="flying-night"] .gf-segment-track {
+  background-color: var(--gf-canvas);
+}
+
 /* The brand iron as a band (rail, phone bars, kiosk masthead). See the preset. */
 [data-theme="flying-iron"] {
   --gf-canvas: #17324f;
@@ -394,6 +400,10 @@
     --gf-shadow-float: 0 2px 4px rgb(0 0 0 / 35%), 0 12px 28px -10px rgb(0 0 0 / 60%);
     --gf-shadow-overlay: 0 4px 8px rgb(0 0 0 / 30%), 0 24px 56px -16px rgb(0 0 0 / 65%);
   }
+
+  [data-theme="flying-auto"] .gf-segment-track {
+    background-color: var(--gf-canvas);
+  }
 }
 
 /*
@@ -629,6 +639,16 @@
     box-shadow: var(--gf-shadow-overlay);
   }
 
+  /* Top: hung 15% down, so a box that grows as it is typed in grows downward. */
+  .gf-modal--top {
+    place-items: start center;
+    padding-top: 15vh;
+  }
+
+  .gf-modal--top .gf-modal-panel {
+    max-height: 80vh;
+  }
+
   /* Side: a form over the list it is about, which stays readable beside it. */
   .gf-modal--side {
     inset: 0 0 0 auto;
@@ -665,6 +685,10 @@
 
     .gf-modal--center .gf-modal-panel {
       max-height: 88dvh;
+    }
+
+    .gf-modal--top .gf-modal-panel {
+      max-height: 80dvh;
     }
 
     .gf-modal--side .gf-modal-panel {

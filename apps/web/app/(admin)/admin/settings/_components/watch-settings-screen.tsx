@@ -47,7 +47,7 @@ const SIGNAL_LABELS: Readonly<Record<WatchSignal, { title: string; detail: strin
   },
   full_moon: {
     title: "Full moon",
-    detail: "Very little support. Here because §6 asks for it and people weigh it anyway.",
+    detail: "Very little support. Here because people weigh it anyway.",
   },
 };
 
@@ -210,7 +210,7 @@ export function WatchSettingsScreen({
 
       <Section
         title="Thresholds"
-        description="§6's defaults, which are the numbers until somebody here changes one."
+        description="The default numbers, until somebody here changes one."
       >
         <div className="grid grid-cols-1 gap-density sm:grid-cols-2 lg:grid-cols-3">
           <TextInput
@@ -244,7 +244,7 @@ export function WatchSettingsScreen({
           />
           <TextInput
             label="Gestation (days)"
-            hint="§12 decision 2: a flat 283 for every breed."
+            hint="A flat 283 for every breed."
             type="number"
             value={String(settings.gestationDays)}
             onChange={(event) => change({ gestationDays: Number(event.target.value) })}

@@ -468,7 +468,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
                   {noting ? "Hide the note" : "Pick-up note"}
                 </Button>
               )}
-              <Button onClick={() => setPickingUp(true)}>Picked up</Button>
+              <Button onClick={() => setPickingUp(true)}>Mark picked up</Button>
             </>
           )
         ) : onSite ? null : (
@@ -508,7 +508,10 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
         </p>
       )}
 
-      {!onSite && drop.pickedUpOn === undefined ? (
+      {/* Once every head is identified the count below says it ("5 of 5 here"),
+          and a stepper that can only go up is one more thing to read (audit B13).
+          "Add another" below is how one more arrives. */}
+      {!onSite && drop.pickedUpOn === undefined && (toIdentify > 0 || cows.length === 0) ? (
         <div className="flex flex-wrap items-end gap-x-density gap-y-2">
           <HeadStepper
             label="Bringing"
@@ -517,11 +520,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
             onChange={(next) => void setHead(next)}
           />
           <p className="pb-2 text-sm text-muted">
-            {toIdentify === 0
-              ? `All ${head} identified`
-              : all.length === 0
-                ? `${head} head, none identified yet`
-                : `${all.length} identified, ${toIdentify} to go`}
+            {all.length === 0
+              ? `${head} head, none identified yet`
+              : `${all.length} identified, ${toIdentify} to go`}
           </p>
         </div>
       ) : null}
@@ -529,7 +530,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
       {cows.length === 0 ? null : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">
-            <span className="font-semibold text-ink tabular-nums">{tally.here} head</span>
+            <span className="font-semibold text-ink tabular-nums">
+              {toIdentify === 0 ? `${tally.here} of ${tally.head}` : `${tally.here} head`}
+            </span>
             {untagged.length === 0 ? " here" : ` here, ${untagged.length} still without a tag`}
           </p>
           <ul className="flex flex-wrap gap-2" aria-label={`${owner?.name ?? "Their"} cattle`}>

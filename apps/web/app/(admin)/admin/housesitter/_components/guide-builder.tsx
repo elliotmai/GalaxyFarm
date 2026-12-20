@@ -51,7 +51,7 @@ const KIND_LABELS: Readonly<Record<GuideSectionKind, string>> = {
   pens: "Pens, who is in them, and how to handle them",
   cattle_feeding: "Cattle feeding plans — what goes out, and how much",
   chores: "The daily and weekly routine",
-  emergency_contacts: "Who to ring",
+  emergency_contacts: "Who to call",
   vet: "Vet",
   equipment_quirks: "Equipment quirks",
   pets: "The pets",
@@ -60,7 +60,11 @@ const KIND_LABELS: Readonly<Record<GuideSectionKind, string>> = {
 };
 
 /** Composed from live records; the two below are not chosen here. */
-const AUTO_KINDS = GUIDE_SECTION_KINDS.filter((kind) => kind !== "custom");
+// Equipment quirks is left out until it can be written: a ticked box for
+// something that does not exist yet is not offered. Saved guides keep it.
+const AUTO_KINDS = GUIDE_SECTION_KINDS.filter(
+  (kind) => kind !== "custom" && kind !== "equipment_quirks",
+);
 
 interface GuideDraft {
   readonly title: string;
@@ -466,7 +470,7 @@ export function GuideBuilder({
       </div>
 
       <Section
-        title="What to compose"
+        title="What goes in the guide"
         description="Built from the farm's own records each time the guide is opened, so nothing here goes stale. Pens lead with their effective safety level — the higher of the pen's own and its worst occupant."
       >
         <div className="grid grid-cols-1 gap-x-density sm:grid-cols-2">
@@ -478,18 +482,15 @@ export function GuideBuilder({
                 key={kind}
                 label={KIND_LABELS[kind]}
                 hint={
-                  kind === "equipment_quirks"
-                    ? "Not available yet"
-                    : kind === "garden"
-                      ? count === 0
-                        ? "Nothing growing and no note on the garden yet"
-                        : "Read from the beds and plantings"
-                      : count === 0
-                        ? "Nothing to show — prints empty"
-                        : `${count} to show`
+                  kind === "garden"
+                    ? count === 0
+                      ? "Nothing growing and no note on the garden yet"
+                      : "Read from the beds and plantings"
+                    : count === 0
+                      ? "Nothing to show — prints empty"
+                      : `${count} to show`
                 }
                 checked={chosen.includes.includes(kind)}
-                disabled={kind === "equipment_quirks"}
                 onChange={() => void toggleKind(kind)}
               />
             );

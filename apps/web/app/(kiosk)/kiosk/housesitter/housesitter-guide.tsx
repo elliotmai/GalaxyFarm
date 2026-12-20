@@ -207,7 +207,7 @@ export function HousesitterGuide({
   if (people.length > 0 || limit !== undefined)
     tabs.push({
       id: "contacts",
-      label: "Who to ring",
+      label: "Who to call",
       ...(people.length > 0 ? { adornment: people.length } : {}),
     });
   if (trip !== undefined) tabs.push({ id: "travel", label: "Travel" });
@@ -407,7 +407,7 @@ export function HousesitterGuide({
 
           if (active === "contacts") {
             return (
-              <Panel title="Who to ring">
+              <Panel title="Who to call">
                 <ul className={LIST}>
                   {people.map((person) => (
                     <li

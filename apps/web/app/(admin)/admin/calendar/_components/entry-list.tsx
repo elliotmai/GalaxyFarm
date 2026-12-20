@@ -11,10 +11,9 @@ import { MODULE_LABELS, MODULE_TONES } from "@/lib/calendar-view";
  * A run of calendar rows, read in full (spec §6).
  *
  * The agenda view and the day panel under the grid are the same list, so they
- * are the same component. What a row has to carry is where it came from: a
- * projected row is derived from a record somewhere else, and one that cannot
- * say which module produced it is a row nobody can act on — so the module is
- * the row's one chip, and "Derived" is said in its line of facts.
+ * are the same component. What a row has to carry is where it came from: one
+ * that cannot say which module produced it is a row nobody can act on — so the
+ * module is the row's one chip.
  *
  * Only a manual row has an edit button, and delete lives in the panel it
  * opens: two text links on every row was most of the row.
@@ -49,17 +48,6 @@ export function EntryList({
             <span className="truncate font-semibold text-ink">{entry.title}</span>
             <span className="truncate text-sm text-muted">
               {timeLabel(entry)}
-              {entry.kind === "manual" ? null : (
-                <>
-                  {" · "}
-                  {/*
-                    §4.5: the projected half is a read model. Saying so on the
-                    row is what stops somebody hunting for an edit button that
-                    would be a second source of truth if it existed.
-                  */}
-                  <span>Derived</span>
-                </>
-              )}
               {entry.detail === undefined || entry.detail === "" ? null : ` · ${entry.detail}`}
             </span>
           </span>

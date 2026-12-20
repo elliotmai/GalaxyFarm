@@ -347,7 +347,7 @@ export function SitterScreen({
 
       {ring.length === 0 && limit === undefined ? null : (
         <section aria-labelledby="who-to-ring" className="flex scroll-mt-4 flex-col gap-2.5">
-          <Label id="who-to-ring">Who to ring</Label>
+          <Label id="who-to-ring">Who to call</Label>
           <ul className={LIST}>
             {ring.map((person) => (
               <li

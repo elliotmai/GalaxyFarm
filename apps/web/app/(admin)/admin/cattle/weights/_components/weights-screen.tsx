@@ -488,8 +488,8 @@ export function AddWeight({
           required
         />
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-ink">Context</span>
-          <ChipRow label="Context">
+          <span className="text-sm font-semibold text-ink">When in her life</span>
+          <ChipRow label="When in her life">
             {toOptions(WEIGHT_CONTEXTS).map((option) => (
               <Chip
                 key={option.value}

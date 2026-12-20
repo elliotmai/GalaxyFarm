@@ -147,7 +147,7 @@ describe("only one panel is ever in the document", () => {
     renderBoard();
     expect(screen.getByText("Muck out the north trap")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Who to call/ }));
 
     // The whole point: the day is *gone*, not pushed down. A board that kept
     // both is a board that scrolls, which is the bug this replaced.
@@ -168,7 +168,7 @@ describe("what is never behind a tap", () => {
 
     expect(screen.getByText(/Back Sunday/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Who to call/ }));
     expect(screen.getByText(/Back Sunday/)).toBeInTheDocument();
   });
 
@@ -265,7 +265,7 @@ describe("who to ring, with a pet in the house (PETS-R12, R13, R26)", () => {
   it("dials every number, closes with the poison line, and says the limit", async () => {
     renderBoard({ guide: withPets, animals: [dog] });
 
-    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Who to call/ }));
     expect(screen.getByRole("link", { name: "555-0142" })).toHaveAttribute("href", "tel:5550142");
     expect(screen.getByText("Animal poison control")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "(888) 426-4435" })).toHaveAttribute(
@@ -280,7 +280,7 @@ describe("who to ring, with a pet in the house (PETS-R12, R13, R26)", () => {
   it("says nothing about poison or money on a guide with neither", async () => {
     renderBoard();
 
-    await userEvent.click(screen.getByRole("tab", { name: /Who to ring/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /Who to call/ }));
     expect(screen.queryByText("Animal poison control")).not.toBeInTheDocument();
     expect(screen.queryByText(/without ringing first/)).not.toBeInTheDocument();
   });

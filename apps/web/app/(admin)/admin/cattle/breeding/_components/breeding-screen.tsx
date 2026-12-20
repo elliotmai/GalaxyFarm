@@ -661,7 +661,7 @@ export function BreedingScreen({
                 </StatRow>
 
                 {watched.length === 0 ? null : (
-                  <Section title="In the calving window" description="Due date ± a fortnight.">
+                  <Section title="In the calving window" description="Due date ± two weeks.">
                     <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-density border border-rule bg-panel">
                       {watched.map((record) => {
                         const window = calvingWindow(record, {

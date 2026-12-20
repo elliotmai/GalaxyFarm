@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Briefcase,
   CaretLeft,
@@ -108,6 +109,9 @@ export function AdminNav({
   const more = useMoreMenu();
   const settingsHere = inSettings(pathname);
   const log = logHref({ from: pathname });
+  // Decided after mount, so the server and the first paint both say "Ctrl K".
+  const [onMac, setOnMac] = useState(false);
+  useEffect(() => setOnMac(/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)), []);
 
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
@@ -181,9 +185,11 @@ export function AdminNav({
           >
             <ChatCircleText aria-hidden size={18} weight="bold" />
             <span className="flex-1 text-left">Ask or search</span>
-            <kbd className="rounded border border-rule bg-panel px-1.5 text-xs">⌘K</kbd>
+            {/* A touch screen has no keys to press, so the hint is left off it. */}
+            <kbd className="rounded border border-rule bg-panel px-1.5 text-xs pointer-coarse:hidden">
+              {onMac ? "⌘K" : "Ctrl K"}
+            </kbd>
           </button>
-          <ShareButton variant="rail" />
           <Link
             href={log}
             prefetch
@@ -244,6 +250,7 @@ export function AdminNav({
           </span>
           Settings
         </Link>
+        <ShareButton variant="rail" />
       </div>
     </nav>
   );

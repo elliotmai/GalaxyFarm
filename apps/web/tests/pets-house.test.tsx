@@ -113,12 +113,12 @@ function moveFor(animals: Animal[], onSaved = vi.fn()) {
 }
 
 describe("moving a pet", () => {
-  it("offers the house first, and no Not inside", () => {
+  it("offers the house first, and no Not in a stall", () => {
     moveFor([DOG]);
 
     const rows = screen.getAllByRole("button", { pressed: false });
     expect(rows[0]).toHaveTextContent("The house");
-    expect(screen.queryByText("Not inside")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not in a stall")).not.toBeInTheDocument();
   });
 
   it("brings a dog home from the pasture by closing it and opening nothing", async () => {
@@ -149,10 +149,10 @@ describe("moving a pet", () => {
     expect(stored.creates).toEqual([expect.objectContaining({ zoneId: BARN, slot: "inside" })]);
   });
 
-  it("keeps Not inside for cattle", () => {
+  it("keeps Not in a stall for cattle", () => {
     moveFor([COW]);
 
-    expect(screen.getByText("Not inside")).toBeInTheDocument();
+    expect(screen.getByText("Not in a stall")).toBeInTheDocument();
     expect(screen.queryByText("The house")).not.toBeInTheDocument();
   });
 });

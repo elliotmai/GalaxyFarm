@@ -416,7 +416,7 @@ export function CustomersScreen({
                     </span>
                     {profile.reviews.length > 0 ? (
                       <span className="mt-0.5 w-fit rounded-md bg-action/10 px-2 py-0.5 text-sm font-semibold text-action">
-                        {profile.reviews.length} to check
+                        {profile.reviews.length} cattle to check
                       </span>
                     ) : null}
                     {profile.toEnterCount > 0 ? (

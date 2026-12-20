@@ -158,7 +158,7 @@ export function WeightDetails({ propertyId, actorId, animals, onSaved }: Details
       {/* Most weights are the same kind of weigh-in; the context is for the few that are not. */}
       <MoreDisclosure label="More">
         <Select
-          label="Context"
+          label="When in her life"
           value={context}
           onChange={(event) => setContext(event.target.value as WeightContext)}
           options={toOptions(WEIGHT_CONTEXTS)}

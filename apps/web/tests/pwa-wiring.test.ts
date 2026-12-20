@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { appPageRoutes } from "../../../tools/routes.js";
 import { listFiles, readText } from "../../../tools/workspace.js";
+import { offlineHome } from "../lib/offline-home.js";
 import { OFFLINE_ROUTE } from "../lib/sw-contract.js";
 
 /**
@@ -53,6 +54,33 @@ describe("the offline fallback is on the device before it is needed", () => {
     const page = readText("apps/web/app/(public)/offline/page.tsx");
     expect(page).toContain('export const dynamic = "force-static"');
     expect(page).not.toMatch(/currentActor|useRecords|useSync|localStore/);
+  });
+
+  it("offers one button, to the home that fits the address asked for", () => {
+    // The page has no session, so the address is all it has to go on (audit J4).
+    const page = readText("apps/web/app/(public)/offline/page.tsx");
+    expect(page).toContain("<WayHomeButton />");
+    expect(page).not.toMatch(/Kiosk boards|Open Today/);
+
+    expect(offlineHome("/admin/cattle/tank")).toEqual({ href: "/admin", label: "Go to Today" });
+    expect(offlineHome("/kiosk/eggs")).toEqual({ href: "/kiosk", label: "Go to the boards" });
+    expect(offlineHome("/account/animals")?.href).toBe("/account");
+    expect(offlineHome("/sitter/guide")?.href).toBe("/sitter");
+    expect(offlineHome("/administer")?.href).toBe("/");
+    expect(offlineHome("/signup")).toEqual({ href: "/", label: "Go to the front page" });
+    // The home itself could not be loaded: going there again is "Try again".
+    expect(offlineHome("/admin")).toBeUndefined();
+    expect(offlineHome("/breeder")).toBeUndefined();
+  });
+});
+
+describe("the kiosk screens do not offer the install bar", () => {
+  it("turns the install offer off in the kiosk layout", () => {
+    // A barn screen is never a place to install an app from; the offer is for
+    // phones and laptops.
+    const kiosk = readText("apps/web/app/(kiosk)/layout.tsx");
+    const uses = kiosk.match(/<PwaShell unattended offerInstall=\{false\} \/>/g) ?? [];
+    expect(uses).toHaveLength(2);
   });
 });
 

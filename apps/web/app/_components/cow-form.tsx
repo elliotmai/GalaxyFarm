@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import {
   Button,
+  buttonClass,
   Checkbox,
   Select,
   TextArea,
@@ -79,65 +81,83 @@ function CattleFields({
   readonly onChange: (next: Fields) => void;
 }) {
   const set = (patch: Partial<Fields>) => onChange({ ...value, ...patch });
+  // Open already when any of it is filled in, so an edit never hides what is on file.
+  const [more] = useState(
+    () =>
+      value.identification !== "" ||
+      value.breed !== "" ||
+      value.bornMonth !== "" ||
+      (value.notes ?? "") !== "",
+  );
   return (
-    <div className="grid gap-density sm:grid-cols-2">
-      {who === "cow" ? (
+    <div className="flex flex-col gap-density">
+      <div className="grid gap-density sm:grid-cols-2">
         <TextInput
-          label="Name (optional)"
-          value={value.name}
-          onChange={(event) => set({ name: event.target.value })}
-          maxLength={80}
-          hint="What you call her."
+          label="Color"
+          value={value.color}
+          onChange={(event) => set({ color: event.target.value })}
+          hint={who === "cow" ? "Black, red baldy, gray..." : undefined}
+          required
         />
-      ) : null}
-      <TextInput
-        label="Color"
-        value={value.color}
-        onChange={(event) => set({ color: event.target.value })}
-        hint={who === "cow" ? "Black, red baldy, gray..." : undefined}
-        required
-      />
-      <TextInput
-        label="Tag (optional)"
-        value={value.tag}
-        onChange={(event) => set({ tag: event.target.value })}
-      />
-      <TextInput
-        label="Other identification (optional)"
-        value={value.identification}
-        onChange={(event) => set({ identification: event.target.value })}
-        hint="Brand, tattoo, unique markings."
-      />
-      <TextInput
-        label="Breed (optional)"
-        value={value.breed}
-        onChange={(event) => set({ breed: event.target.value })}
-      />
-      {who === "calf" ? (
-        <TextArea
-          label="Notes (optional)"
-          value={value.notes ?? ""}
-          onChange={(event) => set({ notes: event.target.value })}
-          maxLength={5000}
-          className="sm:col-span-2"
+        <TextInput
+          label="Tag (optional)"
+          value={value.tag}
+          onChange={(event) => set({ tag: event.target.value })}
         />
-      ) : null}
-      <TextInput
-        label="Born (month and year)"
-        type="month"
-        value={value.bornMonth}
-        onChange={(event) => set({ bornMonth: event.target.value, ageYears: "" })}
-        hint="Or give an age instead."
-      />
-      <TextInput
-        label="Age in years"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={30}
-        value={value.ageYears}
-        onChange={(event) => set({ ageYears: event.target.value, bornMonth: "" })}
-      />
+        {who === "cow" ? (
+          <TextInput
+            label="Name (optional)"
+            value={value.name}
+            onChange={(event) => set({ name: event.target.value })}
+            maxLength={80}
+            hint="What you call her."
+          />
+        ) : null}
+      </div>
+      {/* Color is enough to start (audit H2): the rest waits behind one line. */}
+      <details open={more} className="rounded-density border border-rule bg-panel px-3">
+        <summary className="flex min-h-target cursor-pointer items-center font-semibold text-action">
+          {who === "cow" ? "More about her" : "More about the calf"}
+        </summary>
+        <div className="grid gap-density pb-3 sm:grid-cols-2">
+          <TextInput
+            label="Other identification (optional)"
+            value={value.identification}
+            onChange={(event) => set({ identification: event.target.value })}
+            hint="Brand, tattoo, unique markings."
+          />
+          <TextInput
+            label="Breed (optional)"
+            value={value.breed}
+            onChange={(event) => set({ breed: event.target.value })}
+          />
+          <TextInput
+            label="Born (month and year)"
+            type="month"
+            value={value.bornMonth}
+            onChange={(event) => set({ bornMonth: event.target.value, ageYears: "" })}
+            hint="Or give an age instead."
+          />
+          <TextInput
+            label="Age in years"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={30}
+            value={value.ageYears}
+            onChange={(event) => set({ ageYears: event.target.value, bornMonth: "" })}
+          />
+          {who === "calf" ? (
+            <TextArea
+              label="Notes (optional)"
+              value={value.notes ?? ""}
+              onChange={(event) => set({ notes: event.target.value })}
+              maxLength={5000}
+              className="sm:col-span-2"
+            />
+          ) : null}
+        </div>
+      </details>
     </div>
   );
 }
@@ -173,9 +193,15 @@ export function CowForm({
   const [calf, setCalf] = useState<Fields>(fieldsOf(cow?.calf));
   const [calfSex, setCalfSex] = useState<string>(cow?.calf?.sex === "male" ? "male" : "female");
   const [error, setError] = useState<string | undefined>();
+  /** Cows added in this sitting, listed above the form so each save shows it was kept. */
+  const [added, setAdded] = useState<readonly { readonly id: string; readonly label: string }[]>(
+    [],
+  );
+  /** Bumped after each add: a fresh key empties the fields and closes "More about her". */
+  const [round, setRound] = useState(0);
 
-  // A new cow goes to her own page once saved, so the form does not sit on
-  // with nothing to show it was kept. Edits go back to where they came from.
+  // Adding from a page stays on the form, ready for the next cow (audit H2):
+  // most people bring several. Edits and the farm's sheet go back where they came from.
   function finish(savedId?: string) {
     if (onDone !== undefined) {
       onDone();
@@ -183,10 +209,18 @@ export function CowForm({
       return;
     }
     if (doneHref === undefined) return;
-    // A new cow goes to her edit page, which exists; there is no detail page.
-    const target =
-      cow === undefined && savedId !== undefined ? `${doneHref}/${savedId}/edit` : doneHref;
-    router.push(target);
+    if (cow === undefined && savedId !== undefined) {
+      const label = [fields.tag.trim(), fields.color.trim(), fields.name.trim()]
+        .filter((part) => part !== "")
+        .join(", ");
+      setAdded((now) => [...now, { id: savedId, label: label === "" ? "A cow" : label }]);
+      setFields(fieldsOf(undefined));
+      setCalf(fieldsOf(undefined));
+      setHasCalf(false);
+      setRound((now) => now + 1);
+      return;
+    }
+    router.push(doneHref);
   }
 
   function submit(event: React.FormEvent) {
@@ -235,9 +269,38 @@ export function CowForm({
 
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
+      {added.length > 0 && doneHref !== undefined ? (
+        <section
+          aria-label="Added so far"
+          className="flex flex-col gap-2 rounded-density border border-rule bg-panel p-3"
+        >
+          <h2 className="text-base font-semibold text-ink">
+            {added.length === 1 ? "1 cow added" : `${added.length} cows added`}
+          </h2>
+          <ul className="flex flex-col">
+            {added.map((one) => (
+              <li key={one.id} className="flex items-center justify-between gap-3">
+                <span className="min-w-0 break-words text-ink">{one.label}</span>
+                <Link
+                  href={`${doneHref}/${one.id}/edit`}
+                  className="inline-flex min-h-target shrink-0 items-center font-semibold text-action underline-offset-4 hover:underline"
+                >
+                  Edit
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href={doneHref} className={buttonClass("secondary", { className: "self-start" })}>
+            Done
+          </Link>
+        </section>
+      ) : null}
+
       <fieldset className="flex flex-col gap-density">
-        <legend className="mb-2 font-heading text-xl font-semibold text-ink">The cow</legend>
-        <CattleFields who="cow" value={fields} onChange={setFields} />
+        <legend className="mb-2 font-heading text-xl font-semibold text-ink">
+          {added.length > 0 ? "Add another" : "The cow"}
+        </legend>
+        <CattleFields key={round} who="cow" value={fields} onChange={setFields} />
       </fieldset>
 
       <fieldset className="flex flex-col gap-density">
@@ -258,7 +321,7 @@ export function CowForm({
                 { value: "male", label: "Bull" },
               ]}
             />
-            <CattleFields who="calf" value={calf} onChange={setCalf} />
+            <CattleFields key={round} who="calf" value={calf} onChange={setCalf} />
           </>
         ) : null}
       </fieldset>
@@ -272,12 +335,18 @@ export function CowForm({
         <Button type="submit" variant="primary" busy={busy}>
           {cow === undefined ? "Add cow" : "Save"}
         </Button>
-        {cow === undefined ? null : (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void remove()}>
-            {removeLabel}
-          </Button>
-        )}
       </div>
+      {/* Apart from Save and plainly red, so it is never pressed for it (audit H2). */}
+      {cow === undefined ? null : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void remove()}
+          className="mt-6 inline-flex min-h-target items-center self-start font-semibold text-danger underline-offset-4 hover:underline disabled:opacity-50"
+        >
+          {removeLabel}
+        </button>
+      )}
     </form>
   );
 }

@@ -283,7 +283,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
         ) : (
           // Not inside is always a choice, so taking her out of the barn is one tap.
           <PlaceRow
-            name="Not inside"
+            name="Not in a stall"
             detail="Out of the barn or stall"
             picked={picked === NONE}
             current={only !== undefined && nowInsideId === undefined}
@@ -294,7 +294,7 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           <PlaceRow
             key={zone.id}
             name={zone.name}
-            detail={[zone.indoor ? "Inside" : "Outside", zone.resting ? "resting" : undefined]
+            detail={[zone.indoor ? "Stall for tonight" : "Pasture or pen", zone.resting ? "resting" : undefined]
               .filter((part) => part !== undefined)
               .join(" · ")}
             picked={picked === zone.id}
