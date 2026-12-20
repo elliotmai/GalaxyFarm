@@ -2550,6 +2550,28 @@ export const serviceRequests = pgTable(
 );
 
 /**
+ * Egg orders (Eli, 2026-12-20): taken from the public /eggs page with no login,
+ * or entered by hand. Server-only, like service requests: never synced. A
+ * count is half dozens. No price and no stock figure is kept or shown.
+ */
+export const eggOrders = pgTable(
+  "egg_orders",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    halfDozens: integer("half_dozens").notNull(),
+    comments: text("comments"),
+    /** public (the order page) or manual (entered by the farm). */
+    source: text("source").notNull(),
+    /** open or filled. */
+    status: text("status").notNull(),
+    filledAt: timestamp("filled_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
+);
+
+/**
  * The farm's log of getting in touch with a customer (spec §5.7). Every group
  * entry needs one first, returning customers too. Server-only: the note is
  * the farm's and the customer never sees it.
