@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  provenLine,
-  sharedCautions,
-} from "../app/(admin)/admin/breeding/_components/sire-pane.js";
+import { provenLine, sharedCautions } from "../app/(admin)/admin/breeding/_components/sire-pane.js";
 
 /**
  * "Not proven" is said once above the sire list (audit B22). Nineteen rows each

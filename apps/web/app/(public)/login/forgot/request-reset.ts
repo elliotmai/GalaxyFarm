@@ -50,7 +50,8 @@ export async function requestPasswordReset(email: string): Promise<ResetAsk> {
   if (isLimited(key, RESET_LIMIT)) {
     return {
       ok: false,
-      error: "That is a lot of tries from here. Wait fifteen minutes, or ask the farm for a new link.",
+      error:
+        "That is a lot of tries from here. Wait fifteen minutes, or ask the farm for a new link.",
     };
   }
   countFailure(key, RESET_LIMIT);

@@ -397,27 +397,24 @@ test.describe("the landing page", () => {
     // The heading is about the farm, not about the app.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The customer-facing calls to action are the prominent ones.
-    await expect(page.getByRole("link", { name: /ask about boarding/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /ask about breeding or boarding/i })).toBeVisible();
 
-    // The admin link exists and lives in the footer, not the header — visible
-    // to whoever needs it, and not one of two equal choices at the top of the
-    // page for somebody reading about the farm.
-    const staffDoor = page.locator("footer").getByRole("link", { name: /farm login/i });
-    await expect(staffDoor).toBeVisible();
-    await expect(staffDoor).toHaveAttribute("href", "/admin");
-    await expect(page.locator("header").getByRole("link", { name: /farm login/i })).toHaveCount(0);
+    // The way in is a quiet "Sign in" in the header, for everybody with an
+    // account; a staff-only link would be one more thing for a customer to read.
+    const signIn = page.locator("header").getByRole("link", { name: /^sign in$/i });
+    await expect(signIn).toBeVisible();
+    await expect(signIn).toHaveAttribute("href", "/login/continue");
   });
 
-  test("the staff door leads to the admin surface, through the gate", async ({ page }) => {
+  test("sign in leads to the sign-in page", async ({ page }) => {
     await page.goto("/");
     await page
-      .locator("footer")
-      .getByRole("link", { name: /farm login/i })
+      .locator("header")
+      .getByRole("link", { name: /^sign in$/i })
       .click();
 
-    // Signed out, so §4.3 sends them to sign in first — and back to /admin
-    // afterwards rather than dropping them on the landing page again.
-    await expect(page).toHaveURL(/\/login\?next=%2Fadmin/);
+    // Signed out, so /login/continue sends them to the sign-in form.
+    await expect(page).toHaveURL(/\/login/);
   });
 });
 

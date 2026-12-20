@@ -397,6 +397,8 @@ describe("forgetting a password", () => {
     const started = await startPasswordReset("sam@example.com", minutesOn(10), db);
 
     expect(started?.minutes).toBe(7 * 24 * 60);
-    expect((await findPendingInvitation(started!.token, minutesOn(11), db))?.hasPassword).toBe(false);
+    expect((await findPendingInvitation(started!.token, minutesOn(11), db))?.hasPassword).toBe(
+      false,
+    );
   });
 });

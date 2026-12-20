@@ -797,11 +797,7 @@ function AddHealth({
           value={withdrawal}
           onChange={(event) => setWithdrawal(event.target.value)}
         />
-        <TextInput
-          label="Given by"
-          value={by}
-          onChange={(event) => setBy(event.target.value)}
-        />
+        <TextInput label="Given by" value={by} onChange={(event) => setBy(event.target.value)} />
         <TextInput
           label="Booster due"
           type="date"

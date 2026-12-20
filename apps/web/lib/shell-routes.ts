@@ -40,6 +40,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/chickens/flock",
   "/admin/chickens/headcount",
   "/admin/chickens/meat",
+  "/admin/chickens/orders",
   "/admin/chores",
   "/admin/contacts",
   "/admin/customers",
@@ -184,6 +185,7 @@ export function shellsToKeep(surface: KeptSurface = "admin"): readonly string[] 
  */
 export const SERVER_DRAWN_ROUTES = [
   "/admin/business",
+  "/admin/chickens/orders",
   "/admin/housesitter",
   "/admin/requests",
   "/admin/settings/apps",

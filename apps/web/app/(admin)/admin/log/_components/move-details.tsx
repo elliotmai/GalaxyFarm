@@ -294,7 +294,10 @@ export function MoveDetails({ propertyId, actorId, animals, onSaved }: DetailsPr
           <PlaceRow
             key={zone.id}
             name={zone.name}
-            detail={[zone.indoor ? "Stall for tonight" : "Pasture or pen", zone.resting ? "resting" : undefined]
+            detail={[
+              zone.indoor ? "Stall for tonight" : "Pasture or pen",
+              zone.resting ? "resting" : undefined,
+            ]
               .filter((part) => part !== undefined)
               .join(" · ")}
             picked={picked === zone.id}
