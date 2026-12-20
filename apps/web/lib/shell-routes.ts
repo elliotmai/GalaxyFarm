@@ -30,6 +30,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/cattle/health",
   "/admin/cattle/invoices",
   "/admin/cattle/pens",
+  "/admin/cattle/prospects",
   "/admin/cattle/risks",
   "/admin/cattle/roadmap",
   "/admin/cattle/sales",
@@ -95,6 +96,7 @@ export const OWNER_SHELL_ROUTES = [
  */
 export const OWNER_RECORD_PREFIXES = [
   "/admin/cattle/",
+  "/admin/cattle/prospects/",
   "/admin/chickens/flock/",
   "/admin/equipment/",
   "/admin/farm/",

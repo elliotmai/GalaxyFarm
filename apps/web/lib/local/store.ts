@@ -111,6 +111,8 @@ export const LOCAL_STORES = [
   "calendarEvents",
   "roadmapItems",
   "purchaseCandidates",
+  "cattleSales",
+  "saleLots",
 ] as const;
 
 export type LocalStoreName = (typeof LOCAL_STORES)[number];
@@ -155,8 +157,9 @@ export type LocalStoreName = (typeof LOCAL_STORES)[number];
  * 22 — nitrogen readings off the semen tank (AI-R5).
  * 23 — flush records (build step 2a).
  * 24 — meat-bird batches (build step 6a).
+ * 25 — cattle sales and their lots (sale prospects, 2026-12-20).
  */
-export const LOCAL_SCHEMA_VERSION = 24;
+export const LOCAL_SCHEMA_VERSION = 25;
 
 /**
  * Which fields each entity's search box looks at.
@@ -258,6 +261,8 @@ const SEARCHABLE: Readonly<Record<LocalStoreName, readonly string[]>> = {
   calendarEvents: ["title", "detail"],
   roadmapItems: ["title", "detail"],
   purchaseCandidates: ["title", "location", "notes"],
+  cattleSales: ["name", "venue", "seller", "notes"],
+  saleLots: ["lotNumber", "name", "registration", "tattoo", "sire", "dam", "notes"],
 };
 
 export interface LocalStore {
