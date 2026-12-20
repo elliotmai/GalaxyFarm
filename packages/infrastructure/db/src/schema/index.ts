@@ -1968,7 +1968,7 @@ export const roadmapItems = pgTable(
 );
 
 /**
- * A sale we are going to (Eli, 2026-12-20). Migration 0090. Its lots are
+ * A sale we are going to (Eli, 2026-12-20). Migration 0091. Its lots are
  * `sale_lots`; the catalog half and Eli's half sit side by side on each lot.
  */
 export const cattleSales = pgTable(
@@ -2614,6 +2614,33 @@ export const serviceRequests = pgTable(
     service: text("service"),
   },
   (table) => [index("service_requests_property_idx").on(table.propertyId, table.createdAt)],
+);
+
+/**
+ * Egg orders: what people ask for from the public order page, and what the
+ * farm writes in by hand.
+ *
+ * **Deliberately outside `allTables`**, like `service_requests`: an order
+ * carries a stranger's name and town, and nothing on a barn screen needs it.
+ * `apps/web/lib/egg-order-store.ts` is its only reader and writer. A cancelled
+ * order stays as a row with its status, so there is nothing to tombstone.
+ */
+export const eggOrders = pgTable(
+  "egg_orders",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    /** Orders come in halves of a dozen: 2 is one dozen. */
+    halfDozens: integer("half_dozens").notNull(),
+    comments: text("comments"),
+    /** "web" from the public page, "manual" typed in by the farm. */
+    source: text("source").notNull(),
+    /** "new", "filled" or "cancelled". */
+    status: text("status").notNull(),
+    filledAt: timestamp("filled_at", { withTimezone: true, mode: "date" }),
+  },
+  (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
 );
 
 /**
