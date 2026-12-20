@@ -214,9 +214,7 @@ export interface PasswordResetEmailInput {
  */
 export function passwordResetEmail(input: PasswordResetEmailInput): EmailContent {
   const lasts =
-    input.minutes <= 90
-      ? `${input.minutes} minutes`
-      : `${Math.round(input.minutes / 1440)} days`;
+    input.minutes <= 90 ? `${input.minutes} minutes` : `${Math.round(input.minutes / 1440)} days`;
 
   return renderEmail({
     farmName: input.farmName,

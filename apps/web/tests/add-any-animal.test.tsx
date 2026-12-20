@@ -31,7 +31,8 @@ vi.mock("@/app/(admin)/admin/chickens/flock/_components/flock-editor", () => ({
   FlockEditor: () => <p>the flock form</p>,
 }));
 
-const { AllAnimalsPage } = await import("../app/(admin)/admin/animals/_components/species-pages.js");
+const { AllAnimalsPage } =
+  await import("../app/(admin)/admin/animals/_components/species-pages.js");
 
 beforeEach(() => {
   went.to = [];
@@ -50,7 +51,14 @@ describe("Add animal on the every-animal list", () => {
     await openChooser();
 
     expect(screen.getByRole("dialog", { name: "Add an animal" })).toBeInTheDocument();
-    for (const name of ["Cow, bull or calf", "Horse", "Flock of chickens", "Dog", "Cat", "Reptile"]) {
+    for (const name of [
+      "Cow, bull or calf",
+      "Horse",
+      "Flock of chickens",
+      "Dog",
+      "Cat",
+      "Reptile",
+    ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
   });
