@@ -1,0 +1,325 @@
+"use client";
+
+import { useState } from "react";
+
+import {
+  Button,
+  Modal,
+  Select,
+  TextArea,
+  TextInput,
+  useConfirmDelete,
+  useToast,
+} from "@galaxy-farm/ui";
+import {
+  SALE_STATUSES,
+  type CattleSale,
+  type SaleLot,
+  type SaleStatus,
+} from "@galaxy-farm/module-cattle";
+
+import type { Mutations } from "@/lib/local/mutations";
+import { csvFilename, downloadCsv } from "@/lib/csv";
+import {
+  assignLinks,
+  lotsToCsv,
+  mergeLinks,
+  parseSaleFiles,
+  type LotInput,
+} from "@/lib/sale-import";
+
+const STATUS_LABEL: Readonly<Record<SaleStatus, string>> = {
+  planning: "Planning",
+  sale_day: "Sale day",
+  done: "Done",
+};
+
+const readText = (file: File | undefined) =>
+  file === undefined ? Promise.resolve(undefined) : file.text();
+
+/**
+ * Everything that is not rating a lot: load the catalog, paste video links,
+ * add a lot by hand, download the sale as a spreadsheet, delete the sale.
+ */
+export function ToolsSheet({
+  sale,
+  lots,
+  saleApi,
+  lotApi,
+  onClose,
+  onDeleted,
+}: {
+  readonly sale: CattleSale;
+  readonly lots: readonly SaleLot[];
+  readonly saleApi: Mutations<CattleSale>;
+  readonly lotApi: Mutations<SaleLot>;
+  readonly onClose: () => void;
+  readonly onDeleted: () => void;
+}) {
+  const { show } = useToast();
+  const confirmDelete = useConfirmDelete();
+  const [files, setFiles] = useState<{ lots?: File; pedigree?: File; notes?: File }>({});
+  const [parsed, setParsed] = useState<
+    { fresh: LotInput[]; existing: number; skipped: string[] } | undefined
+  >();
+  const [progress, setProgress] = useState<string | undefined>();
+  const [pasted, setPasted] = useState("");
+  const [newNumber, setNewNumber] = useState("");
+  const [newName, setNewName] = useState("");
+
+  const have = new Map(lots.map((lot) => [lot.lotNumber.toLowerCase(), lot]));
+
+  async function readCatalog(next: typeof files) {
+    setFiles(next);
+    setParsed(undefined);
+    if (next.lots === undefined) return;
+    const [lotsText, pedigree, notes] = await Promise.all([
+      readText(next.lots),
+      readText(next.pedigree),
+      readText(next.notes),
+    ]);
+    const result = parseSaleFiles(sale.id, {
+      lots: lotsText as string,
+      ...(pedigree === undefined ? {} : { pedigree }),
+      ...(notes === undefined ? {} : { notes }),
+    });
+    const fresh = result.lots.filter((lot) => !have.has(lot.lotNumber.toLowerCase()));
+    setParsed({ fresh, existing: result.lots.length - fresh.length, skipped: result.skipped });
+  }
+
+  async function load() {
+    if (parsed === undefined) return;
+    let done = 0;
+    let failed = 0;
+    for (const lot of parsed.fresh) {
+      setProgress(`Loading ${done + failed + 1} of ${parsed.fresh.length}`);
+      const result = await lotApi.create(lot);
+      if (result.ok) done += 1;
+      else failed += 1;
+    }
+    setProgress(undefined);
+    setParsed(undefined);
+    setFiles({});
+    show({
+      message: failed === 0 ? `Loaded ${done} lots` : `Loaded ${done} lots; ${failed} were refused`,
+      tone: failed === 0 ? "success" : "danger",
+    });
+  }
+
+  async function applyLinks() {
+    const groups = assignLinks(pasted);
+    let matched = 0;
+    const missing: string[] = [];
+    for (const group of groups) {
+      const lot = have.get(group.lotNumber.toLowerCase());
+      if (lot === undefined) {
+        missing.push(group.lotNumber);
+        continue;
+      }
+      const result = await lotApi.update(lot.id, { links: mergeLinks(lot.links, group.links) });
+      if (result.ok) matched += 1;
+    }
+    setPasted("");
+    show({
+      message:
+        groups.length === 0
+          ? "No links found. Put a lot number and a link on each line."
+          : `Added links to ${matched} lots${missing.length === 0 ? "" : `. No lot ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}`}`,
+      tone: matched > 0 ? "success" : "danger",
+    });
+  }
+
+  async function addLot() {
+    const result = await lotApi.create({
+      saleId: sale.id,
+      lotNumber: newNumber.trim(),
+      name: newName.trim(),
+      sex: "other",
+      pedigree: [],
+      links: [],
+      verdict: "unseen",
+      bought: false,
+    });
+    if (!result.ok) {
+      show({ message: "That lot needs a number and a name", tone: "danger" });
+      return;
+    }
+    setNewNumber("");
+    setNewName("");
+    show({ message: `Lot ${newNumber.trim()} added`, tone: "success" });
+  }
+
+  async function removeSale() {
+    const confirmed = await confirmDelete({
+      tier: "elevated",
+      recordName: sale.name,
+      entity: "sale",
+      dependents: lots
+        .slice(0, 5)
+        .map((lot) => ({
+          entity: "Lot",
+          label: `${lot.lotNumber} ${lot.name}`,
+          effect: "deleted" as const,
+        })),
+      consequence: `All ${lots.length} lots go with it, with your ratings, notes and prices. They stay in Trash for 30 days.`,
+      action: "Delete sale",
+    });
+    if (!confirmed) return;
+    for (const lot of lots) await lotApi.remove(lot.id, "Sale deleted");
+    await saleApi.remove(sale.id, "Sale deleted");
+    show({ message: `${sale.name} deleted`, tone: "danger" });
+    onDeleted();
+  }
+
+  return (
+    <Modal
+      title="Sale tools"
+      description={sale.name}
+      placement="side"
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Done</Button>}
+    >
+      <div className="flex flex-col gap-density">
+        <Select
+          label="Where it stands"
+          value={sale.status}
+          onChange={(event) =>
+            void saleApi.update(sale.id, { status: event.target.value as SaleStatus })
+          }
+          options={SALE_STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))}
+        />
+
+        <section
+          aria-label="Load the catalog"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <h3 className="font-semibold text-ink">Load the catalog</h3>
+          <p className="text-sm text-muted">
+            Choose the lots file. Pedigree and notes files are optional. Lots already here are left
+            alone, so your ratings are safe.
+          </p>
+          <FileBox
+            label="Lots (CSV)"
+            onFile={(file) =>
+              void readCatalog({ ...files, ...(file === undefined ? {} : { lots: file }) })
+            }
+          />
+          <FileBox
+            label="Pedigree (CSV)"
+            onFile={(file) =>
+              void readCatalog({ ...files, ...(file === undefined ? {} : { pedigree: file }) })
+            }
+          />
+          <FileBox
+            label="Notes (CSV)"
+            onFile={(file) =>
+              void readCatalog({ ...files, ...(file === undefined ? {} : { notes: file }) })
+            }
+          />
+          {parsed === undefined ? null : (
+            <p aria-live="polite" className="text-sm text-ink">
+              {parsed.fresh.length} new lots
+              {parsed.existing === 0 ? "" : `, ${parsed.existing} already here`}
+              {parsed.skipped.length === 0
+                ? ""
+                : `, ${parsed.skipped.length} rows skipped (${parsed.skipped[0]})`}
+              .
+            </p>
+          )}
+          <Button
+            variant="primary"
+            busy={progress !== undefined}
+            disabled={parsed === undefined || parsed.fresh.length === 0}
+            why={parsed === undefined ? "Choose the lots file first" : "Nothing new to load"}
+            onClick={() => void load()}
+          >
+            {progress ?? `Load ${parsed?.fresh.length ?? ""} lots`}
+          </Button>
+        </section>
+
+        <section className="flex flex-col gap-2 border-t border-edge pt-density">
+          <TextArea
+            label="Paste video links"
+            hint="One per line, lot number first: “12 https://…”. A lot line followed by links works too."
+            rows={5}
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+          />
+          <Button
+            disabled={pasted.trim() === ""}
+            why="Paste the links first"
+            onClick={() => void applyLinks()}
+          >
+            Attach to lots
+          </Button>
+        </section>
+
+        <section
+          aria-label="Add a lot"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <div className="grid grid-cols-[6rem_1fr] gap-density">
+            <TextInput
+              label="Lot"
+              value={newNumber}
+              onChange={(e) => setNewNumber(e.target.value)}
+            />
+            <TextInput label="Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </div>
+          <Button
+            disabled={newNumber.trim() === "" || newName.trim() === ""}
+            why="Give it a lot number and a name"
+            onClick={() => void addLot()}
+          >
+            Add lot
+          </Button>
+        </section>
+
+        <section
+          aria-label="Download"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <p className="text-sm text-muted">
+            One row per lot, plain numbers and ISO dates. Opens in Excel or Tableau as is.
+          </p>
+          <Button
+            onClick={() =>
+              downloadCsv(
+                csvFilename(sale.name, new Date()),
+                lotsToCsv(sale.name, sale.saleDate, lots),
+              )
+            }
+          >
+            Download spreadsheet (CSV)
+          </Button>
+        </section>
+
+        <div className="border-t border-edge pt-density">
+          <Button variant="danger" onClick={() => void removeSale()}>
+            Delete this sale
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function FileBox({
+  label,
+  onFile,
+}: {
+  readonly label: string;
+  readonly onFile: (file: File | undefined) => void;
+}) {
+  return (
+    <label className="flex min-h-12 flex-col justify-center gap-1 text-sm font-semibold text-ink">
+      {label}
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        onChange={(event) => onFile(event.target.files?.[0])}
+        className="font-normal"
+      />
+    </label>
+  );
+}

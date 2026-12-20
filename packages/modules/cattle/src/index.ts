@@ -19,6 +19,7 @@ export * from "./domain/calendar.js";
 export * from "./domain/calving-record.js";
 export * from "./domain/calving-watch.js";
 export * from "./domain/cattle-candidate.js";
+export * from "./domain/cattle-sale.js";
 export * from "./domain/cattle-class.js";
 export * from "./domain/catalog.js";
 export * from "./domain/cattle-profile.js";

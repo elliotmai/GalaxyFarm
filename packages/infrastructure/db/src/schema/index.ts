@@ -1967,6 +1967,71 @@ export const roadmapItems = pgTable(
   baseIndexes("roadmap_items"),
 );
 
+/**
+ * A sale we are going to (Eli, 2026-12-20). Migration 0090. Its lots are
+ * `sale_lots`; the catalog half and Eli's half sit side by side on each lot.
+ */
+export const cattleSales = pgTable(
+  "cattle_sales",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    saleDate: timestamp("sale_date", { withTimezone: true, mode: "date" }),
+    venue: text("venue"),
+    seller: text("seller"),
+    status: text("status").notNull(),
+    sourceUrl: text("source_url"),
+    notes: text("notes"),
+  },
+  baseIndexes("cattle_sales"),
+);
+
+export const saleLots = pgTable(
+  "sale_lots",
+  {
+    ...baseColumns,
+    saleId: text("sale_id").notNull(),
+    lotNumber: text("lot_number").notNull(),
+    name: text("name").notNull(),
+    section: text("section"),
+    breed: text("breed"),
+    breedShare: doublePrecision("breed_share"),
+    sex: text("sex").notNull(),
+    color: text("color"),
+    birthDate: timestamp("birth_date", { withTimezone: true, mode: "date" }),
+    registration: text("registration"),
+    tattoo: text("tattoo"),
+    sire: text("sire"),
+    dam: text("dam"),
+    bredStatus: text("bred_status"),
+    bredTo: text("bred_to"),
+    aiDate: timestamp("ai_date", { withTimezone: true, mode: "date" }),
+    monthsAlong: doublePrecision("months_along"),
+    description: text("description"),
+    catalogNotes: text("catalog_notes"),
+    pedigree: jsonb("pedigree")
+      .$type<{ relation: string; ancestor: string; generation: number }[]>()
+      .notNull()
+      .default([]),
+    links: jsonb("links")
+      .$type<{ url: string; kind: string; label?: string; savedKey?: string }[]>()
+      .notNull()
+      .default([]),
+    verdict: text("verdict").notNull(),
+    rating: integer("rating"),
+    ratingCatalog: integer("rating_catalog"),
+    ratingPens: integer("rating_pens"),
+    ratingRing: integer("rating_ring"),
+    maxBid: jsonb("max_bid").$type<{ cents: number }>(),
+    notes: text("notes"),
+    result: text("result"),
+    soldPrice: jsonb("sold_price").$type<{ cents: number }>(),
+    buyer: text("buyer"),
+    bought: boolean("bought").notNull().default(false),
+  },
+  baseIndexes("sale_lots"),
+);
+
 export const purchaseCandidates = pgTable(
   "purchase_candidates",
   {
@@ -2456,6 +2521,8 @@ export const allTables = {
   calendarEvents,
   roadmapItems,
   purchaseCandidates,
+  cattleSales,
+  saleLots,
   users,
   kioskDevices,
   breederLinks,

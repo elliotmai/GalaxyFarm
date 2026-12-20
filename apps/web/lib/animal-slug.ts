@@ -137,6 +137,7 @@ export const CATTLE_SECTION_SEGMENTS: ReadonlySet<string> = new Set([
   "feed",
   "pens",
   "group",
+  "prospects",
   "health",
   "invoices",
   "risks",

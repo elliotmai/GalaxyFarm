@@ -137,6 +137,8 @@ export const SEARCHABLE_FIELDS = {
   calendarEvents: ["title", "detail"],
   roadmapItems: ["title", "detail"],
   purchaseCandidates: ["title", "location", "notes"],
+  cattleSales: ["name", "venue", "seller", "notes"],
+  saleLots: ["lotNumber", "name", "registration", "tattoo", "sire", "dam", "notes"],
   users: ["email", "name"],
   kioskDevices: ["name"],
   breederLinks: ["name"],
