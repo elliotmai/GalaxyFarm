@@ -137,7 +137,7 @@ export function EggsScreen({
           active === "collect" ? (
             <>
               <CollectPanel flocks={flocks} logs={logs} propertyId={propertyId} actorId={actorId} />
-              <BasketPanel logs={logs} basket={basket} />
+              <BasketPanel logs={logs} basket={basket} propertyId={propertyId} actorId={actorId} />
             </>
           ) : active === "log" ? (
             <EggLogPanel

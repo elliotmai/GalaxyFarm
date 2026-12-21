@@ -17,6 +17,11 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 
+import { fromDollars, type Ulid } from "@galaxy-farm/core";
+import { eggDispositionSchema, type EggDisposition } from "@galaxy-farm/module-poultry";
+
+import { useMutations } from "@/lib/local/mutations";
+import { todayInput } from "@/lib/date-input";
 import { EggStepper } from "@/app/_components/egg-stepper";
 import {
   addEggOrder,
@@ -46,7 +51,11 @@ export function EggOrdersScreen({
   orders,
   priceCents,
   unavailable,
+  propertyId,
+  actorId,
 }: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
   readonly orders: readonly EggOrder[];
   readonly priceCents: number;
   readonly unavailable: boolean;
@@ -56,6 +65,14 @@ export function EggOrdersScreen({
   const confirm = useConfirmDelete();
   const [busy, startTransition] = useTransition();
   const [editing, setEditing] = useState<EggOrder | "new" | undefined>();
+  // Filling an order writes a "sold" entry to the egg log, so the basket drops.
+  const eggLog = useMutations<EggDisposition>(
+    "eggDispositions",
+    "eggDispositions",
+    eggDispositionSchema,
+    propertyId,
+    actorId,
+  );
 
   const open = orders.filter((order) => order.status === "new");
   const rest = orders.filter((order) => order.status !== "new");
@@ -67,12 +84,42 @@ export function EggOrdersScreen({
 
   function move(order: EggOrder, status: "new" | "filled" | "cancelled", message: string) {
     startTransition(async () => {
-      const result = await moveEggOrder(order.id, status);
+      let dispositionId: string | undefined;
+      if (status === "filled") {
+        const total = orderTotalCents(order.halfDozens, order.priceCents);
+        const written = await eggLog.create({
+          disposedOn: new Date(`${todayInput()}T12:00:00`),
+          quantity: order.halfDozens * 6,
+          kind: "sold",
+          price: total > 0 ? fromDollars((total / 100).toFixed(2)) : undefined,
+          notes: `Egg order: ${order.name}, ${order.city}`,
+        } as never);
+        if (!written.ok) {
+          show({ message: "Could not take the eggs out of the basket", tone: "danger" });
+          return;
+        }
+        dispositionId = written.value.id;
+      }
+      const result = await moveEggOrder(order.id, status, dispositionId);
       if (!result.ok) {
+        // Nothing was filled, so the eggs go back in the basket.
+        // crud-guard: allow-unconfirmed — undoing the entry this tap just wrote
+        if (dispositionId !== undefined) await eggLog.remove(dispositionId as Ulid, "Undone");
         show({ message: result.error, tone: "danger" });
         return;
       }
-      show({ message, tone: "success" });
+      // Leaving "filled": the eggs go back in the basket.
+      // crud-guard: allow-unconfirmed — undoing the entry this order wrote when it was filled
+      if (result.released !== undefined) await eggLog.remove(result.released as Ulid, "Undone");
+      show({
+        message:
+          status === "filled"
+            ? `${message}. ${order.halfDozens * 6} eggs out of the basket`
+            : result.released !== undefined
+              ? `${message}. ${order.halfDozens * 6} eggs back in the basket`
+              : message,
+        tone: "success",
+      });
       router.refresh();
     });
   }

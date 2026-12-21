@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -173,7 +173,14 @@ describe("the egg log", () => {
 
 describe("the basket", () => {
   it("says what was left out beside the day's count", () => {
-    wrap(<BasketPanel logs={[collection({ cracked: 2, dirty: 3 })]} basket={10} />);
+    wrap(
+      <BasketPanel
+        logs={[collection({ cracked: 2, dirty: 3 })]}
+        basket={10}
+        propertyId={PROPERTY}
+        actorId={ACTOR}
+      />,
+    );
 
     const day = within(screen.getByRole("list", { name: "Collected by day" })).getByRole(
       "listitem",
@@ -186,7 +193,7 @@ describe("the basket", () => {
   });
 
   it("says nothing extra on a day with no cracked eggs", () => {
-    wrap(<BasketPanel logs={[collection()]} basket={12} />);
+    wrap(<BasketPanel logs={[collection()]} basket={12} propertyId={PROPERTY} actorId={ACTOR} />);
     const day = within(screen.getByRole("list", { name: "Collected by day" })).getByRole(
       "listitem",
     );
@@ -420,5 +427,27 @@ describe("the two counts as typed", () => {
     expect(describeCondition({ cracked: 2, dirty: 3 })).toBe("2 cracked, 3 dirty");
     expect(describeCondition({ cracked: 1 })).toBe("1 cracked");
     expect(describeCondition({ cracked: 0, dirty: undefined })).toBeUndefined();
+  });
+
+  it("sets the count on hand by writing the difference", async () => {
+    const user = userEvent.setup();
+    wrap(<BasketPanel logs={[collection()]} basket={12} propertyId={PROPERTY} actorId={ACTOR} />);
+
+    await user.type(screen.getByLabelText(/Set how many are on hand/), "30");
+    await user.click(screen.getByRole("button", { name: "Set count" }));
+
+    await waitFor(() => expect(stored.writes).toHaveLength(1));
+    expect(stored.writes[0]?.value).toMatchObject({ total: 18 });
+  });
+
+  it("takes eggs out when the real count is lower", async () => {
+    const user = userEvent.setup();
+    wrap(<BasketPanel logs={[collection()]} basket={12} propertyId={PROPERTY} actorId={ACTOR} />);
+
+    await user.type(screen.getByLabelText(/Set how many are on hand/), "5");
+    await user.click(screen.getByRole("button", { name: "Set count" }));
+
+    await waitFor(() => expect(stored.writes).toHaveLength(1));
+    expect(stored.writes[0]?.value).toMatchObject({ kind: "kept", quantity: 7 });
   });
 });
