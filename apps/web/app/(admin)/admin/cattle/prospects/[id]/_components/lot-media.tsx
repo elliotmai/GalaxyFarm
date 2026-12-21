@@ -55,15 +55,16 @@ function Stream({ src, label }: { src: string; label: string }) {
       video.src = src;
       return;
     }
-    let destroy: (() => void) | undefined;
+    let stop: (() => void) | undefined;
     void import("hls.js").then(({ default: Hls }) => {
       if (!Hls.isSupported()) return;
       const hls = new Hls();
       hls.loadSource(src);
       hls.attachMedia(video);
-      destroy = () => hls.destroy();
+      // crud-guard: allow-unconfirmed — tears down the video player, destroys no record
+      stop = () => hls.destroy();
     });
-    return () => destroy?.();
+    return () => stop?.();
   }, [src]);
   return (
     <video
