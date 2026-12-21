@@ -80,8 +80,22 @@ const APP_SHELL_MAX_ENTRIES = 200;
 const keptShells = {
   handlerDidError: async ({ request }: { request: Request }): Promise<Response | undefined> =>
     (await keptShellFor(await caches.open(APP_SHELL_CACHE), new URL(request.url).pathname)) ??
-    (await serwist.matchPrecache(OFFLINE_ROUTE)),
+    (await serwist.matchPrecache(OFFLINE_ROUTE)) ??
+    retryPage(),
 };
+
+/**
+ * The last answer when a page could not be fetched, nothing is kept for it and
+ * the offline page is not in the precache either (a navigation the browser
+ * cancelled and restarted, or a worker still installing). Without it the
+ * strategy throws `no-response`, and the browser shows a network error for a
+ * page the server would have answered a moment later.
+ */
+const retryPage = (): Response =>
+  new Response(
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Could not load</title><body style="font:16px system-ui;margin:2rem"><p>This page did not load.</p><p><a href="">Try again</a></p>',
+    { status: 503, headers: { "content-type": "text/html; charset=utf-8" } },
+  );
 
 /**
  * What may be written to the app-shell cache: a page, and nothing else.
