@@ -7,9 +7,11 @@ import { can } from "@galaxy-farm/core";
 import { currentActor } from "@/lib/auth";
 import {
   EGG_ORDER_STATUSES,
+  MAX_PRICE_CENTS,
   editEggOrder,
   placeEggOrder,
   setEggOrderStatus,
+  setEggPriceCents,
   type EggOrderStatus,
 } from "@/lib/egg-order-store";
 
@@ -32,6 +34,7 @@ export async function addEggOrder(input: {
   readonly city: string;
   readonly halfDozens: number;
   readonly comments?: string | undefined;
+  readonly priceCents?: number | undefined;
 }): Promise<Outcome> {
   const actor = await allowed();
   if (actor === undefined) return NOT_ALLOWED;
@@ -41,6 +44,7 @@ export async function addEggOrder(input: {
       city: text(input.city),
       halfDozens: Number(input.halfDozens),
       comments: text(input.comments),
+      ...(input.priceCents === undefined ? {} : { priceCents: Number(input.priceCents) }),
     },
     "manual",
     new Date(),
@@ -58,6 +62,7 @@ export async function changeEggOrder(
     readonly city: string;
     readonly halfDozens: number;
     readonly comments?: string | undefined;
+    readonly priceCents?: number | undefined;
   },
 ): Promise<Outcome> {
   const actor = await allowed();
@@ -70,6 +75,7 @@ export async function changeEggOrder(
       city: text(input.city),
       halfDozens: Number(input.halfDozens),
       comments: text(input.comments),
+      ...(input.priceCents === undefined ? {} : { priceCents: Number(input.priceCents) }),
     },
     new Date(),
   );
@@ -91,5 +97,19 @@ export async function moveEggOrder(id: string, status: string): Promise<Outcome>
   );
   if (!done) return { ok: false, error: "That order is gone." };
   revalidatePath("/admin/chickens/orders");
+  return { ok: true };
+}
+
+/** The price per half dozen, in cents. 0 hides the price from customers. */
+export async function savePrice(priceCents: number): Promise<Outcome> {
+  const actor = await allowed();
+  if (actor === undefined) return NOT_ALLOWED;
+  const cents = Number(priceCents);
+  if (!Number.isInteger(cents) || cents < 0 || cents > MAX_PRICE_CENTS) {
+    return { ok: false, error: "That price does not look right." };
+  }
+  await setEggPriceCents(actor.propertyId, cents, new Date());
+  revalidatePath("/admin/chickens/orders");
+  revalidatePath("/eggs");
   return { ok: true };
 }

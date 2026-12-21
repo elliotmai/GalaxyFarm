@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 
 import { encodeUlid, type Ulid } from "@galaxy-farm/core";
-import { eggOrders, type Database } from "@galaxy-farm/infra-db";
+import { eggOrders, eggSettings, type Database } from "@galaxy-farm/infra-db";
 
 import { database } from "@/lib/credential-store";
 import {
@@ -37,9 +37,38 @@ function fromRow(row: typeof eggOrders.$inferSelect): EggOrder {
     status: (EGG_ORDER_STATUSES as readonly string[]).includes(row.status)
       ? (row.status as EggOrderStatus)
       : "new",
+    priceCents: row.priceCents,
     ...(row.filledAt === null ? {} : { filledAt: row.filledAt }),
     createdAt: row.createdAt,
   };
+}
+
+/** The farm's price per half dozen in cents. 0 when none is set. */
+export async function eggPriceCents(propertyId: Ulid, db: Database = database()): Promise<number> {
+  const [row] = await db
+    .select({ priceCents: eggSettings.priceCents })
+    .from(eggSettings)
+    .where(eq(eggSettings.propertyId, propertyId))
+    .limit(1);
+  return row?.priceCents ?? 0;
+}
+
+/** The price a stranger sees on the public page: 0 when none, or when the farm is not set up. */
+export async function publicEggPriceCents(db: Database = database()): Promise<number> {
+  const propertyId = await farmPropertyId(db);
+  return propertyId === undefined ? 0 : eggPriceCents(propertyId, db);
+}
+
+export async function setEggPriceCents(
+  propertyId: Ulid,
+  priceCents: number,
+  now: Date,
+  db: Database = database(),
+): Promise<void> {
+  await db
+    .insert(eggSettings)
+    .values({ propertyId, priceCents, updatedAt: now })
+    .onConflictDoUpdate({ target: eggSettings.propertyId, set: { priceCents, updatedAt: now } });
 }
 
 export type PlaceResult =
@@ -81,6 +110,13 @@ export async function placeEggOrder(
     if (recent.length >= PUBLIC_ORDERS_PER_HOUR) return { ok: false, reason: "busy" };
   }
 
+  // A web order always takes the farm's current price (the browser never sends
+  // one). One typed in by hand may set its own, and starts at the farm's price.
+  const priceCents =
+    source === "manual" && input.priceCents !== undefined
+      ? input.priceCents
+      : await eggPriceCents(propertyId, db);
+
   const [row] = await db
     .insert(eggOrders)
     .values({
@@ -94,6 +130,7 @@ export async function placeEggOrder(
       comments: input.comments?.trim() || null,
       source,
       status: "new",
+      priceCents,
     })
     .returning();
   const order = fromRow(row!);
@@ -144,6 +181,7 @@ export async function editEggOrder(
       city: input.city.trim(),
       halfDozens: input.halfDozens,
       comments: input.comments?.trim() || null,
+      ...(input.priceCents === undefined ? {} : { priceCents: input.priceCents }),
     })
     .where(and(eq(eggOrders.id, id), eq(eggOrders.propertyId, propertyId)))
     .returning({ id: eggOrders.id });
