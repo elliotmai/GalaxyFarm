@@ -135,19 +135,28 @@ export function ToolsSheet({
   async function applyPage() {
     if (plan === undefined) return;
     let done = 0;
+    let failed = 0;
     for (const lot of plan.fresh) {
-      setProgress(`Adding ${done + 1} of ${plan.fresh.length + plan.updates.length}`);
+      setProgress(`Adding ${done + failed + 1} of ${plan.fresh.length + plan.updates.length}`);
       const result = await lotApi.create({ saleId: sale.id, ...lot });
       if (result.ok) done += 1;
+      else failed += 1;
     }
     for (const update of plan.updates) {
-      setProgress(`Updating ${done + 1} of ${plan.fresh.length + plan.updates.length}`);
+      setProgress(`Updating ${done + failed + 1} of ${plan.fresh.length + plan.updates.length}`);
       const result = await lotApi.update(update.lot.id, update.patch);
       if (result.ok) done += 1;
+      else failed += 1;
     }
     setProgress(undefined);
     setPlan(undefined);
-    show({ message: `Brought in ${done} lots from the sale page`, tone: "success" });
+    show({
+      message:
+        failed === 0
+          ? `Brought in ${done} lots from the sale page`
+          : `Brought in ${done} lots; ${failed} could not be saved`,
+      tone: failed === 0 ? "success" : "danger",
+    });
   }
 
   async function applyResults() {
