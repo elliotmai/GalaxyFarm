@@ -23,6 +23,7 @@ import { RecordsWait } from "@/app/_components/records-wait";
 import { LotSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/lot-sheet";
 import { PriceEntry } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/price-entry";
 import { RegistrationsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/registrations-sheet";
+import { SavedCopies } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/saved-copies";
 import { ToolsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/tools-sheet";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -145,7 +146,7 @@ export function SaleScreen({
         {lots.length === 0 ? (
           <EmptyState
             title="No lots yet"
-            detail="Open Tools to load the catalog from a CSV, or add lots by hand."
+            detail="Open Tools to read the sale page, load a CSV, or add lots by hand."
             action={
               <Button variant="primary" onClick={() => setPanel("tools")}>
                 Open Tools
@@ -154,6 +155,7 @@ export function SaleScreen({
           />
         ) : (
           <>
+            <SavedCopies lots={lots} lotApi={lotApi} />
             <div
               role="group"
               aria-label="Show"

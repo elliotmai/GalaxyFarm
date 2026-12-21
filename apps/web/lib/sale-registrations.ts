@@ -1,4 +1,4 @@
-import { ourAssociation } from "@galaxy-farm/infra-registry-graph";
+import { ourAssociation } from "@galaxy-farm/infra-registry-graph/terms";
 
 /**
  * Which registry a sale lot's registration number belongs to (Eli,
