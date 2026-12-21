@@ -31,6 +31,8 @@ export interface EggOrder {
   /** Cents per half dozen on the day it was ordered. 0 means no price. */
   readonly priceCents: number;
   readonly filledAt?: Date | undefined;
+  /** The egg-disposition entry written when it was filled, so putting it back can undo it. */
+  readonly dispositionId?: string | undefined;
   readonly createdAt: Date;
 }
 

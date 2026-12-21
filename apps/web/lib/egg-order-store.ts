@@ -39,6 +39,7 @@ function fromRow(row: typeof eggOrders.$inferSelect): EggOrder {
       : "new",
     priceCents: row.priceCents,
     ...(row.filledAt === null ? {} : { filledAt: row.filledAt }),
+    ...(row.dispositionId === null ? {} : { dispositionId: row.dispositionId }),
     createdAt: row.createdAt,
   };
 }
@@ -188,18 +189,36 @@ export async function editEggOrder(
   return rows.length === 0 ? { ok: false, error: "That order is gone." } : { ok: true };
 }
 
-/** Mark an order filled, put it back to "to fill", or cancel it. */
+/**
+ * Mark an order filled, put it back to "to fill", or cancel it. A filled order
+ * remembers the egg entry that took its eggs out of the basket; leaving
+ * "filled" forgets it. Returns the entry that was let go (so the caller can
+ * take it back out of the egg log), or `false` when the order is gone.
+ */
 export async function setEggOrderStatus(
   propertyId: Ulid,
   id: string,
   status: EggOrderStatus,
   now: Date,
   db: Database = database(),
-): Promise<boolean> {
-  const rows = await db
-    .update(eggOrders)
-    .set({ updatedAt: now, status, filledAt: status === "filled" ? now : null })
+  dispositionId?: string,
+): Promise<false | { readonly released: string | undefined }> {
+  const [before] = await db
+    .select({ dispositionId: eggOrders.dispositionId })
+    .from(eggOrders)
     .where(and(eq(eggOrders.id, id), eq(eggOrders.propertyId, propertyId)))
-    .returning({ id: eggOrders.id });
-  return rows.length > 0;
+    .limit(1);
+  if (before === undefined) return false;
+  const keep = status === "filled" ? (dispositionId ?? null) : null;
+  await db
+    .update(eggOrders)
+    .set({
+      updatedAt: now,
+      status,
+      filledAt: status === "filled" ? now : null,
+      dispositionId: keep,
+    })
+    .where(and(eq(eggOrders.id, id), eq(eggOrders.propertyId, propertyId)));
+  const old = before.dispositionId ?? undefined;
+  return { released: old !== undefined && old !== keep ? old : undefined };
 }

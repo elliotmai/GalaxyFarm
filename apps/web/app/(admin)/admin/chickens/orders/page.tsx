@@ -35,7 +35,13 @@ export default async function AdminEggOrdersPage() {
   }
   return (
     <AfterMount>
-      <EggOrdersScreen orders={orders} priceCents={priceCents} unavailable={unavailable} />
+      <EggOrdersScreen
+        propertyId={actor.propertyId}
+        actorId={actor.id}
+        orders={orders}
+        priceCents={priceCents}
+        unavailable={unavailable}
+      />
     </AfterMount>
   );
 }

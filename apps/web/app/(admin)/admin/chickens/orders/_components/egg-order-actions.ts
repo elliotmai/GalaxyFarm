@@ -83,9 +83,17 @@ export async function changeEggOrder(
   return result;
 }
 
-export async function moveEggOrder(id: string, status: string): Promise<Outcome> {
+export async function moveEggOrder(
+  id: string,
+  status: string,
+  dispositionId?: string,
+): Promise<
+  | { readonly ok: true; readonly released: string | undefined }
+  | { readonly ok: false; readonly error: string }
+> {
   const actor = await allowed();
-  if (actor === undefined) return NOT_ALLOWED;
+  if (actor === undefined)
+    return { ok: false, error: "Only the farm's owner or members can do this." };
   if (!(EGG_ORDER_STATUSES as readonly string[]).includes(status)) {
     return { ok: false, error: "That is not a status." };
   }
@@ -94,10 +102,12 @@ export async function moveEggOrder(id: string, status: string): Promise<Outcome>
     text(id),
     status as EggOrderStatus,
     new Date(),
+    undefined,
+    typeof dispositionId === "string" && dispositionId !== "" ? dispositionId : undefined,
   );
-  if (!done) return { ok: false, error: "That order is gone." };
+  if (done === false) return { ok: false, error: "That order is gone." };
   revalidatePath("/admin/chickens/orders");
-  return { ok: true };
+  return { ok: true, released: done.released };
 }
 
 /** The price per half dozen, in cents. 0 hides the price from customers. */

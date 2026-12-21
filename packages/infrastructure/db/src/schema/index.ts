@@ -2641,6 +2641,8 @@ export const eggOrders = pgTable(
     filledAt: timestamp("filled_at", { withTimezone: true, mode: "date" }),
     /** Cents per half dozen on the day it was ordered. 0 means no price. */
     priceCents: integer("price_cents").notNull().default(0),
+    /** The "sold" entry that took this order's eggs out of the basket. Migration 0093. */
+    dispositionId: text("disposition_id"),
   },
   (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
 );

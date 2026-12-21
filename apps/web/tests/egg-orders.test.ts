@@ -241,7 +241,9 @@ describe("egg orders in Postgres", () => {
         db,
       ),
     ).toEqual({ ok: true });
-    expect(await setEggOrderStatus(PROPERTY, id, "filled", NOW, db)).toBe(true);
+    expect(await setEggOrderStatus(PROPERTY, id, "filled", NOW, db, "DISP1")).toEqual({
+      released: undefined,
+    });
     let [order] = await listEggOrders(PROPERTY, db);
     expect(order).toMatchObject({
       name: "Dana R",
@@ -250,9 +252,12 @@ describe("egg orders in Postgres", () => {
       status: "filled",
     });
     expect(order!.filledAt).toEqual(NOW);
-    await setEggOrderStatus(PROPERTY, id, "new", NOW, db);
+    expect(order!.dispositionId).toBe("DISP1");
+    // Putting it back lets go of the egg entry so the caller can undo it.
+    expect(await setEggOrderStatus(PROPERTY, id, "new", NOW, db)).toEqual({ released: "DISP1" });
     [order] = await listEggOrders(PROPERTY, db);
     expect(order!.filledAt).toBeUndefined();
+    expect(order!.dispositionId).toBeUndefined();
     await setEggOrderStatus(PROPERTY, id, "cancelled", NOW, db);
     expect(await listEggOrders(PROPERTY, db)).toHaveLength(1);
     // Another farm's order is out of reach.
