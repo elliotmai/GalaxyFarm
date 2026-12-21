@@ -28,6 +28,8 @@ export interface EggOrder {
   readonly comments?: string | undefined;
   readonly source: EggOrderSource;
   readonly status: EggOrderStatus;
+  /** Cents per half dozen on the day it was ordered. 0 means no price. */
+  readonly priceCents: number;
   readonly filledAt?: Date | undefined;
   readonly createdAt: Date;
 }
@@ -37,6 +39,30 @@ export interface EggOrderInput {
   readonly city: string;
   readonly halfDozens: number;
   readonly comments?: string | undefined;
+  /** Cents per half dozen. Left out, the farm's current price is used. */
+  readonly priceCents?: number | undefined;
+}
+
+/** Most the farm may charge for a half dozen, in cents. A typo guard. */
+export const MAX_PRICE_CENTS = 10_000;
+
+/** "$5.00". */
+export function dollars(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
+/** What an order comes to, in cents. */
+export function orderTotalCents(halfDozens: number, priceCents: number): number {
+  return halfDozens * priceCents;
+}
+
+/** "$5", "$4.50", "5" or "" to cents, or undefined when it is not money. */
+export function centsFromText(text: string): number | undefined {
+  const clean = text.trim().replace(/^\$/, "");
+  if (clean === "") return 0;
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(clean)) return undefined;
+  const cents = Math.round(Number(clean) * 100);
+  return cents <= MAX_PRICE_CENTS ? cents : undefined;
 }
 
 /** "Half dozen", "1 dozen", "1½ dozen": the way somebody says what they want. */
@@ -78,5 +104,13 @@ export function eggOrderProblem(input: EggOrderInput): string | undefined {
     return `Choose how many, from a half dozen up to ${MAX_HALF_DOZENS / 2} dozen.`;
   }
   if ((input.comments ?? "").trim().length > MAX_COMMENTS) return "Those comments are too long.";
+  if (
+    input.priceCents !== undefined &&
+    (!Number.isInteger(input.priceCents) ||
+      input.priceCents < 0 ||
+      input.priceCents > MAX_PRICE_CENTS)
+  ) {
+    return "That price does not look right.";
+  }
   return undefined;
 }

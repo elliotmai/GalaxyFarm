@@ -114,6 +114,7 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "kitchen_egg_sends",
   "service_requests",
   "egg_orders",
+  "egg_settings",
   "form_submissions",
   "customer_contacts",
   "office_notes",

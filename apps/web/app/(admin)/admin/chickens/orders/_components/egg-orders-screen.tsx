@@ -11,23 +11,26 @@ import {
   PageBody,
   PageHeader,
   Pill,
-  Select,
   TextArea,
   TextInput,
   useConfirmDelete,
   useToast,
 } from "@galaxy-farm/ui";
 
+import { EggStepper } from "@/app/_components/egg-stepper";
 import {
   addEggOrder,
   changeEggOrder,
   moveEggOrder,
+  savePrice,
 } from "@/app/(admin)/admin/chickens/orders/_components/egg-order-actions";
 import {
   EGG_ORDER_STATUS_LABELS,
-  HALF_DOZEN_OPTIONS,
+  centsFromText,
+  dollars,
   dozensLabel,
   eggsLabel,
+  orderTotalCents,
   type EggOrder,
 } from "@/lib/egg-orders";
 
@@ -41,9 +44,11 @@ const when = (date: Date) =>
  */
 export function EggOrdersScreen({
   orders,
+  priceCents,
   unavailable,
 }: {
   readonly orders: readonly EggOrder[];
+  readonly priceCents: number;
   readonly unavailable: boolean;
 }) {
   const router = useRouter();
@@ -55,6 +60,10 @@ export function EggOrdersScreen({
   const open = orders.filter((order) => order.status === "new");
   const rest = orders.filter((order) => order.status !== "new");
   const toFill = open.reduce((sum, order) => sum + order.halfDozens, 0);
+  const toCollect = open.reduce(
+    (sum, order) => sum + orderTotalCents(order.halfDozens, order.priceCents),
+    0,
+  );
 
   function move(order: EggOrder, status: "new" | "filled" | "cancelled", message: string) {
     startTransition(async () => {
@@ -87,7 +96,7 @@ export function EggOrdersScreen({
         subtitle={
           open.length === 0
             ? "Nothing waiting."
-            : `${open.length} to fill, ${dozensLabel(toFill).toLowerCase()} in all (${toFill * 6} eggs).`
+            : `${open.length} to fill, ${dozensLabel(toFill).toLowerCase()} in all (${toFill * 6} eggs)${toCollect > 0 ? `, ${dollars(toCollect)} to collect` : ""}.`
         }
         actions={<Button onClick={() => setEditing("new")}>Add an order</Button>}
       />
@@ -97,9 +106,10 @@ export function EggOrdersScreen({
             Check the signal and reload. Nothing was lost.
           </Callout>
         ) : null}
+        <PriceBox priceCents={priceCents} />
         <Callout tone="calm" title="The order page">
           People order at <strong>/eggs</strong> with no login. They never see how many eggs you
-          have, and you get a notification for each one.
+          have, and you get a notification for each one. They see a price only if you set one below.
         </Callout>
 
         {orders.length === 0 && !unavailable ? (
@@ -122,7 +132,12 @@ export function EggOrdersScreen({
                   <p className="font-semibold text-ink">
                     {order.name} <span className="font-normal text-muted">· {order.city}</span>
                   </p>
-                  <p className="text-density text-ink">{eggsLabel(order.halfDozens)}</p>
+                  <p className="text-density text-ink">
+                    {eggsLabel(order.halfDozens)}
+                    {order.priceCents > 0
+                      ? ` · ${dollars(orderTotalCents(order.halfDozens, order.priceCents))}`
+                      : ""}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Pill tone={order.status === "new" ? "action" : "neutral"}>
@@ -169,6 +184,7 @@ export function EggOrdersScreen({
       {editing === undefined ? null : (
         <OrderSheet
           order={editing === "new" ? undefined : editing}
+          priceCents={priceCents}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);
@@ -180,19 +196,82 @@ export function EggOrdersScreen({
   );
 }
 
+/** The price per half dozen. At $0 customers see no price at all. */
+function PriceBox({ priceCents }: { readonly priceCents: number }) {
+  const router = useRouter();
+  const { show } = useToast();
+  const [text, setText] = useState(dollars(priceCents));
+  const [error, setError] = useState<string | undefined>();
+  const [busy, startTransition] = useTransition();
+  const cents = centsFromText(text);
+  const changed = cents !== undefined && cents !== priceCents;
+
+  function save() {
+    if (cents === undefined) {
+      setError("Type a price like 5 or 4.50.");
+      return;
+    }
+    setError(undefined);
+    startTransition(async () => {
+      const result = await savePrice(cents);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setText(dollars(cents));
+      show({
+        message: cents === 0 ? "Price hidden" : `Price is ${dollars(cents)}`,
+        tone: "success",
+      });
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-rule bg-panel p-density">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-40 flex-1">
+          <TextInput
+            label="Price per half dozen"
+            inputMode="decimal"
+            value={text}
+            error={error}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        <Button
+          variant="secondary"
+          busy={busy}
+          disabled={!changed}
+          why="The price has not changed"
+          onClick={save}
+        >
+          Save price
+        </Button>
+      </div>
+      <p className="text-sm text-muted">
+        $0 hides the price from customers. Each order keeps the price from the day it was placed.
+      </p>
+    </div>
+  );
+}
+
 function OrderSheet({
   order,
+  priceCents,
   onClose,
   onSaved,
 }: {
   readonly order: EggOrder | undefined;
+  readonly priceCents: number;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }) {
   const { show } = useToast();
   const [name, setName] = useState(order?.name ?? "");
   const [city, setCity] = useState(order?.city ?? "");
-  const [halfDozens, setHalfDozens] = useState(String(order?.halfDozens ?? 2));
+  const [halfDozens, setHalfDozens] = useState(order?.halfDozens ?? 2);
+  const [priceText, setPriceText] = useState(dollars(order?.priceCents ?? priceCents));
   const [comments, setComments] = useState(order?.comments ?? "");
   const [error, setError] = useState<string | undefined>();
   const [busy, startTransition] = useTransition();
@@ -200,7 +279,16 @@ function OrderSheet({
   function save(event: React.FormEvent) {
     event.preventDefault();
     setError(undefined);
-    const input = { name, city, halfDozens: Number(halfDozens), comments };
+    if (halfDozens < 1) {
+      setError("Add at least a half dozen.");
+      return;
+    }
+    const price = centsFromText(priceText);
+    if (price === undefined) {
+      setError("Type a price like 5 or 4.50.");
+      return;
+    }
+    const input = { name, city, halfDozens, comments, priceCents: price };
     startTransition(async () => {
       const result =
         order === undefined ? await addEggOrder(input) : await changeEggOrder(order.id, input);
@@ -218,12 +306,13 @@ function OrderSheet({
       <form onSubmit={save} className="flex flex-col gap-density" noValidate>
         <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
         <TextInput label="City" value={city} onChange={(e) => setCity(e.target.value)} required />
-        <Select
-          label="How many?"
-          value={halfDozens}
-          onChange={(e) => setHalfDozens(e.target.value)}
-          options={HALF_DOZEN_OPTIONS}
-          hint="A half dozen is 6 eggs."
+        <EggStepper halfDozens={halfDozens} onChange={setHalfDozens} />
+        <TextInput
+          label="Price per half dozen"
+          inputMode="decimal"
+          value={priceText}
+          hint="Starts at your price. Change it for this order if you like."
+          onChange={(e) => setPriceText(e.target.value)}
         />
         <TextArea
           label="Comments (optional)"

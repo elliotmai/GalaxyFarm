@@ -24,8 +24,15 @@ import {
 const told = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock("@/lib/farm-notice", () => ({ tellTheFarm: (...args: unknown[]) => told(...args) }));
 
-const { placeEggOrder, listEggOrders, editEggOrder, setEggOrderStatus, PUBLIC_ORDERS_PER_HOUR } =
-  await import("../lib/egg-order-store.js");
+const {
+  placeEggOrder,
+  listEggOrders,
+  editEggOrder,
+  setEggOrderStatus,
+  eggPriceCents,
+  setEggPriceCents,
+  PUBLIC_ORDERS_PER_HOUR,
+} = await import("../lib/egg-order-store.js");
 
 const MIGRATIONS_DIR = join(process.cwd(), "packages/infrastructure/db/migrations");
 const PROPERTY = "01ARZ3NDEKTSV4RRFFQ69G5FP1" as Ulid;
@@ -77,7 +84,7 @@ describe("egg orders in Postgres", () => {
 
   beforeEach(async () => {
     told.mockClear();
-    await client.exec("truncate table properties, egg_orders");
+    await client.exec("truncate table properties, egg_orders, egg_settings");
     await repositoryFor<Property>(db, "properties").save({
       id: PROPERTY,
       propertyId: PROPERTY,
@@ -114,6 +121,44 @@ describe("egg orders in Postgres", () => {
     expect(args[0]).toBe(PROPERTY);
     expect(String(args[1])).toContain("1½ dozen");
     expect(args[5]).toEqual({ breeder: false });
+  });
+
+  it("keeps the price from the day an order was placed, and never takes one from the web", async () => {
+    expect(await eggPriceCents(PROPERTY, db)).toBe(0);
+    await setEggPriceCents(PROPERTY, 500, NOW, db);
+    // A browser cannot name its own price.
+    await placeEggOrder(
+      { name: "Dana Reed", city: "Decatur", halfDozens: 2, priceCents: 1 },
+      "web",
+      NOW,
+      undefined,
+      db,
+    );
+    // The farm can, and starts from the setting when it does not.
+    await placeEggOrder(
+      { name: "Walk-in", city: "Rhome", halfDozens: 1, priceCents: 400 },
+      "manual",
+      NOW,
+      PROPERTY,
+      db,
+    );
+    await placeEggOrder(
+      { name: "Phone call", city: "Rhome", halfDozens: 1 },
+      "manual",
+      NOW,
+      PROPERTY,
+      db,
+    );
+    await setEggPriceCents(PROPERTY, 0, NOW, db);
+    const prices = (await listEggOrders(PROPERTY, db)).map((o) => [o.name, o.priceCents]);
+    expect(prices).toEqual(
+      expect.arrayContaining([
+        ["Dana Reed", 500],
+        ["Walk-in", 400],
+        ["Phone call", 500],
+      ]),
+    );
+    expect(await eggPriceCents(PROPERTY, db)).toBe(0);
   });
 
   it("does not tell anybody about an order the farm typed in", async () => {
@@ -223,5 +268,19 @@ describe("egg orders in Postgres", () => {
         db,
       ),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("egg money", () => {
+  it("reads typed prices and says them as dollars", async () => {
+    const { centsFromText, dollars, orderTotalCents } = await import("../lib/egg-orders.js");
+    expect(centsFromText("")).toBe(0);
+    expect(centsFromText("$5")).toBe(500);
+    expect(centsFromText("4.5")).toBe(450);
+    expect(centsFromText("4.505")).toBeUndefined();
+    expect(centsFromText("five")).toBeUndefined();
+    expect(centsFromText("1000")).toBeUndefined();
+    expect(dollars(450)).toBe("$4.50");
+    expect(orderTotalCents(3, 500)).toBe(1500);
   });
 });

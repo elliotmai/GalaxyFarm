@@ -2,20 +2,21 @@
 
 import { useRef, useState } from "react";
 
-import { Button, Card, Select, TextArea, TextInput } from "@galaxy-farm/ui";
+import { Button, Card, TextArea, TextInput } from "@galaxy-farm/ui";
 
+import { EggStepper } from "@/app/_components/egg-stepper";
 import { placeOrder } from "@/app/(public)/eggs/place-order";
-import { HALF_DOZEN_OPTIONS, dozensLabel } from "@/lib/egg-orders";
+import { dollars, dozensLabel, orderTotalCents } from "@/lib/egg-orders";
 
-type FieldName = "name" | "city";
+type FieldName = "name" | "city" | "halfDozens";
 
 /** The public egg order form. Mistakes are said under the field they belong to. */
-export function EggOrderForm() {
+export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
   const saving = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
-  const [halfDozens, setHalfDozens] = useState("2");
+  const [halfDozens, setHalfDozens] = useState(2);
   const [comments, setComments] = useState("");
   const [website, setWebsite] = useState("");
   const [problems, setProblems] = useState<Partial<Record<FieldName, string>>>({});
@@ -30,6 +31,7 @@ export function EggOrderForm() {
     const found: Partial<Record<FieldName, string>> = {};
     if (name.trim().length < 2) found.name = "Type your name.";
     if (city.trim().length < 2) found.city = "Type your city.";
+    if (halfDozens < 1) found.halfDozens = "Add at least a half dozen.";
     setProblems(found);
     const first = (Object.keys(found) as FieldName[])[0];
     if (first !== undefined) {
@@ -42,7 +44,7 @@ export function EggOrderForm() {
       const result = await placeOrder({
         name,
         city,
-        halfDozens: Number(halfDozens),
+        halfDozens,
         comments,
         website,
       });
@@ -50,7 +52,7 @@ export function EggOrderForm() {
         setError(result.error);
         return;
       }
-      setSent(dozensLabel(Number(halfDozens)).toLowerCase());
+      setSent(dozensLabel(halfDozens).toLowerCase());
     } catch {
       setError("Your order was not sent. Check the signal and try again.");
     } finally {
@@ -74,7 +76,7 @@ export function EggOrderForm() {
             setName("");
             setCity("");
             setComments("");
-            setHalfDozens("2");
+            setHalfDozens(2);
           }}
         >
           Order more
@@ -108,15 +110,15 @@ export function EggOrderForm() {
           onChange={(event) => setCity(event.target.value)}
           required
         />
-        <Select
-          label="How many?"
-          name="halfDozens"
-          value={halfDozens}
-          onChange={(event) => setHalfDozens(event.target.value)}
-          options={HALF_DOZEN_OPTIONS}
-          hint="A half dozen is 6 eggs."
-          required
-        />
+        <EggStepper halfDozens={halfDozens} onChange={setHalfDozens} error={problems.halfDozens} />
+        {priceCents > 0 && halfDozens > 0 ? (
+          <p className="flex items-baseline justify-between rounded-density bg-canvas px-3 py-2 text-density text-ink">
+            <span>
+              {dozensLabel(halfDozens)} at {dollars(priceCents)} per half dozen
+            </span>
+            <strong>{dollars(orderTotalCents(halfDozens, priceCents))}</strong>
+          </p>
+        ) : null}
         <TextArea
           label="Comments (optional)"
           name="comments"
@@ -144,7 +146,7 @@ export function EggOrderForm() {
             {error}
           </p>
         ) : null}
-        <Button type="submit" busy={busy}>
+        <Button type="submit" variant="primary" busy={busy}>
           Send order
         </Button>
       </form>

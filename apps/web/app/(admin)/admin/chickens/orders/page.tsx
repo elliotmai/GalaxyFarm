@@ -6,7 +6,7 @@ import { AfterMount } from "@/lib/device-clock";
 import { EggOrdersScreen } from "@/app/(admin)/admin/chickens/orders/_components/egg-orders-screen";
 import { currentActor } from "@/lib/auth";
 import { withDeadline } from "@/lib/deadline";
-import { listEggOrders, type EggOrder } from "@/lib/egg-order-store";
+import { eggPriceCents, listEggOrders, type EggOrder } from "@/lib/egg-order-store";
 
 export const metadata = { title: "Egg orders" };
 export const dynamic = "force-dynamic";
@@ -22,16 +22,20 @@ export default async function AdminEggOrdersPage() {
   if (!can(actor, "records.write", now)) redirect("/admin");
 
   let orders: EggOrder[] = [];
+  let priceCents = 0;
   let unavailable = false;
   try {
-    orders = await withDeadline(listEggOrders(actor.propertyId), "the egg orders");
+    [orders, priceCents] = await withDeadline(
+      Promise.all([listEggOrders(actor.propertyId), eggPriceCents(actor.propertyId)]),
+      "the egg orders",
+    );
   } catch (error) {
     console.error("[eggs:orders]", error);
     unavailable = true;
   }
   return (
     <AfterMount>
-      <EggOrdersScreen orders={orders} unavailable={unavailable} />
+      <EggOrdersScreen orders={orders} priceCents={priceCents} unavailable={unavailable} />
     </AfterMount>
   );
 }

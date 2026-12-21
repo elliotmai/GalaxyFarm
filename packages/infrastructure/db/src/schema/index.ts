@@ -2639,9 +2639,22 @@ export const eggOrders = pgTable(
     /** "new", "filled" or "cancelled". */
     status: text("status").notNull(),
     filledAt: timestamp("filled_at", { withTimezone: true, mode: "date" }),
+    /** Cents per half dozen on the day it was ordered. 0 means no price. */
+    priceCents: integer("price_cents").notNull().default(0),
   },
   (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
 );
+
+/**
+ * The egg price the farm sets, one row a property. Server-only, never synced.
+ * Zero (or no row) means no price is shown to anyone.
+ */
+export const eggSettings = pgTable("egg_settings", {
+  propertyId: text("property_id").primaryKey(),
+  /** Cents per half dozen. */
+  priceCents: integer("price_cents").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),
+});
 
 /**
  * The farm's log of getting in touch with a customer (spec §5.7). Every group
