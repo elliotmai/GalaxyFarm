@@ -1,0 +1,341 @@
+[
+ {
+  "full_lot_number": "1",
+  "thumbnail_url": "https://media.cci.auction/media/136369/conversions/ea7c7093-5d30-4dc0-adf8-c97b2eeb7e4d-thumbnail_1080.webp",
+  "id": 499702,
+  "auction_id": 6214,
+  "primary_division_id": 40181,
+  "secondary_division_id": 40182,
+  "lot_number": "1",
+  "split": null,
+  "name": "HNRX FANCY 9103G",
+  "owner": "HENRICKS",
+  "tag": null,
+  "footnote_one": "It is with pleasure that we introduce you to the lady leading off the Inaugural Awakening Sale, HNRX Fancy 9103G, straight from the heart of the Henricks program. This brute is sired by the ST Genetic",
+  "footnote_two": "OPEN AND READY TO FLUSH.",
+  "footnote_three": null,
+  "epds": [
+   {
+    "title": "CE",
+    "text": "7.1"
+   },
+   {
+    "title": "BW",
+    "text": "-0.1"
+   },
+   {
+    "title": "YW",
+    "text": "88.7"
+   },
+   {
+    "title": "MCE",
+    "text": "5.7"
+   },
+   {
+    "title": "MILK",
+    "text": "18.6"
+   },
+   {
+    "title": "API",
+    "text": "289.6"
+   },
+   {
+    "title": "TI",
+    "text": "163"
+   }
+  ],
+  "details": [
+   {
+    "type": "detail_1",
+    "text": "3713345",
+    "show_title": true,
+    "title": "Reg. No."
+   },
+   {
+    "type": "detail_2",
+    "text": "1/2 SM 1/2 AN",
+    "show_title": true,
+    "title": "Breed"
+   },
+   {
+    "type": "detail_3",
+    "text": "9/6/19",
+    "show_title": true,
+    "title": "Age"
+   },
+   {
+    "type": "detail_4",
+    "text": "GEFF COUNTY O",
+    "show_title": true,
+    "title": "Sire"
+   },
+   {
+    "type": "detail_5",
+    "text": "WOMACK FANCY SKYMERE 1165",
+    "show_title": true,
+    "title": "Dam"
+   }
+  ],
+  "image": {
+   "id": 136369,
+   "uuid": "4cb840b8-02ae-4154-92f7-0d8ee8f8aaa6",
+   "collection_name": "lot_media",
+   "name": "ea7c7093-5d30-4dc0-adf8-c97b2eeb7e4d",
+   "file_name": "ea7c7093-5d30-4dc0-adf8-c97b2eeb7e4d.jpg",
+   "mime_type": "image/jpeg",
+   "type": "image",
+   "size": 32488780,
+   "thumbnail_url": "https://media.cci.auction/media/136369/conversions/ea7c7093-5d30-4dc0-adf8-c97b2eeb7e4d-thumbnail_1080.webp",
+   "has_thumbnail": true,
+   "url": "https://cci-assets-private-production.s3.us-east-2.amazonaws.com/media/136369/ea7c7093-5d30-4dc0-adf8-c97b2eeb7e4d.jpg?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAXCUBPHWLOBL6S4ZF%2F20261221%2Fus-east-2%2Fs3%2Faws4_request&X-Amz-Date=20261221T104514Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Signature=0e789728c515fd43bb3ea1cbe0f005c03d23f532ce9fbb490f8a57fbb85d9dc4",
+   "capped_url": null,
+   "created_at": "2026-12-07T20:33:38+00:00",
+   "updated_at": "2026-12-07T20:33:48+00:00"
+  },
+  "video": {
+   "id": 137793,
+   "uuid": "8bea8358-bfbf-4050-90c2-5087a00e302a",
+   "collection_name": "lot_media",
+   "name": "f8c781bc-0ddb-40b2-8415-a611c1c42982",
+   "file_name": "f8c781bc-0ddb-40b2-8415-a611c1c42982.mp4",
+   "mime_type": "video/mp4",
+   "type": "video",
+   "size": 49425746,
+   "thumbnail_url": "https://media.cci.auction/media/137793/conversions/thumbnails/f8c781bc-0ddb-40b2-8415-a611c1c42982_thumbnail.0000001.jpg",
+   "has_thumbnail": true,
+   "url": "https://cci.auction/media/137793/hls/f8c781bc-0ddb-40b2-8415-a611c1c42982.m3u8",
+   "capped_url": "https://cci.auction/media/137793/hls/f8c781bc-0ddb-40b2-8415-a611c1c42982_640_360_700000.m3u8",
+   "created_at": "2026-12-09T01:34:54+00:00",
+   "updated_at": "2026-12-09T01:35:24+00:00"
+  },
+  "created_at": "2026-12-07T20:31:34+00:00",
+  "updated_at": "2026-12-09T01:34:56+00:00",
+  "wvm_data": null
+ },
+ {
+  "full_lot_number": "2",
+  "thumbnail_url": "https://media.cci.auction/media/136368/conversions/521cfbc8-6127-4244-bca6-ff3205f3d17c-thumbnail_1080.webp",
+  "id": 499703,
+  "auction_id": 6214,
+  "primary_division_id": 40183,
+  "secondary_division_id": 40184,
+  "lot_number": "2",
+  "split": null,
+  "name": "HNRX FANCY 4203M",
+  "owner": "HENRICKS",
+  "tag": null,
+  "footnote_one": "The first of the tribe of daughters from HNRX Fancy 9103G is sired by one of the sons of the great RP/MP Built To Love A021. A021 was a significant phenotypic advancement compared to the contemporarie",
+  "footnote_two": "AI BRED 4/24/26 TO WHF POINT PROVEN H45 (ASA: 3780742). LIKELY SAFE AI - EST. DUE 1/31/27.",
+  "footnote_three": null,
+  "epds": [
+   {
+    "title": "CE",
+    "text": "10.5"
+   },
+   {
+    "title": "BW",
+    "text": "0"
+   },
+   {
+    "title": "YW",
+    "text": "106.1"
+   },
+   {
+    "title": "MCE",
+    "text": "5.2"
+   },
+   {
+    "title": "MILK",
+    "text": "15.8"
+   },
+   {
+    "title": "API",
+    "text": "295.1"
+   },
+   {
+    "title": "TI",
+    "text": "171.2"
+   }
+  ],
+  "details": [
+   {
+    "type": "detail_1",
+    "text": "4773113",
+    "show_title": true,
+    "title": "Reg. No."
+   },
+   {
+    "type": "detail_2",
+    "text": "3/4 SM 1/4 AN",
+    "show_title": true,
+    "title": "Breed"
+   },
+   {
+    "type": "detail_3",
+    "text": "9/2/24",
+    "show_title": true,
+    "title": "Age"
+   },
+   {
+    "type": "detail_4",
+    "text": "ROCKING P PRIVATE STOCK H010",
+    "show_title": true,
+    "title": "Sire"
+   },
+   {
+    "type": "detail_5",
+    "text": "HNRX FANCY 9103G",
+    "show_title": true,
+    "title": "Dam"
+   }
+  ],
+  "image": {
+   "id": 136368,
+   "uuid": "a7bcfb9b-4dc7-41f5-88eb-85b3b0ded423",
+   "collection_name": "lot_media",
+   "name": "521cfbc8-6127-4244-bca6-ff3205f3d17c",
+   "file_name": "521cfbc8-6127-4244-bca6-ff3205f3d17c.jpg",
+   "mime_type": "image/jpeg",
+   "type": "image",
+   "size": 36738425,
+   "thumbnail_url": "https://media.cci.auction/media/136368/conversions/521cfbc8-6127-4244-bca6-ff3205f3d17c-thumbnail_1080.webp",
+   "has_thumbnail": true,
+   "url": "https://cci-assets-private-production.s3.us-east-2.amazonaws.com/media/136368/521cfbc8-6127-4244-bca6-ff3205f3d17c.jpg?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAXCUBPHWLOBL6S4ZF%2F20261221%2Fus-east-2%2Fs3%2Faws4_request&X-Amz-Date=20261221T104514Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Signature=6ef4741ac49cc7dae1585282b263f1b03f40d6c6bc478a49133b8fa64a64c295",
+   "capped_url": null,
+   "created_at": "2026-12-07T20:33:37+00:00",
+   "updated_at": "2026-12-07T20:33:48+00:00"
+  },
+  "video": {
+   "id": 137790,
+   "uuid": "b5bd94dc-5cfa-4661-bfff-d1723a596af1",
+   "collection_name": "lot_media",
+   "name": "661b4a69-aa8a-4c7f-9e04-1af98d53a1bb",
+   "file_name": "661b4a69-aa8a-4c7f-9e04-1af98d53a1bb.mp4",
+   "mime_type": "video/mp4",
+   "type": "video",
+   "size": 43098948,
+   "thumbnail_url": "https://media.cci.auction/media/137790/conversions/thumbnails/661b4a69-aa8a-4c7f-9e04-1af98d53a1bb_thumbnail.0000001.jpg",
+   "has_thumbnail": true,
+   "url": "https://cci.auction/media/137790/hls/661b4a69-aa8a-4c7f-9e04-1af98d53a1bb.m3u8",
+   "capped_url": "https://cci.auction/media/137790/hls/661b4a69-aa8a-4c7f-9e04-1af98d53a1bb_640_360_700000.m3u8",
+   "created_at": "2026-12-09T01:34:22+00:00",
+   "updated_at": "2026-12-09T01:34:38+00:00"
+  },
+  "created_at": "2026-12-07T20:31:34+00:00",
+  "updated_at": "2026-12-09T01:34:24+00:00",
+  "wvm_data": null
+ },
+ {
+  "full_lot_number": "3",
+  "thumbnail_url": "https://media.cci.auction/media/136367/conversions/e43be182-9bba-4535-842d-486f83baa917-thumbnail_1080.webp",
+  "id": 499704,
+  "auction_id": 6214,
+  "primary_division_id": 40183,
+  "secondary_division_id": 40184,
+  "lot_number": "3",
+  "split": null,
+  "name": "HNRX FANCY 540N",
+  "owner": "HENRICKS",
+  "tag": null,
+  "footnote_one": "We continue the influence of HNRX Fancy 9103G with an impressive litter of TJSC Coping With Destiny 9K daughters.  The success of the 9K daughters has been impressive to watch as they have won and sol",
+  "footnote_two": "PE 5/1/26-7/11/26 TO GCC GAUCHO 3521 (AAA: 20905389). SAFE TO PE SIRE.",
+  "footnote_three": null,
+  "epds": [
+   {
+    "title": "CE",
+    "text": "6"
+   },
+   {
+    "title": "BW",
+    "text": "1.9"
+   },
+   {
+    "title": "YW",
+    "text": "100.2"
+   },
+   {
+    "title": "MCE",
+    "text": "4.1"
+   },
+   {
+    "title": "MILK",
+    "text": "16.2"
+   },
+   {
+    "title": "API",
+    "text": "269"
+   },
+   {
+    "title": "TI",
+    "text": "150.1"
+   }
+  ],
+  "details": [
+   {
+    "type": "detail_1",
+    "text": "4773123",
+    "show_title": true,
+    "title": "Reg. No."
+   },
+   {
+    "type": "detail_2",
+    "text": "3/4 SM 1/4 AN",
+    "show_title": true,
+    "title": "Breed"
+   },
+   {
+    "type": "detail_3",
+    "text": "2/2/25",
+    "show_title": true,
+    "title": "Age"
+   },
+   {
+    "type": "detail_4",
+    "text": "TJSC COPING WITH DESTINY 9K",
+    "show_title": true,
+    "title": "Sire"
+   },
+   {
+    "type": "detail_5",
+    "text": "HNRX FANCY 9103G",
+    "show_title": true,
+    "title": "Dam"
+   }
+  ],
+  "image": {
+   "id": 136367,
+   "uuid": "fb80caf1-0fb0-4919-a6ad-46f068df603e",
+   "collection_name": "lot_media",
+   "name": "e43be182-9bba-4535-842d-486f83baa917",
+   "file_name": "e43be182-9bba-4535-842d-486f83baa917.jpg",
+   "mime_type": "image/jpeg",
+   "type": "image",
+   "size": 37144359,
+   "thumbnail_url": "https://media.cci.auction/media/136367/conversions/e43be182-9bba-4535-842d-486f83baa917-thumbnail_1080.webp",
+   "has_thumbnail": true,
+   "url": "https://cci-assets-private-production.s3.us-east-2.amazonaws.com/media/136367/e43be182-9bba-4535-842d-486f83baa917.jpg?X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAXCUBPHWLOBL6S4ZF%2F20261221%2Fus-east-2%2Fs3%2Faws4_request&X-Amz-Date=20261221T104515Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Signature=b2717ecd83f1267b467e5ef528c8fb9ec66edf421df947dcf483a31d929f0495",
+   "capped_url": null,
+   "created_at": "2026-12-07T20:33:29+00:00",
+   "updated_at": "2026-12-07T20:33:39+00:00"
+  },
+  "video": {
+   "id": 137792,
+   "uuid": "116fc974-50b2-4f76-9aa3-2d3caea63a93",
+   "collection_name": "lot_media",
+   "name": "edf94520-05c1-462c-ad6a-d6087010dee2",
+   "file_name": "edf94520-05c1-462c-ad6a-d6087010dee2.mp4",
+   "mime_type": "video/mp4",
+   "type": "video",
+   "size": 44513936,
+   "thumbnail_url": "https://media.cci.auction/media/137792/conversions/thumbnails/edf94520-05c1-462c-ad6a-d6087010dee2_thumbnail.0000001.jpg",
+   "has_thumbnail": true,
+   "url": "https://cci.auction/media/137792/hls/edf94520-05c1-462c-ad6a-d6087010dee2.m3u8",
+   "capped_url": "https://cci.auction/media/137792/hls/edf94520-05c1-462c-ad6a-d6087010dee2_640_360_700000.m3u8",
+   "created_at": "2026-12-09T01:34:39+00:00",
+   "updated_at": "2026-12-09T01:35:03+00:00"
+  },
+  "created_at": "2026-12-07T20:31:34+00:00",
+  "updated_at": "2026-12-09T01:34:40+00:00",
+  "wvm_data": null
+ }
+]

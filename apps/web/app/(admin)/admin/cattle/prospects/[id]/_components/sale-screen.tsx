@@ -22,6 +22,7 @@ import {
 import { RecordsWait } from "@/app/_components/records-wait";
 import { LotSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/lot-sheet";
 import { PriceEntry } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/price-entry";
+import { RegistrationsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/registrations-sheet";
 import { ToolsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/tools-sheet";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -72,7 +73,7 @@ export function SaleScreen({
   const [filter, setFilter] = useHashTab<LotFilter>("show", FILTER_IDS, "all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<Ulid | undefined>();
-  const [panel, setPanel] = useState<"prices" | "tools" | undefined>();
+  const [panel, setPanel] = useState<"prices" | "tools" | "registrations" | undefined>();
 
   const sale = sales.find((entry) => entry.id === saleId);
   if (loading || lotsLoading)
@@ -251,10 +252,20 @@ export function SaleScreen({
           saleApi={saleApi}
           lotApi={lotApi}
           onClose={() => setPanel(undefined)}
+          onRegistrations={() => setPanel("registrations")}
           onDeleted={() => {
             setPanel(undefined);
             window.location.assign("/admin/cattle/prospects");
           }}
+        />
+      ) : null}
+      {panel === "registrations" ? (
+        <RegistrationsSheet
+          saleName={sale.name}
+          lots={lots}
+          propertyId={propertyId}
+          lotApi={lotApi}
+          onClose={() => setPanel(undefined)}
         />
       ) : null}
     </PageBody>

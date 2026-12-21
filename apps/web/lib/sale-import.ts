@@ -325,3 +325,42 @@ export function lotsToCsv(
   ];
   return `${lines.join("\r\n")}\r\n`;
 }
+
+/* ------------------------------------------------------------------------
+ * Pasting what lots made
+ * ---------------------------------------------------------------------- */
+
+export interface ResultLine {
+  readonly lotNumber: string;
+  readonly result: LotResult;
+  /** Dollars, for a sold or private lot. */
+  readonly price?: number;
+}
+
+/**
+ * Lines like "212 8250", "213 no sale", "214 $9,500 private". Anything else
+ * (a header, a total) is ignored, so a copy from the sale barn's sheet works.
+ */
+export function parseResultLines(text: string): ResultLine[] {
+  const out = new Map<string, ResultLine>();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*(?:lot\s*#?\s*)?(\d{1,4}[A-Za-z]?)\s*[,:\t -]+\s*(.+?)\s*$/i.exec(line);
+    if (m === null) continue;
+    const rest = m[2] as string;
+    const lotNumber = (m[1] as string).toUpperCase();
+    if (/\b(no\s*sale|passed|ns|out|rin)\b/i.test(rest) && !/\d{3}/.test(rest)) {
+      out.set(lotNumber, { lotNumber, result: "no_sale" });
+      continue;
+    }
+    const price = /\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?/.exec(rest);
+    if (price === null) continue;
+    const dollars = Number(price[0].replace(/[$,\s]/g, ""));
+    if (!Number.isFinite(dollars) || dollars <= 0) continue;
+    out.set(lotNumber, {
+      lotNumber,
+      result: /private/i.test(rest) ? "private" : "sold",
+      price: dollars,
+    });
+  }
+  return [...out.values()];
+}

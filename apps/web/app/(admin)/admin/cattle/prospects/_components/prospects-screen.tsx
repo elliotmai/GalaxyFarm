@@ -17,6 +17,7 @@ import {
 import type { Ulid } from "@galaxy-farm/core";
 import {
   cattleSaleSchema,
+  saleLotSchema,
   saleTotals,
   type CattleSale,
   type SaleLot,
@@ -26,6 +27,8 @@ import {
 import { RecordsWait } from "@/app/_components/records-wait";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
+import { lotFromPage, readSalePage } from "@/lib/sale-page-client";
+import type { PageSale } from "@/lib/sale-page";
 import { humanizeValidationMessage } from "@/lib/validation-message";
 
 /**
@@ -159,6 +162,10 @@ function AddSale({
     propertyId,
     actorId,
   );
+  const lotApi = useMutations<SaleLot>("saleLots", "SaleLot", saleLotSchema, propertyId, actorId);
+  const [link, setLink] = useState("");
+  const [page, setPage] = useState<PageSale | undefined>();
+  const [reading, setReading] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [venue, setVenue] = useState("");
@@ -166,6 +173,22 @@ function AddSale({
   const [status, setStatus] = useState<SaleStatus>("planning");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+
+  async function readLink() {
+    setReading(true);
+    setError(undefined);
+    setPage(undefined);
+    const result = await readSalePage(link);
+    setReading(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setPage(result.sale);
+    if (name.trim() === "") setName(result.sale.name);
+    if (date === "" && result.sale.saleDate !== undefined) setDate(result.sale.saleDate);
+    if (venue.trim() === "" && result.sale.venue !== undefined) setVenue(result.sale.venue);
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -175,6 +198,7 @@ function AddSale({
       const result = await api.create({
         name,
         status,
+        ...(page === undefined ? {} : { sourceUrl: page.sourceUrl }),
         ...(date === "" ? {} : { saleDate: new Date(`${date}T12:00:00`) }),
         ...(venue.trim() === "" ? {} : { venue: venue.trim() }),
         ...(seller.trim() === "" ? {} : { seller: seller.trim() }),
@@ -187,8 +211,21 @@ function AddSale({
         );
         return;
       }
+      let loaded = 0;
+      if (page !== undefined) {
+        for (const lot of page.lots) {
+          const made = await lotApi.create({ saleId: result.value.id, ...lotFromPage(lot) });
+          if (made.ok) loaded += 1;
+        }
+      }
       onClose();
-      show({ message: "Sale added. Open it to load the catalog.", tone: "success" });
+      show({
+        message:
+          page === undefined
+            ? "Sale added. Open it to load the catalog."
+            : `Sale added with ${loaded} lots`,
+        tone: "success",
+      });
     } finally {
       setBusy(false);
     }
@@ -213,6 +250,29 @@ function AddSale({
         onSubmit={(event) => void submit(event)}
         className="flex flex-col gap-density"
       >
+        <div className="flex flex-col gap-2">
+          <TextInput
+            label="Sale link"
+            hint="From cci.auction or sconlinesales.com. Reads every lot with its registration number, sire, dam, photo and video."
+            type="url"
+            placeholder="https://cci.auction/auctions/6214/lots"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+          <Button
+            busy={reading}
+            disabled={link.trim() === ""}
+            why="Paste the sale link first"
+            onClick={() => void readLink()}
+          >
+            Read the sale
+          </Button>
+          {page === undefined ? null : (
+            <p aria-live="polite" className="text-sm text-ink">
+              Found {page.lots.length} lots in {page.name}.
+            </p>
+          )}
+        </div>
         <TextInput
           label="Sale"
           placeholder="The Classic at Griswold"

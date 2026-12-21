@@ -116,3 +116,20 @@ describe("totals and export", () => {
     expect(csv).toContain("45000");
   });
 });
+
+import { parseResultLines } from "../lib/sale-import";
+
+describe("pasted results", () => {
+  it("reads prices, no sales and private treaty", () => {
+    expect(
+      parseResultLines(
+        "Lot results\n212 8250\n213 no sale\n214: $9,500 private\n215, 4,000\ntotal 21750",
+      ),
+    ).toEqual([
+      { lotNumber: "212", result: "sold", price: 8250 },
+      { lotNumber: "213", result: "no_sale" },
+      { lotNumber: "214", result: "private", price: 9500 },
+      { lotNumber: "215", result: "sold", price: 4000 },
+    ]);
+  });
+});

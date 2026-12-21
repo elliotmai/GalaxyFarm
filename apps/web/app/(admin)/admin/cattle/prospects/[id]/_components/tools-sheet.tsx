@@ -18,15 +18,18 @@ import {
   type SaleStatus,
 } from "@galaxy-farm/module-cattle";
 
+import { fromDollars } from "@galaxy-farm/core";
 import type { Mutations } from "@/lib/local/mutations";
 import { csvFilename, downloadCsv } from "@/lib/csv";
 import {
   assignLinks,
   lotsToCsv,
   mergeLinks,
+  parseResultLines,
   parseSaleFiles,
   type LotInput,
 } from "@/lib/sale-import";
+import { planPageLots, readSalePage, type PagePlan } from "@/lib/sale-page-client";
 
 const STATUS_LABEL: Readonly<Record<SaleStatus, string>> = {
   planning: "Planning",
@@ -48,6 +51,7 @@ export function ToolsSheet({
   lotApi,
   onClose,
   onDeleted,
+  onRegistrations,
 }: {
   readonly sale: CattleSale;
   readonly lots: readonly SaleLot[];
@@ -55,6 +59,7 @@ export function ToolsSheet({
   readonly lotApi: Mutations<SaleLot>;
   readonly onClose: () => void;
   readonly onDeleted: () => void;
+  readonly onRegistrations: () => void;
 }) {
   const { show } = useToast();
   const confirmDelete = useConfirmDelete();
@@ -64,6 +69,11 @@ export function ToolsSheet({
   >();
   const [progress, setProgress] = useState<string | undefined>();
   const [pasted, setPasted] = useState("");
+  const [resultsText, setResultsText] = useState("");
+  const [link, setLink] = useState(sale.sourceUrl ?? "");
+  const [reading, setReading] = useState(false);
+  const [plan, setPlan] = useState<PagePlan | undefined>();
+  const [linkError, setLinkError] = useState<string | undefined>();
   const [newNumber, setNewNumber] = useState("");
   const [newName, setNewName] = useState("");
 
@@ -103,6 +113,66 @@ export function ToolsSheet({
     show({
       message: failed === 0 ? `Loaded ${done} lots` : `Loaded ${done} lots; ${failed} were refused`,
       tone: failed === 0 ? "success" : "danger",
+    });
+  }
+
+  async function readLink() {
+    setReading(true);
+    setLinkError(undefined);
+    setPlan(undefined);
+    const result = await readSalePage(link);
+    setReading(false);
+    if (!result.ok) {
+      setLinkError(result.error);
+      return;
+    }
+    setPlan(planPageLots(lots, result.sale.lots));
+    if (sale.sourceUrl !== result.sale.sourceUrl) {
+      await saleApi.update(sale.id, { sourceUrl: result.sale.sourceUrl });
+    }
+  }
+
+  async function applyPage() {
+    if (plan === undefined) return;
+    let done = 0;
+    for (const lot of plan.fresh) {
+      setProgress(`Adding ${done + 1} of ${plan.fresh.length + plan.updates.length}`);
+      const result = await lotApi.create({ saleId: sale.id, ...lot });
+      if (result.ok) done += 1;
+    }
+    for (const update of plan.updates) {
+      setProgress(`Updating ${done + 1} of ${plan.fresh.length + plan.updates.length}`);
+      const result = await lotApi.update(update.lot.id, update.patch);
+      if (result.ok) done += 1;
+    }
+    setProgress(undefined);
+    setPlan(undefined);
+    show({ message: `Brought in ${done} lots from the sale page`, tone: "success" });
+  }
+
+  async function applyResults() {
+    const lines = parseResultLines(resultsText);
+    let matched = 0;
+    const missing: string[] = [];
+    for (const line of lines) {
+      const lot = have.get(line.lotNumber.toLowerCase());
+      if (lot === undefined) {
+        missing.push(line.lotNumber);
+        continue;
+      }
+      const result = await lotApi.update(lot.id, {
+        result: line.result,
+        soldPrice: line.price === undefined ? undefined : fromDollars(line.price),
+      });
+      if (result.ok) matched += 1;
+    }
+    setResultsText("");
+    show({
+      message:
+        lines.length === 0
+          ? "No results found. Put a lot number and a price on each line."
+          : `Saved ${matched} results${missing.length === 0 ? "" : `. No lot ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}`}`,
+      tone: matched > 0 ? "success" : "danger",
     });
   }
 
@@ -188,6 +258,54 @@ export function ToolsSheet({
         />
 
         <section
+          aria-label="Read the sale page"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <h3 className="font-semibold text-ink">Read the sale page</h3>
+          <p className="text-sm text-muted">
+            Paste the lots link from cci.auction or sconlinesales.com. New lots come in with their
+            registration numbers, pedigree, photos and videos; lots already here only gain what they
+            lacked, and once the sale closes the final prices come in too. Your ratings and notes
+            are never touched.
+          </p>
+          <TextInput
+            label="Sale link"
+            type="url"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+          <Button
+            busy={reading}
+            disabled={link.trim() === ""}
+            why="Paste the sale link first"
+            onClick={() => void readLink()}
+          >
+            Read the page
+          </Button>
+          {linkError === undefined ? null : (
+            <p role="alert" className="text-sm text-danger">
+              {linkError}
+            </p>
+          )}
+          {plan === undefined ? null : (
+            <>
+              <p aria-live="polite" className="text-sm text-ink">
+                {plan.fresh.length} new lots, {plan.updates.length} to fill in.
+              </p>
+              <Button
+                variant="primary"
+                busy={progress !== undefined}
+                disabled={plan.fresh.length + plan.updates.length === 0}
+                why="Nothing new on the page"
+                onClick={() => void applyPage()}
+              >
+                {progress ?? "Bring them in"}
+              </Button>
+            </>
+          )}
+        </section>
+
+        <section
           aria-label="Load the catalog"
           className="flex flex-col gap-2 border-t border-edge pt-density"
         >
@@ -253,6 +371,26 @@ export function ToolsSheet({
         </section>
 
         <section
+          aria-label="Paste the results"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <TextArea
+            label="Paste what the lots made"
+            hint="One per line: “212 8250”, “213 no sale”, “214 9500 private”. Copy straight from the sale barn's sheet. These prices join the price history."
+            rows={5}
+            value={resultsText}
+            onChange={(event) => setResultsText(event.target.value)}
+          />
+          <Button
+            disabled={resultsText.trim() === ""}
+            why="Paste the results first"
+            onClick={() => void applyResults()}
+          >
+            Save results
+          </Button>
+        </section>
+
+        <section
           aria-label="Add a lot"
           className="flex flex-col gap-2 border-t border-edge pt-density"
         >
@@ -271,6 +409,17 @@ export function ToolsSheet({
           >
             Add lot
           </Button>
+        </section>
+
+        <section
+          aria-label="Registrations"
+          className="flex flex-col gap-2 border-t border-edge pt-density"
+        >
+          <p className="text-sm text-muted">
+            Check each lot&rsquo;s registration number against the crawled catalog and our herd,
+            fill in pedigrees, and send new animals to the crawlers.
+          </p>
+          <Button onClick={onRegistrations}>Check registrations</Button>
         </section>
 
         <section
