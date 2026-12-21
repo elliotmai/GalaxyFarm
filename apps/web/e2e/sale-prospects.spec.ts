@@ -96,3 +96,82 @@ test.describe("sale prospects", () => {
     await expect(page.getByText(/median \$10,250/)).toBeVisible();
   });
 });
+
+const PAGE_SALE = {
+  site: "cci",
+  name: "The Awakening Bred Female Sale",
+  saleDate: "2026-12-23",
+  venue: "LiveOnline",
+  sourceUrl: "https://cci.auction/auctions/6214/lots",
+  lots: [
+    {
+      lotNumber: "4",
+      name: "HNRX FANCY 537N",
+      breed: "3/4 SM 1/4 AN",
+      sex: "heifer",
+      registration: "4773122",
+      sire: "TJSC COPING WITH DESTINY 9",
+      dam: "HNRX FANCY 200",
+      links: [{ url: "https://cci.auction/media/1/hls/a.m3u8", kind: "video", label: "Lot video" }],
+    },
+    {
+      lotNumber: "5",
+      name: "Second Lot",
+      breed: "Angus",
+      registration: "AAA 19770249",
+      links: [],
+    },
+  ],
+};
+
+test.describe("sale prospects from a sale page", () => {
+  test.use({ storageState: storageStatePath("owner") });
+
+  test("read a sale link, check registrations, paste results", async ({ page }) => {
+    await page.route("**/api/import/sale-page", (route) =>
+      route.fulfill({ json: { sale: PAGE_SALE } }),
+    );
+    await page.route("**/api/registry/sale-check", (route) =>
+      route.fulfill({
+        json: {
+          available: true,
+          results: [
+            {
+              key: "x",
+              status: "missing",
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/admin/cattle/prospects");
+
+    await page.getByRole("button", { name: "Add a sale" }).first().click();
+    const add = page.getByRole("dialog");
+    await add.getByLabel("Sale link").fill("https://cci.auction/auctions/6214/lots");
+    await add.getByRole("button", { name: "Read the sale" }).click();
+    await expect(add.getByText("Found 2 lots in The Awakening Bred Female Sale.")).toBeVisible();
+    await expect(add.getByPlaceholder("The Classic at Griswold")).toHaveValue(
+      "The Awakening Bred Female Sale",
+    );
+    await add.getByRole("button", { name: "Add sale" }).click();
+    await page.getByRole("link", { name: /The Awakening/ }).click();
+
+    await expect(page.getByText("HNRX FANCY 537N")).toBeVisible();
+    await expect(page.getByText("Second Lot")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Saved copies" })).toContainText("0 of 1 videos");
+
+    await page.getByRole("button", { name: "Tools" }).click();
+    const tools = page.getByRole("dialog");
+    await tools.getByLabel("Paste what the lots made").fill("4 8250\n5 no sale\n99 1000");
+    await tools.getByRole("button", { name: "Save results" }).click();
+    await tools.getByRole("button", { name: "Check registrations" }).click();
+    const regs = page.getByRole("dialog", { name: /Registrations/ });
+    await expect(
+      regs.getByText(/Checking 2 animals|In the catalog|Not found yet/).first(),
+    ).toBeVisible();
+    await regs.getByRole("button", { name: "Done" }).click();
+
+    await expect(page.getByText("$8,250").first()).toBeVisible();
+  });
+});

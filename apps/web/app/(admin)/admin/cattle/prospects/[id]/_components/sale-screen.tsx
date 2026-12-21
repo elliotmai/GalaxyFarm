@@ -22,6 +22,8 @@ import {
 import { RecordsWait } from "@/app/_components/records-wait";
 import { LotSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/lot-sheet";
 import { PriceEntry } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/price-entry";
+import { RegistrationsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/registrations-sheet";
+import { SavedCopies } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/saved-copies";
 import { ToolsSheet } from "@/app/(admin)/admin/cattle/prospects/[id]/_components/tools-sheet";
 import { useMutations } from "@/lib/local/mutations";
 import { useRecords } from "@/lib/local/use-records";
@@ -72,7 +74,7 @@ export function SaleScreen({
   const [filter, setFilter] = useHashTab<LotFilter>("show", FILTER_IDS, "all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<Ulid | undefined>();
-  const [panel, setPanel] = useState<"prices" | "tools" | undefined>();
+  const [panel, setPanel] = useState<"prices" | "tools" | "registrations" | undefined>();
 
   const sale = sales.find((entry) => entry.id === saleId);
   if (loading || lotsLoading)
@@ -144,7 +146,7 @@ export function SaleScreen({
         {lots.length === 0 ? (
           <EmptyState
             title="No lots yet"
-            detail="Open Tools to load the catalog from a CSV, or add lots by hand."
+            detail="Open Tools to read the sale page, load a CSV, or add lots by hand."
             action={
               <Button variant="primary" onClick={() => setPanel("tools")}>
                 Open Tools
@@ -153,6 +155,7 @@ export function SaleScreen({
           />
         ) : (
           <>
+            <SavedCopies lots={lots} lotApi={lotApi} />
             <div
               role="group"
               aria-label="Show"
@@ -251,10 +254,20 @@ export function SaleScreen({
           saleApi={saleApi}
           lotApi={lotApi}
           onClose={() => setPanel(undefined)}
+          onRegistrations={() => setPanel("registrations")}
           onDeleted={() => {
             setPanel(undefined);
             window.location.assign("/admin/cattle/prospects");
           }}
+        />
+      ) : null}
+      {panel === "registrations" ? (
+        <RegistrationsSheet
+          saleName={sale.name}
+          lots={lots}
+          propertyId={propertyId}
+          lotApi={lotApi}
+          onClose={() => setPanel(undefined)}
         />
       ) : null}
     </PageBody>
