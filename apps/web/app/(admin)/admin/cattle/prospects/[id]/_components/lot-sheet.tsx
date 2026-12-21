@@ -1,5 +1,6 @@
 "use client";
 
+import { LotMedia } from "./lot-media";
 import { useState } from "react";
 import { Check, Heart, Question, Star, X } from "@phosphor-icons/react/dist/ssr";
 
@@ -298,6 +299,8 @@ function LotBody({
           { label: "Section", value: lot.section ?? "—" },
         ]}
       />
+
+      <LotMedia lot={lot} />
 
       {lot.description === undefined ? null : (
         <p className="max-w-[65ch] whitespace-pre-line text-sm text-ink">{lot.description}</p>
