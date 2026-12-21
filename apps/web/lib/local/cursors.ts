@@ -1,4 +1,4 @@
-import type { Cursor, CursorSet } from "@galaxy-farm/core";
+import { PURGES_ENTITY, type Cursor, type CursorSet } from "@galaxy-farm/core";
 
 import { snapshotKeysIn } from "@/lib/open-snapshot";
 
@@ -168,6 +168,33 @@ export function saveCaughtUp(
 export interface CursorCheckStore {
   /** Whether a record with this id is in this entity's table. */
   has(entity: string, id: string): Promise<boolean>;
+  /**
+   * Whether the entity's table holds any record at all. Optional: asked only
+   * when the cursor's own record is gone, to tell "that one record was deleted
+   * for good" (a purge) from "the browser emptied the table".
+   */
+  any?(entity: string): Promise<boolean>;
+}
+
+/**
+ * One cursor's verdict: keep it, or pull that entity again from the start.
+ *
+ * Two cases used to throw a good cursor away, and each cost a full re-pull on
+ * every open:
+ * - The purge notes (`PURGES_ENTITY`) are applied, never stored, so there is no
+ *   table to find a last record in. Their cursor was always "missing".
+ * - A cursor's last record can be deleted for good by a purge note. The table
+ *   is still full of everything older, so only an emptied table says the
+ *   browser lost the records.
+ */
+async function cursorHolds(
+  store: CursorCheckStore,
+  entity: string,
+  cursor: Cursor,
+): Promise<boolean> {
+  if (entity === PURGES_ENTITY) return true;
+  if (await store.has(entity, cursor.lastId)) return true;
+  return store.any !== undefined && (await store.any(entity));
 }
 
 /**
@@ -196,7 +223,7 @@ export async function verifyCursors(
   try {
     await Promise.all(
       Object.entries(cursors).map(async ([entity, cursor]) => {
-        if (cursor !== undefined && (await store.has(entity, cursor.lastId))) {
+        if (cursor !== undefined && (await cursorHolds(store, entity, cursor))) {
           kept[entity] = cursor;
         }
       }),
@@ -241,7 +268,7 @@ export async function verifyCursorsWithRetry(
       Object.entries(cursors).map(async ([entity, cursor]) => {
         if (cursor === undefined) return;
         try {
-          if (await read.has(entity, cursor.lastId)) kept[entity] = cursor;
+          if (await cursorHolds(read, entity, cursor)) kept[entity] = cursor;
         } catch {
           unreadable = true;
         }

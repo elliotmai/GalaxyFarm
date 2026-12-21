@@ -173,6 +173,28 @@ describe("verifyCursors", () => {
     expect(Object.keys(kept)).toEqual(["tasks"]);
   });
 
+  it("keeps the purge-note cursor, which has no table to check", async () => {
+    // Applied, never stored: it used to be dropped on every open, so every open
+    // asked for all the purge notes again.
+    const cursors = { syncPurges: cursor("syncPurges", "P1") };
+    const kept = await verifyCursors(cursors, { has: async () => false });
+    expect(kept).toEqual(cursors);
+  });
+
+  it("keeps a cursor whose last record was purged while the table is full", async () => {
+    const cursors = { animals: cursor("animals", "A1") };
+    const kept = await verifyCursors(cursors, { has: async () => false, any: async () => true });
+    expect(kept).toEqual(cursors);
+  });
+
+  it("still drops a cursor when the table is empty", async () => {
+    const kept = await verifyCursors(
+      { animals: cursor("animals", "A1") },
+      { has: async () => false, any: async () => false },
+    );
+    expect(kept).toEqual({});
+  });
+
   it("trusts nothing when the store cannot be read", async () => {
     const kept = await verifyCursors(
       { animals: cursor("animals", "A1") },

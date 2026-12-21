@@ -248,6 +248,13 @@ export function SyncProvider({
         // an IndexedDB that is slow to wake as an empty one.
         return (await table.get(id)) !== undefined;
       },
+      any: async (entity) => {
+        try {
+          return (await store.db.table(entity).limit(1).count()) > 0;
+        } catch {
+          return false;
+        }
+      },
     }).then((cursors) => {
       store.engine.restoreCursors(cursors);
       // The browser emptied the records and kept the flag: back to fetching.
