@@ -58,18 +58,31 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       ) : invitation === undefined ? (
         <Card title="This link does not work" className="w-full">
           <p className="text-density text-ink">
-            Invitations last a week and work once. If yours has lapsed — or you already set a
-            password — ask the farm for a new link.
+            An invitation lasts a week and a reset link an hour, and each works once. If yours has
+            lapsed, or you already set a password, get a new link.
           </p>
-          <Link
-            href="/login"
-            className="mt-density inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
-          >
-            Go to sign in
-          </Link>
+          <div className="mt-density flex flex-wrap gap-x-6">
+            <Link
+              href="/login/forgot"
+              className="inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
+            >
+              Email me a new link
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex min-h-target items-center font-semibold text-action underline-offset-4 hover:underline"
+            >
+              Go to sign in
+            </Link>
+          </div>
         </Card>
       ) : (
-        <InviteForm token={token} name={invitation.name} />
+        <InviteForm
+          token={token}
+          name={invitation.name}
+          email={invitation.email}
+          reset={invitation.hasPassword}
+        />
       )}
     </AuthShell>
   );

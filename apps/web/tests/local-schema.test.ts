@@ -97,6 +97,8 @@ const PINNED_STORES = [
   "calendarEvents",
   "roadmapItems",
   "purchaseCandidates",
+  "cattleSales",
+  "saleLots",
 ];
 
 describe("the local schema version tracks the store list", () => {
@@ -106,7 +108,7 @@ describe("the local schema version tracks the store list", () => {
     // trips took 17 and breeding groups 18, the GLXY show string 19, owner herds 20, semen orders and invoice drafts 21, nitrogen readings 22, flush records 23, meat-bird batches 24. The queue is not in LOCAL_STORES — it holds bytes rather
     // than records and never syncs — so it is the one version bump the store
     // list above does not explain on its own.
-    expect(LOCAL_SCHEMA_VERSION).toBe(24);
+    expect(LOCAL_SCHEMA_VERSION).toBe(25);
   });
 
   it("names each store once", () => {

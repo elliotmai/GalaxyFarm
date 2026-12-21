@@ -411,9 +411,12 @@ export function HorseRoadmapScreen({
           title="What the horses are for"
           count={intent.length}
           action={
-            <Button variant="ghost" onClick={() => startCreate("goal")}>
-              + Goal
-            </Button>
+            // The empty list has its own "Add the first": one button for one action.
+            intent.length === 0 ? undefined : (
+              <Button variant="ghost" onClick={() => startCreate("goal")}>
+                + Goal
+              </Button>
+            )
           }
         >
           {intent.length === 0 ? (
@@ -621,7 +624,7 @@ export function HorseRoadmapScreen({
             />
             <Select
               label="How badly"
-              hint="Needs, then wants, then somedays."
+              hint="Needs sort first, somedays last."
               value={draft.priority}
               onChange={(event) => setDraft({ ...draft, priority: event.target.value as Priority })}
               options={PRIORITIES.map((value) => ({ value, label: value }))}

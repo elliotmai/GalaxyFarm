@@ -486,7 +486,7 @@ function Identity({
               // exists for, and every chore time, calving window and report
               // boundary is read in it. Silently wrong by an hour is worse
               // than asked for once.
-              hint="An IANA name — America/Chicago."
+              hint="Time zone, like America/Chicago."
               value={shownZone}
               onChange={(event) => {
                 setTimezone(event.target.value);
@@ -610,8 +610,8 @@ function OfflineBackground({
       <Card>
         <form onSubmit={(event) => void save(event)} className="flex flex-col gap-density">
           <TextInput
-            label="Image key in R2"
-            hint="The object&rsquo;s path in the bucket — property/naip-2024.jpg."
+            label="Aerial photo file"
+            hint="Where the photo is stored, like property/naip-2024.jpg."
             value={shown["key"] ?? ""}
             onChange={(event) => setDraft({ ...shown, key: event.target.value })}
             {...(error === undefined ? {} : { error })}

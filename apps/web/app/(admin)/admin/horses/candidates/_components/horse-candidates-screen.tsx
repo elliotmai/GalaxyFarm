@@ -827,7 +827,7 @@ export function HorseCandidatesScreen({
               onChange={(event) => setDraft({ ...draft, title: event.target.value })}
             />
             <Select
-              label="Against which want"
+              label="Against which goal"
               hint="From the roadmap. Blank is fine."
               value={draft.roadmapItemId}
               onChange={(event) => setDraft({ ...draft, roadmapItemId: event.target.value })}

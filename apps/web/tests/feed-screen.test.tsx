@@ -342,11 +342,11 @@ describe("Farm › Feed › Shed", () => {
     openFeed("shed");
 
     await user.click(screen.getByRole("button", { name: "New feed" }));
-    const panel = screen.getByRole("dialog", { name: "Add feed" });
+    const panel = screen.getByRole("dialog", { name: "New feed" });
     await user.type(within(panel).getByLabelText(/^Name/), "Sweet feed");
     // The lead time is not required: blank is a week.
     await user.clear(within(panel).getByLabelText(/^Reorder lead/));
-    await user.click(within(panel).getByRole("button", { name: "Add feed" }));
+    await user.click(within(panel).getByRole("button", { name: "New feed" }));
 
     expect(saved.created[0]).toMatchObject({ name: "Sweet feed", reorderLeadDays: 7 });
   });

@@ -7,8 +7,36 @@ import {
   calendarPeriod,
   groupFromDay,
   groupOverSpan,
+  orderWithinDay,
   stepPeriod,
 } from "../lib/calendar-view";
+
+describe("a day's rows, in the order they read", () => {
+  it("puts business and cattle first, chores next and feedings last", () => {
+    const row = (id: string, module: CalendarEntry["module"], hour: number) =>
+      ({ id, module, title: id, at: new Date(2026, 11, 12, hour) }) as CalendarEntry;
+
+    const ordered = orderWithinDay([
+      row("feed", "feed", 7),
+      row("chore", "chores", 8),
+      row("farrier", "general", 9),
+      row("drop-off", "business", 13),
+      row("calving", "cattle", 10),
+    ]);
+
+    expect(ordered.map((entry) => entry.id)).toEqual([
+      "calving",
+      "drop-off",
+      "farrier",
+      "chore",
+      "feed",
+    ]);
+  });
+
+  it("reads a week as 'Dec 6 – 12, 2026'", () => {
+    expect(calendarPeriod("week", new Date(2026, 11, 9)).title).toBe("Dec 6 – 12, 2026");
+  });
+});
 
 /**
  * The month, week and agenda spans (spec §6).
@@ -59,7 +87,7 @@ describe("the week span", () => {
   it("names both months when the week straddles two", () => {
     const period = calendarPeriod("week", new Date(2026, 7, 31));
     expect(period.title).toMatch(/Aug/);
-    expect(period.title).toMatch(/September/);
+    expect(period.title).toMatch(/Sep/);
   });
 });
 

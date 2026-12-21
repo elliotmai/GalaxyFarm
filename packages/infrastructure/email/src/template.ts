@@ -199,6 +199,37 @@ export function invitationEmail(input: InvitationEmailInput): EmailContent {
   });
 }
 
+export interface PasswordResetEmailInput {
+  readonly farmName: string;
+  readonly name: string;
+  readonly url: string;
+  readonly minutes: number;
+}
+
+/**
+ * The message behind "Forgot your password?" on the sign-in page.
+ *
+ * Says that the old password still works: somebody else may have typed this
+ * address into the form, and the person reading must know nothing has changed.
+ */
+export function passwordResetEmail(input: PasswordResetEmailInput): EmailContent {
+  const lasts =
+    input.minutes <= 90 ? `${input.minutes} minutes` : `${Math.round(input.minutes / 1440)} days`;
+
+  return renderEmail({
+    farmName: input.farmName,
+    subject: `Choose a new password for ${input.farmName}`,
+    heading: "Choose a new password",
+    paragraphs: [
+      `${input.name}, somebody asked for a new password for your ${input.farmName} account. If it was you, use the button below.`,
+      `The link works once and lasts ${lasts}. Nobody at the farm ever sees the password you choose.`,
+    ],
+    action: { label: "Choose a new password", url: input.url },
+    footer:
+      "If you did not ask for this, ignore it. Your password has not changed, and the link lapses on its own.",
+  });
+}
+
 export interface TestEmailInput {
   readonly farmName: string;
   /** Who pressed the button, so the person receiving it knows why. */

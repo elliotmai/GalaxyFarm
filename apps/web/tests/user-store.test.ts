@@ -14,6 +14,8 @@ import { credentialStore } from "../lib/credential-store.js";
 import {
   acceptInvitation,
   findPendingInvitation,
+  RESET_MINUTES,
+  startPasswordReset,
   findUser,
   findUserByEmail,
   inviteUser,
@@ -323,5 +325,80 @@ describe("editing", () => {
     const found = await findUser(user.id, NOW, db);
     expect(found?.user.name).toBe("Samantha");
     expect(found?.user.role).toBe("member");
+  });
+});
+
+describe("forgetting a password", () => {
+  const minutesOn = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+  async function withPassword(password = "the-first-long-phrase") {
+    const { user, token } = await invite();
+    await acceptInvitation(token, await hashPassword(password), NOW, db);
+    return user;
+  }
+  const signsIn = async (password: string, at: Date) =>
+    (await signIn(credentialStore(db), { email: "sam@example.com", password }, fixedClock(at))).ok;
+
+  it("keeps the old password until the link is used, then swaps it", async () => {
+    await withPassword();
+    const later = minutesOn(10);
+
+    const started = await startPasswordReset(" Sam@Example.com ", later, db);
+    expect(started?.minutes).toBe(RESET_MINUTES);
+    expect(started?.propertyId).toBe(PROPERTY);
+    // Anyone can ask for anyone: asking alone must lock nobody out.
+    expect(await signsIn("the-first-long-phrase", later)).toBe(true);
+    expect((await findPendingInvitation(started!.token, later, db))?.hasPassword).toBe(true);
+
+    expect(
+      await acceptInvitation(started!.token, await hashPassword("a-second-long-phrase"), later, db),
+    ).toBe(true);
+    expect(await signsIn("a-second-long-phrase", later)).toBe(true);
+    expect(await signsIn("the-first-long-phrase", later)).toBe(false);
+    expect(
+      await acceptInvitation(started!.token, await hashPassword("a-third-long-phrase"), later, db),
+    ).toBe(false);
+    // Seven password hashes, each slow on purpose: over five seconds on a busy machine.
+  }, 30_000);
+
+  it("lasts an hour", async () => {
+    await withPassword();
+    const started = await startPasswordReset("sam@example.com", minutesOn(10), db);
+
+    expect(await findPendingInvitation(started!.token, minutesOn(69), db)).toBeDefined();
+    expect(await findPendingInvitation(started!.token, minutesOn(71), db)).toBeUndefined();
+  });
+
+  it("sends nothing to an address with no account, a deleted one or a switched-off one", async () => {
+    expect(await startPasswordReset("nobody@example.com", NOW, db)).toBeUndefined();
+
+    const user = await withPassword();
+    await updateUser(user.id, { active: false }, minutesOn(5), db);
+    expect(await startPasswordReset("sam@example.com", minutesOn(10), db)).toBeUndefined();
+
+    await updateUser(user.id, { active: true }, minutesOn(11), db);
+    await tombstoneUser(user.id, ACTOR, minutesOn(12), "left", db);
+    expect(await startPasswordReset("sam@example.com", minutesOn(20), db)).toBeUndefined();
+  });
+
+  it("sends one link in two minutes, and a newer link retires the older", async () => {
+    await withPassword();
+    const first = await startPasswordReset("sam@example.com", minutesOn(10), db);
+    expect(await startPasswordReset("sam@example.com", minutesOn(11), db)).toBeUndefined();
+
+    const second = await startPasswordReset("sam@example.com", minutesOn(13), db);
+    expect(second).toBeDefined();
+    expect(await findPendingInvitation(first!.token, minutesOn(14), db)).toBeUndefined();
+    expect(await findPendingInvitation(second!.token, minutesOn(14), db)).toBeDefined();
+  });
+
+  it("gives an account that never chose a password a fresh week, as an invitation", async () => {
+    await invite();
+    const started = await startPasswordReset("sam@example.com", minutesOn(10), db);
+
+    expect(started?.minutes).toBe(7 * 24 * 60);
+    expect((await findPendingInvitation(started!.token, minutesOn(11), db))?.hasPassword).toBe(
+      false,
+    );
   });
 });

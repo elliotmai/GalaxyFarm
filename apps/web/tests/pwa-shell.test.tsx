@@ -7,6 +7,10 @@ import { INSTALL_DISMISSED_KEY } from "../lib/install-prompt.js";
 import { SKIP_WAITING } from "../lib/sw-contract.js";
 import { IDLE_BEFORE_APPLY_MS } from "../lib/sw-update.js";
 
+/** The page the shell is on: Today, unless a test says otherwise. */
+const page = vi.hoisted(() => ({ pathname: "/admin" }));
+vi.mock("next/navigation", () => ({ usePathname: () => page.pathname }));
+
 /**
  * What the two kinds of screen do when a new build lands (issue #11).
  *
@@ -82,6 +86,7 @@ beforeEach(() => {
   // `navigator.serviceWorker` that has just been deleted throws on the way out.
   Reflect.deleteProperty(window.navigator, "serviceWorker");
   window.localStorage.clear();
+  page.pathname = "/admin";
 });
 
 afterEach(() => {
@@ -239,6 +244,25 @@ describe("offering to install the app", () => {
 
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("asks on the front page only, not at the foot of every page (audit C2)", async () => {
+    const { container } = serviceWorkerContainer(null, true);
+    install(container);
+    const { event } = promptable();
+    page.pathname = "/admin/cattle";
+
+    const view = render(<PwaShell />);
+    await act(async () => {
+      await Promise.resolve();
+      window.dispatchEvent(event);
+    });
+    expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
+
+    // Held, not lost: it is there when they come back to Today.
+    page.pathname = "/admin";
+    view.rerender(<PwaShell />);
+    expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
   });
 
   it("remembers a no, so it is not asked again tomorrow", async () => {

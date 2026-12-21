@@ -540,8 +540,8 @@ export function TypeForm({
 
   return (
     <FormPanel
-      title={editing === undefined ? "Add feed" : `Edit ${editing.name}`}
-      submitLabel={editing === undefined ? "Add feed" : "Save feed"}
+      title={editing === undefined ? "New feed" : `Edit ${editing.name}`}
+      submitLabel={editing === undefined ? "New feed" : "Save feed"}
       busy={busy}
       error={error}
       onSubmit={(event) => void submit(event)}

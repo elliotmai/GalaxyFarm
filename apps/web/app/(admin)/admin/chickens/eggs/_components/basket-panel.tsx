@@ -1,6 +1,18 @@
+import { useState } from "react";
+
 import { RowList } from "@/app/(admin)/admin/horses/_components/list-row";
-import { EmptyState, Section } from "@galaxy-farm/ui";
-import { soundEggs, type EggLog } from "@galaxy-farm/module-poultry";
+import { Button, EmptyState, Section, TextInput, useToast } from "@galaxy-farm/ui";
+import type { Ulid } from "@galaxy-farm/core";
+import {
+  eggDispositionSchema,
+  eggLogSchema,
+  soundEggs,
+  type EggDisposition,
+  type EggLog,
+} from "@galaxy-farm/module-poultry";
+
+import { todayInput } from "@/lib/date-input";
+import { useMutations } from "@/lib/local/mutations";
 
 /**
  * What is in the basket, and when it came in (redesign: the eggs basket list).
@@ -18,10 +30,118 @@ function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * "I have 30 on hand": say the real count and the difference is written as an
+ * entry, so the basket matches and the history still adds up. Short of the
+ * count it writes a collection (noted as a count correction); over it, a
+ * "kept" entry. Nothing is edited or hidden.
+ */
+function SetCount({
+  basket,
+  propertyId,
+  actorId,
+}: {
+  readonly basket: number;
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
+}) {
+  const { show } = useToast();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const logs = useMutations<EggLog>("eggLogs", "eggLogs", eggLogSchema, propertyId, actorId);
+  const gone = useMutations<EggDisposition>(
+    "eggDispositions",
+    "eggDispositions",
+    eggDispositionSchema,
+    propertyId,
+    actorId,
+  );
+  const target = text.trim() === "" ? undefined : Number(text);
+  const valid = target !== undefined && Number.isInteger(target) && target >= 0;
+  const diff = valid ? target - basket : 0;
+
+  const undo = (wasLog: boolean, id: Ulid) =>
+    // crud-guard: allow-unconfirmed — takes back the entry the toast's own tap wrote
+    wasLog ? logs.remove(id, "Undone") : gone.remove(id, "Undone");
+
+  async function save() {
+    if (!valid || diff === 0) return;
+    setBusy(true);
+    try {
+      const on = new Date(`${todayInput()}T12:00:00`);
+      const result =
+        diff > 0
+          ? await logs.create({
+              collectedOn: on,
+              total: diff,
+              breakdown: [],
+              notes: "Count correction: set the eggs on hand",
+            } as never)
+          : await gone.create({
+              disposedOn: on,
+              quantity: -diff,
+              kind: "kept",
+              notes: "Count correction: set the eggs on hand",
+            } as never);
+      if (!result.ok) {
+        show({ message: "Could not save the count", tone: "danger" });
+        return;
+      }
+      show({
+        message: `Basket set to ${target}`,
+        tone: "success",
+        action: {
+          label: "Undo",
+          // crud-guard: allow-unconfirmed — the Undo on the toast for a count just written
+          onAct: () => void undo(diff > 0, result.value.id as Ulid),
+        },
+      });
+      setText("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="min-w-40 flex-1">
+        <TextInput
+          label="Set how many are on hand"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          numeric
+          value={text}
+          hint={
+            valid && diff !== 0
+              ? `${Math.abs(diff)} ${diff > 0 ? "added" : "taken out"} to match.`
+              : "Count what is really there and type it."
+          }
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
+      <Button
+        variant="secondary"
+        busy={busy}
+        disabled={!valid || diff === 0}
+        why={valid ? "That is already the count" : "Type a whole number"}
+        onClick={() => void save()}
+      >
+        Set count
+      </Button>
+    </div>
+  );
+}
+
 export function BasketPanel({
   logs,
   basket,
+  propertyId,
+  actorId,
 }: {
+  readonly propertyId: Ulid;
+  readonly actorId: Ulid;
   readonly logs: readonly EggLog[];
   /** The count in the basket now, derived from the logs and the gone-out entries. */
   readonly basket: number;
@@ -47,6 +167,7 @@ export function BasketPanel({
         collection it came from, so the basket is one count, not a count per batch. Cracked eggs are
         left out of it.
       </p>
+      <SetCount basket={basket} propertyId={propertyId} actorId={actorId} />
       {shown.length === 0 ? (
         <EmptyState
           title="No collections yet"

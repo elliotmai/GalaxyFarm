@@ -119,7 +119,7 @@ describe("today's jobs come first", () => {
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings[0]).toMatch(/^Today/);
-    expect(headings.indexOf("Who to ring")).toBeGreaterThan(0);
+    expect(headings.indexOf("Who to call")).toBeGreaterThan(0);
   });
 
   it("lists what is left, and folds what was already done into one line", () => {
@@ -179,7 +179,7 @@ describe("today's jobs come first", () => {
     renderGuide([owed]);
 
     const row = screen.getByRole("checkbox", { name: /Fix the gate/ }).closest("label");
-    expect(row).toHaveTextContent("From an earlier day");
+    expect(row).toHaveTextContent("Owed since Sep 16");
     expect(row).toHaveTextContent("Late");
     expect(screen.getByText("1 late")).toBeInTheDocument();
   });
@@ -265,7 +265,7 @@ describe("help is one tap away", () => {
   it("lists every number as a link that dials it", () => {
     renderGuide();
 
-    const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const list = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     expect(within(list as HTMLElement).getByRole("link", { name: /555-0142/ })).toHaveAttribute(
       "href",
       "tel:5550142",
@@ -329,7 +329,7 @@ describe("pets on the guide (PETS-R12, R25, R26)", () => {
   it("closes the numbers with the animal poison line, which never takes the pinned call", () => {
     renderGuide(undefined, { guide: withPets, animals: [dog], petHealth: [shot] });
 
-    const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const list = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     const rows = within(list as HTMLElement).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Dr Alvarez"),
@@ -385,7 +385,7 @@ describe("one person, one row", () => {
       contacts: [both],
     });
 
-    const list = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const list = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     expect(within(list as HTMLElement).getAllByRole("listitem")).toHaveLength(1);
   });
 });

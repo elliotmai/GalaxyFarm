@@ -5,7 +5,7 @@ import { Pill } from "@galaxy-farm/ui";
 
 import { addCalendarDays } from "@galaxy-farm/core";
 
-import { MODULE_TONES, type CalendarPeriod } from "@/lib/calendar-view";
+import { MODULE_TONES, orderWithinDay, type CalendarPeriod } from "@/lib/calendar-view";
 
 /**
  * The month and week grids (spec §6, "month/week/agenda views").
@@ -22,13 +22,6 @@ import { MODULE_TONES, type CalendarPeriod } from "@/lib/calendar-view";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MAX_ROWS = 3;
-
-function routineLast(entries: readonly CalendarEntry[]): CalendarEntry[] {
-  return [
-    ...entries.filter((entry) => entry.module !== "chores"),
-    ...entries.filter((entry) => entry.module === "chores"),
-  ];
-}
 
 export function CalendarGrid({
   period,
@@ -61,10 +54,15 @@ export function CalendarGrid({
       <div className="grid grid-cols-7">
         {days.map((day) => {
           const key = dayKey(day);
-          // Routine chores go last in a cell. They repeat every day, so with
-          // three rows to spend they filled every cell and pushed the dated
-          // things — a group's CIDR day, a calving, a delivery — under "more".
-          const entries = routineLast(byDay.get(key) ?? []);
+          // Chores and feedings repeat every day, so they are not listed in a
+          // cell. They become one count row each, and the dated things — a
+          // group's CIDR day, a calving, a delivery — get the rows.
+          const entries = orderWithinDay(byDay.get(key) ?? []);
+          const events = entries.filter(
+            (entry) => entry.module !== "chores" && entry.module !== "feed",
+          );
+          const chores = entries.filter((entry) => entry.module === "chores").length;
+          const feedings = entries.filter((entry) => entry.module === "feed").length;
           // Days from the month either side are drawn rather than left blank:
           // the last days of July are what somebody looking at August's first
           // week is usually looking for.
@@ -113,7 +111,7 @@ export function CalendarGrid({
                 </span>
               )}
 
-              {entries.slice(0, MAX_ROWS).map((entry) => (
+              {events.slice(0, MAX_ROWS).map((entry) => (
                 <Pill
                   key={entry.id}
                   tone={MODULE_TONES[entry.module]}
@@ -123,11 +121,23 @@ export function CalendarGrid({
                 </Pill>
               ))}
 
-              {entries.length > MAX_ROWS ? (
+              {events.length > MAX_ROWS ? (
                 <span className="hidden px-1 text-xs text-muted sm:block">
-                  {entries.length - MAX_ROWS} more
+                  {events.length - MAX_ROWS} more
                 </span>
               ) : null}
+
+              {chores === 0 ? null : (
+                <span className="hidden truncate px-1 text-xs text-muted sm:block">
+                  {chores} {chores === 1 ? "chore" : "chores"}
+                </span>
+              )}
+
+              {feedings === 0 ? null : (
+                <span className="hidden truncate px-1 text-xs text-muted sm:block">
+                  {feedings} {feedings === 1 ? "feeding" : "feedings"}
+                </span>
+              )}
             </button>
           );
         })}

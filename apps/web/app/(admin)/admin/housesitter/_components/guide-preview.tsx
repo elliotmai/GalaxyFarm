@@ -278,7 +278,7 @@ export function GuidePreview({
 
                     {emergency.length === 0 && poison.length === 0 && limit === undefined ? null : (
                       <section>
-                        <h3 className="text-ink">Who to ring</h3>
+                        <h3 className="text-ink">Who to call</h3>
                         <ul className="mt-2 flex flex-col gap-1 text-density text-ink">
                           {emergency.map((person) => (
                             <li key={person.id}>

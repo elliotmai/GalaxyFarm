@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Briefcase,
   CaretLeft,
@@ -108,6 +109,9 @@ export function AdminNav({
   const more = useMoreMenu();
   const settingsHere = inSettings(pathname);
   const log = logHref({ from: pathname });
+  // Decided after mount, so the server and the first paint both say "Ctrl K".
+  const [onMac, setOnMac] = useState(false);
+  useEffect(() => setOnMac(/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)), []);
 
   return (
     <nav aria-label="Admin sections" className="flex h-full flex-col">
@@ -141,7 +145,11 @@ export function AdminNav({
             className={`${up === undefined ? "flex" : "hidden md:flex"} min-h-target min-w-0 items-center gap-2 font-heading text-lg font-bold text-ink`}
           >
             <Logomark size="small" decorative />
-            <span className="truncate">{name}</span>
+            {/* On a phone the name is spelled out on Today alone: on a room page it
+                was cut to "Flying D…", so the mark stands for it there (audit C1). */}
+            <span className={pathname === "/admin" ? "truncate" : "truncate max-md:sr-only"}>
+              {name}
+            </span>
           </Link>
         </div>
         {/* On a phone the sync state sits in the bar as a dot only: the bar has
@@ -181,9 +189,11 @@ export function AdminNav({
           >
             <ChatCircleText aria-hidden size={18} weight="bold" />
             <span className="flex-1 text-left">Ask or search</span>
-            <kbd className="rounded border border-rule bg-panel px-1.5 text-xs">⌘K</kbd>
+            {/* A touch screen has no keys to press, so the hint is left off it. */}
+            <kbd className="rounded border border-rule bg-panel px-1.5 text-xs pointer-coarse:hidden">
+              {onMac ? "⌘K" : "Ctrl K"}
+            </kbd>
           </button>
-          <ShareButton variant="rail" />
           <Link
             href={log}
             prefetch
@@ -244,6 +254,7 @@ export function AdminNav({
           </span>
           Settings
         </Link>
+        <ShareButton variant="rail" />
       </div>
     </nav>
   );

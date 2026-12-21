@@ -467,7 +467,7 @@ describe("the log flow", () => {
     expect(
       within(screen.getByRole("list", { name: "Places" })).getByRole("button", { name: /Barn/ }),
     ).toHaveTextContent("now here");
-    await user.click(screen.getByRole("button", { name: /Not inside/ }));
+    await user.click(screen.getByRole("button", { name: /Not in a stall/ }));
     await user.click(screen.getByRole("button", { name: "Move 1 animal" }));
 
     writes = stored.writes.filter((write) => write.store === "zoneAssignments");
@@ -492,8 +492,8 @@ describe("the log flow", () => {
     await user.click(screen.getByRole("button", { name: /Calving pen/ }));
     expect(move).toBeDisabled();
 
-    // She is not in the barn, so "Not inside" would change nothing.
-    await user.click(screen.getByRole("button", { name: /Not inside/ }));
+    // She is not in the barn, so "Not in a stall" would change nothing.
+    await user.click(screen.getByRole("button", { name: /Not in a stall/ }));
     expect(move).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: /Barn/ }));
@@ -514,7 +514,7 @@ describe("the log flow", () => {
 
     await user.click(calving);
     expect(calving).toHaveAttribute("aria-pressed", "true");
-    expect(calving).toHaveTextContent("Outside");
+    expect(calving).toHaveTextContent("Pasture or pen");
   });
 
   it("does not say there are no pens while the places are still loading", () => {
@@ -600,9 +600,9 @@ describe("weight details (audit B10)", () => {
     openAt(`kind=weight&animals=${ROSIE}`);
     view();
 
-    expect(screen.queryByLabelText("Context")).toBeNull();
+    expect(screen.queryByLabelText("When in her life")).toBeNull();
     await user.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.getByLabelText("Context")).toHaveValue("other");
+    expect(screen.getByLabelText("When in her life")).toHaveValue("other");
 
     await user.type(screen.getByLabelText("Weight of Rosie (lb)"), "1180");
     await user.click(screen.getByRole("button", { name: "Save for 1 animal" }));

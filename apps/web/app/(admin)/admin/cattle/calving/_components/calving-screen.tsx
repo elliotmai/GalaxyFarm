@@ -883,6 +883,7 @@ function RecordCalving({
               label="Birth weight (lb)"
               hint={vigor === "stillborn" ? undefined : "Filed as a weight record."}
               type="number"
+              inputMode="decimal"
               value={birthWeight}
               onChange={(event) => setBirthWeight(event.target.value)}
             />

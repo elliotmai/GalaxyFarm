@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ReportsScreen } from "@/app/(admin)/admin/reports/_components/reports-screen";
 import { currentActor } from "@/lib/auth";
 
-export const metadata = { title: "Reports" };
+export const metadata = { title: "Money" };
 
 /**
  * Reports (spec §6, §7 `/admin/reports`).

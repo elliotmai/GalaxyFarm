@@ -329,7 +329,7 @@ describe("the pets on paper (PETS-R12, R25, R26)", () => {
       health: [shot],
     });
 
-    const emergency = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const emergency = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     expect(emergency).toHaveTextContent("Animal poison control");
     expect(emergency).toHaveTextContent("(888) 426-4435");
     expect(emergency).toHaveTextContent(
@@ -365,7 +365,7 @@ describe("the pets on paper (PETS-R12, R25, R26)", () => {
     });
 
     expect(screen.getAllByText("Dr Okafor")).toHaveLength(1);
-    const ring = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const ring = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     expect(ring).toHaveTextContent("Dr Okafor — (940) 555-0142 · Large animals too.");
     // A neighbor's note is the owner's own, and stays off the page.
     expect(ring).not.toHaveTextContent("Next door.");
@@ -392,7 +392,7 @@ describe("the pets on paper (PETS-R12, R25, R26)", () => {
       ],
     });
 
-    const ring = screen.getByRole("heading", { name: "Who to ring" }).closest("section");
+    const ring = screen.getByRole("heading", { name: "Who to call" }).closest("section");
     expect(ring).toHaveTextContent("Dr Okafor — (940) 555-0142");
     expect(ring).not.toHaveTextContent("Large animals too.");
     expect(screen.queryByRole("heading", { name: "Vet" })).not.toBeInTheDocument();
@@ -401,6 +401,6 @@ describe("the pets on paper (PETS-R12, R25, R26)", () => {
   it("prints no numbers block on a guide with no contact, no pet and no limit", () => {
     paint();
 
-    expect(screen.queryByRole("heading", { name: "Who to ring" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Who to call" })).not.toBeInTheDocument();
   });
 });

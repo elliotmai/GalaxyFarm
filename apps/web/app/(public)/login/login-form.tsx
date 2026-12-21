@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 
@@ -107,6 +108,12 @@ export function LoginForm({ next }: { readonly next: string }) {
         <Button type="submit" variant="primary" block busy={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
+        <Link
+          href="/login/forgot"
+          className="inline-flex min-h-target items-center self-start font-semibold text-action underline-offset-4 hover:underline"
+        >
+          Forgot your password?
+        </Link>
       </form>
     </Card>
   );

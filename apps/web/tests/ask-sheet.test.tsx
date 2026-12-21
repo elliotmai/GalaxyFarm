@@ -124,7 +124,7 @@ describe("Ask", () => {
     const questions = within(dialog).getByRole("region", { name: "Questions to tap" });
     expect(within(questions).getAllByRole("button")).toHaveLength(6);
     expect(
-      within(dialog).getByRole("searchbox", {
+      within(dialog).getByRole("combobox", {
         name: "Ask a question, search, or say what happened",
       }),
     ).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe("Ask", () => {
       { ...cow(ROSE, "Rose", "40"), status: "expected" },
     ];
     const user = await openAsk();
-    const box = screen.getByRole("searchbox");
+    const box = screen.getByRole("combobox");
     await user.type(box, "Where is Daisy?");
     expect(screen.getByText("Daisy 12 was sold.")).toBeInTheDocument();
     await user.clear(box);
@@ -230,7 +230,7 @@ describe("Ask", () => {
 
   it("says where an animal is, with her and the place to open", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Where is Daisy?");
+    await user.type(screen.getByRole("combobox"), "Where is Daisy?");
     const answer = screen.getByRole("region", { name: "Answer" });
     expect(within(answer).getByText("Daisy 12 is in North pasture.")).toBeInTheDocument();
     expect(within(answer).getByRole("link", { name: /Daisy/ })).toHaveAttribute(
@@ -245,7 +245,7 @@ describe("Ask", () => {
 
   it("shows what was said as an entry to check, and opens the Log with it filled in", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Daisy weighed 1240");
+    await user.type(screen.getByRole("combobox"), "Daisy weighed 1240");
 
     const entry = screen.getByRole("region", { name: "Entry to check" });
     // Said to a screen reader too, from a line that was there before the entry.
@@ -277,7 +277,7 @@ describe("Ask", () => {
 
   it("takes Enter to the entry when the line said what happened", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "moved Rose to the north pasture{Enter}");
+    await user.type(screen.getByRole("combobox"), "moved Rose to the north pasture{Enter}");
     expect(push).toHaveBeenCalledWith(
       `/admin/log?kind=move&animals=${ROSE}&to=${NORTH}&from=%2Fadmin%2Fcattle&step=3`,
     );
@@ -289,7 +289,7 @@ describe("Ask", () => {
       cow(ROSE, "Rose", "40"),
     ];
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Daisy Hereford");
+    await user.type(screen.getByRole("combobox"), "Daisy Hereford");
     expect(screen.queryByRole("region", { name: "Entry to check" })).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
     expect(push).toHaveBeenCalledWith(`/admin/cattle/${DAISY}`);
@@ -301,13 +301,13 @@ describe("Ask", () => {
       cow(ROSE, "Rose", "40"),
     ];
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Daisy{Enter}");
+    await user.type(screen.getByRole("combobox"), "Daisy{Enter}");
     expect(push).toHaveBeenCalledWith(`/admin/cattle/${DAISY}`);
   });
 
   it("offers a note when a name comes with words the search does not find", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Rose limping on the back left");
+    await user.type(screen.getByRole("combobox"), "Rose limping on the back left");
     const entry = screen.getByRole("region", { name: "Entry to check" });
     expect(within(entry).getByText("Note")).toBeInTheDocument();
     expect(within(entry).getByText("Rose 40")).toBeInTheDocument();
@@ -316,7 +316,7 @@ describe("Ask", () => {
 
   it("answers a question typed with a phone's curly apostrophe, chips still showing", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Who’s on withdrawal?");
+    await user.type(screen.getByRole("combobox"), "Who’s on withdrawal?");
     expect(screen.getByText("1 animal is on withdrawal.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Who's on withdrawal?" })).toHaveAttribute(
       "aria-pressed",
@@ -328,15 +328,35 @@ describe("Ask", () => {
     at.path = "/admin/log";
     const user = await openAsk();
     expect(screen.queryByText(/Or say what happened/)).not.toBeInTheDocument();
-    await user.type(screen.getByRole("searchbox"), "Daisy weighed 1240");
+    await user.type(screen.getByRole("combobox"), "Daisy weighed 1240");
     expect(screen.queryByRole("region", { name: "Entry to check" })).not.toBeInTheDocument();
+  });
+
+  it("moves through the results with the arrow keys, and Enter opens the highlighted one", async () => {
+    stored.current["animals"] = [
+      cow(DAISY, "Daisy", "12"),
+      cow("01ARZ3NDEKTSV4RRFFQ69G5A03" as Ulid, "Daisy Clover", "13"),
+    ];
+    const user = await openAsk();
+    const box = screen.getByRole("combobox");
+    await user.type(box, "Daisy");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(box).toHaveAttribute("aria-activedescendant", options[0]?.id);
+
+    await user.keyboard("{ArrowDown}");
+    expect(box).toHaveAttribute("aria-activedescendant", options[1]?.id);
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{Enter}");
+    expect(push).toHaveBeenCalledWith(options[1]?.getAttribute("href"));
   });
 
   it("still finds an animal by name", async () => {
     const user = await openAsk();
-    await user.type(screen.getByRole("searchbox"), "Daisy");
+    await user.type(screen.getByRole("combobox"), "Daisy");
     expect(screen.queryByRole("region", { name: "Entry to check" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Daisy/ })).toHaveAttribute(
+    expect(screen.getByRole("option", { name: /Daisy/ })).toHaveAttribute(
       "href",
       `/admin/cattle/${DAISY}`,
     );

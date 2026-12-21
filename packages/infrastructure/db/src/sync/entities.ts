@@ -87,6 +87,9 @@ export const BOOKKEEPING_TABLES: readonly string[] = ["syncAudit", "syncFieldMet
  * customer asked the farm for, in their own words. The portal and the
  * requests page read it on the server; no barn screen should hold it.
  *
+ * `egg_orders` joined it with the public egg order page: a stranger's name
+ * and town and what they asked for, read on the server only.
+ *
  * `customer_contacts` joined it with the customer flow (§5.7): the farm's
  * notes from calling a customer. Read on the Customers page, on the server.
  * `office_notes` is the ZNT office whiteboard (§5.2), read and written on the
@@ -110,6 +113,8 @@ export const UNTRACKED_TABLES: readonly string[] = [
   "kitchen_egg_links",
   "kitchen_egg_sends",
   "service_requests",
+  "egg_orders",
+  "egg_settings",
   "form_submissions",
   "customer_contacts",
   "office_notes",

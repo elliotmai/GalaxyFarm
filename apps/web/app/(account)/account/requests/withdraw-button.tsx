@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { Button, useConfirmDelete, useToast } from "@galaxy-farm/ui";
 
@@ -12,6 +12,8 @@ export function WithdrawButton({ id, label }: { readonly id: string; readonly la
   const { show } = useToast();
   const confirm = useConfirmDelete();
   const [busy, startTransition] = useTransition();
+  // Said here at once: the page's own copy takes a moment to come back (audit H5).
+  const [withdrawn, setWithdrawn] = useState(false);
 
   async function withdraw() {
     // Withdrawing marks the request withdrawn; it does not go to Trash, so the
@@ -32,10 +34,13 @@ export function WithdrawButton({ id, label }: { readonly id: string; readonly la
         show({ message: result.error, tone: "danger" });
         return;
       }
+      setWithdrawn(true);
       show({ message: "Request withdrawn", tone: "success" });
       router.refresh();
     });
   }
+
+  if (withdrawn) return <p className="text-sm text-muted">Withdrawn</p>;
 
   return (
     <Button variant="ghost" busy={busy} onClick={() => void withdraw()}>

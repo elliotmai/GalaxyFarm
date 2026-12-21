@@ -25,8 +25,13 @@ export function SiteHeader({ farmName }: { readonly farmName: string }) {
           <Logomark size="small" decorative />
           <span className="truncate font-heading text-lg font-semibold text-ink">{farmName}</span>
         </Link>
-        <Link href="/book" className={buttonClass("primary", { className: "shrink-0" })}>
-          Inquire
+        {/* Through /login/continue: somebody already signed in goes straight to their own side. */}
+        <Link
+          href="/login/continue"
+          prefetch={false}
+          className={buttonClass("secondary", { className: "shrink-0" })}
+        >
+          Sign in
         </Link>
       </div>
     </header>

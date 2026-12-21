@@ -903,7 +903,7 @@ export function SeasonPlanPanel({
           key={editingEntry?.id ?? "new-entry"}
           placement="side"
           title={editingEntry === undefined ? "Add to the plan" : "Edit plan entry"}
-          description="A window is a fortnight, not a date — the notification speaks from it."
+          description="A window is two weeks, not a date — the notification speaks from it."
           onClose={closeEntry}
           footer={
             <>

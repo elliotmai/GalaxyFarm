@@ -238,6 +238,12 @@ export function PetScreen({
     return setUpOverride(pathname, up);
   }, [pathname, up]);
 
+  // The browser tab shows the pet's name, not the kind of page (audit C7).
+  const tabName = found?.animal.name;
+  useEffect(() => {
+    if (tabName) document.title = tabName;
+  }, [tabName]);
+
   if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {

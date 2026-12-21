@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { endOfDay, startOfDay, type ChoreEntry, type Task, type Ulid } from "@galaxy-farm/core";
@@ -323,5 +323,72 @@ describe("Today's chore row", () => {
     screen.getByRole("checkbox", { name: "Trim hooves" }).focus();
     await user.keyboard(" ");
     expect(tick).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the ticked chore under the cursor, so Space twice ticks and unticks it (audit J6)", async () => {
+    const user = userEvent.setup();
+    const before = entry({ id: "a", taskId: "a", title: "Check water" } as Partial<ChoreEntry>);
+    const hooves = entry();
+    const after = entry({ id: "c", taskId: "c", title: "Fill hay" } as Partial<ChoreEntry>);
+
+    // The page's own data, in small: a tick moves the chore between open and done.
+    function Page() {
+      const [doneIds, setDoneIds] = useState<readonly string[]>([]);
+      const rows = [before, hooves, after].map((row) =>
+        doneIds.includes(row.id) ? ({ ...row, completedAt: new Date() } as ChoreEntry) : row,
+      );
+      const chores = {
+        rounds: new Map(),
+        busy: undefined,
+        tick: async (row: ChoreEntry) =>
+          setDoneIds((ids) =>
+            ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id],
+          ),
+      };
+      return (
+        <>
+          <JobList
+            id="today-place"
+            title="Barn"
+            open={rows.filter((row) => row.completedAt === undefined)}
+            done={rows.filter((row) => row.completedAt !== undefined)}
+            chores={chores as never}
+            where={() => undefined}
+            actorId={ACTOR}
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+    render(<Page />);
+
+    const box = screen.getByRole("checkbox", { name: "Trim hooves" });
+    box.focus();
+    await user.keyboard(" ");
+    // Done, and still the same box in the same list, with the focus on it.
+    expect(screen.getByRole("checkbox", { name: "Trim hooves" })).toBe(box);
+    expect(box).toBeChecked();
+    expect(box).toHaveFocus();
+    expect(screen.getByText("2 left")).toBeInTheDocument();
+
+    await user.keyboard(" ");
+    expect(box).not.toBeChecked();
+    expect(box).toHaveFocus();
+
+    // The one above is ticked first and held; ticking this one sends that one to
+    // the done line, and this one still stands ahead of the chore below it.
+    await user.click(screen.getByRole("checkbox", { name: "Check water" }));
+    box.focus();
+    await user.keyboard(" ");
+    expect(box).toBeChecked();
+    expect(box).toHaveFocus();
+    expect(screen.getByText("1 done")).toBeInTheDocument();
+    const hay = screen.getByRole("checkbox", { name: "Fill hay" });
+    expect(box.compareDocumentPosition(hay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Ticked and left: it goes to the folded "done" line.
+    await user.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByText("2 done")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   });
 });

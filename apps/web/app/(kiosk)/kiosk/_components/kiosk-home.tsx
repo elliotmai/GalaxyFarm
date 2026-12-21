@@ -239,7 +239,9 @@ function UnpairButton() {
     const confirmed = await confirmDelete({
       tier: "elevated",
       recordName: "this screen",
-      entity: "kiosk device",
+      // Empty on purpose: the title reads "Unpair this screen?" and no
+      // "kiosk device" in the middle of it.
+      entity: "",
       action: "Unpair",
       dependents: [],
       consequence: `This screen stops syncing immediately and will not log eggs, complete chores, or move animals again until it is paired with a fresh code from Settings.${

@@ -216,6 +216,12 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
     // Cattle we might buy, kept beside Selling so it never reads as a mating
     // candidate (Eli, 2026-12-03).
     { href: "/admin/cattle/candidates", label: "To buy" },
+    // Catalogs from the sales we go to: lots, picks, notes, prices.
+    {
+      href: "/admin/cattle/prospects",
+      label: "Sale prospects",
+      owns: ["/admin/cattle/prospects/"],
+    },
     { href: "/admin/cattle/health", label: "Treatments" },
     { href: "/admin/cattle/risks", label: "Worth a look" },
     { href: "/admin/cattle/feed", label: "Feed plans" },
@@ -243,6 +249,8 @@ export const SUB_SECTIONS: Readonly<Record<string, readonly NavItem[]>> = {
   "/admin/chickens/flock": [
     { href: "/admin/chickens/flock", label: "All flocks" },
     { href: "/admin/chickens/eggs", label: "Eggs" },
+    // Who asked for eggs: the public /eggs page and orders typed in by hand.
+    { href: "/admin/chickens/orders", label: "Egg orders" },
     { href: "/admin/chickens/headcount", label: "Headcount" },
     { href: "/admin/chickens/coop", label: "Coop" },
     { href: "/admin/chickens/meat", label: "Meat birds" },
@@ -436,7 +444,9 @@ export const VIEW_GROUPS: Readonly<Record<string, readonly ViewGroup[]>> = {
     { label: "Feed", views: ["/admin/cattle/feed"].map(cattleView) },
     {
       label: "Buy & sell",
-      views: ["/admin/cattle/sales", "/admin/cattle/candidates"].map(cattleView),
+      views: ["/admin/cattle/sales", "/admin/cattle/candidates", "/admin/cattle/prospects"].map(
+        cattleView,
+      ),
     },
   ],
 };

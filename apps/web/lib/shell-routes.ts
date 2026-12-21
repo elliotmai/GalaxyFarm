@@ -30,6 +30,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/cattle/health",
   "/admin/cattle/invoices",
   "/admin/cattle/pens",
+  "/admin/cattle/prospects",
   "/admin/cattle/risks",
   "/admin/cattle/roadmap",
   "/admin/cattle/sales",
@@ -40,6 +41,7 @@ export const OWNER_SHELL_ROUTES = [
   "/admin/chickens/flock",
   "/admin/chickens/headcount",
   "/admin/chickens/meat",
+  "/admin/chickens/orders",
   "/admin/chores",
   "/admin/contacts",
   "/admin/customers",
@@ -94,6 +96,7 @@ export const OWNER_SHELL_ROUTES = [
  */
 export const OWNER_RECORD_PREFIXES = [
   "/admin/cattle/",
+  "/admin/cattle/prospects/",
   "/admin/chickens/flock/",
   "/admin/equipment/",
   "/admin/farm/",
@@ -184,6 +187,7 @@ export function shellsToKeep(surface: KeptSurface = "admin"): readonly string[] 
  */
 export const SERVER_DRAWN_ROUTES = [
   "/admin/business",
+  "/admin/chickens/orders",
   "/admin/housesitter",
   "/admin/requests",
   "/admin/settings/apps",

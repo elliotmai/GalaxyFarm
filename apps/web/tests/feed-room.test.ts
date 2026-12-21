@@ -115,6 +115,29 @@ describe("feedRoomDay", () => {
     });
   });
 
+  it("counts cats as cats, never as head (audit E9)", () => {
+    const CATS = ids("KA", 2);
+    const barnCats = plan({
+      name: "Barn cats",
+      species: "cat",
+      animalIds: CATS,
+      placeZoneId: SHOW_PEN,
+      lines: [line({ amount: { amount: 1, unit: "scoop" }, frequency: "once_daily" })],
+    });
+    const times = feedRoomDay({
+      plans: [barnCats],
+      zones: ZONES,
+      feeds: FEEDS,
+      animals: CATS.map((id) => ({ id, status: "active", species: "cat" })) as unknown as Animal[],
+      tasks: [],
+      date: DATE,
+    });
+
+    const group = times[0]?.stops[0]?.groups[0];
+    expect(group).toMatchObject({ name: "Barn cats", head: 2, noun: "cats" });
+    expect(group?.lines[0]?.forWhom).toMatch(/^each, 2 cats: /);
+  });
+
   it("reads a shared amount as between them, not each", () => {
     const lot = day()[0]?.stops.find((stop) => stop.where === "Cow lot");
     expect(lot?.groups[0]?.lines[0]).toMatchObject({

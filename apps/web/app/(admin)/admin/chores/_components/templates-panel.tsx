@@ -234,7 +234,7 @@ export function TemplatesPanel({
       // rule that produced it. A weather template's count depends on a
       // forecast nobody has yet, so it says what it waits for instead.
       template.weather === undefined
-        ? `${occurrencesInWindow(template, today, 14).length} in the next fortnight`
+        ? `${occurrencesInWindow(template, today, 14).length} in the next two weeks`
         : `Only ${CHORE_WEATHER_LABELS[template.weather].toLowerCase()}`,
     ]
       .filter((part): part is string => part !== undefined)

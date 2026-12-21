@@ -20,7 +20,8 @@ import {
 import { sendRequest } from "../_actions";
 
 const HINTS: Readonly<Record<ServiceKind, string>> = {
-  breeding: "Cows to put through the breeding program: CIDR, Lutalyse and AI on heat.",
+  breeding:
+    "Cows you want bred here. The farm puts in CIDRs, gives Lutalyse and breeds by A.I. on heat, unless you choose to do part yourself.",
   boarding: "Cattle to keep and feed here.",
   other: "Say what you need in the note.",
 };

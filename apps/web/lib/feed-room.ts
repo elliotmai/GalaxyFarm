@@ -42,6 +42,8 @@ export interface FeedRoomGroup {
   /** The plan's own name: "Show heifers", "Cows and pairs". */
   readonly name: string;
   readonly head: number;
+  /** What `head` counts: "head" for stock, "cats" or "dogs" for a plan that feeds only those. */
+  readonly noun: string;
   readonly lines: readonly FeedRoomLine[];
   readonly specialNotes?: string | undefined;
 }
@@ -71,6 +73,16 @@ export interface FeedRoomTime {
   readonly stops: readonly FeedRoomStop[];
 }
 
+/** Cats are not counted as head (audit E9): a plan for pets names them, and a mix is "animals". */
+function countNoun(species: readonly (string | undefined)[]): string {
+  const kinds = new Set(species);
+  if (kinds.size === 1 && kinds.has("cat")) return "cats";
+  if (kinds.size === 1 && kinds.has("dog")) return "dogs";
+  return [...kinds].some((kind) => kind === "cat" || kind === "dog" || kind === "reptile")
+    ? "animals"
+    : "head";
+}
+
 /** One decimal at most: "12.5 lb", never "12.499999 lb". */
 function tidy(value: number): number {
   return Math.round(value * 10) / 10;
@@ -87,13 +99,14 @@ export function feedRoomDay({
   readonly plans: readonly FeedingPlan[];
   readonly zones: readonly Zone[];
   readonly feeds: readonly FeedType[];
-  readonly animals: readonly Pick<Animal, "id" | "status">[];
+  readonly animals: readonly (Pick<Animal, "id" | "status"> & Partial<Pick<Animal, "species">>)[];
   readonly tasks: readonly Task[];
   readonly date: Date;
 }): FeedRoomTime[] {
   const zoneName = new Map(zones.map((zone) => [zone.id, zone.name]));
   const feedName = new Map(feeds.map((feed) => [feed.id, feed.name]));
   const here = new Set(animals.filter(isOnFarm).map((animal) => animal.id));
+  const speciesOf = new Map(animals.map((animal) => [animal.id, animal.species]));
   const taskByKey = new Map(
     tasks.flatMap((task) =>
       task.sourceKey === undefined || task.deletedAt !== undefined
@@ -124,8 +137,10 @@ export function feedRoomDay({
     for (const { plan, line } of trip.lines) {
       // Counted from who is on the place today, so a sold steer stops being
       // scooped for the day he leaves. A flock is one stop, however many birds.
-      const named = plan.animalIds.filter((animalId) => here.has(animalId)).length;
+      const fed = plan.animalIds.filter((animalId) => here.has(animalId));
+      const named = fed.length;
       const head = plan.flockIds.length > 0 ? 0 : named;
+      const noun = countNoun(fed.map((animalId) => speciesOf.get(animalId)));
       const feed = feedName.get(line.feedTypeId) ?? "Feed";
       const { amount, unit } = line.amount;
       const each = !isTotal(plan) && head > 1;
@@ -135,7 +150,7 @@ export function feedRoomDay({
         plan.flockIds.length > 0
           ? "for the flock"
           : each
-            ? `each, ${head} head: ${amountWords(tidy(inAll), unit)} in all`
+            ? `each, ${head} ${noun}: ${amountWords(tidy(inAll), unit)} in all`
             : isTotal(plan) && head > 1
               ? `between ${head}`
               : "";
@@ -143,6 +158,7 @@ export function feedRoomDay({
       const group = groups.get(plan.id) ?? {
         name: plan.name,
         head,
+        noun,
         lines: [],
         ...(plan.specialNotes === undefined ? {} : { specialNotes: plan.specialNotes }),
       };

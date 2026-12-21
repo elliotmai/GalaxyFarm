@@ -48,6 +48,11 @@ function timeLabel(date: Date, timeZone: string): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
 }
 
+/** "Dec 7": the day a chore was due, on the sitter's own calendar. */
+function dayLabel(date: Date, timeZone: string): string {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
+}
+
 /** "Done by Mai · 6:40", once the server has said who Mai is. */
 function NamedDone({
   id,
@@ -223,7 +228,7 @@ export function SitterChores({
     const finished = entry.completedAt !== undefined;
     const late = !finished && entry.overdue;
     const facts = [
-      entry.carriedOver ? "From an earlier day" : undefined,
+      entry.carriedOver ? `Owed since ${dayLabel(entry.dueAt, timeZone)}` : undefined,
       entry.detail,
       zoneName(entry.zoneId),
     ].filter((part): part is string => part !== undefined && part !== "");

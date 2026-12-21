@@ -11,7 +11,7 @@ export const LANDING_DEFAULTS = {
   /** The farm's own sentence; the business sentence follows it when there is a business name. */
   summary: "We raise registered Maine-Anjou, Chianina and Shorthorn cattle north of Fort Worth.",
   /** Said in place of the business sentence when no business name is set. */
-  openingLine: "We are opening for show calf boarding and daily care.",
+  openingLine: "We breed customers' cows by A.I. and board show calves.",
   location: "Rhome, Texas",
 } as const;
 

@@ -538,7 +538,7 @@ export function ZonesPanel({
                             label={zone.resting ? `Graze ${zone.name}` : `Rest ${zone.name}`}
                             onClick={() => void toggleResting(zone)}
                           >
-                            {zone.resting ? "Graze" : "Rest"}
+                            {zone.resting ? "Graze" : "Rest pasture"}
                           </RowAction>
                         ) : undefined
                       }

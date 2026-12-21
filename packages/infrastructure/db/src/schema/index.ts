@@ -1967,6 +1967,71 @@ export const roadmapItems = pgTable(
   baseIndexes("roadmap_items"),
 );
 
+/**
+ * A sale we are going to (Eli, 2026-12-20). Migration 0091. Its lots are
+ * `sale_lots`; the catalog half and Eli's half sit side by side on each lot.
+ */
+export const cattleSales = pgTable(
+  "cattle_sales",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    saleDate: timestamp("sale_date", { withTimezone: true, mode: "date" }),
+    venue: text("venue"),
+    seller: text("seller"),
+    status: text("status").notNull(),
+    sourceUrl: text("source_url"),
+    notes: text("notes"),
+  },
+  baseIndexes("cattle_sales"),
+);
+
+export const saleLots = pgTable(
+  "sale_lots",
+  {
+    ...baseColumns,
+    saleId: text("sale_id").notNull(),
+    lotNumber: text("lot_number").notNull(),
+    name: text("name").notNull(),
+    section: text("section"),
+    breed: text("breed"),
+    breedShare: doublePrecision("breed_share"),
+    sex: text("sex").notNull(),
+    color: text("color"),
+    birthDate: timestamp("birth_date", { withTimezone: true, mode: "date" }),
+    registration: text("registration"),
+    tattoo: text("tattoo"),
+    sire: text("sire"),
+    dam: text("dam"),
+    bredStatus: text("bred_status"),
+    bredTo: text("bred_to"),
+    aiDate: timestamp("ai_date", { withTimezone: true, mode: "date" }),
+    monthsAlong: doublePrecision("months_along"),
+    description: text("description"),
+    catalogNotes: text("catalog_notes"),
+    pedigree: jsonb("pedigree")
+      .$type<{ relation: string; ancestor: string; generation: number }[]>()
+      .notNull()
+      .default([]),
+    links: jsonb("links")
+      .$type<{ url: string; kind: string; label?: string; savedKey?: string }[]>()
+      .notNull()
+      .default([]),
+    verdict: text("verdict").notNull(),
+    rating: integer("rating"),
+    ratingCatalog: integer("rating_catalog"),
+    ratingPens: integer("rating_pens"),
+    ratingRing: integer("rating_ring"),
+    maxBid: jsonb("max_bid").$type<{ cents: number }>(),
+    notes: text("notes"),
+    result: text("result"),
+    soldPrice: jsonb("sold_price").$type<{ cents: number }>(),
+    buyer: text("buyer"),
+    bought: boolean("bought").notNull().default(false),
+  },
+  baseIndexes("sale_lots"),
+);
+
 export const purchaseCandidates = pgTable(
   "purchase_candidates",
   {
@@ -2456,6 +2521,8 @@ export const allTables = {
   calendarEvents,
   roadmapItems,
   purchaseCandidates,
+  cattleSales,
+  saleLots,
   users,
   kioskDevices,
   breederLinks,
@@ -2548,6 +2615,48 @@ export const serviceRequests = pgTable(
   },
   (table) => [index("service_requests_property_idx").on(table.propertyId, table.createdAt)],
 );
+
+/**
+ * Egg orders: what people ask for from the public order page, and what the
+ * farm writes in by hand.
+ *
+ * **Deliberately outside `allTables`**, like `service_requests`: an order
+ * carries a stranger's name and town, and nothing on a barn screen needs it.
+ * `apps/web/lib/egg-order-store.ts` is its only reader and writer. A cancelled
+ * order stays as a row with its status, so there is nothing to tombstone.
+ */
+export const eggOrders = pgTable(
+  "egg_orders",
+  {
+    ...baseColumns,
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    /** Orders come in halves of a dozen: 2 is one dozen. */
+    halfDozens: integer("half_dozens").notNull(),
+    comments: text("comments"),
+    /** "web" from the public page, "manual" typed in by the farm. */
+    source: text("source").notNull(),
+    /** "new", "filled" or "cancelled". */
+    status: text("status").notNull(),
+    filledAt: timestamp("filled_at", { withTimezone: true, mode: "date" }),
+    /** Cents per half dozen on the day it was ordered. 0 means no price. */
+    priceCents: integer("price_cents").notNull().default(0),
+    /** The "sold" entry that took this order's eggs out of the basket. Migration 0093. */
+    dispositionId: text("disposition_id"),
+  },
+  (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
+);
+
+/**
+ * The egg price the farm sets, one row a property. Server-only, never synced.
+ * Zero (or no row) means no price is shown to anyone.
+ */
+export const eggSettings = pgTable("egg_settings", {
+  propertyId: text("property_id").primaryKey(),
+  /** Cents per half dozen. */
+  priceCents: integer("price_cents").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),
+});
 
 /**
  * The farm's log of getting in touch with a customer (spec §5.7). Every group

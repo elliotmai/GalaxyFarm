@@ -68,7 +68,7 @@ export function CoopScreen({ canEdit }: { readonly canEdit: boolean }) {
         <PageHeader eyebrow="Chickens" title="Coop" />
         <EmptyState
           title="The coop readers aren't connected"
-          detail="The RFID readers in the coop report to Hive. Add Hive's coop login as HIVE_COOP_DATABASE_URL in the site's settings and they show up here."
+          detail="The coop computer is not connected to this app yet. Whoever set up the app can connect it, and the coop readers will show up here."
         />
       </PageBody>
     );

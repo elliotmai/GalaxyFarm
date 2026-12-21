@@ -41,6 +41,7 @@ vi.mock("@/lib/local/mutations", () => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/admin/cattle",
+  useRouter: () => ({ push: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
 

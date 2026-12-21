@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 
-import { Button, Pill, StatusChip, TextInput } from "@galaxy-farm/ui";
+import { Button, Pill, Select, StatusChip, TextInput } from "@galaxy-farm/ui";
 import {
   breedChoices,
   matchesBreed,
@@ -15,7 +15,7 @@ import {
   type RegistryAnimal,
 } from "@galaxy-farm/module-cattle";
 
-import { CHIP, chipState, Pane, PICK_LIST } from "@/app/(admin)/admin/breeding/_components/pane";
+import { Pane, PICK_LIST } from "@/app/(admin)/admin/breeding/_components/pane";
 import { onFileMatch, sireFlag } from "@/app/(admin)/admin/breeding/_components/workspace-logic";
 
 import { REGISTRY_NOT_SET_UP, registryAvailable } from "@/lib/registry-availability";
@@ -67,7 +67,36 @@ function StandingChip({ sire }: { readonly sire: RankedSire }) {
   // the stripe on the row, so a sire reads the same wherever he appears.
   if (sire.standing === "blocked") return <StatusChip kind="danger" label="Blocked" />;
   if (sire.standing === "pick") return <StatusChip kind="done" label="Tested clean" />;
-  return <StatusChip kind="withheld" label="Not proven" />;
+  // Not proven is the usual case, so it is said once above the list and only
+  // the exceptions carry a chip (audit B22).
+  return null;
+}
+
+/**
+ * What the unproven bulls in the list have in common, to say once above them:
+ * nineteen rows each reading "Not proven. Not tested free of TH, PHA, DS" said
+ * one thing nineteen times (audit B22).
+ */
+export function sharedCautions(sires: readonly RankedSire[]): readonly string[] {
+  const unproven = sires.filter((sire) => sire.standing === "unproven");
+  const [first, ...rest] = unproven;
+  if (first === undefined || rest.length === 0) return [];
+  return first.cautions.filter((caution) => rest.every((sire) => sire.cautions.includes(caution)));
+}
+
+/** The one line above the list: how many are not proven, and what they share. */
+export function provenLine(sires: readonly RankedSire[]): string | undefined {
+  const unproven = sires.filter((sire) => sire.standing === "unproven").length;
+  if (unproven === 0) return undefined;
+  const shared = sharedCautions(sires);
+  const all = unproven === sires.length;
+  const count = all
+    ? unproven === 1
+      ? "This bull is not proven."
+      : "None of these bulls is proven."
+    : `${unproven} of ${sires.length} are not proven; the tested ones are marked.`;
+  if (shared.length === 0) return count;
+  return `${count} ${all ? "Every one" : "Every unproven one"}: ${shared.join(". ")}.`;
 }
 
 const STRIPE: Record<RankedSire["standing"], string> = {
@@ -80,13 +109,18 @@ function SireRow({
   sire,
   selected,
   onPick,
+  said = [],
 }: {
   readonly sire: RankedSire;
   readonly selected: boolean;
   readonly onPick: () => void;
+  /** Cautions already said once above the list, left off his row. */
+  readonly said?: readonly string[];
 }) {
   const blocked = sire.standing === "blocked";
-  const notes = blocked ? sire.problems : sire.cautions;
+  const notes = blocked
+    ? sire.problems
+    : sire.cautions.filter((caution) => !said.includes(caution));
   const body = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -97,14 +131,16 @@ function SireRow({
         <span className="truncate text-sm text-muted">
           {[sire.candidate.breeds.join(", ") || "Breed unknown", strawText(sire)].join(", ")}
         </span>
-        <span className="flex flex-wrap items-center gap-2">
-          <StandingChip sire={sire} />
-          {notes.length === 0 ? null : (
-            <span className={`text-sm ${blocked ? "text-danger" : "text-muted"}`}>
-              {notes.join(". ")}
-            </span>
-          )}
-        </span>
+        {sire.standing === "unproven" && notes.length === 0 ? null : (
+          <span className="flex flex-wrap items-center gap-2">
+            <StandingChip sire={sire} />
+            {notes.length === 0 ? null : (
+              <span className={`text-sm ${blocked ? "text-danger" : "text-muted"}`}>
+                {notes.join(". ")}
+              </span>
+            )}
+          </span>
+        )}
       </span>
       {sire.inTank ? (
         <span className="flex shrink-0 flex-col items-end leading-none">
@@ -184,6 +220,9 @@ export function SirePane({
   const tank = open.filter((sire) => sire.inTank);
   const elsewhere = open.filter((sire) => !sire.inTank);
   const blocked = shown.filter((sire) => sire.standing === "blocked");
+  const said = sharedCautions(open);
+  const proven = provenLine(open);
+  const breedOptions = [...breeds, ...(hasUnknown ? [UNKNOWN_BREED] : [])];
 
   async function search(event: React.FormEvent) {
     event.preventDefault();
@@ -233,6 +272,7 @@ export function SirePane({
               sire={sire}
               selected={selected === sire.candidate.key}
               onPick={() => onPick(sire.candidate.key)}
+              said={said}
             />
           ))}
         </ul>
@@ -246,24 +286,27 @@ export function SirePane({
       title={cowName === undefined ? "2 · Pick a sire" : `2 · Pick a sire for ${cowName}`}
       line="Screened for defects and kinship. Our tanks first."
     >
-      <div className="flex flex-col gap-3 px-4 py-3">
-        <div role="group" aria-label="Breed" className="flex flex-wrap gap-2">
-          {[undefined, ...breeds, ...(hasUnknown ? [UNKNOWN_BREED] : [])].map((entry) => (
-            <button
-              key={entry ?? "all"}
-              type="button"
-              aria-pressed={breed === entry}
-              onClick={() => setBreed(entry)}
-              className={`${CHIP} ${chipState(breed === entry)}`}
-            >
-              {entry ?? "All breeds"}
-            </button>
-          ))}
-        </div>
+      <div className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+        {/* One select, not fourteen chips in five rows (audit B22). With one
+            breed on file there is nothing to choose between. */}
+        {breedOptions.length < 2 ? null : (
+          <Select
+            label="Breed"
+            hideLabel
+            value={breed ?? ""}
+            onChange={(event) =>
+              setBreed(event.target.value === "" ? undefined : event.target.value)
+            }
+            placeholder="All breeds"
+            placeholderChoosable
+            options={breedOptions.map((entry) => ({ value: entry, label: entry }))}
+          />
+        )}
         <TextInput
           label="Find a bull"
           hideLabel
           placeholder="Find a bull by name"
+          className={breedOptions.length < 2 ? "sm:col-span-2" : ""}
           value={find}
           onChange={(event) => setFind(event.target.value)}
         />
@@ -273,6 +316,9 @@ export function SirePane({
         <p className="border-t border-rule bg-action/10 px-4 py-2 text-sm text-ink">
           {gaps.join(" ")}
         </p>
+      )}
+      {proven === undefined ? null : (
+        <p className="border-t border-rule px-4 py-2 text-sm text-muted">{proven}</p>
       )}
 
       <div className={PICK_LIST}>

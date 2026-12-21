@@ -82,6 +82,14 @@ describe("the sitter's emergency limit on the guide", () => {
     expect(saved.updates[0]).toMatchObject({ emergencyLimit: { cents: 125050 } });
   });
 
+  it("offers no equipment quirks box, since it cannot be used yet", async () => {
+    await openGuide(guide);
+
+    expect(screen.getByText("What goes in the guide")).toBeInTheDocument();
+    expect(screen.queryByText("Equipment quirks")).toBeNull();
+    expect(screen.queryByText("Not available yet")).toBeNull();
+  });
+
   it("refuses something that is not an amount, on the field, and writes nothing", async () => {
     const { user, dialog, limit } = await openGuide(guide);
 

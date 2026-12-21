@@ -80,9 +80,9 @@ export function confirmTitle(request: ConfirmRequest): string {
   const action = request.action ?? "Delete";
   const count = request.bulkCount ?? 1;
 
-  return count > 1
-    ? `${action} ${count} ${request.entity} records?`
-    : `${action} ${request.entity} ${request.recordName}?`;
+  if (count > 1) return `${action} ${count} ${request.entity} records?`;
+  // A record that names itself ("this screen") passes no entity, and leaves no gap.
+  return `${[action, request.entity, request.recordName].filter((part) => part !== "").join(" ")}?`;
 }
 
 /**

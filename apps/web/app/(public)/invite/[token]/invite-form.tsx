@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { signIn } from "next-auth/react";
 
-import { Button, Card, TextInput } from "@galaxy-farm/ui";
+import { Button, Card } from "@galaxy-farm/ui";
 import { MINIMUM_PASSWORD_LENGTH } from "@galaxy-farm/core";
 
+import { PasswordField } from "@/app/(public)/_components/password-field";
 import { acceptInvite } from "@/app/(public)/invite/[token]/accept";
+import { releaseSignIn } from "@/lib/sign-out-hold";
 
 /**
  * Choosing a password from an invitation.
@@ -17,10 +20,21 @@ import { acceptInvite } from "@/app/(public)/invite/[token]/accept";
  * guard rather than a security control, and the server has no business
  * receiving a second copy of the password to compare.
  */
-export function InviteForm({ token, name }: { readonly token: string; readonly name: string }) {
+export function InviteForm({
+  token,
+  name,
+  email,
+  reset = false,
+}: {
+  readonly token: string;
+  readonly name: string;
+  /** The account's address, to sign them straight in once the password is set. */
+  readonly email: string;
+  /** A "forgot my password" link, not a first invitation: only the words differ. */
+  readonly reset?: boolean;
+}) {
   const saving = useRef(false);
   const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -30,12 +44,8 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
     if (saving.current) return;
     setError(undefined);
 
-    if (password !== again) {
-      setError("The two passwords do not match. Type the same one in both boxes.");
-      return;
-    }
-
     saving.current = true;
+    let leaving = false;
     setBusy(true);
     try {
       const result = await acceptInvite(token, password);
@@ -45,12 +55,26 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
         return;
       }
 
+      // Straight in with what they just chose (audit I2, F5). If that does not
+      // go through, the password is still saved and the card below says so.
+      const signedIn = await signIn("credentials", { email, password, redirect: false }).catch(
+        () => undefined,
+      );
+      if (signedIn !== undefined && (signedIn.error === undefined || signedIn.error === null)) {
+        releaseSignIn();
+        leaving = true;
+        window.location.assign("/login/continue?next=%2Fadmin");
+        return;
+      }
       setDone(true);
     } catch {
       setError("Your password was not saved. Check the signal and try again.");
     } finally {
-      saving.current = false;
-      setBusy(false);
+      // Busy until the page is gone, so nothing is sent twice on the way out.
+      if (!leaving) {
+        saving.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -71,35 +95,21 @@ export function InviteForm({ token, name }: { readonly token: string; readonly n
   }
 
   return (
-    <Card title={`Welcome, ${name}`} className="w-full">
-      <form onSubmit={submit} className="flex flex-col gap-density">
+    <Card title={reset ? "Choose a new password" : `Welcome, ${name}`} className="w-full">
+      <form onSubmit={submit} className="flex flex-col gap-density" noValidate>
         <p className="text-sm text-muted">
-          Choose a password. Nobody at the farm sees it, and this link stops working once it is set.
+          {reset
+            ? "Your old password stops working once this is set, and so does this link. Nobody at the farm sees it."
+            : "Choose a password. Nobody at the farm sees it, and this link stops working once it is set."}
         </p>
 
-        <TextInput
-          label="Password"
-          type="password"
-          autoComplete="new-password"
+        <PasswordField
+          label={reset ? "New password" : "Password"}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={setPassword}
           hint={`At least ${MINIMUM_PASSWORD_LENGTH} characters.`}
-          required
+          error={error}
         />
-        <TextInput
-          label="Type it again"
-          type="password"
-          autoComplete="new-password"
-          value={again}
-          onChange={(event) => setAgain(event.target.value)}
-          required
-        />
-
-        {error === undefined ? null : (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
 
         <Button type="submit" variant="primary" block busy={busy}>
           {busy ? "Saving…" : "Set my password"}

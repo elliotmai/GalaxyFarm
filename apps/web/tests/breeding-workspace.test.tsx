@@ -404,7 +404,11 @@ describe("Cows in an open breeding group", () => {
     const tank = within(sires.getByRole("region", { name: "In our tanks" }));
     const names = tank.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
     expect(names).toEqual(["Their Bull", "ZNT Montego Bay 14B"]);
-    expect(sires.getByRole("button", { name: "Shorthorn" })).toBeTruthy();
+    expect(
+      within(sires.getByRole("combobox", { name: "Breed" })).getByRole("option", {
+        name: "Shorthorn",
+      }),
+    ).toBeTruthy();
 
     await user.click(tank.getByRole("button", { name: "Their Bull" }));
     const pairing = within(screen.getByRole("region", { name: "This pairing" }));

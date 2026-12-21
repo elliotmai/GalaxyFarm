@@ -180,7 +180,7 @@ export function GrowingFields({
           inputMode="decimal"
           step="any"
           numeric
-          hint="−4 is a month before it; 2 is a fortnight after."
+          hint="−4 is a month before it; 2 is two weeks after."
           value={value.plantOutWeeks}
           error={errors["plantOutWeeks"]}
           onChange={(event) => set("plantOutWeeks", event.target.value)}

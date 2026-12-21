@@ -66,8 +66,17 @@ export default async function KioskLayout({ children }: { children: React.ReactN
         data-theme="flying-auto"
         data-density="kiosk"
       >
-        <main className="gf-kiosk-main">{children}</main>
-        <PwaShell unattended />
+        {/* First thing a keyboard reaches: past the corner, straight to the board. */}
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-density bg-panel px-4 py-3 font-semibold text-action focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        >
+          Skip to the page
+        </a>
+        <main id="main" tabIndex={-1} className="gf-kiosk-main">
+          {children}
+        </main>
+        <PwaShell unattended offerInstall={false} />
       </div>
     );
   }
@@ -97,6 +106,13 @@ export default async function KioskLayout({ children }: { children: React.ReactN
       data-theme="flying-auto"
       data-density="kiosk"
     >
+      {/* First thing a keyboard reaches: past the corner, straight to the board. */}
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-density bg-panel px-4 py-3 font-semibold text-action focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to the page
+      </a>
       {/* A screen that reloads (a new build, a power cut) comes back on the
           board it was showing rather than on a skeleton (lib/open-snapshot.ts). */}
       <OpenSnapshotBoot scope={snapshotScope("kiosk", actor.deviceId ?? actor.id)} />
@@ -138,7 +154,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
             </div>
             {locked ? null : <KioskBackFallback />}
             <ConfirmProvider>
-              <main className="gf-kiosk-main">
+              <main id="main" tabIndex={-1} className="gf-kiosk-main">
                 <NoSignalNote renderedAt={Date.now()} className="mb-3 text-base text-muted" />
                 <DayKeyed>{children}</DayKeyed>
               </main>
@@ -150,7 +166,7 @@ export default async function KioskLayout({ children }: { children: React.ReactN
           applies a new build itself once it has sat untouched for a minute.
           Both branches carry it — a screen waiting to be paired is on the same
           wall and needs the same treatment. */}
-      <PwaShell unattended />
+      <PwaShell unattended offerInstall={false} />
     </div>
   );
 }

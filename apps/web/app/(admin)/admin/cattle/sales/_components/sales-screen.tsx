@@ -189,7 +189,7 @@ export function SalesScreen({
         <ScreenHeader
           title="Sales and finance"
           facts={facts(
-            `${rollup.animals} costed`,
+            `${rollup.animals} with a cost entered`,
             rollup.animals > 0 && `net ${money(rollup.net)}`,
             incomplete > 0 && `${incomplete} incomplete`,
           )}

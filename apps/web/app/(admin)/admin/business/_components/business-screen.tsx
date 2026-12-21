@@ -90,7 +90,9 @@ function Block({
   );
 }
 
+/** A count, shown only when there is something to count (audit C3). */
 function Figure({ value, label, warn = false }: { value: number; label: string; warn?: boolean }) {
+  if (value === 0) return null;
   return (
     <div className="flex flex-col">
       <span
@@ -443,16 +445,20 @@ export function BusinessScreen({
 
           <Block title="Requests" href="/admin/requests" action="Open requests">
             <ServerPanel read={requests} what="the requests" reserve="h-16">
-              {(counts) => (
-                <div className="flex flex-wrap gap-x-8 gap-y-3">
-                  <Figure
-                    value={counts.toContact}
-                    label="To get in touch with"
-                    warn={counts.toContact > 0}
-                  />
-                  <Figure value={counts.ready} label="Ready for a group" />
-                </div>
-              )}
+              {(counts) =>
+                counts.toContact === 0 && counts.ready === 0 ? (
+                  <p className="text-density text-muted">No requests waiting.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-x-8 gap-y-3">
+                    <Figure
+                      value={counts.toContact}
+                      label="To get in touch with"
+                      warn={counts.toContact > 0}
+                    />
+                    <Figure value={counts.ready} label="Ready for a group" />
+                  </div>
+                )
+              }
             </ServerPanel>
             {/* Its own read: who is coming and going is the office's, not the asks'. */}
             <ServerPanel read={office} what="who is due in and out" reserve="h-10">

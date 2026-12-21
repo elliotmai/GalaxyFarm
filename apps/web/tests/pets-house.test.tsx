@@ -113,12 +113,12 @@ function moveFor(animals: Animal[], onSaved = vi.fn()) {
 }
 
 describe("moving a pet", () => {
-  it("offers the house first, and no Not inside", () => {
+  it("offers the house first, and no Not in a stall", () => {
     moveFor([DOG]);
 
     const rows = screen.getAllByRole("button", { pressed: false });
     expect(rows[0]).toHaveTextContent("The house");
-    expect(screen.queryByText("Not inside")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not in a stall")).not.toBeInTheDocument();
   });
 
   it("brings a dog home from the pasture by closing it and opening nothing", async () => {
@@ -149,10 +149,10 @@ describe("moving a pet", () => {
     expect(stored.creates).toEqual([expect.objectContaining({ zoneId: BARN, slot: "inside" })]);
   });
 
-  it("keeps Not inside for cattle", () => {
+  it("keeps Not in a stall for cattle", () => {
     moveFor([COW]);
 
-    expect(screen.getByText("Not inside")).toBeInTheDocument();
+    expect(screen.getByText("Not in a stall")).toBeInTheDocument();
     expect(screen.queryByText("The house")).not.toBeInTheDocument();
   });
 });
@@ -187,6 +187,38 @@ describe("the animals list", () => {
       (section) => section.label === "Not placed",
     );
     expect(notPlaced?.entries.map((entry) => entry.id)).toEqual([COW.id]);
+  });
+
+  it("groups by whose, ours first, and leaves Boarding off a customer's row (audit B9)", () => {
+    const OWNER = "01ARZ3NDEKTSV4RRFFQ69G5C09" as Ulid;
+    const THEIRS = {
+      ...COW,
+      id: "01ARZ3NDEKTSV4RRFFQ69G5D09",
+      tagNumber: "40",
+      ownerId: OWNER,
+      status: "boarding",
+    } as unknown as Animal;
+    const all = animalEntries({
+      animals: [COW, THEIRS],
+      flocks: [],
+      adjustments: [],
+      zones: ZONES as never,
+      assignments: [
+        inTrap,
+        { ...inTrap, id: "01ARZ3NDEKTSV4RRFFQ69G5M09", animalId: THEIRS.id },
+      ] as never,
+      health: [],
+      breedings: [],
+      calvings: [],
+      label: labelerFor([]),
+      owners: new Map([[OWNER, "Ada Example"]]),
+      now: new Date("2026-12-15"),
+    });
+
+    expect(all.find((entry) => entry.id === THEIRS.id)?.flag).toBeUndefined();
+    const sections = groupEntries(all, "owner");
+    expect(sections.map((section) => section.label)).toEqual(["Ours", "Ada Example"]);
+    expect(sections[1]?.entries.map((entry) => entry.id)).toEqual([THEIRS.id]);
   });
 
   it("filters the house to pets at home, and Not placed outside to livestock", () => {

@@ -15,7 +15,6 @@ import {
   Section,
   Select,
   setHashValue,
-  StatusChip,
   TextArea,
   TextInput,
   useConfirmDelete,
@@ -343,19 +342,34 @@ export function DaySheet({
     items: open.filter((entry) => partOf(entry) === part),
   })).filter((group) => group.items.length > 0);
 
-  /** The one chip a row may carry: the most urgent thing true of it. */
-  function chipFor(entry: ChoreEntry) {
-    if (entry.completedAt !== undefined) {
-      return <StatusChip kind="done" label={`Done ${timeLabel(entry.completedAt)}`} />;
-    }
-    if (entry.carriedOver) {
-      return <StatusChip kind="overdue" label={`Owed from ${dateLabel(entry.dueAt)}`} />;
-    }
-    if (entry.overdue) return <StatusChip kind="overdue" />;
-    return null;
+  /**
+   * The status (Done, Owed since, Late): text under the name, not a chip beside
+   * it, so a long name wraps instead of being cut off (audit B15, C16).
+   */
+  function statusFor(entry: ChoreEntry): string | undefined {
+    if (entry.completedAt !== undefined) return `Done ${timeLabel(entry.completedAt)}`;
+    if (entry.carriedOver) return `Owed since ${dateLabel(entry.dueAt)}`;
+    return entry.overdue ? "Late" : undefined;
   }
 
-  /** The muted line: when, where, who, and whether it repeats. */
+  /** The line under a name: the status, in red while it is owed, then the facts. */
+  function under(entry: ChoreEntry) {
+    const status = statusFor(entry);
+    const facts = lineFor(entry);
+    return (
+      <span className="text-sm text-muted">
+        {status === undefined ? null : entry.completedAt === undefined ? (
+          <span className="font-semibold text-danger">{status}</span>
+        ) : (
+          status
+        )}
+        {status !== undefined && facts !== "" ? " · " : null}
+        {facts}
+      </span>
+    );
+  }
+
+  /** The muted facts: when, where, who, and whether it repeats. */
   function lineFor(entry: ChoreEntry): string {
     return [
       // A due time worth saying is one finer than "the end of the day" — a
@@ -403,11 +417,7 @@ export function DaySheet({
             aria-hidden="true"
             className={[
               "flex h-9 w-9 items-center justify-center rounded-full border-2",
-              finished
-                ? "border-calm bg-calm text-panel"
-                : entry.overdue
-                  ? "border-danger text-danger"
-                  : "border-edge text-transparent",
+              finished ? "border-calm bg-calm text-panel" : "border-edge text-transparent",
             ].join(" ")}
           >
             <Check aria-hidden size={18} weight="bold" />
@@ -422,14 +432,11 @@ export function DaySheet({
             className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span
-                className={`truncate font-semibold ${finished ? "text-muted line-through" : ""}`}
-              >
+              <span className={`font-semibold ${finished ? "text-muted line-through" : ""}`}>
                 {entry.title}
               </span>
-              <span className="truncate text-sm text-muted">{lineFor(entry)}</span>
+              {under(entry)}
             </span>
-            {chipFor(entry)}
           </Link>
         ) : (
           <button
@@ -438,14 +445,11 @@ export function DaySheet({
             className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 pr-4 text-left text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span
-                className={`truncate font-semibold ${finished ? "text-muted line-through" : ""}`}
-              >
+              <span className={`font-semibold ${finished ? "text-muted line-through" : ""}`}>
                 {entry.title}
               </span>
-              <span className="truncate text-sm text-muted">{lineFor(entry)}</span>
+              {under(entry)}
             </span>
-            {chipFor(entry)}
           </button>
         )}
       </li>

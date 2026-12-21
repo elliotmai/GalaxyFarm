@@ -85,7 +85,8 @@ export function tickBoxClass(on: boolean): string {
  * and Breeding stacked all three with nothing to say which was which.
  */
 export const SEGMENT_TRACK_CLASS =
-  "flex max-w-full gap-1 overflow-x-auto rounded-density bg-raised p-1 sm:w-fit " +
+  // `gf-segment-track` lets the dark theme sink the track below the chosen part (theme.css).
+  "gf-segment-track flex max-w-full gap-1 overflow-x-auto rounded-density bg-raised p-1 sm:w-fit " +
   "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 export function segmentClass(selected: boolean): string {

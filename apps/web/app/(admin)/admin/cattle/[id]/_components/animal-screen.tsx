@@ -200,6 +200,18 @@ export function AnimalScreen({
     if (moveTo !== undefined) router.replace(moveTo);
   }, [moveTo, router]);
 
+  // The browser tab shows her name, not the kind of page (audit C7).
+  const tabName =
+    found === undefined
+      ? undefined
+      : ownedName(
+          found.animal,
+          found.animal.ownerId === undefined ? undefined : owners.get(found.animal.ownerId),
+        );
+  useEffect(() => {
+    if (tabName !== undefined) document.title = tabName;
+  }, [tabName]);
+
   if (loading || !ready) return <RecordsWait />;
 
   if (found === undefined) {

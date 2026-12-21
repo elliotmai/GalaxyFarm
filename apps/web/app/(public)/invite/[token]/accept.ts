@@ -41,7 +41,7 @@ export async function acceptInvite(token: string, password: string): Promise<Acc
     return {
       ok: false,
       error:
-        "This link no longer works. Invitations last a week and can only be used once — ask for a fresh one.",
+        "This link no longer works. An invitation lasts a week and a reset link an hour, and each works once. Ask for a fresh one.",
     };
   }
 
