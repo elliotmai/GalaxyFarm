@@ -104,3 +104,32 @@ describe("bringing a page's lots in", () => {
     expect(plan.updates[0]!.patch.sire).toBe("PVF Blacklist");
   });
 });
+
+import { saleLotSchema } from "@galaxy-farm/module-cattle";
+import { lotFromPage } from "../lib/sale-page-client";
+
+describe("every lot read from a page is one the app accepts", () => {
+  it("fits a long breeding note into the lot's limits (CCI sale 6214 lost 67 of 69)", () => {
+    const long =
+      "BRED TO MR CHIPS 0123 AI DUE 03/2027, PREGNANCY CHECKED SAFE, THIS COW HAS RAISED A CALF EVERY YEAR AND WEANED OVER 600 LBS";
+    const page = cciLot({
+      full_lot_number: "12",
+      name: "Cow 12",
+      footnote_two: long,
+      footnote_one: "x".repeat(300),
+      details: [{ title: "Reg. No.", text: "AAA 1234" }],
+    });
+    expect(page).toBeDefined();
+    const lot = lotFromPage(page!);
+    const stamp = new Date();
+    const parsed = saleLotSchema.safeParse({
+      id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      propertyId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      createdAt: stamp,
+      updatedAt: stamp,
+      saleId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      ...lot,
+    });
+    expect(parsed.error?.issues ?? []).toEqual([]);
+  });
+});
