@@ -168,7 +168,7 @@ export function LiveHerd({
     if (canvas === null || plan === undefined || typeof ResizeObserver === "undefined") return;
     const ctx = canvas.getContext("2d");
     if (ctx === null) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     const shapes = new Map<Ulid, Shape>();
     for (const shape of plan.shapes) {
