@@ -30,7 +30,8 @@ export function eggCustomers(orders: readonly EggOrder[]): EggCustomer[] {
       city: before?.city ?? order.city,
       phone: before?.phone ?? order.phone,
       halfDozens: (before?.halfDozens ?? 0) + (filled ? order.halfDozens : 0),
-      cents: (before?.cents ?? 0) + (filled ? orderTotalCents(order.halfDozens, order.priceCents) : 0),
+      cents:
+        (before?.cents ?? 0) + (filled ? orderTotalCents(order.halfDozens, order.priceCents) : 0),
       orders: (before?.orders ?? 0) + 1,
       last: before !== undefined && before.last > order.createdAt ? before.last : order.createdAt,
     });

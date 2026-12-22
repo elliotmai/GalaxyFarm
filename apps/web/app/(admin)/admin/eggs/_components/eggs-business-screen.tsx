@@ -28,7 +28,9 @@ const day = (date: Date) =>
 function Key({ value, label, warn }: { value: string; label: string; warn?: boolean }) {
   return (
     <div className="rounded-density border border-rule bg-panel p-density">
-      <div className={`text-2xl font-semibold tabular-nums ${warn === true ? "text-danger" : "text-ink"}`}>
+      <div
+        className={`text-2xl font-semibold tabular-nums ${warn === true ? "text-danger" : "text-ink"}`}
+      >
         {value}
       </div>
       <div className="text-sm text-muted">{label}</div>
@@ -84,14 +86,21 @@ export function EggsBusinessScreen({
         }
       />
       {unavailable ? (
-        <Callout tone="danger" title="The egg orders could not load">Try again in a minute.</Callout>
+        <Callout tone="danger" title="The egg orders could not load">
+          Try again in a minute.
+        </Callout>
       ) : null}
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Key value={String(Math.floor(onHandEggs / 12))} label={`dozen on hand (${onHandEggs} eggs)`} />
+        <Key
+          value={String(Math.floor(onHandEggs / 12))}
+          label={`dozen on hand (${onHandEggs} eggs)`}
+        />
         <Key
           value={String(open.length)}
-          label={shortEggs > 0 ? `open orders, ${Math.ceil(shortEggs / 12)} dozen short` : "open orders"}
+          label={
+            shortEggs > 0 ? `open orders, ${Math.ceil(shortEggs / 12)} dozen short` : "open orders"
+          }
           warn={shortEggs > 0}
         />
         <Key value={String(Math.floor(soldEggs / 12))} label="dozen sold this month" />
@@ -118,15 +127,23 @@ export function EggsBusinessScreen({
       <div className="mt-4 flex flex-col gap-2">
         {tab === "Orders" ? (
           open.length === 0 ? (
-            <EmptyState title="No open orders" detail="New ones from the public page show up here." />
+            <EmptyState
+              title="No open orders"
+              detail="New ones from the public page show up here."
+            />
           ) : (
             open.map((order) => (
-              <div key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density">
+              <div
+                key={order.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density"
+              >
                 <div>
                   <div className="font-semibold">{order.name}</div>
                   <div className="text-sm text-muted">
                     {dozensLabel(order.halfDozens)} · {order.city} · {day(order.createdAt)}
-                    {order.priceCents > 0 ? ` · ${dollars(orderTotalCents(order.halfDozens, order.priceCents))}` : ""}
+                    {order.priceCents > 0
+                      ? ` · ${dollars(orderTotalCents(order.halfDozens, order.priceCents))}`
+                      : ""}
                   </div>
                 </div>
                 <Pill tone="action">To fill</Pill>
@@ -137,10 +154,16 @@ export function EggsBusinessScreen({
 
         {tab === "Customers" ? (
           customers.length === 0 ? (
-            <EmptyState title="No egg customers yet" detail="Everyone who orders shows up here with their totals." />
+            <EmptyState
+              title="No egg customers yet"
+              detail="Everyone who orders shows up here with their totals."
+            />
           ) : (
             customers.map((customer) => (
-              <div key={customer.key} className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density">
+              <div
+                key={customer.key}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density"
+              >
                 <div>
                   <div className="font-semibold">{customer.name}</div>
                   <div className="text-sm text-muted">
@@ -151,8 +174,16 @@ export function EggsBusinessScreen({
                 </div>
                 {customer.phone === undefined ? null : (
                   <div className="flex gap-2">
-                    <a className={buttonClass("secondary")} href={smsHref(customer.phone)}>Text</a>
-                    <a className={buttonClass("secondary")} href={telHref(customer.phone)} aria-label={`Call ${phoneLabel(customer.phone)}`}>Call</a>
+                    <a className={buttonClass("secondary")} href={smsHref(customer.phone)}>
+                      Text
+                    </a>
+                    <a
+                      className={buttonClass("secondary")}
+                      href={telHref(customer.phone)}
+                      aria-label={`Call ${phoneLabel(customer.phone)}`}
+                    >
+                      Call
+                    </a>
                   </div>
                 )}
               </div>
@@ -162,10 +193,16 @@ export function EggsBusinessScreen({
 
         {tab === "Sales" ? (
           weeks.length === 0 ? (
-            <EmptyState title="Nothing sold yet" detail="Filling an order, or logging eggs sold, adds a week here." />
+            <EmptyState
+              title="Nothing sold yet"
+              detail="Filling an order, or logging eggs sold, adds a week here."
+            />
           ) : (
             weeks.map((week) => (
-              <div key={week.start.getTime()} className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density">
+              <div
+                key={week.start.getTime()}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-density border border-rule bg-panel p-density"
+              >
                 <div>
                   <div className="font-semibold">
                     {week.start.getTime() === thisWeek ? "This week" : `Week of ${day(week.start)}`}
@@ -183,9 +220,13 @@ export function EggsBusinessScreen({
         {tab === "Price + page" ? (
           <div className="rounded-density border border-rule bg-panel p-density">
             <div className="text-sm text-muted">Price per half dozen</div>
-            <div className="text-2xl font-semibold">{priceCents > 0 ? dollars(priceCents) : "No price set"}</div>
+            <div className="text-2xl font-semibold">
+              {priceCents > 0 ? dollars(priceCents) : "No price set"}
+            </div>
             <div className="mt-3 text-sm text-muted">Public order page</div>
-            <a className="font-semibold underline" href="/eggs">/eggs</a>
+            <a className="font-semibold underline" href="/eggs">
+              /eggs
+            </a>
             <div className="mt-3">
               <Link href="/admin/chickens/orders" className={buttonClass("secondary")}>
                 Change the price
