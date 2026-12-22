@@ -38,6 +38,8 @@ import {
   type Ulid,
   type Zone,
   type ZoneAssignment,
+  isOnFarm,
+  openAssignments,
 } from "@galaxy-farm/core";
 import { penAssignments } from "@galaxy-farm/module-pets";
 import {
@@ -96,7 +98,9 @@ import type { WeatherChores } from "@/lib/use-weather-chores";
 import { isForecastDay, type WeatherJobs } from "@/lib/weather-jobs";
 import { useShareSummary } from "@/app/(admin)/_components/share-button";
 import { useForecast } from "@/lib/use-forecast";
+import { LiveHerd } from "@/app/_components/live-herd";
 import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
+import type { Resident } from "@/lib/places";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import {
   ELSEWHERE,
@@ -713,6 +717,8 @@ function Today({
         week={week}
         zones={zones}
         marks={marks}
+        animals={animals}
+        assignments={assignments}
       />
 
       <div style={{ minHeight: needsHeight.held }}>
@@ -1010,7 +1016,11 @@ function TodayTop({
   week,
   zones,
   marks,
+  animals,
+  assignments,
 }: {
+  readonly animals: readonly Animal[];
+  readonly assignments: readonly ZoneAssignment[];
   readonly now: Date;
   readonly weather: string | undefined;
   readonly done: number;
@@ -1039,7 +1049,16 @@ function TodayTop({
           <Tally done={done} total={total} left={left} late={late} />
           <WeekStrip week={week} left={left} />
         </div>
-        {plan ? <PlanCard zones={zones} marks={marks} late={late} /> : null}
+        {plan ? (
+          <PlanCard
+            zones={zones}
+            marks={marks}
+            late={late}
+            animals={animals}
+            assignments={assignments}
+            now={now}
+          />
+        ) : null}
       </div>
     </header>
   );
@@ -1134,7 +1153,13 @@ function PlanCard({
   zones,
   marks,
   late: lateJobs,
+  animals,
+  assignments,
+  now,
 }: {
+  readonly animals: readonly Animal[];
+  readonly assignments: readonly ZoneAssignment[];
+  readonly now: Date;
   readonly zones: readonly Zone[];
   readonly marks: ReadonlyMap<Ulid, number>;
   /** Every late job, marked on the plan or not. */
@@ -1155,12 +1180,18 @@ function PlanCard({
       className="flex min-w-0 items-stretch overflow-hidden rounded-density border border-rule bg-panel hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:flex-col"
     >
       {/* Beside its words on a phone, so the plan costs one short row; over them on a laptop. */}
-      <PlacePlan
-        zones={zones}
-        marks={marks}
-        label="Plan of the place"
-        className="h-20 min-w-0 flex-1 lg:h-auto lg:min-h-24"
-      />
+      <div className="flex h-20 min-w-0 flex-1 items-center justify-center lg:h-auto lg:min-h-24">
+        {/* The plan's own shape, so the herd drawn over it lines up with it. */}
+        <div className="relative aspect-[8/3] h-full max-w-full lg:h-auto lg:w-full">
+          <PlacePlan
+            zones={zones}
+            marks={marks}
+            label="Plan of the place"
+            className="block h-full w-full"
+          />
+          <TodayHerd zones={zones} animals={animals} assignments={assignments} now={now} />
+        </div>
+      </div>
       <span
         className={`flex w-32 shrink-0 items-center border-l border-rule px-3 text-sm lg:w-auto lg:border-l-0 lg:border-t lg:py-1.5 ${
           late.length === 0 ? "text-muted" : "font-semibold text-danger"
@@ -1169,5 +1200,59 @@ function PlanCard({
         {caption}
       </span>
     </Link>
+  );
+}
+
+/**
+ * The herd on the small plan. Drawn a moment after the page shows, so the jobs
+ * are never held up for a picture; the people on each pen come from the
+ * animals and moves this screen already holds, so it asks for nothing more.
+ */
+function TodayHerd({
+  zones,
+  animals,
+  assignments,
+  now,
+}: {
+  readonly zones: readonly Zone[];
+  readonly animals: readonly Animal[];
+  readonly assignments: readonly ZoneAssignment[];
+  readonly now: Date;
+}) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const residents = useMemo(() => {
+    const byPlace = new Map<Ulid, Resident[]>();
+    for (const animal of animals) {
+      if (!isOnFarm(animal) || (animal.species !== "cattle" && animal.species !== "horse"))
+        continue;
+      const here = openAssignments(assignments, animal.id);
+      const place = here.find((one) => one.slot === "outside") ?? here[0];
+      if (place === undefined) continue;
+      const row: Resident = {
+        id: animal.id,
+        group: animal.species === "horse" ? "horses" : "cattle",
+        selectable: true,
+        badge: undefined,
+        onFarm: true,
+        outside: { id: place.zoneId },
+        inside: undefined,
+      };
+      byPlace.set(place.zoneId, [...(byPlace.get(place.zoneId) ?? []), row]);
+    }
+    return byPlace;
+  }, [animals, assignments]);
+  const animalById = useMemo(
+    () => new Map(animals.map((one) => [one.id, one] as const)),
+    [animals],
+  );
+
+  if (!ready) return null;
+  return (
+    <LiveHerd zones={zones} residents={residents} animalById={animalById} now={now} height={120} />
   );
 }

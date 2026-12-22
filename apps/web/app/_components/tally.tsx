@@ -1,3 +1,5 @@
+import { CountPop } from "./count-pop";
+
 /** Left and done in one line: the count still to do, how many are late, and a tile that fills as the day does. */
 export function Tally({
   done,
@@ -19,9 +21,12 @@ export function Tally({
           <span className="font-heading text-2xl font-bold text-ink">All done</span>
         ) : (
           <span className="text-density text-ink">
-            <span className="font-heading text-3xl font-bold [font-variant-numeric:tabular-nums]">
+            <CountPop
+              value={left}
+              className="font-heading text-3xl font-bold [font-variant-numeric:tabular-nums]"
+            >
               {left}
-            </span>{" "}
+            </CountPop>{" "}
             left
           </span>
         )}
@@ -33,7 +38,10 @@ export function Tally({
       </p>
       <div className="flex shrink-0 flex-col justify-center gap-1.5 rounded-density bg-action px-4 py-2 text-action-ink">
         <span data-done-count className="text-sm [font-variant-numeric:tabular-nums]">
-          <span className="font-heading text-2xl font-bold">{done}</span> of {total} done
+          <CountPop value={done} className="font-heading text-2xl font-bold">
+            {done}
+          </CountPop>{" "}
+          of {total} done
         </span>
         <div
           role="progressbar"
