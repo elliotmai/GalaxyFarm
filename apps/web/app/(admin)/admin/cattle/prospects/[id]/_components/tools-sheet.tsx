@@ -65,7 +65,13 @@ export function ToolsSheet({
   const confirmDelete = useConfirmDelete();
   const [files, setFiles] = useState<{ lots?: File; pedigree?: File; notes?: File }>({});
   const [parsed, setParsed] = useState<
-    { fresh: LotInput[]; existing: number; skipped: string[] } | undefined
+    | {
+        fresh: LotInput[];
+        fill: { lot: SaleLot; patch: { -readonly [K in keyof LotInput]?: LotInput[K] } }[];
+        existing: number;
+        skipped: string[];
+      }
+    | undefined
   >();
   const [progress, setProgress] = useState<string | undefined>();
   const [pasted, setPasted] = useState("");
@@ -94,7 +100,30 @@ export function ToolsSheet({
       ...(notes === undefined ? {} : { notes }),
     });
     const fresh = result.lots.filter((lot) => !have.has(lot.lotNumber.toLowerCase()));
-    setParsed({ fresh, existing: result.lots.length - fresh.length, skipped: result.skipped });
+    // Lots already here keep what Eli typed; only their blanks are filled in
+    // (prices, notes, ratings), so a catalog file can be loaded again later.
+    const fill: { lot: SaleLot; patch: { -readonly [K in keyof LotInput]?: LotInput[K] } }[] = [];
+    for (const incoming of result.lots) {
+      const lot = have.get(incoming.lotNumber.toLowerCase());
+      if (lot === undefined) continue;
+      const patch: { -readonly [K in keyof LotInput]?: LotInput[K] } = {};
+      if (lot.soldPrice === undefined && incoming.soldPrice !== undefined) {
+        patch.soldPrice = incoming.soldPrice;
+        if (incoming.result !== undefined) patch.result = incoming.result;
+      }
+      if ((lot.notes ?? "") === "" && incoming.notes !== undefined) patch.notes = incoming.notes;
+      if (lot.rating === undefined && incoming.rating !== undefined) {
+        patch.rating = incoming.rating;
+        if (lot.verdict === "unseen") patch.verdict = incoming.verdict;
+      }
+      if (Object.keys(patch).length > 0) fill.push({ lot, patch });
+    }
+    setParsed({
+      fresh,
+      fill,
+      existing: result.lots.length - fresh.length,
+      skipped: result.skipped,
+    });
   }
 
   async function load() {
@@ -107,11 +136,20 @@ export function ToolsSheet({
       if (result.ok) done += 1;
       else failed += 1;
     }
+    let filled = 0;
+    for (const entry of parsed.fill) {
+      setProgress(`Filling in ${filled + failed + 1} of ${parsed.fill.length}`);
+      const result = await lotApi.update(entry.lot.id, entry.patch);
+      if (result.ok) filled += 1;
+      else failed += 1;
+    }
     setProgress(undefined);
     setParsed(undefined);
     setFiles({});
     show({
-      message: failed === 0 ? `Loaded ${done} lots` : `Loaded ${done} lots; ${failed} were refused`,
+      message:
+        (failed === 0 ? `Loaded ${done} lots` : `Loaded ${done} lots; ${failed} were refused`) +
+        (filled === 0 ? "" : `, filled in ${filled}`),
       tone: failed === 0 ? "success" : "danger",
     });
   }
@@ -345,6 +383,7 @@ export function ToolsSheet({
             <p aria-live="polite" className="text-sm text-ink">
               {parsed.fresh.length} new lots
               {parsed.existing === 0 ? "" : `, ${parsed.existing} already here`}
+              {parsed.fill.length === 0 ? "" : ` (${parsed.fill.length} to fill in)`}
               {parsed.skipped.length === 0
                 ? ""
                 : `, ${parsed.skipped.length} rows skipped (${parsed.skipped[0]})`}
@@ -354,11 +393,14 @@ export function ToolsSheet({
           <Button
             variant="primary"
             busy={progress !== undefined}
-            disabled={parsed === undefined || parsed.fresh.length === 0}
+            disabled={parsed === undefined || parsed.fresh.length + parsed.fill.length === 0}
             why={parsed === undefined ? "Choose the lots file first" : "Nothing new to load"}
             onClick={() => void load()}
           >
-            {progress ?? `Load ${parsed?.fresh.length ?? ""} lots`}
+            {progress ??
+              (parsed !== undefined && parsed.fresh.length === 0
+                ? `Fill in ${parsed.fill.length} lots`
+                : `Load ${parsed?.fresh.length ?? ""} lots`)}
           </Button>
         </section>
 
