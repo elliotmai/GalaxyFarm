@@ -69,6 +69,8 @@ export function planPageLots(existing: readonly SaleLot[], page: readonly PageLo
       continue;
     }
     const patch: { -readonly [K in keyof PagePatch]: PagePatch[K] } = {};
+    if (lot.sex === "other" && incoming.sex !== undefined && incoming.sex !== "other")
+      patch.sex = incoming.sex;
     if (lot.registration === undefined && incoming.registration !== undefined)
       patch.registration = incoming.registration;
     if (lot.sire === undefined && incoming.sire !== undefined) patch.sire = incoming.sire;
