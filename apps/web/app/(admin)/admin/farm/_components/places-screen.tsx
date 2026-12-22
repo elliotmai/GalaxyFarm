@@ -27,7 +27,6 @@ import {
 import type { Bed } from "@galaxy-farm/module-garden";
 
 import { NAV } from "@/app/(admin)/_components/nav-groups";
-import { LiveHerd } from "@/app/_components/live-herd";
 import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
 import { AfterMount } from "@/lib/device-clock";
 import { placeTitle } from "@/lib/herd-places";
@@ -45,6 +44,7 @@ import {
   placeView,
   type PlaceView,
 } from "./place-parts";
+import { LivePlan } from "./live-plan";
 import { usePlaces, type Places } from "./use-places";
 import { WaterAndHouse } from "./water-and-house";
 
@@ -206,7 +206,12 @@ function PlacesBody({
             />
           ) : plan ? (
             <div className="overflow-hidden rounded-density border border-rule bg-panel">
-              <div className="relative">
+              <LivePlan
+                propertyId={propertyId}
+                places={places}
+                height={200}
+                focus={picked?.zone.id}
+              >
                 <PlacePlan
                   zones={zones}
                   marks={marks}
@@ -218,14 +223,7 @@ function PlacesBody({
                   height={200}
                   className="block h-auto w-full"
                 />
-                <LiveHerd
-                  zones={zones}
-                  residents={places.residents}
-                  animalById={places.animalById}
-                  now={places.now}
-                  height={200}
-                />
-              </div>
+              </LivePlan>
               {picked !== undefined ? null : (
                 <p className="m-0 border-t border-rule px-3 py-2 text-sm text-muted">
                   Tap a place to see its jobs and who is there.
