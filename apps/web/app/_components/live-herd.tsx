@@ -27,9 +27,15 @@ import { planView } from "./place-plan";
 const CALF_MONTHS = 10;
 
 type Kind = "cow" | "calf" | "horse" | "foal" | "hen";
+interface Wanted {
+  readonly kind: Kind;
+  readonly id: string;
+}
 
 interface Dot {
   kind: Kind;
+  /** The animal this is, so a heat ring lands on the right one. */
+  id: string;
   x: number;
   y: number;
   tx: number;
@@ -96,23 +102,25 @@ export function dotsFor(
   animalById: ReadonlyMap<string, Animal>,
   zones: readonly Zone[],
   now: Date,
-): Map<Ulid, Kind[]> {
-  const out = new Map<Ulid, Kind[]>();
+): Map<Ulid, Wanted[]> {
+  const out = new Map<Ulid, Wanted[]>();
   for (const [placeId, list] of residents) {
     const at = drawnPlace(placeId, zones);
     if (at === undefined) continue;
-    const kinds = out.get(at) ?? [];
+    const kinds: Wanted[] = out.get(at) ?? [];
     for (const resident of list) {
       if (resident.group === "chickens") {
         const birds = resident.selectable ? 1 : Number(resident.badge) || 0;
-        for (let i = 0; i < Math.min(10, birds); i += 1) kinds.push("hen");
+        for (let i = 0; i < Math.min(10, birds); i += 1)
+          kinds.push({ kind: "hen", id: `${resident.id}:${i}` });
         continue;
       }
       if (resident.group !== "cattle" && resident.group !== "horses") continue;
       const months = ageInMonths(animalById.get(resident.id) ?? {}, now);
       const young = months !== undefined && months < CALF_MONTHS;
-      if (resident.group === "cattle") kinds.push(young ? "calf" : "cow");
-      else kinds.push(young ? "foal" : "horse");
+      if (resident.group === "cattle")
+        kinds.push({ kind: young ? "calf" : "cow", id: resident.id });
+      else kinds.push({ kind: young ? "foal" : "horse", id: resident.id });
     }
     out.set(at, kinds);
   }
@@ -126,6 +134,7 @@ export function LiveHerd({
   now,
   height,
   hour,
+  inHeat,
   className = "",
 }: {
   readonly zones: readonly Zone[];
@@ -136,11 +145,16 @@ export function LiveHerd({
   readonly height: number;
   /** Hour of the day to show the light for. Defaults to the device clock. */
   readonly hour?: number | undefined;
+  /** Cows with a heat sighted in the last day: each gets a slow ring. */
+  readonly inHeat?: ReadonlySet<string> | undefined;
   readonly className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const hourRef = useRef(hour ?? now.getHours() + now.getMinutes() / 60);
   hourRef.current = hour ?? now.getHours() + now.getMinutes() / 60;
+
+  const heatRef = useRef(inHeat);
+  heatRef.current = inHeat;
 
   const plan = useMemo(() => planView(zones, height), [zones, height]);
   const wanted = useMemo(
@@ -172,10 +186,10 @@ export function LiveHerd({
       const shape = shapes.get(id);
       if (shape === undefined) continue;
       const rand = seeded(hash(id));
-      for (const kind of kinds) {
+      for (const { kind, id: animal } of kinds) {
         const at = pointIn(shape, rand);
         const to = pointIn(shape, rand);
-        dots.push({ kind, ...at, tx: to.x, ty: to.y, wait: rand() * 3, shape: 0 });
+        dots.push({ kind, id: animal, ...at, tx: to.x, ty: to.y, wait: rand() * 3, shape: 0 });
       }
     }
 
@@ -185,13 +199,13 @@ export function LiveHerd({
     const calm = token("--gf-calm", "#4a6250");
     const heat = token("--gf-heat", "#9c3412");
     const panel = token("--gf-panel", "#fffcf6");
-    const night = token("--gf-action-ink", "#10233a");
+    const night = token("--gf-action", "#1b3a5c");
 
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    // Drawn at twice the pixels, so the plan can ease in on a pen and stay sharp.
+    const ratio = Math.min(window.devicePixelRatio || 1, 2) * 2;
     const resize = () => {
-      const box = canvas.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.round(box.width * ratio));
-      canvas.height = Math.max(1, Math.round(box.height * ratio));
+      canvas.width = Math.max(1, Math.round(canvas.offsetWidth * ratio));
+      canvas.height = Math.max(1, Math.round(canvas.offsetHeight * ratio));
     };
     resize();
     const watch = new ResizeObserver(resize);
@@ -204,7 +218,7 @@ export function LiveHerd({
       const dark = darkness(hourRef.current);
       if (dark > 0.02) {
         // Night falls on the ground only, never on the page around the plan.
-        ctx.globalAlpha = dark * 0.3;
+        ctx.globalAlpha = dark * 0.17;
         ctx.fillStyle = night;
         for (const shape of shapes.values()) {
           ctx.beginPath();
