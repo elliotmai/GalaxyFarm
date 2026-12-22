@@ -20,6 +20,7 @@ export async function placeOrder(input: {
   readonly name: string;
   readonly city: string;
   readonly halfDozens: number;
+  readonly phone?: string | undefined;
   readonly comments?: string | undefined;
   /** A field people never see. Anything in it is a bot filling every box. */
   readonly website: string;
@@ -40,6 +41,7 @@ export async function placeOrder(input: {
         name: text(input.name),
         city: text(input.city),
         halfDozens: Number(input.halfDozens),
+        phone: text(input.phone),
         comments: text(input.comments),
       },
       "web",

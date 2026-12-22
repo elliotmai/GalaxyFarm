@@ -36,6 +36,9 @@ import {
   dozensLabel,
   eggsLabel,
   orderTotalCents,
+  phoneLabel,
+  smsHref,
+  telHref,
   type EggOrder,
 } from "@/lib/egg-orders";
 
@@ -198,7 +201,25 @@ export function EggOrdersScreen({
               {order.comments === undefined ? null : (
                 <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{order.comments}</p>
               )}
+              {order.phone === undefined ? null : (
+                <p className="mt-2 text-density text-ink">
+                  <a
+                    className="font-semibold text-action underline-offset-4 hover:underline"
+                    href={telHref(order.phone)}
+                  >
+                    {phoneLabel(order.phone)}
+                  </a>
+                </p>
+              )}
               <div className="mt-density flex flex-wrap gap-2">
+                {order.phone === undefined ? null : (
+                  <a
+                    href={smsHref(order.phone)}
+                    className="inline-flex min-h-target items-center rounded-density border border-rule bg-panel px-4 font-semibold text-ink hover:bg-canvas"
+                  >
+                    Text {order.name.split(" ")[0]}
+                  </a>
+                )}
                 {order.status === "new" ? (
                   <>
                     <Button
@@ -317,6 +338,7 @@ function OrderSheet({
   const { show } = useToast();
   const [name, setName] = useState(order?.name ?? "");
   const [city, setCity] = useState(order?.city ?? "");
+  const [phone, setPhone] = useState(order?.phone ?? "");
   const [halfDozens, setHalfDozens] = useState(order?.halfDozens ?? 2);
   const [priceText, setPriceText] = useState(dollars(order?.priceCents ?? priceCents));
   const [comments, setComments] = useState(order?.comments ?? "");
@@ -335,7 +357,7 @@ function OrderSheet({
       setError("Type a price like 5 or 4.50.");
       return;
     }
-    const input = { name, city, halfDozens, comments, priceCents: price };
+    const input = { name, city, phone, halfDozens, comments, priceCents: price };
     startTransition(async () => {
       const result =
         order === undefined ? await addEggOrder(input) : await changeEggOrder(order.id, input);
@@ -353,6 +375,13 @@ function OrderSheet({
       <form onSubmit={save} className="flex flex-col gap-density" noValidate>
         <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
         <TextInput label="City" value={city} onChange={(e) => setCity(e.target.value)} required />
+        <TextInput
+          label="Phone (optional)"
+          type="tel"
+          inputMode="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
         <EggStepper halfDozens={halfDozens} onChange={setHalfDozens} />
         <TextInput
           label="Price per half dozen"

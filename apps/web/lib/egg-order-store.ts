@@ -39,6 +39,7 @@ function fromRow(row: typeof eggOrders.$inferSelect): EggOrder {
       : "new",
     priceCents: row.priceCents,
     ...(row.filledAt === null ? {} : { filledAt: row.filledAt }),
+    ...(row.phone === null ? {} : { phone: row.phone }),
     ...(row.dispositionId === null ? {} : { dispositionId: row.dispositionId }),
     createdAt: row.createdAt,
   };
@@ -93,6 +94,10 @@ export async function placeEggOrder(
 ): Promise<PlaceResult> {
   const problem = eggOrderProblem(input);
   if (problem !== undefined) return { ok: false, reason: "invalid", error: problem };
+  // A stranger on the public page must leave a number so the farm can text.
+  if (source === "web" && (input.phone ?? "").trim() === "") {
+    return { ok: false, reason: "invalid", error: "Give a phone number so we can text you." };
+  }
   const propertyId = scope ?? (await farmPropertyId(db));
   if (propertyId === undefined) return { ok: false, reason: "no_farm" };
 
@@ -128,6 +133,7 @@ export async function placeEggOrder(
       name: input.name.trim(),
       city: input.city.trim(),
       halfDozens: input.halfDozens,
+      phone: input.phone?.trim() || null,
       comments: input.comments?.trim() || null,
       source,
       status: "new",
@@ -181,6 +187,7 @@ export async function editEggOrder(
       name: input.name.trim(),
       city: input.city.trim(),
       halfDozens: input.halfDozens,
+      phone: input.phone?.trim() || null,
       comments: input.comments?.trim() || null,
       ...(input.priceCents === undefined ? {} : { priceCents: input.priceCents }),
     })
