@@ -111,6 +111,34 @@ export function sexFromText(text: string | undefined): LotSex | undefined {
   return undefined;
 }
 
+/**
+ * Sex when the catalog never says it outright (most names are just "HNRX Fancy
+ * 9103G"). Words win; then breeding language ("bred to", "open", "flush",
+ * "pair") means female, and her age says heifer or cow; "herdsire" or
+ * "breeding soundness" means bull. Undefined when nothing points either way.
+ */
+export function inferSex(
+  text: string | undefined,
+  birthDate: string | undefined,
+  now: Date = new Date(),
+): LotSex | undefined {
+  const direct = sexFromText(text);
+  if (direct !== undefined) return direct;
+  if (text === undefined) return undefined;
+  const t = text.toLowerCase();
+  if (/\b(herd ?sire|breeding soundness|bse|semen test|sire prospect|stud)\b/.test(t))
+    return "bull";
+  if (/\b(pair|calf at side|cow\/calf|3 ?in ?1|three in one)\b/.test(t)) return "cow";
+  const female =
+    /\b(bred to|ai bred|bred\b|pe\b|pasture expos|exposed|open|safe|due|flush|embryo|preg|donor|calving|heat|clone)\b/.test(
+      t,
+    ) || /\b(daughter|mama|mother)\b/.test(t);
+  if (!female) return undefined;
+  if (birthDate === undefined) return "heifer";
+  const years = (now.getTime() - new Date(birthDate).getTime()) / (365.25 * 24 * 3600 * 1000);
+  return years >= 3.5 ? "cow" : "heifer";
+}
+
 /** "AI BRED 4/24/26 TO GCC GAUCHO 3521 (AAA: 20905389)" to its sire. */
 export function bredToOf(text: string | undefined): string | undefined {
   if (text === undefined) return undefined;
@@ -177,7 +205,10 @@ export function cciLot(lot: CciLot): PageLot | undefined {
     lotNumber: number.slice(0, 20),
     name: name.slice(0, 160),
     breed: breedText?.slice(0, 60),
-    sex: sexFromText(`${name} ${str(lot.footnote_two) ?? ""}`),
+    sex: inferSex(
+      `${name} ${str(lot.footnote_two) ?? ""} ${str(lot.footnote_one) ?? ""}`,
+      usDate(detail("age", "dob", "born")),
+    ),
     birthDate: usDate(detail("age", "dob", "born")),
     registration: detail("reg")?.slice(0, 60),
     sire: detail("sire")?.slice(0, 160),
@@ -261,7 +292,12 @@ export function scoLot(lot: ScoLot, now: Date): PageLot | undefined {
     lot.SaleEndsAt !== undefined && new Date(lot.SaleEndsAt.replace(" ", "T") + "Z") < now;
   const price = lot.CurrentBid ?? 0;
   const sold = ended && (lot.TotalBids ?? 0) > 0 && price > 0;
-  const sex = sexFromText(fields.get("sex")) ?? sexFromText(name);
+  const sex =
+    sexFromText(fields.get("sex")) ??
+    inferSex(
+      `${name} ${fields.get("sex") ?? ""} ${stripTags(lot.Comments ?? "")}`,
+      usDate(fields.get("dob")),
+    );
   return {
     lotNumber: number.replace(/^0+(?=\d)/, "").slice(0, 20),
     name: name.slice(0, 160),
