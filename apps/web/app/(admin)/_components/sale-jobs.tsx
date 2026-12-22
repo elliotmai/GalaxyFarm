@@ -218,7 +218,7 @@ export function SaleJobsProvider({
         show({
           message: offline
             ? `${sale.name}: you went offline; ${gained} copies saved so far`
-            : `${sale.name}: saved ${gained} copies${waiting === 0 ? "" : `, ${waiting} videos still being copied`}${failed === 0 ? "" : `, ${failed} could not be copied`}`,
+            : `${sale.name}: saved ${gained} pictures${waiting === 0 ? "" : `, ${waiting} videos queued for the overnight copy`}${failed === 0 ? "" : `, ${failed} could not be copied`}`,
           tone: offline || (gained === 0 && waiting === 0) ? "danger" : "success",
           action: { label: "Open sale", onAct: open(sale.id) },
         });
