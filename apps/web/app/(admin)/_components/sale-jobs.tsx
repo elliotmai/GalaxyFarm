@@ -89,7 +89,7 @@ export function SaleJobsProvider({
   const { show } = useToast();
   const router = useRouter();
   const { store } = useSyncEngine();
-  const lotApi = useMutations<SaleLot>("saleLots", "SaleLot", saleLotSchema, propertyId, actorId);
+  const lotApi = useMutations<SaleLot>("saleLots", "saleLots", saleLotSchema, propertyId, actorId);
   const [registrationJobs, setRegistrationJobs] = useState<Record<string, RegistrationJob>>({});
   const [saveJobs, setSaveJobs] = useState<Record<string, SaveJob>>({});
   const running = useRef(new Set<string>());
