@@ -23,7 +23,7 @@ export function CountPop({
     last.current = value;
     const node = ref.current;
     if (node === null || typeof node.animate !== "function") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     node.animate(
       [
         { transform: "scale(1)" },

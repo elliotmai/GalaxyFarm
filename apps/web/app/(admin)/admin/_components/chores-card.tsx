@@ -20,6 +20,7 @@ import {
 } from "@galaxy-farm/core";
 
 import { tickToast, toggleChore } from "@/lib/chores";
+import { launchCheck } from "@/lib/chore-flight";
 import { useEggHandoff } from "@/lib/use-egg-handoff";
 import { useMutations } from "@/lib/local/mutations";
 import type { FeedType } from "@galaxy-farm/module-feed";
@@ -311,12 +312,13 @@ export function JobList({
       : [...open.slice(0, held.at), kept, ...open.slice(held.at)];
   const folded = kept === undefined ? done : done.filter((entry) => entry !== kept);
 
-  const press = (entry: ChoreEntry) => {
+  const press = (entry: ChoreEntry, from?: Element | null) => {
     // Not `disabled` while it saves: a disabled box drops the focus it holds.
     if (busy === entry.id) return;
     if (entry.completedAt === undefined) {
       // Her place among the open ones: that is where she is put back once she is done.
       setHeld({ id: entry.id, at: Math.max(0, open.indexOf(entry)) });
+      if (from) launchCheck(from, entry.zoneId);
     }
     void tick(entry);
   };
@@ -385,7 +387,7 @@ export function JobList({
                   aria-label={entry.title}
                   checked={isDone}
                   aria-busy={busy === entry.id}
-                  onChange={() => press(entry)}
+                  onChange={(event) => press(entry, event.currentTarget.parentElement)}
                 />
                 <span aria-hidden className={tickBoxClass(isDone)}>
                   {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}
@@ -407,7 +409,7 @@ export function JobList({
                 className="peer sr-only"
                 checked={isDone}
                 aria-busy={busy === entry.id}
-                onChange={() => press(entry)}
+                onChange={(event) => press(entry, event.currentTarget.parentElement)}
               />
               <span aria-hidden className={tickBoxClass(isDone)}>
                 {isDone ? <Check aria-hidden size={14} weight="bold" /> : null}

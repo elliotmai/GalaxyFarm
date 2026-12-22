@@ -3,6 +3,7 @@
 import {
   Baby,
   CalendarCheck,
+  Check,
   CloudArrowUp,
   Cow,
   Envelope,
@@ -101,6 +102,7 @@ import { useForecast } from "@/lib/use-forecast";
 import { LiveHerd } from "@/app/_components/live-herd";
 import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
 import type { Resident } from "@/lib/places";
+import { CHORE_FLIGHT, arc, type ChoreFlight } from "@/lib/chore-flight";
 import { projectedCalendarEntries } from "@/lib/calendar";
 import {
   ELSEWHERE,
@@ -110,6 +112,7 @@ import {
   weekAhead,
   type JobsByPlace,
   type WeekDay,
+  drawnPlace,
 } from "@/lib/today-jobs";
 import { useCalendarSources } from "@/lib/use-calendar-sources";
 import { jumpTo } from "@/lib/jump";
@@ -1166,6 +1169,7 @@ function PlanCard({
   readonly late: number;
 }) {
   const late = zones.filter((zone) => marks.has(zone.id)).map((zone) => zone.name);
+  const flight = useCheckFlight(zones);
   // A late job with no one place has no mark, so no mark is not "nothing late".
   const caption =
     late.length > 0
@@ -1180,6 +1184,9 @@ function PlanCard({
       className="flex min-w-0 items-stretch overflow-hidden rounded-density border border-rule bg-panel hover:border-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:flex-col"
     >
       {/* Beside its words on a phone, so the plan costs one short row; over them on a laptop. */}
+      <span ref={flight} hidden>
+        <Check weight="bold" aria-hidden size={14} />
+      </span>
       <div className="flex h-20 min-w-0 flex-1 items-center justify-center lg:h-auto lg:min-h-24">
         {/* The plan's own shape, so the herd drawn over it lines up with it. */}
         <div className="relative aspect-[8/3] h-full max-w-full lg:h-auto lg:w-full">
@@ -1255,4 +1262,87 @@ function TodayHerd({
   return (
     <LiveHerd zones={zones} residents={residents} animalById={animalById} now={now} height={120} />
   );
+}
+
+/**
+ * A ticked job flies to its place on the small plan and the place rings once.
+ * Returns the ref of a hidden icon the flying check is copied from, so it is
+ * the same Phosphor check the list draws. Nothing flies for anyone who asked
+ * for less motion, or when the job's place is not on the plan.
+ */
+function useCheckFlight(zones: readonly Zone[]) {
+  const icon = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const land = (event: Event) => {
+      const { zoneId, from } = (event as CustomEvent<ChoreFlight>).detail;
+      const target = drawnPlace(zoneId as Ulid, zones);
+      const shape = target === undefined ? null : document.querySelector(`[data-zone="${target}"]`);
+      const svg = icon.current?.innerHTML;
+      if (shape === null || svg === undefined) return;
+      const box = shape.getBoundingClientRect();
+      if (box.width === 0) return;
+      const to = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const token = document.createElement("div");
+      token.setAttribute("aria-hidden", "true");
+      token.innerHTML = svg;
+      Object.assign(token.style, {
+        position: "fixed",
+        left: "-14px",
+        top: "-14px",
+        width: "28px",
+        height: "28px",
+        borderRadius: "9999px",
+        display: "grid",
+        placeItems: "center",
+        background: "var(--gf-action)",
+        color: "var(--gf-action-ink)",
+        pointerEvents: "none",
+        zIndex: "60",
+      });
+      document.body.append(token);
+      const path = arc(from, to);
+      const flying = token.animate(
+        path.map((point, index) => ({
+          transform: `translate(${point.x}px, ${point.y}px) scale(${index === path.length - 1 ? 0.5 : 1})`,
+          opacity: index === path.length - 1 ? 0.2 : 1,
+        })),
+        { duration: 650, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+      flying.onfinish = () => {
+        // crud-guard: allow-unconfirmed — takes a flying picture off the screen, nothing persisted
+        token.remove();
+        // The place rings once where the check lands.
+        const ring = document.createElement("div");
+        ring.setAttribute("aria-hidden", "true");
+        Object.assign(ring.style, {
+          position: "fixed",
+          left: `${to.x - 14}px`,
+          top: `${to.y - 14}px`,
+          width: "28px",
+          height: "28px",
+          borderRadius: "9999px",
+          border: "2px solid var(--gf-action)",
+          pointerEvents: "none",
+          zIndex: "60",
+        });
+        document.body.append(ring);
+        ring
+          .animate(
+            [
+              { transform: "scale(0.4)", opacity: 0.9 },
+              { transform: "scale(2.6)", opacity: 0 },
+            ],
+            { duration: 520, easing: "ease-out" },
+          )
+          .finished.then(() => {
+            // crud-guard: allow-unconfirmed — takes a ring picture off the screen, nothing persisted
+            ring.remove();
+          });
+      };
+    };
+    window.addEventListener(CHORE_FLIGHT, land);
+    return () => window.removeEventListener(CHORE_FLIGHT, land);
+  }, [zones]);
+  return icon;
 }
