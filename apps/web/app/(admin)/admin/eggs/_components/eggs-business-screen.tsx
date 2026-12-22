@@ -19,7 +19,7 @@ import {
   type EggOrder,
 } from "@/lib/egg-orders";
 
-const TABS = ["Orders", "Customers", "Sales", "Price + page"] as const;
+const TABS = ["Orders", "Customers", "Sales", "Price"] as const;
 type Tab = (typeof TABS)[number];
 
 const day = (date: Date) =>
@@ -167,8 +167,11 @@ export function EggsBusinessScreen({
                 <div>
                   <div className="font-semibold">{customer.name}</div>
                   <div className="text-sm text-muted">
-                    {Math.floor(customer.halfDozens / 2)} dozen filled · {customer.orders}{" "}
-                    {customer.orders === 1 ? "order" : "orders"} · last {day(customer.last)}
+                    {customer.halfDozens === 0
+                      ? "Nothing filled yet"
+                      : `${dozensLabel(customer.halfDozens).toLowerCase()} filled`}{" "}
+                    · {customer.orders} {customer.orders === 1 ? "order" : "orders"} · last{" "}
+                    {day(customer.last)}
                     {customer.cents > 0 ? ` · ${dollars(customer.cents)}` : ""}
                   </div>
                 </div>
@@ -217,7 +220,7 @@ export function EggsBusinessScreen({
           )
         ) : null}
 
-        {tab === "Price + page" ? (
+        {tab === "Price" ? (
           <div className="rounded-density border border-rule bg-panel p-density">
             <div className="text-sm text-muted">Price per half dozen</div>
             <div className="text-2xl font-semibold">
