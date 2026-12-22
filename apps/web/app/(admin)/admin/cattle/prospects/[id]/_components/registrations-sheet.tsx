@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useSaleJobs } from "@/app/(admin)/_components/sale-jobs";
+
 import { Button, Modal, useToast } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
 import type { CattleProfile, SaleLot } from "@galaxy-farm/module-cattle";
 
 import { useRecords } from "@/lib/local/use-records";
 import type { Mutations } from "@/lib/local/mutations";
-import type { CatalogCheck } from "@/lib/sale-catalog-check";
 import { lotRegistration, numberForms } from "@/lib/sale-registrations";
 
 /**
@@ -22,12 +23,14 @@ import { lotRegistration, numberForms } from "@/lib/sale-registrations";
 const key = (association: string, regNumber: string) => `${association}:${regNumber}`;
 
 export function RegistrationsSheet({
+  saleId,
   saleName,
   lots,
   propertyId,
   lotApi,
   onClose,
 }: {
+  readonly saleId: string;
   readonly saleName: string;
   readonly lots: readonly SaleLot[];
   readonly propertyId: Ulid;
@@ -36,8 +39,10 @@ export function RegistrationsSheet({
 }) {
   const { show } = useToast();
   const { records: profiles } = useRecords<CattleProfile>("cattleProfiles", { propertyId });
-  const [checks, setChecks] = useState<CatalogCheck[] | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  const jobs = useSaleJobs();
+  const job = jobs.registrations(saleId);
+  const checks = job?.checks;
+  const error = job?.error;
   const [busy, setBusy] = useState(false);
 
   const withNumbers = useMemo(
@@ -57,40 +62,11 @@ export function RegistrationsSheet({
     return ours;
   }, [profiles]);
 
+  // Asks once; the answer is kept above this screen, so closing the sheet or
+  // leaving the page neither loses it nor stops it.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (withNumbers.length === 0) return;
-      try {
-        const response = await fetch("/api/registry/sale-check", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            items: withNumbers.slice(0, 1200).map((lot) => ({
-              key: lot.id,
-              registration: lot.registration,
-              breed: lot.breed,
-            })),
-          }),
-        });
-        const body = (await response.json().catch(() => ({}))) as {
-          available?: boolean;
-          results?: CatalogCheck[];
-          error?: string;
-        };
-        if (cancelled) return;
-        if (!response.ok) setError(body.error ?? "The catalog could not be checked.");
-        else if (body.available === false) setError("The catalog is not connected here.");
-        else setChecks(body.results ?? []);
-      } catch {
-        if (!cancelled)
-          setError("You look to be offline. Checking the catalog needs a connection.");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [withNumbers]);
+    if (job === undefined) jobs.checkRegistrations({ id: saleId, name: saleName }, lots);
+  }, []);
 
   const byLot = new Map((checks ?? []).map((check) => [check.key, check]));
   const inHerd = (lot: SaleLot) => {

@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Button } from "@galaxy-farm/ui";
+import type { SaleLot } from "@galaxy-farm/module-cattle";
 
-import { Button, useToast } from "@galaxy-farm/ui";
-import type { LotLink, SaleLot } from "@galaxy-farm/module-cattle";
-
-import type { Mutations } from "@/lib/local/mutations";
+import { useSaleJobs } from "@/app/(admin)/_components/sale-jobs";
 
 /**
  * How many of the sale's pictures and videos we hold our own copy of (Eli,
@@ -14,39 +12,15 @@ import type { Mutations } from "@/lib/local/mutations";
  * the copies once they have arrived.
  */
 
-type Saving = { done: number; total: number } | undefined;
-
-async function ask(
-  lot: SaleLot,
-  link: LotLink,
-): Promise<{ state: string; key?: string; error?: string }> {
-  try {
-    const response = await fetch("/api/storage/save-link", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lotId: lot.id, url: link.url, kind: link.kind }),
-    });
-    const body = (await response.json().catch(() => ({}))) as {
-      state?: string;
-      key?: string;
-      error?: string;
-    };
-    if (!response.ok) return { state: "failed", error: body.error };
-    return { state: body.state ?? "failed", ...(body.key ? { key: body.key } : {}) };
-  } catch {
-    return { state: "offline" };
-  }
-}
-
 export function SavedCopies({
+  sale,
   lots,
-  lotApi,
 }: {
+  readonly sale: { readonly id: string; readonly name: string };
   readonly lots: readonly SaleLot[];
-  readonly lotApi: Mutations<SaleLot>;
 }) {
-  const { show } = useToast();
-  const [saving, setSaving] = useState<Saving>();
+  const jobs = useSaleJobs();
+  const saving = jobs.saving(sale.id);
 
   const links = lots.flatMap((lot) =>
     lot.links.filter((l) => l.kind !== "page").map((link) => ({ lot, link })),
@@ -57,39 +31,6 @@ export function SavedCopies({
   const saved = (entries: typeof links) =>
     entries.filter((entry) => entry.link.savedKey !== undefined).length;
   const todo = links.filter((entry) => entry.link.savedKey === undefined);
-
-  async function run() {
-    const queue = todo.slice(0, 200);
-    setSaving({ done: 0, total: queue.length });
-    let gained = 0;
-    let waiting = 0;
-    let failed = 0;
-    for (const [index, entry] of queue.entries()) {
-      const answer = await ask(entry.lot, entry.link);
-      if (answer.state === "saved" && answer.key !== undefined) {
-        // Re-read the lot's current links: another save may have changed them.
-        const current = lots.find((l) => l.id === entry.lot.id) ?? entry.lot;
-        const next = current.links.map((l) =>
-          l.url === entry.link.url ? { ...l, savedKey: answer.key } : l,
-        );
-        const result = await lotApi.update(entry.lot.id, { links: next });
-        if (result.ok) gained += 1;
-      } else if (answer.state === "waiting") waiting += 1;
-      else if (answer.state === "offline") {
-        show({
-          message: "You look to be offline. Saving copies needs a connection.",
-          tone: "danger",
-        });
-        break;
-      } else failed += 1;
-      setSaving({ done: index + 1, total: queue.length });
-    }
-    setSaving(undefined);
-    show({
-      message: `Saved ${gained} copies${waiting === 0 ? "" : `. ${waiting} videos are still being copied`}${failed === 0 ? "" : `. ${failed} could not be copied`}`,
-      tone: gained > 0 || waiting > 0 ? "success" : "danger",
-    });
-  }
 
   const percent = Math.round((saved(links) / links.length) * 100);
   return (
@@ -120,7 +61,7 @@ export function SavedCopies({
         busy={saving !== undefined}
         disabled={todo.length === 0}
         why="Everything is saved"
-        onClick={() => void run()}
+        onClick={() => jobs.saveCopies(sale, lots)}
       >
         {saving === undefined
           ? `Save the other ${todo.length}`
