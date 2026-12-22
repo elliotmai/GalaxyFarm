@@ -17,7 +17,24 @@ import { buttonClass, Logomark } from "@galaxy-farm/ui";
  */
 
 /** The landing's header, shared so the site pages read as one site. */
-export function SiteHeader({ farmName }: { readonly farmName: string }) {
+export function SiteHeader({
+  farmName,
+  bare = false,
+}: {
+  readonly farmName: string;
+  /** Just the farm's name: no link home and no sign-in, for a page people only come to use. */
+  readonly bare?: boolean;
+}) {
+  if (bare) {
+    return (
+      <header className="border-b border-rule bg-panel">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-2.5 px-4 py-3 sm:px-6">
+          <Logomark size="small" decorative />
+          <span className="truncate font-heading text-lg font-semibold text-ink">{farmName}</span>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="border-b border-rule bg-panel">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -41,14 +58,16 @@ export function SiteHeader({ farmName }: { readonly farmName: string }) {
 /** A site page that is not the landing: the shared header over one column. */
 export function SitePage({
   farmName,
+  bare = false,
   children,
 }: {
   readonly farmName: string;
+  readonly bare?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <div className="flex min-h-screen supports-[height:100dvh]:min-h-[100dvh] flex-col">
-      <SiteHeader farmName={farmName} />
+      <SiteHeader farmName={farmName} bare={bare} />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
         {children}
       </main>

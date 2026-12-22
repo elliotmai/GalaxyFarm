@@ -21,7 +21,7 @@ export default async function EggsPage() {
   const priceCents = await withDeadline(publicEggPriceCents(), "the egg price").catch(() => 0);
   const farmName = process.env["NEXT_PUBLIC_FARM_NAME"] ?? FALLBACK_FARM_NAME;
   return (
-    <SitePage farmName={farmName}>
+    <SitePage farmName={farmName} bare>
       <div className="mx-auto w-full max-w-lg">
         <EggOrderForm priceCents={priceCents} />
       </div>

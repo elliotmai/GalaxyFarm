@@ -18,8 +18,9 @@ import { markWentUp, useUpParent } from "@/app/(admin)/_components/back-link";
  * Addresses that would loop are listed here rather than in the parent table:
  * `/breeder/link` climbs to `/breeder`, which sends a signed-out visitor back
  * to the link; `/kiosk/pair` is the screen's own door, not a page under one.
+ * `/eggs` is for customers who only came to order: no way off the page.
  */
-const NO_UP: readonly string[] = ["/breeder/link", "/kiosk/pair"];
+const NO_UP: readonly string[] = ["/breeder/link", "/kiosk/pair", "/eggs"];
 
 export function SurfaceUp({ hidden = false }: { readonly hidden?: boolean } = {}) {
   const pathname = usePathname();
