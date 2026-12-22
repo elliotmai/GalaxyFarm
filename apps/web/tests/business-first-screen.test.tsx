@@ -83,8 +83,8 @@ const folded = () =>
   screen.getByText("The group, the show string, the money and the board").closest("details");
 const attention = () => screen.getByRole("region", { name: "Needs attention" });
 
-describe("the four doors", () => {
-  it("are real links, in the order Customers, ZNT, GLXY, Tanks, under the title", () => {
+describe("the five doors", () => {
+  it("are real links, in the order Customers, ZNT, GLXY, Eggs, Tanks, under the title", () => {
     world.group = decemberGroup();
     render(quiet());
 
@@ -93,12 +93,14 @@ describe("the four doors", () => {
       "/admin/customers",
       "/admin/cattle/group",
       "/admin/glxy",
+      "/admin/eggs",
       "/admin/cattle/supplies",
     ]);
     expect(links.map((link) => link.querySelector("span")?.textContent)).toEqual([
       "Customers",
       "ZNT",
       "GLXY",
+      "Eggs",
       "Tanks",
     ]);
   });

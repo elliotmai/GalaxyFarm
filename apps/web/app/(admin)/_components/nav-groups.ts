@@ -86,6 +86,8 @@ export const NAV: readonly NavDestination[] = [
       { href: "/admin/cattle/group", label: "Breeding" },
       // GLXY: the calves on the program, each with her own page.
       { href: "/admin/glxy", label: "Show string", owns: ["/admin/glxy/"] },
+      // Eggs: the third business (Eli, 2026-12-22).
+      { href: "/admin/eggs", label: "Eggs" },
       { href: "/admin/requests", label: "Requests" },
       { href: "/admin/cattle/supplies", label: "Semen tank" },
       { href: "/admin/cattle/invoices", label: "Invoices" },
@@ -95,8 +97,8 @@ export const NAV: readonly NavDestination[] = [
 ];
 
 /**
- * Business opens on the most important numbers, then four tabs (Eli,
- * 2026-12-05): Customers, ZNT, GLXY, Tanks. The same four draw above every
+ * Business opens on the most important numbers, then five tabs (Eli,
+ * 2026-12-05, Eggs added 2026-12-22): Customers, ZNT, GLXY, Eggs, Tanks. The same five draw above every
  * page in the room (`BusinessTabs`). `also` lists the other pages each owns.
  */
 export interface BusinessTab extends NavItem {
@@ -124,6 +126,14 @@ export const BUSINESS_TABS: readonly BusinessTab[] = [
     label: "GLXY",
     hint: "The show string and barn days",
     also: ["/admin/glxy/"],
+  },
+  {
+    href: "/admin/eggs",
+    label: "Eggs",
+    hint: "Orders, egg customers and sales",
+    // Eli, 2026-12-22: eggs are a third business. The orders list keeps its
+    // old address and carries these tabs too.
+    also: ["/admin/chickens/orders"],
   },
   {
     href: "/admin/cattle/supplies",
