@@ -27,6 +27,7 @@ import {
 import type { Bed } from "@galaxy-farm/module-garden";
 
 import { NAV } from "@/app/(admin)/_components/nav-groups";
+import { LiveHerd } from "@/app/_components/live-herd";
 import { PlacePlan, hasPlan } from "@/app/_components/place-plan";
 import { AfterMount } from "@/lib/device-clock";
 import { placeTitle } from "@/lib/herd-places";
@@ -45,6 +46,7 @@ import {
   type PlaceView,
 } from "./place-parts";
 import { usePlaces, type Places } from "./use-places";
+import { WaterAndHouse } from "./water-and-house";
 
 /**
  * Places (look K4): the plan of the farm with a head count on every pasture
@@ -204,17 +206,26 @@ function PlacesBody({
             />
           ) : plan ? (
             <div className="overflow-hidden rounded-density border border-rule bg-panel">
-              <PlacePlan
-                zones={zones}
-                marks={marks}
-                counts={counts}
-                picked={picked?.zone.id}
-                onPick={pick}
-                describe={describe}
-                label="Plan of the place"
-                height={200}
-                className="block h-auto w-full"
-              />
+              <div className="relative">
+                <PlacePlan
+                  zones={zones}
+                  marks={marks}
+                  counts={counts}
+                  picked={picked?.zone.id}
+                  onPick={pick}
+                  describe={describe}
+                  label="Plan of the place"
+                  height={200}
+                  className="block h-auto w-full"
+                />
+                <LiveHerd
+                  zones={zones}
+                  residents={places.residents}
+                  animalById={places.animalById}
+                  now={places.now}
+                  height={200}
+                />
+              </div>
               {picked !== undefined ? null : (
                 <p className="m-0 border-t border-rule px-3 py-2 text-sm text-muted">
                   Tap a place to see its jobs and who is there.
@@ -233,6 +244,8 @@ function PlacesBody({
               and the plan shows here.
             </p>
           )}
+
+          <WaterAndHouse propertyId={propertyId} zones={zones} animals={places.animals} />
 
           {picked === undefined ? null : (
             <PickedPanel
