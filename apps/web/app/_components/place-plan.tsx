@@ -90,6 +90,26 @@ export function countLabels(wanted: readonly CountWanted[]): CountLabel[] {
   return written;
 }
 
+/**
+ * The drawing's geometry, so a layer over the plan (the live herd) lines up
+ * with it to the pixel: the same places, the same fit, the same width.
+ */
+export function planView(zones: readonly Zone[], height = HEIGHT) {
+  const drawn = zones.filter(isDrawn);
+  const bounds = boundsOf(drawn.flatMap((zone) => zone.boundary ?? []));
+  if (bounds === undefined) return undefined;
+  const view = fitViewport(bounds, { width: WIDTH, height }, 10);
+  return {
+    width: WIDTH,
+    height,
+    shapes: drawn.map((zone) => ({
+      id: zone.id,
+      type: zone.type,
+      corners: (zone.boundary ?? []).map((point) => project(point, view)),
+    })),
+  };
+}
+
 export function hasPlan(zones: readonly Zone[]): boolean {
   return zones.some(isDrawn);
 }
