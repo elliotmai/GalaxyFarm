@@ -46,6 +46,9 @@ test.describe("sale prospects", () => {
     await tools.getByRole("button", { name: "Done" }).click();
 
     await expect(page.getByText("Miss Garth M4403")).toBeVisible();
+    // Toasts sit over the bottom of the list on a phone; clear them first.
+    const dismiss = page.getByRole("button", { name: /^Dismiss:/ });
+    while ((await dismiss.count()) > 0) await dismiss.first().click();
     await page.screenshot({
       path: process.env["SHOTS"]
         ? `${process.env["SHOTS"]}/${info.project.name}-list.png`
@@ -131,19 +134,13 @@ test.describe("sale prospects from a sale page", () => {
     await page.route("**/api/import/sale-page", (route) =>
       route.fulfill({ json: { sale: PAGE_SALE } }),
     );
-    await page.route("**/api/registry/sale-check", (route) =>
-      route.fulfill({
-        json: {
-          available: true,
-          results: [
-            {
-              key: "x",
-              status: "missing",
-            },
-          ],
-        },
-      }),
-    );
+    await page.route("**/api/registry/sale-check", async (route) => {
+      // Slow enough that the person has left the sale before it answers.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fulfill({
+        json: { available: true, results: [{ key: "x", status: "missing" }] },
+      });
+    });
     await page.goto("/admin/cattle/prospects");
 
     await page.getByRole("button", { name: "Add a sale" }).first().click();
@@ -161,6 +158,15 @@ test.describe("sale prospects from a sale page", () => {
     await expect(page.getByText("Second Lot")).toBeVisible();
     await expect(page.getByRole("region", { name: "Saved copies" })).toContainText("0 of 1 videos");
 
+    // Straight to a lot by its number, in any order.
+    await page.getByLabel("Go to lot").fill("99");
+    await page.getByRole("button", { name: "Go", exact: true }).click();
+    await expect(page.getByText("No lot 99 in this sale")).toBeVisible();
+    await page.getByLabel("Go to lot").fill("5");
+    await page.getByRole("button", { name: "Go", exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText("Second Lot");
+    await page.keyboard.press("Escape");
+
     await page.getByRole("button", { name: "Tools" }).click();
     const tools = page.getByRole("dialog");
     await tools.getByLabel("Paste what the lots made").fill("4 8250\n5 no sale\n99 1000");
@@ -171,7 +177,16 @@ test.describe("sale prospects from a sale page", () => {
       regs.getByText(/Checking 2 animals|In the catalog|Not found yet/).first(),
     ).toBeVisible();
     await regs.getByRole("button", { name: "Done" }).click();
-
     await expect(page.getByText("$8,250").first()).toBeVisible();
+
+    // The check keeps going, and says so, when you leave the sale (Eli,
+    // 2026-12-22): a toast whose button opens the sale on that panel.
+    const saleUrl = page.url().split("#")[0];
+    await page.getByRole("link", { name: "Sale prospects" }).first().click();
+    await expect(page).not.toHaveURL(saleUrl);
+    await expect(page.getByText(/registrations in the catalog/)).toBeVisible();
+    await page.getByRole("button", { name: "See them" }).click();
+    await expect(page).toHaveURL(`${saleUrl}#panel=registrations`);
+    await expect(page.getByRole("dialog", { name: /Registrations/ })).toBeVisible();
   });
 });
