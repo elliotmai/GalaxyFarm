@@ -2,16 +2,22 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import {
+  coverAlert,
+  faucetAlert,
+  localDay,
+  localHour,
   displayName,
   isWithinLead,
   WATCH_SIGNALS,
   type Animal,
   type Forecast,
   type Property,
+  type WaterSource,
+  type Zone,
   type Ulid,
   type WatchSettings,
 } from "@galaxy-farm/core";
-import { allTables, type Database } from "@galaxy-farm/infra-db";
+import { allTables, repositoryFor, type Database } from "@galaxy-farm/infra-db";
 import {
   calvingWatch,
   ourBreedings,
@@ -242,6 +248,131 @@ async function runGardenWatch(
   return { written: alerts.length, notified };
 }
 
+/** Local hours the two freeze alerts may go out: faucets for the evening, covers from midday. */
+const FAUCET_HOURS = { from: 16, to: 22 } as const;
+const COVER_FROM_HOUR = 11;
+
+/**
+ * Freeze alerts to the phone (Eli, 2026-12-23).
+ *
+ * Faucets: dripped whenever it is forecast to freeze or below tonight; sent
+ * in the evening so there is time to act before bed. Tank covers: only for a
+ * hard or prolonged freeze, only for tanks whose cover is not already on,
+ * sent from midday so there is daylight to do it. Each is keyed to the farm's
+ * day in the calendar, which doubles as the de-duplication: later polls the
+ * same day update the row and send nothing.
+ */
+async function runFreezeWatch(
+  db: Database,
+  propertyId: Ulid,
+  forecast: Forecast,
+  settings: WatchSettings,
+  timeZone: string,
+  now: Date,
+): Promise<number> {
+  const hour = localHour(now, timeZone);
+  const day = localDay(now, timeZone);
+  const alerts: { key: string; title: string; detail: string }[] = [];
+
+  const faucets = faucetAlert(forecast.hourly, now, timeZone, settings);
+  if (faucets !== undefined && hour >= FAUCET_HOURS.from && hour < FAUCET_HOURS.to) {
+    const low = Math.round(faucets.lowF);
+    alerts.push({
+      key: `freeze-faucets-${propertyId}-${day}`,
+      title: `Freeze tonight — low ${low}°: drip faucets, heat lamps on`,
+      detail: `Forecast to reach ${low}°F overnight (at or below ${settings.faucetDripF}°F). Before bed: drip the faucets and turn on the heat lamps in the well house and the water heater closet.`,
+    });
+  }
+
+  if (hour >= COVER_FROM_HOUR) {
+    const [water, zones] = await Promise.all([
+      repositoryFor<WaterSource>(db, "waterSources").list({ propertyId }),
+      repositoryFor<Zone>(db, "zones").list({ propertyId }),
+    ]);
+    const covers = coverAlert(
+      forecast.hourly,
+      water,
+      zones.map((zone) => ({
+        id: zone.id,
+        name: zone.name,
+        waterSourceIds: zone.waterSourceIds,
+        active: zone.active,
+      })),
+      now,
+      settings,
+    );
+    if (covers !== undefined) {
+      const names = covers.targets.map((target) => target.waterSource.name).join(", ");
+      const why =
+        covers.kind === "hard"
+          ? `hard freeze, low ${Math.round(covers.lowF)}°`
+          : `prolonged freeze, ${covers.hours} hours at or below 32°`;
+      alerts.push({
+        key: `freeze-covers-${propertyId}-${localDay(covers.from, timeZone)}`,
+        title: `Cover the tanks before dark — ${why}`,
+        detail: `Cover is off on: ${names}. Expect a ${why}.`,
+      });
+    }
+  }
+
+  if (alerts.length === 0) return 0;
+
+  const existing = await db
+    .select({ id: allTables.calendarEvents.id })
+    .from(allTables.calendarEvents)
+    .where(
+      inArray(
+        allTables.calendarEvents.id,
+        alerts.map((alert) => alert.key),
+      ),
+    );
+  const seen = new Set(existing.map((row) => row.id));
+
+  for (const alert of alerts) {
+    const row = {
+      id: alert.key,
+      propertyId,
+      createdAt: now,
+      updatedAt: now,
+      title: alert.title,
+      detail: alert.detail,
+      at: now,
+      allDay: true,
+    };
+    await db
+      .insert(allTables.calendarEvents)
+      .values(row as never)
+      .onConflictDoUpdate({
+        target: allTables.calendarEvents.id,
+        set: { title: row.title, detail: row.detail, updatedAt: now },
+      });
+  }
+
+  const fresh = alerts.filter((alert) => !seen.has(alert.key));
+  const send = alertNotifier();
+  if (fresh.length === 0 || send === undefined) return alerts.length;
+
+  const recipients = (await listUsers(propertyId, now, db))
+    .filter((managed) => managed.state === "active")
+    .filter((managed) => managed.user.role === "owner" || managed.user.role === "member")
+    .map((managed) => managed.user.email);
+  for (const to of recipients) {
+    for (const alert of fresh) {
+      try {
+        await send.send({
+          to,
+          subject: alert.title,
+          body: alert.detail,
+          trigger: "tank_freeze_warning",
+        });
+      } catch (error) {
+        console.error("Freeze alert failed", to, error);
+      }
+    }
+  }
+  return alerts.length;
+}
+
 export async function POST(request: Request) {
   // The site's own scheduled function calls this (`netlify/functions/weather.mts`)
   // with the key every cron route shares; `CRON_SECRET` still works when set.
@@ -300,6 +431,19 @@ export async function POST(request: Request) {
       });
       continue;
     }
+
+    const freezeWritten = await runFreezeWatch(
+      db,
+      propertyId,
+      snapshot.forecast,
+      settings,
+      timeZone,
+      now,
+    ).catch((error: unknown) => {
+      console.error("Freeze watch failed", error);
+      return 0;
+    });
+    if (freezeWritten > 0) await markChanged(propertyId);
 
     const breedings = (await db
       .select()

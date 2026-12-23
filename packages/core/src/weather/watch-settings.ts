@@ -3,7 +3,9 @@ import { z } from "zod";
 import {
   DEFAULT_CALF_CHILL_F,
   DEFAULT_FROST_F,
+  DEFAULT_FAUCET_DRIP_F,
   DEFAULT_HARD_FREEZE_F,
+  DEFAULT_PROLONGED_FREEZE_HOURS,
   DEFAULT_PRESSURE_FALL_HPA,
 } from "./thresholds.js";
 
@@ -118,6 +120,14 @@ export interface WatchSettings {
   readonly weaningBatchWindowDays: number;
   readonly frostF: number;
   readonly hardFreezeF: number;
+  /** Drip the faucets whenever the forecast reaches this or below. Eli, 2026-12-23: freezing. */
+  readonly faucetDripF: number;
+  /**
+   * A freeze that lasts this many hours in a row (at or below the sustained
+   * threshold) counts as prolonged, so the tanks get covered even if the low
+   * never reaches the hard-freeze figure.
+   */
+  readonly prolongedFreezeHours: number;
   /** How often the semen tank's nitrogen is read, in days (AI-R5). */
   readonly tankCheckDays: number;
   /**
@@ -162,6 +172,8 @@ export const DEFAULT_WATCH_SETTINGS: WatchSettings = {
   weaningBatchWindowDays: DEFAULT_WEANING_BATCH_WINDOW_DAYS,
   frostF: DEFAULT_FROST_F,
   hardFreezeF: DEFAULT_HARD_FREEZE_F,
+  faucetDripF: DEFAULT_FAUCET_DRIP_F,
+  prolongedFreezeHours: DEFAULT_PROLONGED_FREEZE_HOURS,
   tankCheckDays: DEFAULT_TANK_CHECK_DAYS,
   pregCheckMethod: "ultrasound",
   pregCheckDays: DEFAULT_PREG_CHECK_DAYS,
@@ -192,6 +204,9 @@ export const watchSettingsSchema = z
     weaningBatchWindowDays: z.number().int().min(0).max(120),
     frostF: z.number().min(-40).max(80),
     hardFreezeF: z.number().min(-40).max(80),
+    // Optional in what is stored: older properties lack them and get the defaults on read.
+    faucetDripF: z.number().min(-40).max(80).optional(),
+    prolongedFreezeHours: z.number().int().min(1).max(168).optional(),
     // Optional in what is stored, unlike the rest: a property saved before the
     // tank settings existed must still pass when its name is edited, and
     // `resolveWatchSettings` fills the interval from the default on read.
