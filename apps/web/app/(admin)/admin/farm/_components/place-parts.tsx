@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 
-import { CaretRight, Warning } from "@phosphor-icons/react/dist/ssr";
+import type { PointerEvent } from "react";
+
+import { CaretRight, DotsSixVertical, Warning } from "@phosphor-icons/react/dist/ssr";
 
 import { SafetyBadge, buttonClass } from "@galaxy-farm/ui";
 import {
@@ -200,12 +202,15 @@ export function HereNow({
   view,
   places,
   max,
+  onGrab,
 }: {
   readonly heading: "h2" | "h3";
   readonly view: PlaceView;
   readonly places: Places;
   /** Draw this many and say how many more there are. */
   readonly max?: number;
+  /** Puts a grip on each animal that can be dragged onto another place on the plan. */
+  readonly onGrab?: ((event: PointerEvent, animalId: string) => void) | undefined;
 }) {
   const { residents, zone } = view;
   const shown = max === undefined ? residents : residents.slice(0, max);
@@ -227,8 +232,20 @@ export function HereNow({
           {shown.map((entry) => {
             const cow = entry.group === "cattle" ? places.animalById.get(entry.id) : undefined;
             return (
-              <li key={`${entry.group}:${entry.id}`} className="flex min-w-0">
+              <li key={`${entry.group}:${entry.id}`} className="relative flex min-w-0">
                 <AnimalTile entry={entry} cow={cow} owner={places.bandOf(cow)} />
+                {onGrab === undefined ||
+                !entry.selectable ||
+                (entry.group !== "cattle" && entry.group !== "horses") ? null : (
+                  <button
+                    type="button"
+                    aria-label={`Drag ${entry.title} onto another place on the plan`}
+                    onPointerDown={(event) => onGrab(event, entry.id)}
+                    className="absolute right-0 top-0 flex h-11 w-11 touch-none cursor-grab items-center justify-center rounded-bl-density text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action active:cursor-grabbing"
+                  >
+                    <DotsSixVertical aria-hidden size={20} weight="bold" />
+                  </button>
+                )}
               </li>
             );
           })}

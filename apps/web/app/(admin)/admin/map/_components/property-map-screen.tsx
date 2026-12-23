@@ -23,12 +23,9 @@ import {
   describeZoneExtent,
   encodeUlid,
   isOnProperty,
-  livesInHouse,
   moveRefusal,
-  moveToZone,
   labelerFor,
   standingDividers,
-  type AnimalLabel,
   zoneAssignmentSchema,
   zoneSchema,
   type Contact,
@@ -40,11 +37,7 @@ import {
   type ZoneAssignment,
   type Animal,
 } from "@galaxy-farm/core";
-import {
-  withCalvesAtFoot,
-  type CalvingRecord,
-  type CattleProfile,
-} from "@galaxy-farm/module-cattle";
+import { type CalvingRecord, type CattleProfile } from "@galaxy-farm/module-cattle";
 
 import {
   BLANK_FENCE,
@@ -66,6 +59,7 @@ import {
   StatusLine,
 } from "@/app/(admin)/admin/pastures/_components/land-kit";
 import { mapsApiKey, mapsNotConfigured } from "@/lib/google-maps";
+import { moveAnimalToZone, namedOr } from "@/lib/move-animal";
 import { animalChips, zoneShapes } from "@/lib/map-shapes";
 import { offlineImagery, offlineImageryGap } from "@/lib/offline-imagery";
 import { useMutations } from "@/lib/local/mutations";
@@ -86,15 +80,6 @@ import { useRecords } from "@/lib/local/use-records";
  * flattening zones and animals into shapes and chips, and turning a dragged
  * chip into the two writes that move an animal.
  */
-
-/** How she is named in a message: her label, or the word for a cow nobody has named. */
-function namedOr(label: AnimalLabel, animal: Animal, fallback: string): string {
-  return animal.ownership === "client" ||
-    animal.name !== undefined ||
-    animal.tagNumber !== undefined
-    ? label(animal)
-    : fallback;
-}
 
 export function PropertyMapScreen({
   propertyId,
@@ -195,82 +180,15 @@ export function PropertyMapScreen({
     [googleAvailable, onMapFailure],
   );
 
-  /**
-   * Move an animal, as two writes rather than one edit.
-   *
-   * The open assignment closes and a new one opens, which is what makes "where
-   * was she in March" answerable — and it is why they are separate patches: a
-   * device that syncs the close but not the open must not end up with the
-   * animal nowhere.
-   *
-   * Dragging a cow brings her unweaned calves (§6): they run with her until
-   * weaning, so a chip dropped on a new pasture is the pair, not half of it.
-   */
+  /** The write itself lives in lib/move-animal.ts, shared with the Places plan. */
   const performMove = useCallback(
     async (animal: Animal, zone: Zone) => {
-      const at = new Date();
-      const party = withCalvesAtFoot([animal.id], {
-        animals,
-        profiles,
-        calvings,
-        assignments,
-        indoorZoneIds,
-        asOf: at,
-      });
-
-      let herMove: { opened: boolean; ok: boolean } = { opened: false, ok: true };
-      let calvesMoved = 0;
-      for (const member of party) {
-        const { closed, opened } = moveToZone(
-          assignments,
-          {
-            id: encodeUlid(at.getTime()) as Ulid,
-            propertyId,
-            createdAt: at,
-            updatedAt: at,
-            animalId: member.animalId,
-            zoneId: zone.id,
-            indoor: zone.indoor,
-            at,
-            // A pet is in one place at a time (calves at foot are never pets).
-            onePlace: member.animalId === animal.id && livesInHouse(animal),
-          },
-          indoorZoneIds,
-        );
-
-        // Side by side: each close is its own record, and an animal holding a
-        // stall and a pasture has two to close before the new one may open.
-        await Promise.all(
-          closed.map((entry) => placements.update(entry.id, { periodTo: entry.periodTo })),
-        );
-
-        const ok = opened === undefined ? true : (await placements.create(opened)).ok;
-        if (member.withDamId === undefined) herMove = { opened: opened !== undefined, ok };
-        else if (opened !== undefined && ok) calvesMoved += 1;
-      }
-
-      const withCalves =
-        calvesMoved === 0
-          ? ""
-          : calvesMoved === 1
-            ? ", with her calf"
-            : `, with ${calvesMoved} calves`;
-
-      if (!herMove.opened) {
-        // Already there. Saying so is the honest answer to the gesture that
-        // was made; writing a second identical assignment was the old one.
-        show({
-          message: `${namedOr(label, animal, "She")} is already in ${zone.name}${withCalves}`,
-          tone: "info",
-        });
-        return;
-      }
-
-      show(
-        herMove.ok
-          ? { message: `Moved to ${zone.name}${withCalves}`, tone: "success" }
-          : { message: "That move would not save.", tone: "danger" },
+      const result = await moveAnimalToZone(
+        { propertyId, animals, profiles, calvings, assignments, indoorZoneIds, label, placements },
+        animal,
+        zone,
       );
+      show(result);
     },
     [animals, assignments, calvings, indoorZoneIds, label, placements, profiles, propertyId, show],
   );

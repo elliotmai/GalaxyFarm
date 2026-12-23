@@ -33,6 +33,7 @@ export async function addEggOrder(input: {
   readonly name: string;
   readonly city: string;
   readonly halfDozens: number;
+  readonly phone?: string | undefined;
   readonly comments?: string | undefined;
   readonly priceCents?: number | undefined;
 }): Promise<Outcome> {
@@ -43,6 +44,7 @@ export async function addEggOrder(input: {
       name: text(input.name),
       city: text(input.city),
       halfDozens: Number(input.halfDozens),
+      phone: text(input.phone),
       comments: text(input.comments),
       ...(input.priceCents === undefined ? {} : { priceCents: Number(input.priceCents) }),
     },
@@ -61,6 +63,7 @@ export async function changeEggOrder(
     readonly name: string;
     readonly city: string;
     readonly halfDozens: number;
+    readonly phone?: string | undefined;
     readonly comments?: string | undefined;
     readonly priceCents?: number | undefined;
   },
@@ -74,6 +77,7 @@ export async function changeEggOrder(
       name: text(input.name),
       city: text(input.city),
       halfDozens: Number(input.halfDozens),
+      phone: text(input.phone),
       comments: text(input.comments),
       ...(input.priceCents === undefined ? {} : { priceCents: Number(input.priceCents) }),
     },

@@ -99,7 +99,13 @@ describe("egg orders in Postgres", () => {
 
   it("takes a web order and tells the farm, but not the breeder", async () => {
     const result = await placeEggOrder(
-      { name: " Dana Reed ", city: "Decatur", halfDozens: 3, comments: "  Cartons ok  " },
+      {
+        name: " Dana Reed ",
+        city: "Decatur",
+        phone: " 940-555-0123 ",
+        halfDozens: 3,
+        comments: "  Cartons ok  ",
+      },
       "web",
       NOW,
       undefined,
@@ -112,6 +118,7 @@ describe("egg orders in Postgres", () => {
       name: "Dana Reed",
       city: "Decatur",
       halfDozens: 3,
+      phone: "940-555-0123",
       comments: "Cartons ok",
       source: "web",
       status: "new",
@@ -128,7 +135,7 @@ describe("egg orders in Postgres", () => {
     await setEggPriceCents(PROPERTY, 500, NOW, db);
     // A browser cannot name its own price.
     await placeEggOrder(
-      { name: "Dana Reed", city: "Decatur", halfDozens: 2, priceCents: 1 },
+      { name: "Dana Reed", city: "Decatur", phone: "9405550123", halfDozens: 2, priceCents: 1 },
       "web",
       NOW,
       undefined,
@@ -180,7 +187,7 @@ describe("egg orders in Postgres", () => {
     await client.exec("truncate table properties");
     expect(
       await placeEggOrder(
-        { name: "Dana", city: "Decatur", halfDozens: 2 },
+        { name: "Dana", city: "Decatur", phone: "9405550123", halfDozens: 2 },
         "web",
         NOW,
         undefined,
@@ -189,10 +196,24 @@ describe("egg orders in Postgres", () => {
     ).toMatchObject({ ok: false, reason: "no_farm" });
   });
 
+  it("needs a phone number from the web, and checks it", async () => {
+    const base = { name: "Dana", city: "Decatur", halfDozens: 2 };
+    expect(await placeEggOrder(base, "web", NOW, undefined, db)).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(await placeEggOrder({ ...base, phone: "12" }, "web", NOW, undefined, db)).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+    // The farm may type one in without a number.
+    expect((await placeEggOrder(base, "manual", NOW, PROPERTY, db)).ok).toBe(true);
+  });
+
   it("stops a flood of web orders in an hour", async () => {
     for (let i = 0; i < PUBLIC_ORDERS_PER_HOUR; i++) {
       const made = await placeEggOrder(
-        { name: `Person ${i}`, city: "Decatur", halfDozens: 1 },
+        { name: `Person ${i}`, city: "Decatur", phone: "9405550123", halfDozens: 1 },
         "web",
         new Date(NOW.getTime() + i),
         undefined,
@@ -202,7 +223,7 @@ describe("egg orders in Postgres", () => {
     }
     expect(
       await placeEggOrder(
-        { name: "One more", city: "Decatur", halfDozens: 1 },
+        { name: "One more", city: "Decatur", phone: "9405550123", halfDozens: 1 },
         "web",
         NOW,
         undefined,
@@ -273,6 +294,21 @@ describe("egg orders in Postgres", () => {
         db,
       ),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("egg phone numbers", () => {
+  it("reads, shows and links a number", async () => {
+    const { phoneLooksRight, phoneLabel, smsHref, telHref } = await import("../lib/egg-orders.js");
+    expect(phoneLooksRight("(940) 555-0123")).toBe(true);
+    expect(phoneLooksRight("1-940-555-0123")).toBe(true);
+    expect(phoneLooksRight("+44 20 7946 0958")).toBe(true);
+    expect(phoneLooksRight("555-0123")).toBe(false);
+    expect(phoneLooksRight("call me")).toBe(false);
+    expect(phoneLabel("940.555.0123")).toBe("(940) 555-0123");
+    expect(smsHref("(940) 555-0123")).toBe("sms:9405550123");
+    expect(smsHref("+44 20 7946 0958")).toBe("sms:+442079460958");
+    expect(telHref("940-555-0123")).toBe("tel:9405550123");
   });
 });
 

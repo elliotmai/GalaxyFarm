@@ -33,6 +33,8 @@ export interface EggOrder {
   readonly filledAt?: Date | undefined;
   /** The egg-disposition entry written when it was filled, so putting it back can undo it. */
   readonly dispositionId?: string | undefined;
+  /** The customer's phone number as typed. Older orders have none. */
+  readonly phone?: string | undefined;
   readonly createdAt: Date;
 }
 
@@ -40,6 +42,7 @@ export interface EggOrderInput {
   readonly name: string;
   readonly city: string;
   readonly halfDozens: number;
+  readonly phone?: string | undefined;
   readonly comments?: string | undefined;
   /** Cents per half dozen. Left out, the farm's current price is used. */
   readonly priceCents?: number | undefined;
@@ -86,6 +89,40 @@ export const HALF_DOZEN_OPTIONS: readonly { readonly value: string; readonly lab
     label: dozensLabel(index + 1),
   }));
 
+/** The digits of a phone number, with a leading US "1" dropped from 11 digits. */
+export function phoneDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+}
+
+/** True for a number somebody could text: 10 digits (US), or 8 to 15 with a leading "+". */
+export function phoneLooksRight(phone: string): boolean {
+  const text = phone.trim();
+  if (!/^[+\d\s().-]+$/.test(text)) return false;
+  const digits = text.replace(/\D/g, "");
+  if (text.startsWith("+")) return digits.length >= 8 && digits.length <= 15;
+  return phoneDigits(text).length === 10;
+}
+
+/** "(940) 555-0123" for a US number; anything else as typed. */
+export function phoneLabel(phone: string): string {
+  const d = phoneDigits(phone);
+  return !phone.trim().startsWith("+") && d.length === 10
+    ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
+    : phone.trim();
+}
+
+/** A `tel:` link that calls the number. */
+export function telHref(phone: string): string {
+  return smsHref(phone).replace(/^sms:/, "tel:");
+}
+
+/** An `sms:` link that opens a text to the number on a phone. */
+export function smsHref(phone: string): string {
+  const t = phone.trim();
+  return `sms:${t.startsWith("+") ? "+" : ""}${t.replace(/\D/g, "")}`;
+}
+
 const MAX_NAME = 120;
 const MAX_CITY = 120;
 const MAX_COMMENTS = 1000;
@@ -98,6 +135,8 @@ export function eggOrderProblem(input: EggOrderInput): string | undefined {
   if (name.length > MAX_NAME) return "That name is too long.";
   if (city.length < 2) return "Give a city.";
   if (city.length > MAX_CITY) return "That city is too long.";
+  const phone = (input.phone ?? "").trim();
+  if (phone !== "" && !phoneLooksRight(phone)) return "That phone number does not look right.";
   if (
     !Number.isInteger(input.halfDozens) ||
     input.halfDozens < 1 ||

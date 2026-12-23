@@ -23,6 +23,7 @@ import {
 import { localStore, type LocalStore } from "@/lib/local/store";
 import { photoUploader } from "@/lib/photos/uploader";
 import { nextSyncDelay } from "@/lib/sync-schedule";
+import { repairSaleEntries } from "@/lib/local/repair-outbox";
 
 /**
  * Runs the sync loop for the tab (spec §4.2).
@@ -351,7 +352,11 @@ export function SyncProvider({
   useEffect(() => {
     if (store === undefined) return;
 
-    void syncNow();
+    // Queued sale entries that went out under the wrong name get put right
+    // first (lib/local/repair-outbox.ts), then everything syncs.
+    void repairSaleEntries(store.outbox)
+      .catch(() => 0)
+      .then(() => syncNow());
 
     // A chain of timeouts rather than an interval, so each wait can be chosen
     // after the last heartbeat: longer overnight on a kiosk, longer while the

@@ -64,17 +64,28 @@ export function SaleScreen({
   const { records: everyLot, loading: lotsLoading } = useRecords<SaleLot>("saleLots", query);
   const saleApi = useMutations<CattleSale>(
     "cattleSales",
-    "CattleSale",
+    "cattleSales",
     cattleSaleSchema,
     propertyId,
     actorId,
   );
-  const lotApi = useMutations<SaleLot>("saleLots", "SaleLot", saleLotSchema, propertyId, actorId);
+  const lotApi = useMutations<SaleLot>("saleLots", "saleLots", saleLotSchema, propertyId, actorId);
 
   const [filter, setFilter] = useHashTab<LotFilter>("show", FILTER_IDS, "all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<Ulid | undefined>();
-  const [panel, setPanel] = useState<"prices" | "tools" | "registrations" | undefined>();
+  const [jump, setJump] = useState("");
+  const [jumpMiss, setJumpMiss] = useState<string | undefined>();
+  // In the address, so a finished background job's toast can open the sale on
+  // its panel, and Back closes the panel.
+  const [panelId, selectPanel] = useHashTab<"none" | "prices" | "tools" | "registrations">(
+    "panel",
+    ["none", "prices", "tools", "registrations"],
+    "none",
+  );
+  const panel = panelId === "none" ? undefined : panelId;
+  const setPanel = (next: "prices" | "tools" | "registrations" | undefined) =>
+    selectPanel(next ?? "none");
 
   const sale = sales.find((entry) => entry.id === saleId);
   if (loading || lotsLoading)
@@ -155,7 +166,55 @@ export function SaleScreen({
           />
         ) : (
           <>
-            <SavedCopies lots={lots} lotApi={lotApi} />
+            {/* Cattle do not go through the ring in lot order (Eli, 2026-12-22):
+                type the number you just heard and the lot opens. */}
+            <form
+              role="search"
+              aria-label="Go to a lot"
+              className="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const wanted = jump
+                  .trim()
+                  .toLowerCase()
+                  .replace(/^0+(?=\d)/, "");
+                if (wanted === "") return;
+                const lot = lots.find(
+                  (entry) => entry.lotNumber.toLowerCase().replace(/^0+(?=\d)/, "") === wanted,
+                );
+                if (lot === undefined) {
+                  setJumpMiss(jump.trim());
+                  return;
+                }
+                setJumpMiss(undefined);
+                setJump("");
+                setOpenId(lot.id);
+              }}
+            >
+              <TextInput
+                className="flex-1"
+                label="Go to lot"
+                inputMode="numeric"
+                enterKeyHint="go"
+                placeholder="Lot number"
+                autoComplete="off"
+                value={jump}
+                onChange={(event) => {
+                  setJump(event.target.value);
+                  setJumpMiss(undefined);
+                }}
+                {...(jumpMiss === undefined ? {} : { error: `No lot ${jumpMiss} in this sale` })}
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={jump.trim() === ""}
+                why="Type a lot number"
+              >
+                Go
+              </Button>
+            </form>
+            <SavedCopies sale={sale} lots={lots} />
             <div
               role="group"
               aria-label="Show"
@@ -263,6 +322,7 @@ export function SaleScreen({
       ) : null}
       {panel === "registrations" ? (
         <RegistrationsSheet
+          saleId={sale.id}
           saleName={sale.name}
           lots={lots}
           propertyId={propertyId}

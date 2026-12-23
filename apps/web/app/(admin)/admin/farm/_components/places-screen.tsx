@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type PointerEvent } from "react";
 
 import Link from "next/link";
 import {
@@ -44,7 +44,10 @@ import {
   placeView,
   type PlaceView,
 } from "./place-parts";
+import { useDragMove } from "./drag-move";
+import { LivePlan } from "./live-plan";
 import { usePlaces, type Places } from "./use-places";
+import { WaterAndHouse } from "./water-and-house";
 
 /**
  * Places (look K4): the plan of the farm with a head count on every pasture
@@ -121,6 +124,7 @@ function PlacesBody({
   const sections = placeSections(zones);
   const bedsIn = (zone: Zone) => beds.filter((bed) => bed.active && bed.zoneId === zone.id).length;
 
+  const drag = useDragMove(propertyId, actorId, places);
   const pickedId = useHashValue(PICKED);
   const picked = pickedId === undefined ? undefined : views.get(pickedId as Ulid);
   const pick = (id: Ulid | undefined) =>
@@ -173,6 +177,7 @@ function PlacesBody({
 
   return (
     <PageBody>
+      {drag.layer}
       <PageHeader
         title="Places"
         // The line is held while this device's records load, so nothing under it jumps.
@@ -204,17 +209,24 @@ function PlacesBody({
             />
           ) : plan ? (
             <div className="overflow-hidden rounded-density border border-rule bg-panel">
-              <PlacePlan
-                zones={zones}
-                marks={marks}
-                counts={counts}
-                picked={picked?.zone.id}
-                onPick={pick}
-                describe={describe}
-                label="Plan of the place"
+              <LivePlan
+                propertyId={propertyId}
+                places={places}
                 height={200}
-                className="block h-auto w-full"
-              />
+                focus={drag.dragging ? undefined : picked?.zone.id}
+              >
+                <PlacePlan
+                  zones={zones}
+                  marks={marks}
+                  counts={counts}
+                  picked={picked?.zone.id}
+                  onPick={pick}
+                  describe={describe}
+                  label="Plan of the place"
+                  height={200}
+                  className="block h-auto w-full"
+                />
+              </LivePlan>
               {picked !== undefined ? null : (
                 <p className="m-0 border-t border-rule px-3 py-2 text-sm text-muted">
                   Tap a place to see its jobs and who is there.
@@ -234,12 +246,15 @@ function PlacesBody({
             </p>
           )}
 
+          <WaterAndHouse propertyId={propertyId} zones={zones} animals={places.animals} />
+
           {picked === undefined ? null : (
             <PickedPanel
               view={picked}
               places={places}
               actorId={actorId}
               onClose={() => pick(undefined)}
+              onGrab={drag.grab}
             />
           )}
         </div>
@@ -404,11 +419,13 @@ function PickedPanel({
   places,
   actorId,
   onClose,
+  onGrab,
 }: {
   readonly view: PlaceView;
   readonly places: Places;
   readonly actorId: Ulid;
   readonly onClose: () => void;
+  readonly onGrab: (event: PointerEvent, animalId: string) => void;
 }) {
   const { zone } = view;
   return (
@@ -443,7 +460,7 @@ function PickedPanel({
       </div>
 
       <PlaceJobs id="picked" heading="h3" view={view} places={places} actorId={actorId} />
-      <HereNow heading="h3" view={view} places={places} max={PANEL_TAGS} />
+      <HereNow heading="h3" view={view} places={places} max={PANEL_TAGS} onGrab={onGrab} />
       <PlaceButtons view={view} from={`/admin/farm#${PICKED}=${zone.id}`} />
       <Link
         href={placeHref(zone.id)}

@@ -6,9 +6,9 @@ import { Button, Card, TextArea, TextInput } from "@galaxy-farm/ui";
 
 import { EggStepper } from "@/app/_components/egg-stepper";
 import { placeOrder } from "@/app/(public)/eggs/place-order";
-import { dollars, dozensLabel, orderTotalCents } from "@/lib/egg-orders";
+import { dollars, dozensLabel, orderTotalCents, phoneLooksRight } from "@/lib/egg-orders";
 
-type FieldName = "name" | "city" | "halfDozens";
+type FieldName = "name" | "city" | "phone" | "halfDozens";
 
 /** The public egg order form. Mistakes are said under the field they belong to. */
 export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
@@ -16,6 +16,7 @@ export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
+  const [phone, setPhone] = useState("");
   const [halfDozens, setHalfDozens] = useState(2);
   const [comments, setComments] = useState("");
   const [website, setWebsite] = useState("");
@@ -31,6 +32,8 @@ export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
     const found: Partial<Record<FieldName, string>> = {};
     if (name.trim().length < 2) found.name = "Type your name.";
     if (city.trim().length < 2) found.city = "Type your city.";
+    if (!phoneLooksRight(phone))
+      found.phone = "Type a phone number we can text, like 940-555-0123.";
     if (halfDozens < 1) found.halfDozens = "Add at least a half dozen.";
     setProblems(found);
     const first = (Object.keys(found) as FieldName[])[0];
@@ -44,6 +47,7 @@ export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
       const result = await placeOrder({
         name,
         city,
+        phone,
         halfDozens,
         comments,
         website,
@@ -75,6 +79,7 @@ export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
             setSent(undefined);
             setName("");
             setCity("");
+            setPhone("");
             setComments("");
             setHalfDozens(2);
           }}
@@ -108,6 +113,18 @@ export function EggOrderForm({ priceCents }: { readonly priceCents: number }) {
           value={city}
           error={problems.city}
           onChange={(event) => setCity(event.target.value)}
+          required
+        />
+        <TextInput
+          label="Phone"
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          hint="So the farm can text you about pickup."
+          value={phone}
+          error={problems.phone}
+          onChange={(event) => setPhone(event.target.value)}
           required
         />
         <EggStepper halfDozens={halfDozens} onChange={setHalfDozens} error={problems.halfDozens} />

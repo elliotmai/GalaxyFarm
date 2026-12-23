@@ -2643,6 +2643,8 @@ export const eggOrders = pgTable(
     priceCents: integer("price_cents").notNull().default(0),
     /** The "sold" entry that took this order's eggs out of the basket. Migration 0093. */
     dispositionId: text("disposition_id"),
+    /** How to reach the customer, as typed. Null on orders from before it was asked. Migration 0094. */
+    phone: text("phone"),
   },
   (table) => [index("egg_orders_property_idx").on(table.propertyId, table.createdAt)],
 );

@@ -133,3 +133,15 @@ describe("every lot read from a page is one the app accepts", () => {
     expect(parsed.error?.issues ?? []).toEqual([]);
   });
 });
+
+describe("inferSex", () => {
+  it("reads the words, then breeding language and age", async () => {
+    const { inferSex } = await import("@/lib/sale-page");
+    const now = new Date("2026-12-22T12:00:00Z");
+    expect(inferSex("Bred Heifer", undefined, now)).toBe("heifer");
+    expect(inferSex("OPEN AND READY TO FLUSH.", "2019-09-06", now)).toBe("cow");
+    expect(inferSex("AI BRED 4/24/26 TO WHF POINT PROVEN", "2024-09-02", now)).toBe("heifer");
+    expect(inferSex("Herdsire prospect, BSE passed", "2025-02-02", now)).toBe("bull");
+    expect(inferSex("Fancy 540N", "2025-02-02", now)).toBeUndefined();
+  });
+});
