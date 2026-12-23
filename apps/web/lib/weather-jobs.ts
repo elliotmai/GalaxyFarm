@@ -3,6 +3,7 @@ import {
   coverChoreTitle,
   coversToFit,
   dayKey,
+  DEFAULT_PROLONGED_FREEZE_HOURS,
   freezeChoreTitle,
   freezeCheckTargets,
   freezeDays,
@@ -79,7 +80,8 @@ function inTheGround(planting: Planting): boolean {
 
 export function weatherJobs(input: {
   readonly forecast: Pick<Forecast, "daily" | "hourly"> | undefined;
-  readonly settings: Pick<WatchSettings, "frostF" | "hardFreezeF">;
+  readonly settings: Pick<WatchSettings, "frostF" | "hardFreezeF"> &
+    Partial<Pick<WatchSettings, "prolongedFreezeHours">>;
   readonly water: readonly WaterSource[];
   readonly zones: readonly ZoneWaterRef[];
   readonly plantings: readonly Planting[];
@@ -114,9 +116,17 @@ export function weatherJobs(input: {
   // The first freeze still ahead: tonight's lands on tomorrow's date.
   const ahead = freezes.find((day) => forecastKey(day.date) >= localKey(tomorrow));
 
+  // Covers are for a hard or prolonged freeze only (Eli, 2026-12-23): a night
+  // that merely dips below 32 and thaws by morning is an ice check, not a cover.
+  const coverFreeze = freezeDays(forecast, {
+    hardFreezeF: settings.hardFreezeF,
+    sustainedHours: settings.prolongedFreezeHours ?? DEFAULT_PROLONGED_FREEZE_HOURS,
+  })
+    .sort((left, right) => left.date.getTime() - right.date.getTime())
+    .find((day) => forecastKey(day.date) >= localKey(tomorrow));
   const covers =
-    ahead !== undefined && isForecastDay(ahead.date, tomorrow) && off.length > 0
-      ? { targets: off, freezeOn: ahead.date, lowF: ahead.lowF }
+    coverFreeze !== undefined && isForecastDay(coverFreeze.date, tomorrow) && off.length > 0
+      ? { targets: off, freezeOn: coverFreeze.date, lowF: coverFreeze.lowF }
       : undefined;
 
   const ice =

@@ -22,6 +22,11 @@ export const DEFAULT_HARD_FREEZE_F = 28;
 export const DEFAULT_SUSTAINED_FREEZE_F = 32;
 export const DEFAULT_CALF_CHILL_F = 20;
 
+/** Eli, 2026-12-23: faucets get dripped any time it is forecast to freeze or below. */
+export const DEFAULT_FAUCET_DRIP_F = 32;
+/** A freeze this many hours in a row at or below 32 °F counts as prolonged for the tanks. */
+export const DEFAULT_PROLONGED_FREEZE_HOURS = 12;
+
 /** §6: "≥ 4 hPa / ~0.12 inHg within 24 h". */
 export const DEFAULT_PRESSURE_FALL_HPA = 4;
 
