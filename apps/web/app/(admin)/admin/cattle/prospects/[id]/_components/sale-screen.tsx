@@ -64,12 +64,12 @@ export function SaleScreen({
   const { records: everyLot, loading: lotsLoading } = useRecords<SaleLot>("saleLots", query);
   const saleApi = useMutations<CattleSale>(
     "cattleSales",
-    "CattleSale",
+    "cattleSales",
     cattleSaleSchema,
     propertyId,
     actorId,
   );
-  const lotApi = useMutations<SaleLot>("saleLots", "SaleLot", saleLotSchema, propertyId, actorId);
+  const lotApi = useMutations<SaleLot>("saleLots", "saleLots", saleLotSchema, propertyId, actorId);
 
   const [filter, setFilter] = useHashTab<LotFilter>("show", FILTER_IDS, "all");
   const [search, setSearch] = useState("");

@@ -157,12 +157,12 @@ function AddSale({
   const { show } = useToast();
   const api = useMutations<CattleSale>(
     "cattleSales",
-    "CattleSale",
+    "cattleSales",
     cattleSaleSchema,
     propertyId,
     actorId,
   );
-  const lotApi = useMutations<SaleLot>("saleLots", "SaleLot", saleLotSchema, propertyId, actorId);
+  const lotApi = useMutations<SaleLot>("saleLots", "saleLots", saleLotSchema, propertyId, actorId);
   const [link, setLink] = useState("");
   const [page, setPage] = useState<PageSale | undefined>();
   const [reading, setReading] = useState(false);
