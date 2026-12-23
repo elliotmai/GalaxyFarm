@@ -237,18 +237,22 @@ const runtimeCaching: RuntimeCaching[] = [
 const serwist = new Serwist({
   precacheEntries: manifest,
   /**
-   * **Deliberately false, and the update path in `lib/sw-update.ts` is why.**
+   * **A new build takes over the moment it has installed.**
    *
-   * Skipping the wait unconditionally swaps the worker under a page that is
-   * already running, and a Next build's chunks are content-hashed: the open
-   * document then asks for a lazily-loaded chunk the new precache has already
-   * swept away, and the screen breaks on the next tap rather than at a moment
-   * anyone can connect to a deploy. So a new build waits — and because a wall-
-   * mounted screen would then wait forever, the client asks for it explicitly
-   * and reloads the moment it takes over. Waiting is safe only when something
-   * ends the wait; issue #11 asks for both halves.
+   * This used to be `false`, on the theory that the page would ask for the
+   * swap when it was ready (`lib/sw-update.ts`). That never happens inside
+   * Hive: Hive keeps every app's frame loaded for the whole session and
+   * reloading the frame does not end the wait (the new page loads before the
+   * old one lets go), so a worker that waits to be asked waits for as long as
+   * Hive is open, and people kept seeing last week's build.
+   *
+   * Swapping under a running page is safe because the page reloads the moment
+   * the swap happens (`controllerchange` in `pwa-shell.tsx`), before it can ask
+   * for a chunk the new precache has swept away. Nothing here touches the data:
+   * records and the queue of unsent changes live in IndexedDB, which a worker
+   * swap never clears.
    */
-  skipWaiting: false,
+  skipWaiting: true,
   /**
    * Claim on activation, so the first visit is protected without a reload —
    * and so that `controllerchange` fires when a later build takes over, which

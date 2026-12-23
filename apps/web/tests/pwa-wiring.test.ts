@@ -85,11 +85,10 @@ describe("the kiosk screens do not offer the install bar", () => {
 });
 
 describe("a new build does not strand a screen", () => {
-  it("makes the waiting worker wait, so the client can decide when it lands", () => {
-    // The acceptance criterion this whole update path exists for. Skipping the
-    // wait would swap the worker under an open page whose next chunk has just
-    // been swept out of the precache.
-    expect(WORKER).toMatch(/skipWaiting:\s*false/);
+  it("takes over at once, because Hive never closes the frame to end a wait", () => {
+    // A worker that waits to be asked never gets asked inside Hive, which keeps
+    // the app's frame loaded all session. The page reloads on the swap instead.
+    expect(WORKER).toMatch(/skipWaiting:\s*true/);
     // And claiming is what makes `controllerchange` fire when it finally does
     // take over, which is the signal the page reloads on.
     expect(WORKER).toMatch(/clientsClaim:\s*true/);
@@ -201,7 +200,7 @@ describe("the worker can receive a notification (§6, issue #41)", () => {
     // #35 settled both and the barn screens depend on them. Push is two extra
     // listeners on the same worker; a change here would be a change to what a
     // screen with no signal can still open.
-    expect(WORKER).toContain("skipWaiting: false");
+    expect(WORKER).toContain("skipWaiting: true");
     expect(WORKER).toContain("clientsClaim: true");
     expect(WORKER).toMatch(/new NetworkOnly\(\)/);
     expect(WORKER).toContain("app-shell");

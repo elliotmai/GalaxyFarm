@@ -17,6 +17,7 @@ import {
   applyUpdate,
   applyWhenIdle,
   isStaleActionError,
+  isTypingInField,
   shouldReloadOnControllerChange,
   watchForUpdates,
 } from "@/lib/sw-update";
@@ -97,6 +98,11 @@ export function PwaShell({ unattended = false, offerInstall = true }: PwaShellPr
     const onControllerChange = (): void => {
       if (!shouldReloadOnControllerChange(wasControlled, reloading)) return;
       reloading = true;
+      // Half-typed words get to finish: reload once they leave the field.
+      if (isTypingInField()) {
+        document.addEventListener("focusout", () => window.location.reload(), { once: true });
+        return;
+      }
       window.location.reload();
     };
 
