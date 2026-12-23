@@ -35,6 +35,7 @@ import {
   whereAsked,
 } from "@/app/(admin)/_components/ask";
 import { AskAnswer, WhereAnswer } from "@/app/(admin)/_components/ask-answers";
+import { AskHiveButton, AskHiveFrame } from "@/app/(admin)/_components/ask-hive";
 import { NAV, SUB_SECTIONS, UTILITY } from "@/app/(admin)/_components/nav-groups";
 import { ResultRows } from "@/app/(admin)/_components/result-rows";
 import {
@@ -485,6 +486,17 @@ function SearchPalette({
     onClose();
   };
   const answered = question !== undefined || draft !== undefined || asked.length > 0;
+  const [hiveOpen, setHiveOpen] = useState(false);
+
+  if (hiveOpen) {
+    return (
+      <AskHiveFrame
+        text={text}
+        onClose={() => setHiveOpen(false)}
+        onSaved={() => router.refresh()}
+      />
+    );
+  }
 
   return (
     <Modal title="Ask" onClose={onClose} placement="top">
@@ -533,6 +545,8 @@ function SearchPalette({
           className="h-12 w-full rounded-density border-2 border-action bg-panel px-4 text-density text-ink outline-none"
         />
       </form>
+
+      <AskHiveButton text={words} onOpen={() => setHiveOpen(true)} />
 
       {words === "" || tapped ? (
         <section aria-label="Questions to tap" className="flex flex-col gap-1">

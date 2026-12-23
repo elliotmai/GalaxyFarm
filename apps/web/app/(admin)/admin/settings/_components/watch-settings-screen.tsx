@@ -251,10 +251,25 @@ export function WatchSettingsScreen({
           />
           <TextInput
             label="Hard freeze (°F)"
-            hint="When a tank freezes, for the freeze chore."
+            hint="A low at or below this means cover the tanks."
             type="number"
             value={String(settings.hardFreezeF)}
             onChange={(event) => change({ hardFreezeF: Number(event.target.value) })}
+          />
+          <TextInput
+            label="Drip the faucets at (°F)"
+            hint={`Default ${DEFAULT_WATCH_SETTINGS.faucetDripF}: any forecast freezing or below.`}
+            type="number"
+            value={String(settings.faucetDripF)}
+            onChange={(event) => change({ faucetDripF: Number(event.target.value) })}
+          />
+          <TextInput
+            label="Prolonged freeze (hours)"
+            hint={`Default ${DEFAULT_WATCH_SETTINGS.prolongedFreezeHours}: this many hours in a row at 32 or below also means cover the tanks.`}
+            type="number"
+            min="1"
+            value={String(settings.prolongedFreezeHours)}
+            onChange={(event) => change({ prolongedFreezeHours: Number(event.target.value) })}
           />
         </div>
       </Section>
