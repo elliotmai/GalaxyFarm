@@ -279,8 +279,8 @@ async function runFreezeWatch(
     const low = Math.round(faucets.lowF);
     alerts.push({
       key: `freeze-faucets-${propertyId}-${day}`,
-      title: `Drip the faucets tonight — low ${low}°`,
-      detail: `Forecast to reach ${low}°F overnight (at or below ${settings.faucetDripF}°F). Drip the faucets before bed.`,
+      title: `Freeze tonight — low ${low}°: drip faucets, heat lamps on`,
+      detail: `Forecast to reach ${low}°F overnight (at or below ${settings.faucetDripF}°F). Before bed: drip the faucets and turn on the heat lamps in the well house and the water heater closet.`,
     });
   }
 
