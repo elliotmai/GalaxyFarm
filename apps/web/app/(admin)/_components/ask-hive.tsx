@@ -14,8 +14,7 @@ import { useEffect, useState } from "react";
 const HIVE = "https://hive.flyingdoublemranch.com";
 const HIVE_DEV = "https://dev--fridge-board-7u23.netlify.app";
 
-const hiveOrigin = () =>
-  /^(dev|sandbox)--/.test(window.location.hostname) ? HIVE_DEV : HIVE;
+const hiveOrigin = () => (/^(dev|sandbox)--/.test(window.location.hostname) ? HIVE_DEV : HIVE);
 
 export function AskHiveButton({ text, onOpen }: { text: string; onOpen: () => void }) {
   const [online, setOnline] = useState(false);
