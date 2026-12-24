@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   // Lets several dev servers share one checkout (each takes its own folder).
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   reactStrictMode: true,
+  // Baked into the client bundle, so a screen can say which build it is
+  // actually running (Settings shows it). Netlify sets COMMIT_REF at build time.
+  env: { NEXT_PUBLIC_BUILD: (process.env.COMMIT_REF ?? "local").slice(0, 7) },
   transpilePackages: [
     "@galaxy-farm/core",
     "@galaxy-farm/ui",
