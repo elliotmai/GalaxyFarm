@@ -36,8 +36,11 @@ export interface LiveColumn {
   readonly column_name: string;
 }
 
+// current_schema() is `public` on a plain database and `galaxyfarm` on the
+// Supabase login (its role sets search_path), so the check follows the
+// connection instead of hard-coding one schema.
 export const LIVE_COLUMNS_SQL =
-  "select table_name, column_name from information_schema.columns where table_schema = 'public'";
+  "select table_name, column_name from information_schema.columns where table_schema = current_schema()";
 
 /**
  * Compare a live schema to the one this build compiles against.
