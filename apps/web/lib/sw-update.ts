@@ -157,6 +157,14 @@ export function watchForUpdates({
     // on the other end, and a barn screen may have been out of it for hours.
     window.addEventListener("online", check);
     teardown.push(() => window.removeEventListener("online", check));
+    // A phone suspends a page that is put away, and its timer with it. Asking
+    // again the moment it is looked at is what keeps it from sitting on an old
+    // build until the next poll.
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    teardown.push(() => document.removeEventListener("visibilitychange", onVisible));
   }
 
   announce(registration.waiting);

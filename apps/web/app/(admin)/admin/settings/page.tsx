@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { can } from "@galaxy-farm/core";
 import { PageBody, PageHeader } from "@galaxy-farm/ui";
 
+import { BuildStamp } from "@/app/_components/build-stamp";
 import { SignOutButton } from "@/app/_components/sign-out-button";
 import {
   SETTINGS_SECTIONS,
@@ -46,6 +47,7 @@ export default async function AdminSettingsPage({
       <div className="flex flex-col gap-density pt-density">
         <SettingsIndex rows={rows} />
         <SignOutButton />
+        <BuildStamp />
       </div>
     </PageBody>
   );

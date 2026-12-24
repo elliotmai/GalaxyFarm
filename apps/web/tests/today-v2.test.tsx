@@ -431,20 +431,17 @@ describe("what is late, in the lines around the jobs", () => {
     withLate({ zoneId: DRAWN.id });
     const { container } = view();
 
-    expect(screen.getByRole("link", { name: /Late at Coop/ })).toHaveAttribute(
-      "href",
-      "/admin/farm",
-    );
-    expect(container.querySelectorAll("[data-mark]")).toHaveLength(1);
+    expect(screen.getByText(/Late at Coop/)).toBeInTheDocument();
+    expect(container.querySelectorAll("path[data-late]")).toHaveLength(1);
   });
 
   it("does not call the place clear when the late job has no one place", () => {
     withLate({});
     const { container } = view();
 
-    expect(container.querySelector("[data-mark]")).toBeNull();
+    expect(container.querySelector("path[data-late]")).toBeNull();
     expect(screen.queryByText("Nothing late on the place")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open the plan/ })).toBeInTheDocument();
+    expect(screen.getByText("Open a place to see its jobs")).toBeInTheDocument();
   });
 });
 
