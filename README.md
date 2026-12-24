@@ -59,7 +59,7 @@ Every relationship additionally declares its delete behavior — `restrict`, `ca
 | Charts               | Recharts                                                                      |
 | PDF                  | @react-pdf/renderer + print stylesheets                                       |
 | Testing              | Vitest (domain / use cases) + Playwright (smoke e2e)                          |
-| Hosting              | Netlify frontend · Supabase Postgres · Cloudflare R2 · Resend (~$1–8/mo)          |
+| Hosting              | Netlify frontend · Supabase Postgres · Cloudflare R2 · Resend (~$1–8/mo)      |
 
 ## Repository layout
 
