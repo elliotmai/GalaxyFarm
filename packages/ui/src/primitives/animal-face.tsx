@@ -167,6 +167,8 @@ export interface CoatTone {
    */
   readonly ink: string;
   readonly pattern: CoatPattern;
+  /** The color the marks are drawn in: the white of a face, the patches, the hair through a roan. */
+  readonly second: string;
   /**
    * False when the ground was made up: no coat on file, or no color word in
    * it. A face still needs a tile; a tag tile draws no coat it does not know.
@@ -289,6 +291,7 @@ export function coatTone(coat: string | undefined, name: string): CoatTone {
     bg,
     ink: readableInk(bg, ["#FFFCF6", "#1F1A14"]),
     pattern,
+    second,
     // A roan or a brindle with no color said has its usual one; a white face
     // or spots with no body color said has only the made-up tone.
     known: bg !== fallback,
