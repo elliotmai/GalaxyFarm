@@ -1,0 +1,16 @@
+{
+  "name": "GalaxyFarm",
+  "start": "cd apps/web && npx next dev -p $PORT -H 127.0.0.1",
+  "hot": true,
+  "needs": ["DATABASE_URL"],
+  "live": ["2498b69cab790202"],
+  "setup": [
+    "pnpm db:migrate",
+    "pnpm --filter @galaxy-farm/web exec tsx scripts/canvas-session.mts"
+  ],
+  "screens": [
+    { "name": "Today", "path": "/admin" },
+    { "name": "Animals", "path": "/admin/animals" },
+    { "name": "Business", "path": "/admin/business" }
+  ]
+}
