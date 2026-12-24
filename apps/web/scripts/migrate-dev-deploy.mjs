@@ -9,6 +9,9 @@
 // names the very host DATABASE_URL points at, so a branch deploy that was left
 // pointing at the farm's real database can never be migrated from here.
 import { execFileSync } from "node:child_process";
+import { console } from "node:console";
+import process from "node:process";
+import { URL } from "node:url";
 
 const context = process.env.CONTEXT ?? "";
 if (context !== "branch-deploy") {
