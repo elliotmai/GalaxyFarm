@@ -25,7 +25,7 @@ import { jobsByPlace, type PlaceContext } from "@/lib/today-jobs";
  * cow is the same tile here as there, and the jobs are the same sheet Today
  * and the barn screen tick.
  */
-export function usePlaces(propertyId: Ulid, actorId: Ulid) {
+export function usePlaceResidents(propertyId: Ulid) {
   const query = useMemo(() => ({ propertyId }), [propertyId]);
   const gestationDays = useGestationDays(propertyId);
   const label = useAnimalLabel(propertyId);
@@ -39,7 +39,6 @@ export function usePlaces(propertyId: Ulid, actorId: Ulid) {
   const { records: calvings } = useRecords<CalvingRecord>("calvingRecords", query);
   const { records: eggLogs } = useRecords<EggLog>("eggLogs", query);
   const { records: contacts } = useRecords<Contact>("contacts", query);
-  const chores = useChoreSheet(propertyId, actorId);
 
   // One clock for the render, so a due date cannot flip between two parts of the screen.
   const now = useMemo(() => new Date(), []);
@@ -93,12 +92,6 @@ export function usePlaces(propertyId: Ulid, actorId: Ulid) {
     [animals, contacts],
   );
 
-  const context: PlaceContext = useMemo(
-    () => ({ zones, animals, assignments: placements, rounds: chores.rounds }),
-    [zones, animals, placements, chores.rounds],
-  );
-  const jobs = useMemo(() => jobsByPlace(chores.sheet, context), [chores.sheet, context]);
-
   return {
     loading,
     zones,
@@ -110,12 +103,28 @@ export function usePlaces(propertyId: Ulid, actorId: Ulid) {
     entries,
     residents,
     bandOf,
-    chores,
-    context,
-    jobs,
     label,
     now,
   };
+}
+
+/**
+ * What the Places tab and a place's own page both stand on: the places, who
+ * is standing in each, and today's jobs by place. Read once from this device's
+ * own store, so neither screen waits on the network.
+ */
+export function usePlaces(propertyId: Ulid, actorId: Ulid) {
+  const base = usePlaceResidents(propertyId);
+  const { zones, animals, placements } = base;
+  const chores = useChoreSheet(propertyId, actorId);
+
+  const context: PlaceContext = useMemo(
+    () => ({ zones, animals, assignments: placements, rounds: chores.rounds }),
+    [zones, animals, placements, chores.rounds],
+  );
+  const jobs = useMemo(() => jobsByPlace(chores.sheet, context), [chores.sheet, context]);
+
+  return { ...base, chores, context, jobs };
 }
 
 export type Places = ReturnType<typeof usePlaces>;
