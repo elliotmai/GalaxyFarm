@@ -9,7 +9,7 @@
  * reloading it is a trip across a yard — keeps running last winter's build
  * until somebody unplugs it.
  *
- * So the worker waits (`app/sw.ts` sets `skipWaiting: false`) and this decides
+ * The worker used to wait (`skipWaiting: false`) and this decided
  * when the wait ends. Two answers, because two kinds of screen:
  *
  *   - **A screen somebody is holding** is offered the update and takes it when
@@ -242,6 +242,22 @@ export function shouldReloadOnControllerChange(
   alreadyReloading: boolean,
 ): boolean {
   return wasControlled && !alreadyReloading;
+}
+
+/**
+ * Whether somebody is part-way through typing into a field.
+ *
+ * A new build now takes over by itself, and the page reloads when it does. A
+ * reload under a half-typed note costs the note (the saved records are safe in
+ * IndexedDB either way), so the reload waits for them to leave the field.
+ */
+export function isTypingInField(doc: Document = document): boolean {
+  const el = doc.activeElement;
+  if (el === null) return false;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    return el.value.length > 0;
+  }
+  return el instanceof HTMLElement && el.isContentEditable;
 }
 
 /**
