@@ -13,6 +13,9 @@ import { useRecords } from "@/lib/local/use-records";
 
 import type { Places } from "./use-places";
 
+/** What the plan needs of the places: Today reads less than the Places tab does. */
+export type LivePlaces = Pick<Places, "zones" | "residents" | "animalById" | "now">;
+
 const clock = (hour: number) => {
   const h = Math.floor(hour) % 24;
   const m = Math.round((hour - Math.floor(hour)) * 60) % 60;
@@ -33,7 +36,7 @@ export function LivePlan({
   children,
 }: {
   readonly propertyId: Ulid;
-  readonly places: Places;
+  readonly places: LivePlaces;
   readonly height: number;
   /** The place picked: the plan eases in to it, and back out when it is put down. */
   readonly focus?: Ulid | undefined;

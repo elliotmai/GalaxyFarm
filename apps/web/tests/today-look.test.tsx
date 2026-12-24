@@ -121,7 +121,7 @@ describe("the top of Today", () => {
     expect(container.querySelector('svg[aria-label="Plan of the place"]')).toBeNull();
   });
 
-  it("draws the plan once a zone has an outline, linked to the full one", () => {
+  it("draws the live plan once a zone has an outline", () => {
     stored.current = {
       ...stored.current,
       zones: [
@@ -138,8 +138,11 @@ describe("the top of Today", () => {
     const { container } = dashboard(document.createElement("div"));
     const plan = container.querySelector('svg[aria-label="Plan of the place"]');
     expect(plan?.querySelectorAll("path[data-zone]")).toHaveLength(1);
-    expect(plan?.closest("a")?.getAttribute("href")).toBe("/admin/farm");
-    expect(plan?.closest("a")?.textContent).toBe("Nothing late on the place");
+    // Ranch now: the live plan, a way to play the day, and what is late in words.
+    const card = plan?.closest('section[aria-label="Ranch now"]');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).toContain("Nothing late on the place");
+    expect(card?.textContent).toContain("Play day");
   });
 });
 
