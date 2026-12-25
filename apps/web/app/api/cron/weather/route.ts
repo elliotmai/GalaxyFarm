@@ -38,7 +38,10 @@ import {
   plantingWindowAlerts,
   type GardenAlert,
 } from "@/lib/garden-watch";
+import { sendFreezeAlert } from "@/lib/freeze-notify";
+import { hiveConfig } from "@/lib/hive-notify";
 import { alertNotifier, noChannelReason } from "@/lib/notifier";
+import { preferenceRouter } from "@/lib/notification-prefs";
 import { ntfySend, ntfyTopic } from "@/lib/ntfy";
 import { farmTimeZone } from "@/lib/sitter-store";
 import { listUsers } from "@/lib/user-store";
@@ -349,26 +352,19 @@ async function runFreezeWatch(
   }
 
   const fresh = alerts.filter((alert) => !seen.has(alert.key));
-  const send = alertNotifier();
-  if (fresh.length === 0 || send === undefined) return alerts.length;
+  if (fresh.length === 0) return alerts.length;
 
   const recipients = (await listUsers(propertyId, now, db))
     .filter((managed) => managed.state === "active")
     .filter((managed) => managed.user.role === "owner" || managed.user.role === "member")
     .map((managed) => managed.user.email);
-  for (const to of recipients) {
-    for (const alert of fresh) {
-      try {
-        await send.send({
-          to,
-          subject: alert.title,
-          body: alert.detail,
-          trigger: "tank_freeze_warning",
-        });
-      } catch (error) {
-        console.error("Freeze alert failed", to, error);
-      }
-    }
+  const route = preferenceRouter(db);
+  for (const alert of fresh) {
+    await sendFreezeAlert(recipients, alert, {
+      hive: hiveConfig(),
+      ownerTopic: ntfyTopic("owner"),
+      allowed: async (message) => (await route(message)).includes("push"),
+    });
   }
   return alerts.length;
 }
