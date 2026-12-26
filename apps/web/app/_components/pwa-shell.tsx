@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@galaxy-farm/ui";
 
+import { ReloadButton } from "./reload-button";
+
 import {
   installOfferBelongs,
   installOfferIsDue,
@@ -224,9 +226,7 @@ function UpdateBar({ onReload }: { readonly onReload: () => void }) {
           Nothing you have logged is affected — it is on this device already.
         </span>
       </p>
-      <Button variant="primary" onClick={onReload}>
-        Reload
-      </Button>
+      <ReloadButton label="Reload to update" onReload={onReload} />
     </div>
   );
 }
@@ -241,9 +241,7 @@ function StaleSaveBar({ onReload }: { readonly onReload: () => void }) {
           The app was updated while this page was open. Reload, then save it again.
         </span>
       </p>
-      <Button variant="primary" onClick={onReload}>
-        Reload
-      </Button>
+      <ReloadButton label="Reload and save again" onReload={onReload} />
     </div>
   );
 }

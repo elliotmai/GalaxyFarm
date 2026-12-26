@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import { Button, Callout, SkeletonRows } from "@galaxy-farm/ui";
+import { Callout, SkeletonRows } from "@galaxy-farm/ui";
 
+import { ReloadButton } from "./reload-button";
 import { readFailedSnapshot, subscribeReadFailed } from "@/lib/local/live-records";
 
 /**
@@ -27,9 +28,7 @@ export function RecordsWait({ label, rows }: { readonly label?: string; readonly
       tone="danger"
       title="This device could not read its records"
       actions={
-        <Button variant="primary" onClick={() => window.location.reload()}>
-          Reload
-        </Button>
+        <ReloadButton label="Reload to read records" onReload={() => window.location.reload()} />
       }
     >
       The farm&rsquo;s records are safe on the server. Reload to read them again.
