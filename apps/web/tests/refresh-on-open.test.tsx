@@ -87,7 +87,10 @@ describe("an open screen", () => {
   it("re-asks the server every few minutes without being resumed", async () => {
     online(true);
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 200 })),
+    );
     const { OPEN_REFRESH_EVERY_MS } = await import("../app/_components/refresh-on-open.js");
 
     render(<RefreshOnOpen />);
