@@ -13,7 +13,7 @@
  *   up to 30 minutes. One success puts it back to normal. "Offline" does not
  *   count: no signal fixes itself, and coming back into signal already fires a
  *   sync of its own.
- * - **A hidden tab** — handled by the provider, which skips the heartbeat and
+ * - **A hidden tab** — handled by the provider, which slows the heartbeat to 5 minutes and
  *   syncs the moment the tab is shown again.
  *
  * Pull-to-refresh and the badge's "sync now" ignore all of this; they call the
@@ -23,6 +23,9 @@
 export const HEARTBEAT_MS = 60_000;
 export const QUIET_HEARTBEAT_MS = 30 * 60_000;
 export const MAX_BACKOFF_MS = 30 * 60_000;
+
+/** A page that reports hidden still syncs this often (see the provider). */
+export const HIDDEN_HEARTBEAT_MS = 5 * 60_000;
 
 /** 9 p.m. to 5 a.m., device local time. */
 export function isQuietHour(at: Date): boolean {
