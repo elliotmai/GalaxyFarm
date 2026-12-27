@@ -139,7 +139,7 @@ describe("a screen somebody is holding", () => {
     await mount(<PwaShell />);
     expect(screen.getByText(/on this device already/i)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reload to update" }));
 
     expect(waiting.messages).toEqual([{ type: SKIP_WAITING }]);
   });
@@ -169,7 +169,7 @@ describe("a screen nobody is holding", () => {
 
     await mount(<PwaShell unattended />);
 
-    expect(screen.queryByRole("button", { name: "Reload" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reload to update" })).not.toBeInTheDocument();
   });
 
   it("takes the update itself once the screen has gone quiet", async () => {
@@ -334,7 +334,7 @@ describe("a save that hit a newer build", () => {
     // One bar at a time: the plain update offer steps aside for the louder one.
     expect(screen.queryByText(/newer version of the app is ready/i)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reload and save again" }));
     expect(waiting.messages).toEqual([{ type: SKIP_WAITING }]);
   });
 

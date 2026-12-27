@@ -44,7 +44,7 @@ describe("waiting on the device", () => {
     });
     expect(readFailedSnapshot()).toBe(true);
     expect(screen.getByText("This device could not read its records")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload to read records" })).toBeTruthy();
   });
 
   it("drops the notice once a read answers again", () => {
