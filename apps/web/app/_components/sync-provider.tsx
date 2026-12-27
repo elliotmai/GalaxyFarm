@@ -22,7 +22,7 @@ import {
 } from "@/lib/local/cursors";
 import { localStore, type LocalStore } from "@/lib/local/store";
 import { photoUploader } from "@/lib/photos/uploader";
-import { nextSyncDelay } from "@/lib/sync-schedule";
+import { HIDDEN_HEARTBEAT_MS, nextSyncDelay } from "@/lib/sync-schedule";
 import { repairSaleEntries } from "@/lib/local/repair-outbox";
 
 /**
@@ -364,6 +364,7 @@ export function SyncProvider({
     let timer: ReturnType<typeof setTimeout>;
     // A heartbeat still in flight at unmount must not schedule another.
     let stopped = false;
+    let lastBeat = Date.now();
     const schedule = () => {
       if (stopped) return;
       const delay = nextSyncDelay({
@@ -372,9 +373,14 @@ export function SyncProvider({
         refusals: refusals.current,
       });
       timer = setTimeout(() => {
-        // A hidden tab skips its heartbeat — nobody is looking, and the
-        // visibility listener below syncs the moment somebody is.
-        const tick = document.visibilityState === "hidden" ? Promise.resolve() : syncNow();
+        // A hidden tab slows its heartbeat — nobody is looking, and the
+        // visibility listener below syncs the moment somebody is. It does not
+        // stop: a screen that wrongly reports hidden, or never announces coming
+        // back, would otherwise stay on whatever it held for days.
+        const hiddenAndRecent =
+          document.visibilityState === "hidden" && Date.now() - lastBeat < HIDDEN_HEARTBEAT_MS;
+        if (!hiddenAndRecent) lastBeat = Date.now();
+        const tick = hiddenAndRecent ? Promise.resolve() : syncNow();
         void tick.finally(schedule);
       }, delay);
     };
@@ -384,7 +390,10 @@ export function SyncProvider({
     // just driven out of the pasture with a morning's work queued.
     const onOnline = () => void syncNow();
     const onVisible = () => {
-      if (document.visibilityState === "visible") void syncNow();
+      if (document.visibilityState === "visible") {
+        lastBeat = Date.now();
+        void syncNow();
+      }
     };
 
     // A page restored from the back-forward cache comes back with no

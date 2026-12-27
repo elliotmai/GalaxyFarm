@@ -9,6 +9,13 @@ import { useEffect } from "react";
  */
 export const RESUME_REFRESH_AFTER_MS = 30_000;
 
+/**
+ * How often an open screen re-asks the server on its own. A household or barn
+ * screen is never "resumed": it stays on for days, so a refresh that runs only
+ * on open and resume left the server-drawn parts as they were that morning.
+ */
+export const OPEN_REFRESH_EVERY_MS = 5 * 60_000;
+
 /** How long the server gets to answer before a refresh is skipped. */
 export const PING_TIMEOUT_MS = 5_000;
 
@@ -74,11 +81,17 @@ export function RefreshOnOpen() {
       if (event.persisted) refresh();
     };
 
+    // A screen that never goes to the background still refreshes. It runs even
+    // when the page reports hidden: some screens report that wrongly and never
+    // announce coming back.
+    const every = setInterval(refresh, OPEN_REFRESH_EVERY_MS);
+
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pageshow", onPageShow);
     window.addEventListener("online", refresh);
     return () => {
       live = false;
+      clearInterval(every);
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
