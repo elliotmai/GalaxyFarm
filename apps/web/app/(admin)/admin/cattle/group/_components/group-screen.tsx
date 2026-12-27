@@ -15,7 +15,12 @@ import {
   useToast,
 } from "@galaxy-farm/ui";
 import type { Ulid } from "@galaxy-farm/core";
-import { catchList, phaseOf, type GroupPhase } from "@galaxy-farm/module-cattle";
+import {
+  catchList,
+  phaseOf,
+  type BreedingGroup,
+  type GroupPhase,
+} from "@galaxy-farm/module-cattle";
 
 import { fromDateInput, toDateInput } from "@/lib/date-input";
 
@@ -44,6 +49,7 @@ const PHASE_WORDS: Readonly<Record<GroupPhase, string>> = {
 export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId: Ulid }) {
   const [chosenId, setChosenId] = useState<Ulid | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
   // The other groups and "New group", behind one button: they are needed a few
   // times a season, and as a row of their own they pushed the tags down a screen.
   const [menu, setMenu] = useState(false);
@@ -84,6 +90,11 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
               >
                 Our herd's breeding log
               </Link>
+              {group === undefined ? null : (
+                <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditing(true)}>
+                  Edit group
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 aria-haspopup="dialog"
@@ -206,6 +217,10 @@ export function GroupScreen({ propertyId, actorId }: { propertyId: Ulid; actorId
         </Modal>
       ) : null}
 
+      {editing && group !== undefined ? (
+        <EditGroup group={group} update={api.updateGroup} onDone={() => setEditing(false)} />
+      ) : null}
+
       {creating ? (
         <NewGroup
           onDone={(id) => {
@@ -225,6 +240,81 @@ function nextWednesday(from = new Date()): Date {
   day.setHours(12, 0, 0, 0);
   day.setDate(day.getDate() + ((3 - day.getDay() + 7) % 7));
   return day;
+}
+
+/** Rename a group or move the day the CIDRs go in. Steps, heats and breedings already logged keep their own dates. */
+function EditGroup({
+  group,
+  update,
+  onDone,
+}: {
+  group: BreedingGroup;
+  update: ReturnType<typeof useGroup>["updateGroup"];
+  onDone: () => void;
+}) {
+  const formId = useId();
+  const { show } = useToast();
+  const [name, setName] = useState(group.name);
+  const [startsOn, setStartsOn] = useState(toDateInput(group.startsOn));
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving.current) return;
+    const day = fromDateInput(startsOn);
+    if (day === undefined || name.trim() === "") return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      const result = await update(group.id, { name: name.trim(), startsOn: day });
+      if (!result.ok) {
+        show({ message: "Could not save the group", tone: "danger" });
+        return;
+      }
+      show({ message: "Group saved", tone: "success" });
+      onDone();
+    } catch {
+      show({
+        message: "Could not save the group. Check the signal and try again.",
+        tone: "danger",
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Edit breeding group"
+      onClose={onDone}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            Save
+          </Button>
+          <Button onClick={onDone}>Cancel</Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <TextInput
+          label="CIDRs go in on"
+          hint="Day 0. The run sheet, heat days and calendar move with it. Anything already logged keeps its own date."
+          type="date"
+          value={startsOn}
+          onChange={(e) => setStartsOn(e.target.value)}
+          required
+        />
+      </form>
+    </Modal>
+  );
 }
 
 function NewGroup({
