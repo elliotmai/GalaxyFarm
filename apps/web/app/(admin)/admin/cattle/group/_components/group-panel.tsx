@@ -1838,6 +1838,10 @@ function EditDropDates({
           pickUpOn: pickUp === "" ? undefined : fromDateInput(pickUp),
         };
     if (patch.droppedOffOn === undefined) return;
+    if (patch.pickUpOn !== undefined && patch.pickUpOn.getTime() < patch.droppedOffOn.getTime()) {
+      show({ message: "Pick-up can't be before the drop-off", tone: "danger" });
+      return;
+    }
     saving.current = true;
     setBusy(true);
     try {
