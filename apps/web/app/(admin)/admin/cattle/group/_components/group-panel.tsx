@@ -425,6 +425,7 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
   const [pickingUp, setPickingUp] = useState(false);
   // A pick-up note the owner can read and send (Eli, 2026-12-07); nothing is sent from here.
   const [noting, setNoting] = useState(false);
+  const [editingDates, setEditingDates] = useState(false);
 
   return (
     <article className="flex flex-col gap-3 rounded-density border border-rule bg-panel p-density">
@@ -458,6 +459,9 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
               : ` · ${tally.picked} of ${tally.head} picked up`}
           </p>
         </div>
+        <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditingDates(true)}>
+          Edit dates
+        </Button>
         {drop.pickedUpOn === undefined ? (
           onSite ? (
             <Button onClick={() => void finishVisit()}>Breeding day done</Button>
@@ -477,6 +481,15 @@ function DropOff({ drop, api }: { drop: GroupDropOff; api: GroupApi }) {
           </Button>
         )}
       </header>
+
+      {editingDates ? (
+        <EditDropDates
+          api={api}
+          drop={drop}
+          onSite={onSite}
+          onDone={() => setEditingDates(false)}
+        />
+      ) : null}
 
       {/* Same gate as the pick-up sheet: the invoice waits until every head is identified and home. */}
       {all.length === 0 || (existingDraft === undefined && drop.pickedUpOn === undefined) ? null : (
@@ -1790,5 +1803,110 @@ function Feeding({ api }: { api: GroupApi }) {
         </div>
       )}
     </Section>
+  );
+}
+
+/** Change when an owner drops off and picks up, or the breeding day at their farm. */
+function EditDropDates({
+  api,
+  drop,
+  onSite,
+  onDone,
+}: {
+  api: GroupApi;
+  drop: GroupDropOff;
+  onSite: boolean;
+  onDone: () => void;
+}) {
+  const formId = useId();
+  const { show } = useToast();
+  const [dropped, setDropped] = useState(toDateInput(drop.droppedOffOn));
+  const [breeding, setBreeding] = useState(toDateInput(drop.breedingOn ?? drop.droppedOffOn));
+  const [pickUp, setPickUp] = useState(
+    drop.pickUpOn === undefined ? "" : toDateInput(drop.pickUpOn),
+  );
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving.current) return;
+    const patch: Partial<GroupDropOff> = onSite
+      ? { breedingOn: fromDateInput(breeding), droppedOffOn: fromDateInput(breeding) }
+      : {
+          droppedOffOn: fromDateInput(dropped),
+          pickUpOn: pickUp === "" ? undefined : fromDateInput(pickUp),
+        };
+    if (patch.droppedOffOn === undefined) return;
+    if (patch.pickUpOn !== undefined && patch.pickUpOn.getTime() < patch.droppedOffOn.getTime()) {
+      show({ message: "Pick-up can't be before the drop-off", tone: "danger" });
+      return;
+    }
+    saving.current = true;
+    setBusy(true);
+    try {
+      const result = await api.updateDropOff(drop.id, patch);
+      if (!result.ok) {
+        show({ message: "Could not save the dates", tone: "danger" });
+        return;
+      }
+      show({ message: "Dates saved", tone: "success" });
+      onDone();
+    } catch {
+      show({
+        message: "Could not save the dates. Check the signal and try again.",
+        tone: "danger",
+      });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Edit dates"
+      onClose={onDone}
+      footer={
+        <>
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            Save
+          </Button>
+          <Button onClick={onDone}>Cancel</Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-density"
+      >
+        {onSite ? (
+          <TextInput
+            label="Breeding day"
+            type="date"
+            value={breeding}
+            onChange={(e) => setBreeding(e.target.value)}
+            required
+          />
+        ) : (
+          <>
+            <TextInput
+              label="Dropping off"
+              type="date"
+              value={dropped}
+              onChange={(e) => setDropped(e.target.value)}
+              required
+            />
+            <TextInput
+              label="Pick up"
+              type="date"
+              value={pickUp}
+              onChange={(e) => setPickUp(e.target.value)}
+            />
+          </>
+        )}
+      </form>
+    </Modal>
   );
 }
