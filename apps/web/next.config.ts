@@ -69,8 +69,17 @@ const nextConfig: NextConfig = {
      * only after every module has been read and analyzed, and in `next dev`
      * nothing shakes at all: the barrel is compiled and shipped whole on the
      * first request to any page that touches it.
+     *
+     * Phosphor is worse: one icon brings in all 4,500 files, on every page. In
+     * `next dev` that was 12,000 modules for Today instead of 3,100. Both of its
+     * addresses are listed because the names here are matched exactly.
      */
-    optimizePackageImports: ["@galaxy-farm/core", "@galaxy-farm/ui"],
+    optimizePackageImports: [
+      "@galaxy-farm/core",
+      "@galaxy-farm/ui",
+      "@phosphor-icons/react",
+      "@phosphor-icons/react/dist/ssr",
+    ],
   },
 
   eslint: {
