@@ -69,8 +69,29 @@ const nextConfig: NextConfig = {
      * only after every module has been read and analyzed, and in `next dev`
      * nothing shakes at all: the barrel is compiled and shipped whole on the
      * first request to any page that touches it.
+     *
+     * Phosphor is worse: one icon brings in all 4,500 files, on every page. In
+     * `next dev` that was 12,000 modules for Today instead of 3,100. Both of its
+     * addresses are listed because the names here are matched exactly.
      */
-    optimizePackageImports: ["@galaxy-farm/core", "@galaxy-farm/ui"],
+    optimizePackageImports: [
+      "@galaxy-farm/core",
+      "@galaxy-farm/ui",
+      "@phosphor-icons/react",
+      "@phosphor-icons/react/dist/ssr",
+    ],
+  },
+
+  /**
+   * For `next dev --turbopack`, which Live Canvas runs (`.canvas/app.json`): a
+   * page costs it about 40 MB there instead of 210 with webpack. It does not
+   * read `webpack` below, so the packages' `./thing.js` imports are handled by
+   * a loader. Only our packages: a plain `*.ts` also catches its own files.
+   */
+  turbopack: {
+    rules: {
+      "**/packages/**/src/**/*.{ts,tsx}": { loaders: ["./scripts/ts-imports.mjs"] },
+    },
   },
 
   eslint: {
