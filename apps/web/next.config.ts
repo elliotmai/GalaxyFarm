@@ -82,6 +82,18 @@ const nextConfig: NextConfig = {
     ],
   },
 
+  /**
+   * For `next dev --turbopack`, which Live Canvas runs (`.canvas/app.json`): a
+   * page costs it about 40 MB there instead of 210 with webpack. It does not
+   * read `webpack` below, so the packages' `./thing.js` imports are handled by
+   * a loader. Only our packages: a plain `*.ts` also catches its own files.
+   */
+  turbopack: {
+    rules: {
+      "**/packages/**/src/**/*.{ts,tsx}": { loaders: ["./scripts/ts-imports.mjs"] },
+    },
+  },
+
   eslint: {
     // Linting is a separate, blocking CI job (see .github/workflows/ci.yml);
     // running it again inside `next build` would only duplicate the work.

@@ -1,6 +1,6 @@
 {
   "name": "GalaxyFarm",
-  "start": "cd apps/web && npx next dev -p $PORT -H 127.0.0.1",
+  "start": "cd apps/web && NODE_OPTIONS=--max-old-space-size=2048 npx next dev --turbopack -p $PORT -H 127.0.0.1",
   "hot": true,
   "alone": true,
   "needs": ["DATABASE_URL"],
