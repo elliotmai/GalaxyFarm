@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, Ulid, Zone, ZoneAssignment } from "@galaxy-farm/core";
 
@@ -196,7 +196,10 @@ const page = (zoneId: string) =>
 const row = (container: HTMLElement, zone: Zone) =>
   container.querySelector(`[data-place-row="${zone.id}"]`) as HTMLElement;
 
+// The records below are from 2026, and a date from another year says its year.
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T12:00:00") });
   window.history.replaceState(null, "", "/admin/farm");
   seed();
 });

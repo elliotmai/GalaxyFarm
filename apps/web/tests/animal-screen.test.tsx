@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Animal, Ulid } from "@galaxy-farm/core";
 
@@ -97,7 +97,10 @@ function view() {
   );
 }
 
+// The records below are from 2026, and a date from another year says its year.
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T12:00:00") });
   stored.current = { animals: [COW] };
   stored.writes = [];
 });
